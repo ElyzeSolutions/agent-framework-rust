@@ -1,9 +1,12 @@
 //! Plays one run of the tool loop.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Content, Message, Result};
-use agent_framework_core::{ChatOptions, Delivery, MiddlewareSet, Session, Tool, ToolChoice};
+use agent_framework_core::{
+    ChatClient, ChatOptions, Delivery, MiddlewareSet, Session, Tool, ToolChoice,
+};
 use agent_framework_engine::{
     LoopAnswer, LoopConfig, LoopRequest, LoopStream, RunSession, ToolLoop,
 };
@@ -13,7 +16,7 @@ use crate::FakeClient;
 
 /// One run of the loop with a fake model. The input is `hello`, and the limit is two model calls with tools.
 pub struct Play {
-    client: FakeClient,
+    client: Arc<dyn ChatClient>,
     config: LoopConfig,
     request: LoopRequest,
 }
@@ -30,10 +33,16 @@ impl Play {
     /// A run with this model and these options.
     #[must_use]
     pub fn new(client: &FakeClient, options: ChatOptions) -> Self {
+        Self::with_client(client.clone(), options)
+    }
+
+    /// A run with another client, for example with a layer around the fake.
+    #[must_use]
+    pub fn with_client(client: impl ChatClient + 'static, options: ChatOptions) -> Self {
         let mut config = LoopConfig::default();
         config.limits.model_calls = 2;
         Self {
-            client: client.clone(),
+            client: Arc::new(client),
             config,
             request: LoopRequest::new(vec![Message::user("hello")], options),
         }
@@ -77,7 +86,7 @@ impl Play {
     ///
     /// A setting makes no sense.
     pub fn open(self, delivery: Delivery) -> Result<LoopStream> {
-        let tool_loop = ToolLoop::new(self.client, self.config)?;
+        let tool_loop = ToolLoop::from_shared(self.client, self.config)?;
         Ok(tool_loop.run(self.request.with_delivery(delivery)))
     }
 

@@ -7,12 +7,7 @@ use agent_framework_testkit::{
 };
 use serde_json::json;
 
-use super::{call, empty_call, processed};
-
-fn with_conversation(mut response: ChatResponse, id: &str) -> ChatResponse {
-    response.conversation_id = Some(id.to_owned());
-    response
-}
+use super::{call, empty_call, processed, with_conversation};
 
 fn conversation(request: &ChatRequest) -> Option<&str> {
     request.options.conversation_id.as_deref()

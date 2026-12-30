@@ -37,7 +37,7 @@ pub use media_type::{
     detect_media_type, detect_media_type_of_base64, detect_media_type_of_data_uri,
 };
 pub use message::Message;
-pub use open::{FinishReason, Role};
+pub use open::{FinishReason, Phase, Role};
 pub use props::{JsonMap, get_property, merge_properties, with_property};
 pub use raw::Raw;
 pub use response::{AgentResponse, ChatResponse, ContinuationToken, OperationState};

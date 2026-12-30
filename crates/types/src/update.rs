@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::content::read_contents;
 use crate::{
-    Content, ContinuationToken, FinishReason, JsonMap, MergeMode, OperationState, Raw, Role,
+    Content, ContinuationToken, FinishReason, JsonMap, MergeMode, OperationState, Phase, Raw, Role,
 };
 
 macro_rules! update {
@@ -30,6 +30,9 @@ macro_rules! update {
             /// The id of the message. Another id starts another message.
             #[serde(default, skip_serializing_if = "Option::is_none")]
             pub message_id: Option<String>,
+            /// What the text is for, when the model says it. The message keeps it.
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            pub phase: Option<Phase>,
             /// `Replace` removes the parts that the message has already.
             #[serde(default, skip_serializing_if = "Option::is_none")]
             pub merge_mode: Option<MergeMode>,
@@ -115,6 +118,7 @@ impl From<ChatResponseUpdate> for AgentResponseUpdate {
             author_name: update.author_name,
             response_id: update.response_id,
             message_id: update.message_id,
+            phase: update.phase,
             merge_mode: update.merge_mode,
             agent_id: None,
             model: update.model,

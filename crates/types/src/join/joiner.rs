@@ -43,6 +43,7 @@ macro_rules! joiner {
                     role: update.role,
                     author_name: update.author_name,
                     message_id: update.message_id,
+                    phase: update.phase,
                     merge_mode: update.merge_mode,
                 };
                 part.apply(&mut Target {
@@ -134,6 +135,7 @@ macro_rules! joiner {
                     role: Some(message.role.clone()),
                     author_name: message.author_name.clone(),
                     message_id: message.message_id.clone(),
+                    phase: message.phase(),
                     ..empty.clone()
                 }).collect();
                 let last = updates.pop();

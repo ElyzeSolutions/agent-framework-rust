@@ -1,0 +1,34 @@
+[package]
+name = "agent-framework-rust-harness"
+description = "Parts around an agent of Agent Framework for Rust: a todo list, modes, files and notes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_harness"
+
+[dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-core.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tracing.workspace = true
+# macOS treats `é` as one letter and as two as the same name. Such folders must share a lock.
+unicode-normalization = "0.1"
+
+[target.'cfg(unix)'.dependencies]
+# It opens each folder of a path from the one before it, and never follows a link. The standard library cannot do that.
+rustix = { version = "1", features = ["fs"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

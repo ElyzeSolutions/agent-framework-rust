@@ -23,12 +23,18 @@ fn joined(contents: Vec<Content>) -> Vec<Content> {
 fn test_agent_response_from_updates_preserves_refusal_marker() {
     let marker = json!({"model_output_kind": "refusal"});
     let parts = ["I cannot ", "help."].map(|text| with_properties(Content::text(text), &marker));
-    let contents = joined(parts.into());
+    let updates = parts.map(|content| AgentResponseUpdate {
+        contents: vec![content],
+        ..AgentResponseUpdate::text_part("")
+    });
+    let response = AgentResponse::from_updates(updates).unwrap();
     assert_eq!(
-        contents,
+        response.messages[0].contents,
         [with_properties(Content::text("I cannot help."), &marker)]
     );
-    assert!(contents[0].is_refusal());
+    assert!(response.messages[0].contents[0].is_refusal());
+    // A person sees the refusal.
+    assert_eq!(response.text(), "I cannot help.");
 }
 
 #[test]

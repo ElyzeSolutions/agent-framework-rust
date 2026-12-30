@@ -172,6 +172,7 @@ fn test_chat_response_from_async_generator_output_format() {
 #[test]
 fn test_chat_response_from_async_generator_output_format_in_method() {
     let response = from_stream(SPLIT.iter().map(|part| text("1", part)));
+    assert_eq!(response.text(), r#"{ "response": "Hello" }"#);
     let value = response.parse::<Output>().unwrap().unwrap();
     assert_eq!(value.response, "Hello");
 }

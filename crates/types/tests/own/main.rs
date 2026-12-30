@@ -4,3 +4,4 @@
 mod joining;
 mod json;
 mod long_streams;
+mod reference;

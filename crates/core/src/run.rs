@@ -81,6 +81,8 @@ pub struct PartialRun {
     pub usage: Option<UsageDetails>,
     /// How many times the run called the model.
     pub model_calls: u32,
+    /// The text of the model call that failed, as far as it came. It is not in `messages`.
+    pub open_text: Option<String>,
 }
 
 /// Messages that arrive while a run works. The run takes them before its next model call.
@@ -90,6 +92,11 @@ pub trait MessageSource: Send + Sync {
 
     /// The run took these messages. It says so before the model call that has them.
     fn acknowledge<'a>(&'a self, ids: &'a [String]) -> BoxFuture<'a, Result<()>>;
+
+    /// Ends when a message waits, so a part that would wait longer can go on at once. Without its own version it never ends.
+    fn arrived(&self) -> BoxFuture<'_, ()> {
+        Box::pin(std::future::pending())
+    }
 
     /// Closes the source, because the run has its answer. The answer `false` means that a message came in between: the run goes on.
     fn close(&self) -> BoxFuture<'_, Result<bool>>;

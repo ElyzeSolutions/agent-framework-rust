@@ -6,6 +6,7 @@ mod compaction;
 mod events;
 mod facts;
 mod history;
+mod late;
 mod middleware;
 mod session;
 mod stream;

@@ -1,5 +1,7 @@
 //! The rule that gives each test of Microsoft its Rust name. README.md explains it.
 
+use std::collections::BTreeSet;
+
 /// The Rust test that belongs to a Python test, with its test target: `core::test_types::test_x::test_y`.
 pub fn python(package: &str, id: &str) -> String {
     let mut parts = id.split("::");
@@ -22,6 +24,21 @@ pub fn dotnet(id: &str) -> String {
         .chain(names)
         .collect::<Vec<_>>()
         .join("::")
+}
+
+/// The name without topic modules: a large file of Microsoft is split into files such as `test_types/media.rs`, so a test can be
+/// `core::test_types::media::test_x`. The class stays when a module has its name.
+pub fn without_topics(name: &str, known: &BTreeSet<&str>) -> Option<String> {
+    let parts: Vec<&str> = name.split("::").collect();
+    let [target, file, modules @ .., test] = parts.as_slice() else {
+        return None;
+    };
+    let classes = modules.iter().map(Some).chain([None]);
+    let names = classes.map(|class| match class {
+        Some(class) => format!("{target}::{file}::{class}::{test}"),
+        None => format!("{target}::{file}::{test}"),
+    });
+    names.into_iter().find(|name| known.contains(name.as_str()))
 }
 
 /// The test target for the tests of .NET.

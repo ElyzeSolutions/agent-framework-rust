@@ -8,6 +8,7 @@ use std::path::Path;
 
 use crate::catalog::{self, Catalog, Listed};
 use crate::error::Error;
+use crate::results::Outcome;
 use crate::rust_tests::{self, Runs, RustTest};
 use crate::sources::Language;
 use crate::{names, sources};
@@ -50,6 +51,25 @@ pub struct Judgement {
     pub problems: Vec<String>,
 }
 
+impl Judgement {
+    /// Gives saved results the names without topic modules. A failure counts more than a success.
+    pub fn name_results(&self, results: BTreeMap<String, Outcome>) -> BTreeMap<String, Outcome> {
+        let cases = self.packages.iter().flat_map(|package| &package.cases);
+        let known: BTreeSet<&str> = cases.map(|case| case.test.rust.as_str()).collect();
+        let mut named = BTreeMap::new();
+        for (name, outcome) in results {
+            let short = if known.contains(name.as_str()) {
+                None
+            } else {
+                names::without_topics(&name, &known)
+            };
+            let kept = named.entry(short.unwrap_or(name)).or_insert(outcome);
+            *kept = outcome.max(*kept);
+        }
+        named
+    }
+}
+
 type RustTests = BTreeMap<String, RustTest>;
 
 /// Compares the catalogs, our answers and our Rust tests.
@@ -61,12 +81,13 @@ pub fn judge(root: &Path) -> Result<Judgement, Error> {
 
     let mut problems = rust.problems;
     problems.extend(same_names(&catalogs));
+    let tests = without_topics(rust.tests, &known(&catalogs), &mut problems);
     let is_python = |catalog: &Catalog| catalog.language == Language::Python;
     let (python, dotnet) = catalogs.into_iter().partition(is_python);
-    let mut packages = python::judge(&parity, python, &rust.tests, &mut problems)?;
-    let answers = dotnet::judge(&parity, dotnet, &packages, &rust.tests, &mut problems)?;
+    let mut packages = python::judge(&parity, python, &tests, &mut problems)?;
+    let answers = dotnet::judge(&parity, dotnet, &packages, &tests, &mut problems)?;
     packages.extend(answers);
-    problems.extend(misplaced(&packages, &rust.tests));
+    problems.extend(misplaced(&packages, &tests));
     Ok(Judgement { packages, problems })
 }
 
@@ -76,6 +97,38 @@ fn targets(catalogs: &[Catalog]) -> BTreeSet<String> {
         Language::Dotnet => names::DOTNET.to_owned(),
     };
     catalogs.iter().map(target).collect()
+}
+
+fn known(catalogs: &[Catalog]) -> BTreeSet<&str> {
+    let tests = catalogs.iter().flat_map(|catalog| &catalog.tests);
+    tests.map(|test| test.rust.as_str()).collect()
+}
+
+/// Gives each test its name without topic modules.
+fn without_topics(
+    found: RustTests,
+    known: &BTreeSet<&str>,
+    problems: &mut Vec<String>,
+) -> RustTests {
+    let mut tests = RustTests::new();
+    for (name, test) in found {
+        let short = if known.contains(name.as_str()) {
+            None
+        } else {
+            names::without_topics(&name, known)
+        };
+        let short = short.unwrap_or(name);
+        if let Some(other) = tests.get(&short) {
+            let files = [other.files.join(", "), test.files.join(", ")];
+            problems.push(format!(
+                "`{short}` is written twice: {}",
+                files.join(" and ")
+            ));
+            continue;
+        }
+        tests.insert(short, test);
+    }
+    tests
 }
 
 /// One Rust test cannot stand for two tests of Microsoft.

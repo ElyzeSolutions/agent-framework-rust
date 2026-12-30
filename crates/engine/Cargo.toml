@@ -1,0 +1,26 @@
+[package]
+name = "agent-framework-rust-engine"
+description = "The tool loop of Agent Framework for Rust: model calls, tool calls, limits, middleware, approvals and recovery"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_engine"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+futures-util.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
+
+[lints]
+workspace = true

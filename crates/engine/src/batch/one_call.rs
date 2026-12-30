@@ -1,0 +1,235 @@
+//! Runs one call: the middleware, the check of the arguments, the tool, and the result.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
+
+use agent_framework_core::types::{Content, Error, FunctionCall, JsonMap};
+use agent_framework_core::{
+    Endpoint, MiddlewareFuture, Next, RunEvent, Tool, ToolCall, ToolContext, ToolError, ToolStatus,
+};
+
+use super::waves::counts;
+use super::{After, Ended, Executable, result};
+use crate::run::Setup;
+
+/// What all calls of a batch share.
+pub(super) struct Scope<'r> {
+    pub(super) setup: &'r Setup,
+    /// The context of a tool, without the ids of its call.
+    pub(super) context: ToolContext,
+}
+
+/// What is known about one call while it runs. It outlives the call, so a stop of the batch loses no result.
+#[derive(Default)]
+pub(super) struct Track {
+    ended: Mutex<Option<Ended>>,
+    /// The observer knows the start of the call and not its end.
+    is_open: AtomicBool,
+}
+
+impl Track {
+    /// The end of the call, and whether the call started and has no end.
+    pub(super) fn into_parts(self) -> (Option<Ended>, bool) {
+        let ended = self
+            .ended
+            .into_inner()
+            .unwrap_or_else(PoisonError::into_inner);
+        (ended, self.is_open.into_inner())
+    }
+
+    fn end(&self, ended: Ended) {
+        *self.ended.lock().unwrap_or_else(PoisonError::into_inner) = Some(ended);
+        self.is_open.store(false, Ordering::Release);
+    }
+}
+
+/// The innermost step: it checks the arguments and runs the tool.
+struct Body {
+    /// Arguments that are checked already. Middleware that does not change them causes no second check.
+    checked: Option<JsonMap>,
+}
+
+impl Endpoint<ToolCall> for Body {
+    fn call<'a>(&'a self, call: &'a mut ToolCall) -> MiddlewareFuture<'a, ToolCall> {
+        Box::pin(async move {
+            if self.checked.as_ref() != Some(&call.arguments) {
+                call.arguments = call.tool().check_arguments(call.arguments.clone())?;
+            }
+            let work = call
+                .tool()
+                .run(call.arguments.clone(), call.context.clone());
+            let output = work.await?;
+            call.output = Some(output);
+            Ok(())
+        })
+    }
+}
+
+/// Runs one call and writes its end into the track. The answer is a reason to stop the batch.
+pub(super) async fn one_call(
+    scope: &Scope<'_>,
+    executable: Executable,
+    track: &Track,
+) -> Option<Error> {
+    let setup = scope.setup;
+    let started = setup.config.clock.now();
+    let event = started_event(&executable.call);
+    // The tool waits for the observer. Without a saved start, nobody knows after a crash that the tool ran.
+    if let Err(error) = setup.observe(event).await {
+        return Some(error);
+    }
+    track.is_open.store(true, Ordering::Release);
+    let id = executable
+        .call
+        .as_function_call()
+        .and_then(|call| call.id.clone());
+    let (ended, status) = run_call(scope, executable).await;
+    let abort = match &ended.after {
+        After::Abort(error) => Some(error.clone()),
+        _ => None,
+    };
+    setup.keep_result(&ended);
+    track.end(ended);
+    let end = RunEvent::ToolEnded {
+        id: id.unwrap_or_default(),
+        status,
+        duration: setup.config.clock.now().saturating_duration_since(started),
+    };
+    let verdict = setup.observe(end).await;
+    abort.or(verdict.err())
+}
+
+pub(super) fn started_event(call: &Content) -> RunEvent {
+    let call = call.as_function_call();
+    let part = |read: fn(&FunctionCall) -> String| call.map_or_default(read);
+    RunEvent::ToolStarted {
+        id: part(|call| call.id.clone().unwrap_or_default()),
+        call_id: part(|call| call.call_id.clone()),
+        name: part(|call| call.name.clone()),
+    }
+}
+
+async fn run_call(scope: &Scope<'_>, executable: Executable) -> (Ended, ToolStatus) {
+    let Executable {
+        call,
+        tool,
+        is_approved,
+    } = executable;
+    let Some(tool) = tool else {
+        let ended = Ended {
+            contents: vec![result::unknown(&call)],
+            after: After::Next,
+            counts: true,
+        };
+        return (ended, ToolStatus::Refused);
+    };
+    let is_counted = counts(Some(&tool));
+    let mut state = prepare(scope, &call, tool, is_approved);
+    let body = Body {
+        checked: state.checked,
+    };
+    let next = Next::new(&scope.setup.tool_middleware, &body);
+    let end = next.run(&mut state.call).await;
+    let (mut ended, status) = finish(scope.setup, &call, state.call.output, end);
+    ended.counts &= is_counted;
+    (ended, status)
+}
+
+struct Prepared {
+    call: ToolCall,
+    checked: Option<JsonMap>,
+}
+
+/// Middleware sees checked arguments when they are right, and the raw ones when they are not. Then it can repair them.
+fn prepare(scope: &Scope<'_>, call: &Content, tool: Tool, is_approved: bool) -> Prepared {
+    let body = call.as_function_call();
+    let raw = body.map_or_default(FunctionCall::arguments_map);
+    let checked = tool.check_arguments(raw.clone()).ok();
+    let mut context = scope.context.clone();
+    if let Some(body) = body {
+        context.id = body.id.clone().unwrap_or_default();
+        context.call_id.clone_from(&body.call_id);
+    }
+    let call = ToolCall::new(tool, checked.clone().unwrap_or(raw), context);
+    Prepared {
+        call: if is_approved { call.approved() } else { call },
+        checked,
+    }
+}
+
+/// Makes the parts of the call from its end. A result that a middleware set wins over the one in a signal.
+fn finish(
+    setup: &Setup,
+    call: &Content,
+    output: Option<Vec<Content>>,
+    end: Result<(), ToolError>,
+) -> (Ended, ToolStatus) {
+    let config = &*setup.config;
+    let ended = |contents, after| Ended {
+        contents,
+        after,
+        counts: true,
+    };
+    let error = match end {
+        Ok(()) => {
+            let contents = output.unwrap_or_default();
+            // A middleware can ask a person in the place of the tool. Then the tool did not run.
+            if let [request] = contents.as_slice()
+                && request.as_approval_request().is_some()
+            {
+                let waiting = Ended {
+                    counts: false,
+                    ..ended(contents, After::Next)
+                };
+                return (waiting, ToolStatus::NeedsInput);
+            }
+            let contents = vec![result::of(call, contents)];
+            return (ended(contents, After::Next), ToolStatus::Completed);
+        }
+        Err(error) => error,
+    };
+    match error {
+        ToolError::EndRun(own) => {
+            let contents = last_result(call, output.or(own).unwrap_or_default());
+            (ended(contents, After::End), ToolStatus::Completed)
+        }
+        ToolError::NeedsInput(contents) => {
+            let contents = result::needs_input(call, contents, config);
+            (ended(contents, After::Next), ToolStatus::NeedsInput)
+        }
+        ToolError::Abort(error) => {
+            let output = output.map(|output| result::of(call, output));
+            let contents = output.into_iter().collect();
+            (ended(contents, After::Abort(error)), ToolStatus::Failed)
+        }
+        ToolError::InvalidArguments(problem) => {
+            let content = result::bad_arguments(call, &problem, config);
+            (ended(vec![content], After::Next), ToolStatus::BadArguments)
+        }
+        ToolError::Refused(reason) => {
+            // Nothing failed and nothing ran. The model reads why.
+            let refused = Ended {
+                counts: false,
+                ..ended(vec![result::text(call, reason)], After::Next)
+            };
+            (refused, ToolStatus::Refused)
+        }
+        other => {
+            let content = result::failed(call, &result::text_of(&other), config);
+            (ended(vec![content], After::Next), ToolStatus::Failed)
+        }
+    }
+}
+
+/// The parts of a call that ends the run. A finished part or a request stays as it is; everything else becomes the result.
+fn last_result(call: &Content, contents: Vec<Content>) -> Vec<Content> {
+    let is_ready = |content: &Content| {
+        content.user_input_request
+            || content.as_function_result().is_some()
+            || content.as_approval_request().is_some()
+    };
+    match contents.as_slice() {
+        [content] if is_ready(content) => contents,
+        _ => vec![result::of(call, contents)],
+    }
+}

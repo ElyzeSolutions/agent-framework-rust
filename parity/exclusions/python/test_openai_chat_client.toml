@@ -1,0 +1,47 @@
+# Tests of `packages/openai/tests/openai/test_openai_chat_client.py` that have no meaning in Rust.
+
+[[exclude]]
+reason = "Tracing tools of Python replace the answer object of the provider library with another class. The Rust client reads the bytes itself, so no such object exists."
+tests = [
+    "openai/tests/openai/test_openai_chat_client.py::test_streaming_response_without_headers_attribute_does_not_crash",
+    "openai/tests/openai/test_openai_chat_client.py::test_streaming_survives_telemetry_wrapped_raw_response",
+    "openai/tests/openai/test_openai_chat_client.py::test_streaming_accepts_raw_response_that_is_already_an_event_stream",
+]
+
+[[exclude]]
+reason = "The test calls the real service with a wrong key and only sees that this fails. Our tests never call the internet, and other tests check a refused request."
+tests = [
+    "openai/tests/openai/test_openai_chat_client.py::test_get_response_streaming_with_response_format",
+]
+
+[[exclude]]
+reason = "Copy and pickle of exceptions are parts of Python. A Rust error is a normal value, and its clone shares all details."
+tests = [
+    "openai/tests/openai/test_openai_chat_client.py::test_streaming_error_exception_round_trip_preserves_state",
+]
+
+[[exclude]]
+reason = "The test runs a graph workflow. Workflows are not in version 1."
+tests = [
+    "openai/tests/openai/test_openai_chat_client.py::test_completed_computer_pair_does_not_pause_workflow",
+    "openai/tests/openai/test_openai_chat_client.py::test_openai_mixed_computer_and_function_waits_for_screenshot",
+]
+
+[[exclude]]
+reason = "Older Python packages override a private method of the client, so its parameters may not change. Rust has no such override; a hook with a typed interface replaces it."
+tests = [
+    "openai/tests/openai/test_openai_chat_client.py::test_parse_chunk_from_openai_keeps_the_released_override_signature",
+    "openai/tests/openai/test_openai_chat_client.py::test_function_call_output_dedup_survives_a_released_style_override",
+]
+
+[[exclude]]
+reason = "The test sends a citation through the AG-UI protocol. AG-UI is not in version 1."
+tests = [
+    "openai/tests/openai/test_openai_chat_client.py::test_completed_sharepoint_citations_reach_agui_stream",
+]
+
+[[exclude]]
+reason = "The test needs the security labels of the Python agent (FIDES). They are not in version 1."
+tests = [
+    "openai/tests/openai/test_openai_chat_client.py::test_fides_rejects_background_resume_without_authoritative_state",
+]

@@ -1,13 +1,198 @@
-# The files with Python tests that belong to version 1 (`in`), and those that do not (`out`), each with a reason.
+# The Python files of Microsoft that this project ports (`in`), and those that it does not (`out`), each with a reason.
+# Every feature is in scope. A file is only out when it tests Python itself, or needs a live service.
 # A file of Microsoft that is not here is an error.
+
+[a2a]
+in = [
+  "tests/test_a2a_agent.py",
+  "tests/test_a2a_executor.py",
+  "tests/test_a2a_group_chat.py",
+  "tests/test_utils.py",
+]
+
+[ag-ui]
+in = [
+  "tests/ag_ui/golden/test_scenario_agentic_chat.py",
+  "tests/ag_ui/golden/test_scenario_backend_tools.py",
+  "tests/ag_ui/golden/test_scenario_deterministic_state.py",
+  "tests/ag_ui/golden/test_scenario_generative_ui_agent.py",
+  "tests/ag_ui/golden/test_scenario_generative_ui_tool.py",
+  "tests/ag_ui/golden/test_scenario_hitl.py",
+  "tests/ag_ui/golden/test_scenario_predictive_state.py",
+  "tests/ag_ui/golden/test_scenario_shared_state.py",
+  "tests/ag_ui/golden/test_scenario_subgraphs.py",
+  "tests/ag_ui/golden/test_scenario_workflow.py",
+  "tests/ag_ui/test_a2ui.py",
+  "tests/ag_ui/test_ag_ui_client.py",
+  "tests/ag_ui/test_agent_wrapper_comprehensive.py",
+  "tests/ag_ui/test_approval_lifecycle.py",
+  "tests/ag_ui/test_approval_result_event.py",
+  "tests/ag_ui/test_approval_state.py",
+  "tests/ag_ui/test_confirm_changes_snapshot.py",
+  "tests/ag_ui/test_endpoint.py",
+  "tests/ag_ui/test_event_converters.py",
+  "tests/ag_ui/test_forwarded_props_in_metadata.py",
+  "tests/ag_ui/test_handoff_replay.py",
+  "tests/ag_ui/test_http_round_trip.py",
+  "tests/ag_ui/test_http_service.py",
+  "tests/ag_ui/test_identity_owners.py",
+  "tests/ag_ui/test_message_adapters.py",
+  "tests/ag_ui/test_message_hygiene.py",
+  "tests/ag_ui/test_multi_turn.py",
+  "tests/ag_ui/test_predictive_state.py",
+  "tests/ag_ui/test_public_exports.py",
+  "tests/ag_ui/test_run.py",
+  "tests/ag_ui/test_run_common.py",
+  "tests/ag_ui/test_service_thread_id.py",
+  "tests/ag_ui/test_snapshot_session.py",
+  "tests/ag_ui/test_snapshots.py",
+  "tests/ag_ui/test_structured_output.py",
+  "tests/ag_ui/test_subgraphs_example_agent.py",
+  "tests/ag_ui/test_tooling.py",
+  "tests/ag_ui/test_types.py",
+  "tests/ag_ui/test_utils.py",
+  "tests/ag_ui/test_workflow_agent.py",
+  "tests/ag_ui/test_workflow_agent_tool_detection.py",
+  "tests/ag_ui/test_workflow_agent_tool_rejection.py",
+  "tests/ag_ui/test_workflow_run.py",
+  "tests/ag_ui/test_workflow_scope_ownership.py",
+]
+
+[anthropic]
+in = [
+  "tests/test_anthropic_client.py",
+  "tests/test_anthropic_provider_clients.py",
+]
+
+[azure-ai-search]
+in = [
+  "tests/test_aisearch_context_provider.py",
+  "tests/test_vector_store.py",
+  "tests/test_vector_store_integration.py",
+]
+
+[azure-contentunderstanding]
+in = [
+  "tests/cu/test_context_provider.py",
+  "tests/cu/test_integration.py",
+  "tests/cu/test_models.py",
+]
+
+[azure-cosmos-memory]
+in = [
+  "tests/test_context_provider.py",
+]
+
+[[azure-cosmos-memory.out]]
+reason = "Live tests against a service or an emulator."
+files = [
+  "tests/test_emulator.py",
+  "tests/test_integration.py",
+]
+
+[azure-cosmos]
+in = [
+  "tests/azure_cosmos/test_vector_store.py",
+  "tests/azure_cosmos/test_vector_store_integration.py",
+  "tests/test_cosmos_checkpoint_storage.py",
+  "tests/test_cosmos_history_provider.py",
+]
+
+[azure-documentdb]
+in = [
+  "tests/azure_documentdb/test_integration.py",
+  "tests/azure_documentdb/test_settings.py",
+  "tests/azure_documentdb/test_vector_store.py",
+]
+
+[azurefunctions]
+in = [
+  "tests/integration_tests/test_01_single_agent.py",
+  "tests/integration_tests/test_02_multi_agent.py",
+  "tests/integration_tests/test_03_reliable_streaming.py",
+  "tests/integration_tests/test_04_single_agent_orchestration_chaining.py",
+  "tests/integration_tests/test_05_multi_agent_orchestration_concurrency.py",
+  "tests/integration_tests/test_06_multi_agent_orchestration_conditionals.py",
+  "tests/integration_tests/test_07_single_agent_orchestration_hitl.py",
+  "tests/integration_tests/test_08_mcp_server.py",
+  "tests/integration_tests/test_09_workflow_shared_state.py",
+  "tests/integration_tests/test_10_workflow_no_shared_state.py",
+  "tests/integration_tests/test_11_workflow_parallel.py",
+  "tests/integration_tests/test_12_workflow_hitl.py",
+  "tests/integration_tests/test_13_workflow_subworkflow_hitl.py",
+  "tests/integration_tests/test_14_conversation_compaction.py",
+  "tests/integration_tests/test_16_live_media_retention.py",
+  "tests/test_app.py",
+  "tests/test_azurefunctions_workflow_initial_input.py",
+  "tests/test_entity_operation_privacy_af.py",
+  "tests/test_entity_schema_upgrade_af.py",
+  "tests/test_errors.py",
+  "tests/test_func_utils.py",
+  "tests/test_hitl_context.py",
+  "tests/test_integration_sample_coverage.py",
+  "tests/test_migration_host_boundaries_af.py",
+  "tests/test_migration_json_af.py",
+  "tests/test_multi_agent.py",
+  "tests/test_native_json_payload_af.py",
+  "tests/test_poll_decode_privacy_af.py",
+  "tests/test_reader_storage_and_delivery_af.py",
+  "tests/test_retention_registration_af.py",
+  "tests/test_routes.py",
+  "tests/test_runtime_host_boundaries_af.py",
+  "tests/test_runtime_launcher_isolation.py",
+  "tests/test_sample_compaction_order_af.py",
+  "tests/test_shared_state_consumers.py",
+  "tests/test_workflow.py",
+  "tests/test_workflow_agent_rejection_backlog.py",
+  "tests/test_workflow_child_provenance_af.py",
+  "tests/test_workflow_dispatch_admission_af.py",
+  "tests/test_workflow_generic_hitl_af.py",
+  "tests/test_workflow_hitl_lifecycle_af.py",
+  "tests/test_workflow_malformed_backlog_af.py",
+  "tests/test_workflow_protocol_boundaries_af.py",
+]
+
+[bedrock]
+in = [
+  "tests/bedrock/test_bedrock_embedding_client.py",
+  "tests/test_bedrock_client.py",
+  "tests/test_bedrock_settings.py",
+  "tests/test_bedrock_structured_output.py",
+]
+
+[chatkit]
+in = [
+  "tests/test_converter.py",
+  "tests/test_streaming.py",
+]
+
+[claude]
+in = [
+  "tests/test_claude_agent.py",
+]
+
+[cohere]
+in = [
+  "tests/cohere/test_cohere_embedding_client.py",
+]
+
+[copilotstudio]
+in = [
+  "tests/test_acquire_token.py",
+  "tests/test_copilot_agent.py",
+]
 
 [core]
 in = [
+  "tests/core/test_agent_hooks.py",
   "tests/core/test_agents.py",
   "tests/core/test_as_tool_kwargs_propagation.py",
   "tests/core/test_clients.py",
   "tests/core/test_compaction.py",
   "tests/core/test_data_uri_media_detection.py",
+  "tests/core/test_embedding_client.py",
+  "tests/core/test_embedding_types.py",
+  "tests/core/test_evaluation.py",
   "tests/core/test_exceptions.py",
   "tests/core/test_filesystem.py",
   "tests/core/test_function_invocation_layout.py",
@@ -18,9 +203,16 @@ in = [
   "tests/core/test_harness_file_access.py",
   "tests/core/test_harness_file_memory.py",
   "tests/core/test_harness_loop.py",
+  "tests/core/test_harness_memory.py",
   "tests/core/test_harness_mode.py",
   "tests/core/test_harness_todo.py",
   "tests/core/test_harness_tool_approval.py",
+  "tests/core/test_in_memory.py",
+  "tests/core/test_local_eval.py",
+  "tests/core/test_mcp.py",
+  "tests/core/test_mcp_http_auth.py",
+  "tests/core/test_mcp_observability.py",
+  "tests/core/test_mcp_skills.py",
   "tests/core/test_middleware.py",
   "tests/core/test_middleware_context_result.py",
   "tests/core/test_middleware_with_agent.py",
@@ -33,12 +225,9 @@ in = [
   "tests/core/test_telemetry.py",
   "tests/core/test_tools.py",
   "tests/core/test_types.py",
+  "tests/core/test_vectors.py",
+  "tests/test_security.py",
   "tests/test_types.py",
-]
-
-[[core.out]]
-reason = "Graph workflows are not in version 1."
-files = [
   "tests/workflow/test_agent_executor.py",
   "tests/workflow/test_agent_executor_tool_calls.py",
   "tests/workflow/test_agent_run_event_typing.py",
@@ -84,49 +273,6 @@ files = [
 ]
 
 [[core.out]]
-reason = "The MCP client is not in version 1."
-files = [
-  "tests/core/test_mcp.py",
-  "tests/core/test_mcp_http_auth.py",
-  "tests/core/test_mcp_observability.py",
-  "tests/core/test_mcp_skills.py",
-]
-
-[[core.out]]
-reason = "Vector stores and embeddings are not in version 1."
-files = [
-  "tests/core/test_embedding_client.py",
-  "tests/core/test_embedding_types.py",
-  "tests/core/test_in_memory.py",
-  "tests/core/test_vectors.py",
-]
-
-[[core.out]]
-reason = "Evaluations are not in version 1."
-files = [
-  "tests/core/test_evaluation.py",
-  "tests/core/test_local_eval.py",
-]
-
-[[core.out]]
-reason = "Security labels are not in version 1."
-files = [
-  "tests/test_security.py",
-]
-
-[[core.out]]
-reason = "The hooks need the external agent-hooks SDK for Python."
-files = [
-  "tests/core/test_agent_hooks.py",
-]
-
-[[core.out]]
-reason = "Python marks this memory provider as deprecated. File memory replaces it."
-files = [
-  "tests/core/test_harness_memory.py",
-]
-
-[[core.out]]
 reason = "These tests check how Python finds and loads optional packages."
 files = [
   "tests/core/test_azure_namespace.py",
@@ -154,65 +300,222 @@ files = [
   "tests/core/test_tools_future_annotations.py",
 ]
 
-[openai]
+[declarative]
 in = [
-  "tests/openai/test_exceptions.py",
-  "tests/openai/test_injected_client_model.py",
-  "tests/openai/test_openai_chat_client.py",
-  "tests/openai/test_openai_chat_client_azure.py",
-  "tests/openai/test_openai_shared.py",
+  "tests/declarative/test_default_mcp_tool_handler.py",
+  "tests/test_declarative_approval_binding.py",
+  "tests/test_declarative_loader.py",
+  "tests/test_declarative_models.py",
+  "tests/test_declarative_state_path_safety.py",
+  "tests/test_default_http_request_handler.py",
+  "tests/test_function_tool_executor.py",
+  "tests/test_graph_coverage.py",
+  "tests/test_graph_executors.py",
+  "tests/test_graph_workflow_integration.py",
+  "tests/test_http_request_executor.py",
+  "tests/test_http_request_yaml_integration.py",
+  "tests/test_invoke_mcp_tool_executor.py",
+  "tests/test_powerfx_functions.py",
+  "tests/test_powerfx_safe.py",
+  "tests/test_powerfx_yaml_compatibility.py",
+  "tests/test_workflow_factory.py",
+  "tests/test_workflow_generated_ids.py",
+  "tests/test_workflow_samples_integration.py",
+  "tests/test_workflow_state.py",
 ]
 
-[[openai.out]]
-reason = "The Chat Completions API is not in version 1."
-files = [
-  "tests/openai/test_openai_chat_completion_client.py",
-  "tests/openai/test_openai_chat_completion_client_azure.py",
-  "tests/openai/test_openai_chat_completion_client_base.py",
+[devui]
+in = [
+  "tests/devui/test_approval_validation.py",
+  "tests/devui/test_checkpoints.py",
+  "tests/devui/test_cleanup_hooks.py",
+  "tests/devui/test_conversations.py",
+  "tests/devui/test_deployment.py",
+  "tests/devui/test_discovery.py",
+  "tests/devui/test_execution.py",
+  "tests/devui/test_mapper.py",
+  "tests/devui/test_multimodal_workflow.py",
+  "tests/devui/test_openai_sdk_integration.py",
+  "tests/devui/test_schema_generation.py",
+  "tests/devui/test_server.py",
+  "tests/devui/test_ui_memory_regression.py",
 ]
 
-[[openai.out]]
-reason = "Vector stores and embeddings are not in version 1."
-files = [
-  "tests/openai/test_openai_embedding_client.py",
-  "tests/openai/test_openai_embedding_client_azure.py",
+[duckdb]
+in = [
+  "tests/duckdb/test_collection.py",
+  "tests/duckdb/test_settings.py",
 ]
 
-[[openai.out]]
-reason = "Live tests of the AG-UI server, which is not in version 1."
-files = [
-  "tests/openai/test_agui_provider_matrix.py",
-]
-
-[[openai.out]]
-reason = "This test checks how Python loads the package."
-files = [
-  "tests/openai/test_openai_imports.py",
+[durabletask]
+in = [
+  "tests/integration_tests/test_01_dt_single_agent.py",
+  "tests/integration_tests/test_02_dt_multi_agent.py",
+  "tests/integration_tests/test_03_dt_single_agent_streaming.py",
+  "tests/integration_tests/test_04_dt_single_agent_orchestration_chaining.py",
+  "tests/integration_tests/test_05_dt_multi_agent_orchestration_concurrency.py",
+  "tests/integration_tests/test_06_dt_multi_agent_orchestration_conditionals.py",
+  "tests/integration_tests/test_07_dt_single_agent_orchestration_hitl.py",
+  "tests/integration_tests/test_08_dt_workflow.py",
+  "tests/integration_tests/test_09_dt_workflow_hitl.py",
+  "tests/integration_tests/test_11_dt_subworkflow.py",
+  "tests/integration_tests/test_12_dt_subworkflow_hitl.py",
+  "tests/integration_tests/test_13_dt_conversation_compaction.py",
+  "tests/integration_tests/test_14_dt_external_history_redis.py",
+  "tests/integration_tests/test_15_dt_live_retention.py",
+  "tests/test_agent_session_id.py",
+  "tests/test_callback_raw_isolation.py",
+  "tests/test_client.py",
+  "tests/test_compaction_id_restoration.py",
+  "tests/test_compaction_ownership.py",
+  "tests/test_completion_evidence_migration.py",
+  "tests/test_delivery_lifecycle.py",
+  "tests/test_delivery_producer_fidelity.py",
+  "tests/test_delivery_producer_preflight.py",
+  "tests/test_delivery_transition.py",
+  "tests/test_durable_agent_state.py",
+  "tests/test_durable_entities.py",
+  "tests/test_durable_history_autoswap.py",
+  "tests/test_durabletask_workflow_initial_input.py",
+  "tests/test_entity_migration_dts.py",
+  "tests/test_entity_retry_and_diagnostics.py",
+  "tests/test_entity_schema_upgrade.py",
+  "tests/test_entity_session_store.py",
+  "tests/test_entity_session_store_lifecycle.py",
+  "tests/test_entity_session_store_parity.py",
+  "tests/test_executors.py",
+  "tests/test_history_append_atomicity.py",
+  "tests/test_history_audit_ownership.py",
+  "tests/test_history_content_presence.py",
+  "tests/test_history_explicit_preparation.py",
+  "tests/test_history_external_audit_compaction.py",
+  "tests/test_history_flush_atomicity.py",
+  "tests/test_history_identity_admission.py",
+  "tests/test_history_input_contract.py",
+  "tests/test_history_instance_hooks.py",
+  "tests/test_history_media.py",
+  "tests/test_history_metadata.py",
+  "tests/test_history_noop.py",
+  "tests/test_history_occurrence.py",
+  "tests/test_history_owner_admission.py",
+  "tests/test_history_payload.py",
+  "tests/test_history_preparation.py",
+  "tests/test_history_projection_atomicity.py",
+  "tests/test_history_provider_hooks.py",
+  "tests/test_history_reconciliation.py",
+  "tests/test_history_skipped_entries.py",
+  "tests/test_history_staging_validation.py",
+  "tests/test_history_success_acceptance.py",
+  "tests/test_history_version_guard.py",
+  "tests/test_host_registration_boundaries_dt.py",
+  "tests/test_invocation_safety.py",
+  "tests/test_live_retention_json_oracles.py",
+  "tests/test_media_retention_boundaries.py",
+  "tests/test_migration_host_boundaries.py",
+  "tests/test_migration_input_provenance.py",
+  "tests/test_migration_retry_identity.py",
+  "tests/test_migration_write_binding.py",
+  "tests/test_models.py",
+  "tests/test_native_json_payload_dt.py",
+  "tests/test_native_migration_json.py",
+  "tests/test_native_poll_boundary.py",
+  "tests/test_orchestration_context.py",
+  "tests/test_private_history_boundaries.py",
+  "tests/test_private_history_pipeline.py",
+  "tests/test_reader_storage_and_delivery_dt.py",
+  "tests/test_registration_settings_compatibility.py",
+  "tests/test_reset_primary_boundaries.py",
+  "tests/test_response_content_containers.py",
+  "tests/test_response_roundtrip_fidelity.py",
+  "tests/test_response_snapshot_preflight.py",
+  "tests/test_response_strict_json.py",
+  "tests/test_response_utils_codec.py",
+  "tests/test_retention.py",
+  "tests/test_retention_audit_policy.py",
+  "tests/test_retention_control_capacity.py",
+  "tests/test_retention_delivery_window.py",
+  "tests/test_retention_prune_batches.py",
+  "tests/test_retention_registration_dt.py",
+  "tests/test_retention_replay_atomicity.py",
+  "tests/test_retention_revision.py",
+  "tests/test_retention_telemetry.py",
+  "tests/test_retention_tool_occurrences.py",
+  "tests/test_retention_write_acknowledgement.py",
+  "tests/test_runner_context.py",
+  "tests/test_runtime_audit_receipts.py",
+  "tests/test_runtime_host_boundaries.py",
+  "tests/test_runtime_invocation_progress.py",
+  "tests/test_runtime_retry_options.py",
+  "tests/test_runtime_sample_subworkflow.py",
+  "tests/test_runtime_sample_taskhub_guard.py",
+  "tests/test_runtime_sessions.py",
+  "tests/test_runtime_stream_fallback.py",
+  "tests/test_runtime_streaming_sample.py",
+  "tests/test_runtime_transactions.py",
+  "tests/test_runtime_validation_privacy.py",
+  "tests/test_sample_compaction_order.py",
+  "tests/test_sample_deployment_boundaries.py",
+  "tests/test_sample_redis_lifecycle.py",
+  "tests/test_sdk_task_contracts.py",
+  "tests/test_service_commit_boundaries.py",
+  "tests/test_service_leaf_acceptance.py",
+  "tests/test_service_nested_preparation.py",
+  "tests/test_service_raw_copy.py",
+  "tests/test_shared_approval_transport.py",
+  "tests/test_shared_history_provider.py",
+  "tests/test_shared_history_state.py",
+  "tests/test_shared_json_conformance.py",
+  "tests/test_shared_legacy_migration.py",
+  "tests/test_shared_response.py",
+  "tests/test_shared_state_consumers_dt.py",
+  "tests/test_shared_transcript.py",
+  "tests/test_shared_value_policy.py",
+  "tests/test_shared_write_admission.py",
+  "tests/test_shim.py",
+  "tests/test_state_migration_contracts.py",
+  "tests/test_state_reader.py",
+  "tests/test_subworkflow_orchestration.py",
+  "tests/test_worker.py",
+  "tests/test_workflow_activity.py",
+  "tests/test_workflow_agent_queue.py",
+  "tests/test_workflow_bounded_ids.py",
+  "tests/test_workflow_child_provenance.py",
+  "tests/test_workflow_client.py",
+  "tests/test_workflow_context_presence.py",
+  "tests/test_workflow_dispatch_admission.py",
+  "tests/test_workflow_generic_hitl.py",
+  "tests/test_workflow_hitl_lifecycle.py",
+  "tests/test_workflow_initial_occurrence.py",
+  "tests/test_workflow_input_coercion.py",
+  "tests/test_workflow_mapping.py",
+  "tests/test_workflow_mixed_hitl_scheduling.py",
+  "tests/test_workflow_naming.py",
+  "tests/test_workflow_protocol_boundaries_dt.py",
+  "tests/test_workflow_registration.py",
+  "tests/test_workflow_routing.py",
+  "tests/test_workflow_routing_and_state_contracts.py",
+  "tests/test_workflow_sdk_history_replay.py",
+  "tests/test_workflow_selection_occurrences.py",
+  "tests/test_workflow_serialization.py",
+  "tests/test_workflow_start_admission.py",
+  "tests/test_workflow_state_baseline.py",
+  "tests/test_workflow_state_write_intent.py",
+  "tests/test_workflow_tuple_annotations.py",
 ]
 
 [foundry]
 in = [
   "tests/foundry/test_foundry_agent.py",
   "tests/foundry/test_foundry_chat_client.py",
+  "tests/foundry/test_foundry_embedding_client.py",
   "tests/foundry/test_foundry_memory_provider.py",
   "tests/foundry/test_oauth_helpers.py",
   "tests/foundry/test_to_prompt_agent.py",
-]
-
-[[foundry.out]]
-reason = "Vector stores and embeddings are not in version 1."
-files = [
-  "tests/foundry/test_foundry_embedding_client.py",
-]
-
-[[foundry.out]]
-reason = "Evaluations are not in version 1."
-files = [
   "tests/test_foundry_evals.py",
 ]
 
 [[foundry.out]]
-reason = "Live tests of the AG-UI server, which is not in version 1."
+reason = "Live tests of the AG-UI server against a model service."
 files = [
   "tests/foundry/test_agui_provider_matrix.py",
 ]
@@ -224,32 +527,235 @@ files = [
   "tests/test_foundry_imports.py",
 ]
 
-[azure-cosmos]
+[foundry_hosting]
 in = [
-  "tests/test_cosmos_history_provider.py",
+  "tests/foundry_hosting/test_conftest.py",
+  "tests/foundry_hosting/test_host_options.py",
+  "tests/foundry_hosting/test_workflow_state.py",
+  "tests/test_foundry_hosting_imports.py",
+  "tests/test_scope.py",
+  "tests/test_state_store.py",
 ]
 
-[[azure-cosmos.out]]
-reason = "Vector stores and embeddings are not in version 1."
-files = [
-  "tests/azure_cosmos/test_vector_store.py",
-  "tests/azure_cosmos/test_vector_store_integration.py",
-]
-
-[[azure-cosmos.out]]
-reason = "Checkpoints belong to graph workflows, which are not in version 1."
-files = [
-  "tests/test_cosmos_checkpoint_storage.py",
-]
-
-[azure-cosmos-memory]
+[foundry_hosting_a2a]
 in = [
-  "tests/test_context_provider.py",
+  "tests/test_a2a.py",
 ]
 
-[[azure-cosmos-memory.out]]
-reason = "Live tests against a service or an emulator."
+[foundry_hosting_invocations]
+in = [
+  "tests/foundry_hosting_invocations/test_invocations_workflow.py",
+  "tests/test_invocations.py",
+  "tests/test_invocations_int.py",
+]
+
+[foundry_hosting_responses]
+in = [
+  "tests/foundry_hosting_responses/test_native_responses.py",
+  "tests/test_request.py",
+  "tests/test_responses.py",
+  "tests/test_responses_int.py",
+  "tests/test_toolbox_hosting.py",
+]
+
+[foundry_local]
+in = [
+  "tests/test_foundry_local_client.py",
+]
+
+[gemini]
+in = [
+  "tests/gemini/test_gemini_embedding_client.py",
+  "tests/test_gemini_client.py",
+]
+
+[github_copilot]
+in = [
+  "tests/test_github_copilot_agent.py",
+]
+
+[hosting-a2a]
+in = [
+  "tests/hosting_a2a/test_adapters.py",
+  "tests/hosting_a2a/test_conversion.py",
+]
+
+[hosting-mcp]
+in = [
+  "tests/hosting_mcp/test_agent_tool.py",
+  "tests/hosting_mcp/test_conversion.py",
+  "tests/hosting_mcp/test_integration.py",
+  "tests/hosting_mcp/test_workflow_tool.py",
+]
+
+[hosting-responses]
+in = [
+  "tests/hosting_responses/test_http_round_trip.py",
+  "tests/hosting_responses/test_parsing.py",
+]
+
+[hosting-telegram]
+in = [
+  "tests/hosting_telegram/test_parsing.py",
+  "tests/hosting_telegram/test_rendering.py",
+]
+
+[hosting]
+in = [
+  "tests/hosting/test_state.py",
+]
+
+[hyperlight]
+in = [
+  "tests/hyperlight/test_execution_control.py",
+  "tests/hyperlight/test_execution_limits.py",
+  "tests/hyperlight/test_hyperlight_codeact.py",
+]
+
+[mem0]
+in = [
+  "tests/test_mem0_context_provider.py",
+]
+
+[mistral]
+in = [
+  "tests/mistral/test_mistral_chat_client.py",
+  "tests/mistral/test_mistral_embedding_client.py",
+]
+
+[mongodb]
+in = [
+  "tests/mongodb/test_filters.py",
+  "tests/mongodb/test_integration.py",
+  "tests/mongodb/test_settings.py",
+  "tests/mongodb/test_vector_store.py",
+]
+
+[monty]
+in = [
+  "tests/monty/test_monty_codeact.py",
+  "tests/monty/test_monty_codeact_integration.py",
+  "tests/monty/test_monty_runtime.py",
+  "tests/monty/test_mount_gate.py",
+]
+
+[nvidia]
+in = [
+  "tests/nvidia/test_nvidia_embedding_client.py",
+]
+
+[ollama]
+in = [
+  "tests/ollama/test_ollama_embedding_client.py",
+  "tests/test_ollama_chat_client.py",
+]
+
+[openai]
+in = [
+  "tests/openai/test_exceptions.py",
+  "tests/openai/test_injected_client_model.py",
+  "tests/openai/test_openai_chat_client.py",
+  "tests/openai/test_openai_chat_client_azure.py",
+  "tests/openai/test_openai_chat_completion_client.py",
+  "tests/openai/test_openai_chat_completion_client_azure.py",
+  "tests/openai/test_openai_chat_completion_client_base.py",
+  "tests/openai/test_openai_embedding_client.py",
+  "tests/openai/test_openai_embedding_client_azure.py",
+  "tests/openai/test_openai_shared.py",
+]
+
+[[openai.out]]
+reason = "Live tests of the AG-UI server against a model service."
 files = [
-  "tests/test_emulator.py",
-  "tests/test_integration.py",
+  "tests/openai/test_agui_provider_matrix.py",
+]
+
+[[openai.out]]
+reason = "This test checks how Python loads the package."
+files = [
+  "tests/openai/test_openai_imports.py",
+]
+
+[oracle]
+in = [
+  "tests/oracle/test_collection.py",
+  "tests/oracle/test_filters.py",
+  "tests/oracle/test_integration.py",
+  "tests/oracle/test_settings.py",
+]
+
+[orchestrations]
+in = [
+  "tests/test_checkpoint_types.py",
+  "tests/test_concurrent.py",
+  "tests/test_group_chat.py",
+  "tests/test_handoff.py",
+  "tests/test_magentic.py",
+  "tests/test_orchestration_intermediate_vs_terminal.py",
+  "tests/test_orchestration_request_info.py",
+  "tests/test_sequential.py",
+]
+
+[postgres]
+in = [
+  "tests/test_postgres.py",
+  "tests/test_postgres_integration.py",
+  "tests/test_postgres_settings.py",
+]
+
+[purview]
+in = [
+  "tests/purview/test_cache.py",
+  "tests/purview/test_chat_middleware.py",
+  "tests/purview/test_exceptions.py",
+  "tests/purview/test_middleware.py",
+  "tests/purview/test_processor.py",
+  "tests/purview/test_purview_client.py",
+  "tests/purview/test_purview_models.py",
+  "tests/purview/test_settings.py",
+]
+
+[qdrant]
+in = [
+  "tests/qdrant/test_collection.py",
+  "tests/qdrant/test_filters.py",
+  "tests/qdrant/test_server_filters.py",
+  "tests/qdrant/test_settings.py",
+]
+
+[redis]
+in = [
+  "tests/test_context_provider_edges.py",
+  "tests/test_context_provider_integration.py",
+  "tests/test_context_provider_sdk.py",
+  "tests/test_providers.py",
+  "tests/test_vector_settings.py",
+  "tests/test_vector_store.py",
+]
+
+[sql-server]
+in = [
+  "tests/sql_server/test_integration.py",
+  "tests/sql_server/test_sql.py",
+  "tests/sql_server/test_vector_store.py",
+]
+
+[tools]
+in = [
+  "tests/test_docker_shell_tool.py",
+  "tests/test_local_shell_tool.py",
+  "tests/test_policy.py",
+  "tests/test_security.py",
+  "tests/test_shell_environment_provider.py",
+  "tests/test_shell_killtree.py",
+  "tests/test_shell_parse_rc.py",
+  "tests/test_shell_resolve.py",
+  "tests/test_shell_result.py",
+  "tests/test_shell_truncate_and_quote.py",
+]
+
+[typesafe]
+in = [
+  "tests/typesafe/test_chat_client.py",
+  "tests/typesafe/test_tool_calls.py",
 ]

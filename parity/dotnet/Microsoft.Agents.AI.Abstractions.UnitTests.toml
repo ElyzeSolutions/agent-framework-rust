@@ -281,12 +281,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no default read: each history provider must write the function that loads the messages, and the Rust compiler demands it. The .NET base class has a default that returns no history."
-tests = [
-  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokingCoreAsync_ReturnsEmptyHistoryByDefaultAsync",
-]
-
-[[skip]]
 reason = "C# only: the test proves that two reads return the same object in memory. The Rust state holds JSON values, and a typed read makes a new value."
 tests = [
   "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::GetValue_CachesDeserializedValue",
@@ -347,13 +341,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Not in version 1: \"get or create a session\" is a part of the Python package for hosting (`AgentState.get_or_create_session`), which has its own tests. The session store of version 1 returns nothing for a missing session, and the program creates one."
-tests = [
-  "AgentSessionStoreTests.cs::AgentSessionStoreTests::GetOrCreateSessionAsync_MissingSession_CreatesSessionAsync",
-  "AgentSessionStoreTests.cs::AgentSessionStoreTests::GetOrCreateSessionAsync_StoredSession_ReturnsStoredSessionAsync",
-]
-
-[[skip]]
 reason = "Python behaves differently: a provider always gets a session, because the agent makes a private one for the run if the caller gave none (`_prepare_session_and_messages` in `_agents.py`). That such runs share no state is a new test of this list."
 tests = [
   "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedContext_Session_CanBeNull",
@@ -380,14 +367,6 @@ tests = [
   "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedCoreAsync_DefaultFilterExcludesChatHistorySourcedMessagesAsync",
   "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::InvokedAsync_DefaultFilter_ExcludesChatHistoryMessagesAsync",
   "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::InvokedAsyncAddsMessagesAsync",
-]
-
-[[skip]]
-reason = "Python has no filter functions for the messages of a history provider. It has fixed settings (store inputs, answers or context, skip excluded messages), and Python tests cover them."
-tests = [
-  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedCoreAsync_UsesCustomStoreInputFilterAsync",
-  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokingCoreAsync_AppliesProvideOutputFilterWhenProvidedAsync",
-  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::InvokingAsync_OutputFilter_FiltersOutputMessagesAsync",
 ]
 
 [[skip]]
@@ -470,28 +449,12 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no filter functions on a provider. The provider reads the input, the context and the answer as separate lists and selects what it needs in its own code."
-tests = [
-  "AIContextProviderTests.cs::AIContextProviderTests::InvokedCoreAsync_RequestAndResponseFiltersOperateIndependentlyAsync",
-  "AIContextProviderTests.cs::AIContextProviderTests::InvokedCoreAsync_UsesCustomResponseFilterAsync",
-  "AIContextProviderTests.cs::AIContextProviderTests::InvokedCoreAsync_UsesCustomStoreInputFilterAsync",
-  "AIContextProviderTests.cs::AIContextProviderTests::InvokingCoreAsync_UsesCustomProvideInputFilterAsync",
-  "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingAsync_UsesCustomProvideInputFilterAsync",
-]
-
-[[skip]]
 reason = "Python differs in the order: loaded history and messages of a provider go before the input of the caller. .NET puts messages of a provider last. In both, every message reaches the model; Python proves its order in test_chat_client_agent_prepare_session_and_messages and test_chat_agent_context_instructions_in_messages."
 tests = [
   "AIContextProviderTests.cs::AIContextProviderTests::InvokingCoreAsync_CallsProvideAIContextAndReturnsMergedContextAsync",
   "AIContextProviderTests.cs::AIContextProviderTests::InvokingCoreAsync_MergesWithOriginalUnfilteredMessagesAsync",
   "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingAsync_MergesWithOriginalUnfilteredMessagesAsync",
   "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingAsync_ReturnsInputAndProvidedMessagesAsync",
-]
-
-[[skip]]
-reason = "Python has one kind of context provider, not a second one for messages only. The same rule is in this list as AIContextProviderTests::InvokingCoreAsync_FiltersInputToExternalOnlyByDefaultAsync."
-tests = [
-  "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingAsync_FiltersInputToExternalOnlyByDefaultAsync",
 ]
 
 [[skip]]
@@ -521,33 +484,6 @@ tests = [
   "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::TryGetValue_WithNonExistingValue_ReturnsFalseAndNull",
   "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::TryGetValue_WithStringValue_ReturnsCorrectValue",
   "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::TryGetValue_WithWrongType_ReturnsFalse",
-]
-
-[[skip]]
-reason = "Python has no source kinds (External, AIContextProvider, ChatHistory). It writes the id and the class name of the provider, and a message of the caller has no mark."
-tests = [
-  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::Default_HasDefaultSourceTypeAndNullSourceId",
-  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::ToString_Default_ReturnsExternalOnly",
-  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::ToString_WithNullSourceId_ReturnsTypeOnly",
-  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::ToString_WithSourceId_ReturnsTypeColonId",
-  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::AIContextProvider_ReturnsInstanceWithAIContextProviderValue",
-  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::ChatHistory_ReturnsInstanceWithChatHistoryValue",
-  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::Constructor_WithEmptyValue_Throws",
-  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::Constructor_WithValue_SetsValueProperty",
-  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::Default_DefaultsToExternal",
-  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::External_ReturnsInstanceWithExternalValue",
-  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::StaticProperties_ReturnEqualValuesOnMultipleCalls",
-  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::ToString_Default_ReturnsExternal",
-  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::ToString_ReturnsValue",
-  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::ToString_StaticExternal_ReturnsExternal",
-  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithAIContextProviderSourceType_ReturnsAIContextProvider",
-  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithChatHistorySourceType_ReturnsChatHistory",
-  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithCustomSourceType_ReturnsCustomSourceType",
-  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithEmptyAdditionalProperties_ReturnsExternal",
-  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithExternalSourceType_ReturnsExternal",
-  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithMultipleProperties_ReturnsCorrectSourceType",
-  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithNoAdditionalProperties_ReturnsExternal",
-  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithNullAdditionalProperties_ReturnsExternal",
 ]
 
 [[skip]]
@@ -630,13 +566,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no source kinds. The rule about a broken mark is in this list as GetAgentRequestMessageSourceId_WithNullAttributionValue_ReturnsNull and GetAgentRequestMessageSourceId_WithWrongAttributionType_ReturnsNull."
-tests = [
-  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithNullAttributionValue_ReturnsExternal",
-  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithWrongAttributionType_ReturnsExternal",
-]
-
-[[skip]]
 reason = "Python differs: the source id is required. .NET allows a source without an id."
 tests = [
   "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::Constructor_WithNullSourceId_SetsNullSourceId",
@@ -648,29 +577,6 @@ reason = "Python differs: it always copies the message. .NET returns the same ob
 tests = [
   "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::AsAgentRequestMessageSourcedMessage_WithMatchingSourceTypeAndNullSourceId_ReturnsSameInstance",
   "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::AsAgentRequestMessageSourcedMessage_WithMatchingSourceTypeAndSourceId_ReturnsSameInstance",
-]
-
-[[skip]]
-reason = "Not in version 1: only the .NET shell tool and the local code runner use this check of the path of an executable."
-tests = [
-  "PathValidationTests.cs::PathValidationTests::IsFullyQualifiedPath_ReturnsFalseForPartialPaths",
-  "PathValidationTests.cs::PathValidationTests::IsFullyQualifiedPath_ReturnsTrueForTempPath",
-  "PathValidationTests.cs::PathValidationTests::IsFullyQualifiedPath_ReturnsTrueForWindowsFullPaths",
-  "PathValidationTests.cs::PathValidationTests::IsFullyQualifiedPath_RootedUnixPath_IsFullOnlyOffWindows",
-  "PathValidationTests.cs::PathValidationTests::RemoveRelativePathEntries_KeepsOnlyFullPathsInOrder",
-  "PathValidationTests.cs::PathValidationTests::RemoveRelativePathEntries_NoFullPaths_ReturnsEmpty",
-  "PathValidationTests.cs::PathValidationTests::TryFindOnPath_EmptyPath_ReturnsFalse",
-  "PathValidationTests.cs::PathValidationTests::TryFindOnPath_SkipsRelativeEntries",
-  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedExecutablePath_NoExtension_ThrowsOnWindowsOnly",
-  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedExecutablePath_TrailingDot_ThrowsOnWindows",
-  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedExecutablePath_WithExtension_DoesNotThrow",
-  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedPathToExistingExecutable_Directory_ThrowsFileNotFoundException",
-  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedPathToExistingExecutable_ExistingFileWithoutExtension_ThrowsOnWindows",
-  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedPathToExistingExecutable_ExistingFile_DoesNotThrow",
-  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedPathToExistingExecutable_MissingFile_ThrowsFileNotFoundException",
-  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedPathToExistingExecutable_PartialPath_ThrowsArgumentException",
-  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedPath_MissingFullPath_DoesNotThrow",
-  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedPath_PartialPath_ThrowsArgumentException",
 ]
 
 [[skip]]
@@ -804,42 +710,11 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no conversion from an agent response back to a chat response. The program can read the original chat response in the raw value."
-tests = [
-  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponse_WithRawRepresentationAsChatResponse_ReturnsSameInstance",
-  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponse_WithoutRawRepresentation_CreatesNewChatResponse",
-  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponseUpdate_WithRawRepresentationAsChatResponseUpdate_ReturnsSameInstance",
-  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponseUpdate_WithRawRepresentationExistingMessageId_PreservesOriginal",
-  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponseUpdate_WithRawRepresentationNullMessageId_ReturnsRawDirectly",
-  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponseUpdate_WithoutRawRepresentation_CreatesNewChatResponseUpdate",
-  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponseUpdatesAsync_ConvertsUpdatesAsync",
-]
-
-[[skip]]
 reason = "C# only: a class needs a handwritten copy function. In Rust the compiler writes the copy, and an owned map in a copy is always independent."
 tests = [
   "AgentRunOptionsTests.cs::AgentRunOptionsTests::CloneCreatesIndependentAdditionalPropertiesDictionary",
   "AgentRunOptionsTests.cs::AgentRunOptionsTests::CloneReturnsNewInstanceWithSameValues",
   "AgentRunOptionsTests.cs::AgentRunOptionsTests::CloningConstructorCopiesProperties",
-]
-
-[[skip]]
-reason = "Python has no JSON form for run options: they are arguments of one run and are not saved. The continuation token is saved with the response."
-tests = [
-  "AgentRunOptionsTests.cs::AgentRunOptionsTests::JsonSerializationRoundtrips",
-]
-
-[[skip]]
-reason = "Python has no base class for an agent that wraps another agent. Agent middleware does this work, and it has its own Python tests."
-tests = [
-  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::Constructor_WithValidInnerAgent_SetsInnerAgent",
-  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::CreateSessionAsync_DelegatesToInnerAgentAsync",
-  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::Description_DelegatesToInnerAgent",
-  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::DeserializeSessionAsync_DelegatesToInnerAgentAsync",
-  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::Id_DelegatesToInnerAgent",
-  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::Name_DelegatesToInnerAgent",
-  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::RunAsyncDefaultsToInnerAgentAsync",
-  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::RunStreamingAsyncDefaultsToInnerAgentAsync",
 ]
 
 [[skip]]

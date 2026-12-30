@@ -54,15 +54,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "C# only: an adapter changes the streamed answer of an agent into the Chat Completions stream type of the OpenAI SDK for .NET. Rust has no SDK types, and the Chat Completions API is not in version 1."
-tests = [
-  "ChatClient/AsyncStreamingChatCompletionUpdateCollectionResultTests.cs::AsyncStreamingChatCompletionUpdateCollectionResultTests::GetContinuationToken_ReturnsNull",
-  "ChatClient/AsyncStreamingChatCompletionUpdateCollectionResultTests.cs::AsyncStreamingChatCompletionUpdateCollectionResultTests::GetRawPagesAsync_ReturnsSinglePageAsync",
-  "ChatClient/AsyncStreamingChatCompletionUpdateCollectionResultTests.cs::AsyncStreamingChatCompletionUpdateCollectionResultTests::IterateCollection_WithMultipleUpdates_YieldsAllUpdatesAsync",
-  "ChatClient/AsyncStreamingChatCompletionUpdateCollectionResultTests.cs::AsyncStreamingChatCompletionUpdateCollectionResultTests::IterateCollection_YieldsUpdatesAsync",
-]
-
-[[skip]]
 reason = "C# only: an artificial HTTP response with fixed values, which the OpenAI SDK for .NET needs around a stream. No request belongs to it."
 tests = [
   "ChatClient/StreamingUpdatePipelineResponseTests.cs::StreamingUpdatePipelineResponseTests::BufferContentAsync_ThrowsNotSupportedExceptionAsync",
@@ -83,15 +74,6 @@ tests = [
   "Extensions/AIAgentWithOpenAIExtensionsTests.cs::AIAgentWithOpenAIExtensionsTests::RunAsync_ResponseItem_CallsUnderlyingAgentAsync",
   "Extensions/AIAgentWithOpenAIExtensionsTests.cs::AIAgentWithOpenAIExtensionsTests::RunStreamingAsync_CallsUnderlyingAgentAsync",
   "Extensions/AIAgentWithOpenAIExtensionsTests.cs::AIAgentWithOpenAIExtensionsTests::RunStreamingAsync_ResponseItem_CallsUnderlyingAgentAsync",
-]
-
-[[skip]]
-reason = "Not in version 1: the conversion of an agent answer back into an answer object of the OpenAI SDK for .NET. Python has no such function on its agent answer."
-tests = [
-  "Extensions/AgentResponseExtensionsTests.cs::AgentResponseExtensionsTests::AsOpenAIChatCompletion_WithChatCompletionRawRepresentation_ReturnsChatCompletion",
-  "Extensions/AgentResponseExtensionsTests.cs::AgentResponseExtensionsTests::AsOpenAIChatCompletion_WithNonChatCompletionRawRepresentation_ConvertsChatResponse",
-  "Extensions/AgentResponseExtensionsTests.cs::AgentResponseExtensionsTests::AsOpenAIResponse_WithNonResponseResultRawRepresentation_ConvertsChatResponse",
-  "Extensions/AgentResponseExtensionsTests.cs::AgentResponseExtensionsTests::AsOpenAIResponse_WithResponseResultRawRepresentation_ReturnsOriginalInstance",
 ]
 
 [[skip]]
@@ -132,12 +114,6 @@ tests = [
 reason = "Python behaves differently: its OpenAI client asks for encrypted reasoning in every request that does not continue a conversation at the service, and the caller cannot turn this off. .NET has a switch to leave it out."
 tests = [
   "Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::AsIChatClientWithStoredOutputDisabled_WithIncludeReasoningFalse_ConfiguresStoredOutputDisabledWithoutReasoningEncryptedContent",
-]
-
-[[skip]]
-reason = "The Chat Completions API is not in version 1. The same rule for the same host is tested for the Responses API with `AzureOpenAIResponsesAgent_EmitsBaseAndFeatureUserAgentAsync`."
-tests = [
-  "UserAgentPolicyTests.cs::UserAgentPolicyTests::AzureOpenAIChatAgent_EmitsBaseAndFeatureUserAgentAsync",
 ]
 
 [[skip]]

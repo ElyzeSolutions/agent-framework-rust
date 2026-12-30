@@ -1361,196 +1361,6 @@ new = [
 "Shared/UsageAggregatorTests.cs::UsageAggregatorTests::Combine_TokenCounts_SumsNullAware" = "core/tests/core/test_function_invocation_logic.py::test_function_loop_sums_usage_across_provider_turns"
 
 [[skip]]
-reason = "Routing between several model clients exists only in .NET. It is not in version 1."
-tests = [
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Constructor_CopiesRoutes",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Constructor_EmptyRoutes_Succeeds",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Constructor_NullRouteClient_Succeeds",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Constructor_NullRoutes_ThrowsArgumentNullException",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Constructor_UnknownDefaultRoute_Succeeds",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Constructor_ValidRoutes_ExposesRoutes",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Constructor_WhitespaceRouteKey_Succeeds",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Dispose_ByDefault_DoesNotDisposeRouteClients",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Dispose_CalledMultipleTimes_DisposesInnerClientOnce",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Dispose_OwnsInnerClients_DisposesAliasedClientOnce",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Dispose_OwnsInnerClients_DisposesOnlyCurrentlyRegisteredClients",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Dispose_OwnsInnerClients_DisposesRouteClients",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetActiveRoute_EmptyRoutesWithoutDefault_ThrowsInvalidOperationException",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetActiveRoute_NewSessionWithDefaultRoute_ReturnsConfiguredDefault",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetActiveRoute_NewSession_ReturnsFirstRoute",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetActiveRoute_NullSession_ThrowsArgumentNullException",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetResponseAsync_ActiveRouteNoLongerRegistered_ThrowsInvalidOperationExceptionAsync",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetResponseAsync_AfterCompletedRun_DoesNotUseStaleRunContextAsync",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetResponseAsync_AfterNestedRun_UsesOuterSessionAsync",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetResponseAsync_NoRunContext_ThrowsInvalidOperationExceptionAsync",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetResponseAsync_NoSession_ThrowsInvalidOperationExceptionAsync",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetResponseAsync_RoutesToActiveRouteAsync",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetService_EmptyRoutes_CanCreateAgent",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetService_EmptyRoutes_ReturnsNull",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetService_NoRunContext_ForwardsToDefaultRouteClient",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetService_NullServiceType_ThrowsArgumentNullException",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetService_RemovedDefaultRoute_ReturnsNull",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetService_SelfType_ReturnsSelf",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetService_WithinRun_ForwardsToActiveRouteClientAsync",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetStreamingResponseAsync_RoutesToActiveRouteAsync",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Routes_AddRoute_CanSelectAndRouteAsync",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Routes_RemoveActiveRoute_ThrowsWhenRequestRunsAsync",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Routes_ReplaceActiveRoute_UsesReplacementAsync",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Routes_UnusedNullClient_DoesNotAffectOtherRoutesAsync",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::SetActiveRoute_KnownRoute_RoundTrips",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::SetActiveRoute_NullArguments_ThrowsArgumentNullException",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::SetActiveRoute_NullClient_ThrowsArgumentException",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::SetActiveRoute_SeparateSessions_AreIndependent",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::SetActiveRoute_SurvivesStateBagSerialization",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::SetActiveRoute_UnknownRoute_ThrowsArgumentException",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::SetActiveRoute_WhitespaceRouteWithClient_Succeeds",
-  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::StateKey_CustomValue_KeepsInstancesIndependent",
-]
-
-[[skip]]
-reason = "The Copilot Studio client is not in version 1."
-tests = [
-  "CopilotStudio/FeatureUsageActivationTests.cs::FeatureUsageActivationTests::RunAsync_WhenClientFails_ActivatesCopilotStudioAsync",
-  "CopilotStudio/FeatureUsageActivationTests.cs::FeatureUsageActivationTests::RunStreamingAsync_IsColdAndActivatesCopilotStudioAsync",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::CreateAgentResponseUpdates_SetsFinishReasonOnTerminalUpdateOnlyAsync",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::CreateAgentResponseUpdates_SingleMessage_SetsFinishReasonAsync",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::CreateAgentResponseUpdates_SourceFaultsMidStream_EmitsReceivedContentThenThrowsAsync",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::CreateAgentResponseUpdates_WhenSourceDisposalFails_PropagatesPrimaryFailureAsync",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::CreateAgentResponse_NoMessages_ReportsSuccessfulCompletion",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::CreateAgentResponse_PopulatesResponseMetadata",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::DeserializeAndSerializeSession_WithCustomOptions_HonorsOptionsAsync",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::DeserializeSession_NonObjectState_ThrowsArgumentExceptionAsync",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingAIAgentMetadata_ReturnsConsistentMetadata",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingAIAgentMetadata_ReturnsMetadata",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingAIAgentType_ReturnsBaseImplementation",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingCopilotClientWithServiceKey_CallsBaseFirstThenDerivedLogic",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingCopilotClient_ReturnsCopilotClient",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingCopilotStudioAgentType_ReturnsBaseImplementation",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingUnknownServiceType_ReturnsNull",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_WithServiceKey_ReturnsNull",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::IncompatibleSession_IsRejectedBeforeContactingServiceAsync",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::ProcessActivity_FiltersActivitiesAndWarnsWhenEnabledAsync",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::ProcessActivity_NoActivityProperties_LeavesAdditionalPropertiesNullAsync",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::ProcessActivity_NonStreaming_MapsActivityMetadataToChatMessageAsync",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::ProcessActivity_Streaming_MapsActivityMetadataToChatMessageAsync",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::Run_StartsAndReusesConversationAsync",
-  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::SerializeAndDeserializeSession_RestoresConversationAndStateAsync",
-]
-
-[[skip]]
-reason = "Evaluations are not in version 1."
-tests = [
-  "EvaluationTests.cs::EvaluationTests::AgentEvaluationResults_AllPassed_WhenAllMetricsGood",
-  "EvaluationTests.cs::EvaluationTests::AgentEvaluationResults_NotAllPassed_WhenMetricFailed",
-  "EvaluationTests.cs::EvaluationTests::AgentEvaluationResults_NumericMetric_HighScorePasses",
-  "EvaluationTests.cs::EvaluationTests::AgentEvaluationResults_NumericMetric_WithFailedInterpretation_Fails",
-  "EvaluationTests.cs::EvaluationTests::AgentEvaluationResults_NumericMetric_WithoutInterpretation_Passes",
-  "EvaluationTests.cs::EvaluationTests::AgentEvaluationResults_SubResults_AllPassedChecksChildren",
-  "EvaluationTests.cs::EvaluationTests::AllPassed_EmptyItems_NoSubResults_ReturnsFalseAsync",
-  "EvaluationTests.cs::EvaluationTests::AllPassed_SubResultsAllPass_OverallFails_ReturnsFalseAsync",
-  "EvaluationTests.cs::EvaluationTests::AssertAllPassed_DoesNotThrowOnSuccess",
-  "EvaluationTests.cs::EvaluationTests::AssertAllPassed_ThrowsOnFailure",
-  "EvaluationTests.cs::EvaluationTests::AssertAllPassed_WithReportAndSubResults_IdentifiesOnlyFailingAgents",
-  "EvaluationTests.cs::EvaluationTests::AssertDimensionScoreAtLeast_AboveThreshold_DoesNotThrow",
-  "EvaluationTests.cs::EvaluationTests::AssertDimensionScoreAtLeast_ApplicableNullScoreReportsOffender",
-  "EvaluationTests.cs::EvaluationTests::AssertDimensionScoreAtLeast_BelowThreshold_ThrowsWithOffender",
-  "EvaluationTests.cs::EvaluationTests::AssertDimensionScoreAtLeast_NonApplicable_SkippedByDefault",
-  "EvaluationTests.cs::EvaluationTests::AssertDimensionScoreAtLeast_RequireApplicable_ThrowsWhenMissing",
-  "EvaluationTests.cs::EvaluationTests::AssertDimensionScoreAtLeast_UnknownDimension_ThrowsWhenDimensionDataExists",
-  "EvaluationTests.cs::EvaluationTests::AssertDimensionScoreAtLeast_UsesMatchingChildEvaluator",
-  "EvaluationTests.cs::EvaluationTests::AssertNoFailedItems_AllPassing_DoesNotThrow",
-  "EvaluationTests.cs::EvaluationTests::AssertNoFailedItems_FailedOrErrored_ThrowsWithStatuses",
-  "EvaluationTests.cs::EvaluationTests::AssertNoFailedItems_RecursesIntoSubResults",
-  "EvaluationTests.cs::EvaluationTests::AssertNoFailedItems_SummarizesLongFailureList",
-  "EvaluationTests.cs::EvaluationTests::AssertScoreAtLeast_AboveThreshold_DoesNotThrow",
-  "EvaluationTests.cs::EvaluationTests::AssertScoreAtLeast_BelowThreshold_ThrowsWithOffender",
-  "EvaluationTests.cs::EvaluationTests::AssertScoreAtLeast_EvaluatorFilter_OnlyChecksMatchingName",
-  "EvaluationTests.cs::EvaluationTests::AssertScoreAtLeast_RecursesIntoSubResults",
-  "EvaluationTests.cs::EvaluationTests::BuildEvalItem_DoesNotMutateInputMessages",
-  "EvaluationTests.cs::EvaluationTests::BuildEvalItem_SetsPropertiesCorrectly",
-  "EvaluationTests.cs::EvaluationTests::BuildItemsFromResponses_MismatchedExpectedOutput_Throws",
-  "EvaluationTests.cs::EvaluationTests::BuildItemsFromResponses_MismatchedExpectedToolCalls_Throws",
-  "EvaluationTests.cs::EvaluationTests::BuildItemsFromResponses_MismatchedQueryAndResponseCount_Throws",
-  "EvaluationTests.cs::EvaluationTests::ContainsExpected_CaseInsensitive_PassesOnCaseMismatch",
-  "EvaluationTests.cs::EvaluationTests::ContainsExpected_CaseSensitive_FailsOnCaseMismatch",
-  "EvaluationTests.cs::EvaluationTests::ContainsExpected_FailsWhenNoExpectedOutput",
-  "EvaluationTests.cs::EvaluationTests::ContainsExpected_FailsWhenResponseMissesExpected",
-  "EvaluationTests.cs::EvaluationTests::ContainsExpected_PassesWhenResponseContainsExpected",
-  "EvaluationTests.cs::EvaluationTests::ConversationSplitters_LastTurn_CanBeUsedAsCustomFallback",
-  "EvaluationTests.cs::EvaluationTests::DetailedItemPassRequiresAllEvaluatorDecisions",
-  "EvaluationTests.cs::EvaluationTests::EvalItem_Constructor_SetsProperties",
-  "EvaluationTests.cs::EvaluationTests::EvalItem_ConversationConstructor_FullSplitter_ExtractsFromFirstUser",
-  "EvaluationTests.cs::EvaluationTests::EvalItem_ConversationConstructor_LastTurnSplitter_ExtractsLastTurn",
-  "EvaluationTests.cs::EvaluationTests::EvalItem_ConversationConstructor_NullSplitter_DefaultsToLastTurn",
-  "EvaluationTests.cs::EvaluationTests::EvalItem_ExpectedToolCalls_CanBeSet",
-  "EvaluationTests.cs::EvaluationTests::EvalItem_ExpectedToolCalls_DefaultNull",
-  "EvaluationTests.cs::EvaluationTests::EvalItem_OptionalProperties_CanBeSet",
-  "EvaluationTests.cs::EvaluationTests::EvalScoreResult_Dimensions_CanBeInitialized",
-  "EvaluationTests.cs::EvaluationTests::EvalScoreResult_Dimensions_DefaultsToNull",
-  "EvaluationTests.cs::EvaluationTests::EvaluateAsync_WithExistingResponse_PassesItToMeaiWithoutRunningAgentAsync",
-  "EvaluationTests.cs::EvaluationTests::EvaluateAsync_WithRepetitions_SharesRunsAcrossEvaluatorsAsync",
-  "EvaluationTests.cs::EvaluationTests::ExpectedToolCall_NameAndArgs",
-  "EvaluationTests.cs::EvaluationTests::ExpectedToolCall_NameOnly",
-  "EvaluationTests.cs::EvaluationTests::FunctionEvaluator_FullItem_AccessesAllFieldsAsync",
-  "EvaluationTests.cs::EvaluationTests::FunctionEvaluator_ResponseOnly_PassesResponseAsync",
-  "EvaluationTests.cs::EvaluationTests::FunctionEvaluator_WithCheckResult_ReturnsCustomReasonAsync",
-  "EvaluationTests.cs::EvaluationTests::FunctionEvaluator_WithExpected_PassesExpectedAsync",
-  "EvaluationTests.cs::EvaluationTests::GeneratedEvaluatorRef_Constructor_AcceptsVersionAndDisplayName",
-  "EvaluationTests.cs::EvaluationTests::GeneratedEvaluatorRef_Constructor_DefaultsVersionAndDisplayNameToNull",
-  "EvaluationTests.cs::EvaluationTests::GeneratedEvaluatorRef_Latest_ProducesVersionlessReference",
-  "EvaluationTests.cs::EvaluationTests::HasImageContent_FailsWhenNoImageInConversation",
-  "EvaluationTests.cs::EvaluationTests::HasImageContent_PassesWhenConversationContainsImage",
-  "EvaluationTests.cs::EvaluationTests::KeywordCheck_AllKeywordsPresent_PassesAsync",
-  "EvaluationTests.cs::EvaluationTests::KeywordCheck_CaseInsensitiveByDefault_PassesAsync",
-  "EvaluationTests.cs::EvaluationTests::KeywordCheck_CaseSensitive_FailsOnWrongCaseAsync",
-  "EvaluationTests.cs::EvaluationTests::KeywordCheck_MissingKeyword_FailsAsync",
-  "EvaluationTests.cs::EvaluationTests::LocalEvaluator_MixedChecks_ReportsCorrectCountsAsync",
-  "EvaluationTests.cs::EvaluationTests::LocalEvaluator_PopulatesInputItems_ForAuditingAsync",
-  "EvaluationTests.cs::EvaluationTests::LocalEvaluator_WithCancelledToken_ThrowsOperationCanceledExceptionAsync",
-  "EvaluationTests.cs::EvaluationTests::LocalEvaluator_WithFailingCheck_ReturnsFailedResultAsync",
-  "EvaluationTests.cs::EvaluationTests::LocalEvaluator_WithMultipleChecks_AllChecksRunAsync",
-  "EvaluationTests.cs::EvaluationTests::LocalEvaluator_WithMultipleItems_EvaluatesAllAsync",
-  "EvaluationTests.cs::EvaluationTests::LocalEvaluator_WithPassingCheck_ReturnsPassedResultAsync",
-  "EvaluationTests.cs::EvaluationTests::LocalEvaluator_WithZeroChecks_ItemsHaveZeroMetricsAndFailAsync",
-  "EvaluationTests.cs::EvaluationTests::MeaiEvaluatorAdapter_MultipleItems_AggregatesResultsAsync",
-  "EvaluationTests.cs::EvaluationTests::MeaiEvaluatorAdapter_PassesQueryMessagesAndResponse_ToEvaluatorAsync",
-  "EvaluationTests.cs::EvaluationTests::MeaiEvaluatorAdapter_SyntheticResponse_WhenNoRawResponseAsync",
-  "EvaluationTests.cs::EvaluationTests::NonEmpty_FailsForEmptyResponse",
-  "EvaluationTests.cs::EvaluationTests::NonEmpty_FailsForWhitespaceResponse",
-  "EvaluationTests.cs::EvaluationTests::NonEmpty_PassesForNonEmptyResponse",
-  "EvaluationTests.cs::EvaluationTests::PerTurnItems_EmptyConversation_ReturnsEmpty",
-  "EvaluationTests.cs::EvaluationTests::PerTurnItems_NoUserMessages_ReturnsEmpty",
-  "EvaluationTests.cs::EvaluationTests::PerTurnItems_PropagatesToolsAndContext",
-  "EvaluationTests.cs::EvaluationTests::PerTurnItems_SingleTurn_ReturnsOneItem",
-  "EvaluationTests.cs::EvaluationTests::PerTurnItems_SplitsMultiTurnConversation",
-  "EvaluationTests.cs::EvaluationTests::PerTurnItems_SystemAndAssistantOnly_ReturnsEmpty",
-  "EvaluationTests.cs::EvaluationTests::RubricScore_Constructor_SetsAllProperties",
-  "EvaluationTests.cs::EvaluationTests::RubricScore_NonApplicable_AllowsNullScore",
-  "EvaluationTests.cs::EvaluationTests::SplitConversation_NoUserTurnPreservesAllResponseMessages",
-  "EvaluationTests.cs::EvaluationTests::Split_CustomSplitter_IsUsed",
-  "EvaluationTests.cs::EvaluationTests::Split_CustomSplitter_WorksAsItemProperty",
-  "EvaluationTests.cs::EvaluationTests::Split_DefaultIsLastTurn",
-  "EvaluationTests.cs::EvaluationTests::Split_ExplicitSplitter_OverridesSplitterProperty",
-  "EvaluationTests.cs::EvaluationTests::Split_Full_IncludesSystemMessagesInQuery",
-  "EvaluationTests.cs::EvaluationTests::Split_Full_SplitsAtFirstUserMessage",
-  "EvaluationTests.cs::EvaluationTests::Split_LastTurn_SplitsAtLastUserMessage",
-  "EvaluationTests.cs::EvaluationTests::Split_SplitterProperty_UsedWhenNoExplicitSplit",
-  "EvaluationTests.cs::EvaluationTests::Split_WithToolMessages_PreservesToolPairs",
-  "EvaluationTests.cs::EvaluationTests::ToolCallArgsMatch_FailsWhenArgsMismatch",
-  "EvaluationTests.cs::EvaluationTests::ToolCallArgsMatch_FailsWhenToolNotCalled",
-  "EvaluationTests.cs::EvaluationTests::ToolCallArgsMatch_MatchesTypedExpectationsAgainstJsonArguments",
-  "EvaluationTests.cs::EvaluationTests::ToolCallArgsMatch_NameOnlyMatch_PassesWhenArgsNull",
-  "EvaluationTests.cs::EvaluationTests::ToolCallArgsMatch_PassesWhenArgsSubsetMatch",
-  "EvaluationTests.cs::EvaluationTests::ToolCallArgsMatch_PassesWhenNoExpectedToolCalls",
-  "EvaluationTests.cs::EvaluationTests::ToolCalledCheck_AnyMode_FailsWhenNoneFound",
-  "EvaluationTests.cs::EvaluationTests::ToolCalledCheck_AnyMode_PassesWhenAtLeastOneFound",
-  "EvaluationTests.cs::EvaluationTests::ToolCalledCheck_ToolMissing_FailsAsync",
-  "EvaluationTests.cs::EvaluationTests::ToolCalledCheck_ToolPresent_PassesAsync",
-  "EvaluationTests.cs::EvaluationTests::ToolCallsPresent_FailsWhenNoToolCalls",
-  "EvaluationTests.cs::EvaluationTests::ToolCallsPresent_PassesWhenConversationHasToolCalls",
-]
-
-[[skip]]
 reason = "C# only: a check for null arguments, an exception at the call instead of at the first read, `Dispose`, or a check by reflection that a copy names all members. The Rust compiler covers these cases."
 tests = [
   "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithNullAgent_ThrowsArgumentNullException",
@@ -1591,16 +1401,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no per-run replacement of the history provider, so version 1 has none."
-tests = [
-  "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::RunAsync_ThrowsWhenOverrideChatHistoryProviderStateKeyClashesWithAIContextProviderAsync",
-  "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::RunAsync_SucceedsWhenOverrideChatHistoryProviderSharesKeyWithDefaultAsync",
-  "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::RunAsync_ThrowsWhenMultiKeyOverrideChatHistoryProviderClashesWithAIContextProviderAsync",
-  "ChatClient/ChatClientAgent_ChatHistoryManagementTests.cs::ChatClientAgent_ChatHistoryManagementTests::RunAsync_RejectsHistoryOverrideForServiceConversationAsync",
-  "ChatClient/ChatClientAgent_ChatHistoryManagementTests.cs::ChatClientAgent_ChatHistoryManagementTests::RunAsync_UsesOverrideChatHistoryProvider_WhenProvidedViaAdditionalPropertiesAsync",
-]
-
-[[skip]]
 reason = "A provider has exactly one state key in Python (`source_id`). .NET allows a list of keys for one provider."
 tests = [
   "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::Constructor_ThrowsWhenMultiKeyAIContextProvidersOverlap",
@@ -1634,16 +1434,6 @@ tests = [
 reason = "Python keeps the conversation id of the session when the answer has none (`_agents.py`, `_update_session_from_chat_response`). .NET returns an error."
 tests = [
   "ChatClient/ChatClientAgent_ChatHistoryManagementTests.cs::ChatClientAgent_ChatHistoryManagementTests::RunAsync_Throws_ForMissingConversationIdWithConversationIdSessionAsync",
-]
-
-[[skip]]
-reason = "Python has no conflict rule and no settings for it: when a local history provider exists and the service also returns a conversation id, Python uses both and also saves in the provider (`_agents.py`, `_run_after_providers`). .NET returns an error, removes the provider, or keeps it without a save, as its settings say."
-tests = [
-  "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::RunStreamingAsyncThrowsWhenChatHistoryProviderProvidedAndConversationIdReturnedByChatClientAsync",
-  "ChatClient/ChatClientAgent_ChatHistoryManagementTests.cs::ChatClientAgent_ChatHistoryManagementTests::RunAsync_Throws_WhenChatHistoryProviderProvidedAndConversationIdReturnedByChatClientAsync",
-  "ChatClient/ChatClientAgent_ChatHistoryManagementTests.cs::ChatClientAgent_ChatHistoryManagementTests::RunAsync_ClearsChatHistoryProvider_WhenThrowDisabledAndClearEnabledAsync",
-  "ChatClient/ChatClientAgent_ChatHistoryManagementTests.cs::ChatClientAgent_ChatHistoryManagementTests::RunAsync_Throws_WhenThrowEnabledRegardlessOfClearSettingAsync",
-  "ChatClient/ChatClientAgent_ChatHistoryManagementTests.cs::ChatClientAgent_ChatHistoryManagementTests::RunAsync_ExplicitChatHistoryProvider_Disengaged_WhenConflictHandlingDisabledAndConversationIdReturnedAsync",
 ]
 
 [[skip]]
@@ -1681,72 +1471,6 @@ tests = [
   "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::OptionsPropertiesNullOrDefaultWhenNotProvidedToConstructor",
   "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::ChatOptionsReturnsNullWhenAgentOptionsAreNull",
   "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::ChatOptionsReturnsNullWhenAgentOptionsChatOptionsIsNull",
-]
-
-[[skip]]
-reason = "The test is about an adapter that offers a whole agent as a chat client (`AsIChatClient`). Python 1.29.0 has no such adapter, so it is not in version 1."
-tests = [
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsAIAgent_OverBoundClient_ContinuesTheInnerSessionAcrossTurnsAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsAIAgent_OverStatelessClientWithPerServiceCallPersistence_RunsTwoTurnsWithoutRejectingTheSentinelAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsAIAgent_OverStatelessClient_RunsTwoTurnsWithoutRejectingTheRawIdAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_OverAgentExposingChatClientAgentViaGetService_DoesNotRequireOptIn",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_OverAgentExposingOnlyChatClient_RequiresOptIn",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_OverChatClientAgent_DoesNotRequireOptIn",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_OverDelegatingAgentWrappingChatClientAgent_DoesNotRequireOptIn",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_OverDelegatingAgentWrappingNonChatClientAgent_ThrowsInvalidOperationException",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithAgentNotExposingChatClientAgent_ThrowsInvalidOperationException",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithBlankConversationId_ThrowsArgumentException",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithConversationIdAndNoSession_ThrowsArgumentException",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithInvalidConversationIdAndUnsupportedAgent_ThrowsArgumentException",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithOptIn_DoesNotProbeAgentForChatClientAgent",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithOptIn_ReturnsChatClient",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithReservedConversationId_ThrowsArgumentException",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_OverAgentPersistingHistoryPerServiceCall_NeverReportsLocalHistorySentinelAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_OverChatClientAgent_AppliesAgentInstructionsAndToolsAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_OverChatClientAgent_SupportsStructuredOutputAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_OverServiceManagedChatClientAgent_ContinuesTheServiceConversationAcrossTurnsAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_OverServiceManagedChatClientAgent_ReportsConfiguredIdNotServiceIdAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WhenStampingConversationId_PreservesEveryResponseMemberAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithBoundSessionAndBlankConversationId_ReusesBoundSessionAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithBoundSessionAndNoConversationId_ReusesBoundSessionAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithBoundSessionAndServiceManagedResponse_ReturnsStampedCloneAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithBoundSession_ForwardsSessionAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithBoundSession_ReturnsStableSyntheticConversationIdAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithChatOptions_ForwardsChatClientAgentRunOptionsAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithChatResponseRawRepresentation_ReturnsSameInstanceAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithDeveloperSuppliedConversationId_UsesItVerbatimAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithEchoedAdapterConversationId_StripsItBeforeTheAgentSeesItAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithEchoedServiceConversationId_ThrowsInvalidOperationExceptionAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithEmptyMessages_ForwardsEmptySequenceAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithForeignConversationId_DoesNotDiscloseAcceptedIdsAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithForeignConversationId_ThrowsInvalidOperationExceptionAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithNonChatClientAgentSession_ReportsAdapterIdAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithReservedConversationIdInOptions_ThrowsInvalidOperationExceptionAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithUnrecognizedRawConversationId_ReportsAdapterIdAndAcceptsItBackAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithoutChatOptions_ForwardsMessagesAndNullSessionAndOptionsAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithoutSessionAndBlankConversationId_NormalizesItToAbsentOnACloneAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithoutSessionAndConversationId_ThrowsInvalidOperationExceptionAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithoutSessionAndRawConversationId_ReturnsCloneWithoutConversationIdAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithoutSessionOverAgentPersistingHistoryPerServiceCall_NeverReportsLocalHistorySentinelAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithoutSessionOverServiceManagedChatClientAgentAndConversationId_ThrowsBeforeRunningAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithoutSessionOverServiceManagedChatClientAgent_ReportsNoConversationIdAndStartsFreshEachCallAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_ConvertsUpdatesAndPropagatesCancellationTokenAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_OverAgentPersistingHistoryPerServiceCall_NeverReportsLocalHistorySentinelAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_OverChatClientAgent_StreamsThroughAgentPipelineAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WhenServiceConversationIdChangesMidRun_StillReportsTheAdapterIdAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithBoundSessionAndEmptyStream_ReportsConversationIdAnywayAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithCancellationSuppliedAtEnumeration_ForwardsTokenToAgentAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithChatOptions_ForwardsChatClientAgentRunOptionsAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithChatResponseUpdateRawRepresentation_YieldsSameInstanceAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithEchoedAdapterConversationId_StripsItBeforeTheAgentSeesItAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithForeignConversationId_ThrowsSynchronously",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithSessionKnowingServiceConversationId_ReportsAdapterIdOnEveryUpdateAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithUnrecognizedRawConversationIds_ReportsAdapterIdAndAcceptsItBackAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithoutSessionAndBlankConversationId_NormalizesItToAbsentOnACloneAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithoutSessionAndConversationId_ThrowsSynchronously",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithoutSessionAndEmptyStream_YieldsNothingAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithoutSessionAndRawConversationIds_ClearsThemOnClonesAsync",
-  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithoutSessionOverAgentPersistingHistoryPerServiceCall_NeverReportsLocalHistorySentinelAsync",
 ]
 
 [[skip]]
@@ -1825,16 +1549,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no option that replaces the model client for one run. Chat middleware of the run does such work."
-tests = [
-  "ChatClient/ChatClientAgentRunOptionsTests.cs::ChatClientAgentRunOptionsTests::RunAsync_AfterFactoryCall_WithoutFactory_UsesOriginalClientAsync",
-  "ChatClient/ChatClientAgentRunOptionsTests.cs::ChatClientAgentRunOptionsTests::RunAsync_ChatClientFactoryReturnsNull_ThrowsExceptionAsync",
-  "ChatClient/ChatClientAgentRunOptionsTests.cs::ChatClientAgentRunOptionsTests::RunAsync_MultipleCalls_ChatClientFactoryCalledEachTimeAsync",
-  "ChatClient/ChatClientAgentRunOptionsTests.cs::ChatClientAgentRunOptionsTests::RunAsync_WithChatClientFactory_UsesTransformedClientAsync",
-  "ChatClient/ChatClientAgentRunOptionsTests.cs::ChatClientAgentRunOptionsTests::RunStreamingAsync_WithChatClientFactory_UsesTransformedClientAsync",
-]
-
-[[skip]]
 reason = "C# only: options of the JSON serializer. The session JSON of Python has fixed key names and always writes the service id, null included."
 tests = [
   "ChatClient/ChatClientAgentSessionTests.cs::ChatClientAgentSessionTests::VerifyDeserializeWithWhenWritingNullOptions",
@@ -1857,26 +1571,6 @@ tests = [
 reason = "C# only: a callback that makes the raw request object of a provider SDK. Python has no such option."
 tests = [
   "ChatClient/ChatClientAgent_ChatOptionsMergingTests.cs::ChatClientAgent_ChatOptionsMergingTests::ChatOptionsMergingUsesRawRepresentationFactoryWithFallbackAsync",
-]
-
-[[skip]]
-reason = "Saving a partial answer after a cancel is an option of .NET only. Python 1.29.0 has no such option, and it is not in version 1. The default, no partial save, has its own tests."
-tests = [
-  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::CreatePartialResponseMessages_PreservesEmptyMessageWithProviderMetadata",
-  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::CreatePartialResponseMessages_RemovesOnlyUnsettledToolCalls",
-  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_BackgroundResponses_DoesNotPersistAsync",
-  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_CancelledAfterDeclarationOnlyFunctionCall_PersistsCallAsCompletedRunAsync",
-  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_CancelledBeforeFirstUpdate_PersistsOnlyRequestAsync",
-  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_KeepsMatchedFunctionCallAndResultAsync",
-  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_NextRunIncludesPersistedPartialInteractionAsync",
-  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_NonCallerCancellation_DoesNotPersistAsync",
-  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_PerServiceCallPersistence_PersistsEachMessageOnceAsync",
-  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_PersistenceFailure_RethrowsOriginalCancellationAsync",
-  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_PersistsRequestAndPartialResponseAsync",
-  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_RemovesUnmatchedFunctionCallAsync",
-  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_ServiceManagedHistory_DoesNotPersistAsync",
-  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_RunOptionsFalse_OverridesAgentLevelTrueAsync",
-  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_RunOptionsTrue_OverridesAgentLevelFalseAsync",
 ]
 
 [[skip]]
@@ -1924,15 +1618,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python does not call providers after a failed model call. .NET calls them with the error. That a retry does not repeat what was saved before the failure has a Python test (test_psc_retry_does_not_duplicate_history_saved_before_failure)."
-tests = [
-  "ChatClient/PerServiceCallChatHistoryPersistingChatClientTests.cs::PerServiceCallChatHistoryPersistingChatClientTests::RunAsync_DeduplicatesRequestMessages_OnFailureDuringFicLoopAsync",
-  "ChatClient/PerServiceCallChatHistoryPersistingChatClientTests.cs::PerServiceCallChatHistoryPersistingChatClientTests::RunAsync_NotifiesProviderOfFailure_WhenPerServiceCallPersistenceActiveAsync",
-  "ChatClient/PerServiceCallChatHistoryPersistingChatClientTests.cs::PerServiceCallChatHistoryPersistingChatClientTests::RunAsync_NotifiesAIContextProvidersOfFailure_ByDefaultAsync",
-  "ChatClient/PerServiceCallChatHistoryPersistingChatClientTests.cs::PerServiceCallChatHistoryPersistingChatClientTests::RunAsync_NotifiesProvidersOfFailure_WhenRequestHasRealConversationIdAsync",
-]
-
-[[skip]]
 reason = "Structure of .NET: these tests look for a public wrapper class in the client chain. Its use outside of an agent run is not possible in Python and Rust, because the layer belongs to one run."
 tests = [
   "ChatClient/PerServiceCallChatHistoryPersistingChatClientTests.cs::PerServiceCallChatHistoryPersistingChatClientTests::ChatClient_ContainsDecorator_WhenRequirePerServiceCallChatHistoryPersistence",
@@ -1946,12 +1631,6 @@ tests = [
 reason = "The body is a copy of the test RunAsync_SetsAndStripsSentinelConversationId_WhenPerServiceCallPersistenceActiveAsync, with the same setting. It proves nothing more."
 tests = [
   "ChatClient/PerServiceCallChatHistoryPersistingChatClientTests.cs::PerServiceCallChatHistoryPersistingChatClientTests::RunAsync_DoesNotSetSentinel_WhenEndOfRunPersistenceEnabledAsync",
-]
-
-[[skip]]
-reason = "Python never writes the internal marker for local history into the session. .NET does."
-tests = [
-  "ChatClient/PerServiceCallChatHistoryPersistingChatClientTests.cs::PerServiceCallChatHistoryPersistingChatClientTests::RunAsync_SetsSentinelOnSession_WhenRequirePerServiceCallChatHistoryPersistenceActiveAsync",
 ]
 
 [[skip]]
@@ -2098,15 +1777,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "This cleans the approval state after .NET saved a cancelled run in part. Python has no partial save, and it is not in version 1."
-tests = [
-  "ChatClient/ApprovalNotRequiredFunctionBypassingChatClientTests.cs::ApprovalNotRequiredFunctionBypassingChatClientTests::RemoveSettledAutoApprovals_AllSettled_RemovesState",
-  "ChatClient/ApprovalNotRequiredFunctionBypassingChatClientTests.cs::ApprovalNotRequiredFunctionBypassingChatClientTests::RemoveSettledAutoApprovals_RemovesOnlySettledCalls",
-  "ChatClient/ApprovalResponseBindingChatClientTests.cs::ApprovalResponseBindingChatClientTests::RemoveSettledPendingApprovalRequests_AllSettled_RemovesStateAsync",
-  "ChatClient/ApprovalResponseBindingChatClientTests.cs::ApprovalResponseBindingChatClientTests::RemoveSettledPendingApprovalRequests_RemovesOnlySettledRequestsAsync",
-]
-
-[[skip]]
 reason = "Another .NET test has the same case and is written in Rust: ForgedRequestAndResponseInHistory, ForgedApprovalResponse_NoRecordedRequest, DefaultPipeline_UnboundResponseForNonApprovalTool or UnknownTool_TreatedAsApprovalRequired."
 tests = [
   "ChatClient/ApprovalResponseBindingChatClientTests.cs::ApprovalResponseBindingChatClientTests::GetResponseAsync_ResponseBoundToRequestInHistory_IsDroppedByDefaultAsync",
@@ -2127,21 +1797,6 @@ reason = "This case cannot occur in Rust. When no tool of the batch needs an app
 tests = [
   "ChatClient/ApprovalNotRequiredFunctionBypassingChatClientTests.cs::ApprovalNotRequiredFunctionBypassingChatClientTests::GetResponseAsync_AllApprovalNotRequired_RemovesAllApprovalsAndRemovesEmptyMessageAsync",
   "ChatClient/ApprovalNotRequiredFunctionBypassingChatClientTests.cs::ApprovalNotRequiredFunctionBypassingChatClientTests::GetStreamingResponseAsync_AllApprovalNotRequired_SkipsEmptyUpdateAsync",
-]
-
-[[skip]]
-reason = "Only .NET has a separate client layer that filters approvals. These tests show that this layer leaves other content alone; in Rust this work is a part of the loop."
-tests = [
-  "ChatClient/ApprovalNotRequiredFunctionBypassingChatClientTests.cs::ApprovalNotRequiredFunctionBypassingChatClientTests::GetResponseAsync_NoApprovalContent_PassesThroughUnchangedAsync",
-  "ChatClient/ApprovalNotRequiredFunctionBypassingChatClientTests.cs::ApprovalNotRequiredFunctionBypassingChatClientTests::GetStreamingResponseAsync_NoApprovalContent_PassesThroughUnchangedAsync",
-  "ChatClient/ApprovalNotRequiredFunctionBypassingChatClientTests.cs::ApprovalNotRequiredFunctionBypassingChatClientTests::GetResponseAsync_PassesUsageThroughUnchangedAsync",
-  "ChatClient/ApprovalNotRequiredFunctionBypassingChatClientTests.cs::ApprovalNotRequiredFunctionBypassingChatClientTests::GetResponseAsync_PreExistingEmptyMessage_IsPreservedAsync",
-  "ChatClient/ApprovalResponseBindingChatClientTests.cs::ApprovalResponseBindingChatClientTests::GetResponseAsync_NoApprovalContent_PassesThroughUnchangedAsync",
-  "ChatClient/ApprovalResponseBindingChatClientTests.cs::ApprovalResponseBindingChatClientTests::PrepareApprovalMessages_NoAnswersToMove_ReturnsOriginalList",
-  "ChatClient/InvocableFunctionBypassingChatClientTests.cs::InvocableFunctionBypassingChatClientTests::GetResponseAsync_NoFunctionCalls_PassesThroughUnchangedAsync",
-  "ChatClient/InvocableFunctionBypassingChatClientTests.cs::InvocableFunctionBypassingChatClientTests::GetStreamingResponseAsync_NoFunctionCalls_PassesThroughUnchangedAsync",
-  "ChatClient/InvocableFunctionBypassingChatClientTests.cs::InvocableFunctionBypassingChatClientTests::GetResponseAsync_OnlyInvocableCalls_PassesThroughUnchangedAsync",
-  "ChatClient/InvocableFunctionBypassingChatClientTests.cs::InvocableFunctionBypassingChatClientTests::GetStreamingResponseAsync_InvocableOnly_PassesThroughWithoutBypassingAsync",
 ]
 
 [[skip]]
@@ -2247,12 +1902,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Only .NET has approval requests for calls that are not function calls. In Python and in Rust a request holds a function call."
-tests = [
-  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::MatchesRule_NonFunctionCallContent_ReturnsFalse",
-]
-
-[[skip]]
 reason = "C# only: conversion between classes of run options, and an error for an unknown class of options."
 tests = [
   "FunctionInvocationDelegatingAgentTests.cs::FunctionInvocationDelegatingAgentTests::RunAsync_WithBaseAgentRunOptions_PreservesAllOriginalOptionsAsync",
@@ -2335,13 +1984,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "A ready rule that approves every tool of the agent exists only in .NET. Python has ready rules only for the tools of one feature (files, skills). For all tools the caller writes a rule that always says yes."
-tests = [
-  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::AllToolsAutoApprovalRule_ApprovesAnyToolAsync",
-  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_AllToolsAutoApprovalRule_ApprovesAnyToolAsync",
-]
-
-[[skip]]
 reason = "The .NET limit is an option of the approval agent, and at the limit the caller gets the open request. In Python the limit is max_iterations of the loop, and at the limit the model gives a last answer without tools."
 tests = [
   "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_AutoApprovedToolRequestedForever_StopsAtIterationCapAsync",
@@ -2397,49 +2039,10 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no group kind for summaries and no summary marker with true or false. A summary is a normal assistant text with links to the messages it replaces."
-tests = [
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateSummaryMessageCreatesSummaryGroup",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateSummaryAmongOtherMessagesGroupsCorrectly",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateWithAssistantNonSummaryWithPropertiesFallsToAssistantText",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateWithSummaryPropertyFalseIsNotSummary",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateWithSummaryPropertyNonBoolIsNotSummary",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateWithSummaryPropertyNullValueIsNotSummary",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateWithNoAdditionalPropertiesIsNotSummary",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::SummaryPropertyKeyIsRespected",
-]
-
-[[skip]]
 reason = "Trivial property test: the group object returns the values that its constructor got."
 tests = [
   "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::MessageGroupStoresPassedCounts",
   "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::MessageGroupMessagesAreImmutable",
-]
-
-[[skip]]
-reason = "Python counts no bytes. It counts the characters of the JSON text of each message, and .NET adds up the UTF-8 bytes of single fields."
-tests = [
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateComputesByteCountUtf8",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateComputesByteCountMultiByteChars",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateComputesByteCountMultipleMessagesInGroup",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateNonTextContentHasAccurateCounts",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ToolCallGroupAggregatesAcrossMessages",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::InsertGroupComputesByteAndTokenCounts",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountHandlesTextAndNonTextContent",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountTextContent",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountTextReasoningContent",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountDataContent",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountUriContent",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountFunctionCallContentWithArguments",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountFunctionCallContentWithoutArguments",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountFunctionResultContent",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountFunctionCallContentWithNullArgument",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountErrorContent",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountHostedFileContent",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountMixedContentInSingleMessage",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountEmptyContentsReturnsZero",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountUnknownContentTypeReturnsZero",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateGroupByteCountIncludesAllContentTypes",
 ]
 
 [[skip]]
@@ -2460,27 +2063,6 @@ tests = [
 reason = "Python behaves differently: encrypted reasoning data does not count as tokens in Python (`_serialize_content` in `_compaction.py`), in .NET it does."
 tests = [
   "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeTokenCountTextReasoningContentUsesTokenizer",
-]
-
-[[skip]]
-reason = "Python has no totals that include the hidden messages. Its strategies use only the counts of the visible messages."
-tests = [
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::TotalAggregatesSumAllGroups",
-]
-
-[[skip]]
-reason = "Python does not number the user turns. Its strategies count groups, .NET counts turns. The grouping of reasoning in one of these tests is covered by CreateReasoningBeforeToolCallGroupsAtomic."
-tests = [
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateAssignsTurnIndicesSingleTurn",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateAssignsTurnIndicesMultiTurn",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateTurnSpansToolCallGroups",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::GetTurnGroupsReturnsGroupsForSpecificTurn",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::IncludedTurnCountReflectsExclusions",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::TotalTurnCountZeroWhenNoUserMessages",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::IncludedTurnCountPartialExclusionStillCountsTurn",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ConstructorWithGroupsRestoresTurnIndex",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ConstructorWithGroupsWithoutTurnIndexSkipsRestore",
-  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateMixedReasoningAndToolCallTurnIndex",
 ]
 
 [[skip]]
@@ -2566,26 +2148,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no trigger objects and no functions that combine them. Each Python strategy has its own numeric limits, or decides itself."
-tests = [
-  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::TokensExceedReturnsTrueWhenAboveThreshold",
-  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::TokensExceedReturnsFalseWhenBelowThreshold",
-  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::MessagesExceedReturnsExpectedResult",
-  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::TurnsExceedReturnsExpectedResult",
-  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::GroupsExceedReturnsExpectedResult",
-  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::HasToolCallsReturnsTrueWhenToolCallGroupExists",
-  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::HasToolCallsReturnsFalseWhenNoToolCallGroup",
-  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::AllRequiresAllConditions",
-  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::AnyRequiresAtLeastOneCondition",
-  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::AllEmptyTriggersReturnsTrue",
-  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::AnyEmptyTriggersReturnsFalse",
-  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::TokensBelowReturnsTrueWhenBelowThreshold",
-  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::TokensBelowReturnsFalseWhenAboveThreshold",
-  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::AlwaysReturnsTrue",
-  "Compaction/ToolResultCompactionStrategyTests.cs::ToolResultCompactionStrategyTests::CompactAsyncCompoundTriggerRequiresTokensAndToolCallsAsync",
-]
-
-[[skip]]
 reason = "In .NET a base class asks a trigger before it runs a strategy, and never runs it for one group or less. Python has no such base class: it always calls the strategy, and the strategy decides."
 tests = [
   "Compaction/CompactionStrategyTests.cs::CompactionStrategyTests::CompactAsyncTriggerNotMetReturnsFalseAsync",
@@ -2608,25 +2170,10 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no separate minimum of kept groups. Truncation always protects one group, the newest. The sliding window keeps exactly the number of groups that it was given."
-tests = [
-  "Compaction/SlidingWindowCompactionStrategyTests.cs::SlidingWindowCompactionStrategyTests::CompactAsyncMinimumPreservedStopsCompactionAsync",
-  "Compaction/TruncationCompactionStrategyTests.cs::TruncationCompactionStrategyTests::CompactAsyncMinimumPreservedKeepsMultipleAsync",
-  "Compaction/TruncationCompactionStrategyTests.cs::TruncationCompactionStrategyTests::CompactAsyncNothingToRemoveReturnsFalseAsync",
-  "Compaction/TruncationCompactionStrategyTests.cs::TruncationCompactionStrategyTests::CompactAsyncLoopExitsWhenMaxRemovableReachedAsync",
-]
-
-[[skip]]
 reason = "The .NET window counts turns and always keeps what came before the first question. The Python window counts groups, removes an old greeting like any other message, and cannot be zero."
 tests = [
   "Compaction/SlidingWindowCompactionStrategyTests.cs::SlidingWindowCompactionStrategyTests::CompactAsyncPreservesTurnIndexZeroAsync",
   "Compaction/SlidingWindowCompactionStrategyTests.cs::SlidingWindowCompactionStrategyTests::CompactAsyncPreservesNullTurnIndexAsync",
-]
-
-[[skip]]
-reason = "Python has a fallback here: when no strategy in the list changes anything and the text is above the budget, the composed strategy removes the oldest groups itself and returns true."
-tests = [
-  "Compaction/PipelineCompactionStrategyTests.cs::PipelineCompactionStrategyTests::CompactAsyncReturnsFalseWhenNoStrategyCompactsAsync",
 ]
 
 [[skip]]
@@ -2669,15 +2216,6 @@ tests = [
   "Compaction/ToolResultCompactionStrategyTests.cs::ToolResultCompactionStrategyTests::CompactAsyncExtractsMultipleToolNamesAsync",
   "Compaction/ToolResultCompactionStrategyTests.cs::ToolResultCompactionStrategyTests::CompactAsyncDeduplicatesDuplicateToolNamesAsync",
   "Compaction/ToolResultCompactionStrategyTests.cs::ToolResultCompactionStrategyTests::CompactAsyncDeduplicatesWithFunctionResultContentAsync",
-]
-
-[[skip]]
-reason = "Python has no option to replace the format of the short text for old tool results."
-tests = [
-  "Compaction/ToolResultCompactionStrategyTests.cs::ToolResultCompactionStrategyTests::CompactAsyncUsesCustomFormatterAsync",
-  "Compaction/ToolResultCompactionStrategyTests.cs::ToolResultCompactionStrategyTests::ToolCallFormatterPropertyIsNullWhenNoneProvided",
-  "Compaction/ToolResultCompactionStrategyTests.cs::ToolResultCompactionStrategyTests::ToolCallFormatterPropertyReturnsCustomFormatterWhenProvided",
-  "Compaction/ToolResultCompactionStrategyTests.cs::ToolResultCompactionStrategyTests::CompactAsyncCustomFormatterCanDelegateToDefaultAsync",
 ]
 
 [[skip]]
@@ -2730,23 +2268,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no builder for this provider; the program joins the sources itself. These tests check only the builder: it returns itself, it accepts no source or an option without an error, or it accepts the script runner after the folder."
-tests = [
-  "AgentSkills/AgentSkillsProviderBuilderTests.cs::AgentSkillsProviderBuilderTests::Build_FluentChaining_ReturnsSameBuilder",
-  "AgentSkills/AgentSkillsProviderBuilderTests.cs::AgentSkillsProviderBuilderTests::Build_NoSourceConfigured_Succeeds",
-  "AgentSkills/AgentSkillsProviderBuilderTests.cs::AgentSkillsProviderBuilderTests::Build_UseOptions_ConfiguresOptions",
-  "AgentSkills/AgentSkillsProviderTests.cs::AgentSkillsProviderTests::Builder_UseFileScriptRunnerAfterUseFileSkills_RunnerIsUsedAsync",
-]
-
-[[skip]]
-reason = "Python never caches a source of the program by itself, and asks it on every run (test_custom_source_not_auto_cached); the .NET builder caches it by default. A hidden shared cache could show the skills of one tenant to another one."
-tests = [
-  "AgentSkills/AgentSkillsProviderBuilderTests.cs::AgentSkillsProviderBuilderTests::Build_WithCacheEnabled_CachesSkillsAsync",
-  "AgentSkills/AgentSkillsProviderTests.cs::AgentSkillsProviderTests::Build_WithCachingEnabled_CachesSkillsAsync",
-  "AgentSkills/AgentSkillsProviderTests.cs::AgentSkillsProviderTests::Build_DefaultOptions_CachesSkillsAsync",
-]
-
-[[skip]]
 reason = "Python builds the provider without a script runner and reports it only when a script of a file skill runs (test_file_scripts_without_runner_no_error_at_init). Only the .NET builder refuses; the .NET constructor accepts a missing runner too."
 tests = [
   "AgentSkills/AgentSkillsProviderTests.cs::AgentSkillsProviderTests::Build_WithFileSkillsButNoExecutor_ThrowsInvalidOperationException",
@@ -2762,12 +2283,6 @@ tests = [
 reason = "Python fills {resource_instructions} in an own template and refuses an unknown placeholder such as {script_instructions} (`_create_instructions` in _skills.py); .NET leaves both in the text."
 tests = [
   "AgentSkills/AgentSkillsProviderTests.cs::AgentSkillsProviderTests::InvokingCoreAsync_CustomTemplateWithLegacyPlaceholders_RendersThemLiterallyAsync",
-]
-
-[[skip]]
-reason = "Python has no option of the skills provider that turns a failed script into a normal result; the error goes to the tool loop, which has its own option for details."
-tests = [
-  "AgentSkills/AgentSkillsProviderTests.cs::AgentSkillsProviderTests::RunSkillScript_ScriptThrows_IncludesDetailsWhenEnabledAsync",
 ]
 
 [[skip]]
@@ -2814,12 +2329,6 @@ tests = [
   "AgentSkills/FileAgentSkillLoaderTests.cs::FileAgentSkillLoaderTests::Constructor_InvalidExtension_ThrowsArgumentException",
   "AgentSkills/FileAgentSkillLoaderTests.cs::FileAgentSkillLoaderTests::Constructor_InvalidScriptExtension_ThrowsArgumentException",
   "AgentSkills/FileAgentSkillLoaderTests.cs::FileAgentSkillLoaderTests::Constructor_MixOfValidAndInvalidExtensions_ThrowsArgumentException",
-]
-
-[[skip]]
-reason = "Only .NET writes a debug line in the log for each file with another extension. That such a file is not a resource is proven by the Python test `TestDiscoverResourceFiles::test_ignores_unsupported_extensions`."
-tests = [
-  "AgentSkills/FileAgentSkillLoaderTests.cs::FileAgentSkillLoaderTests::GetSkillsAsync_FilesWithNonMatchingExtensions_LogAndNotDiscoveredAsync",
 ]
 
 [[skip]]
@@ -3237,25 +2746,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no option to hide the message with the todo list or to build it with an own function. The message is always there."
-tests = [
-  "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::ProvideAIContextAsync_SuppressTodoListMessage_NoMessageInjectedAsync",
-  "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::ProvideAIContextAsync_CustomTodoListMessageBuilder_UsesCustomFormatterAsync",
-  "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::ProvideAIContextAsync_SuppressWinsOverBuilder_NoMessageInjectedAsync",
-  "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::ProvideAIContextAsync_BuilderReceivesSnapshot_MutationDoesNotAffectStateAsync",
-]
-
-[[skip]]
-reason = "Python has no template text with placeholders for the next message. The application gives a function that builds the whole message, and Python tests prove that function."
-tests = [
-  "Harness/Loop/AIJudgeLoopEvaluatorTests.cs::AIJudgeLoopEvaluatorTests::EvaluateAsync_CustomFeedbackMessageTemplate_IsHonoredAsync",
-  "Harness/Loop/BackgroundTaskCompletionLoopEvaluatorTests.cs::BackgroundTaskCompletionLoopEvaluatorTests::EvaluateAsync_CustomTemplate_IsHonoredAsync",
-  "Harness/Loop/CompletionMarkerLoopEvaluatorTests.cs::CompletionMarkerLoopEvaluatorTests::EvaluateAsync_MarkerAbsent_CustomTemplate_IsHonoredAsync",
-  "Harness/Loop/CompletionMarkerLoopEvaluatorTests.cs::CompletionMarkerLoopEvaluatorTests::EvaluateAsync_MarkerAbsent_CustomTemplate_SubstitutesLastResponseAsync",
-  "Harness/Loop/TodoCompletionLoopEvaluatorTests.cs::TodoCompletionLoopEvaluatorTests::EvaluateAsync_CustomTemplate_IsHonoredAsync",
-]
-
-[[skip]]
 reason = "Python behaves differently: when the judge answers with plain text, this text is the feedback for the agent. .NET writes `<unknown>`."
 tests = [
   "Harness/Loop/AIJudgeLoopEvaluatorTests.cs::AIJudgeLoopEvaluatorTests::EvaluateAsync_NotAnswered_TextFallback_InjectsUnknownGapAnalysisAsync",
@@ -3265,13 +2755,6 @@ tests = [
 reason = "Python behaves differently: own judge instructions without the placeholder stay as they are, but the judge still sees the criteria in a second system message, because they are a part of the request to the agent. In .NET the judge does not see them."
 tests = [
   "Harness/Loop/AIJudgeLoopEvaluatorTests.cs::AIJudgeLoopEvaluatorTests::EvaluateAsync_CustomInstructionsWithoutPlaceholder_OmitsCriteriaAsync",
-]
-
-[[skip]]
-reason = "Python has no ready-made condition for a marker text. The application writes it as a small function, so there is no check of the marker and no default text that names it."
-tests = [
-  "Harness/Loop/CompletionMarkerLoopEvaluatorTests.cs::CompletionMarkerLoopEvaluatorTests::CompletionMarkerLoopEvaluator_InvalidMarker_Throws",
-  "Harness/Loop/CompletionMarkerLoopEvaluatorTests.cs::CompletionMarkerLoopEvaluatorTests::EvaluateAsync_MarkerAbsent_ContinuesWithDefaultFeedbackAsync",
 ]
 
 [[skip]]
@@ -3297,22 +2780,6 @@ tests = [
 reason = "Python behaves differently: the reminder about open todo items lists only the titles. .NET also lists the descriptions. A Python test proves the rest of the text."
 tests = [
   "Harness/Loop/TodoCompletionLoopEvaluatorTests.cs::TodoCompletionLoopEvaluatorTests::EvaluateAsync_NoModes_RemainingTodos_ContinuesWithFeedbackAsync",
-]
-
-[[skip]]
-reason = "Background agents are not in version 1. In a loop, Python gives the same result without a test: the provider marks a lost task at the start of each run (`_refresh_task_state` in `_background_agents.py`), so the loop stops after the first round. Only a direct call of the condition before a run still counts the task as running. Write this test together with background agents."
-tests = [
-  "Harness/Loop/BackgroundTaskCompletionLoopEvaluatorTests.cs::BackgroundTaskCompletionLoopEvaluatorTests::GetIncompleteTasks_TaskWithNoInFlightReference_IsTreatedAsLostAndExcludedAsync",
-]
-
-[[skip]]
-reason = "Python has one condition for the loop, not a list of conditions. An application combines conditions in its own function."
-tests = [
-  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::Constructor_EmptyEvaluators_Throws",
-  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_FeedbackLog_IsSharedAcrossEvaluatorsAsync",
-  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_MultipleEvaluators_AllStop_StopsAsync",
-  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_MultipleEvaluators_FirstReinvokeWinsAndShortCircuitsAsync",
-  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_MultipleEvaluators_LaterEvaluatorCanContinueAsync",
 ]
 
 [[skip]]
@@ -3346,21 +2813,6 @@ reason = "Python behaves differently: the log has only texts, and a round withou
 tests = [
   "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_ContinueWithMessages_RecordsNullFeedbackEntryAsync",
   "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_ContinueWithMessages_SendsMessagesVerbatimAndRecordsNullFeedbackAsync",
-]
-
-[[skip]]
-reason = "Python has no author name for the messages of the loop, and it gives them no generated message id and no response id. Python tests prove their text and their place in a whole answer. The place in the stream is in the list of new tests."
-tests = [
-  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_Aggregates_OnBehalfOfFeedbackAndResponsesAsync",
-  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunStreamingAsync_NoInnerUpdates_GeneratesResponseIdForOnBehalfOfAsync",
-  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunStreamingAsync_ContinueWithMessages_GetsGeneratedMessageIdAndInheritsIdsAsync",
-]
-
-[[skip]]
-reason = "Python has no option to leave only the messages of the loop out of the answer or the stream. It can return only the last answer."
-tests = [
-  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_ExcludeOnBehalfOfMessages_OmitsThemFromResponseAsync",
-  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunStreamingAsync_ExcludeOnBehalfOfMessages_OmitsThemFromUpdatesAsync",
 ]
 
 [[skip]]
@@ -3458,160 +2910,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Background agents are not in version 1. Python does the same without a test: a start that fails because the child session cannot be created leaves no task, and a cancelled wait does not stop the task. Write these tests together with background agents."
-tests = [
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::StartBackgroundTask_SessionCreationFails_DoesNotLeaveTaskAsync",
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::WaitForFirstCompletion_CancellationLeavesTaskRunningAsync",
-]
-
-[[skip]]
-reason = "Background agents are not in version 1. Python does the same without a test: the list shows the status of each task, and the default instructions name the tools. Write these tests together with background agents."
-tests = [
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::GetAllTasks_ReturnsRunningTasksAsync",
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::GetAllTasks_ShowsCompletedTasksAsync",
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::DefaultInstructions_ContainsToolReferenceAndAgentListAsync",
-]
-
-[[skip]]
-reason = "Background agents are not in version 1. Python does the same without a test: a release that may not cancel tasks succeeds when all tasks are finished. Write this test together with background agents."
-tests = [
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_CancelRunningFalseWithCompletedTask_SucceedsAsync",
-]
-
-[[skip]]
-reason = "Background agents are not in version 1. In Python this race cannot happen, because the start of a task creates the child session without a pause and all these tools run on one thread. Rust runs on many threads, so write these tests together with background agents."
-tests = [
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::StartBackgroundTask_ConcurrentSessionCreation_RetainsDistinctTasksAsync",
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_ConcurrentPendingStarts_LeavesNoTasksAsync",
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_ConcurrentWithStart_LeavesNoRegisteredSessionsAsync",
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_DuringStart_RefusesToRegisterTaskAsync",
-]
-
-[[skip]]
-reason = "Background agents are not in version 1. Python behaves differently: a second release of the same session returns at once, .NET waits until the first one has cleaned up."
-tests = [
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_ConcurrentReleases_AllWaitForCleanupAsync",
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_ConcurrentRelease_ObservesOwnCancellationAsync",
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_ConcurrentRelease_DoesNotInheritFirstCallerFailureAsync",
-]
-
-[[skip]]
-reason = "Background agents are not in version 1. Python behaves differently: a task that is still marked as running when the session is released has the status \"lost\" afterwards. .NET marks it as failed, or keeps its result if it has finished."
-tests = [
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_MarksRunningTasksAsFailedAsync",
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_CompletedButUnrefreshedTask_KeepsResultAsync",
-]
-
-[[skip]]
-reason = "Background agents are not in version 1. Python behaves differently: a negative time limit for the release counts as zero, .NET returns an error and does not release."
-tests = [
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_NegativeTimeout_ThrowsWithoutReleasingAsync",
-]
-
-[[skip]]
-reason = "Background agents are not in version 1. C# only: a function that is registered on a cancellation token throws an exception during the cancel. Python and Rust do not run such functions when they cancel a task."
-tests = [
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_CancellationThrows_LeavesSessionUnreleasedAsync",
-]
-
-[[skip]]
-reason = "Background agents are not in version 1. Python behaves differently: a wait for a task that was continued in the meantime reports the end of the run that it waited for, .NET reports \"Running\". The Python test test_wait_does_not_finalize_a_continued_task proves that the continued run is not touched."
-tests = [
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::WaitForFirstCompletion_StaleWaiterLeavesContinuationRunningAsync",
-]
-
-[[skip]]
-reason = "Background agents are not in version 1. Python behaves differently: the time limit for a wait has no upper bound. .NET has one, because its timers have one."
-tests = [
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::Constructor_ExcessiveWaitTimeout_Throws",
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::Constructor_MaximumWaitTimeout_Succeeds",
-]
-
-[[skip]]
-reason = "Background agents are not in version 1. Python behaves differently: a provider has one key in the session state and keeps the running tasks outside of the session. .NET has two keys."
-tests = [
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::StateKeys_ReturnsExpectedKeys",
-]
-
-[[skip]]
-reason = "Background agents are not in version 1. Python has no function that writes the list of agents. The caller can only replace the whole instructions."
-tests = [
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::CustomAgentListBuilder_UsedForAgentListAsync",
-]
-
-[[skip]]
-reason = "Background agents are not in version 1. C# only: .NET offers the current run as a public global value, and the test checks that a child run does not change it. Python and Rust offer no such value."
-tests = [
-  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::StartBackgroundTask_DoesNotCorruptCurrentRunContextAsync",
-]
-
-[[skip]]
-reason = "Python has no text search provider (a context provider that calls a search function of the program and adds the results to the messages), so version 1 has none. Its providers for Azure AI Search and for vector stores are not in version 1."
-tests = [
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokedAsync_CustomStorageInputFilter_OverridesDefaultAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokedAsync_DefaultFilter_ExcludesNonExternalMessagesFromStorageAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokedAsync_ShouldPersistMessagesToSessionStateBagAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_CustomSearchInputFilter_OverridesDefaultAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_DefaultFilter_ExcludesNonExternalMessagesFromSearchInputAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_OnDemand_ShouldExposeSearchToolAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_RedactsLogDataBasedOnOptionsAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_ShouldInjectFormattedResultsAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_ShouldNotThrow_WhenProviderSearchIsCanceledAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_ShouldNotThrow_WhenSearchFailsAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_ShouldPropagateCancellation_WhenSearchIsCanceledAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_ShouldUseContextFormatterWhenProvidedAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithAccumulatedMemoryAcrossInvocations_ShouldIncludeAllUpToLimitAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithConfiguredMemoryLimit_HonorsSavedStateAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithEmptyStateBag_ShouldHaveNoMessagesAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithNoResults_ShouldReturnEmptyContextAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithPreviousFailedRequest_ShouldNotIncludeFailedRequestInputInSearchInputAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithRawRepresentations_ContextFormatterCanAccessAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithRecentMessageMemory_ShouldIncludeStoredMessagesInSearchInputAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithRecentMessageRolesIncluded_ShouldFilterRolesAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::MessageInvokingAsync_BeforeAIInvoke_DefaultFilter_ExcludesNonExternalMessagesAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::MessageInvokingAsync_BeforeAIInvoke_NoResults_ReturnsOnlyInputMessagesAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::MessageInvokingAsync_BeforeAIInvoke_SearchesAndReturnsMergedMessagesAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::MessageInvokingAsync_OnDemand_ThrowsInvalidOperationExceptionAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::SearchAsync_ShouldReturnFormattedResultsAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::StateBag_RoundtripRestoresMessagesAsync",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::StateKeys_ReturnsCustomKey_WhenSetViaOptions",
-  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::StateKeys_ReturnsDefaultKey_WhenNoOptionsProvided",
-]
-
-[[skip]]
-reason = "Vector stores are not in version 1. This provider keeps old messages in a vector store and searches them there."
-tests = [
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForInvalidVectorDimensions",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullCollectionName",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullStateInitializer",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullVectorStore",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Dispose_ReleasesCollectionExactlyOnceWithoutInitializingIt",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_CombinedFilterCanBeCompiled_WhenMultipleScopeFiltersProvidedAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_ConcurrentWritesShareCollectionInitializationAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_CreatesFilter_WhenSearchScopeProvidedAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_CustomStorageInputFilter_OverridesDefaultAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_DefaultFilter_ExcludesNonExternalMessagesFromStorageAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_DoesNotThrow_WhenUpsertThrowsAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_DoesNotUpsertMessages_WhenInvokeFailedAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_RedactsLogDataBasedOnOptionsAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_SearchesVectorStoreAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_UpsertsMessages_ToCollectionAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_WhenCallerCancels_PropagatesCancellationAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_WhenProviderCancelsWithoutCallerCancellation_DoesNotThrowAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_CustomSearchInputFilter_OverridesDefaultAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_DefaultFilter_ExcludesNonExternalMessagesFromSearchAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_RedactsLogDataBasedOnOptionsAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_WhenCallerCancels_PropagatesCancellationAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_WhenProviderCancelsWithoutCallerCancellation_DoesNotThrowAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_BeforeAIInvoke_DefaultFilter_ExcludesNonExternalMessagesAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_BeforeAIInvoke_NoResults_ReturnsOnlyInputMessagesAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_BeforeAIInvoke_SearchesAndReturnsMergedMessagesAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_OnDemand_ThrowsInvalidOperationExceptionAsync",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::StateKeys_ReturnsCustomKey_WhenSetViaOptions",
-  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::StateKeys_ReturnsDefaultKey_WhenNoOptionsProvided",
-]
-
-[[skip]]
 reason = "C# only: the test passes null, or no function at all, for a required argument. Rust does not compile such a call."
 tests = [
   "AIAgentBuilderTests.cs::AIAgentBuilderTests::Constructor_WithNullInnerAgent_ThrowsArgumentNullException",
@@ -3703,13 +3001,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has one middleware function for whole and streamed runs, so nothing converts one mode into the other. .NET has a separate function for each mode."
-tests = [
-  "AnonymousDelegatingAIAgentTests.cs::AnonymousDelegatingAIAgentTests::RunStreamingAsync_WithRunFuncOnly_ConvertsFromRunFuncAsync",
-  "AnonymousDelegatingAIAgentTests.cs::AnonymousDelegatingAIAgentTests::RunAsync_WithStreamingFuncOnly_ConvertsFromStreamingFuncAsync",
-]
-
-[[skip]]
 reason = "A part of AIAgentBuilder_Use_MultipleMiddlewareWithSeparateDelegates_ExecutesCorrectlyAsync, which is written in Rust and checks the order before and after `call_next` in both modes."
 tests = [
   "AnonymousDelegatingAIAgentTests.cs::AnonymousDelegatingAIAgentTests::MultipleMiddleware_SeparateDelegates_ExecuteInCorrectOrderAsync",
@@ -3728,23 +3019,6 @@ tests = [
   "AnonymousDelegatingAIAgentTests.cs::AnonymousDelegatingAIAgentTests::RunFunc_ThrowsException_PropagatesExceptionAsync",
   "AnonymousDelegatingAIAgentTests.cs::AnonymousDelegatingAIAgentTests::StreamingFunc_ThrowsException_PropagatesExceptionAsync",
   "AnonymousDelegatingAIAgentTests.cs::AnonymousDelegatingAIAgentTests::MultipleMiddleware_ExceptionInMiddle_PropagatesAsync",
-]
-
-[[skip]]
-reason = "Python has context providers in the list of the agent and not as a wrapper around a model client or a foreign agent, and it puts their messages before the input (.NET: after it). The equal parts (declared order, messages, instructions and tools reach the model, each provider is called after the run) are in ChatClientAgentTests::RunAsyncInvokesMultipleAIContextProvidersInOrderAsync and its streamed twin, which are written in Rust."
-tests = [
-  "AIContextProviderDecorators/AIContextProviderChatClientTests.cs::AIContextProviderChatClientTests::GetResponseAsync_SingleProvider_EnrichesMessagesAsync",
-  "AIContextProviderDecorators/AIContextProviderChatClientTests.cs::AIContextProviderChatClientTests::GetResponseAsync_MultipleProviders_CalledInSequenceAsync",
-  "AIContextProviderDecorators/AIContextProviderChatClientTests.cs::AIContextProviderChatClientTests::GetResponseAsync_Provider_EnrichesToolsAndInstructionsAsync",
-  "AIContextProviderDecorators/AIContextProviderChatClientTests.cs::AIContextProviderChatClientTests::GetStreamingResponseAsync_SingleProvider_EnrichesAndStreamsAsync",
-  "AIContextProviderDecorators/AIContextProviderChatClientTests.cs::AIContextProviderChatClientTests::UseExtension_CreatesWorkingPipelineAsync",
-  "AIContextProviderDecorators/MessageAIContextProviderAgentTests.cs::MessageAIContextProviderAgentTests::RunAsync_SingleProvider_EnrichesMessagesAndDelegatesToInnerAgentAsync",
-  "AIContextProviderDecorators/MessageAIContextProviderAgentTests.cs::MessageAIContextProviderAgentTests::RunAsync_MultipleProviders_CalledInSequenceAsync",
-  "AIContextProviderDecorators/MessageAIContextProviderAgentTests.cs::MessageAIContextProviderAgentTests::RunAsync_OnSuccess_InvokedAsyncCalledOnAllProvidersAsync",
-  "AIContextProviderDecorators/MessageAIContextProviderAgentTests.cs::MessageAIContextProviderAgentTests::RunStreamingAsync_SingleProvider_EnrichesMessagesAndStreamsAsync",
-  "AIContextProviderDecorators/MessageAIContextProviderAgentTests.cs::MessageAIContextProviderAgentTests::RunStreamingAsync_MultipleProviders_CalledInSequenceAsync",
-  "AIContextProviderDecorators/MessageAIContextProviderAgentTests.cs::MessageAIContextProviderAgentTests::UseExtension_CreatesWorkingPipelineAsync",
-  "AIContextProviderDecorators/MessageAIContextProviderAgentTests.cs::MessageAIContextProviderAgentTests::UseExtension_MultipleProviders_AllAppliedAsync",
 ]
 
 [[skip]]
@@ -3793,22 +3067,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no base class for a store that wraps another store. In Rust such a store implements the store trait and calls the inner one; the test would check only its own helper class."
-tests = [
-  "DelegatingAgentSessionStoreTests.cs::DelegatingAgentSessionStoreTests::GetSessionAsyncDelegatesToInnerStoreAsync",
-  "DelegatingAgentSessionStoreTests.cs::DelegatingAgentSessionStoreTests::SaveSessionAsyncDelegatesToInnerStoreAsync",
-  "DelegatingAgentSessionStoreTests.cs::DelegatingAgentSessionStoreTests::DeleteSessionAsyncDelegatesToInnerStoreAsync",
-  "DelegatingAgentSessionStoreTests.cs::DelegatingAgentSessionStoreTests::GetSessionAsyncAwaitsInnerStoreResultAsync",
-  "DelegatingAgentSessionStoreTests.cs::DelegatingAgentSessionStoreTests::SaveSessionAsyncAwaitsInnerStoreCompletionAsync",
-]
-
-[[skip]]
-reason = "Python has no function \"get or create a session\": the store returns nothing for a missing session, and the program creates one."
-tests = [
-  "DelegatingAgentSessionStoreTests.cs::DelegatingAgentSessionStoreTests::GetOrCreateSessionAsyncUsesOverriddenGetSessionAsyncAsync",
-]
-
-[[skip]]
 reason = "Python behaves differently: the key of a session store is one text that is not empty. .NET has a key with named partitions, for example user, tenant and agent."
 tests = [
   "InMemoryAgentSessionStoreTests.cs::InMemoryAgentSessionStoreTests::GetSessionAsync_DifferentUsers_AreIsolatedAsync",
@@ -3819,32 +3077,6 @@ tests = [
 reason = "Python behaves differently: a streamed run counts as use of the agent at the call (`_agents.py:2309`). In .NET it counts at the first read of the stream."
 tests = [
   "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::ChatClientAgent_StreamingExecution_IsColdUntilFirstEnumerationAsync",
-]
-
-[[skip]]
-reason = "Python has no agent that writes each run into a log. Runs, errors and, with the switch for sensitive data, the messages are in the tracing spans, and their tests are in the tracing area."
-tests = [
-  "LoggingAgentTests.cs::LoggingAgentTests::RunAsync_LogsAtDebugLevelAsync",
-  "LoggingAgentTests.cs::LoggingAgentTests::RunAsync_LogsAtTraceLevel_IncludesSensitiveDataAsync",
-  "LoggingAgentTests.cs::LoggingAgentTests::RunAsync_OnCancellation_LogsCanceledAsync",
-  "LoggingAgentTests.cs::LoggingAgentTests::RunAsync_OnException_LogsFailedAsync",
-  "LoggingAgentTests.cs::LoggingAgentTests::RunStreamingAsync_LogsAtDebugLevelAsync",
-  "LoggingAgentTests.cs::LoggingAgentTests::RunStreamingAsync_LogsUpdatesAtTraceLevelAsync",
-  "LoggingAgentTests.cs::LoggingAgentTests::RunStreamingAsync_OnCancellation_LogsCanceledAsync",
-  "LoggingAgentTests.cs::LoggingAgentTests::RunStreamingAsync_OnException_LogsFailedAsync",
-  "LoggingAgentBuilderExtensionsTests.cs::LoggingAgentBuilderExtensionsTests::UseLogging_ConfigureJsonSerializerOptions_WorksCorrectly",
-  "LoggingAgentBuilderExtensionsTests.cs::LoggingAgentBuilderExtensionsTests::UseLogging_ReturnsBuilderForChaining",
-  "LoggingAgentBuilderExtensionsTests.cs::LoggingAgentBuilderExtensionsTests::UseLogging_WithAllParameters_WorksCorrectly",
-  "LoggingAgentBuilderExtensionsTests.cs::LoggingAgentBuilderExtensionsTests::UseLogging_WithConfigureAction_CallsConfigureAction",
-  "LoggingAgentBuilderExtensionsTests.cs::LoggingAgentBuilderExtensionsTests::UseLogging_WithLoggerFactory_ReturnsLoggingAgent",
-  "LoggingAgentBuilderExtensionsTests.cs::LoggingAgentBuilderExtensionsTests::UseLogging_WithNullLoggerFactory_ReturnsInnerAgent",
-]
-
-[[skip]]
-reason = "Python has no switch of the agent that leaves out only the span of the model call. A program that does not want this span uses a client without the tracing layer; AutoWireChatClient_UseProvidedChatClientAsIs_DoesNotEmitChatSpan_Async covers this."
-tests = [
-  "OpenTelemetryAgentTests.cs::OpenTelemetryAgentTests::AutoWireChatClient_Disabled_DoesNotEmitChatSpan_Async",
-  "OpenTelemetryAgentTests.cs::OpenTelemetryAgentTests::AutoWireChatClient_StreamingDisabled_DoesNotEmitChatSpan_Async",
 ]
 
 [[skip]]

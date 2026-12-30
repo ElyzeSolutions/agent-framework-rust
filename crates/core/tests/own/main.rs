@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod agent;
+mod compaction;
 mod events;
 mod facts;
 mod middleware;

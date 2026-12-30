@@ -33,7 +33,7 @@ pub use agent::{
 };
 pub use client::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
 pub use clock::{Clock, SystemClock};
-pub use compaction::CompactionStrategy;
+pub use compaction::{CompactionContext, CompactionStrategy, PreparedCompaction};
 pub use middleware::{
     AgentContext, ChatContext, Endpoint, Halt, Middleware, MiddlewareFuture, MiddlewareSet, Next,
     Stage, ToolCall, from_fn,

@@ -33,8 +33,17 @@ fn test_content_deepcopy_discards_raw_representation() {
     let mut content = Content::function_result("c", vec![inner]).with_property("key", "value");
     content.raw = raw();
 
-    let mut copy = content.detached();
+    let (mut copy, logs) = logs_of(|| content.detached());
     assert_eq!(copy, content);
+    // One line for the content, and one for the content inside.
+    assert_eq!(logs.len(), 2, "{logs:?}");
+    for line in logs {
+        assert!(line.starts_with("DEBUG"), "{line}");
+        assert!(
+            line.contains("does not hold the value of the provider"),
+            "{line}"
+        );
+    }
     assert!(copy.raw.is_empty());
     let inner = &copy.as_function_result().unwrap().items.as_ref().unwrap()[0];
     assert!(inner.raw.is_empty());

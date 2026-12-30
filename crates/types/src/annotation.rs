@@ -60,7 +60,7 @@ impl Annotation {
     #[must_use]
     pub fn text_spans(&self, space: CoordinateSpace) -> Vec<(u64, u64)> {
         let named = match self.0.get("annotated_regions_coordinate_space") {
-            None | Some(Value::Null) => Some(CoordinateSpace::Content),
+            None => Some(CoordinateSpace::Content),
             Some(Value::String(name)) if name == "content" => Some(CoordinateSpace::Content),
             Some(Value::String(name)) if name == "source" => Some(CoordinateSpace::Source),
             Some(_) => None,

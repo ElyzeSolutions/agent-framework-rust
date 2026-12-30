@@ -12,7 +12,13 @@ impl Content {
     }
 
     fn drop_raw(&mut self) {
-        self.raw.clear();
+        if !self.raw.is_empty() {
+            tracing::debug!(
+                content = self.type_name(),
+                "the copy does not hold the value of the provider"
+            );
+            self.raw.clear();
+        }
         self.for_each_inner(&mut Self::drop_raw);
     }
 

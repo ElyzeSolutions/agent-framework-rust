@@ -1,0 +1,28 @@
+{
+  "why": "Hard case d. Two calls in one answer have the same `call_id`.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "results": [{"value": "Rain"}, {"value": "Sun"}]
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Bern and Basel?",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "get_weather", "arguments": {"city": "Bern"}, "id": "call_x"}},
+            {"call": {"name": "get_weather", "arguments": {"city": "Basel"}, "id": "call_x"}}
+          ]
+        },
+        {"items": [{"text": "Rain and sun."}]}
+      ]
+    }
+  ]
+}

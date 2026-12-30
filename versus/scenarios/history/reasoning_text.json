@@ -1,0 +1,28 @@
+{
+  "why": "A model that shows its raw reasoning text. The text goes back in the item.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "model": [
+        {
+          "items": [
+            {"reasoning": {"text": ["Look ", "outside."], "encrypted": "secret-1"}},
+            {"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}
+          ]
+        },
+        {"items": [{"text": "Sunny."}]}
+      ]
+    }
+  ]
+}

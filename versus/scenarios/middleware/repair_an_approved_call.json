@@ -1,0 +1,24 @@
+{
+  "why": "Middleware changes the arguments of an approved call. The old approval does not count for the new arguments, so the person gets a new request.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ],
+    "middleware": [{"kind": "repair_arguments", "tool": "delete_file", "arguments": {"path": "/tmp/old.txt"}}]
+  },
+  "turns": [
+    {
+      "input": "Delete old.txt.",
+      "model": [{"items": [{"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}]}]
+    },
+    {"approvals": [{"request": 0, "decision": "approve"}], "model": []},
+    {"approvals": [{"request": 1, "decision": "approve"}], "model": [{"items": [{"text": "Deleted."}]}]}
+  ]
+}

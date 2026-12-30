@@ -1,0 +1,84 @@
+{
+  "stream": {
+    "turns": [
+      {
+        "response": {
+          "additional_properties": {},
+          "messages": [
+            {
+              "additional_properties": {},
+              "contents": [{"additional_properties":{},"text":"The office is closed.","type":"text"}],
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "type": "agent_response"
+        },
+        "session": {"service_session_id":null,"session_id":"<session_id-1>","state":{},"type":"session"},
+        "updates": [
+          {
+            "contents": [{"additional_properties":{},"text":"The office is closed.","type":"text"}],
+            "role": "assistant",
+            "type": "agent_response_update"
+          }
+        ]
+      },
+      {
+        "response": {
+          "additional_properties": {},
+          "messages": [
+            {
+              "additional_properties": {},
+              "contents": [{"additional_properties":{},"text":"The office is closed.","type":"text"}],
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "type": "agent_response"
+        },
+        "session": {"service_session_id":null,"session_id":"<session_id-1>","state":{},"type":"session"},
+        "updates": [
+          {
+            "contents": [{"additional_properties":{},"text":"The office is closed.","type":"text"}],
+            "role": "assistant",
+            "type": "agent_response_update"
+          }
+        ]
+      }
+    ]
+  },
+  "whole": {
+    "turns": [
+      {
+        "response": {
+          "additional_properties": {},
+          "messages": [
+            {
+              "additional_properties": {},
+              "contents": [{"additional_properties":{},"text":"The office is closed.","type":"text"}],
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "type": "agent_response"
+        },
+        "session": {"service_session_id":null,"session_id":"<session_id-1>","state":{},"type":"session"}
+      },
+      {
+        "response": {
+          "additional_properties": {},
+          "messages": [
+            {
+              "additional_properties": {},
+              "contents": [{"additional_properties":{},"text":"The office is closed.","type":"text"}],
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "type": "agent_response"
+        },
+        "session": {"service_session_id":null,"session_id":"<session_id-1>","state":{},"type":"session"}
+      }
+    ]
+  }
+}

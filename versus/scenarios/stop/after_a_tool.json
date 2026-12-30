@@ -1,0 +1,29 @@
+{
+  "why": "The caller stops reading after a tool ran and before the next model request.",
+  "modes": ["stream"],
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "stop": {"after_updates": 9},
+      "model": [{"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]}]
+    },
+    {
+      "input": "Weather in Bern?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"text": "Sunny."}]}
+      ]
+    }
+  ]
+}

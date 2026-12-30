@@ -1,0 +1,33 @@
+{
+  "why": "An approval over a restart with encrypted reasoning. The reasoning item, the call and the result go back together.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Delete old.txt.",
+      "model": [
+        {
+          "items": [
+            {"reasoning": {"summary": ["Dangerous."], "encrypted": "secret-1"}},
+            {"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}
+          ]
+        }
+      ]
+    },
+    {
+      "restart": true,
+      "approvals": [{"request": 0, "decision": "approve"}],
+      "model": [{"items": [{"text": "Deleted."}]}]
+    }
+  ]
+}

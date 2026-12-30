@@ -1,0 +1,11 @@
+{
+  "why": "The provider refuses the request because of its content filter. This error has its own kind.",
+  "agent": {"history": "memory"},
+  "turns": [
+    {
+      "input": "Hello",
+      "must_fail": "content_filter",
+      "model": [{"http_error": {"status": 400, "code": "content_filter", "message": "The request was filtered."}}]
+    }
+  ]
+}

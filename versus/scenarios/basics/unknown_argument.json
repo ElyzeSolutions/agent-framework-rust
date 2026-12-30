@@ -1,0 +1,23 @@
+{
+  "why": "Arguments with a field that the schema does not have.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern", "unit": "celsius"}}}]},
+        {"items": [{"text": "Sunny."}]}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "why": "A tool returns a text and an image. The model gets both as parts of the output, also in the next turn.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "take_photo",
+        "description": "Takes a photo.",
+        "result": {
+          "contents": [
+            {"type": "text", "text": "The photo:"},
+            {
+              "type": "data",
+              "uri": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+              "media_type": "image/png"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "What do you see?",
+      "model": [{"items": [{"call": {"name": "take_photo"}}]}, {"items": [{"text": "A dot."}]}]
+    },
+    {"input": "What color?", "model": [{"items": [{"text": "Red."}]}]}
+  ]
+}

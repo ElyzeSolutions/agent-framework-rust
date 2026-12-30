@@ -1,0 +1,5 @@
+{
+  "why": "Agent middleware ends the run before it starts.",
+  "agent": {"history": "memory", "middleware": [{"kind": "terminate_agent"}]},
+  "turns": [{"input": "Hello?", "model": []}]
+}

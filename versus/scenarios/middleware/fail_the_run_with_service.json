@@ -1,0 +1,37 @@
+{
+  "why": "The same while the service keeps the conversation. One more request settles the open calls before the error goes to the caller.",
+  "agent": {
+    "history": "service",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      },
+      {
+        "name": "get_time",
+        "description": "Gets the local time of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "10:15"}
+      }
+    ],
+    "middleware": [{"kind": "fail", "tool": "get_time", "message": "policy", "fail_the_run": true}]
+  },
+  "turns": [
+    {
+      "input": "Weather and time in Bern?",
+      "must_fail": "middleware_failure",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "get_weather", "arguments": {"city": "Bern"}}},
+            {"call": {"name": "get_time", "arguments": {"city": "Bern"}}}
+          ]
+        },
+        {"items": [{"text": "This answer is thrown away."}]}
+      ]
+    },
+    {"input": "And?", "model": [{"items": [{"text": "Sunny."}]}]}
+  ]
+}

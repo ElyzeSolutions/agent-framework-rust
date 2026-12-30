@@ -1,0 +1,1950 @@
+{
+  "stream": {
+    "turns": [
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Delete a.txt and b.txt.","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Deletes a file.",
+                  "name": "delete_file",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"path":{"type":"string"}},
+                    "required": ["path"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "delete_file": {
+                "description": "Deletes a file.",
+                "input_schema": {"properties":{"path":{"type":"string"}},"required":["path"],"type":"object"}
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "tool_calls",
+          "messages": [
+            {
+              "additional_properties": {},
+              "contents": [
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_0",
+                    "openai": {"item_id":"fc_1_0","output_index":0},
+                    "output_index": 0
+                  },
+                  "arguments": "{\"path\":\"a.txt\"}",
+                  "call_id": "call_1_0",
+                  "hosted": false,
+                  "id": "af-call-<id-1>",
+                  "name": "delete_file",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_1",
+                    "openai": {"item_id":"fc_1_1","output_index":1},
+                    "output_index": 1
+                  },
+                  "arguments": "{\"path\":\"b.txt\"}",
+                  "call_id": "call_1_1",
+                  "hosted": false,
+                  "id": "af-call-<id-2>",
+                  "name": "delete_file",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {
+                      "fc_id": "fc_1_0",
+                      "openai": {"item_id":"fc_1_0","output_index":0},
+                      "output_index": 0
+                    },
+                    "arguments": "{\"path\":\"a.txt\"}",
+                    "call_id": "call_1_0",
+                    "hosted": false,
+                    "id": "af-call-<id-1>",
+                    "name": "delete_file",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-1>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                }
+              ],
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "response_id": "resp_1",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 10,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 5,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 15
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "_function_invocation_budget_state": {
+              "_function_result_payload_budget": {"limit_bytes":0,"retained_bytes":0},
+              "attempt_count": 1,
+              "start_time": "<time>",
+              "total_function_calls": 0
+            },
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Delete a.txt and b.txt.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{\"path\":\"a.txt\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "delete_file",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_1",
+                        "openai": {"item_id":"fc_1_1","output_index":1},
+                        "output_index": 1
+                      },
+                      "arguments": "{\"path\":\"b.txt\"}",
+                      "call_id": "call_1_1",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "delete_file",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {},
+                      "function_call": {
+                        "additional_properties": {
+                          "fc_id": "fc_1_0",
+                          "openai": {"item_id":"fc_1_0","output_index":0},
+                          "output_index": 0
+                        },
+                        "arguments": "{\"path\":\"a.txt\"}",
+                        "call_id": "call_1_0",
+                        "hosted": false,
+                        "id": "af-call-<id-1>",
+                        "name": "delete_file",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-1>",
+                      "type": "function_approval_request",
+                      "user_input_request": true
+                    },
+                    {
+                      "additional_properties": {},
+                      "function_call": {
+                        "additional_properties": {
+                          "fc_id": "fc_1_1",
+                          "openai": {"item_id":"fc_1_1","output_index":1},
+                          "output_index": 1
+                        },
+                        "arguments": "{\"path\":\"b.txt\"}",
+                        "call_id": "call_1_1",
+                        "hosted": false,
+                        "id": "af-call-<id-2>",
+                        "name": "delete_file",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-2>",
+                      "type": "function_approval_request",
+                      "user_input_request": true
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            },
+            "tool_approval": {
+              "already_approved_approval_request_groups": [
+                {
+                  "approval_request_ids": ["af-call-<id-1>","af-call-<id-2>"],
+                  "approval_requests": [],
+                  "function_call_order": [
+                    {"call_id":"call_1_0","id":"af-call-<id-1>"},
+                    {"call_id":"call_1_1","id":"af-call-<id-2>"}
+                  ]
+                }
+              ],
+              "collected_approval_responses": [],
+              "pending_approval_requests": [
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {
+                      "fc_id": "fc_1_0",
+                      "openai": {"item_id":"fc_1_0","output_index":0},
+                      "output_index": 0
+                    },
+                    "arguments": "{\"path\":\"a.txt\"}",
+                    "call_id": "call_1_0",
+                    "hosted": false,
+                    "id": "af-call-<id-1>",
+                    "name": "delete_file",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-1>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                },
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {
+                      "fc_id": "fc_1_1",
+                      "openai": {"item_id":"fc_1_1","output_index":1},
+                      "output_index": 1
+                    },
+                    "arguments": "{\"path\":\"b.txt\"}",
+                    "call_id": "call_1_1",
+                    "hosted": false,
+                    "id": "af-call-<id-2>",
+                    "name": "delete_file",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-2>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                }
+              ],
+              "queued_approval_requests": [
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {
+                      "fc_id": "fc_1_1",
+                      "openai": {"item_id":"fc_1_1","output_index":1},
+                      "output_index": 1
+                    },
+                    "arguments": "{\"path\":\"b.txt\"}",
+                    "call_id": "call_1_1",
+                    "hosted": false,
+                    "id": "af-call-<id-2>",
+                    "name": "delete_file",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-2>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                }
+              ],
+              "rules": []
+            }
+          },
+          "type": "session"
+        },
+        "updates": [
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_1"},
+            "model": "test-model",
+            "response_id": "resp_1",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_1"},
+            "model": "test-model",
+            "response_id": "resp_1",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "{\"path\":",
+                "call_id": "call_1_0",
+                "hosted": false,
+                "id": "af-call-<id-1>",
+                "merge_mode": "append",
+                "name": "delete_file",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "\"a.txt\"}",
+                "call_id": "call_1_0",
+                "hosted": false,
+                "id": "af-call-<id-1>",
+                "merge_mode": "append",
+                "name": "delete_file",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "{\"path\":\"a.txt\"}",
+                "call_id": "call_1_0",
+                "hosted": false,
+                "id": "af-call-<id-1>",
+                "merge_mode": "replace",
+                "name": "delete_file",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_1",
+                  "openai": {"item_id":"fc_1_1","output_index":1},
+                  "output_index": 1
+                },
+                "arguments": "{\"path\":",
+                "call_id": "call_1_1",
+                "hosted": false,
+                "id": "af-call-<id-2>",
+                "merge_mode": "append",
+                "name": "delete_file",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_1",
+                  "openai": {"item_id":"fc_1_1","output_index":1},
+                  "output_index": 1
+                },
+                "arguments": "\"b.txt\"}",
+                "call_id": "call_1_1",
+                "hosted": false,
+                "id": "af-call-<id-2>",
+                "merge_mode": "append",
+                "name": "delete_file",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_1",
+                  "openai": {"item_id":"fc_1_1","output_index":1},
+                  "output_index": 1
+                },
+                "arguments": "{\"path\":\"b.txt\"}",
+                "call_id": "call_1_1",
+                "hosted": false,
+                "id": "af-call-<id-2>",
+                "merge_mode": "replace",
+                "name": "delete_file",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 10,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 5,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 15
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "tool_calls",
+            "model": "test-model",
+            "response_id": "resp_1",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "contents": [
+              {
+                "additional_properties": {},
+                "function_call": {
+                  "additional_properties": {
+                    "fc_id": "fc_1_0",
+                    "openai": {"item_id":"fc_1_0","output_index":0},
+                    "output_index": 0
+                  },
+                  "arguments": "{\"path\":\"a.txt\"}",
+                  "call_id": "call_1_0",
+                  "hosted": false,
+                  "id": "af-call-<id-1>",
+                  "name": "delete_file",
+                  "type": "function_call"
+                },
+                "id": "af-call-<id-1>",
+                "type": "function_approval_request",
+                "user_input_request": true
+              }
+            ],
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "additional_properties": {
+              "agent_framework.evaluation": {
+                "delete_file": {
+                  "description": "Deletes a file.",
+                  "input_schema": {"properties":{"path":{"type":"string"}},"required":["path"],"type":"object"}
+                }
+              }
+            },
+            "contents": [],
+            "type": "agent_response_update"
+          }
+        ]
+      },
+      {
+        "response": {
+          "additional_properties": {},
+          "messages": [
+            {
+              "additional_properties": {},
+              "contents": [
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {
+                      "fc_id": "fc_1_1",
+                      "openai": {"item_id":"fc_1_1","output_index":1},
+                      "output_index": 1
+                    },
+                    "arguments": "{\"path\":\"b.txt\"}",
+                    "call_id": "call_1_1",
+                    "hosted": false,
+                    "id": "af-call-<id-2>",
+                    "name": "delete_file",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-2>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                }
+              ],
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "type": "agent_response"
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "_function_invocation_budget_state": {
+              "_function_result_payload_budget": {"limit_bytes":0,"retained_bytes":0},
+              "attempt_count": 1,
+              "start_time": "<time>",
+              "total_function_calls": 0
+            },
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Delete a.txt and b.txt.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{\"path\":\"a.txt\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "delete_file",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_1",
+                        "openai": {"item_id":"fc_1_1","output_index":1},
+                        "output_index": 1
+                      },
+                      "arguments": "{\"path\":\"b.txt\"}",
+                      "call_id": "call_1_1",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "delete_file",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {},
+                      "function_call": {
+                        "additional_properties": {
+                          "fc_id": "fc_1_0",
+                          "openai": {"item_id":"fc_1_0","output_index":0},
+                          "output_index": 0
+                        },
+                        "arguments": "{\"path\":\"a.txt\"}",
+                        "call_id": "call_1_0",
+                        "hosted": false,
+                        "id": "af-call-<id-1>",
+                        "name": "delete_file",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-1>",
+                      "type": "function_approval_request",
+                      "user_input_request": true
+                    },
+                    {
+                      "additional_properties": {},
+                      "function_call": {
+                        "additional_properties": {
+                          "fc_id": "fc_1_1",
+                          "openai": {"item_id":"fc_1_1","output_index":1},
+                          "output_index": 1
+                        },
+                        "arguments": "{\"path\":\"b.txt\"}",
+                        "call_id": "call_1_1",
+                        "hosted": false,
+                        "id": "af-call-<id-2>",
+                        "name": "delete_file",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-2>",
+                      "type": "function_approval_request",
+                      "user_input_request": true
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            },
+            "tool_approval": {
+              "already_approved_approval_request_groups": [
+                {
+                  "approval_request_ids": ["af-call-<id-1>","af-call-<id-2>"],
+                  "approval_requests": [],
+                  "function_call_order": [
+                    {"call_id":"call_1_0","id":"af-call-<id-1>"},
+                    {"call_id":"call_1_1","id":"af-call-<id-2>"}
+                  ]
+                }
+              ],
+              "collected_approval_responses": [
+                {
+                  "additional_properties": {"_approval_request_id":"af-call-<id-1>"},
+                  "approved": true,
+                  "function_call": {
+                    "additional_properties": {
+                      "fc_id": "fc_1_0",
+                      "openai": {"item_id":"fc_1_0","output_index":0},
+                      "output_index": 0
+                    },
+                    "arguments": "{\"path\":\"a.txt\"}",
+                    "call_id": "call_1_0",
+                    "hosted": false,
+                    "id": "af-call-<id-1>",
+                    "name": "delete_file",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-1>",
+                  "type": "function_approval_response"
+                }
+              ],
+              "pending_approval_requests": [
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {
+                      "fc_id": "fc_1_0",
+                      "openai": {"item_id":"fc_1_0","output_index":0},
+                      "output_index": 0
+                    },
+                    "arguments": "{\"path\":\"a.txt\"}",
+                    "call_id": "call_1_0",
+                    "hosted": false,
+                    "id": "af-call-<id-1>",
+                    "name": "delete_file",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-1>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                },
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {
+                      "fc_id": "fc_1_1",
+                      "openai": {"item_id":"fc_1_1","output_index":1},
+                      "output_index": 1
+                    },
+                    "arguments": "{\"path\":\"b.txt\"}",
+                    "call_id": "call_1_1",
+                    "hosted": false,
+                    "id": "af-call-<id-2>",
+                    "name": "delete_file",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-2>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                }
+              ],
+              "queued_approval_requests": [],
+              "rules": []
+            }
+          },
+          "type": "session"
+        },
+        "updates": [
+          {
+            "contents": [
+              {
+                "additional_properties": {},
+                "function_call": {
+                  "additional_properties": {
+                    "fc_id": "fc_1_1",
+                    "openai": {"item_id":"fc_1_1","output_index":1},
+                    "output_index": 1
+                  },
+                  "arguments": "{\"path\":\"b.txt\"}",
+                  "call_id": "call_1_1",
+                  "hosted": false,
+                  "id": "af-call-<id-2>",
+                  "name": "delete_file",
+                  "type": "function_call"
+                },
+                "id": "af-call-<id-2>",
+                "type": "function_approval_request",
+                "user_input_request": true
+              }
+            ],
+            "role": "assistant",
+            "type": "agent_response_update"
+          }
+        ]
+      },
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Delete a.txt and b.txt.","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"path\":\"a.txt\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_call_1_0",
+                  "name": "delete_file",
+                  "type": "function_call"
+                },
+                {
+                  "arguments": "{\"path\":\"b.txt\"}",
+                  "call_id": "call_1_1",
+                  "id": "fc_call_1_1",
+                  "name": "delete_file",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Deleted","type":"function_call_output"},
+                {"call_id":"call_1_1","output":"Deleted","type":"function_call_output"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Deletes a file.",
+                  "name": "delete_file",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"path":{"type":"string"}},
+                    "required": ["path"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "delete_file": {
+                "description": "Deletes a file.",
+                "input_schema": {"properties":{"path":{"type":"string"}},"required":["path"],"type":"object"}
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "contents": [
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_0",
+                    "openai": {"item_id":"fc_1_0","output_index":0},
+                    "output_index": 0
+                  },
+                  "call_id": "call_1_0",
+                  "id": "af-call-<id-1>",
+                  "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                  "result": "Deleted",
+                  "type": "function_result"
+                },
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_1",
+                    "openai": {"item_id":"fc_1_1","output_index":1},
+                    "output_index": 1
+                  },
+                  "call_id": "call_1_1",
+                  "id": "af-call-<id-2>",
+                  "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                  "result": "Deleted",
+                  "type": "function_result"
+                }
+              ],
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "contents": [
+                {
+                  "additional_properties": {
+                    "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                    "logprobs": [],
+                    "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                  },
+                  "text": "Both are gone.",
+                  "type": "text"
+                }
+              ],
+              "message_id": "msg_2_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "response_id": "resp_2",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 10,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 5,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 15
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Delete a.txt and b.txt.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{\"path\":\"a.txt\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "delete_file",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_1",
+                        "openai": {"item_id":"fc_1_1","output_index":1},
+                        "output_index": 1
+                      },
+                      "arguments": "{\"path\":\"b.txt\"}",
+                      "call_id": "call_1_1",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "delete_file",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {},
+                      "function_call": {
+                        "additional_properties": {
+                          "fc_id": "fc_1_0",
+                          "openai": {"item_id":"fc_1_0","output_index":0},
+                          "output_index": 0
+                        },
+                        "arguments": "{\"path\":\"a.txt\"}",
+                        "call_id": "call_1_0",
+                        "hosted": false,
+                        "id": "af-call-<id-1>",
+                        "name": "delete_file",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-1>",
+                      "type": "function_approval_request",
+                      "user_input_request": true
+                    },
+                    {
+                      "additional_properties": {},
+                      "function_call": {
+                        "additional_properties": {
+                          "fc_id": "fc_1_1",
+                          "openai": {"item_id":"fc_1_1","output_index":1},
+                          "output_index": 1
+                        },
+                        "arguments": "{\"path\":\"b.txt\"}",
+                        "call_id": "call_1_1",
+                        "hosted": false,
+                        "id": "af-call-<id-2>",
+                        "name": "delete_file",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-2>",
+                      "type": "function_approval_request",
+                      "user_input_request": true
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {"_approval_request_id":"af-call-<id-1>"},
+                      "approved": true,
+                      "function_call": {
+                        "additional_properties": {
+                          "fc_id": "fc_1_0",
+                          "openai": {"item_id":"fc_1_0","output_index":0},
+                          "output_index": 0
+                        },
+                        "arguments": "{\"path\":\"a.txt\"}",
+                        "call_id": "call_1_0",
+                        "hosted": false,
+                        "id": "af-call-<id-1>",
+                        "name": "delete_file",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-1>",
+                      "type": "function_approval_response"
+                    },
+                    {
+                      "additional_properties": {"_approval_request_id":"af-call-<id-2>"},
+                      "approved": true,
+                      "function_call": {
+                        "additional_properties": {
+                          "fc_id": "fc_1_1",
+                          "openai": {"item_id":"fc_1_1","output_index":1},
+                          "output_index": 1
+                        },
+                        "arguments": "{\"path\":\"b.txt\"}",
+                        "call_id": "call_1_1",
+                        "hosted": false,
+                        "id": "af-call-<id-2>",
+                        "name": "delete_file",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-2>",
+                      "type": "function_approval_response"
+                    }
+                  ],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                      "result": "Deleted",
+                      "type": "function_result"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_1",
+                        "openai": {"item_id":"fc_1_1","output_index":1},
+                        "output_index": 1
+                      },
+                      "call_id": "call_1_1",
+                      "id": "af-call-<id-2>",
+                      "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                      "result": "Deleted",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                        "logprobs": [],
+                        "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                      },
+                      "text": "Both are gone.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_2_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            },
+            "tool_approval": {"collected_approval_responses":[],"queued_approval_requests":[],"rules":[]}
+          },
+          "type": "session"
+        },
+        "tools": [
+          {"arguments":{"path":"a.txt"},"outcome":"returned","tool":"delete_file"},
+          {"arguments":{"path":"b.txt"},"outcome":"returned","tool":"delete_file"}
+        ],
+        "updates": [
+          {
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "call_id": "call_1_0",
+                "id": "af-call-<id-1>",
+                "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                "result": "Deleted",
+                "type": "function_result"
+              },
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_1",
+                  "openai": {"item_id":"fc_1_1","output_index":1},
+                  "output_index": 1
+                },
+                "call_id": "call_1_1",
+                "id": "af-call-<id-2>",
+                "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                "result": "Deleted",
+                "type": "function_result"
+              }
+            ],
+            "role": "tool",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_2"},
+            "model": "test-model",
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_2"},
+            "model": "test-model",
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_2_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "Both are gone.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_2_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                },
+                "merge_mode": "replace",
+                "text": "Both are gone.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_2_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 10,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 5,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 15
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "stop",
+            "model": "test-model",
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {
+              "agent_framework.evaluation": {
+                "delete_file": {
+                  "description": "Deletes a file.",
+                  "input_schema": {"properties":{"path":{"type":"string"}},"required":["path"],"type":"object"}
+                }
+              }
+            },
+            "contents": [],
+            "type": "agent_response_update"
+          }
+        ]
+      }
+    ]
+  },
+  "whole": {
+    "turns": [
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Delete a.txt and b.txt.","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Deletes a file.",
+                  "name": "delete_file",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"path":{"type":"string"}},
+                    "required": ["path"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "delete_file": {
+                "description": "Deletes a file.",
+                "input_schema": {"properties":{"path":{"type":"string"}},"required":["path"],"type":"object"}
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "tool_calls",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                  "arguments": "{\"path\":\"a.txt\"}",
+                  "call_id": "call_1_0",
+                  "hosted": false,
+                  "id": "af-call-<id-1>",
+                  "name": "delete_file",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1"},"status":"completed"},
+                  "arguments": "{\"path\":\"b.txt\"}",
+                  "call_id": "call_1_1",
+                  "hosted": false,
+                  "id": "af-call-<id-2>",
+                  "name": "delete_file",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                    "arguments": "{\"path\":\"a.txt\"}",
+                    "call_id": "call_1_0",
+                    "hosted": false,
+                    "id": "af-call-<id-1>",
+                    "name": "delete_file",
+                    "status": "completed",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-1>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                }
+              ],
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "response_id": "resp_1",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 10,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 5,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 15
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "_function_invocation_budget_state": {
+              "_function_result_payload_budget": {"limit_bytes":0,"retained_bytes":0},
+              "attempt_count": 1,
+              "start_time": "<time>",
+              "total_function_calls": 0
+            },
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Delete a.txt and b.txt.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "arguments": "{\"path\":\"a.txt\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "delete_file",
+                      "status": "completed",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1"},"status":"completed"},
+                      "arguments": "{\"path\":\"b.txt\"}",
+                      "call_id": "call_1_1",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "delete_file",
+                      "status": "completed",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {},
+                      "function_call": {
+                        "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                        "arguments": "{\"path\":\"a.txt\"}",
+                        "call_id": "call_1_0",
+                        "hosted": false,
+                        "id": "af-call-<id-1>",
+                        "name": "delete_file",
+                        "status": "completed",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-1>",
+                      "type": "function_approval_request",
+                      "user_input_request": true
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            },
+            "tool_approval": {
+              "already_approved_approval_request_groups": [
+                {
+                  "approval_request_ids": ["af-call-<id-1>","af-call-<id-2>"],
+                  "approval_requests": [],
+                  "function_call_order": [
+                    {"call_id":"call_1_0","id":"af-call-<id-1>"},
+                    {"call_id":"call_1_1","id":"af-call-<id-2>"}
+                  ]
+                }
+              ],
+              "collected_approval_responses": [],
+              "pending_approval_requests": [
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                    "arguments": "{\"path\":\"a.txt\"}",
+                    "call_id": "call_1_0",
+                    "hosted": false,
+                    "id": "af-call-<id-1>",
+                    "name": "delete_file",
+                    "status": "completed",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-1>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                },
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1"},"status":"completed"},
+                    "arguments": "{\"path\":\"b.txt\"}",
+                    "call_id": "call_1_1",
+                    "hosted": false,
+                    "id": "af-call-<id-2>",
+                    "name": "delete_file",
+                    "status": "completed",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-2>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                }
+              ],
+              "queued_approval_requests": [
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1"},"status":"completed"},
+                    "arguments": "{\"path\":\"b.txt\"}",
+                    "call_id": "call_1_1",
+                    "hosted": false,
+                    "id": "af-call-<id-2>",
+                    "name": "delete_file",
+                    "status": "completed",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-2>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                }
+              ],
+              "rules": []
+            }
+          },
+          "type": "session"
+        }
+      },
+      {
+        "response": {
+          "additional_properties": {},
+          "messages": [
+            {
+              "additional_properties": {},
+              "contents": [
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1"},"status":"completed"},
+                    "arguments": "{\"path\":\"b.txt\"}",
+                    "call_id": "call_1_1",
+                    "hosted": false,
+                    "id": "af-call-<id-2>",
+                    "name": "delete_file",
+                    "status": "completed",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-2>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                }
+              ],
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "type": "agent_response"
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "_function_invocation_budget_state": {
+              "_function_result_payload_budget": {"limit_bytes":0,"retained_bytes":0},
+              "attempt_count": 1,
+              "start_time": "<time>",
+              "total_function_calls": 0
+            },
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Delete a.txt and b.txt.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "arguments": "{\"path\":\"a.txt\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "delete_file",
+                      "status": "completed",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1"},"status":"completed"},
+                      "arguments": "{\"path\":\"b.txt\"}",
+                      "call_id": "call_1_1",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "delete_file",
+                      "status": "completed",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {},
+                      "function_call": {
+                        "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                        "arguments": "{\"path\":\"a.txt\"}",
+                        "call_id": "call_1_0",
+                        "hosted": false,
+                        "id": "af-call-<id-1>",
+                        "name": "delete_file",
+                        "status": "completed",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-1>",
+                      "type": "function_approval_request",
+                      "user_input_request": true
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            },
+            "tool_approval": {
+              "already_approved_approval_request_groups": [
+                {
+                  "approval_request_ids": ["af-call-<id-1>","af-call-<id-2>"],
+                  "approval_requests": [],
+                  "function_call_order": [
+                    {"call_id":"call_1_0","id":"af-call-<id-1>"},
+                    {"call_id":"call_1_1","id":"af-call-<id-2>"}
+                  ]
+                }
+              ],
+              "collected_approval_responses": [
+                {
+                  "additional_properties": {"_approval_request_id":"af-call-<id-1>"},
+                  "approved": true,
+                  "function_call": {
+                    "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                    "arguments": "{\"path\":\"a.txt\"}",
+                    "call_id": "call_1_0",
+                    "hosted": false,
+                    "id": "af-call-<id-1>",
+                    "name": "delete_file",
+                    "status": "completed",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-1>",
+                  "type": "function_approval_response"
+                }
+              ],
+              "pending_approval_requests": [
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                    "arguments": "{\"path\":\"a.txt\"}",
+                    "call_id": "call_1_0",
+                    "hosted": false,
+                    "id": "af-call-<id-1>",
+                    "name": "delete_file",
+                    "status": "completed",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-1>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                },
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1"},"status":"completed"},
+                    "arguments": "{\"path\":\"b.txt\"}",
+                    "call_id": "call_1_1",
+                    "hosted": false,
+                    "id": "af-call-<id-2>",
+                    "name": "delete_file",
+                    "status": "completed",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-2>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                }
+              ],
+              "queued_approval_requests": [],
+              "rules": []
+            }
+          },
+          "type": "session"
+        }
+      },
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Delete a.txt and b.txt.","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"path\":\"a.txt\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_call_1_0",
+                  "name": "delete_file",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "arguments": "{\"path\":\"b.txt\"}",
+                  "call_id": "call_1_1",
+                  "id": "fc_call_1_1",
+                  "name": "delete_file",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Deleted","type":"function_call_output"},
+                {"call_id":"call_1_1","output":"Deleted","type":"function_call_output"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Deletes a file.",
+                  "name": "delete_file",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"path":{"type":"string"}},
+                    "required": ["path"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "delete_file": {
+                "description": "Deletes a file.",
+                "input_schema": {"properties":{"path":{"type":"string"}},"required":["path"],"type":"object"}
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                  "call_id": "call_1_0",
+                  "id": "af-call-<id-1>",
+                  "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                  "result": "Deleted",
+                  "type": "function_result"
+                },
+                {
+                  "additional_properties": {"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1"},"status":"completed"},
+                  "call_id": "call_1_1",
+                  "id": "af-call-<id-2>",
+                  "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                  "result": "Deleted",
+                  "type": "function_result"
+                }
+              ],
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"logprobs":[],"openai":{"logprobs":[]}},
+                  "text": "Both are gone.",
+                  "type": "text"
+                }
+              ],
+              "message_id": "msg_2_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "response_id": "resp_2",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 10,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 5,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 15
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Delete a.txt and b.txt.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "arguments": "{\"path\":\"a.txt\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "delete_file",
+                      "status": "completed",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1"},"status":"completed"},
+                      "arguments": "{\"path\":\"b.txt\"}",
+                      "call_id": "call_1_1",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "delete_file",
+                      "status": "completed",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {},
+                      "function_call": {
+                        "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                        "arguments": "{\"path\":\"a.txt\"}",
+                        "call_id": "call_1_0",
+                        "hosted": false,
+                        "id": "af-call-<id-1>",
+                        "name": "delete_file",
+                        "status": "completed",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-1>",
+                      "type": "function_approval_request",
+                      "user_input_request": true
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {"_approval_request_id":"af-call-<id-1>"},
+                      "approved": true,
+                      "function_call": {
+                        "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                        "arguments": "{\"path\":\"a.txt\"}",
+                        "call_id": "call_1_0",
+                        "hosted": false,
+                        "id": "af-call-<id-1>",
+                        "name": "delete_file",
+                        "status": "completed",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-1>",
+                      "type": "function_approval_response"
+                    },
+                    {
+                      "additional_properties": {"_approval_request_id":"af-call-<id-2>"},
+                      "approved": true,
+                      "function_call": {
+                        "additional_properties": {"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1"},"status":"completed"},
+                        "arguments": "{\"path\":\"b.txt\"}",
+                        "call_id": "call_1_1",
+                        "hosted": false,
+                        "id": "af-call-<id-2>",
+                        "name": "delete_file",
+                        "status": "completed",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-2>",
+                      "type": "function_approval_response"
+                    }
+                  ],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                      "result": "Deleted",
+                      "type": "function_result"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1"},"status":"completed"},
+                      "call_id": "call_1_1",
+                      "id": "af-call-<id-2>",
+                      "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                      "result": "Deleted",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"logprobs":[],"openai":{"logprobs":[]}},
+                      "text": "Both are gone.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_2_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            },
+            "tool_approval": {"collected_approval_responses":[],"queued_approval_requests":[],"rules":[]}
+          },
+          "type": "session"
+        },
+        "tools": [
+          {"arguments":{"path":"a.txt"},"outcome":"returned","tool":"delete_file"},
+          {"arguments":{"path":"b.txt"},"outcome":"returned","tool":"delete_file"}
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "why": "The provider fails after an approved tool ran. The same approval again does not run the tool again.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Delete old.txt.",
+      "model": [{"items": [{"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}]}]
+    },
+    {
+      "approvals": [{"request": 0, "decision": "approve"}],
+      "must_fail": "model_request_failed",
+      "model": [{"http_error": {"status": 500, "code": "server_error", "message": "The server had an error."}}]
+    },
+    {
+      "restart": true,
+      "approvals": [{"request": 0, "decision": "approve"}],
+      "model": [{"items": [{"text": "Deleted."}]}]
+    }
+  ]
+}

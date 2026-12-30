@@ -1,0 +1,44 @@
+{
+  "why": "A rule approves one tool without a question. Another tool in the same batch still asks.",
+  "agent": {
+    "history": "memory",
+    "standing_approvals": {"auto_approve": ["get_weather"]},
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "approval": "always_require",
+        "result": {"value": "Sunny, 21 degrees"}
+      },
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"text": "Sunny."}]}
+      ]
+    },
+    {
+      "input": "Weather, and delete old.txt.",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "get_weather", "arguments": {"city": "Bern"}}},
+            {"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}
+          ]
+        }
+      ]
+    },
+    {"approvals": [{"request": 0, "decision": "approve"}], "model": [{"items": [{"text": "Both done."}]}]}
+  ]
+}

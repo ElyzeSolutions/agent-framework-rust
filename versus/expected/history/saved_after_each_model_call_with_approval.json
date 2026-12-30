@@ -1,0 +1,2593 @@
+{
+  "stream": {
+    "turns": [
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {
+                  "content": [{"text":"Check the weather and delete old.txt.","type":"input_text"}],
+                  "role": "user",
+                  "type": "message"
+                }
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Deletes a file.",
+                  "name": "delete_file",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"path":{"type":"string"}},
+                    "required": ["path"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {
+                  "content": [{"text":"Check the weather and delete old.txt.","type":"input_text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_call_1_0",
+                  "name": "get_weather",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Sunny, 21 degrees","type":"function_call_output"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Deletes a file.",
+                  "name": "delete_file",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"path":{"type":"string"}},
+                    "required": ["path"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "delete_file": {
+                "description": "Deletes a file.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {"path":{"type":"string"}},
+                  "required": ["path"],
+                  "type": "object"
+                },
+                "schema_changed": true
+              },
+              "get_weather": {
+                "description": "Gets the weather of a city.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {"city":{"type":"string"}},
+                  "required": ["city"],
+                  "type": "object"
+                },
+                "schema_changed": true
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "tool_calls",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_0",
+                    "openai": {"item_id":"fc_1_0","output_index":0},
+                    "output_index": 0
+                  },
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "hosted": false,
+                  "id": "af-call-<id-1>",
+                  "name": "get_weather",
+                  "type": "function_call"
+                }
+              ],
+              "role": "assistant",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_0",
+                    "openai": {"item_id":"fc_1_0","output_index":0},
+                    "output_index": 0
+                  },
+                  "call_id": "call_1_0",
+                  "id": "af-call-<id-1>",
+                  "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                  "result": "Sunny, 21 degrees",
+                  "type": "function_result"
+                }
+              ],
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                    "logprobs": [],
+                    "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                  },
+                  "text": "Now the file.",
+                  "type": "text"
+                },
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_2_1",
+                    "openai": {"item_id":"fc_2_1","output_index":1},
+                    "output_index": 1
+                  },
+                  "arguments": "{\"path\":\"old.txt\"}",
+                  "call_id": "call_2_1",
+                  "hosted": false,
+                  "id": "af-call-<id-2>",
+                  "name": "delete_file",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {
+                      "fc_id": "fc_2_1",
+                      "openai": {"item_id":"fc_2_1","output_index":1},
+                      "output_index": 1
+                    },
+                    "arguments": "{\"path\":\"old.txt\"}",
+                    "call_id": "call_2_1",
+                    "hosted": false,
+                    "id": "af-call-<id-2>",
+                    "name": "delete_file",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-2>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                }
+              ],
+              "message_id": "msg_2_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 20,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 10,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 30
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {"additional_properties":{},"text":"Check the weather and delete old.txt.","type":"text"}
+                  ],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                      "result": "Sunny, 21 degrees",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                        "logprobs": [],
+                        "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                      },
+                      "text": "Now the file.",
+                      "type": "text"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_2_1",
+                        "openai": {"item_id":"fc_2_1","output_index":1},
+                        "output_index": 1
+                      },
+                      "arguments": "{\"path\":\"old.txt\"}",
+                      "call_id": "call_2_1",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "delete_file",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {},
+                      "function_call": {
+                        "additional_properties": {
+                          "fc_id": "fc_2_1",
+                          "openai": {"item_id":"fc_2_1","output_index":1},
+                          "output_index": 1
+                        },
+                        "arguments": "{\"path\":\"old.txt\"}",
+                        "call_id": "call_2_1",
+                        "hosted": false,
+                        "id": "af-call-<id-2>",
+                        "name": "delete_file",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-2>",
+                      "type": "function_approval_request",
+                      "user_input_request": true
+                    }
+                  ],
+                  "message_id": "msg_2_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            },
+            "tool_approval": {
+              "already_approved_approval_request_groups": [
+                {
+                  "approval_request_ids": ["af-call-<id-2>"],
+                  "approval_requests": [],
+                  "function_call_order": [{"call_id":"call_2_1","id":"af-call-<id-2>"}]
+                }
+              ],
+              "pending_approval_requests": [
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {
+                      "fc_id": "fc_2_1",
+                      "openai": {"item_id":"fc_2_1","output_index":1},
+                      "output_index": 1
+                    },
+                    "arguments": "{\"path\":\"old.txt\"}",
+                    "call_id": "call_2_1",
+                    "hosted": false,
+                    "id": "af-call-<id-2>",
+                    "name": "delete_file",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-2>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                }
+              ]
+            }
+          },
+          "type": "session"
+        },
+        "tools": [{"arguments":{"city":"Bern"},"outcome":"returned","tool":"get_weather"}],
+        "updates": [
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_1"},
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_1"},
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "{\"city\"",
+                "call_id": "call_1_0",
+                "hosted": false,
+                "id": "af-call-<id-1>",
+                "merge_mode": "append",
+                "name": "get_weather",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": ":\"Bern\"}",
+                "call_id": "call_1_0",
+                "hosted": false,
+                "id": "af-call-<id-1>",
+                "merge_mode": "append",
+                "name": "get_weather",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "{\"city\":\"Bern\"}",
+                "call_id": "call_1_0",
+                "hosted": false,
+                "id": "af-call-<id-1>",
+                "merge_mode": "replace",
+                "name": "get_weather",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 10,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 5,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 15
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "tool_calls",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "call_id": "call_1_0",
+                "id": "af-call-<id-1>",
+                "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                "result": "Sunny, 21 degrees",
+                "type": "function_result"
+              }
+            ],
+            "role": "tool",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_2"},
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_2"},
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_2_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "Now the file.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_2_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                },
+                "merge_mode": "replace",
+                "text": "Now the file.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_2_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_2_1",
+                  "openai": {"item_id":"fc_2_1","output_index":1},
+                  "output_index": 1
+                },
+                "arguments": "{\"path\":\"",
+                "call_id": "call_2_1",
+                "hosted": false,
+                "id": "af-call-<id-2>",
+                "merge_mode": "append",
+                "name": "delete_file",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_2_1",
+                  "openai": {"item_id":"fc_2_1","output_index":1},
+                  "output_index": 1
+                },
+                "arguments": "old.txt\"}",
+                "call_id": "call_2_1",
+                "hosted": false,
+                "id": "af-call-<id-2>",
+                "merge_mode": "append",
+                "name": "delete_file",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_2_1",
+                  "openai": {"item_id":"fc_2_1","output_index":1},
+                  "output_index": 1
+                },
+                "arguments": "{\"path\":\"old.txt\"}",
+                "call_id": "call_2_1",
+                "hosted": false,
+                "id": "af-call-<id-2>",
+                "merge_mode": "replace",
+                "name": "delete_file",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 20,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 10,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 30
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "tool_calls",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "contents": [
+              {
+                "additional_properties": {},
+                "function_call": {
+                  "additional_properties": {
+                    "fc_id": "fc_2_1",
+                    "openai": {"item_id":"fc_2_1","output_index":1},
+                    "output_index": 1
+                  },
+                  "arguments": "{\"path\":\"old.txt\"}",
+                  "call_id": "call_2_1",
+                  "hosted": false,
+                  "id": "af-call-<id-2>",
+                  "name": "delete_file",
+                  "type": "function_call"
+                },
+                "id": "af-call-<id-2>",
+                "type": "function_approval_request",
+                "user_input_request": true
+              }
+            ],
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "additional_properties": {
+              "agent_framework.evaluation": {
+                "delete_file": {
+                  "description": "Deletes a file.",
+                  "input_schema": {
+                    "additionalProperties": false,
+                    "properties": {"path":{"type":"string"}},
+                    "required": ["path"],
+                    "type": "object"
+                  },
+                  "schema_changed": true
+                },
+                "get_weather": {
+                  "description": "Gets the weather of a city.",
+                  "input_schema": {
+                    "additionalProperties": false,
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object"
+                  },
+                  "schema_changed": true
+                }
+              }
+            },
+            "contents": [],
+            "type": "agent_response_update"
+          }
+        ]
+      },
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {
+                  "content": [{"text":"Check the weather and delete old.txt.","type":"input_text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_call_1_0",
+                  "name": "get_weather",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Sunny, 21 degrees","type":"function_call_output"},
+                {
+                  "arguments": "{\"path\":\"old.txt\"}",
+                  "call_id": "call_2_1",
+                  "id": "fc_call_2_1",
+                  "name": "delete_file",
+                  "type": "function_call"
+                },
+                {
+                  "content": [{"annotations":[],"logprobs":[],"text":"Now the file.","type":"output_text"}],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {"call_id":"call_2_1","output":"Deleted","type":"function_call_output"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Deletes a file.",
+                  "name": "delete_file",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"path":{"type":"string"}},
+                    "required": ["path"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "delete_file": {
+                "description": "Deletes a file.",
+                "input_schema": {"properties":{"path":{"type":"string"}},"required":["path"],"type":"object"}
+              },
+              "get_weather": {
+                "description": "Gets the weather of a city.",
+                "input_schema": {"properties":{"city":{"type":"string"}},"required":["city"],"type":"object"}
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_2_1",
+                    "openai": {"item_id":"fc_2_1","output_index":1},
+                    "output_index": 1
+                  },
+                  "call_id": "call_2_1",
+                  "id": "af-call-<id-2>",
+                  "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                  "result": "Deleted",
+                  "type": "function_result"
+                }
+              ],
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "core": {"stream_part_id":"[\"openai\",\"msg_3_0\",\"content_index\",0]"},
+                    "logprobs": [],
+                    "openai": {"content_index":0,"item_id":"msg_3_0","logprobs":[]}
+                  },
+                  "text": "Done.",
+                  "type": "text"
+                }
+              ],
+              "message_id": "msg_3_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 10,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 5,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 15
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {"additional_properties":{},"text":"Check the weather and delete old.txt.","type":"text"}
+                  ],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                      "result": "Sunny, 21 degrees",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                        "logprobs": [],
+                        "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                      },
+                      "text": "Now the file.",
+                      "type": "text"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_2_1",
+                        "openai": {"item_id":"fc_2_1","output_index":1},
+                        "output_index": 1
+                      },
+                      "arguments": "{\"path\":\"old.txt\"}",
+                      "call_id": "call_2_1",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "delete_file",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {},
+                      "function_call": {
+                        "additional_properties": {
+                          "fc_id": "fc_2_1",
+                          "openai": {"item_id":"fc_2_1","output_index":1},
+                          "output_index": 1
+                        },
+                        "arguments": "{\"path\":\"old.txt\"}",
+                        "call_id": "call_2_1",
+                        "hosted": false,
+                        "id": "af-call-<id-2>",
+                        "name": "delete_file",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-2>",
+                      "type": "function_approval_request",
+                      "user_input_request": true
+                    }
+                  ],
+                  "message_id": "msg_2_0",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_2_1",
+                        "openai": {"item_id":"fc_2_1","output_index":1},
+                        "output_index": 1
+                      },
+                      "call_id": "call_2_1",
+                      "id": "af-call-<id-2>",
+                      "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                      "result": "Deleted",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {"stream_part_id":"[\"openai\",\"msg_3_0\",\"content_index\",0]"},
+                        "logprobs": [],
+                        "openai": {"content_index":0,"item_id":"msg_3_0","logprobs":[]}
+                      },
+                      "text": "Done.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_3_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            },
+            "tool_approval": {}
+          },
+          "type": "session"
+        },
+        "tools": [{"arguments":{"path":"old.txt"},"outcome":"returned","tool":"delete_file"}],
+        "updates": [
+          {
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_2_1",
+                  "openai": {"item_id":"fc_2_1","output_index":1},
+                  "output_index": 1
+                },
+                "call_id": "call_2_1",
+                "id": "af-call-<id-2>",
+                "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                "result": "Deleted",
+                "type": "function_result"
+              }
+            ],
+            "role": "tool",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_3"},
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_3"},
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_3_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_3_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_3_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_3_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_3_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "Done.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_3_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_3_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_3_0","logprobs":[]}
+                },
+                "merge_mode": "replace",
+                "text": "Done.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_3_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 10,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 5,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 15
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "stop",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {
+              "agent_framework.evaluation": {
+                "delete_file": {
+                  "description": "Deletes a file.",
+                  "input_schema": {"properties":{"path":{"type":"string"}},"required":["path"],"type":"object"}
+                },
+                "get_weather": {
+                  "description": "Gets the weather of a city.",
+                  "input_schema": {"properties":{"city":{"type":"string"}},"required":["city"],"type":"object"}
+                }
+              }
+            },
+            "contents": [],
+            "type": "agent_response_update"
+          }
+        ]
+      },
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {
+                  "content": [{"text":"Check the weather and delete old.txt.","type":"input_text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_call_1_0",
+                  "name": "get_weather",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Sunny, 21 degrees","type":"function_call_output"},
+                {
+                  "arguments": "{\"path\":\"old.txt\"}",
+                  "call_id": "call_2_1",
+                  "id": "fc_call_2_1",
+                  "name": "delete_file",
+                  "type": "function_call"
+                },
+                {
+                  "content": [{"annotations":[],"logprobs":[],"text":"Now the file.","type":"output_text"}],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {"call_id":"call_2_1","output":"Deleted","type":"function_call_output"},
+                {
+                  "content": [{"annotations":[],"logprobs":[],"text":"Done.","type":"output_text"}],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {"content":[{"text":"Thanks.","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Deletes a file.",
+                  "name": "delete_file",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"path":{"type":"string"}},
+                    "required": ["path"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "delete_file": {
+                "description": "Deletes a file.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {"path":{"type":"string"}},
+                  "required": ["path"],
+                  "type": "object"
+                }
+              },
+              "get_weather": {
+                "description": "Gets the weather of a city.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {"city":{"type":"string"}},
+                  "required": ["city"],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "core": {"stream_part_id":"[\"openai\",\"msg_4_0\",\"content_index\",0]"},
+                    "logprobs": [],
+                    "openai": {"content_index":0,"item_id":"msg_4_0","logprobs":[]}
+                  },
+                  "text": "Bye.",
+                  "type": "text"
+                }
+              ],
+              "message_id": "msg_4_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 10,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 5,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 15
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {"additional_properties":{},"text":"Check the weather and delete old.txt.","type":"text"}
+                  ],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                      "result": "Sunny, 21 degrees",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                        "logprobs": [],
+                        "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                      },
+                      "text": "Now the file.",
+                      "type": "text"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_2_1",
+                        "openai": {"item_id":"fc_2_1","output_index":1},
+                        "output_index": 1
+                      },
+                      "arguments": "{\"path\":\"old.txt\"}",
+                      "call_id": "call_2_1",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "delete_file",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {},
+                      "function_call": {
+                        "additional_properties": {
+                          "fc_id": "fc_2_1",
+                          "openai": {"item_id":"fc_2_1","output_index":1},
+                          "output_index": 1
+                        },
+                        "arguments": "{\"path\":\"old.txt\"}",
+                        "call_id": "call_2_1",
+                        "hosted": false,
+                        "id": "af-call-<id-2>",
+                        "name": "delete_file",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-2>",
+                      "type": "function_approval_request",
+                      "user_input_request": true
+                    }
+                  ],
+                  "message_id": "msg_2_0",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_2_1",
+                        "openai": {"item_id":"fc_2_1","output_index":1},
+                        "output_index": 1
+                      },
+                      "call_id": "call_2_1",
+                      "id": "af-call-<id-2>",
+                      "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                      "result": "Deleted",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {"stream_part_id":"[\"openai\",\"msg_3_0\",\"content_index\",0]"},
+                        "logprobs": [],
+                        "openai": {"content_index":0,"item_id":"msg_3_0","logprobs":[]}
+                      },
+                      "text": "Done.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_3_0",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Thanks.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {"stream_part_id":"[\"openai\",\"msg_4_0\",\"content_index\",0]"},
+                        "logprobs": [],
+                        "openai": {"content_index":0,"item_id":"msg_4_0","logprobs":[]}
+                      },
+                      "text": "Bye.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_4_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            },
+            "tool_approval": {}
+          },
+          "type": "session"
+        },
+        "updates": [
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_4"},
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_4"},
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_4_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_4_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_4_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_4_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_4_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "Bye.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_4_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_4_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_4_0","logprobs":[]}
+                },
+                "merge_mode": "replace",
+                "text": "Bye.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_4_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 10,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 5,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 15
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "stop",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {
+              "agent_framework.evaluation": {
+                "delete_file": {
+                  "description": "Deletes a file.",
+                  "input_schema": {
+                    "additionalProperties": false,
+                    "properties": {"path":{"type":"string"}},
+                    "required": ["path"],
+                    "type": "object"
+                  }
+                },
+                "get_weather": {
+                  "description": "Gets the weather of a city.",
+                  "input_schema": {
+                    "additionalProperties": false,
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object"
+                  }
+                }
+              }
+            },
+            "contents": [],
+            "type": "agent_response_update"
+          }
+        ]
+      }
+    ]
+  },
+  "whole": {
+    "turns": [
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {
+                  "content": [{"text":"Check the weather and delete old.txt.","type":"input_text"}],
+                  "role": "user",
+                  "type": "message"
+                }
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Deletes a file.",
+                  "name": "delete_file",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"path":{"type":"string"}},
+                    "required": ["path"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {
+                  "content": [{"text":"Check the weather and delete old.txt.","type":"input_text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_call_1_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Sunny, 21 degrees","type":"function_call_output"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Deletes a file.",
+                  "name": "delete_file",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"path":{"type":"string"}},
+                    "required": ["path"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "delete_file": {
+                "description": "Deletes a file.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {"path":{"type":"string"}},
+                  "required": ["path"],
+                  "type": "object"
+                },
+                "schema_changed": true
+              },
+              "get_weather": {
+                "description": "Gets the weather of a city.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {"city":{"type":"string"}},
+                  "required": ["city"],
+                  "type": "object"
+                },
+                "schema_changed": true
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "tool_calls",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "hosted": false,
+                  "id": "af-call-<id-1>",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                }
+              ],
+              "role": "assistant",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                  "call_id": "call_1_0",
+                  "id": "af-call-<id-1>",
+                  "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                  "result": "Sunny, 21 degrees",
+                  "type": "function_result"
+                }
+              ],
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Now the file.","type":"text"},
+                {
+                  "additional_properties": {"fc_id":"fc_2_1","openai":{"item_id":"fc_2_1"},"status":"completed"},
+                  "arguments": "{\"path\":\"old.txt\"}",
+                  "call_id": "call_2_1",
+                  "hosted": false,
+                  "id": "af-call-<id-2>",
+                  "name": "delete_file",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {"fc_id":"fc_2_1","openai":{"item_id":"fc_2_1"},"status":"completed"},
+                    "arguments": "{\"path\":\"old.txt\"}",
+                    "call_id": "call_2_1",
+                    "hosted": false,
+                    "id": "af-call-<id-2>",
+                    "name": "delete_file",
+                    "status": "completed",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-2>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                }
+              ],
+              "message_id": "msg_2_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 20,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 10,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 30
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {"additional_properties":{},"text":"Check the weather and delete old.txt.","type":"text"}
+                  ],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                      "result": "Sunny, 21 degrees",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"logprobs":[],"openai":{"logprobs":[]}},
+                      "text": "Now the file.",
+                      "type": "text"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_2_1","openai":{"item_id":"fc_2_1"},"status":"completed"},
+                      "arguments": "{\"path\":\"old.txt\"}",
+                      "call_id": "call_2_1",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "delete_file",
+                      "status": "completed",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {},
+                      "function_call": {
+                        "additional_properties": {"fc_id":"fc_2_1","openai":{"item_id":"fc_2_1"},"status":"completed"},
+                        "arguments": "{\"path\":\"old.txt\"}",
+                        "call_id": "call_2_1",
+                        "hosted": false,
+                        "id": "af-call-<id-2>",
+                        "name": "delete_file",
+                        "status": "completed",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-2>",
+                      "type": "function_approval_request",
+                      "user_input_request": true
+                    }
+                  ],
+                  "message_id": "msg_2_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            },
+            "tool_approval": {
+              "already_approved_approval_request_groups": [
+                {
+                  "approval_request_ids": ["af-call-<id-2>"],
+                  "approval_requests": [],
+                  "function_call_order": [{"call_id":"call_2_1","id":"af-call-<id-2>"}]
+                }
+              ],
+              "pending_approval_requests": [
+                {
+                  "additional_properties": {},
+                  "function_call": {
+                    "additional_properties": {"fc_id":"fc_2_1","openai":{"item_id":"fc_2_1"},"status":"completed"},
+                    "arguments": "{\"path\":\"old.txt\"}",
+                    "call_id": "call_2_1",
+                    "hosted": false,
+                    "id": "af-call-<id-2>",
+                    "name": "delete_file",
+                    "status": "completed",
+                    "type": "function_call"
+                  },
+                  "id": "af-call-<id-2>",
+                  "type": "function_approval_request",
+                  "user_input_request": true
+                }
+              ]
+            }
+          },
+          "type": "session"
+        },
+        "tools": [{"arguments":{"city":"Bern"},"outcome":"returned","tool":"get_weather"}]
+      },
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {
+                  "content": [{"text":"Check the weather and delete old.txt.","type":"input_text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_call_1_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Sunny, 21 degrees","type":"function_call_output"},
+                {
+                  "arguments": "{\"path\":\"old.txt\"}",
+                  "call_id": "call_2_1",
+                  "id": "fc_call_2_1",
+                  "name": "delete_file",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "content": [{"annotations":[],"logprobs":[],"text":"Now the file.","type":"output_text"}],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {"call_id":"call_2_1","output":"Deleted","type":"function_call_output"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Deletes a file.",
+                  "name": "delete_file",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"path":{"type":"string"}},
+                    "required": ["path"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "delete_file": {
+                "description": "Deletes a file.",
+                "input_schema": {"properties":{"path":{"type":"string"}},"required":["path"],"type":"object"}
+              },
+              "get_weather": {
+                "description": "Gets the weather of a city.",
+                "input_schema": {"properties":{"city":{"type":"string"}},"required":["city"],"type":"object"}
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_2_1","openai":{"item_id":"fc_2_1"},"status":"completed"},
+                  "call_id": "call_2_1",
+                  "id": "af-call-<id-2>",
+                  "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                  "result": "Deleted",
+                  "type": "function_result"
+                }
+              ],
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Done.","type":"text"}
+              ],
+              "message_id": "msg_3_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 10,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 5,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 15
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {"additional_properties":{},"text":"Check the weather and delete old.txt.","type":"text"}
+                  ],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                      "result": "Sunny, 21 degrees",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"logprobs":[],"openai":{"logprobs":[]}},
+                      "text": "Now the file.",
+                      "type": "text"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_2_1","openai":{"item_id":"fc_2_1"},"status":"completed"},
+                      "arguments": "{\"path\":\"old.txt\"}",
+                      "call_id": "call_2_1",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "delete_file",
+                      "status": "completed",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {},
+                      "function_call": {
+                        "additional_properties": {"fc_id":"fc_2_1","openai":{"item_id":"fc_2_1"},"status":"completed"},
+                        "arguments": "{\"path\":\"old.txt\"}",
+                        "call_id": "call_2_1",
+                        "hosted": false,
+                        "id": "af-call-<id-2>",
+                        "name": "delete_file",
+                        "status": "completed",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-2>",
+                      "type": "function_approval_request",
+                      "user_input_request": true
+                    }
+                  ],
+                  "message_id": "msg_2_0",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_2_1","openai":{"item_id":"fc_2_1"},"status":"completed"},
+                      "call_id": "call_2_1",
+                      "id": "af-call-<id-2>",
+                      "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                      "result": "Deleted",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Done.","type":"text"}
+                  ],
+                  "message_id": "msg_3_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            },
+            "tool_approval": {}
+          },
+          "type": "session"
+        },
+        "tools": [{"arguments":{"path":"old.txt"},"outcome":"returned","tool":"delete_file"}]
+      },
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {
+                  "content": [{"text":"Check the weather and delete old.txt.","type":"input_text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_call_1_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Sunny, 21 degrees","type":"function_call_output"},
+                {
+                  "arguments": "{\"path\":\"old.txt\"}",
+                  "call_id": "call_2_1",
+                  "id": "fc_call_2_1",
+                  "name": "delete_file",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "content": [{"annotations":[],"logprobs":[],"text":"Now the file.","type":"output_text"}],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {"call_id":"call_2_1","output":"Deleted","type":"function_call_output"},
+                {
+                  "content": [{"annotations":[],"logprobs":[],"text":"Done.","type":"output_text"}],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {"content":[{"text":"Thanks.","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Deletes a file.",
+                  "name": "delete_file",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {"path":{"type":"string"}},
+                    "required": ["path"],
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "delete_file": {
+                "description": "Deletes a file.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {"path":{"type":"string"}},
+                  "required": ["path"],
+                  "type": "object"
+                }
+              },
+              "get_weather": {
+                "description": "Gets the weather of a city.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {"city":{"type":"string"}},
+                  "required": ["city"],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Bye.","type":"text"}
+              ],
+              "message_id": "msg_4_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 10,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 5,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 15
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {"additional_properties":{},"text":"Check the weather and delete old.txt.","type":"text"}
+                  ],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                      "result": "Sunny, 21 degrees",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"logprobs":[],"openai":{"logprobs":[]}},
+                      "text": "Now the file.",
+                      "type": "text"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_2_1","openai":{"item_id":"fc_2_1"},"status":"completed"},
+                      "arguments": "{\"path\":\"old.txt\"}",
+                      "call_id": "call_2_1",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "delete_file",
+                      "status": "completed",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {},
+                      "function_call": {
+                        "additional_properties": {"fc_id":"fc_2_1","openai":{"item_id":"fc_2_1"},"status":"completed"},
+                        "arguments": "{\"path\":\"old.txt\"}",
+                        "call_id": "call_2_1",
+                        "hosted": false,
+                        "id": "af-call-<id-2>",
+                        "name": "delete_file",
+                        "status": "completed",
+                        "type": "function_call"
+                      },
+                      "id": "af-call-<id-2>",
+                      "type": "function_approval_request",
+                      "user_input_request": true
+                    }
+                  ],
+                  "message_id": "msg_2_0",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_2_1","openai":{"item_id":"fc_2_1"},"status":"completed"},
+                      "call_id": "call_2_1",
+                      "id": "af-call-<id-2>",
+                      "items": [{"additional_properties":{},"text":"Deleted","type":"text"}],
+                      "result": "Deleted",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Done.","type":"text"}
+                  ],
+                  "message_id": "msg_3_0",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Thanks.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Bye.","type":"text"}
+                  ],
+                  "message_id": "msg_4_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            },
+            "tool_approval": {}
+          },
+          "type": "session"
+        }
+      }
+    ]
+  }
+}

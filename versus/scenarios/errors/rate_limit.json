@@ -1,0 +1,16 @@
+{
+  "why": "The provider answers with 429.",
+  "agent": {"history": "memory"},
+  "turns": [
+    {
+      "input": "Hello",
+      "must_fail": "model_request_failed",
+      "model": [
+        {
+          "http_error": {"status": 429, "code": "rate_limit_exceeded", "message": "Too many requests."},
+          "headers": {"retry-after": "1"}
+        }
+      ]
+    }
+  ]
+}

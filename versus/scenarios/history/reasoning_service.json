@@ -1,0 +1,30 @@
+{
+  "why": "The service keeps the conversation, so reasoning items do not go back (hard case i).",
+  "agent": {
+    "history": "service",
+    "options": {"reasoning": {"effort": "medium", "summary": "auto"}},
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "model": [
+        {
+          "items": [
+            {"reasoning": {"summary": ["I should look."]}},
+            {"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}
+          ]
+        },
+        {"items": [{"reasoning": {"summary": ["Easy."]}}, {"text": "Sunny."}]}
+      ]
+    },
+    {"input": "Thanks.", "model": [{"items": [{"text": "You are welcome."}]}]}
+  ]
+}

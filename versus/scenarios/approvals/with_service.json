@@ -1,0 +1,26 @@
+{
+  "why": "The service keeps the conversation. After the approval the request only has the result.",
+  "agent": {
+    "history": "service",
+    "tools": [
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Delete old.txt.",
+      "model": [{"items": [{"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}]}]
+    },
+    {
+      "restart": true,
+      "approvals": [{"request": 0, "decision": "approve"}],
+      "model": [{"items": [{"text": "Deleted."}]}]
+    }
+  ]
+}

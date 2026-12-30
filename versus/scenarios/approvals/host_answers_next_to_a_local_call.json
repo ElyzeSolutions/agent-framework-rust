@@ -1,0 +1,37 @@
+{
+  "why": "A local call and a declaration-only call in one batch. The local call waits until the host has answered.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      },
+      {
+        "name": "pick_color",
+        "description": "Asks the person at the screen for a color.",
+        "parameters": {"type": "object", "properties": {"question": {"type": "string"}}, "required": ["question"]},
+        "host_answers": true
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather, and ask for a color.",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "get_weather", "arguments": {"city": "Bern"}}},
+            {"call": {"name": "pick_color", "arguments": {"question": "Which one?"}, "id": "call_color"}}
+          ]
+        }
+      ]
+    },
+    {
+      "host_results": [{"call": "call_color", "result": {"color": "red"}}],
+      "model": [{"items": [{"text": "Sunny and red."}]}]
+    }
+  ]
+}

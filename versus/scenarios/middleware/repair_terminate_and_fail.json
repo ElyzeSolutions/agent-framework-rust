@@ -1,0 +1,50 @@
+{
+  "why": "Hard case e. In one parallel batch one middleware repairs arguments, one ends the run and one fails. All three calls get a result, and the model gets no other request.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      },
+      {
+        "name": "get_time",
+        "description": "Gets the local time of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "10:15"}
+      },
+      {
+        "name": "add",
+        "description": "Adds two numbers.",
+        "parameters": {
+          "type": "object",
+          "properties": {"a": {"type": "integer"}, "b": {"type": "integer"}},
+          "required": ["a", "b"]
+        },
+        "result": {"value": 3}
+      }
+    ],
+    "middleware": [
+      {"kind": "repair_arguments", "tool": "get_weather", "arguments": {"city": "Bern"}},
+      {"kind": "terminate", "tool": "get_time", "result": "stopped"},
+      {"kind": "fail", "tool": "add", "message": "not allowed"}
+    ]
+  },
+  "turns": [
+    {
+      "input": "Do all three.",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "get_weather", "arguments": {}}},
+            {"call": {"name": "get_time", "arguments": {"city": "Bern"}}},
+            {"call": {"name": "add", "arguments": {"a": 1, "b": 2}}}
+          ]
+        }
+      ]
+    },
+    {"input": "Go on.", "model": [{"items": [{"text": "Fine."}]}]}
+  ]
+}

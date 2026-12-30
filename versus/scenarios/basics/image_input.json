@@ -1,0 +1,22 @@
+{
+  "why": "A user message with a text, an image and a file.",
+  "turns": [
+    {
+      "input": [
+        {
+          "role": "user",
+          "contents": [
+            {"type": "text", "text": "What is this?"},
+            {
+              "type": "data",
+              "uri": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+              "media_type": "image/png"
+            },
+            {"type": "uri", "uri": "https://example.com/report.pdf", "media_type": "application/pdf"}
+          ]
+        }
+      ],
+      "model": [{"items": [{"text": "A dot and a report."}]}]
+    }
+  ]
+}

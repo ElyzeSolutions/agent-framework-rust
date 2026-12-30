@@ -1,0 +1,26 @@
+{
+  "why": "The schema comes with one run. The next run has no schema.",
+  "agent": {"history": "memory"},
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "options": {
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "weather",
+            "strict": true,
+            "schema": {
+              "title": "Weather",
+              "type": "object",
+              "properties": {"city": {"type": "string"}, "degrees": {"type": "integer"}},
+              "required": ["city", "degrees"]
+            }
+          }
+        }
+      },
+      "model": [{"items": [{"text": "{\"city\":\"Bern\",\"degrees\":21}"}]}]
+    },
+    {"input": "Thanks.", "model": [{"items": [{"text": "You are welcome."}]}]}
+  ]
+}

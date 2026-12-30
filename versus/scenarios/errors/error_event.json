@@ -1,0 +1,17 @@
+{
+  "why": "The stream ends with an `error` event after some text. Without a stream it is the status 500.",
+  "agent": {"history": "memory"},
+  "turns": [
+    {
+      "input": "Hello",
+      "must_fail": "model_request_failed",
+      "model": [
+        {
+          "items": [{"text": ["Hel", "lo"]}],
+          "error_event": {"code": "server_error", "message": "The model failed."}
+        }
+      ]
+    },
+    {"input": "Hello", "model": [{"items": [{"text": "Hi."}]}]}
+  ]
+}

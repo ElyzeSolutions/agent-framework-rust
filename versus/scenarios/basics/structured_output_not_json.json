@@ -1,0 +1,17 @@
+{
+  "why": "The model promises JSON and sends text.",
+  "agent": {
+    "history": "memory",
+    "options": {
+      "response_format": {
+        "title": "Weather",
+        "type": "object",
+        "properties": {"city": {"type": "string"}, "degrees": {"type": "integer"}},
+        "required": ["city", "degrees"]
+      }
+    }
+  },
+  "turns": [
+    {"input": "Weather in Bern?", "must_fail": "invalid_value", "model": [{"items": [{"text": "Sunny."}]}]}
+  ]
+}

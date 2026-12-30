@@ -1,0 +1,25 @@
+{
+  "why": "Hard case c. A conversation without a session. Nobody recorded the request, so the approval runs nothing.",
+  "agent": {
+    "tools": [
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Delete old.txt.",
+      "model": [{"items": [{"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}]}]
+    },
+    {
+      "input": "Yes, do it.",
+      "approvals": [{"request": 0, "decision": "approve"}],
+      "model": [{"items": [{"text": "I cannot do this without a session."}]}]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "why": "Hard case l, but the last answer has another call and no text. The call does not run, and the caller gets a fixed text.",
+  "agent": {
+    "history": "memory",
+    "function_invocation": {"max_iterations": 1},
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather everywhere?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Basel"}}}]}
+      ]
+    },
+    {"input": "And?", "model": [{"items": [{"text": "Sunny."}]}]}
+  ]
+}

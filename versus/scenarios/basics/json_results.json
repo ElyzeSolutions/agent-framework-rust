@@ -1,0 +1,41 @@
+{
+  "why": "Tool results that are not text: an object, a list, a number, nothing, and an empty text. The model gets JSON text, also with umlauts.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "read",
+        "description": "Reads a record.",
+        "parameters": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]},
+        "results": [
+          {"value": {"name": "Zürich", "size": 2.5, "tags": ["a", "b"], "open": null}},
+          {"value": [1, "two", {"three": 3}]},
+          {"value": 7},
+          {"value": null},
+          {"value": ""},
+          {"value": 1.0},
+          {"value": true}
+        ]
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Read all.",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "read", "arguments": {"id": 1}}},
+            {"call": {"name": "read", "arguments": {"id": 2}}},
+            {"call": {"name": "read", "arguments": {"id": 3}}},
+            {"call": {"name": "read", "arguments": {"id": 4}}},
+            {"call": {"name": "read", "arguments": {"id": 5}}},
+            {"call": {"name": "read", "arguments": {"id": 6}}},
+            {"call": {"name": "read", "arguments": {"id": 7}}}
+          ]
+        },
+        {"items": [{"text": "Done."}]}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "why": "A tool in `additional_tools` is not in the request. When the model calls it, the framework does not run it: the host has to answer.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      },
+      {
+        "name": "get_time",
+        "description": "Gets the local time of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "hidden": true,
+        "result": {"value": "10:15"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Time in Bern?",
+      "model": [{"items": [{"call": {"name": "get_time", "arguments": {"city": "Bern"}, "id": "call_time"}}]}]
+    },
+    {"host_results": [{"call": "call_time", "result": "10:15"}], "model": [{"items": [{"text": "10:15."}]}]}
+  ]
+}

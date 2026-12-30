@@ -1,0 +1,37 @@
+{
+  "why": "Hard case g. Before the sixth model call a model writes a summary of the old messages. The summary request has its own model name and no tools. The stored history keeps the messages, so the next turn needs a new summary.",
+  "agent": {
+    "instructions": "Compare the cities.",
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "results": [
+          {"value": "Bern: sun"},
+          {"value": "Basel: rain"},
+          {"value": "Geneva: snow"},
+          {"value": "Zurich: fog"},
+          {"value": "Lugano: wind"}
+        ]
+      }
+    ],
+    "compaction": {"strategy": "summarization", "target_count": 4, "threshold": 6}
+  },
+  "turns": [
+    {
+      "input": "Where is the best weather?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Basel"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Geneva"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Zurich"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Lugano"}}}]},
+        {"items": [{"text": "Summary: Bern sun, Basel rain, Geneva snow."}]},
+        {"items": [{"text": "Bern."}]}
+      ]
+    },
+    {"input": "Thanks.", "model": [{"items": [{"text": "Second summary."}]}, {"items": [{"text": "Bye."}]}]}
+  ]
+}

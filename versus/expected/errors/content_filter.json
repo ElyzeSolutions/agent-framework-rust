@@ -1,0 +1,63 @@
+{
+  "stream": {
+    "turns": [
+      {
+        "error": {
+          "kind": "content_filter",
+          "text": "<class 'agent_framework_openai._chat_client.OpenAIChatClient'> service encountered a content error: Error code: 400 - The request was filtered.",
+          "type": "OpenAIContentFilterException"
+        },
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [{"content":[{"text":"Hello","type":"input_text"}],"role":"user","type":"message"}],
+              "model": "test-model",
+              "store": false,
+              "stream": true
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "session": {"service_session_id":null,"session_id":"<session_id-1>","state":{"in_memory":{}},"type":"session"},
+        "updates": []
+      }
+    ]
+  },
+  "whole": {
+    "turns": [
+      {
+        "error": {
+          "kind": "content_filter",
+          "text": "<class 'agent_framework_openai._chat_client.OpenAIChatClient'> service encountered a content error: Error code: 400 - The request was filtered.",
+          "type": "OpenAIContentFilterException"
+        },
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [{"content":[{"text":"Hello","type":"input_text"}],"role":"user","type":"message"}],
+              "model": "test-model",
+              "store": false,
+              "stream": false
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "session": {"service_session_id":null,"session_id":"<session_id-1>","state":{"in_memory":{}},"type":"session"}
+      }
+    ]
+  }
+}

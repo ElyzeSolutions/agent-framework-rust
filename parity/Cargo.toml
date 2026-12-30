@@ -1,0 +1,11 @@
+[package]
+name = "parity"
+description = "Compares the tests of this workspace with the tests of Microsoft"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true

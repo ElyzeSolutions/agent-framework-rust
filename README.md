@@ -1,0 +1,33 @@
+# Agent Framework for Rust
+
+Build AI agents in Rust with the behavior of
+[Microsoft Agent Framework](https://github.com/microsoft/agent-framework).
+
+> [!WARNING]
+> This is work in progress. There is no release yet, and the interface still changes.
+
+This is an independent project. Microsoft did not make, review or endorse it.
+
+## Goals
+
+- **Same behavior.** Microsoft's own tests for Python and .NET are the measure. Each of them has a Rust test with the same
+  name, or a written reason why it does not apply. [parity](parity/README.md) shows the state.
+- **Live answers.** Text, tool calls and results arrive while they happen, through every layer.
+- **Safe approvals.** An approval counts once, and only for the exact call that the session recorded.
+- **Small parts.** Use only the crates that you need. Bring your own transport, storage and tools.
+
+## Compared with
+
+| Project | Version |
+| --- | --- |
+| Microsoft Agent Framework for Python | 1.29.0 (the reference) |
+| Microsoft Agent Framework for .NET | 1.29.0 |
+| Microsoft.Extensions.AI | 11.0.1 |
+
+## Development
+
+See [docs/development.md](docs/development.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[Apache-2.0](LICENSE). [NOTICE](NOTICE) names the projects that this work is based on.

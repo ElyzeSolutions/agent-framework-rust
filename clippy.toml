@@ -1,0 +1,9 @@
+# A test may stop at the first surprise.
+allow-dbg-in-tests = false
+allow-expect-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-panic-in-tests = true
+allow-print-in-tests = true
+allow-unwrap-in-tests = true
+# Names that are not Rust paths.
+doc-valid-idents = ["OpenAI", "GitHub", ".."]

@@ -1,0 +1,42 @@
+[workspace]
+resolver = "3"
+members = ["parity"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+authors = ["Carvalh0XYZ <david@carvalh0.xyz>"]
+repository = "https://github.com/ElyzeSolutions/agent-framework-rust"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+# A rule that a machine can check is here. An exception is written on the line:
+# `#[expect(clippy::name, reason = "...")]`.
+[workspace.lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+unused_qualifications = "deny"
+
+[workspace.lints.clippy]
+pedantic = { level = "deny", priority = -1 }
+similar_names = "allow"
+struct_field_names = "allow"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+clone_on_ref_ptr = "deny"
+dbg_macro = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+print_stdout = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"
+
+[profile.dev]
+debug = "line-tables-only"

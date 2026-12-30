@@ -1,0 +1,17 @@
+Agent Framework for Rust
+
+This project contains Rust code and tests adapted from the Microsoft projects
+below. The authors of this project changed the original code: they translated
+it to Rust and altered its structure, names and error handling. Microsoft did
+not make, review or endorse this project.
+
+agent-framework
+  https://github.com/microsoft/agent-framework
+  Tag python-1.29.0, revision cfb601e
+  Tag dotnet-1.29.0, revision 05e5fe8
+  Copyright (c) Microsoft Corporation. MIT License, licenses/agent-framework.txt
+
+dotnet/extensions, Microsoft.Extensions.AI
+  https://github.com/dotnet/extensions
+  Tag v11.0.1, revision 1e8c914
+  Copyright (c) .NET Foundation. MIT License, licenses/dotnet-extensions.txt

@@ -189,7 +189,7 @@ fn warn(call: &Content, exception: &str, config: &LoopConfig) {
     let hint = if config.shows_errors_to_model {
         ""
     } else {
-        " Set include_detailed_errors=True for the full detail."
+        " Set `shows_errors_to_model` for the full detail."
     };
     let name = name_of(call);
     let text = format!(

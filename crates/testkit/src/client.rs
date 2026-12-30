@@ -76,6 +76,7 @@ pub struct FakeClient {
 impl FakeClient {
     /// A model with these answers.
     pub fn new<R: Into<Reply>>(replies: impl IntoIterator<Item = R>) -> Self {
+        crate::logs::listen();
         let client = Self::default();
         lock(&client.state.replies).extend(replies.into_iter().map(Into::into));
         client

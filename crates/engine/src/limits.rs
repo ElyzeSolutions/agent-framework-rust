@@ -11,10 +11,10 @@ use crate::run::Run;
 pub(crate) fn validate(limits: &RunLimits) -> Result<()> {
     let wrong = |text| Err(Error::new(ErrorKind::InvalidValue, text));
     if limits.model_calls == 0 {
-        return wrong("max_iterations must be at least 1.");
+        return wrong("The limit `model_calls` must be at least 1.");
     }
     if limits.time == Some(Duration::ZERO) {
-        return wrong("max_duration_seconds must be greater than 0 or None.");
+        return wrong("The limit `time` must be greater than 0.");
     }
     Ok(())
 }

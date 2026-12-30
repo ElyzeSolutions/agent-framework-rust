@@ -3,6 +3,7 @@
 //! Nothing here calls a network. The package is not published.
 
 mod client;
+mod logs;
 mod play;
 mod run;
 mod tools;
@@ -13,6 +14,7 @@ use agent_framework_core::types::{
 };
 
 pub use client::{BROKE_OUT, FakeClient, Reply};
+pub use logs::Logs;
 pub use play::{Play, Played, in_time, options};
 pub use run::{Events, Inbox, ManualClock};
 pub use tools::{failing_tool, tool};

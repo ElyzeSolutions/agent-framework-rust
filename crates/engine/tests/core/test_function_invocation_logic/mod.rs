@@ -1,13 +1,44 @@
 //! The tool loop. The tests are in modules by topic.
 
+mod after_limit;
 mod basic;
 mod calls;
+mod conversation_id;
+mod end_of_run;
+mod error_texts;
+mod errors_in_a_row;
 mod identity;
 mod invalidation;
+mod limits;
 mod parallel;
+mod settings;
+mod switched_off;
+mod test_update_conversation_id;
+mod tool_middleware;
+mod unknown;
+mod usage;
 
+use agent_framework_core::Tool;
 use agent_framework_core::types::{Content, FunctionCall, JsonMap, Message};
+use agent_framework_testkit::tool;
 use serde_json::{Value, json};
+
+/// A text that must not leave the process.
+const PRIVATE: &str = "test-token-value at /srv/private/tool.py";
+
+/// The text of a last answer in which the model said nothing.
+const FALLBACK: &str = "Function invocation limit reached before a final answer could be produced.";
+
+/// The tool `lookup` with one text argument `key`.
+fn lookup() -> Tool {
+    let run = |arguments: &JsonMap| format!("Value for {}", arg(arguments, "key"));
+    tool("lookup", &["key"], run)
+}
+
+/// A call of [`lookup`].
+fn key_call(call_id: &str, key: &str) -> Content {
+    Content::function_call(call_id, "lookup", json!({"key": key}).to_string())
+}
 
 /// A call with one text argument `arg1`.
 fn call(call_id: &str, name: &str, arg1: &str) -> Content {

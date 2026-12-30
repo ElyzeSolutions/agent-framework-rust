@@ -6,6 +6,7 @@ mod context;
 mod error;
 mod list;
 mod output;
+mod properties;
 mod schema;
 mod spec;
 
@@ -21,6 +22,7 @@ pub use context::ToolContext;
 pub use error::{ArgumentError, ToolError};
 pub use list::{LiveTools, join_tools};
 pub use output::{IntoToolOutput, Json};
+pub use properties::ResultProperties;
 pub use schema::canonical_schema;
 #[cfg(feature = "schema")]
 pub use schema::schema_of;

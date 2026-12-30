@@ -220,6 +220,10 @@ impl ToolSpec {
             counts: true,
             max_calls: None,
             max_failures: None,
+            group: None,
+            visibility: super::ToolVisibility::Always,
+            effect: super::ToolEffect::Unknown,
+            result_limit: None,
             additional_properties: JsonMap::new(),
         }
     }

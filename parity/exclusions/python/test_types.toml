@@ -1,0 +1,50 @@
+[[exclude]]
+reason = "Pickle is a format of Python. Contents are saved as JSON, and the tests of the JSON cover the same rules."
+tests = [
+    "core/tests/core/test_types.py::test_function_call_legacy_hosted_inference_when_unpickling",
+    "core/tests/core/test_types.py::test_content_pickle_discards_nested_annotation_raw_representation",
+]
+
+[[exclude]]
+reason = "The test checks a constant against itself or gives a value of a wrong type. In Rust the compiler refuses the wrong type."
+tests = [
+    "core/tests/core/test_types.py::test_usage_details_fail",
+    "core/tests/core/test_types.py::test_chat_role_str_and_repr",
+    "core/tests/core/test_types.py::test_chat_finish_reason_constants",
+    "core/tests/core/test_types.py::test_chat_tool_mode_eq_with_string",
+    "core/tests/core/test_types.py::test_text_content_add_type_error",
+]
+
+[[exclude]]
+reason = "The test checks how Python copies attributes and slots of a subclass. A Rust struct has no such copy."
+tests = [
+    "core/tests/core/test_types.py::test_message_shallow_copy_preserves_runtime_references_and_extra_attributes",
+    "core/tests/core/test_types.py::test_message_shallow_copy_preserves_subclass_slots_and_copy_override",
+]
+
+[[exclude]]
+reason = "The test checks how the serializer of Pydantic treats its own models. Rust writes JSON with serde and has no such models."
+tests = [
+    "core/tests/core/test_types.py::test_parse_result_pydantic_model_with_arbitrary_type",
+    "core/tests/core/test_types.py::test_parse_result_pydantic_model_serializer_output_is_kept",
+    "core/tests/core/test_types.py::test_parse_result_nested_pydantic_computed_field_uses_original_values",
+    "core/tests/core/test_types.py::test_parse_result_pydantic_bytes_field_serializer_gets_original_bytes",
+    "core/tests/core/test_types.py::test_parse_result_pydantic_excluded_cyclic_field_is_not_visited",
+    "core/tests/core/test_types.py::test_parse_result_nested_pydantic_dataclass_keeps_exclusions",
+    "core/tests/core/test_types.py::test_parse_result_pydantic_declared_field_types_are_kept",
+    "core/tests/core/test_types.py::test_parse_result_pydantic_model_with_non_utf8_bytes_is_replaced",
+    "core/tests/core/test_types.py::test_parse_result_pydantic_model_with_reference_cycle_is_replaced",
+]
+
+[[exclude]]
+reason = "Python makes a new object each time a program names a method of an object. Rust has no such objects."
+tests = [
+    "core/tests/core/test_types.py::test_merge_chat_options_same_bound_method_on_both_sides",
+]
+
+[[exclude]]
+reason = "Python has one function with three optional sources of data. Rust has one function for each source, so a program cannot give two sources or none."
+tests = [
+    "core/tests/core/test_types.py::test_detect_media_type_from_base64_requires_exactly_one_source",
+    "core/tests/core/test_types.py::test_detect_media_type_from_base64_rejects_data_str_alongside_data_uri",
+]

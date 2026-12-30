@@ -1,0 +1,72 @@
+[[exclude]]
+reason = "Python can put objects such as a client into an object that it reads from JSON. In Rust a program gives such a value to the constructor."
+tests = [
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_injectable_dependency_no_warning",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_non_injectable_dependency_logs_debug",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_multiple_dependencies_mixed_injectable",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_no_injectable_set_defined",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_roundtrip_with_injectable_dependency",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_instance_specific_dependency_injection",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_dependency_dict_merging",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_dependency_dict_merge_does_not_mutate_input",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_dependency_dict_merge_preserves_override_semantics",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_repeated_from_dict_calls_do_not_leak_state",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_instance_specific_dict_merge_does_not_mutate_input",
+]
+
+[[exclude]]
+reason = "Python takes the type name from attributes of a class. In Rust each type has one fixed name in JSON."
+tests = [
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_get_type_identifier_with_instance_type",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_get_type_identifier_with_class_TYPE",
+]
+
+[[exclude]]
+reason = "Python accepts each object that has the right methods. In Rust a type must implement the trait, and the compiler checks it."
+tests = [
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_to_dict_with_nested_structural_serialization_protocol",
+]
+
+[[exclude]]
+reason = "Python skips a value that it cannot write as JSON while the program runs. In Rust such a value does not compile."
+tests = [
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_to_dict_skips_non_serializable_in_list",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_to_dict_skips_non_serializable_in_dict",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_to_dict_skips_non_serializable_attributes",
+]
+
+[[exclude]]
+reason = "The test uses keys that are not text, containers that hold themselves, or date objects. A JSON value in Rust cannot hold them."
+tests = [
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_to_dict_preserves_nested_non_string_dict_keys",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_to_dict_rejects_circular_list",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_to_dict_rejects_circular_dict",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_to_dict_only_converts_date_time_in_dict_values",
+]
+
+[[exclude]]
+reason = "Python has lists of fields that say how an object is copied. A Rust type has one way to copy, and the tests of the copies cover it."
+tests = [
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_deepcopy_preserves_shallow_copy_fields_by_reference",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_deepcopy_deep_copies_non_shallow_copy_fields",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_deepcopy_deep_copies_default_exclude_fields",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_deepcopy_shallow_copy_fields_override_default_exclude",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_shallow_copy_preserves_pickle_omitted_fields",
+]
+
+[[exclude]]
+reason = "Pickle is a format of Python."
+tests = [
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_pickle_restores_slot_fields",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_pickle_restores_legacy_tuple_state",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_pickle_omission_is_separate_from_shallow_copy_policy",
+]
+
+[[exclude]]
+reason = "Python has tuples and lists. JSON and the types in Rust have only lists."
+tests = [
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_tuple_attribute_serialization",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_nested_tuple_serialization",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_empty_and_single_element_tuple_serialization",
+    "core/tests/core/test_serializable_mixin.py::TestSerializationMixin::test_mixed_tuple_and_list_serialization",
+]

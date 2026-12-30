@@ -161,8 +161,7 @@ impl Run {
 
     /// The time when the run must end.
     pub(crate) fn deadline(&self) -> Option<Instant> {
-        let limit = self.setup.limits.time?;
-        self.budget.started.checked_add(limit)
+        self.budget.deadline(self.setup.limits.time?)
     }
 
     /// Takes over a complete answer with the results of its calls, and prepares the next model call.

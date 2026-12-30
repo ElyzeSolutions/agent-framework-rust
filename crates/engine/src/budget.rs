@@ -15,8 +15,10 @@ pub(crate) struct Budget {
     pub(crate) model_calls: u32,
     /// A limit turned the tools off.
     pub(crate) is_truncated: bool,
-    /// The start of the run. After a pause it is so far back that the time of the pause counts.
-    pub(crate) started: Instant,
+    /// The time before this run, with the pause.
+    used: Duration,
+    /// The start of this run.
+    started: Instant,
     /// Parts of the saved form that belong to somebody else.
     other: JsonMap,
 }
@@ -61,12 +63,12 @@ impl Budget {
             .unwrap_or_default()
             .saturating_add(pause.unwrap_or_default());
         saved.remove(START_TIME);
-        let now = clock.now();
         Self {
             tool_calls,
             model_calls,
             is_truncated,
-            started: now.checked_sub(elapsed).unwrap_or(now),
+            used: elapsed,
+            started: clock.now(),
             other: saved,
         }
     }
@@ -87,7 +89,13 @@ impl Budget {
 
     /// The time that the run has used, with its pauses.
     pub(crate) fn elapsed(&self, clock: &dyn Clock) -> Duration {
-        clock.now().saturating_duration_since(self.started)
+        let now = clock.now().saturating_duration_since(self.started);
+        self.used.saturating_add(now)
+    }
+
+    /// The time when a run with this limit must end.
+    pub(crate) fn deadline(&self, limit: Duration) -> Option<Instant> {
+        self.started.checked_add(limit.saturating_sub(self.used))
     }
 }
 

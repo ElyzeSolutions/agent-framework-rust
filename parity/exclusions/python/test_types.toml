@@ -48,3 +48,21 @@ tests = [
     "core/tests/core/test_types.py::test_detect_media_type_from_base64_requires_exactly_one_source",
     "core/tests/core/test_types.py::test_detect_media_type_from_base64_rejects_data_str_alongside_data_uri",
 ]
+
+[[exclude]]
+reason = "Python has one constructor with old and new names for the same argument, and names of phases as texts. Rust has one method for each layer, so a program cannot give two names or a wrong phase."
+tests = [
+    "core/tests/core/test_types.py::TestResponseStreamGatesAndBuffering::test_constructor_rejects_conflicting_or_invalid_pipeline_configuration",
+]
+
+[[exclude]]
+reason = "Python checks while the program runs that a gate returns nothing. In Rust the type of a check has no place for a value."
+tests = [
+    "core/tests/core/test_types.py::TestResponseStreamGatesAndBuffering::test_gate_returning_content_is_rejected",
+]
+
+[[exclude]]
+reason = "In Rust one method takes both the change of a held answer and the function that makes its new updates. So the second one cannot be missing."
+tests = [
+    "core/tests/core/test_types.py::TestResponseStreamGatesAndBuffering::test_buffered_result_replacement_requires_result_to_updates",
+]

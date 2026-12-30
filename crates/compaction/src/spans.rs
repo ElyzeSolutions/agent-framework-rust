@@ -106,7 +106,16 @@ fn extent(
     let call = skip(messages, first, is_only_reasoning);
     if messages.get(call).is_some_and(|message| has_call(message)) {
         let results = skip(messages, call + 1, is_only_reasoning);
-        return (GroupKind::ToolCall, skip(messages, results, is_tool));
+        // Reasoning between two calls belongs to the second one. A service refuses a call without its reasoning.
+        let is_of_next = messages
+            .get(results)
+            .is_some_and(|message| has_call(message));
+        let end = if is_of_next {
+            call + 1
+        } else {
+            skip(messages, results, is_tool)
+        };
+        return (GroupKind::ToolCall, end);
     }
     *lone_until = call;
     (GroupKind::AssistantText, first + 1)

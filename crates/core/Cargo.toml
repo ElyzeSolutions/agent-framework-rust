@@ -1,0 +1,35 @@
+[package]
+name = "agent-framework-rust-core"
+description = "The contracts between the parts of Agent Framework for Rust: streams, clients, tools, sessions, middleware, providers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_core"
+
+[features]
+default = ["schema"]
+# Derive the schema of tool arguments and of structured answers from a Rust type.
+schema = ["dep:schemars"]
+
+[dependencies]
+agent-framework-rust-transcript.workspace = true
+agent-framework-rust-types.workspace = true
+futures-core.workspace = true
+futures-util.workspace = true
+http.workspace = true
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+uuid.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,107 @@
+//! Something that can run.
+
+mod input;
+mod run;
+
+use std::sync::Arc;
+
+use agent_framework_transcript::Tokenizer;
+use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message};
+
+pub use input::IntoMessages;
+pub use run::{AgentExt, Run};
+
+use crate::{
+    ChatOptions, CompactionStrategy, Delivery, MessageSource, MiddlewareSet, ResponseStream,
+    RunLimits, RunObserver, Session, StopToken, Values,
+};
+
+/// The answer of an agent: updates, and one final answer.
+pub type AgentStream = ResponseStream<AgentResponseUpdate, AgentResponse>;
+
+/// Who runs.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AgentInfo {
+    /// The id. It is unique.
+    pub id: Arc<str>,
+    /// The name. It goes on each message that the agent writes.
+    pub name: Option<Arc<str>>,
+    /// What the agent is for. Another agent reads it when this one is its tool.
+    pub description: Option<Arc<str>>,
+}
+
+/// Something that takes messages and gives an answer: a model with tools, a workflow, or an agent on another machine.
+///
+/// Call it with [`AgentExt::run`].
+pub trait Agent: Send + Sync {
+    /// Who it is.
+    fn info(&self) -> &AgentInfo;
+
+    /// Runs one time. Nothing starts before the first read of the stream, and a dropped stream stops the run.
+    fn respond(&self, request: RunRequest) -> AgentStream;
+}
+
+/// What one run gets.
+#[derive(Clone, Default)]
+pub struct RunRequest {
+    /// The new messages.
+    pub input: Vec<Message>,
+    /// The conversation. Without one, the run knows only its input and keeps nothing.
+    pub session: Option<Session>,
+    /// Options of this run. They go over the ones of the agent.
+    pub options: ChatOptions,
+    /// Values of the program for tools, middleware and the transport.
+    pub values: Values,
+    /// Middleware of this run. It is inside of the middleware of the agent.
+    pub middleware: MiddlewareSet,
+    /// How the model service sends its answers. The caller can read a stream or the whole answer in both cases.
+    pub delivery: Delivery,
+    /// Limits of this run. They take the place of the ones of the agent.
+    pub limits: Option<RunLimits>,
+    /// Makes the messages smaller. It takes the place of the one of the agent.
+    pub compaction: Compaction,
+    /// Stops the run in order.
+    pub stop: StopToken,
+    /// Sees the events of the run.
+    pub observer: Option<Arc<dyn RunObserver>>,
+    /// Gives messages that arrive while the run works.
+    pub late_messages: Option<Arc<dyn MessageSource>>,
+}
+
+impl RunRequest {
+    /// A run with these messages.
+    pub fn new(input: impl IntoMessages) -> Self {
+        Self {
+            input: input.into_messages(),
+            ..Self::default()
+        }
+    }
+}
+
+/// How messages get smaller, and how their tokens are counted.
+#[derive(Clone, Default)]
+pub struct Compaction {
+    /// The strategy. Without one, all messages stay.
+    pub strategy: Option<Arc<dyn CompactionStrategy>>,
+    /// The counter. Without one, the counter of the strategy, else an estimate.
+    pub tokenizer: Option<Arc<dyn Tokenizer>>,
+}
+
+impl Compaction {
+    /// A strategy with its own counter.
+    pub fn new(strategy: impl CompactionStrategy + 'static) -> Self {
+        Self {
+            strategy: Some(Arc::new(strategy)),
+            tokenizer: None,
+        }
+    }
+
+    /// Fills what is missing here with the other one.
+    #[must_use]
+    pub fn or(self, other: &Self) -> Self {
+        Self {
+            strategy: self.strategy.or_else(|| other.strategy.clone()),
+            tokenizer: self.tokenizer.or_else(|| other.tokenizer.clone()),
+        }
+    }
+}

@@ -1,0 +1,175 @@
+//! Tests of the list of messages and of its marks.
+#![cfg(test)]
+
+use agent_framework_transcript::{
+    Change, Entry, GroupKind, GroupMark, Marks, MessageList, Origin, Transcript,
+};
+use agent_framework_types::Message;
+use serde_json::{Value, json};
+
+fn run(texts: &[&str]) -> Transcript {
+    let mut run = Transcript::new();
+    for text in texts {
+        run.push(Message::user(*text), Origin::Input);
+    }
+    run
+}
+
+fn texts<'a>(messages: impl Iterator<Item = &'a Message>) -> Vec<String> {
+    messages.map(Message::text).collect()
+}
+
+fn texts_of(entries: &[Entry]) -> Vec<String> {
+    texts(entries.iter().map(|entry| entry.message.as_ref()))
+}
+
+#[test]
+fn a_change_for_one_call_never_changes_the_run() {
+    let run = run(&["a", "b", "c"]);
+    let mut call = run.for_call();
+    call.change(0, |message| *message = Message::user("changed"));
+    call.replace(1, Message::user("other"));
+    call.remove(2);
+    call.insert(0, Message::system("first"));
+    call.push(Message::user("last"));
+    call.insert(99, Message::user("end"));
+    assert_eq!(
+        texts(call.visible()),
+        ["first", "changed", "other", "last", "end"]
+    );
+    assert_eq!(texts_of(run.entries()), ["a", "b", "c"]);
+}
+
+#[test]
+fn a_message_that_takes_the_place_of_another_one_says_so() {
+    let run = run(&["a", "b"]);
+    let mut call = run.for_call();
+    call.replace(0, Message::user("x"));
+    call.replace(0, Message::user("y"));
+    call.replace(9, Message::user("nowhere"));
+    let [new, old] = call.entries() else {
+        panic!("two entries")
+    };
+    assert_eq!(new.key(), None);
+    assert_eq!(new.stands_for(), [run.entries()[0].key().unwrap()]);
+    assert_eq!(new.origin, Origin::ThisCall);
+    assert_eq!(
+        (old.key(), old.stands_for()),
+        (run.entries()[1].key(), [].as_slice())
+    );
+}
+
+#[test]
+fn equal_messages_stay_two_messages() {
+    let run = run(&["same", "same"]);
+    assert_ne!(run.entries()[0].key(), run.entries()[1].key());
+}
+
+#[test]
+fn a_decision_of_compaction_goes_back_to_the_run() {
+    let mut run = run(&["a", "b", "c"]);
+    let mut call = run.for_call();
+    let (first, second) = (
+        call.entries()[0].key().unwrap(),
+        call.entries()[1].key().unwrap(),
+    );
+    let mut hidden = Marks::default();
+    hidden.exclude("summarized");
+    for key in [first, second] {
+        call.record(Change::Marks {
+            key,
+            marks: hidden.clone(),
+        });
+    }
+    let summary = Message::assistant("a and b").into();
+    call.record(Change::Summary {
+        before: first,
+        message: summary,
+        marks: Marks::default(),
+    });
+    run.apply(call.take_changes());
+    assert!(call.take_changes().is_empty());
+    assert_eq!(texts_of(run.entries()), ["a and b", "a", "b", "c"]);
+    assert_eq!(texts(run.for_call().visible()), ["a and b", "c"]);
+    let mut keys: Vec<_> = run
+        .entries()
+        .iter()
+        .map(|entry| entry.key().unwrap())
+        .collect();
+    keys.sort_unstable();
+    keys.dedup();
+    assert_eq!(keys.len(), 4, "each message has its own key");
+}
+
+#[test]
+fn marks_keep_their_form_of_the_python_version() {
+    let stored = json!({
+        "_group": {
+            "id": "group_2",
+            "kind": "tool_call",
+            "index": 2,
+            "has_reasoning": true,
+            "token_count": 12,
+            "token_count_basis": 2,
+            "_summarized_by_summary_id": "summary_1",
+            "later": [1],
+        },
+        "_excluded": true,
+        "_exclude_reason": "summarized",
+        "mine": 1,
+    });
+    let Value::Object(mut properties) = stored.clone() else {
+        panic!("a map")
+    };
+    let marks = Marks::read(&properties);
+    assert!(marks.excluded);
+    assert_eq!(marks.group.as_ref().unwrap().token_count, Some(12));
+    marks.write(&mut properties);
+    assert_eq!(Value::Object(properties), stored);
+}
+
+#[test]
+fn a_count_of_another_text_and_a_broken_mark_do_not_count() {
+    let read = |value: Value| {
+        let Value::Object(properties) = value else {
+            panic!("a map")
+        };
+        Marks::read(&properties)
+    };
+    let group =
+        json!({"id": "g", "kind": "user", "index": 0, "has_reasoning": false, "token_count": 12});
+    assert_eq!(
+        read(json!({"_group": group})).group.unwrap().token_count,
+        None
+    );
+    assert_eq!(
+        read(json!({"_group": {"id": 3}, "_excluded": "yes"})),
+        Marks::default()
+    );
+}
+
+#[test]
+fn a_message_that_is_visible_again_says_so_in_json() {
+    let mut properties = json!({"_excluded": true}).as_object().unwrap().clone();
+    Marks::default().write(&mut properties);
+    assert_eq!(Value::Object(properties), json!({"_excluded": false}));
+    let mut properties = serde_json::Map::new();
+    Marks::default().write(&mut properties);
+    assert!(properties.is_empty());
+    let group = Some(GroupMark::new("group_0", GroupKind::User, 0, false));
+    Marks {
+        group,
+        ..Marks::default()
+    }
+    .write(&mut properties);
+    assert_eq!(properties["_excluded"], json!(false));
+}
+
+#[test]
+fn a_list_without_a_run_has_no_keys() {
+    let list: MessageList = vec![Message::user("a")].into();
+    assert_eq!(list.entries()[0].key(), None);
+    let mut run = Transcript::new();
+    run.extend(list);
+    assert!(run.entries()[0].key().is_some());
+}

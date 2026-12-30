@@ -1,0 +1,64 @@
+//! The contracts between the parts of Agent Framework for Rust.
+//!
+//! - [`ResponseStream`]: updates and one final answer.
+//! - [`ChatClient`]: talks to a model.
+//! - [`Tool`]: what a model can call.
+//! - [`Session`]: the state of one conversation.
+//! - [`Middleware`]: code around a run, a model call or a tool call.
+//! - [`ContextProvider`]: adds messages, instructions and tools to a run, and learns from its answer.
+//! - [`Agent`]: something that can run.
+//!
+//! Each border is a small trait. So a part can change without the others, and a test can replace each part.
+
+mod agent;
+mod client;
+mod clock;
+mod compaction;
+mod middleware;
+mod observer;
+mod options;
+mod provider;
+mod run;
+mod session;
+mod stop;
+mod stream;
+mod tool;
+mod values;
+
+pub use agent_framework_transcript as transcript;
+pub use agent_framework_types as types;
+
+pub use agent::{
+    Agent, AgentExt, AgentInfo, AgentStream, Compaction, IntoMessages, Run, RunRequest,
+};
+pub use client::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
+pub use clock::{Clock, SystemClock};
+pub use compaction::CompactionStrategy;
+pub use middleware::{
+    AgentContext, ChatContext, Endpoint, Halt, Middleware, MiddlewareFuture, MiddlewareSet, Next,
+    Stage, ToolCall, from_fn,
+};
+pub use observer::{RunEvent, RunObserver, ToolStatus, Verdict};
+pub use options::{
+    ChatOptions, Instructions, JsonSchemaFormat, ResponseFormat, ToolChoice, ToolMode,
+};
+pub use provider::{ContextProvider, FinishedTurn, History, HistoryStore, SaveContext, Turn};
+pub use run::{
+    CallPurpose, FinalReason, MessageSource, ModelCallInfo, PartialRun, RunControl, RunLimits,
+};
+pub use session::{RunLease, Session, StateValue, keys};
+pub use stop::{StopReason, StopToken};
+pub use stream::{Emitter, ResponseStream, StreamWatch};
+#[cfg(feature = "schema")]
+pub use tool::schema_of;
+pub use tool::{
+    ArgumentError, Execution, IntoToolOutput, Json, LiveTools, Tool, ToolBody, ToolContext,
+    ToolError, ToolRunner, ToolSpec, canonical_schema, join_tools,
+};
+pub use values::Values;
+
+use std::future::Future;
+use std::pin::Pin;
+
+/// A future that a trait object can return.
+pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;

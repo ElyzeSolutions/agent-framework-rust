@@ -1,0 +1,127 @@
+//! A run: its limits, its model calls, and what is left when it fails.
+
+use std::num::NonZeroU32;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use agent_framework_types::{Message, Result, UsageDetails};
+
+use crate::{BoxFuture, StopToken, Values};
+
+/// Why a model call is the last one and has no tools.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum FinalReason {
+    /// The limit of model calls.
+    ModelCalls,
+    /// The limit of tool calls.
+    ToolCalls,
+    /// The time limit.
+    Time,
+    /// Too many batches in a row with an error.
+    Errors,
+    /// A tool or a middleware asked for the answer.
+    Requested,
+}
+
+/// Why the run calls the model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum CallPurpose {
+    /// A normal turn.
+    #[default]
+    Turn,
+    /// The last call after a limit. The model cannot use a tool.
+    Final(FinalReason),
+    /// The service must get the results of tools before the run ends. The caller never sees the text of this answer.
+    Settlement,
+}
+
+/// Facts about one model call.
+#[derive(Debug, Clone, Default)]
+pub struct ModelCallInfo {
+    /// The id of the run.
+    pub run_id: Arc<str>,
+    /// 1, 2, 3 ... in the run.
+    pub index: u32,
+    /// Why the run calls the model.
+    pub purpose: CallPurpose,
+    /// The time when the run must end.
+    pub deadline: Option<Instant>,
+    /// Values of the program. The transport gets the Rust values.
+    pub values: Values,
+    /// Stops the run in order.
+    pub stop: StopToken,
+}
+
+/// Lets a tool or a middleware steer the run. All copies steer the same run.
+#[derive(Debug, Clone, Default)]
+pub struct RunControl(Arc<Mutex<Option<FinalReason>>>);
+
+impl RunControl {
+    /// Asks for the answer now: the next model call is the last one and has no tools.
+    pub fn answer_now(&self) {
+        let mut reason = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        reason.get_or_insert(FinalReason::Requested);
+    }
+
+    /// The reason, when somebody asked for the answer.
+    #[must_use]
+    pub fn requested(&self) -> Option<FinalReason> {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// What a run had made before it failed. It is a detail of the error: `error.detail::<PartialRun>()`.
+#[derive(Debug, Clone, Default)]
+pub struct PartialRun {
+    /// The messages of this run: calls, results and texts, in order. Each call has a result.
+    pub messages: Vec<Message>,
+    /// The tokens of all model calls so far.
+    pub usage: Option<UsageDetails>,
+    /// How many times the run called the model.
+    pub model_calls: u32,
+}
+
+/// Messages that arrive while a run works. The run takes them before its next model call.
+pub trait MessageSource: Send + Sync {
+    /// All messages that wait, each with an id. A message can come again until it is acknowledged.
+    fn receive(&self) -> BoxFuture<'_, Result<Vec<(String, Message)>>>;
+
+    /// The run took these messages. It says so before the model call that has them.
+    fn acknowledge<'a>(&'a self, ids: &'a [String]) -> BoxFuture<'a, Result<()>>;
+
+    /// Closes the source, because the run has its answer. The answer `false` means that a message came in between: the run goes on.
+    fn close(&self) -> BoxFuture<'_, Result<bool>>;
+}
+
+/// Limits of a run, and what happens at them.
+///
+/// At a limit the run does not fail: the model gets one last call without tools, so the person gets an answer.
+#[derive(Debug, Clone)]
+pub struct RunLimits {
+    /// The most model calls that can use tools.
+    pub model_calls: u32,
+    /// The most tool calls. `None` is no limit.
+    pub tool_calls: Option<NonZeroU32>,
+    /// `false`, as in the Python version: the run looks at the limit of tool calls after each batch, so the last batch can pass it.
+    /// `true`: no call passes it. The calls of a batch get their places in the order of the model, and a call without a place gets a
+    /// result that says so.
+    pub is_exact: bool,
+    /// The longest time.
+    pub time: Option<Duration>,
+    /// The most batches in a row with an error.
+    pub failed_batches: u32,
+}
+
+impl Default for RunLimits {
+    fn default() -> Self {
+        Self {
+            model_calls: 40,
+            tool_calls: None,
+            is_exact: false,
+            time: None,
+            failed_batches: 3,
+        }
+    }
+}

@@ -1,0 +1,55 @@
+//! The context of one run.
+
+use agent_framework_types::{AgentResponse, Result};
+
+use super::{Halt, Stage};
+use crate::{AgentInfo, AgentStream, RunRequest, Values};
+
+/// One run, as agent middleware sees it.
+pub struct AgentContext {
+    /// Who runs.
+    pub agent: AgentInfo,
+    /// What the run gets. A change before `next.run(..)` goes to the run.
+    pub request: RunRequest,
+    /// The reply. It is empty before `next.run(..)`. Set it without `next` to answer without the model.
+    pub reply: Option<AgentStream>,
+    /// Data that the agent middleware of this run share.
+    pub metadata: Values,
+}
+
+impl Stage for AgentContext {
+    type Halt = Halt;
+}
+
+impl AgentContext {
+    /// Starts the context of a run.
+    #[must_use]
+    pub fn new(agent: AgentInfo, request: RunRequest) -> Self {
+        Self {
+            agent,
+            request,
+            reply: None,
+            metadata: Values::new(),
+        }
+    }
+
+    /// Reads the whole reply, for a middleware that needs the complete answer before it goes on. A reader of the stream waits so
+    /// long. There is no answer when nobody made a reply yet.
+    ///
+    /// # Errors
+    ///
+    /// The run failed.
+    pub async fn response(&mut self) -> Result<Option<AgentResponse>> {
+        let Some(reply) = self.reply.take() else {
+            return Ok(None);
+        };
+        let response = reply.finish().await?;
+        self.reply = Some(AgentStream::from_response(response.clone()));
+        Ok(Some(response))
+    }
+
+    /// Changes the reply on its way out, for example with [`watch`](AgentStream::watch). Live text stays live.
+    pub fn change_reply(&mut self, change: impl FnOnce(AgentStream) -> AgentStream) {
+        self.reply = self.reply.take().map(change);
+    }
+}

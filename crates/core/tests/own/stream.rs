@@ -1,0 +1,217 @@
+//! A stream runs only while somebody reads it, and it can always be stopped.
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::{BoxFuture, ResponseStream, StopToken, StreamWatch};
+use futures_util::StreamExt as _;
+
+type Numbers = ResponseStream<u32, u32>;
+
+/// Sends 1, 2, 3 and answers with the sum. `steps` counts how far the function came.
+fn numbers(steps: &Arc<AtomicUsize>) -> Numbers {
+    let steps = Arc::clone(steps);
+    ResponseStream::generate(|out| async move {
+        let mut sum = 0;
+        for number in 1..=3 {
+            steps.fetch_add(1, Ordering::SeqCst);
+            out.send(number).await;
+            sum += number;
+        }
+        Ok(sum)
+    })
+}
+
+async fn read_all(stream: &mut Numbers) -> Vec<u32> {
+    let mut all = Vec::new();
+    while let Some(update) = stream.next().await {
+        all.push(update.unwrap());
+    }
+    all
+}
+
+#[tokio::test]
+async fn both_ways_of_reading_give_the_same_answer() {
+    let steps = Arc::default();
+    let mut stream = numbers(&steps);
+    assert_eq!(
+        steps.load(Ordering::SeqCst),
+        0,
+        "nothing starts before the first read"
+    );
+    assert_eq!(read_all(&mut stream).await, [1, 2, 3]);
+    assert_eq!(stream.finish().await.unwrap(), 6);
+    assert_eq!(numbers(&steps).finish().await.unwrap(), 6);
+}
+
+#[tokio::test]
+async fn a_slow_reader_slows_the_function() {
+    let steps = Arc::default();
+    let mut stream = numbers(&steps);
+    assert_eq!(stream.next().await.unwrap().unwrap(), 1);
+    tokio::time::sleep(Duration::from_millis(5)).await;
+    assert_eq!(
+        steps.load(Ordering::SeqCst),
+        1,
+        "the second number waits for the reader"
+    );
+}
+
+#[tokio::test]
+async fn several_senders_share_one_stream() {
+    let stream: Numbers = ResponseStream::generate(|out| async move {
+        let sends = (1..=20).map(|number| {
+            let out = out.clone();
+            async move { out.send(number).await }
+        });
+        futures_util::future::join_all(sends).await;
+        Ok(0)
+    });
+    let mut stream = stream;
+    let mut all = read_all(&mut stream).await;
+    all.sort_unstable();
+    assert_eq!(all, (1..=20).collect::<Vec<_>>());
+}
+
+/// Tells when it is dropped.
+struct Guard(Arc<AtomicUsize>);
+
+impl Drop for Guard {
+    fn drop(&mut self) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+/// Sends one number and then waits for ever.
+fn endless(dropped: &Arc<AtomicUsize>) -> Numbers {
+    let guard = Guard(Arc::clone(dropped));
+    ResponseStream::generate(|out| async move {
+        let _guard = guard;
+        out.send(1).await;
+        std::future::pending().await
+    })
+}
+
+#[tokio::test]
+async fn a_dropped_stream_drops_the_work() {
+    let dropped = Arc::default();
+    let mut stream = endless(&dropped);
+    stream.next().await.unwrap().unwrap();
+    assert_eq!(dropped.load(Ordering::SeqCst), 0);
+    drop(stream);
+    assert_eq!(dropped.load(Ordering::SeqCst), 1);
+}
+
+/// Writes down what it sees.
+struct Log(Arc<Mutex<Vec<String>>>, &'static str);
+
+impl StreamWatch<u32, u32> for Log {
+    fn update(&mut self, update: u32) -> BoxFuture<'_, Result<u32>> {
+        self.0.lock().unwrap().push(format!("{} {update}", self.1));
+        Box::pin(async move { Ok(update * 10) })
+    }
+
+    fn end(&mut self, end: Result<u32>) -> BoxFuture<'_, Result<u32>> {
+        let text = match &end {
+            Ok(answer) => format!("{} end {answer}", self.1),
+            Err(error) => format!("{} error {:?}", self.1, error.kind()),
+        };
+        self.0.lock().unwrap().push(text);
+        Box::pin(async move { end.map(|answer| answer + 1) })
+    }
+}
+
+#[tokio::test]
+async fn watches_see_updates_and_the_end_from_the_inside_to_the_outside() {
+    let log = Arc::default();
+    let stream = numbers(&Arc::default());
+    let stream = stream
+        .watch(Log(Arc::clone(&log), "in"))
+        .watch(Log(Arc::clone(&log), "out"));
+    let mut stream = stream;
+    assert_eq!(read_all(&mut stream).await, [100, 200, 300]);
+    assert_eq!(stream.finish().await.unwrap(), 8);
+    let expected = [
+        "in 1",
+        "out 10",
+        "in 2",
+        "out 20",
+        "in 3",
+        "out 30",
+        "in end 6",
+        "out end 7",
+    ];
+    assert_eq!(*log.lock().unwrap(), expected);
+}
+
+#[tokio::test]
+async fn close_stops_the_work_and_each_watch_sees_the_end() {
+    let (log, dropped) = (Arc::default(), Arc::default());
+    let mut stream = endless(&dropped).watch(Log(Arc::clone(&log), "watch"));
+    stream.next().await.unwrap().unwrap();
+    stream.close().await.unwrap();
+    stream.close().await.unwrap();
+    assert_eq!(dropped.load(Ordering::SeqCst), 1);
+    assert_eq!(*log.lock().unwrap(), ["watch 1", "watch error Cancelled"]);
+    assert_eq!(
+        stream.finish().await.unwrap_err().kind(),
+        ErrorKind::Cancelled
+    );
+}
+
+#[tokio::test]
+async fn a_token_from_outside_stops_a_stream_that_waits() {
+    let stop = StopToken::new();
+    let mut stream = endless(&Arc::default());
+    stream.follow(&stop);
+    stream.next().await.unwrap().unwrap();
+    let wait = tokio::spawn(stream.finish());
+    tokio::time::sleep(Duration::from_millis(5)).await;
+    stop.stop("the person pressed stop");
+    let error = wait.await.unwrap().unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Cancelled);
+    assert!(error.to_string().contains("the person pressed stop"));
+}
+
+#[tokio::test]
+async fn a_stream_that_is_held_back_shows_nothing_when_the_check_fails() {
+    let refuse = |answer: &u32| Err(Error::new(ErrorKind::InvalidValue, format!("no {answer}")));
+    let mut stream = numbers(&Arc::default()).hold(refuse);
+    let first = stream.next().await.unwrap();
+    assert_eq!(first.unwrap_err().to_string(), "no 6");
+    assert!(stream.next().await.is_none());
+
+    let mut stream = numbers(&Arc::default()).hold(|_| Ok(()));
+    assert_eq!(read_all(&mut stream).await, [1, 2, 3]);
+}
+
+#[tokio::test]
+async fn an_error_reaches_the_reader_and_stays() {
+    let mut stream: Numbers = ResponseStream::generate(|out| async move {
+        out.send(1).await;
+        Err(Error::new(ErrorKind::ChatClient, "broken"))
+    });
+    assert_eq!(stream.next().await.unwrap().unwrap(), 1);
+    assert_eq!(
+        stream.next().await.unwrap().unwrap_err().to_string(),
+        "broken"
+    );
+    assert!(stream.next().await.is_none());
+    assert_eq!(stream.finish().await.unwrap_err().to_string(), "broken");
+}
+
+#[tokio::test]
+async fn a_stream_that_another_call_opens_waits_for_the_first_read() {
+    let opened = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&opened);
+    let stream: Numbers = ResponseStream::from_future(async move {
+        count.fetch_add(1, Ordering::SeqCst);
+        Ok(numbers(&Arc::default()))
+    });
+    assert_eq!(opened.load(Ordering::SeqCst), 0);
+    let words = stream.convert(|number| number.to_string(), |sum| format!("sum {sum}"));
+    assert_eq!(words.finish().await.unwrap(), "sum 6");
+    assert_eq!(opened.load(Ordering::SeqCst), 1);
+}

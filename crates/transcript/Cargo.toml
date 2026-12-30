@@ -1,0 +1,20 @@
+[package]
+name = "agent-framework-rust-transcript"
+description = "The message list of a run in Agent Framework for Rust: identity, origin, marks of compaction, tokens"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_transcript"
+
+[dependencies]
+agent-framework-rust-types.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

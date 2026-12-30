@@ -1,0 +1,81 @@
+[[exclude]]
+reason = "Rust has no register of types: the code that reads a value of the state names its type, so there is no automatic conversion that a test can check."
+tests = [
+  "core/tests/core/test_sessions.py::TestStateTypeRegistry::test_explicit_pydantic_registration_round_trips",
+  "core/tests/core/test_sessions.py::TestStateTypeRegistry::test_unregistered_container_subclass_uses_to_dict",
+  "core/tests/core/test_sessions.py::TestStateTypeRegistry::test_unregistered_pydantic_model_preserves_legacy_round_trip",
+  "core/tests/core/test_sessions.py::TestStateTypeRegistry::test_unregistered_to_dict_object_preserves_legacy_serialization",
+  "core/tests/core/test_sessions.py::TestFileSessionStore::test_unregistered_pydantic_state_warns_for_durable_serialization",
+  "core/tests/core/test_sessions.py::TestFileSessionStore::test_unregistered_to_dict_state_preserves_legacy_durable_serialization",
+]
+
+[[exclude]]
+reason = "The compiler refuses this: a value without a JSON form, another kind of session and middleware of an agent do not fit the types."
+tests = [
+  "core/tests/core/test_sessions.py::TestFileSessionStore::test_rejects_custom_agent_session_subclass",
+  "core/tests/core/test_sessions.py::TestFileSessionStore::test_unsupported_state_object_is_rejected_for_durable_storage",
+  "core/tests/core/test_sessions.py::TestSessionContext::test_extend_middleware_rejects_agent_middleware",
+]
+
+[[exclude]]
+reason = "JSON has no NaN and no infinity. Rust refuses these numbers when it writes and when it reads, so no other reader gets a broken file."
+tests = [
+  "core/tests/core/test_sessions.py::TestStateTypeRegistry::test_non_finite_float_preserves_legacy_dictionary_serialization",
+  "core/tests/core/test_sessions.py::TestFileHistoryProvider::test_preserves_non_finite_json_values",
+  "core/tests/core/test_sessions.py::TestFileHistoryProvider::test_reads_existing_stdlib_non_finite_json",
+]
+
+[[exclude]]
+reason = "Rust has no marks for experimental parts and counts no use of features."
+tests = [
+  "core/tests/core/test_sessions.py::TestFileHistoryProvider::test_is_marked_experimental",
+  "core/tests/core/test_sessions.py::TestFileSessionStore::test_operations_mark_feature_usage",
+  "core/tests/core/test_sessions.py::TestSessionStore::test_is_marked_experimental",
+  "core/tests/core/test_sessions.py::TestSessionStore::test_operations_mark_feature_usage",
+]
+
+[[exclude]]
+reason = "The stores in memory of Rust keep JSON and no objects, so an object cannot come back as the same one."
+tests = [
+  "core/tests/core/test_sessions.py::TestSessionStore::test_set_and_get_preserves_immutable_secret_string",
+]
+
+[[exclude]]
+reason = "The files are always JSON. There is no MessagePack form."
+tests = [
+  "core/tests/core/test_sessions.py::TestFileHistoryProvider::test_msgpack_batch_save_memory_does_not_grow_with_batch_length",
+  "core/tests/core/test_sessions.py::TestFileHistoryProvider::test_msgpack_record_at_size_limit_round_trips",
+  "core/tests/core/test_sessions.py::TestFileHistoryProvider::test_msgpack_rejects_custom_json_codecs",
+  "core/tests/core/test_sessions.py::TestFileHistoryProvider::test_msgpack_rejects_oversized_batch_without_mutating_history",
+  "core/tests/core/test_sessions.py::TestFileHistoryProvider::test_msgpack_rejects_record_that_grows_after_preflight_without_mutating_history",
+  "core/tests/core/test_sessions.py::TestFileHistoryProvider::test_stores_and_loads_length_prefixed_msgpack",
+  "core/tests/core/test_sessions.py::TestFileHistoryProvider::test_truncated_msgpack_record_raises",
+  "core/tests/core/test_sessions.py::TestFileSessionStore::test_round_trips_binary_messagepack_session",
+]
+
+[[exclude]]
+reason = "Python deprecated functions of the program that write and read the JSON of a history file. Rust never had them."
+tests = [
+  "core/tests/core/test_sessions.py::TestFileHistoryProvider::test_allows_custom_serializers_returning_bytes",
+  "core/tests/core/test_sessions.py::TestFileHistoryProvider::test_custom_json_codecs_are_deprecated",
+  "core/tests/core/test_sessions.py::TestFileHistoryProvider::test_serializer_must_return_single_line_json",
+]
+
+[[exclude]]
+reason = "Each session in Rust has an id, so no file is for a missing one."
+tests = [
+  "core/tests/core/test_sessions.py::TestFileHistoryProvider::test_none_session_id_uses_default_jsonl_file",
+]
+
+[[exclude]]
+reason = "Python writes the name of a class into the message. Rust identifies a provider by its id only."
+tests = [
+  "core/tests/core/test_sessions.py::TestSessionContext::test_extend_messages_origin_session_ids_with_provider_object",
+  "core/tests/core/test_sessions.py::TestSessionContext::test_extend_messages_sender_sets_source_type",
+]
+
+[[exclude]]
+reason = "Python marks a local conversation with a special id. Rust has a type for this fact."
+tests = [
+  "core/tests/core/test_sessions.py::TestSessionContext::test_local_history_conversation_id_sentinel",
+]

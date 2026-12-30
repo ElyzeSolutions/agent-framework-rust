@@ -103,6 +103,25 @@ async fn an_error_of_a_middleware_reaches_the_caller_with_its_kind() {
     assert_eq!(error.kind(), ErrorKind::MiddlewareFailure);
 }
 
+/// Else the reader would only see that there is no reply.
+#[tokio::test]
+async fn an_error_that_a_middleware_forgets_still_reaches_the_reader() {
+    let error = Error::new(ErrorKind::ChatClient, "broken");
+    let mut context = ChatContext::new(ChatRequest::default());
+    context.reply = Some(ChatStream::from_error(error.clone()));
+    for _ in 0..2 {
+        assert!(context.response().await.unwrap_err().is_same(&error));
+    }
+    let reply = context.reply.take().unwrap();
+    assert!(reply.finish().await.unwrap_err().is_same(&error));
+
+    let mut context = AgentContext::new(AgentInfo::default(), RunRequest::new("hello"));
+    context.reply = Some(AgentStream::from_error(error.clone()));
+    context.response().await.unwrap_err();
+    let reply = context.reply.take().unwrap();
+    assert!(reply.finish().await.unwrap_err().is_same(&error));
+}
+
 /// Without its updates, a reader of the stream would see no text after a middleware looked at the whole answer.
 #[tokio::test]
 async fn a_reply_that_a_middleware_read_whole_still_has_updates() {

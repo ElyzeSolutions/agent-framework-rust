@@ -1,6 +1,7 @@
 //! Joins neighbor texts, and neighbor reasoning, into one part each.
 
 use std::collections::HashMap;
+use std::mem::take;
 
 use serde_json::Value;
 
@@ -154,10 +155,8 @@ impl Runs {
     }
 
     fn finish(&mut self, done: &mut Vec<Content>) {
-        done.extend(self.runs.drain(..).filter_map(fold));
-        self.open = None;
-        self.parts.clear();
-        self.last_parts.clear();
+        // New maps: a map keeps its memory when it is cleared, and each later run would go through all of it again.
+        done.extend(take(self).runs.into_iter().filter_map(fold));
     }
 }
 

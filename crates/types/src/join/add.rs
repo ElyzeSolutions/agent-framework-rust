@@ -112,7 +112,14 @@ impl Content {
             _ => return,
         }
         self.merge_mode = later.merge_mode;
-        self.user_input_request |= later.user_input_request;
+        self.user_input_request = match &self.kind {
+            ContentKind::FunctionCall(_) => self.user_input_request || later.user_input_request,
+            ContentKind::CodeInterpreterCall(_) | ContentKind::CodeInterpreterResult(_) => {
+                self.user_input_request
+            }
+            // Nobody can answer a text, a reasoning or a count.
+            _ => false,
+        };
         match (&mut self.annotations, later.annotations) {
             (Some(first), Some(mut second)) => first.append(&mut second),
             (first @ None, second) => *first = second,

@@ -32,7 +32,8 @@ impl Calls {
 
     /// Forgets all calls.
     pub(super) fn clear(&mut self) {
-        self.0.clear();
+        // A map keeps its memory when it is cleared, and each later message would go through all of it again.
+        self.0 = HashMap::new();
     }
 
     /// Adds a chunk to its call, or puts it at the end as a new call.

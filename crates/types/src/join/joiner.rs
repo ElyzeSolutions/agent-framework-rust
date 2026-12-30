@@ -117,8 +117,9 @@ macro_rules! joiner {
 
             /// Splits the answer into updates, one for each message and always at least one.
             ///
-            /// What belongs to the whole answer is in the last update. [`Self::from_updates`] gives the same answer again, but the
-            /// open properties of a message are not in an update.
+            /// What belongs to the whole answer is in the last update. [`Self::from_updates`] gives the same answer again, with three
+            /// limits: an update has no open properties of its message, a count that was not measured comes back as measured, and neighbor
+            /// messages with the same role and without ids and authors become one.
             #[must_use]
             pub fn to_updates(&self) -> Vec<$update> {
                 let empty = $update {

@@ -52,7 +52,11 @@ impl ChatContext {
             return Ok(None);
         };
         let response = reply.finish().await?;
-        self.reply = Some(ChatStream::from_response(response.clone()));
+        // The answer is whole, but a reader of a stream must still get its text.
+        self.reply = Some(ChatStream::from_response_with(
+            response.clone(),
+            ChatResponse::to_updates,
+        ));
         Ok(Some(response))
     }
 

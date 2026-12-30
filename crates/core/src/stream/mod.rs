@@ -1,6 +1,8 @@
 //! A stream of updates that also gives one final answer.
 
+mod cleanup;
 mod emitter;
+mod hold;
 mod layers;
 
 use std::fmt;
@@ -16,6 +18,9 @@ use crate::{BoxFuture, StopReason, StopToken};
 
 pub use emitter::Emitter;
 use emitter::{Live, Part};
+
+/// Why a stream stopped when its reader closed it.
+const CLOSED: &str = "closed by the reader";
 
 /// Updates `U`, and one final answer `F` at the end.
 ///
@@ -58,7 +63,10 @@ pub trait StreamWatch<U: Send + 'static, F: Send + 'static>: Send {
         Box::pin(std::future::ready(Ok(update)))
     }
 
-    /// Sees or changes the final answer, or the error. It runs one time, also after [`ResponseStream::close`].
+    /// Sees or changes the final answer, or the error. It runs one time.
+    ///
+    /// It also runs after [`ResponseStream::close`], and when a layer around it fails. Then it gets an error of the kind
+    /// `Cancelled` with the reason. For work that only frees something, [`ResponseStream::cleanup`] is simpler.
     fn end(&mut self, end: Result<F>) -> BoxFuture<'_, Result<F>> {
         Box::pin(std::future::ready(end))
     }
@@ -78,6 +86,9 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
     }
 
     /// The same as [`generate`](Self::generate), for a function that stops in order by itself when the token stops.
+    ///
+    /// The stream stops this token itself when its reader closes it, and when a layer around it fails. So give it a token of its
+    /// own, and add the token of the caller with [`follow`](Self::follow).
     pub fn generate_with<M, B>(stop: StopToken, make: M) -> Self
     where
         M: FnOnce(Emitter<U>) -> B + Send + 'static,
@@ -86,7 +97,9 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
         Self::from_parts(Live::new(make, None).boxed(), stop)
     }
 
-    /// A stream of updates from elsewhere. `finish` makes the final answer of all of them.
+    /// A stream of updates from elsewhere. `finish` makes the final answer of all of them, after the source is dropped.
+    ///
+    /// To wrap a `ResponseStream`, use [`expand`](Self::expand): then the inner one also ends in order when this one is closed.
     pub fn from_updates<S, Z>(updates: S, finish: Z) -> Self
     where
         U: Clone,
@@ -94,12 +107,14 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
         Z: FnOnce(Vec<U>) -> Result<F> + Send + 'static,
     {
         Self::generate(|out| async move {
-            let mut updates = std::pin::pin!(updates);
             let mut all = Vec::new();
-            while let Some(update) = updates.next().await {
-                let update = update?;
-                all.push(update.clone());
-                out.send(update).await;
+            {
+                let mut updates = std::pin::pin!(updates);
+                while let Some(update) = updates.next().await {
+                    let update = update?;
+                    all.push(update.clone());
+                    out.send(update).await;
+                }
             }
             finish(all)
         })
@@ -111,11 +126,16 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
     }
 
     /// A stream that gives this answer, cut into updates for a reader who wants them.
-    pub fn from_response_with(response: F, updates: impl FnOnce(&F) -> Vec<U>) -> Self {
-        let updates = updates(&response).into_iter().map(|u| Ok(Part::Update(u)));
-        let end = std::iter::once(Ok(Part::Final(response)));
-        let parts: Vec<_> = updates.chain(end).collect();
-        Self::from_parts(stream::iter(parts).boxed(), StopToken::new())
+    pub fn from_response_with(
+        response: F,
+        updates: impl FnOnce(&F) -> Vec<U> + Send + 'static,
+    ) -> Self {
+        Self::generate(|out| async move {
+            for update in updates(&response) {
+                out.send(update).await;
+            }
+            Ok(response)
+        })
     }
 
     /// A stream that another call opens at the first read.
@@ -183,12 +203,23 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
     ///
     /// # Errors
     ///
-    /// A watch failed at the end.
+    /// The source, a watch or a [`cleanup`](Self::cleanup) failed at the end.
     pub async fn close(&mut self) -> Result<()> {
+        self.stop_and_drain(CLOSED).await
+    }
+
+    /// Ends the stream in order because a layer around it failed with this error. That error counts, not one of the cleanup.
+    async fn abandon(mut self, error: &Error) {
+        if let Err(second) = self.stop_and_drain(error.message()).await {
+            cleanup::log_second(&second);
+        }
+    }
+
+    async fn stop_and_drain(&mut self, reason: &str) -> Result<()> {
         if !matches!(self.end, End::Open) {
             return Ok(());
         }
-        self.stop.stop("closed by the reader");
+        self.stop.stop(reason);
         let mut result = Ok(());
         while let Some(update) = self.next().await {
             if let Err(error) = update

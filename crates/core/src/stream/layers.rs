@@ -6,24 +6,27 @@ use std::task::{Context, Poll};
 use agent_framework_types::Result;
 use futures_core::Stream;
 use futures_util::StreamExt as _;
-use futures_util::stream::BoxStream;
+use futures_util::stream::{self, BoxStream};
 
-use super::{Part, ResponseStream, StreamWatch};
+use super::{End, Part, ResponseStream, StreamWatch};
 use crate::{BoxFuture, StopToken};
 
 impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
     /// Adds a watch around the stream. A watch that is added later sees what the earlier ones made.
-    pub fn watch(self, mut watch: impl StreamWatch<U, F> + 'static) -> Self {
+    ///
+    /// When a watch refuses an update, the stream inside of it ends in order: the source first, then each inner watch.
+    pub fn watch(self, watch: impl StreamWatch<U, F> + 'static) -> Self {
         let stop = self.stop.clone();
-        let mut inner = self;
         Self::generate_with(stop, |out| async move {
+            // A dropped stream drops the source before the watch, as in each other end.
+            let mut watch = watch;
+            let mut inner = self;
             let end = loop {
                 match inner.next().await {
                     Some(Ok(update)) => match watch.update(update).await {
                         Ok(update) => out.send(update).await,
                         Err(error) => {
-                            // The request must not go on while the watch ends.
-                            drop(inner);
+                            inner.abandon(&error).await;
                             break Err(error);
                         }
                     },
@@ -81,6 +84,12 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
         V: Send + 'static,
         G: Send + 'static,
     {
+        // Somebody can read the whole stream first and convert it then.
+        match self.end {
+            End::Open => {}
+            End::Final(value) => return ResponseStream::from_response(response(value)),
+            End::Failed(error) => return ResponseStream::from_error(error),
+        }
         let mut response = Some(response);
         let parts = self.parts.filter_map(move |part| {
             std::future::ready(match part {
@@ -94,22 +103,64 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
         ResponseStream::from_parts(parts.boxed(), self.stop)
     }
 
-    /// Holds all updates back until the final answer passed the check. When it fails, the reader gets the error and no update.
-    pub fn hold(self, check: impl FnOnce(&F) -> Result<()> + Send + 'static) -> Self {
+    /// Changes each update into none, one or several others, and makes a new final answer.
+    ///
+    /// `finish` gets all new updates and the final answer of this stream. So each layer inside still sees the end, and `finish` can
+    /// use either of them. To change the types one by one, [`convert`](Self::convert) is simpler.
+    ///
+    /// ```
+    /// # use agent_framework_core::{ChatStream, ResponseStream, types::Result};
+    /// /// Each word on its own, and at the end how many there were.
+    /// fn words(stream: ChatStream) -> ResponseStream<String, usize> {
+    ///     stream.expand(
+    ///         |update| Ok(update.text().split_whitespace().map(str::to_owned).collect::<Vec<_>>()),
+    ///         |words, _answer| Ok(words.len()),
+    ///     )
+    /// }
+    /// ```
+    pub fn expand<V, G, I>(
+        self,
+        mut update: impl FnMut(U) -> Result<I> + Send + 'static,
+        finish: impl FnOnce(Vec<V>, F) -> Result<G> + Send + 'static,
+    ) -> ResponseStream<V, G>
+    where
+        V: Clone + Send + 'static,
+        G: Send + 'static,
+        I: IntoIterator<Item = V, IntoIter: Send> + Send,
+    {
         let stop = self.stop.clone();
-        let mut inner = self;
-        Self::generate_with(stop, |out| async move {
-            let mut updates = Vec::new();
-            while let Some(update) = inner.next().await {
-                updates.push(update?);
+        ResponseStream::generate_with(stop, |out| async move {
+            let mut inner = self;
+            let mut all = Vec::new();
+            while let Some(item) = inner.next().await {
+                let made = match update(item?) {
+                    Ok(made) => made.into_iter(),
+                    Err(error) => {
+                        inner.abandon(&error).await;
+                        return Err(error);
+                    }
+                };
+                for one in made {
+                    all.push(one.clone());
+                    out.send(one).await;
+                }
             }
-            let response = inner.finish().await?;
-            check(&response)?;
-            for update in updates {
-                out.send(update).await;
-            }
-            Ok(response)
+            finish(all, inner.finish().await?)
         })
+    }
+
+    /// Opens a scope around each step of the source, for example an entered span of `tracing`: then the spans of the request and of
+    /// the tools belong to it. The scope ends when its value is dropped, before the reader gets the update.
+    ///
+    /// A scope that is added later is around the earlier ones.
+    pub fn scope<S>(mut self, mut open: impl FnMut() -> S + Send + 'static) -> Self {
+        let mut parts = self.parts;
+        let scoped = stream::poll_fn(move |context| {
+            let _scope = open();
+            parts.poll_next_unpin(context)
+        });
+        self.parts = scoped.boxed();
+        self
     }
 }
 

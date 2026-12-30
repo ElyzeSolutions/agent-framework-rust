@@ -6,7 +6,7 @@ use std::sync::Arc;
 use agent_framework_core::transcript::{Entry, GroupMark, MessageList, Tokenizer};
 use agent_framework_core::types::Message;
 
-use crate::ids::{ensure_ids, free_id};
+use crate::ids::{TakenIds, ensure_ids};
 use crate::links::Links;
 use crate::spans::{Piece, group_id, pieces};
 use crate::token_text::token_text;
@@ -108,14 +108,11 @@ fn start_of_group(entries: &[Entry], place: usize) -> usize {
 /// The id of the group of each span. Two groups never share one, also when two messages have the same id.
 fn group_ids(messages: &[&Message], before: &[Entry], pieces: &[Piece]) -> Vec<String> {
     let groups = before.iter().filter_map(|entry| entry.marks.group.as_ref());
-    let mut taken: HashSet<String> = groups.map(|group| group.id.clone()).collect();
+    let mut taken: TakenIds = groups.map(|group| group.id.clone()).collect();
     let mut ids: Vec<String> = Vec::with_capacity(pieces.len());
     for (place, piece) in pieces.iter().enumerate() {
         let id = if piece.root == place {
-            let id = group_id(messages.get(piece.first).copied(), piece.first);
-            let id = free_id(id, |id| taken.contains(id));
-            taken.insert(id.clone());
-            id
+            taken.take(group_id(messages.get(piece.first).copied(), piece.first))
         } else {
             ids.get(piece.root).cloned().unwrap_or_default()
         };

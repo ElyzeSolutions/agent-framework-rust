@@ -1,7 +1,7 @@
 //! The groups of a list, as strategies see them.
 
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use agent_framework_core::transcript::{
     Entry, GroupKind, GroupMark, MessageList, Origin, Tokenizer,
@@ -9,7 +9,7 @@ use agent_framework_core::transcript::{
 use agent_framework_core::types::Message;
 
 use crate::annotate::{annotate, annotate_from};
-use crate::ids::free_id;
+use crate::ids::TakenIds;
 use crate::links::has_open_call;
 use crate::origins::with_origins;
 
@@ -24,7 +24,7 @@ pub struct Groups<'a> {
     visible_tokens: u64,
     summaries: Vec<(usize, Entry)>,
     /// The ids of all messages. It is made with the first summary.
-    message_ids: Option<HashSet<String>>,
+    message_ids: Option<TakenIds>,
     is_changed: bool,
 }
 
@@ -258,8 +258,7 @@ impl<'a> Groups<'a> {
                 .filter_map(|entry| entry.message.message_id.clone())
                 .collect()
         });
-        let id = free_id(id, |id| ids.contains(id));
-        ids.insert(id.clone());
+        let id = ids.take(id);
 
         let sources: Vec<_> = places
             .iter()

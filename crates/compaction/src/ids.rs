@@ -1,6 +1,6 @@
 //! Ids for messages that have none. Links between a summary and its sources need them.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agent_framework_core::transcript::{Change, MessageList};
@@ -44,17 +44,36 @@ pub(crate) fn ensure_ids(list: &mut MessageList) {
     }
 }
 
-/// The first of `id`, `id_2`, `id_3` ... that nobody has.
-pub(crate) fn free_id(id: String, is_taken: impl Fn(&str) -> bool) -> String {
-    if !is_taken(&id) {
-        return id;
-    }
-    let mut number = 2_u64;
-    loop {
-        let other = format!("{id}_{number}");
-        if !is_taken(&other) {
-            return other;
+/// The ids that are in use.
+#[derive(Debug, Default)]
+pub(crate) struct TakenIds {
+    ids: HashSet<String>,
+    /// For each id that came two times the next number to try. Without it, many equal ids take far too long.
+    next: HashMap<String, u64>,
+}
+
+impl TakenIds {
+    /// Takes the first of `id`, `id_2`, `id_3` ... that nobody has.
+    pub(crate) fn take(&mut self, id: String) -> String {
+        if self.ids.insert(id.clone()) {
+            return id;
         }
-        number += 1;
+        let next = self.next.entry(id.clone()).or_insert(2);
+        loop {
+            let other = format!("{id}_{next}");
+            *next += 1;
+            if self.ids.insert(other.clone()) {
+                return other;
+            }
+        }
+    }
+}
+
+impl FromIterator<String> for TakenIds {
+    fn from_iter<I: IntoIterator<Item = String>>(ids: I) -> Self {
+        Self {
+            ids: ids.into_iter().collect(),
+            next: HashMap::new(),
+        }
     }
 }

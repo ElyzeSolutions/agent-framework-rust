@@ -1,2 +1,19 @@
-//! Tests of behavior that the Python tests do not cover.
+//! Rules of compaction that the tests of Python do not check.
 #![cfg(test)]
+
+#[path = "../support/client.rs"]
+mod client;
+#[path = "../support/logs.rs"]
+mod logs;
+
+mod failures;
+mod groups;
+mod long;
+mod pairs;
+mod provider;
+mod reference;
+mod request;
+mod run;
+mod strategies;
+mod summaries;
+mod talk;

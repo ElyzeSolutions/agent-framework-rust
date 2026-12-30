@@ -78,8 +78,8 @@ fn plain_call(call_id: &str, name: &str) -> Content {
     Content::function_call(call_id, name, "{}")
 }
 
-fn list(parts: Vec<Vec<Message>>) -> MessageList {
-    MessageList::from(parts.concat())
+fn list(parts: impl IntoIterator<Item = Vec<Message>>) -> MessageList {
+    MessageList::from(parts.into_iter().flatten().collect::<Vec<_>>())
 }
 
 #[tokio::test]
@@ -104,7 +104,7 @@ async fn test_agent_triggered_compaction_runs_only_after_completed_trigger() {
 #[tokio::test]
 async fn test_agent_triggered_compaction_consumes_request_when_inner_strategy_is_noop() {
     let (strategy, inner) = recorded(false);
-    let mut messages = list(vec![request("compact-1")]);
+    let mut messages = list([request("compact-1")]);
     assert!(!compact(&strategy, &mut messages).await);
     assert!(!compact(&strategy, &mut messages).await);
     assert_eq!(inner.calls(), 1);
@@ -113,18 +113,14 @@ async fn test_agent_triggered_compaction_consumes_request_when_inner_strategy_is
 #[tokio::test]
 async fn test_agent_triggered_compaction_can_exclude_trigger_group() {
     let strategy = recorded(false).0.exclude_trigger(true);
-    let mut messages = list(vec![vec![user("keep working")], request("compact-1")]);
+    let mut messages = list([vec![user("keep working")], request("compact-1")]);
     assert!(compact(&strategy, &mut messages).await);
     assert_eq!(hidden(&messages), [false, true, true]);
 }
 
 #[tokio::test]
 async fn test_agent_trigger_does_not_count_toward_tool_group_retention() {
-    let mut messages = list(vec![
-        vec![user("work")],
-        work("work-1"),
-        request("compact-1"),
-    ]);
+    let mut messages = list([vec![user("work")], work("work-1"), request("compact-1")]);
     assert!(!compact(&without_tools(1), &mut messages).await);
     assert_eq!(hidden(&messages), [false; 5]);
 }
@@ -144,7 +140,7 @@ async fn test_agent_trigger_in_mixed_tool_batch_is_position_independent_and_reta
                 .iter()
                 .map(|(id, name)| plain_call(id, name))
                 .collect();
-            let mut messages = list(vec![
+            let mut messages = list([
                 vec![
                     user("work"),
                     named_call("old-work", "old_work", json!({})),
@@ -163,7 +159,7 @@ async fn test_agent_trigger_in_mixed_tool_batch_is_position_independent_and_reta
 async fn test_agent_trigger_in_mixed_search_batch_is_retained() {
     let strategy = without_tools(0).exclude_trigger(true);
     let query = json!({"query": "latest"}).as_object().cloned().unwrap();
-    let mut messages = list(vec![
+    let mut messages = list([
         vec![
             user("work"),
             named_call("old-work", "old_work", json!({})),
@@ -228,7 +224,7 @@ async fn test_list_mutating_strategy_restores_mixed_trigger_batch_only() {
 #[tokio::test]
 async fn test_successive_triggers_do_not_consume_tool_group_retention() {
     let strategy = without_tools(2);
-    let mut messages = list(vec![
+    let mut messages = list([
         vec![user("work")],
         work("work-1"),
         work("work-2"),
@@ -261,7 +257,7 @@ impl CompactionStrategy for Failing {
 #[tokio::test]
 async fn test_agent_triggered_compaction_restores_request_when_inner_strategy_fails() {
     let strategy = AgentTriggeredCompactionStrategy::new(Failing).unwrap();
-    let mut messages = list(vec![request("compact-1")]);
+    let mut messages = list([request("compact-1")]);
 
     let error = strategy.compact(&mut messages).await.unwrap_err();
 
@@ -304,7 +300,7 @@ async fn test_composed_trigger_tools_each_execute_once() {
 #[tokio::test]
 async fn test_agent_triggered_compaction_ignores_trigger_outside_latest_group() {
     let (strategy, inner) = recorded(true);
-    let mut messages = list(vec![request("compact-1"), vec![assistant("continued")]]);
+    let mut messages = list([request("compact-1"), vec![assistant("continued")]]);
     assert!(!compact(&strategy, &mut messages).await);
     assert_eq!(inner.calls(), 0);
 }

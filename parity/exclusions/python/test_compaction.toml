@@ -1,0 +1,10 @@
+[[exclude]]
+reason = "The kept number of tool calls has no sign in Rust, so a negative number does not compile."
+tests = [
+    "core/tests/core/test_compaction.py::test_selective_tool_call_strategy_rejects_negative_keep_count",
+    "core/tests/core/test_compaction.py::test_tool_result_compaction_rejects_negative",
+]
+
+[[exclude]]
+reason = "The test reads a Python mark for experimental classes, and Rust has no such mark."
+tests = ["core/tests/core/test_compaction.py::test_agent_triggered_compaction_apis_are_experimental"]

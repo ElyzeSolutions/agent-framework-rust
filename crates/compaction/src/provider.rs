@@ -276,10 +276,9 @@ fn summary_sources(
         let mut open = vec![*summary];
         let mut is_known = true;
         while let Some(id) = open.pop() {
-            if !seen.insert(id) {
-                continue;
-            }
-            let Some(entries) = replaced.get(id) else {
+            // Summaries that replace each other in a circle replace nothing that anybody knows.
+            let entries = replaced.get(id).filter(|_| seen.insert(id));
+            let Some(entries) = entries else {
                 is_known = false;
                 break;
             };

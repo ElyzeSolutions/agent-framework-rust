@@ -4,9 +4,9 @@ pub mod client;
 pub mod logs;
 
 use agent_framework_compaction::{SKILL_CONTEXT_NAME_KEY, SKILL_UNLOAD_SELECTION_KEY, annotate};
-use agent_framework_core::CompactionStrategy;
 use agent_framework_core::transcript::{CharacterEstimate, GroupMark, MessageList};
 use agent_framework_core::types::{Arguments, Content, Message, ReasoningContent, Role};
+use agent_framework_core::{CompactionStrategy, Turn};
 use serde_json::{Value, json};
 
 pub fn user(text: &str) -> Message {
@@ -129,15 +129,11 @@ pub fn is_hidden(list: &MessageList, place: usize) -> bool {
     list.entries()[place].is_excluded()
 }
 
-pub fn reason(list: &MessageList, place: usize) -> Option<&str> {
-    list.entries()[place].marks.exclude_reason.as_deref()
-}
-
 /// For each message whether it is hidden.
 pub fn hidden(list: &MessageList) -> Vec<bool> {
     list.entries()
         .iter()
-        .map(|entry| entry.is_excluded())
+        .map(agent_framework_core::transcript::Entry::is_excluded)
         .collect()
 }
 
@@ -171,3 +167,18 @@ pub async fn compact(strategy: &dyn CompactionStrategy, list: &mut MessageList) 
 
 /// The mark on a result when a person refused the call.
 pub const REJECTED_KEY: &str = "_approval_rejection_result";
+
+/// All messages of the providers of a run.
+pub fn messages_of(turn: &Turn) -> Vec<Message> {
+    let lists = turn.context().iter();
+    lists.flat_map(|(_, messages)| messages).cloned().collect()
+}
+
+/// The messages of one provider of a run.
+pub fn context_of(turn: &Turn, source: &str) -> Vec<Message> {
+    let lists = turn
+        .context()
+        .iter()
+        .filter(|(known, _)| **known == *source);
+    lists.flat_map(|(_, messages)| messages).cloned().collect()
+}

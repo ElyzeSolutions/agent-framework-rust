@@ -66,7 +66,8 @@ pub trait StreamWatch<U: Send + 'static, F: Send + 'static>: Send {
     /// Sees or changes the final answer, or the error. It runs one time.
     ///
     /// It also runs after [`ResponseStream::close`], and when a layer around it fails. Then it gets an error of the kind
-    /// `Cancelled` with the reason. For work that only frees something, [`ResponseStream::cleanup`] is simpler.
+    /// `Cancelled` with the detail [`StopReason`], which has the error of that layer. For work that only frees something,
+    /// [`ResponseStream::cleanup`] is simpler.
     fn end(&mut self, end: Result<F>) -> BoxFuture<'_, Result<F>> {
         Box::pin(std::future::ready(end))
     }
@@ -146,6 +147,9 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
         let stop = StopToken::new();
         let outer = stop.clone();
         Self::generate_with(stop, |out| async move {
+            if let Some(reason) = outer.reason() {
+                return Err(cancelled(&reason));
+            }
             let mut inner = or_stopped(open, &outer).await?;
             inner.follow(&outer);
             while let Some(update) = inner.next().await {
@@ -177,7 +181,7 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
     /// Closes this stream too when the other token stops.
     pub fn follow(&mut self, other: &StopToken) {
         let parts = std::mem::replace(&mut self.parts, stream::empty().boxed());
-        self.parts = layers::Follow::new(parts, other.clone(), self.stop.clone()).boxed();
+        self.parts = layers::Follow::new(parts, other, self.stop.clone()).boxed();
     }
 
     /// Reads the rest and gives the final answer.
@@ -210,12 +214,12 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
 
     /// Ends the stream in order because a layer around it failed with this error. That error counts, not one of the cleanup.
     async fn abandon(mut self, error: &Error) {
-        if let Err(second) = self.stop_and_drain(error.message()).await {
+        if let Err(second) = self.stop_and_drain(StopReason::from(error)).await {
             cleanup::log_second(&second);
         }
     }
 
-    async fn stop_and_drain(&mut self, reason: &str) -> Result<()> {
+    async fn stop_and_drain(&mut self, reason: impl Into<StopReason>) -> Result<()> {
         if !matches!(self.end, End::Open) {
             return Ok(());
         }
@@ -274,14 +278,15 @@ fn cancelled(reason: &StopReason) -> Error {
     Error::new(ErrorKind::Cancelled, text).with_detail(reason.clone())
 }
 
-/// Waits for the future or for the stop, whichever comes first.
+/// Waits for the future or for the stop, whichever comes first. The future runs at least to its first wait.
 async fn or_stopped<T>(future: impl Future<Output = Result<T>>, stop: &StopToken) -> Result<T> {
     let mut future = std::pin::pin!(future);
+    let mut wait = stop.wait();
     std::future::poll_fn(|context| {
-        if let Poll::Ready(reason) = stop.poll_stopped(context) {
-            return Poll::Ready(Err(cancelled(&reason)));
+        if let Poll::Ready(end) = future.as_mut().poll(context) {
+            return Poll::Ready(end);
         }
-        future.as_mut().poll(context)
+        wait.poll(context).map(|reason| Err(cancelled(&reason)))
     })
     .await
 }

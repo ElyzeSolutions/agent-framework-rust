@@ -31,11 +31,15 @@ impl<U: Send + 'static, F: Send + 'static> StreamWatch<U, F> for Cleanup {
                 return end;
             };
             match end {
-                Err(first) if !self.is_closed(&first) => {
+                Ok(_) => Err(failure),
+                // `close` does not report an error of the kind `Cancelled`, so such a failure goes to the log.
+                Err(first) if self.is_closed(&first) && failure.kind() != ErrorKind::Cancelled => {
+                    Err(failure)
+                }
+                Err(first) => {
                     log_second(&failure);
                     Err(first)
                 }
-                _ => Err(failure),
             }
         })
     }
@@ -51,6 +55,9 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
     ///
     /// The first error counts. The reader gets an error of the work only when nothing else went wrong; else it goes to the log.
     /// Several cleanups run from the inside to the outside, also when one of them fails.
+    ///
+    /// The answer of this stream exists already when the work starts, and the layers inside have seen it. A layer that must run only
+    /// after a good cleanup stands around it.
     ///
     /// A drop has no async code, so a dropped stream drops the work too. For work that must happen in each case, use a value with
     /// its own `Drop`.

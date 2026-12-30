@@ -8,28 +8,39 @@ use futures_core::Stream;
 use futures_util::StreamExt as _;
 use futures_util::stream::{self, BoxStream};
 
-use super::{End, Part, ResponseStream, StreamWatch};
+use super::{End, Part, ResponseStream, StreamWatch, or_stopped};
+use crate::stop::StopWait;
 use crate::{BoxFuture, StopToken};
 
 impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
     /// Adds a watch around the stream. A watch that is added later sees what the earlier ones made.
     ///
-    /// When a watch refuses an update, the stream inside of it ends in order: the source first, then each inner watch.
+    /// When a watch refuses an update, the stream inside of it ends in order: the source first, then each inner watch. A stop ends the
+    /// wait of a watch for its update in the same way.
     pub fn watch(self, watch: impl StreamWatch<U, F> + 'static) -> Self {
         let stop = self.stop.clone();
+        let outer = stop.clone();
         Self::generate_with(stop, |out| async move {
             // A dropped stream drops the source before the watch, as in each other end.
             let mut watch = watch;
             let mut inner = self;
             let end = loop {
                 match inner.next().await {
-                    Some(Ok(update)) => match watch.update(update).await {
-                        Ok(update) => out.send(update).await,
-                        Err(error) => {
-                            inner.abandon(&error).await;
-                            break Err(error);
+                    Some(Ok(update)) => {
+                        // What a source still sends after a stop is finished work. The watch has the time to keep it.
+                        let seen = if outer.is_stopped() {
+                            watch.update(update).await
+                        } else {
+                            or_stopped(watch.update(update), &outer).await
+                        };
+                        match seen {
+                            Ok(update) => out.send(update).await,
+                            Err(error) => {
+                                inner.abandon(&error).await;
+                                break Err(error);
+                            }
                         }
-                    },
+                    }
                     Some(Err(error)) => break Err(error),
                     None => break inner.finish().await,
                 }
@@ -54,7 +65,8 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
         self.watch(Map(change))
     }
 
-    /// Changes the final answer, or fails with an error in its place. Updates that the reader has do not change.
+    /// Changes the final answer, or fails with an error in its place. The updates do not change, also not in a stream that a
+    /// [`hold`](Self::hold) around it keeps back. To change both, use [`hold_and_change`](Self::hold_and_change).
     pub fn map_response(self, change: impl FnOnce(F) -> Result<F> + Send + 'static) -> Self {
         struct Map<C>(Option<C>);
         impl<U, F, C> StreamWatch<U, F> for Map<C>
@@ -152,7 +164,7 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
     /// Opens a scope around each step of the source, for example an entered span of `tracing`: then the spans of the request and of
     /// the tools belong to it. The scope ends when its value is dropped, before the reader gets the update.
     ///
-    /// A scope that is added later is around the earlier ones.
+    /// A scope that is added later is around the earlier ones, as each other layer.
     pub fn scope<S>(mut self, mut open: impl FnMut() -> S + Send + 'static) -> Self {
         let mut parts = self.parts;
         let scoped = stream::poll_fn(move |context| {
@@ -168,19 +180,19 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
 pub(super) struct Follow<U, F> {
     inner: BoxStream<'static, Result<Part<U, F>>>,
     /// The token to listen to; none after it stopped.
-    other: Option<StopToken>,
+    other: Option<StopWait>,
     own: StopToken,
 }
 
 impl<U, F> Follow<U, F> {
     pub(super) fn new(
         inner: BoxStream<'static, Result<Part<U, F>>>,
-        other: StopToken,
+        other: &StopToken,
         own: StopToken,
     ) -> Self {
         Self {
             inner,
-            other: Some(other),
+            other: Some(other.wait()),
             own,
         }
     }
@@ -191,11 +203,11 @@ impl<U, F> Stream for Follow<U, F> {
 
     fn poll_next(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         let this = self.get_mut();
-        if let Some(other) = &this.other
-            && let Poll::Ready(reason) = other.poll_stopped(context)
+        if let Some(other) = &mut this.other
+            && let Poll::Ready(reason) = other.poll(context)
         {
             this.other = None;
-            this.own.stop(reason.as_str());
+            this.own.stop(reason);
         }
         this.inner.poll_next_unpin(context)
     }

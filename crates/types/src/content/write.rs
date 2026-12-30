@@ -1,9 +1,55 @@
 //! Writes a content as JSON.
 
 use serde::{Serialize, Serializer};
+use serde_json::Value;
 
-use super::{Content, ContentKind, MergeMode};
+use super::{Content, ContentKind, MergeMode, ToolOutput};
 use crate::{Annotation, JsonMap};
+
+/// The fields that Python knows for all types together. It can write `null` for the ones that a content does not use.
+pub(super) const FIELDS: [&str; 41] = [
+    "text",
+    "protected_data",
+    "uri",
+    "media_type",
+    "message",
+    "error_code",
+    "error_details",
+    "usage_details",
+    "call_id",
+    "name",
+    "arguments",
+    "exception",
+    "result",
+    "items",
+    "file_id",
+    "vector_store_id",
+    "inputs",
+    "outputs",
+    "image_id",
+    "commands",
+    "timeout_ms",
+    "max_output_length",
+    "status",
+    "actions",
+    "screenshot",
+    "pending_safety_checks",
+    "acknowledged_safety_checks",
+    "stdout",
+    "stderr",
+    "exit_code",
+    "timed_out",
+    "tool_name",
+    "server_name",
+    "output",
+    "hosted",
+    "function_call",
+    "user_input_request",
+    "approved",
+    "id",
+    "consent_link",
+    "merge_mode",
+];
 
 /// The JSON object. The fields of the kind stand beside the shared ones.
 #[derive(Serialize)]
@@ -35,5 +81,65 @@ impl Serialize for Content {
             unknown: &self.unknown,
         }
         .serialize(serializer)
+    }
+}
+
+impl Content {
+    /// The content as a JSON object. Fields without a value are left out.
+    ///
+    /// The error text of a tool and the values of the provider are never in it.
+    #[must_use]
+    pub fn to_json(&self) -> JsonMap {
+        match serde_json::to_value(self) {
+            Ok(Value::Object(fields)) => fields,
+            // A content has only texts, numbers and JSON, so writing it cannot fail.
+            _ => JsonMap::new(),
+        }
+    }
+
+    /// The same as [`Content::to_json`], with `null` for each field that this content does not use.
+    ///
+    /// Python can write this form too. Use it for a reader that wants all fields.
+    #[must_use]
+    pub fn to_json_with_nulls(&self) -> JsonMap {
+        let mut fields = self.to_json();
+        if let Some((name, inner)) = self.inner_with_nulls() {
+            fields.insert(name.to_owned(), inner);
+        }
+        for name in FIELDS {
+            fields.entry(name).or_insert(Value::Null);
+        }
+        fields
+    }
+
+    /// The field that holds other contents.
+    fn inner_with_nulls(&self) -> Option<(&'static str, Value)> {
+        let one = |content: &Self| Value::Object(content.to_json_with_nulls());
+        let all = |contents: &Vec<Self>| Value::Array(contents.iter().map(one).collect());
+        Some(match &self.kind {
+            ContentKind::FunctionResult(body) => ("items", all(body.items.as_ref()?)),
+            ContentKind::SearchResult(body) => ("items", all(body.items.as_ref()?)),
+            ContentKind::CodeInterpreterCall(body) => ("inputs", all(body.inputs.as_ref()?)),
+            ContentKind::CodeInterpreterResult(body) => ("outputs", all(body.outputs.as_ref()?)),
+            ContentKind::ShellResult(body) => ("outputs", all(body.outputs.as_ref()?)),
+            ContentKind::ImageGenerationResult(body) => {
+                ("outputs", output_with_nulls(body.outputs.as_ref()?))
+            }
+            ContentKind::McpResult(body) => ("output", output_with_nulls(body.output.as_ref()?)),
+            ContentKind::ApprovalRequest(body) => ("function_call", one(&body.function_call)),
+            ContentKind::ApprovalResponse(body) => {
+                ("function_call", one(body.function_call.as_ref()?))
+            }
+            ContentKind::ComputerResult(body) => ("screenshot", one(body.screenshot.as_ref()?)),
+            _ => return None,
+        })
+    }
+}
+
+fn output_with_nulls(output: &ToolOutput) -> Value {
+    match output {
+        ToolOutput::Content(content) => Value::Object(content.to_json_with_nulls()),
+        ToolOutput::List(items) => Value::Array(items.iter().map(output_with_nulls).collect()),
+        ToolOutput::Json(value) => value.clone(),
     }
 }

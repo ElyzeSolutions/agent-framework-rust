@@ -19,7 +19,9 @@ pub enum ToolOutput {
 }
 
 impl ToolOutput {
-    /// The output as contents. Contents stay as they are, a text becomes one text part, and other JSON becomes a text.
+    /// The output as contents.
+    ///
+    /// Contents stay as they are, a text becomes one text part, an empty list gives no part, and other JSON becomes a text.
     #[must_use]
     pub fn into_contents(self) -> Vec<Content> {
         let text = |value: Value| match value {
@@ -29,6 +31,7 @@ impl ToolOutput {
         };
         match self {
             Self::Content(content) => vec![*content],
+            Self::Json(Value::Array(items)) if items.is_empty() => Vec::new(),
             Self::Json(value) => vec![text(value)],
             Self::List(items) if items.iter().all(|item| matches!(item, Self::Content(_))) => {
                 items.into_iter().flat_map(Self::into_contents).collect()

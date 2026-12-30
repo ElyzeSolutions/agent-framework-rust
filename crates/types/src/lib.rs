@@ -13,6 +13,7 @@ mod open;
 mod props;
 mod raw;
 mod response;
+mod type_name;
 mod update;
 mod usage;
 

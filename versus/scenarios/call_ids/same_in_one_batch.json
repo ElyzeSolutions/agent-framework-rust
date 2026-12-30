@@ -1,5 +1,5 @@
 {
-  "why": "Hard case d. Two calls in one answer have the same `call_id`.",
+  "why": "Hard case d. Two calls in one answer have the same `call_id`. Without a stream both run. In a stream the second call replaces the first one, see `python-surprises.md`.",
   "agent": {
     "history": "memory",
     "tools": [

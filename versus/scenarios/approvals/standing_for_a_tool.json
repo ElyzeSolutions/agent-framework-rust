@@ -1,5 +1,5 @@
 {
-  "why": "Standing approval for a tool. The next call of this tool runs without a question, also after a restart.",
+  "why": "Standing approval for a tool. The next call of this tool runs without a question, also after a restart. Without a stream the answer does not show this call, see `python-surprises.md`.",
   "agent": {
     "history": "memory",
     "standing_approvals": {},

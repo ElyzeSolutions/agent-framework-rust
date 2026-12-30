@@ -1,5 +1,5 @@
 {
-  "why": "The person first writes something else and approves later. This shows if the old request still counts.",
+  "why": "The person first writes something else and approves later. The old request still counts, and the call goes back to its old place in the history.",
   "agent": {
     "history": "memory",
     "tools": [

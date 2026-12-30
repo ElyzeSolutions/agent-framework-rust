@@ -1,5 +1,5 @@
 {
-  "why": "Middleware changes the arguments of an approved call. The old approval does not count for the new arguments, so the person gets a new request.",
+  "why": "Middleware changes the arguments of an approved call. The old approval does not count for the new arguments, so the person gets a new request. The model never sees the new arguments.",
   "agent": {
     "history": "memory",
     "tools": [

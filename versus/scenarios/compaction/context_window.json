@@ -1,5 +1,5 @@
 {
-  "why": "Hard case g. First tool results go away and then old groups, measured against the size of the context window.",
+  "why": "Hard case g. The limit comes from the size of the context window. A short text replaces old tool calls, and this is enough here.",
   "agent": {
     "instructions": "Compare the cities.",
     "history": "memory",

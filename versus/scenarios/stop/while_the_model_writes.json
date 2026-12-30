@@ -1,5 +1,5 @@
 {
-  "why": "The caller stops reading in the middle of the text. The request to the model ends at once.",
+  "why": "The caller stops reading in the middle of the text. The request to the model ends at once, and the history keeps the text that arrived.",
   "modes": ["stream"],
   "agent": {"history": "memory"},
   "turns": [

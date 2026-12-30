@@ -1,6 +1,7 @@
 //! The state of the script while a scenario runs.
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use super::http::Request;
 use crate::answer::Answer;
@@ -42,13 +43,22 @@ pub(super) struct Played {
 
 /// The state that all connections share.
 #[derive(Debug, Clone)]
-pub(super) struct Shared(Arc<Mutex<State>>);
+pub(super) struct Shared(Arc<Inner>);
+
+#[derive(Debug, Default)]
+struct Inner {
+    state: Mutex<State>,
+    /// Wakes up [`Shared::finish`] when an answer has ended.
+    ended: Condvar,
+}
 
 #[derive(Debug, Default)]
 struct State {
     script: Script,
     turn: usize,
     answered: usize,
+    /// Answers that a connection still plays.
+    playing: usize,
     requests: Vec<Vec<RequestRecord>>,
     problems: Vec<String>,
 }
@@ -56,16 +66,20 @@ struct State {
 impl Shared {
     pub(super) fn new(script: Script) -> Self {
         let requests = script.turns.iter().map(|_| Vec::new()).collect();
-        Self(Arc::new(Mutex::new(State {
+        let state = Mutex::new(State {
             script,
             requests,
             ..State::default()
-        })))
+        });
+        Self(Arc::new(Inner {
+            state,
+            ended: Condvar::new(),
+        }))
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
         // A panic in one connection leaves a state that is still good to read.
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.0.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(super) fn begin_turn(&self, turn: usize) {
@@ -91,7 +105,11 @@ impl Shared {
             body: request.body.clone(),
             client_closed: false,
         };
-        let requests = state.requests.get_mut(turn)?;
+        let Some(requests) = state.requests.get_mut(turn) else {
+            let problem = format!("a request came in turn {turn}, and the script has no such turn");
+            state.problems.push(problem);
+            return None;
+        };
         requests.push(record);
         let position = requests.len() - 1;
         let answers = state.script.turns.get(turn)?;
@@ -105,6 +123,7 @@ impl Shared {
         }
         let answer = answer?;
         state.answered += 1;
+        state.playing += 1;
         Some(Played {
             answer,
             number: state.answered,
@@ -124,8 +143,20 @@ impl Shared {
         }
     }
 
-    pub(super) fn finish(&self) -> (Vec<Vec<RequestRecord>>, Vec<String>) {
-        let mut state = self.state();
+    /// The connection has nothing more to say about its answer.
+    pub(super) fn ended(&self) {
+        self.state().playing -= 1;
+        self.0.ended.notify_all();
+    }
+
+    /// Waits for the open answers, because a connection can still learn that the client is gone.
+    pub(super) fn finish(&self, limit: Duration) -> (Vec<Vec<RequestRecord>>, Vec<String>) {
+        let state = self.state();
+        let waited = self
+            .0
+            .ended
+            .wait_timeout_while(state, limit, |state| state.playing > 0);
+        let (mut state, _) = waited.unwrap_or_else(PoisonError::into_inner);
         let mut problems = std::mem::take(&mut state.problems);
         for (turn, (answers, requests)) in
             state.script.turns.iter().zip(&state.requests).enumerate()

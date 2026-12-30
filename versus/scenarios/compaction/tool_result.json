@@ -1,5 +1,5 @@
 {
-  "why": "Hard case g. A short text replaces old tool calls.",
+  "why": "Hard case g. A short text replaces old tool calls. Without a stream the caller gets these texts too, see `python-surprises.md`.",
   "agent": {
     "instructions": "Compare the cities.",
     "history": "memory",

@@ -1,5 +1,5 @@
 {
-  "why": "Tools that run at the provider: web search, file search, code, image and a remote tool server. The next turn shows what goes back to the model.",
+  "why": "Tools that run at the provider: web search, file search, code, image and a remote tool server. The next turn shows what goes back to the model, and what is lost, see `python-surprises.md`.",
   "agent": {"history": "memory", "options": {"tools": [{"type": "web_search"}]}},
   "turns": [
     {

@@ -1,5 +1,5 @@
 {
-  "why": "Hard case h. The caller drops the run while a slow tool works. The tool stops, and no other request goes out.",
+  "why": "Hard case h. The caller drops the run while a slow tool works. The tool stops, no other request goes out, and the history gets nothing of this run.",
   "agent": {
     "history": "memory",
     "tools": [

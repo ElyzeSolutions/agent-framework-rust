@@ -73,8 +73,13 @@ fn record(store: &Store, filter: &str, check: bool) -> Result<bool> {
             }
         }
         let same = if check {
+            let saved = store.expected(&scenario.name)?;
             let title = format!("{}: the saved result is out of date", scenario.name);
-            report(&title, &store.expected(&scenario.name)?, &results)
+            let same = report(&title, &saved, &results);
+            if same && saved != results {
+                say(&format!("{title}: the type or the text of an error"));
+            }
+            saved == results
         } else {
             if stable && followed {
                 store.save(&scenario.name, &results)?;
@@ -111,13 +116,22 @@ fn compare(store: &Store, filter: &str, program: &[&str]) -> Result<bool> {
     let Some((name, arguments)) = program.split_first() else {
         return Err(Error::Usage(USAGE.to_owned()));
     };
-    let mut runner = Program::start(Command::new(name).args(arguments))?;
+    let start = || Program::start(Command::new(name).args(arguments));
+    let mut runner = start()?;
     let scenarios = store.scenarios(filter)?;
     let mut same = 0;
     for scenario in &scenarios {
-        let results = outcomes(&mut runner, scenario)?;
-        if report(&scenario.name, &store.expected(&scenario.name)?, &results) {
-            same += 1;
+        match outcomes(&mut runner, scenario) {
+            Ok(results) => {
+                if report(&scenario.name, &store.expected(&scenario.name)?, &results) {
+                    same += 1;
+                }
+            }
+            Err(error) => {
+                say(&format!("{}: {error}", scenario.name));
+                // A late answer of this process must not count for the next scenario.
+                runner = start()?;
+            }
         }
     }
     say(&format!(

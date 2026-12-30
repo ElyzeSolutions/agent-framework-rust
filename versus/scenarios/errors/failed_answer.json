@@ -1,5 +1,5 @@
 {
-  "why": "The answer has the status `failed`, first alone and then with a call in it.",
+  "why": "The answer has the status `failed`, first alone and then with a call in it. The Python framework reports no error and runs the call, see `python-surprises.md`.",
   "agent": {
     "history": "memory",
     "tools": [

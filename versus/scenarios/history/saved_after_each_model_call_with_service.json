@@ -1,7 +1,8 @@
 {
   "why": "History after each model call while the service also keeps the conversation. The local copy is written but not sent.",
   "agent": {
-    "history": "service",
+    "history": "memory",
+    "options": {"store": true},
     "history_after_each_model_call": true,
     "tools": [
       {

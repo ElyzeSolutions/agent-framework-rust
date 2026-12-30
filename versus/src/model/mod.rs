@@ -74,10 +74,10 @@ impl ModelServer {
         self.shared.begin_turn(turn);
     }
 
-    /// Stops the script. Returns the requests of each turn, and the places where the program did not follow the script.
+    /// Waits for the open answers. Returns the requests of each turn, and the places where the program did not follow the script.
     #[must_use]
     pub fn finish(self) -> (Vec<Vec<RequestRecord>>, Vec<String>) {
-        self.shared.finish()
+        self.shared.finish(LONGEST_WAIT + Duration::from_secs(1))
     }
 }
 
@@ -142,6 +142,7 @@ fn answer_connection(mut connection: TcpStream, shared: &Shared) {
     } else {
         play_whole(&mut connection, shared, &played, &request.body);
     }
+    shared.ended();
 }
 
 fn play_whole(connection: &mut TcpStream, shared: &Shared, played: &Played, request: &Value) {

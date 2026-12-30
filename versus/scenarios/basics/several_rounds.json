@@ -1,5 +1,5 @@
 {
-  "why": "Three rounds. The model also writes text before a call, and this text stays in the conversation.",
+  "why": "Three rounds. The model also writes text before a call. The next request has this text behind the call, see `python-surprises.md`.",
   "agent": {
     "history": "memory",
     "tools": [

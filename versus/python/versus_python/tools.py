@@ -5,7 +5,12 @@ from collections import Counter
 from collections.abc import Callable
 from typing import Any
 
-from agent_framework import Content, FunctionInvocationContext, FunctionTool, enqueue_messages
+from agent_framework import (
+    Content,
+    FunctionInvocationContext,
+    FunctionTool,
+    enqueue_messages,
+)
 
 
 class ToolLog:

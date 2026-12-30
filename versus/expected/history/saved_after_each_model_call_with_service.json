@@ -159,7 +159,79 @@
             "total_token_count": 30
           }
         },
-        "session": {"service_session_id":"resp_2","session_id":"<session_id-1>","state":{},"type":"session"},
+        "session": {
+          "service_session_id": "resp_2",
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Weather in Bern?","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                      "result": "Sunny, 21 degrees",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                        "logprobs": [],
+                        "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                      },
+                      "text": "Sunny.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_2_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        },
         "tools": [{"arguments":{"city":"Bern"},"outcome":"returned","tool":"get_weather"}],
         "updates": [
           {
@@ -551,7 +623,102 @@
             "total_token_count": 15
           }
         },
-        "session": {"service_session_id":"resp_3","session_id":"<session_id-1>","state":{},"type":"session"},
+        "session": {
+          "service_session_id": "resp_3",
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Weather in Bern?","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                      "result": "Sunny, 21 degrees",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                        "logprobs": [],
+                        "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                      },
+                      "text": "Sunny.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_2_0",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Thanks.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {"stream_part_id":"[\"openai\",\"msg_3_0\",\"content_index\",0]"},
+                        "logprobs": [],
+                        "openai": {"content_index":0,"item_id":"msg_3_0","logprobs":[]}
+                      },
+                      "text": "Bye.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_3_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        },
         "updates": [
           {
             "_operation_state": "in_progress",
@@ -852,7 +1019,67 @@
             "total_token_count": 30
           }
         },
-        "session": {"service_session_id":"resp_2","session_id":"<session_id-1>","state":{},"type":"session"},
+        "session": {
+          "service_session_id": "resp_2",
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Weather in Bern?","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                      "result": "Sunny, 21 degrees",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Sunny.","type":"text"}
+                  ],
+                  "message_id": "msg_2_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        },
         "tools": [{"arguments":{"city":"Bern"},"outcome":"returned","tool":"get_weather"}]
       },
       {
@@ -932,7 +1159,83 @@
             "total_token_count": 15
           }
         },
-        "session": {"service_session_id":"resp_3","session_id":"<session_id-1>","state":{},"type":"session"}
+        "session": {
+          "service_session_id": "resp_3",
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Weather in Bern?","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                      "result": "Sunny, 21 degrees",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Sunny.","type":"text"}
+                  ],
+                  "message_id": "msg_2_0",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Thanks.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Bye.","type":"text"}
+                  ],
+                  "message_id": "msg_3_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        }
       }
     ]
   }

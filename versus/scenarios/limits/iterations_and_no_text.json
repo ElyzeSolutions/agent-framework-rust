@@ -1,5 +1,5 @@
 {
-  "why": "Hard case l, but the last answer has another call and no text. The call does not run, and the caller gets a fixed text.",
+  "why": "Hard case l, but the last answer has another call and no text. The call does not run, and the caller gets a fixed text. The finish reason depends on the mode, see `python-surprises.md`.",
   "agent": {
     "history": "memory",
     "function_invocation": {"max_iterations": 1},

@@ -1,5 +1,5 @@
 {
-  "why": "The model promises JSON and sends text.",
+  "why": "The model promises JSON and sends text. The run works, and reading the value fails.",
   "agent": {
     "history": "memory",
     "options": {

@@ -1,5 +1,5 @@
 {
-  "why": "Arguments with a field that the schema does not have.",
+  "why": "Arguments with a field that the schema does not name. The schema does not forbid it, but the tool does not run, see `python-surprises.md`.",
   "agent": {
     "history": "memory",
     "tools": [

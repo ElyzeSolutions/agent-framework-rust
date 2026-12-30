@@ -1,5 +1,5 @@
 {
-  "why": "Compaction of the stored history after each run. The messages stay in the session with a mark, and the next request does not have them.",
+  "why": "Compaction of the stored history after each run. It works on the messages that were stored before this run, so it is one run late. Removed messages stay in the session with a mark.",
   "agent": {
     "history": "memory",
     "history_settings": {"skip_excluded": true},

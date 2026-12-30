@@ -1,5 +1,5 @@
 {
-  "why": "Hard case k. A new user message arrives while a tool runs. The next request has the result and then the message.",
+  "why": "Hard case k. A new user message arrives while a tool runs. The next request has the result and then the message. The stored history does not get the message, see `python-surprises.md`.",
   "agent": {
     "history": "memory",
     "message_injection": true,

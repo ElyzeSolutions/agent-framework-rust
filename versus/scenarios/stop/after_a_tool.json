@@ -1,5 +1,5 @@
 {
-  "why": "The caller stops reading after a tool ran and before the next model request.",
+  "why": "The caller stops reading after a tool ran and before the next model request. The history keeps the call and its result.",
   "modes": ["stream"],
   "agent": {
     "history": "memory",

@@ -168,3 +168,6 @@ pub fn has_call(message: &Message, call_id: &str) -> bool {
 pub async fn compact(strategy: &dyn CompactionStrategy, list: &mut MessageList) -> bool {
     strategy.compact(list).await.unwrap()
 }
+
+/// The mark on a result when a person refused the call.
+pub const REJECTED_KEY: &str = "_approval_rejection_result";

@@ -1,0 +1,110 @@
+//! Runs a strategy on the list of one model call, or on a stored history.
+
+use agent_framework_core::Compaction;
+use agent_framework_core::transcript::MessageList;
+use agent_framework_core::types::Result;
+
+use crate::annotate::{annotate, visible_tokens};
+use crate::scope::Scope;
+
+/// When compaction runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Phase {
+    /// Before a model call.
+    InRun,
+    /// Before a run, on the loaded context.
+    BeforeRun,
+    /// After a run, on the stored history.
+    AfterRun,
+}
+
+impl Phase {
+    /// The name for logs.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::InRun => "in_run",
+            Self::BeforeRun => "before_run",
+            Self::AfterRun => "after_run",
+        }
+    }
+}
+
+/// What a strategy did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Outcome {
+    /// The strategy changed something.
+    pub changed: bool,
+    /// The visible messages before.
+    pub messages_before: usize,
+    /// The visible messages after.
+    pub messages_after: usize,
+    /// The visible tokens before. Without a tokenizer nobody counts.
+    pub tokens_before: Option<u64>,
+    /// The visible tokens after.
+    pub tokens_after: Option<u64>,
+}
+
+/// Runs the strategy on a list. After it, the model sees [`MessageList::visible`], and [`MessageList::take_changes`] has the
+/// decisions for the run.
+///
+/// Without a strategy, a tokenizer still counts the messages.
+///
+/// # Errors
+///
+/// The error of the strategy, unchanged. The list is then as it was before.
+pub async fn apply_compaction(
+    list: &mut MessageList,
+    compaction: &Compaction,
+    phase: Phase,
+) -> Result<Outcome> {
+    let strategy = compaction.strategy.as_ref();
+    let own = || strategy.and_then(|strategy| strategy.tokenizer());
+    let tokenizer = compaction.tokenizer.clone().or_else(own);
+    let tokenizer = tokenizer.as_deref();
+    let mut scope = Scope::open(list);
+    if strategy.is_some() || tokenizer.is_some() {
+        annotate(scope.list(), tokenizer);
+    }
+    let size = |list: &MessageList| {
+        (
+            list.visible().count(),
+            tokenizer.map(|_| visible_tokens(list)),
+        )
+    };
+    let (messages_before, tokens_before) = size(scope.list());
+    let mut changed = false;
+    if let Some(strategy) = strategy {
+        changed = strategy.compact(scope.list()).await?;
+        if changed {
+            annotate(scope.list(), tokenizer);
+        }
+    }
+    let (messages_after, tokens_after) = size(scope.list());
+    let rejected = scope.close();
+    if changed && let Some(strategy) = strategy {
+        tracing::info!(
+            compaction_phase = phase.as_str(),
+            compaction_strategy = strategy.name(),
+            compaction_included_messages_before = messages_before,
+            compaction_included_messages_after = messages_after,
+            compaction_included_tokens_before = tokens_before,
+            compaction_included_tokens_after = tokens_after,
+            "Compaction applied"
+        );
+    }
+    if rejected > 0 {
+        tracing::warn!(
+            compaction_rejected_summary_count = rejected,
+            "Rejected {rejected} compaction summary message(s) because their dependencies were not fully rooted in caller-owned \
+             messages or registered middleware replacements."
+        );
+    }
+    Ok(Outcome {
+        changed,
+        messages_before,
+        messages_after,
+        tokens_before,
+        tokens_after,
+    })
+}

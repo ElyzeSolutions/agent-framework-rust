@@ -19,6 +19,7 @@ reqwest = ["agent-framework-rust-transport/reqwest"]
 [dependencies]
 agent-framework-rust-core = { workspace = true }
 agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
+base64.workspace = true
 bytes.workspace = true
 futures-util.workspace = true
 http.workspace = true

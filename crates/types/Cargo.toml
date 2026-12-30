@@ -14,7 +14,8 @@ name = "agent_framework_types"
 [dependencies]
 base64.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# Without `float_roundtrip`, a number can change its last digit each time a saved session is read and written.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 tracing.workspace = true
 
 [lints]

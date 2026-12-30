@@ -6,7 +6,7 @@ use std::ops::Add;
 
 use serde::Serialize;
 
-use crate::judge::{Case, Package, State};
+use crate::judge::{Case, Judgement, Package, State};
 use crate::results::Outcome;
 use crate::sources::Language;
 
@@ -18,18 +18,24 @@ pub struct Counts {
     /// .NET tests with the behavior of a Python test.
     pub same: usize,
     pub written: usize,
+    /// A condition can stop the Rust test, and no saved result shows that it ran.
+    pub conditional: usize,
     /// Includes the Rust tests with `#[ignore]`.
     pub open: usize,
     pub unanswered: usize,
-    /// Only with saved results. Written tests that are in neither number did not run.
+    /// The last three are only there with saved results. They divide the written tests.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub passed: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub failed: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub did_not_run: Option<usize>,
 }
 
 #[derive(Serialize)]
 pub struct Report {
+    /// What is wrong in our files. The numbers are not reliable while there is a problem.
+    pub problems: Vec<String>,
     pub python: Section,
     pub dotnet: Section,
 }
@@ -54,13 +60,16 @@ pub struct FileReport {
     pub counts: Counts,
     /// The tests of Microsoft that still need work.
     pub open: Vec<String>,
+    pub conditional: Vec<String>,
     pub failed: Vec<String>,
+    pub did_not_run: Vec<String>,
 }
 
 type Results = BTreeMap<String, Outcome>;
 
 impl Report {
-    pub fn new(packages: &[Package], results: Option<&Results>) -> Self {
+    pub fn new(judgement: Judgement, results: Option<&Results>) -> Self {
+        let Judgement { packages, problems } = judgement;
         let section = |language| {
             let packages = packages
                 .iter()
@@ -73,6 +82,7 @@ impl Report {
             }
         };
         Self {
+            problems,
             python: section(Language::Python),
             dotnet: section(Language::Dotnet),
         }
@@ -104,45 +114,54 @@ impl PackageReport {
 
 impl FileReport {
     fn new(cases: &[Case], results: Option<&Results>) -> Self {
-        let count = |states: &[State]| {
-            let wanted = cases.iter().filter(|case| states.contains(&case.state));
-            wanted.count()
+        let outcome = |case: &Case| results?.get(&case.test.rust).copied();
+        // A result proves that the condition was true.
+        let state = |case: &Case| match case.state {
+            State::Conditional if outcome(case).is_some() => State::Written,
+            state => state,
         };
         let ids = |wanted: &dyn Fn(&Case) -> bool| -> Vec<String> {
             let wanted = cases.iter().filter(|case| wanted(case));
             wanted.map(|case| case.test.id.clone()).collect()
         };
-        let ended = |case: &Case, wanted: Outcome| {
-            let outcome = results.and_then(|results| results.get(&case.test.rust));
-            case.state == State::Written && outcome == Some(&wanted)
+        let count = |wanted: State| cases.iter().filter(|case| state(case) == wanted).count();
+        let ended = |wanted: Option<Outcome>| {
+            ids(&|case| {
+                results.is_some() && state(case) == State::Written && outcome(case) == wanted
+            })
         };
-        let failed = ids(&|case| ended(case, Outcome::Failed));
-        let passed = ids(&|case| ended(case, Outcome::Passed)).len();
-        let open = [State::Open, State::Ignored];
+        let passed = ended(Some(Outcome::Passed)).len();
+        let failed = ended(Some(Outcome::Failed));
+        let did_not_run = ended(None);
+        let open = [State::Open, State::Ignored, State::Unanswered];
         Self {
             file: cases.first().map_or("", |case| case.test.file()).to_owned(),
             counts: Counts {
                 total: cases.len(),
-                out_of_scope: count(&[State::OutOfScope]),
-                excluded: count(&[State::Excluded]),
-                same: count(&[State::Same]),
-                written: count(&[State::Written]),
-                open: count(&open),
-                unanswered: count(&[State::Unanswered]),
+                out_of_scope: count(State::OutOfScope),
+                excluded: count(State::Excluded),
+                same: count(State::Same),
+                written: count(State::Written),
+                conditional: count(State::Conditional),
+                open: count(State::Open) + count(State::Ignored),
+                unanswered: count(State::Unanswered),
                 passed: results.map(|_| passed),
                 failed: results.map(|_| failed.len()),
+                did_not_run: results.map(|_| did_not_run.len()),
             },
-            open: ids(&|case| open.contains(&case.state) || case.state == State::Unanswered),
+            open: ids(&|case| open.contains(&case.state)),
+            conditional: ids(&|case| state(case) == State::Conditional),
             failed,
+            did_not_run,
         }
     }
 }
 
 impl Counts {
-    /// The tests that stop version 1: open, without an answer, failed, or not in the saved results.
+    /// The tests that stop version 1.
     pub fn missing(&self) -> usize {
-        let proven = self.passed.unwrap_or(self.written);
-        self.open + self.unanswered + self.written.saturating_sub(proven)
+        let not_passed = self.failed.unwrap_or(0) + self.did_not_run.unwrap_or(0);
+        self.open + self.unanswered + self.conditional + not_passed
     }
 }
 
@@ -160,10 +179,12 @@ impl Add for Counts {
             excluded: self.excluded + other.excluded,
             same: self.same + other.same,
             written: self.written + other.written,
+            conditional: self.conditional + other.conditional,
             open: self.open + other.open,
             unanswered: self.unanswered + other.unanswered,
             passed: sum(self.passed, other.passed),
             failed: sum(self.failed, other.failed),
+            did_not_run: sum(self.did_not_run, other.did_not_run),
         }
     }
 }

@@ -63,8 +63,6 @@ tests/test_emulator.py::TestEmulatorVectorSearch::test_before_run_retrieves_seed
 tests/test_emulator.py::TestEmulatorVectorSearch::test_after_run_persists_turns
 tests/test_emulator.py::TestEmulatorTransparentExtraction::test_after_run_triggers_and_drains_extraction
 tests/test_emulator.py::TestEmulatorCustomExtractionPrompt::test_prompts_dir_overrides_extraction_prompt
-tests/test_integration.py::test_user_id
-tests/test_integration.py::test_thread_id
 tests/test_integration.py::TestBasicFunctionality::test_store_and_retrieve_conversation
 tests/test_integration.py::TestBasicFunctionality::test_search_returns_results
 tests/test_integration.py::TestMultiTurnConversation::test_multi_turn_storage

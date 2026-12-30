@@ -8,7 +8,7 @@ use std::path::Path;
 
 use crate::catalog::{self, Catalog, Listed};
 use crate::error::Error;
-use crate::rust_tests::{self, RustTest};
+use crate::rust_tests::{self, Runs, RustTest};
 use crate::sources::Language;
 use crate::{names, sources};
 
@@ -23,6 +23,8 @@ pub enum State {
     Same,
     /// A Rust test exists.
     Written,
+    /// A Rust test exists, but a condition such as `#[cfg(...)]` can stop it. Only saved results prove that it runs.
+    Conditional,
     /// A Rust test exists, but `#[ignore]` stops it. It proves nothing, so it counts as open.
     Ignored,
     /// There is no Rust test yet.
@@ -94,9 +96,10 @@ fn same_names(catalogs: &[Catalog]) -> Vec<String> {
 
 /// The state of a test that needs a Rust test.
 fn wanted(test: &Listed, rust: &RustTests) -> State {
-    match rust.get(&test.rust) {
-        Some(found) if found.runs => State::Written,
-        Some(_) => State::Ignored,
+    match rust.get(&test.rust).map(|found| found.runs) {
+        Some(Runs::Always) => State::Written,
+        Some(Runs::Perhaps) => State::Conditional,
+        Some(Runs::Never) => State::Ignored,
         None => State::Open,
     }
 }
@@ -110,7 +113,7 @@ fn misplaced(packages: &[Package], rust: &RustTests) -> Vec<String> {
     let mut problems = Vec::new();
     for (name, test) in rust {
         let why = match states.get(name.as_str()) {
-            Some(State::Written | State::Ignored | State::Open) => continue,
+            Some(State::Written | State::Conditional | State::Ignored | State::Open) => continue,
             None => "matches no test of Microsoft, move it to another test target",
             Some(State::Excluded) => "is written, but a file says that it does not apply",
             Some(State::OutOfScope) => "is written, but scope.toml puts its file outside",

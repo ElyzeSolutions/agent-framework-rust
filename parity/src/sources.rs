@@ -30,6 +30,19 @@ pub struct Source {
     pub _license: String,
     pub folder: String,
     pub packages: Vec<String>,
+    #[serde(default)]
+    pub not_tests: Vec<NotTests>,
+}
+
+/// Names that look like tests. A person decided that they are none.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NotTests {
+    /// It is here for the reader.
+    #[serde(rename = "reason")]
+    pub _reason: String,
+    /// `core/tests/core/test_types.py::TestX`
+    pub names: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -38,12 +51,19 @@ struct SourcesFile {
     source: Vec<Source>,
 }
 
+impl Source {
+    /// The folder of a package in the clone.
+    pub fn below(&self, package: &str) -> String {
+        format!("{}/{package}", self.folder)
+    }
+}
+
 pub fn read(parity: &Path) -> Result<Vec<Source>, Error> {
     let file: SourcesFile = files::read_toml(&parity.join("sources.toml"))?;
     Ok(file.source)
 }
 
-/// Finds the clone of each source and checks its revision. `given` holds the clones that the caller has, by source name.
+/// Finds the clone of each source and checks it. `given` holds the clones that the caller has, by source name.
 pub fn clones(
     root: &Path,
     sources: &[Source],
@@ -58,7 +78,7 @@ pub fn clones(
     let clone = |source: &Source| {
         let own = || cache(root).join(&source.name);
         let folder = given.get(&source.name).cloned().unwrap_or_else(own);
-        check_revision(source, &folder)?;
+        check(source, &folder)?;
         Ok(folder)
     };
     sources.iter().map(clone).collect()
@@ -72,7 +92,7 @@ pub fn fetch(
 ) -> Result<(), Error> {
     for source in sources {
         let folder = cache(root).join(&source.name);
-        if !given.contains_key(&source.name) && check_revision(source, &folder).is_err() {
+        if !given.contains_key(&source.name) && check(source, &folder).is_err() {
             download(source, &folder)?;
         }
     }
@@ -83,7 +103,7 @@ fn cache(root: &Path) -> PathBuf {
     root.join(".cache/upstream")
 }
 
-fn check_revision(source: &Source, folder: &Path) -> Result<(), Error> {
+fn check(source: &Source, folder: &Path) -> Result<(), Error> {
     let name = &source.name;
     if !folder.join(".git").exists() {
         let place = folder.display();
@@ -96,6 +116,25 @@ fn check_revision(source: &Source, folder: &Path) -> Result<(), Error> {
             "source `{name}`: expected revision {}, found {}",
             source.revision,
             found.trim()
+        )));
+    }
+    let packages = source.packages.iter();
+    let packages: Vec<String> = packages.map(|package| source.below(package)).collect();
+    if let Some(package) = packages
+        .iter()
+        .find(|package| !folder.join(package).is_dir())
+    {
+        let message = format!("source `{name}`: the clone has no folder {package}");
+        return Err(Error::Upstream(message));
+    }
+    let mut status = vec!["status", "--porcelain", "--untracked-files=all", "--"];
+    status.extend(packages.iter().map(String::as_str));
+    let changes = git(folder, &status)?;
+    if let Some(first) = changes.lines().next() {
+        let count = changes.lines().count();
+        return Err(Error::Upstream(format!(
+            "source `{name}`: the clone has {count} changed files, the first one is `{}`",
+            first.trim()
         )));
     }
     Ok(())
@@ -112,9 +151,7 @@ fn download(source: &Source, folder: &Path) -> Result<(), Error> {
     fs::create_dir_all(&part).map_err(Error::file(&part))?;
     let tag = format!("refs/tags/{0}:refs/tags/{0}", source.tag);
     let packages = source.packages.iter();
-    let packages: Vec<String> = packages
-        .map(|package| format!("{}/{package}", source.folder))
-        .collect();
+    let packages: Vec<String> = packages.map(|package| source.below(package)).collect();
     let mut sparse = vec!["sparse-checkout", "set"];
     sparse.extend(packages.iter().map(String::as_str));
 
@@ -129,6 +166,8 @@ fn download(source: &Source, folder: &Path) -> Result<(), Error> {
 
 fn git(folder: &Path, arguments: &[&str]) -> Result<String, Error> {
     let output = Command::new("git")
+        // `status` must not write to a clone of the caller.
+        .arg("--no-optional-locks")
         .arg("-C")
         .arg(folder)
         .args(arguments)

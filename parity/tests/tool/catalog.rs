@@ -10,6 +10,11 @@ tests/sample/test_loop.py::test_first
 tests/sample/test_loop.py::TestHTTPLoop::test_runs
 tests/sample/test_loop.py::TestHTTPLoop::TestInner::test_deep
 tests/sample/test_loop.py::test_in_condition
+tests/sample/test_loop.py::TestChild::test_replaced
+tests/sample/test_loop.py::OddTests::test_unittest
+tests/sample/test_loop.py::test_twice
+tests/sample/test_loop.py::TestChild::test_inherited
+tests/sample/test_loop.py::OddChild::test_unittest
 ";
 
 const DOTNET: &str = "\
@@ -17,6 +22,8 @@ Agents/LoopTests.cs::LoopTests::Runs_Once
 Agents/LoopTests.cs::LoopTests::UsesHTTPClientAsync
 Agents/LoopTests.cs::LoopTests::OnlyNew
 Agents/LoopTests.cs::LoopTests::OnlyOld
+Agents/LoopTests.cs::LoopTests::ReturnsTuples
+Agents/LoopTests.cs::LoopTests::ReturnsTuple
 Agents/LoopTests.cs::LoopTests::Inner::Deep
 ";
 
@@ -35,6 +42,21 @@ fn git(folder: &Path, arguments: &[&str]) -> String {
 
 /// Puts the files of `tests/upstream` into a repository with a tag.
 fn upstream() -> (Repository, String) {
+    let repository = upstream_files();
+    let revision = commit(&repository);
+    (repository, revision)
+}
+
+fn commit(repository: &Repository) -> String {
+    git(repository.path(), &["init", "--quiet"]);
+    git(repository.path(), &["add", "."]);
+    git(repository.path(), &["commit", "--quiet", "-m", "first"]);
+    git(repository.path(), &["tag", "v1"]);
+    let revision = git(repository.path(), &["rev-parse", "HEAD"]);
+    revision.trim().to_owned()
+}
+
+fn upstream_files() -> Repository {
     let repository = Repository::new();
     let python = "python/packages/sample-kit/tests/sample";
     let loop_tests =
@@ -48,12 +70,7 @@ fn upstream() -> (Repository, String) {
         csharp.replace("\r\n", "\n").replace('\n', "\r\n")
     );
     repository.write("dotnet/Sample.Tests/Agents/LoopTests.cs", &windows);
-    git(repository.path(), &["init", "--quiet"]);
-    git(repository.path(), &["add", "."]);
-    git(repository.path(), &["commit", "--quiet", "-m", "first"]);
-    git(repository.path(), &["tag", "v1"]);
-    let revision = git(repository.path(), &["rev-parse", "HEAD"]);
-    (repository, revision.trim().to_owned())
+    repository
 }
 
 fn sources(repository: &Path, revision: &str) -> String {
@@ -85,7 +102,7 @@ fn fetches_the_sources_and_lists_their_tests() {
     let (code, output, _) = ours.parity(&["catalog"]);
     assert_eq!(code, 0);
     assert!(
-        output.contains("4 catalog/python/sample-kit.txt"),
+        output.contains("9 catalog/python/sample-kit.txt"),
         "{output}"
     );
     assert_eq!(ours.read("parity/catalog/python/sample-kit.txt"), PYTHON);
@@ -126,4 +143,99 @@ fn accepts_only_a_clone_with_the_right_revision() {
         errors.contains(&format!("expected revision {revision}")),
         "{errors}"
     );
+}
+
+#[test]
+fn accepts_only_a_clone_without_changes() {
+    let (upstream, revision) = upstream();
+    let ours = Repository::new();
+    ours.write("parity/sources.toml", &sources(upstream.path(), &revision));
+    assert_eq!(ours.parity(&["fetch"]).0, 0);
+    let test_loop = ".cache/upstream/python/python/packages/sample-kit/tests/sample/test_loop.py";
+    ours.write(test_loop, "def test_only(): pass");
+    let (code, _, errors) = ours.parity(&["catalog"]);
+    assert_eq!(code, 2);
+    assert!(errors.contains("the clone has 1 changed files"), "{errors}");
+    assert!(errors.contains("test_loop.py"), "{errors}");
+
+    assert_eq!(ours.parity(&["fetch"]).0, 0);
+    assert_eq!(ours.parity(&["catalog"]).0, 0);
+}
+
+const DOUBTS: &str = "\
+from helpers import TestForeign, helper as test_renamed
+
+class TestOther(TestForeign):
+    def test_own(self): pass
+
+class Odd(Foreign):
+    test_not_reported = 1
+    def test_odd(self): pass
+
+test_alias = test_renamed
+";
+
+#[test]
+fn asks_when_it_cannot_tell_what_is_a_test() {
+    let upstream = upstream_files();
+    let python = "python/packages/sample-kit/tests/sample/test_doubts.py";
+    upstream.write(python, DOUBTS);
+    let csharp = "class A { [FactIfConfigured] public void Third() { } }";
+    upstream.write("dotnet/Sample.Tests/A.cs", csharp);
+    let revision = commit(&upstream);
+    let ours = Repository::new();
+    let sources = sources(upstream.path(), &revision);
+    ours.write("parity/sources.toml", &sources);
+    assert_eq!(ours.parity(&["fetch"]).0, 0);
+
+    let decide = |package: &str, names: &[&str]| {
+        let names: Vec<String> = names
+            .iter()
+            .map(|name| format!("{package}/{name}"))
+            .collect();
+        let entry = format!("[[source.not_tests]]\nreason = \"a\"\nnames = {names:?}\n");
+        let packages = format!("packages = [\"{package}\"]\n");
+        sources.replace(&packages, &format!("{packages}{entry}"))
+    };
+    let doubts = [
+        "tests/sample/test_doubts.py::TestOther",
+        "tests/sample/test_doubts.py::Odd",
+        "tests/sample/test_doubts.py::TestForeign",
+        "tests/sample/test_doubts.py::test_renamed",
+        "tests/sample/test_doubts.py::test_alias",
+    ];
+    let (code, _, errors) = ours.parity(&["catalog"]);
+    assert_eq!(code, 2);
+    for name in doubts {
+        let message = format!("cannot tell if `sample-kit/{name}` is a test");
+        assert!(errors.contains(&message), "{name}\n{errors}");
+    }
+    assert_eq!(errors.lines().count(), doubts.len(), "{errors}");
+
+    ours.write("parity/sources.toml", &decide("sample-kit", &doubts));
+    let (code, _, errors) = ours.parity(&["catalog"]);
+    assert_eq!(code, 2);
+    let message =
+        "`Sample.Tests/A.cs::A::Third` is a test: it has the attribute `FactIfConfigured`";
+    assert!(errors.contains(message), "{errors}");
+
+    let gone = [&doubts[..], &["tests/sample/test_doubts.py::test_gone"]].concat();
+    ours.write("parity/sources.toml", &decide("sample-kit", &gone));
+    let errors = ours.parity(&["catalog"]).2;
+    let message = "there is no `sample-kit/tests/sample/test_doubts.py::test_gone`";
+    assert!(errors.contains(message), "{errors}");
+}
+
+#[test]
+fn does_not_accept_a_package_without_tests() {
+    let upstream = upstream_files();
+    let empty = "class A { }";
+    upstream.write("dotnet/Sample.Tests/Agents/LoopTests.cs", empty);
+    let revision = commit(&upstream);
+    let ours = Repository::new();
+    ours.write("parity/sources.toml", &sources(upstream.path(), &revision));
+    assert_eq!(ours.parity(&["fetch"]).0, 0);
+    let (code, _, errors) = ours.parity(&["catalog"]);
+    assert_eq!(code, 2);
+    assert!(errors.contains("no tests found in"), "{errors}");
 }

@@ -11,9 +11,11 @@ const PYTHON: &[Column] = &[
     ("out of scope", |counts| Some(counts.out_of_scope)),
     ("excluded", |counts| Some(counts.excluded)),
     ("written", |counts| Some(counts.written)),
+    ("conditional", |counts| Some(counts.conditional)),
     ("open", |counts| Some(counts.open)),
     ("passed", |counts| counts.passed),
     ("failed", |counts| counts.failed),
+    ("did not run", |counts| counts.did_not_run),
 ];
 
 const DOTNET: &[Column] = &[
@@ -21,10 +23,12 @@ const DOTNET: &[Column] = &[
     ("same as Python", |counts| Some(counts.same)),
     ("does not apply", |counts| Some(counts.excluded)),
     ("written", |counts| Some(counts.written)),
+    ("conditional", |counts| Some(counts.conditional)),
     ("open", |counts| Some(counts.open)),
     ("no answer", |counts| Some(counts.unanswered)),
     ("passed", |counts| counts.passed),
     ("failed", |counts| counts.failed),
+    ("did not run", |counts| counts.did_not_run),
 ];
 
 /// The first row has the names of the columns.
@@ -60,7 +64,13 @@ pub fn open_tests(report: &Report) -> String {
     let mut text = String::new();
     for package in report.packages() {
         for file in &package.files {
-            for (word, tests) in [("open", &file.open), ("failed", &file.failed)] {
+            let groups = [
+                ("open", &file.open),
+                ("conditional", &file.conditional),
+                ("failed", &file.failed),
+                ("did not run", &file.did_not_run),
+            ];
+            for (word, tests) in groups {
                 for test in tests {
                     // Writing to a string does not fail.
                     let _ = writeln!(text, "{word} {}/{test}", package.package);
@@ -74,6 +84,12 @@ pub fn open_tests(report: &Report) -> String {
 /// The totals, with the files in a part that opens on a click.
 pub fn markdown(report: &Report) -> String {
     let mut text = String::from("## Parity with Microsoft Agent Framework\n");
+    if !report.problems.is_empty() {
+        text.push_str("\nThe numbers are not reliable while there are problems:\n\n");
+        for problem in &report.problems {
+            let _ = writeln!(text, "- {problem}");
+        }
+    }
     for (language, section, columns) in sections(report) {
         let _ = writeln!(text, "\n### {language}\n");
         let mut rows = header("package", section, columns);

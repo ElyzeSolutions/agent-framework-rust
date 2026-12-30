@@ -1,6 +1,25 @@
 //! Finds the tests in a C# source file: the methods with an attribute such as `[Fact]` or `[Theory]`.
 
 use super::csharp_tokens::{Token, tokens};
+use super::{Doubt, Found};
+
+/// The words that can stand before the return type of a method.
+const MODIFIERS: &[&str] = &[
+    "async",
+    "extern",
+    "internal",
+    "new",
+    "override",
+    "partial",
+    "private",
+    "protected",
+    "public",
+    "readonly",
+    "sealed",
+    "static",
+    "unsafe",
+    "virtual",
+];
 
 #[derive(Clone, PartialEq)]
 enum Scope {
@@ -8,6 +27,16 @@ enum Scope {
     Type(String),
     /// A method, a property or an initializer. Nothing in it declares a test.
     Body,
+}
+
+/// What the attributes say about the next method. A test wins.
+#[derive(Clone, Default, PartialEq, PartialOrd)]
+enum Attribute {
+    #[default]
+    Other,
+    /// `[FactIfConfigured]`: the name does not have the usual end.
+    Unclear(String),
+    Test,
 }
 
 /// What is known at one position. `#else` goes back to the state at its `#if`, because both parts can open the same brace.
@@ -20,14 +49,15 @@ struct State {
     names_type: bool,
     /// Nothing but attributes since the last member.
     inside_member: bool,
-    is_test: bool,
+    attribute: Attribute,
     last_word: Option<String>,
-    angles: usize,
+    /// How many `<` and `(` of a type are open.
+    depth: usize,
 }
 
 /// Returns the names of the tests in their order, a class before its method: `ClassTests::Method`.
-pub fn tests(source: &str) -> Vec<String> {
-    let mut found = Vec::new();
+pub fn tests(source: &str) -> Found {
+    let mut found = Found::default();
     let mut state = State::default();
     let mut conditions: Vec<State> = Vec::new();
     let mut tokens = tokens(source).into_iter();
@@ -53,9 +83,12 @@ pub fn tests(source: &str) -> Vec<String> {
             }
             _ if state.scopes.contains(&Scope::Body) => {}
             Token::Mark('[') if !state.inside_member => {
-                state.is_test |= attributes_have_test(&mut tokens);
+                let attribute = attribute(&mut tokens);
+                if attribute > state.attribute {
+                    state.attribute = attribute;
+                }
             }
-            Token::Mark(mark) => found.extend(state.mark(mark)),
+            Token::Mark(mark) => state.mark(mark, &mut found),
             Token::Word(word) => state.word(word),
         }
     }
@@ -82,47 +115,69 @@ impl State {
             }
         }
         self.names_type = is_type;
-        if self.angles == 0 {
+        if self.depth == 0 {
             self.last_word = Some(word);
         }
     }
 
-    /// Returns a test when the mark opens the parameters of its method.
-    fn mark(&mut self, mark: char) -> Option<String> {
+    fn mark(&mut self, mark: char, found: &mut Found) {
         self.inside_member = true;
         self.names_type = false;
         match mark {
             ';' => self.end_member(),
-            '<' => self.angles += 1,
-            '>' => self.angles = self.angles.saturating_sub(1),
-            '(' if self.is_test && self.angles == 0 => {
-                self.is_test = false;
-                let types = self.scopes.iter().filter_map(|scope| match scope {
-                    Scope::Type(name) => Some(name.as_str()),
-                    Scope::Namespace | Scope::Body => None,
-                });
-                let method = self.last_word.as_deref()?;
-                return Some(types.chain([method]).collect::<Vec<_>>().join("::"));
+            '<' => self.depth += 1,
+            '(' => {
+                if self.depth == 0 {
+                    self.method(found);
+                }
+                self.depth += 1;
             }
+            '>' | ')' => self.depth = self.depth.saturating_sub(1),
             _ => {}
         }
-        None
+    }
+
+    /// Adds the method before `(` when its attributes make it a test.
+    fn method(&mut self, found: &mut Found) {
+        let name = self.last_word.as_deref();
+        let Some(name) = name.filter(|name| !MODIFIERS.contains(name)) else {
+            // The return type is a tuple: `public (int, int) Method()`.
+            return;
+        };
+        let name = self.path(name);
+        match std::mem::take(&mut self.attribute) {
+            Attribute::Test => found.tests.push(name),
+            Attribute::Unclear(attribute) => found.doubts.push(Doubt {
+                name,
+                reason: format!("it has the attribute `{attribute}`"),
+            }),
+            Attribute::Other => {}
+        }
+    }
+
+    fn path(&self, method: &str) -> String {
+        let types = self.scopes.iter().filter_map(|scope| match scope {
+            Scope::Type(name) => Some(name.as_str()),
+            Scope::Namespace | Scope::Body => None,
+        });
+        types.chain([method]).collect::<Vec<_>>().join("::")
     }
 }
 
 /// Reads to the end of `[A, B(...)]`.
-fn attributes_have_test(tokens: &mut impl Iterator<Item = Token>) -> bool {
+fn attribute(tokens: &mut impl Iterator<Item = Token>) -> Attribute {
     let mut depth = 1;
-    let mut has_test = false;
+    let mut found = Attribute::Other;
     let mut name = String::new();
     for token in tokens {
         match token {
             Token::Word(word) if depth == 1 => name = word,
             Token::Mark(mark) => {
                 if depth == 1 && matches!(mark, '(' | ',' | ']') {
-                    let name = std::mem::take(&mut name);
-                    let name = name.strip_suffix("Attribute").unwrap_or(&name);
-                    has_test |= name.ends_with("Fact") || name.ends_with("Theory");
+                    let next = meaning(&std::mem::take(&mut name));
+                    if next > found {
+                        found = next;
+                    }
                 }
                 match mark {
                     '[' | '(' => depth += 1,
@@ -136,5 +191,21 @@ fn attributes_have_test(tokens: &mut impl Iterator<Item = Token>) -> bool {
             _ => {}
         }
     }
-    has_test
+    found
+}
+
+fn meaning(attribute: &str) -> Attribute {
+    let name = attribute.strip_suffix("Attribute").unwrap_or(attribute);
+    let is_word = |word: &str| {
+        // `Factory` is another word.
+        let mut ends = name.split(word).skip(1);
+        ends.any(|rest| !rest.starts_with(char::is_lowercase))
+    };
+    if name.ends_with("Fact") || name.ends_with("Theory") {
+        Attribute::Test
+    } else if is_word("Fact") || is_word("Theory") {
+        Attribute::Unclear(attribute.to_owned())
+    } else {
+        Attribute::Other
+    }
 }

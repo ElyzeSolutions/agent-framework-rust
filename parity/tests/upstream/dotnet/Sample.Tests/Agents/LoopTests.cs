@@ -35,6 +35,15 @@ namespace Sample.Tests
 
         public void NotATest() { }
 
+        [Fact]
+        public static (int, List<string>)[] ReturnsTuples() => [(1, [])];
+
+        [Fact]
+        (int Left, (int, int) Right) ReturnsTuple() => (1, (2, 3));
+
+        [AIFunctionFactory]
+        public void Factory() { }
+
         private record struct Pair(int Left, int Right);
 
         public class Inner

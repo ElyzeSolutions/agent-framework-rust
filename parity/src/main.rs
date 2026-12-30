@@ -62,7 +62,7 @@ fn run(arguments: &Arguments, out: &mut impl Write) -> Result<bool, Error> {
             complete,
         } => {
             let outcomes = results.as_deref().map(results::read).transpose()?;
-            let report = Report::new(&judge::judge(root)?.packages, outcomes.as_ref());
+            let report = Report::new(judge::judge(root)?, outcomes.as_ref());
             let text = match format {
                 Format::Table => render::table(&report),
                 Format::List => render::open_tests(&report),
@@ -70,11 +70,16 @@ fn run(arguments: &Arguments, out: &mut impl Write) -> Result<bool, Error> {
                 Format::Json => serde_json::to_string_pretty(&report)? + "\n",
             };
             out.write_all(text.as_bytes())?;
-            if *complete && report.missing() > 0 {
-                let missing = report.missing();
-                writeln!(io::stderr(), "not complete: {missing} tests are missing")?;
-                return Ok(false);
+            let problems = report.problems.len();
+            if problems > 0 {
+                let message = "the numbers are not reliable, `parity check` shows the problems";
+                writeln!(io::stderr(), "problems: {problems}, {message}")?;
             }
+            let missing = report.missing();
+            if *complete && missing > 0 {
+                writeln!(io::stderr(), "not complete: {missing} tests are missing")?;
+            }
+            return Ok(!*complete || problems + missing == 0);
         }
     }
     Ok(true)

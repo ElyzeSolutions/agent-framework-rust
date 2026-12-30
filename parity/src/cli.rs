@@ -17,10 +17,10 @@ usage: parity <command> [options]
   check                  find mistakes in our tests, exclusions and answers
   report                 show how many tests are written and open
     --results <file>     add the saved output of `cargo test --no-fail-fast`
-    --list               show each open and failed test
+    --list               show each test that needs work
     --json               write JSON
     --markdown           write a summary in Markdown
-    --complete           fail while a test is open or does not pass
+    --complete           fail while a test does not pass or `check` finds a problem, needs --results
 
   --source <name>=<dir>  for fetch and catalog: use this clone for a source of sources.toml
   --root <dir>           the folder with parity/sources.toml, if it is not above this one
@@ -88,6 +88,10 @@ pub fn parse(mut words: impl Iterator<Item = String>) -> Result<Arguments, Error
                 return Err(Error::Usage(message));
             }
         }
+    }
+    if complete && results.is_none() {
+        let message = "--complete needs --results, because only results prove that a test ran";
+        return Err(Error::Usage(message.to_owned()));
     }
     let command = match name.as_str() {
         "help" | "--help" | "-h" => Command::Help,

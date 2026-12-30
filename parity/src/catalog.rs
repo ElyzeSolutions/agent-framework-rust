@@ -108,8 +108,7 @@ fn build(
     let mut catalogs = Vec::new();
     for (source, clone) in sources.iter().zip(clones) {
         for package in &source.packages {
-            let folder = clone.join(&source.folder).join(package);
-            let tests = upstream::tests(source.language, &folder)?;
+            let tests = upstream::tests(source, &clone, package)?;
             catalogs.push((catalog_file(source, package), tests));
         }
     }

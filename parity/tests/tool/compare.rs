@@ -71,7 +71,7 @@ files = ["VectorTests.cs"]
 "#;
 
 /// A repository where each test of Microsoft has a Rust test or a reason.
-fn complete() -> Repository {
+pub fn complete() -> Repository {
     let ours = Repository::new();
     ours.write("parity/sources.toml", SOURCES);
     ours.write("parity/scope.toml", SCOPE);
@@ -97,7 +97,7 @@ fn complete() -> Repository {
     ours
 }
 
-const RESULTS: &str = "\
+pub const RESULTS: &str = "\
 \u{1b}[1m\u{1b}[32m     Running\u{1b}[0m unittests src/lib.rs (target/debug/deps/a-1f)
 test test_loop::test_first ... FAILED
      Running tests/sample_kit/main.rs (target/debug/deps/sample_kit-2f)
@@ -153,7 +153,9 @@ fn accepts_a_complete_port() {
 #[test]
 fn is_not_complete_while_a_test_is_open_fails_or_does_not_run() {
     let ours = complete();
-    assert_eq!(ours.parity(&["report", "--complete"]).0, 0);
+    let (code, _, errors) = ours.parity(&["report", "--complete"]);
+    assert_eq!(code, 2);
+    assert!(errors.contains("--complete needs --results"), "{errors}");
 
     let failed = RESULTS
         .replace("test_runs ... ok", "test_runs ... FAILED")
@@ -168,7 +170,8 @@ fn is_not_complete_while_a_test_is_open_fails_or_does_not_run() {
     assert_eq!(code, 1);
     assert_eq!(
         output,
-        "failed sample-kit/tests/test_loop.py::TestMCPLoop::test_runs\n"
+        "failed sample-kit/tests/test_loop.py::TestMCPLoop::test_runs\n\
+         conditional Sample.Tests/LoopTests.cs::LoopTests::OnlyHereAsync\n"
     );
     assert!(errors.contains("2 tests are missing"), "{errors}");
 
@@ -178,8 +181,8 @@ fn is_not_complete_while_a_test_is_open_fails_or_does_not_run() {
         ignored,
     );
     ours.write("parity/dotnet/Sample.Tests.toml", "");
-    let (code, table, _) = ours.parity(&["report", "--complete"]);
-    assert_eq!(code, 1);
+    let (code, table, _) = ours.parity(&["report"]);
+    assert_eq!(code, 0);
     let row = |name: &str| {
         let line = table.lines().find(|line| line.starts_with(name));
         line.expect("the row")
@@ -189,15 +192,15 @@ fn is_not_complete_while_a_test_is_open_fails_or_does_not_run() {
     };
     assert_eq!(
         row("sample-kit/tests/test_loop.py"),
-        ["3", "0", "1", "1", "1"]
+        ["3", "0", "1", "1", "0", "1"]
     );
     assert_eq!(
         row("Sample.Tests/LoopTests.cs"),
-        ["3", "0", "0", "0", "0", "3"]
+        ["3", "0", "0", "0", "0", "0", "3"]
     );
     let (_, markdown, _) = ours.parity(&["report", "--markdown"]);
     assert!(
-        markdown.contains("| sample-kit | 4 | 1 | 1 | 1 | 1 |"),
+        markdown.contains("| sample-kit | 4 | 1 | 1 | 1 | 0 | 1 |"),
         "{markdown}"
     );
 
@@ -245,6 +248,16 @@ fn finds_mistakes_in_rust_tests() {
     expect_problem(main, &excluded, "a file says that it does not apply");
     let lost = "crates/a/tests/sample_kit/test_lost.rs";
     expect_problem(lost, "", "no `mod` line names this file");
+    expect_problem(
+        "crates/c/tests/sample_kit/test_loop.rs",
+        "#[test] fn test_first() {}",
+        "test_loop.rs: cargo needs a main.rs",
+    );
+    expect_problem(
+        "crates/c/tests/sample-kit/main.rs",
+        "",
+        "crates/c/tests/sample-kit: use the name `sample_kit`",
+    );
     let same = "mod loop_tests { #[test] fn runs_once() {} }";
     expect_problem("crates/a/tests/dotnet/main.rs", same, "names a Python test");
 }

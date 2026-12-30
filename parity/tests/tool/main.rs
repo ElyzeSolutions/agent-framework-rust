@@ -7,6 +7,7 @@
 
 mod catalog;
 mod compare;
+mod conditions;
 
 use std::fs;
 use std::path::Path;

@@ -3,6 +3,9 @@
 def test_in_docstring():
 """
 
+import unittest
+from abc import ABC
+
 import pytest
 
 TEXT = '''
@@ -45,3 +48,41 @@ class _Tool:
 
 if TEXT:
     def test_in_condition(): pass
+
+
+@pytest.fixture(
+    name="data",
+)
+def test_data(): return 1
+
+
+class _Base(ABC):
+    def test_inherited(self): pass
+
+    def test_replaced(self): pass
+
+
+class TestChild(_Base):
+    def test_replaced(self): pass
+
+
+class OddTests(unittest.TestCase):
+    def __init__(self, name): super().__init__(name)
+
+    def test_unittest(self): pass
+
+
+class OddChild(OddTests):
+    pass
+
+
+class TestInit:
+    def test_never(self): pass
+
+    def __init__(self): pass
+
+
+def test_twice(): pass
+
+
+def test_twice(): pass  # noqa: F811

@@ -5,7 +5,7 @@ reason why it does not apply. The tool shows what is missing.
 
 ```bash
 cargo run -p parity -- check     # find mistakes: wrong names, reasons without a test, ignored tests without a reason
-cargo run -p parity -- report    # show each file: total, out of scope, excluded, written, open
+cargo run -p parity -- report    # show each file: total, out of scope, excluded, written, conditional, open
 ```
 
 Both commands only read files. They do not build or run our tests.
@@ -46,11 +46,14 @@ another name. The tool does not look at it.
 
 An ignored test needs a reason: `#[ignore = "reason"]`. It counts as open, because it proves nothing.
 
+A test below `#[cfg(...)]`, or with `#[cfg_attr(..., ignore = "reason")]`, counts as conditional: the source does not show if it
+runs. With saved results it counts as written when it ran. `#[cfg(test)]` is no condition.
+
 ## The files
 
 | File | Content |
 | --- | --- |
-| `sources.toml` | The versions of Microsoft's projects, and the packages that we compare |
+| `sources.toml` | The versions of Microsoft's projects, the packages that we compare, and names that only look like tests |
 | `catalog/` | The lists of their tests. The tool writes them. Do not edit them. |
 | `scope.toml` | The Python files that belong to version 1, and those that do not, with a reason |
 | `exclusions/python/<file>.toml` | Python tests in the scope that have no meaning in Rust |
@@ -84,17 +87,20 @@ tests = ["AgentTests.cs::AgentTests::Method_WithNull_Throws"]
 ## The report
 
 ```bash
-cargo run -p parity -- report --list        # each open test
+cargo run -p parity -- report --list        # each test that needs work
 cargo run -p parity -- report --markdown    # a summary
 cargo run -p parity -- report --json        # for programs
 
 cargo test --no-fail-fast > results.txt 2>&1
-cargo run -p parity -- report --results results.txt    # adds passed and failed
+cargo run -p parity -- report --results results.txt    # adds passed, failed and did not run
 ```
 
 Save both outputs of `cargo test`, because the names of the test targets are in the second one.
 
-`--complete` fails while a test is open or has no answer. With `--results` it also fails when a test failed or did not run.
+`--complete` fails while a test is open, has no answer, failed or did not run, and while `check` finds a problem. It needs
+`--results`, because only results prove that a test ran.
+
+The numbers are not reliable while `check` finds a problem. The report says so on standard error, in Markdown and in JSON.
 
 ## Update the lists
 
@@ -104,8 +110,23 @@ cargo run -p parity -- catalog
 ```
 
 To use a clone that you have, add `--source <name>=<folder>` with a name of `sources.toml`, once for each clone. The tool accepts
-only the revision in `sources.toml`. `catalog --check` changes nothing and fails when a list is not up to date.
+only the revision in `sources.toml`, without changes in the folders of the packages. `catalog --check` changes nothing and fails
+when a list is not up to date. A package without tests is an error.
 
-For Python the tool follows pytest: files named `test_*.py`, functions that start with `test`, classes that start with `Test`. A
-function inside another function is a helper. For .NET it takes the methods with `[Fact]` or `[Theory]`, also in `#if` parts. A test
-in a base class counts once.
+For Python the tool follows pytest:
+
+- It reads the files `test_*.py` and `*_test.py` below `tests/`.
+- It takes functions that start with `test`, at the top level or in a class that starts with `Test` and has no constructor.
+- It takes the methods of a `unittest.TestCase`, and tests from a base class in the same file.
+- A function inside another function is a helper. `@pytest.fixture` makes no test.
+
+For .NET it takes the methods with `[Fact]`, `[Theory]` or an attribute that ends with one of these words, also in `#if` parts.
+A test in a base class counts once.
+
+The tool stops when it cannot tell if a name is a test: a Python class with a base class from another file, a name such as
+`test_x` from an assignment or an import, or an attribute such as `[FactIfConfigured]`. When the name is no test, add it to
+`not_tests` in `sources.toml` with a reason. When it is one, teach the tool the new form.
+
+Some forms are not visible in the source. The tool does not see tests that `conftest.py`, `import *` or `setattr` adds or removes,
+or a class inside a base class. A decorator can also turn a function into something else, as `@executor` does. The tool lists that
+function until `not_tests` names it.

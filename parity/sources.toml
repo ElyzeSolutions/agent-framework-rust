@@ -1,7 +1,7 @@
 # The versions of Microsoft's projects that the lists in catalog/ come from.
 #
 # `name` is the folder below .cache/upstream. `folder` holds the packages of the source, and `packages` are the ones that
-# this project compares.
+# this project compares. `not_tests` are names that look like tests, but are none. The tool asks for an entry when it cannot tell.
 
 [[source]]
 name = "python"
@@ -12,6 +12,22 @@ revision = "cfb601ed0db8b41c6834a85b1d7062af8f28d528"
 license = "MIT"
 folder = "python/packages"
 packages = ["core", "openai", "foundry", "azure-cosmos", "azure-cosmos-memory"]
+
+[[source.not_tests]]
+reason = "Helper classes with a base class of the framework. They have no tests."
+names = [
+  "core/tests/core/test_middleware.py::TestAgentMiddleware",
+  "core/tests/core/test_middleware.py::TestChatMiddleware",
+  "core/tests/core/test_middleware.py::TestFunctionMiddleware",
+]
+
+[[source.not_tests]]
+reason = "A skill with a method that has the name of a test."
+names = ["core/tests/core/test_skills.py::_MixedPropertyMethodSkill"]
+
+[[source.not_tests]]
+reason = "`@executor` makes a part of a workflow from this function."
+names = ["core/tests/workflow/test_agent_executor_tool_calls.py::test_executor"]
 
 [[source]]
 name = "dotnet"
@@ -26,6 +42,8 @@ packages = [
   "Microsoft.Agents.AI.UnitTests",
   "Microsoft.Agents.AI.OpenAI.UnitTests",
   "Microsoft.Agents.AI.Foundry.UnitTests",
+  "Microsoft.Agents.AI.Harness.UnitTests",
+  "Microsoft.Agents.AI.CosmosNoSql.UnitTests",
 ]
 
 [[source]]

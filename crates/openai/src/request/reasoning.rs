@@ -82,14 +82,13 @@ fn item(id: &str, parts: &[&Content], dialect: &dyn Dialect) -> Option<Value> {
         let text = not_empty(body.text.as_deref());
         // `true` says that the text is the reasoning itself. A text is the reasoning, and the text of the content is its summary.
         let mark = fact(properties, "reasoning_text", "reasoning_text").filter(|mark| is_set(mark));
-        match mark {
-            Some(Value::Bool(_)) => {
-                content.extend(text.map(|text| part_of("reasoning_text", text)));
-            }
-            Some(Value::String(text)) => content.push(part_of("reasoning_text", text)),
-            Some(_) => {}
-            None => summary.extend(text.map(|text| part_of("summary_text", text))),
+        if let Some(Value::Bool(_)) = mark {
+            content.extend(text.map(|text| part_of("reasoning_text", text)));
+            continue;
         }
+        summary.extend(text.map(|text| part_of("summary_text", text)));
+        let own = mark.and_then(Value::as_str);
+        content.extend(own.map(|text| part_of("reasoning_text", text)));
     }
     let item = Item::new("reasoning")
         .with("id", id)

@@ -187,7 +187,7 @@ fn add_instructions(
     // The service would keep a message in its conversation, and each request would add one more.
     let texts = parts
         .iter()
-        .map(|part| part.as_str().or(part.get("text")?.as_str()));
+        .map(|part| part.as_str().or_else(|| part.get("text")?.as_str()));
     if stored && let Some(texts) = texts.collect::<Option<Vec<_>>>() {
         fields.insert("instructions".to_owned(), texts.join("\n").into());
         return;

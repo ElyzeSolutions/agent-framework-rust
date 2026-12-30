@@ -35,7 +35,8 @@ const NOT_FIELDS: [&str; 16] = [
 pub(crate) fn stored_conversation(options: &ChatOptions) -> Option<&str> {
     let extra = |key: &str| options.extra.get(key);
     let conversation = extra("conversation");
-    let conversation = conversation.and_then(|value| value.as_str().or(value.get("id")?.as_str()));
+    let conversation =
+        conversation.and_then(|value| value.as_str().or_else(|| value.get("id")?.as_str()));
     [
         conversation_id(options),
         extra("previous_response_id").and_then(Value::as_str),

@@ -1,0 +1,32 @@
+[package]
+name = "agent-framework-rust-transport"
+description = "How the model clients of Agent Framework for Rust send their requests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_transport"
+
+[features]
+default = ["reqwest"]
+# The ready transport that sends with reqwest.
+reqwest = ["dep:reqwest", "dep:futures-util", "dep:tokio"]
+
+[dependencies]
+bytes.workspace = true
+futures-core.workspace = true
+futures-util = { workspace = true, optional = true }
+http.workspace = true
+reqwest = { workspace = true, optional = true }
+tokio = { workspace = true, features = ["time"], optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "time"] }
+futures-util.workspace = true
+
+[lints]
+workspace = true

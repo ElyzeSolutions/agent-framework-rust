@@ -1,0 +1,62 @@
+//! How the model clients of Agent Framework for Rust send their requests.
+//!
+//! A client writes the body of a request and reads the answer. Everything between is the job of a [`Transport`]: the address, the
+//! credentials, headers of your program, retries, a limit for parallel requests, and accounting. [`HttpTransport`] is a ready one
+//! for simple programs. Write your own when you need more; no change of the client is necessary.
+
+mod error;
+mod request;
+mod response;
+
+#[cfg(feature = "reqwest")]
+mod reqwest_transport;
+
+pub use error::{TransportError, TransportErrorKind};
+pub use request::{CallInfo, TransportRequest};
+pub use response::{Body, TransportResponse};
+
+#[cfg(feature = "reqwest")]
+pub use reqwest_transport::{BearerToken, HttpTransport};
+
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+
+/// A future that a trait object can return.
+pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+/// Sends requests to one model service.
+///
+/// Rules for an implementation:
+///
+/// - Send the body as it is. The client does not read it again.
+/// - Return each status that the service gives, also 4xx and 5xx, with its headers and its body. The client decides what it means.
+///   Return an error only when there is no answer.
+/// - A retry sends the same bytes again. It is allowed only before you return the answer. Nobody repeats a request after the first
+///   part of the body went to the client.
+/// - When the caller drops the future or the body, stop the request.
+pub trait Transport: Send + Sync {
+    /// Sends one request and returns when the head of the answer is there. The body follows as a stream.
+    fn send(
+        &self,
+        request: TransportRequest,
+    ) -> BoxFuture<'_, Result<TransportResponse, TransportError>>;
+
+    /// The host of the service, for traces.
+    fn server_address(&self) -> Option<&str> {
+        None
+    }
+}
+
+impl<T: Transport + ?Sized> Transport for Arc<T> {
+    fn send(
+        &self,
+        request: TransportRequest,
+    ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
+        (**self).send(request)
+    }
+
+    fn server_address(&self) -> Option<&str> {
+        (**self).server_address()
+    }
+}

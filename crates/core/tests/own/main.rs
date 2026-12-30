@@ -2,7 +2,13 @@
 #![cfg(test)]
 
 mod agent;
+mod compaction;
+mod events;
+mod facts;
+mod history;
+mod late;
 mod middleware;
+mod progress;
 mod session;
 mod stream;
 mod tool;

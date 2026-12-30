@@ -3,9 +3,63 @@
 use std::sync::Arc;
 
 use agent_framework_transcript::{MessageList, Tokenizer};
-use agent_framework_types::Result;
+use agent_framework_types::{Message, Result, UsageDetails};
+use serde::{Deserialize, Serialize};
 
-use crate::{BoxFuture, Tool};
+use crate::{BoxFuture, ModelCallInfo, Tool};
+
+/// What a strategy can know about the request besides its messages.
+#[derive(Debug, Clone, Default)]
+#[non_exhaustive]
+pub struct CompactionContext {
+    /// The most tokens of a request, after the place for the answer is taken away. `None`: nobody set a limit.
+    pub token_limit: Option<u64>,
+    /// The tokens of the request that are not messages: instructions and tools.
+    pub fixed_tokens: u64,
+    /// The tokens of the model call before this one, as the service counted them.
+    pub last_usage: Option<UsageDetails>,
+    /// The place of the request in its run.
+    pub call: ModelCallInfo,
+}
+
+impl CompactionContext {
+    /// The context of a request of this call. Nobody knows more about it yet.
+    #[must_use]
+    pub fn new(call: ModelCallInfo) -> Self {
+        Self {
+            call,
+            ..Self::default()
+        }
+    }
+}
+
+/// A summary that was made from a copy of the messages, before a request needs it. A program can store it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct PreparedCompaction {
+    /// The summary.
+    pub summary: Message,
+    /// The ids of the messages that it covers, in their order.
+    pub covers: Vec<String>,
+}
+
+impl PreparedCompaction {
+    /// A summary of the messages with these ids.
+    #[must_use]
+    pub fn new(summary: Message, covers: Vec<String>) -> Self {
+        Self { summary, covers }
+    }
+
+    /// True when the model still sees all covered messages of the list, in the same order. If not, the summary is of no use.
+    #[must_use]
+    pub fn fits(&self, messages: &MessageList) -> bool {
+        let mut ids = self.covers.iter().peekable();
+        for message in messages.visible() {
+            ids.next_if(|id| message.message_id.as_ref() == Some(*id));
+        }
+        !self.covers.is_empty() && ids.peek().is_none()
+    }
+}
 
 /// Makes a list of messages smaller. It hides messages and adds summaries; it deletes nothing.
 ///
@@ -16,6 +70,34 @@ pub trait CompactionStrategy: Send + Sync {
 
     /// Changes the list. The answer is true when something changed.
     fn compact<'a>(&'a self, messages: &'a mut MessageList) -> BoxFuture<'a, Result<bool>>;
+
+    /// The same as [`compact`](Self::compact) for a strategy that wants to know more about the request. The run calls this one.
+    fn compact_with<'a>(
+        &'a self,
+        messages: &'a mut MessageList,
+        context: &'a CompactionContext,
+    ) -> BoxFuture<'a, Result<bool>> {
+        let _ = context;
+        self.compact(messages)
+    }
+
+    /// Makes a summary beside the run, so no request waits for it. It gets a copy of the messages. `None`: nothing to prepare.
+    fn prepare<'a>(
+        &'a self,
+        messages: MessageList,
+        context: &'a CompactionContext,
+    ) -> BoxFuture<'a, Result<Option<PreparedCompaction>>> {
+        let _ = (messages, context);
+        Box::pin(std::future::ready(Ok(None)))
+    }
+
+    /// Uses a prepared summary in the next request. The answer is true when the list changed.
+    ///
+    /// When the summary does not [fit](PreparedCompaction::fits) any more, the list stays as it is, and the summary is thrown away.
+    fn apply(&self, prepared: &PreparedCompaction, messages: &mut MessageList) -> bool {
+        let _ = (prepared, messages);
+        false
+    }
 
     /// The counter of this strategy, when the caller has none.
     fn tokenizer(&self) -> Option<Arc<dyn Tokenizer>> {

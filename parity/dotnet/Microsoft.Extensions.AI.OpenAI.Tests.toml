@@ -1,0 +1,431 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  # openai: a whole answer over real HTTP. The request body and the JSON of the answer are both checked: text, ids, time, model, usage. Python tests use objects of the SDK, not JSON.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::BasicRequestResponse_NonStreaming",
+  # openai: the same answer as a full event stream. The text comes live and is there once after joining; ids, usage and finish reason are set. Python finishes with `stop` in both modes.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::BasicRequestResponse_Streaming",
+  # openai: a full stream with a reasoning summary and then the answer. The summary does not get into the answer text, and each part is there once.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::BasicReasoningResponse_Streaming",
+  # openai: optional fields can be null or missing (`status: null`, no `content_index`). The stream goes on and the reasoning text is complete.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ReasoningItemNullStatus_Streaming",
+  # openai: the event `response.queued` in a stream is accepted. The stream runs to its end, and the joined response has the response id. Updates in between can have no id, as in Python.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::StreamingResponseWithQueuedUpdate_HandlesCorrectly",
+  # openai: an error event with the details one level deeper (`error.message`, `error.code`, `error.param`) ends the stream with an error that keeps all three. The service sends this form.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::StreamingErrorUpdate_ActualErroneousFormat_ParsesCorrectly",
+  # openai: an error event without details still ends the stream with an error. It is not lost and does not panic.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::StreamingErrorUpdate_NoErrorInformation_HandlesGracefully",
+  # openai: a poll is a GET of the response id without a body. Only `queued` and `in_progress` give a new token. `completed`, `cancelled`, `failed` and `incomplete` give none and keep the text.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::GetResponseAsync_BackgroundResponses_PollingCall",
+  # approvals: the decision on a hosted MCP call is the only input item next to `previous_response_id`, for a user message and for a tool message. Then the call and its result are read.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::McpToolCall_ApprovalRequired_NonStreaming",
+  # approvals: a local approval answer is not sent, but the text or the function result in the same message is.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolApprovalResponse_NonMcpToolCall_SilentlyIgnored_NonStreaming",
+  # openai: one user message with text, linked image, image bytes, PDF and uploaded files stays one item, with all parts in their order. An uploaded file with an image media type is sent as `input_image`. In Python a missing image detail is sent as `auto`, and an error content is left out.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::UserMessageWithVariousContentTypes_ConvertsCorrectly",
+  # openai: an empty user text is sent as an empty `input_text`. The message is not dropped.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::UserMessageWithEmptyText_CreatesEmptyInputPart",
+  # openai: a PDF that a tool returns is sent as `input_file` with its bytes and its file name.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolCallResult_DataContentPDF_SerializesAsInputFile",
+  # openai: partial images arrive live, each with its number, and the final image comes last without the mark. No Python test covers partial images. After joining, Python keeps the partial images too. Python reads the image type from the first bytes (`image/png` when they are unknown), not from the format in the tool as .NET does.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::HostedImageGenerationTool_Streaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::HostedImageGenerationTool_StreamingMultipleImages",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::HostedImageGenerationTool_Streaming_YieldsFinalImageAfterPartialImages",
+  # openai: the service sends the arguments of a streamed function call three times (delta, `arguments.done`, `output_item.done`). After joining there is one call with the arguments once, then the result of the service once, then the text, all in one message. No Python test covers `response.function_call_arguments.done`.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::StreamingResponseWithFunctionCallOutput_YieldsFunctionResultContent",
+  # openai: with `store: false` in the request, no update of a stream and no joined response has a conversation id. So the next turn does not point to a response that was not saved. The Python test checks only a helper function, not a stream.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ConversationId_WhenStoreDisabled_ReturnsNull_Streaming",
+  # openai: a whole answer with two hosted MCP calls gives call, result, call, result, text in one message, with the arguments and the text of `output`. The item `mcp_list_tools` is ignored. The Python test for a whole answer never sets `output`.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::McpToolCall_ApprovalNotRequired_NonStreaming",
+  # openai: the HTTP request has the product name of the framework in `User-Agent`. The Python tests check only the function that builds the header, not that a client which it creates itself uses it.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::RequestHeaders_UserAgent_ContainsMEAI",
+  # openai: `$defs` of a tool schema stay in the request, so that a `$ref` in the schema still finds its target. (The Python test looks at the tool, not at the request.)
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatTool_PreservesExtraTopLevelPropertiesLikeDefs",
+  # openai: a function tool is sent with its description. The Python test looks only at the name and the parameters.
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithAIFunctionTool_ProducesValidFunctionTool",
+  # openai: the text format of a JSON schema has the description, and `strict` only when the caller gave it. No format gives no `text` field.
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTextFormat_HandlesVariousFormats",
+  # openai: the web search builder gives the exact JSON, with an `approximate` location and `search_context_size`. (Python compares the location only with its own output.)
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedWebSearchToolWithAdditionalProperties_ProducesValidWebSearchTool",
+  # openai: the file search builder writes `vector_store_ids`, and the limit as `max_num_results`. (Python compares the builder only with its own output.)
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedFileSearchToolWithVectorStores_ProducesValidFileSearchTool",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedFileSearchToolWithMaxResults_ProducesValidFileSearchTool",
+  # openai: the code interpreter always has a container of type `auto`, and the files are in `container.file_ids`, only if given. (Python compares the builder only with its own output.)
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedCodeInterpreterTool_ProducesValidCodeInterpreterTool",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedCodeInterpreterToolWithFiles_ProducesValidCodeInterpreterTool",
+  # openai: image options that the caller does not give are not in the request. The service then uses its own default.
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedImageGenerationToolWithoutMediaType_PreservesUnspecifiedOutputFileFormat",
+  # openai: each image option goes out under its OpenAI name, also `partial_images`, `background`, `moderation` and `output_compression`. (`input_fidelity` is not in the Python builder; use a JSON tool for it.)
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedImageGenerationToolWithOptions_ProducesValidImageGenerationTool",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedImageGenerationToolWithAdditionalProperties_ProducesValidImageGenerationTool",
+  # openai: the description of a hosted MCP server is sent as `server_description`.
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedMcpServerToolWithDescription_ProducesValidMcpTool",
+  # openai: the approval mode `always_require` of a hosted MCP server is sent as `require_approval: "always"`. A mistake here lets tools run without a question.
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedMcpServerToolWithAlwaysRequireApprovalMode_ProducesValidMcpTool",
+  # approvals: an approval answer in the output of the model, without a request, never becomes an approval and never fails the run. Whole and streamed. (.NET keeps the raw item as a content, Python gives no content.)
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_McpToolCallApprovalResponseItem_WithoutCorrelatedRequest_FallsBackToAIContent",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatResponseUpdatesAsync_McpToolCallApprovalResponseItem_WithoutCorrelatedRequest_FallsBackToAIContent",
+  # openai: a request to OpenAI has the name of the framework in `User-Agent`, also when the caller sets nothing. (Python tests only the function that builds the header, not a request of the client.)
+  "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::NoPolicyRegistered_MeaiUserAgentStillEmitted",
+  # openai: an own `User-Agent` text of the caller is on the wire after the name of the framework, for a whole and for a streamed request. (In the streamed .NET test the own text replaces the name.)
+  "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::AddPolicy_CustomHeaderAdd_StacksWithMeaiUserAgent",
+  "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::AddPolicy_ResponseStreaming_CustomUserAgentIsApplied",
+  # openai: two clients that share one HTTP connection pool keep their own headers apart. A header of one client is never in a request of the other.
+  "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_PerClientIsolation",
+  # openai: a system message with two texts stays one item with the role `system` and two `input_text` parts, before the user message. (The .NET test uses Chat Completions. Python does the same for the Responses API, without a test.)
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::MultiPartSystemMessage_NonStreaming",
+]
+
+# The Python test with the same behavior.
+[same]
+"OpenAIChatClientTests.cs::OpenAIChatClientTests::ChatOptions_ModelId_OverridesClientModel_NonStreaming" = "openai/tests/openai/test_openai_chat_client.py::test_get_response_with_all_parameters"
+"OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_FromResponseItems_ProducesExpectedOutput" = "openai/tests/openai/test_openai_chat_client.py::test_streaming_and_non_streaming_preserve_output_message_boundaries"
+"OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_FromResponseItems_WithFunctionCall_HandlesCorrectly" = "openai/tests/openai/test_openai_chat_client.py::test_response_content_creation_with_function_call"
+"OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_ProducesValidInstance" = "openai/tests/openai/test_openai_chat_client.py::test_prepare_tools_for_openai_single_function_tool"
+"OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedImageGenerationTool_ProducesValidImageGenerationTool" = "openai/tests/openai/test_openai_chat_client.py::test_prepare_tools_for_openai_with_image_generation_options"
+"OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedMcpServerToolWithAllowedTools_ProducesValidMcpTool" = "openai/tests/openai/test_openai_chat_client.py::test_get_mcp_tool_preserves_allowed_tools_in_request"
+"OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedMcpServerToolWithAuthTokenAndCustomHeaders_ProducesValidMcpTool" = "openai/tests/openai/test_openai_chat_client.py::test_get_mcp_tool_preserves_allowed_tools_in_request"
+"OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedMcpServerToolWithAuthToken_ProducesValidMcpTool" = "openai/tests/openai/test_openai_chat_client.py::test_get_mcp_tool_preserves_allowed_tools_in_request"
+"OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedMcpServerToolWithNeverRequireApprovalMode_ProducesValidMcpTool" = "openai/tests/openai/test_openai_chat_client.py::test_get_mcp_tool_preserves_allowed_tools_in_request"
+"OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedMcpServerToolWithRequireSpecificApprovalMode_ProducesValidMcpTool" = "openai/tests/openai/test_openai_chat_client.py::test_get_mcp_tool_merges_both_approval_lists"
+"OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedMcpServerTool_ProducesValidMcpTool" = "openai/tests/openai/test_openai_chat_client.py::test_prepare_tools_for_openai_with_mcp"
+"OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedWebSearchTool_ProducesValidWebSearchTool" = "openai/tests/openai/test_openai_chat_client.py::test_openai_chat_client_tool_methods_return_dict"
+"OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::GetResponseAsync_BackgroundResponses_WithFunction" = "openai/tests/openai/test_openai_chat_client.py::test_resume_with_tools_runs_the_tool_once_when_middleware_replaces_options"
+"OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::GetStreamingResponseAsync_BackgroundResponses_WithFunction" = "openai/tests/openai/test_openai_chat_client.py::test_streaming_resume_with_tools_runs_the_tool_once"
+"OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::ReasoningContent_NonStreaming_RoundtripsEncryptedContent" = "openai/tests/openai/test_openai_chat_client.py::test_non_streaming_reasoning_text_is_stored_once_and_replayed"
+"OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::ReasoningContent_Streaming_RoundtripsEncryptedContent" = "openai/tests/openai/test_openai_chat_client.py::test_streamed_reasoning_function_group_survives_serialization_for_stateless_replay"
+"OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::ToolCallResult_ImageDataContent" = "openai/tests/openai/test_openai_chat_client.py::test_prepare_content_for_openai_function_result_with_rich_items"
+"OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::ToolCallResult_MixedContentWithImage" = "openai/tests/openai/test_openai_chat_client.py::test_prepare_content_for_openai_function_result_with_rich_items"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ChatOptions_ModelId_OverridesClientModel_NonStreaming" = "openai/tests/openai/test_openai_chat_client.py::test_get_response_with_all_parameters"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::CodeInterpreterTool_NonStreaming" = "openai/tests/openai/test_openai_chat_client.py::test_response_content_creation_with_code_interpreter"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::CodeInterpreterTool_Streaming" = "openai/tests/openai/test_openai_chat_client.py::test_code_interpreter_streaming_sequence_does_not_duplicate_code_and_captures_outputs"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::CodeInterpreterTool_Streaming_YieldsCodeDeltas" = "openai/tests/openai/test_openai_chat_client.py::test_code_interpreter_streaming_sequence_does_not_duplicate_code_and_captures_outputs"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ConversationId_AsResponseId_NonStreaming" = "openai/tests/openai/test_openai_chat_client.py::test_prepare_options_with_conversation_id_strips_server_issued_items"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ConversationId_AsResponseId_Streaming" = "openai/tests/openai/test_openai_chat_client.py::test_streaming_resume_with_tools_runs_the_tool_once"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ConversationId_WhenStoreDisabled_ReturnsNull_NonStreaming" = "openai/tests/openai/test_openai_chat_client.py::test_parse_response_with_store_false"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ConversationId_WhenStoreExplicitlyTrue_UsesResponseId_NonStreaming" = "openai/tests/openai/test_openai_chat_client.py::test_parse_response_uses_response_id_when_no_conversation"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ConversationId_WhenStoreExplicitlyTrue_UsesResponseId_Streaming" = "openai/tests/openai/test_openai_chat_client.py::test_streaming_resume_with_tools_runs_the_tool_once"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::EncryptedReasoning_Streaming_RoundTripsReasoningItemId" = "openai/tests/openai/test_openai_chat_client.py::test_streamed_reasoning_function_group_survives_serialization_for_stateless_replay"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::GetResponseAsync_BackgroundResponses_FirstCall" = "openai/tests/openai/test_openai_chat_client.py::test_parse_response_from_openai_with_background_queued"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::HostedImageGenerationTool_NonStreaming" = "openai/tests/openai/test_openai_chat_client.py::test_parse_response_from_openai_image_generation_raw_base64"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::HostedImageGenerationTool_StreamingAndNonStreaming_ProduceSameImageContents" = "openai/tests/openai/test_openai_chat_client.py::test_parse_chunk_from_openai_image_generation_call_done_matches_non_streaming"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::HostedImageGenerationTool_Streaming_WithoutPartialImages_YieldsFinalImage" = "openai/tests/openai/test_openai_chat_client.py::test_parse_chunk_from_openai_image_generation_call_done_emits_final_image"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::McpToolCall_WithAuthorizationTokenAndCustomHeaders_IncludesInRequest" = "openai/tests/openai/test_openai_chat_client.py::test_get_mcp_tool_preserves_allowed_tools_in_request"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::MissingAbstractionResponse_NonStreaming" = "openai/tests/openai/test_openai_chat_client.py::test_parse_computer_call_preserves_batched_actions_ids_and_safety_checks"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::MissingAbstractionResponse_Streaming" = "openai/tests/openai/test_openai_chat_client.py::test_streamed_computer_call_and_screenshot_emit_only_once_on_done"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::MultipleOutputItems_NonStreaming" = "openai/tests/openai/test_openai_chat_client.py::test_streaming_and_non_streaming_preserve_output_message_boundaries"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::NonStreamingResponseWithIncompleteReason_MapsFinishReason" = "openai/tests/openai/test_openai_chat_client.py::test_get_finish_reason_from_openai_response"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ReasoningTextDelta_Streaming" = "openai/tests/openai/test_openai_chat_client.py::test_streaming_reasoning_deltas_then_done_no_duplication"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ReasoningTextDelta_Streaming_PreservesEncryptedContent" = "openai/tests/openai/test_openai_chat_client.py::test_streamed_reasoning_text_is_stored_once_and_replayed"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ResponseWithRefusalContent_ParsesCorrectly" = "openai/tests/openai/test_openai_chat_client.py::test_response_content_creation_with_refusal"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ResponseWithUsageDetails_ParsesTokenCounts" = "openai/tests/openai/test_openai_chat_client.py::test_usage_details_with_cached_tokens"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::StreamingErrorUpdate_DocumentedFormat_ParsesCorrectly" = "openai/tests/openai/test_openai_chat_client.py::test_streaming_error_event_preserves_provider_details"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::StreamingResponseWithAnnotations_HandlesCorrectly" = "openai/tests/openai/test_openai_chat_client.py::test_streaming_completed_text_preserves_annotations_without_replaying_text"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::StreamingResponseWithFailedUpdate_HandlesCorrectly" = "openai/tests/openai/test_openai_chat_client.py::test_streaming_terminal_response_sets_finish_reason"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::StreamingResponseWithInProgressUpdate_HandlesCorrectly" = "openai/tests/openai/test_openai_chat_client.py::test_streaming_response_in_progress_type"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::StreamingResponseWithIncompleteUpdate_HandlesCorrectly" = "openai/tests/openai/test_openai_chat_client.py::test_streaming_terminal_response_sets_finish_reason"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::StreamingResponseWithRefusalUpdate_HandlesCorrectly" = "openai/tests/openai/test_openai_chat_client.py::test_streaming_text_done_events_replace_deltas"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolCallResult_DataContent_SerializesAsInputImage" = "openai/tests/openai/test_openai_chat_client.py::test_prepare_content_for_openai_function_result_with_rich_items"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolCallResult_MixedContent_SerializesCorrectly" = "openai/tests/openai/test_openai_chat_client.py::test_prepare_content_for_openai_function_result_with_rich_items"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolCallResult_ObjectSerialization_SerializesCorrectly" = "openai/tests/openai/test_openai_chat_client.py::test_prepare_content_for_openai_normalizes_unsupported_falsey_function_output"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolCallResult_StringFallback_SerializesCorrectly" = "openai/tests/openai/test_openai_chat_client.py::test_prepare_content_for_openai_function_result_without_items"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolCallResult_UriContent_SerializesAsInputImage" = "openai/tests/openai/test_openai_chat_client.py::test_function_call_output_rich_parts_roundtrip"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_NoFunctionTools_NonStreaming" = "openai/tests/openai/test_openai_chat_client.py::test_prepare_tools_for_openai_with_raw_image_generation"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_OnlyToolSearch_NonStreaming" = "openai/tests/openai/test_openai_chat_client.py::test_prepare_tools_for_openai_with_raw_image_generation"
+"OpenAIResponseClientTests.cs::OpenAIResponseClientTests::WebSearchTool_NonStreaming" = "openai/tests/openai/test_openai_chat_client.py::test_parse_response_from_openai_with_web_search_call"
+
+[[skip]]
+reason = "C# only: null checks of arguments, and the lookup of an inner object by its type."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::AsIChatClient_InvalidArgs_Throws",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::GetStreamingResponseAsync_NullMessages_ThrowsSynchronously",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::GetService_SuccessfullyReturnsUnderlyingClient",
+]
+
+[[skip]]
+reason = "A trivial property test: the client returns the address and the model that it was created with."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::AsIChatClient_ProducesExpectedMetadata",
+]
+
+[[skip]]
+reason = "C# has a second options object of the OpenAI library next to its own options, and these tests say which one wins. Python and Rust have one set of options."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ChatOptions_DoNotOverwrite_NotNullPropertiesInRawRepresentation_NonStreaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ConversationId_ChatOptionsOverridesRawRepresentationResponseId_NonStreaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ConversationId_RawRepresentationConversationIdTakesPrecedence_NonStreaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ConversationId_RawRepresentationPreviousResponseIdTakesPrecedence_NonStreaming",
+]
+
+[[skip]]
+reason = "C# translates its own enum values for the reasoning effort and summary. Python sends the `reasoning` object as the caller wrote it."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ReasoningOptions_EffortAndOutput_ProducesExpectedJson",
+]
+
+[[skip]]
+reason = "Python behaves differently: when the answer does not repeat the conversation, Python reports the response id as the conversation id. .NET keeps the `conv_` id of the request."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ConversationId_AsConversationId_NonStreaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ConversationId_AsConversationId_Streaming",
+]
+
+[[skip]]
+reason = "Python behaves differently: only the option `store` of the request counts. When the service alone says `store: false`, Python still reports the response id as the conversation id. .NET reports none."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ConversationId_ReturnsNullWhenResponseStoreFieldFalse_NonStreaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ConversationId_ReturnsNullWhenResponseStoreFieldFalse_Streaming",
+]
+
+[[skip]]
+reason = "Python behaves differently: the updates before the last event have the model name of the client, not the one of the answer. The model in the request is prepared as in the whole mode, which has its own test."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ChatOptions_ModelId_OverridesClientModel_Streaming",
+]
+
+[[skip]]
+reason = "Python behaves differently: a function tool is always sent with `strict: false`. .NET reads the value from the options."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ChatOptions_StrictRespected",
+]
+
+[[skip]]
+reason = "Python behaves differently: it always sends `additionalProperties: false` at the root of a tool schema. .NET keeps the value of the schema. That streamed arguments arrive once is checked by StreamingResponseWithFunctionCallOutput_YieldsFunctionResultContent in this list."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::Tool_SchemaWithObjectAdditionalProperties_FunctionCallArgumentsReceived",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::Tool_SchemaWithObjectAdditionalProperties_Streaming_FunctionCallArgumentsReceived",
+]
+
+[[skip]]
+reason = "Python behaves differently: its token has only the response id, so a stream cannot go on after a known event. In .NET each update has a token with its position."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::GetStreamingResponseAsync_BackgroundResponses",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::GetStreamingResponseAsync_BackgroundResponses_StreamResumption",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::GetStreamingResponseAsync_BackgroundResponses_StreamResumption",
+]
+
+[[skip]]
+reason = "Python behaves differently: messages next to a continuation token are not sent, and there is no error. .NET refuses them."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::GetContinuationToken_WithMessages_ThrowsException",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::GetResponseAsync_BackgroundResponses_PollingCall_WithMessages",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::GetStreamingResponseAsync_BackgroundResponses_StreamResumption_WithMessages",
+]
+
+[[skip]]
+reason = "Python behaves differently: in a stream it reads a hosted MCP call from its first event, where the arguments are still empty. .NET waits for the finished call."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::McpToolCall_ApprovalNotRequired_Streaming",
+]
+
+[[skip]]
+reason = "Python behaves differently: a failed hosted MCP call gives the call without a result, and the error is only in the raw answer. .NET gives a result with the error text."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::McpToolCall_ErrorResponse_NonStreaming",
+]
+
+[[skip]]
+reason = "Python behaves differently: a tool result with only text is sent as one text, and several texts are joined with a line break. .NET sends a list of text parts."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolCallResult_SingleTextContent_SerializesCorrectly",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolCallResult_MultipleTextContents_SerializesCorrectly",
+]
+
+[[skip]]
+reason = "Python behaves differently: a file in a tool result that is named by its id is sent without its file name. .NET also sends the file name."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolCallResult_HostedFileContent_SerializesCorrectly",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolCallResult_HostedFileContentNonImage_SerializesAsInputFile",
+]
+
+[[skip]]
+reason = "Python behaves differently: it sends the link of a file in the field `file_data`. .NET uses `file_url`."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolCallResult_UriContentNonImage_SerializesAsInputFile",
+]
+
+[[skip]]
+reason = "Python behaves differently: it sends the image detail as the caller gave it, also a wrong value such as 42. .NET leaves a wrong value out."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::UserMessageWithInvalidImageDetail_OmitsDetail",
+]
+
+[[skip]]
+reason = "Python behaves differently: the end user id of the answer is only in the raw answer."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ResponseWithEndUserId_IncludesInAdditionalProperties",
+]
+
+[[skip]]
+reason = "Python behaves differently: the error of a failed whole answer is only in the raw answer. .NET adds an error content to the last message."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ResponseWithError_IncludesInAdditionalPropertiesAndMessage",
+]
+
+[[skip]]
+reason = "Python behaves differently: every message of an answer is an assistant message, and only its text and refusal parts are read. .NET also reads user messages with images."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ResponseWithInputImageDataUri_ParsesAsDataContent",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ResponseWithInputImageHttpUrl_ParsesAsUriContent",
+]
+
+[[skip]]
+reason = "Python behaves differently: in a stream the web search call keeps the data of its first event, and the final query and sources are in the result. .NET adds the final query to the call."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::WebSearchTool_Streaming",
+]
+
+[[skip]]
+reason = "The test asks the live OpenAI service and checks what the model says. The request and the reading of the answer have offline tests in this list or in Python."
+tests = [
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::GetResponseAsync_BackgroundResponses",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::GetStreamingResponseAsync_BackgroundResponses",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::RemoteMCP_CallTool_ApprovalNeverRequired",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::RemoteMCP_CallTool_ApprovalRequired",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::RemoteMCP_ListTools",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::ToolCallResult_MultipleAIContents",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::ToolCallResult_PdfDataContent",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::ToolCallResult_TextContent",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseCodeInterpreter_ProducesCodeExecutionResults",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseImageGeneration_ProducesImageContent",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseWebSearch_AnnotationsReflectResults",
+]
+
+[[skip]]
+reason = "The same statement as `NoPolicyRegistered_MeaiUserAgentStillEmitted`, which is in the list `new`."
+tests = [
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::RequestHeaders_UserAgent_ContainsMEAI",
+]
+
+[[skip]]
+reason = "Python behaves differently: in a stream, the updates before the last event have the model name of the client, not the one of the answer. The model in the request is prepared as in the whole mode, which has its own test."
+tests = [
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::ChatOptions_ModelId_OverridesClientModel_Streaming",
+]
+
+[[skip]]
+reason = "Python behaves differently: an assistant message without any content is not sent. .NET sends it with an empty text."
+tests = [
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::EmptyAssistantMessage_NonStreaming",
+]
+
+[[skip]]
+reason = "C# only: null checks of arguments."
+tests = [
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsIChatClient_InvalidArgs_Throws",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_FromResponseItems_WithNullArgument_ThrowsArgumentNullException",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatCompletion_WithNullArgument_ThrowsArgumentNullException",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithNullTool_ThrowsArgumentNullException",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithNullArgument_ThrowsArgumentNullException",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithNullArgument_ThrowsArgumentNullException",
+  "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::AddPolicy_NullPolicy_Throws",
+]
+
+[[skip]]
+reason = "C# only: null check of the argument. The test itself says that it cannot build an answer of the service, so it checks nothing else."
+tests = [
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatResponse_ConvertsOpenAIResponse",
+]
+
+[[skip]]
+reason = "C# only: finding an inner object or a stable instance through the service locator `GetService`, also through a chain of wrappers."
+tests = [
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::GetService_ChatClient_SuccessfullyReturnsUnderlyingClient",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::GetService_OpenAIClient_SuccessfullyReturnsUnderlyingClient",
+  "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_OpenAIChatClient_ReturnsStableInstance",
+  "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_OpenAIResponseClient_ReturnsInstance",
+  "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_ReachableThroughDecoratorChain",
+]
+
+[[skip]]
+reason = "C# only: a list of request policies that threads change while the client is in use. In Rust the transport and its headers are fixed when the client is built."
+tests = [
+  "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::AddPolicy_Concurrent_AllPoliciesRetained",
+]
+
+[[skip]]
+reason = "Python behaves differently: an own `User-Agent` that the client gets when it is built does not replace the name of the framework. Python puts its name in front and keeps the own text after it."
+tests = [
+  "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::AddPolicy_CustomUserAgent_ReplacesMeaiHeader",
+]
+
+[[skip]]
+reason = "C# only: an overload that takes a `Uri` object in place of a text, or a wrapper that puts a tool type of the OpenAI library into the tool list."
+tests = [
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedMcpServerToolWithUri_ProducesValidMcpTool",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::ListAddResponseTool_AddsToolCorrectly",
+]
+
+[[skip]]
+reason = "C# only: two conversions give two different object instances."
+tests = [
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedToolSearchTool_ProducesNewInstanceEachTime",
+]
+
+[[skip]]
+reason = "Python behaves differently: it always sets `additionalProperties` to false at the root of a tool schema. .NET keeps a schema that the caller wrote for free extra arguments."
+tests = [
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatTool_ExplicitSchema_PreservesObjectAdditionalProperties",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_ExplicitSchema_PreservesObjectAdditionalProperties",
+]
+
+[[skip]]
+reason = "In Python the list of vector stores is a required argument of the file search builder. In .NET it can be left out, and the test checks that it is then empty. The limit in the same test has its own test, which is in the list `new`."
+tests = [
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedFileSearchTool_ProducesValidFileSearchTool",
+]
+
+[[skip]]
+reason = "Python behaves differently: it knows no connectors. It always sends the server address and leaves the token in the headers. .NET moves the token to the field `authorization` when the address is a connector id."
+tests = [
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedMcpServerToolConnector_ExtractsAuthToken",
+]
+
+[[skip]]
+reason = "Python behaves differently: a JSON tool of an unknown type is sent unchanged, and an object that is not a tool makes the request fail. .NET leaves it out without a message."
+tests = [
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithUnknownToolType_ReturnsNull",
+]
+
+[[skip]]
+reason = "Python behaves differently: when one assistant message has a text and a tool call, Python sends the call first and the text after it. .NET keeps the order of the message. No Python test shows this order, so our design asks for an own Rust test of it."
+tests = [
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseItems_ProducesExpectedOutput",
+]
+
+[[skip]]
+reason = "Python behaves differently: it builds the items from the typed contents and leaves out a content of an unknown type, also when it holds a raw item. .NET sends any raw OpenAI object inside a message back unchanged."
+tests = [
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseItems_RoundtripsRawRepresentation",
+]
+
+[[skip]]
+reason = "Python behaves differently: the result of a hosted MCP call always goes to the field `output`, also when it is an error. .NET writes errors to `error`. A Python test covers the good result."
+tests = [
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseItems_McpServerToolContents_RoundtripsToolOutputAndError",
+]
+
+[[skip]]
+reason = "Python behaves differently: a finished item gives other contents. For example, Python gives a search call when the item starts and only the result when it ends, takes function calls from the argument events, and ignores approval answers and apply-patch items. The item types that Python knows have their own Python tests."
+tests = [
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatResponseUpdatesAsync_ConvertsOpenAIStreamingResponseUpdates",
+]
+
+[[skip]]
+reason = "This is one large test about C# object identity (`RawRepresentation` is the same instance) for thirteen item types. Python gives nothing for apply-patch items and approval answers. The item types that Python knows have their own Python tests."
+tests = [
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_FromResponseItems_AllContentTypes_SetsRawRepresentation",
+]
+
+[[skip]]
+reason = "Python behaves differently: an answer without items gives one assistant message without content. .NET gives no message."
+tests = [
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_FromResponseItems_WithEmptyCollection_ReturnsEmptyCollection",
+]
+
+[[skip]]
+reason = "Python behaves differently: it keeps the search action of the service unchanged, with `query` and `queries` as they came. .NET makes one list of queries from them."
+tests = [
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_WebSearchCallResponseItem_FallsBackToDeprecatedQueryWhenNoQueriesArray",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_WebSearchCallResponseItem_NullQueriesWhenNeitherFieldPresent",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_WebSearchCallResponseItem_QueriesArrayPreferredOverDeprecatedQuery",
+]

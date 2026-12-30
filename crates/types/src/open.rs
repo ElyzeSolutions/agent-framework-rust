@@ -83,3 +83,13 @@ open_name! {
         CONTENT_FILTER = "content_filter",
     }
 }
+
+open_name! {
+    /// What a text of the model is for. A model that says nothing about it gives texts without a phase.
+    Phase {
+        /// The model tells what it does. The answer comes later.
+        COMMENTARY = "commentary",
+        /// The answer.
+        FINAL_ANSWER = "final_answer",
+    }
+}

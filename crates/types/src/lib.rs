@@ -4,8 +4,10 @@
 
 mod annotation;
 mod content;
+mod data_uri;
 mod error;
 mod json_text;
+mod media_type;
 mod message;
 mod open;
 mod props;
@@ -22,8 +24,12 @@ pub use content::{
     McpCall, McpResult, MediaContent, MergeMode, OtherContent, ReasoningContent, SafetyCheck,
     SearchCall, SearchResult, ShellCall, ShellOutput, ShellResult, TextContent, ToolOutput,
 };
+pub use data_uri::DataUri;
 pub use error::{Error, ErrorKind, Result};
 pub use json_text::{Letters, spaced_json};
+pub use media_type::{
+    detect_media_type, detect_media_type_of_base64, detect_media_type_of_data_uri,
+};
 pub use message::Message;
 pub use open::{FinishReason, Role};
 pub use props::{JsonMap, get_property, merge_properties, with_property};

@@ -3,6 +3,7 @@
 use serde::{Serialize, Serializer};
 use serde_json::Value;
 
+use super::call::HIDDEN_ERROR;
 use super::{Content, ContentKind, MergeMode, ToolOutput};
 use crate::{Annotation, JsonMap};
 
@@ -65,8 +66,39 @@ struct Written<'a> {
     additional_properties: &'a JsonMap,
     #[serde(skip_serializing_if = "Option::is_none")]
     annotations: Option<&'a [Annotation]>,
-    #[serde(flatten)]
+    #[serde(flatten, serialize_with = "without_errors")]
     unknown: &'a JsonMap,
+}
+
+/// Writes fields that no type of this version uses. The text of an error must not get out through them either.
+pub(super) fn without_errors<S: Serializer>(
+    fields: &JsonMap,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    if fields.is_empty() {
+        return fields.serialize(serializer);
+    }
+    let mut fields = fields.clone();
+    hide_errors(&mut fields);
+    fields.serialize(serializer)
+}
+
+/// Hides the error of a content, and the errors in the fields that can hold only other contents.
+fn hide_errors(fields: &mut JsonMap) {
+    if let Some(error) = fields.get_mut("exception").filter(|error| !error.is_null()) {
+        *error = Value::from(HIDDEN_ERROR);
+    }
+    for name in ["function_call", "screenshot"] {
+        if let Some(Value::Object(inner)) = fields.get_mut(name) {
+            hide_errors(inner);
+        }
+    }
+    for name in ["items", "inputs", "outputs"] {
+        if let Some(Value::Array(list)) = fields.get_mut(name) {
+            let inner = list.iter_mut().filter_map(Value::as_object_mut);
+            inner.for_each(hide_errors);
+        }
+    }
 }
 
 impl Serialize for Content {

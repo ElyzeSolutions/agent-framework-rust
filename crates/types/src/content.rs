@@ -129,7 +129,7 @@ pub struct OtherContent {
     #[serde(skip)]
     pub type_name: String,
     /// All its fields, without the ones that [`Content`] has.
-    #[serde(flatten)]
+    #[serde(flatten, serialize_with = "write::without_errors")]
     pub fields: JsonMap,
 }
 
@@ -402,22 +402,15 @@ impl std::fmt::Display for Content {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.kind {
             ContentKind::Text(body) => f.write_str(&body.text),
-            ContentKind::Error(ErrorContent {
-                message,
-                error_code: Some(code),
-                ..
-            }) => {
-                write!(
-                    f,
-                    "Error {code}: {}",
-                    message.as_deref().unwrap_or_default()
-                )
+            ContentKind::Error(error) => {
+                // An empty code or message says as little as none.
+                let message = error.message.as_deref().unwrap_or_default();
+                match error.error_code.as_deref().unwrap_or_default() {
+                    "" if message.is_empty() => f.write_str("Unknown error"),
+                    "" => f.write_str(message),
+                    code => write!(f, "Error {code}: {message}"),
+                }
             }
-            ContentKind::Error(ErrorContent {
-                message: Some(message),
-                ..
-            }) => f.write_str(message),
-            ContentKind::Error(_) => f.write_str("Unknown error"),
             other => write!(f, "Content(type={})", other.type_name()),
         }
     }

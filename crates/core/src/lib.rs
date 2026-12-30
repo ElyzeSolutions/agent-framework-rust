@@ -55,6 +55,7 @@ pub use tool::{
     ArgumentError, Execution, IntoToolOutput, Json, LiveTools, Tool, ToolBody, ToolContext,
     ToolError, ToolRunner, ToolSpec, canonical_schema, join_tools,
 };
+pub use tool::{ToolEffect, ToolGroup, ToolVisibility};
 pub use values::Values;
 
 use std::future::Future;

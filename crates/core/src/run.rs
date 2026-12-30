@@ -98,7 +98,15 @@ pub trait MessageSource: Send + Sync {
 /// Limits of a run, and what happens at them.
 ///
 /// At a limit the run does not fail: the model gets one last call without tools, so the person gets an answer.
+///
+/// ```
+/// use agent_framework_core::RunLimits;
+///
+/// let limits = RunLimits::default().with_model_calls(10);
+/// # assert_eq!((limits.model_calls, limits.failed_batches), (10, 3));
+/// ```
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct RunLimits {
     /// The most model calls that can use tools.
     pub model_calls: u32,
@@ -123,5 +131,42 @@ impl Default for RunLimits {
             time: None,
             failed_batches: 3,
         }
+    }
+}
+
+impl RunLimits {
+    /// Sets the most model calls that can use tools.
+    #[must_use]
+    pub fn with_model_calls(mut self, limit: u32) -> Self {
+        self.model_calls = limit;
+        self
+    }
+
+    /// Sets the most tool calls. The last batch can pass this limit, see [`exact`](Self::exact).
+    #[must_use]
+    pub fn with_tool_calls(mut self, limit: NonZeroU32) -> Self {
+        self.tool_calls = Some(limit);
+        self
+    }
+
+    /// No call passes the limit of tool calls.
+    #[must_use]
+    pub fn exact(mut self) -> Self {
+        self.is_exact = true;
+        self
+    }
+
+    /// Sets the longest time.
+    #[must_use]
+    pub fn with_time(mut self, limit: Duration) -> Self {
+        self.time = Some(limit);
+        self
+    }
+
+    /// Sets the most batches in a row with an error.
+    #[must_use]
+    pub fn with_failed_batches(mut self, limit: u32) -> Self {
+        self.failed_batches = limit;
+        self
     }
 }

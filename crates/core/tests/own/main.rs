@@ -5,6 +5,7 @@ mod agent;
 mod compaction;
 mod events;
 mod facts;
+mod history;
 mod middleware;
 mod session;
 mod stream;

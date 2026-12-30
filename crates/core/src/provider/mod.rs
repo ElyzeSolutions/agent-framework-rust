@@ -5,7 +5,7 @@ mod turn;
 
 use agent_framework_types::Result;
 
-pub use history::{History, HistoryStore, SaveContext};
+pub use history::{Checkpoint, History, HistoryBudget, HistoryStore, LoadedHistory, SaveContext};
 pub use turn::{FinishedTurn, Turn};
 
 use crate::BoxFuture;

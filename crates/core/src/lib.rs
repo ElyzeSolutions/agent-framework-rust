@@ -42,7 +42,10 @@ pub use observer::{PrefixPart, RunEvent, RunObserver, ToolStatus, Verdict};
 pub use options::{
     ChatOptions, Instructions, JsonSchemaFormat, ResponseFormat, ToolChoice, ToolMode,
 };
-pub use provider::{ContextProvider, FinishedTurn, History, HistoryStore, SaveContext, Turn};
+pub use provider::{
+    Checkpoint, ContextProvider, FinishedTurn, History, HistoryBudget, HistoryStore, LoadedHistory,
+    SaveContext, Turn,
+};
 pub use run::{
     CallPurpose, FinalReason, MessageSource, ModelCallInfo, PartialRun, RunControl, RunLimits,
 };

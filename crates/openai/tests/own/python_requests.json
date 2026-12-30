@@ -1,0 +1,4564 @@
+[
+ {
+  "why": "text goes behind the calls of its message",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text",
+      "text": "one"
+     },
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     },
+     {
+      "type": "text",
+      "text": "two"
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "ok",
+      "items": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "id": "fc_call_1",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{}"
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "one",
+       "annotations": []
+      },
+      {
+       "type": "output_text",
+       "text": "two",
+       "annotations": []
+      }
+     ]
+    },
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": "ok"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a system message stays a message",
+  "messages": [
+   {
+    "role": "system",
+    "contents": [
+     {
+      "type": "text",
+      "text": "rules"
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "system",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "rules"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a developer message with an image",
+  "messages": [
+   {
+    "role": "developer",
+    "contents": [
+     {
+      "type": "text",
+      "text": "look"
+     },
+     {
+      "type": "uri",
+      "uri": "https://x.test/a.png",
+      "media_type": "image/png"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "developer",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "look"
+      },
+      {
+       "type": "input_image",
+       "image_url": "https://x.test/a.png",
+       "detail": "auto"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a tool message with a text",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "ok",
+      "items": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     {
+      "type": "text",
+      "text": "note"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": "ok"
+    },
+    {
+     "type": "message",
+     "role": "tool",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "note"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "an empty text",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": ""
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": ""
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a message without contents",
+  "messages": [
+   {
+    "role": "user",
+    "contents": []
+   },
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a search between two texts",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text",
+      "text": "a"
+     },
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "web_search",
+      "arguments": {
+       "type": "open_page",
+       "url": "https://x.test"
+      }
+     },
+     {
+      "type": "text",
+      "text": "b"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "a",
+       "annotations": []
+      }
+     ]
+    },
+    {
+     "type": "web_search_call",
+     "id": "s_1",
+     "status": "incomplete",
+     "action": {
+      "type": "open_page",
+      "url": "https://x.test"
+     }
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "b",
+       "annotations": []
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a computer call between two texts",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text",
+      "text": "a"
+     },
+     {
+      "type": "computer_tool_call",
+      "id": "cu_1",
+      "call_id": "call_1",
+      "actions": [
+       {
+        "type": "wait"
+       }
+      ]
+     },
+     {
+      "type": "text",
+      "text": "b"
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "text",
+      "text": "c"
+     },
+     {
+      "type": "computer_tool_result",
+      "call_id": "call_1",
+      "screenshot": {
+       "type": "uri",
+       "uri": "https://x.test/a.png",
+       "media_type": "image/png"
+      }
+     },
+     {
+      "type": "text",
+      "text": "d"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "a",
+       "annotations": []
+      }
+     ]
+    },
+    {
+     "type": "computer_call",
+     "id": "cu_1",
+     "call_id": "call_1",
+     "actions": [
+      {
+       "type": "wait"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "b",
+       "annotations": []
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "tool",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "c"
+      }
+     ]
+    },
+    {
+     "type": "computer_call_output",
+     "call_id": "call_1",
+     "output": {
+      "type": "computer_screenshot",
+      "image_url": "https://x.test/a.png"
+     }
+    },
+    {
+     "type": "message",
+     "role": "tool",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "d"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a call id with the prefix of an item",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "function_call",
+      "call_id": "fc_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "fc_1",
+      "result": "ok",
+      "items": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "fc_1",
+     "id": "fc_1",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{}"
+    },
+    {
+     "call_id": "fc_1",
+     "type": "function_call_output",
+     "output": "ok"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a call with an item id without its prefix",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false,
+      "additional_properties": {
+       "openai": {
+        "item_id": "own"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "id": "fc_own",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "the new place of an item id wins",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false,
+      "additional_properties": {
+       "openai": {
+        "item_id": "fc_new"
+       },
+       "fc_id": "fc_old"
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "id": "fc_new",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a null in the new place hides the old one",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false,
+      "additional_properties": {
+       "openai": {
+        "item_id": null
+       },
+       "fc_id": "fc_old"
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "id": "fc_call_1",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a call with a status",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false,
+      "status": "completed"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "id": "fc_call_1",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{}",
+     "status": "completed"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "an old status in the properties",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false,
+      "additional_properties": {
+       "status": "incomplete"
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "id": "fc_call_1",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{}",
+     "status": "incomplete"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "two calls with the same id",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     },
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "ok",
+      "items": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     },
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "ok",
+      "items": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "id": "fc_call_1",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{}"
+    },
+    {
+     "call_id": "call_1",
+     "id": "fc_call_1",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{}"
+    },
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": "ok"
+    },
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": "ok"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a call without an id",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "function_call",
+      "call_id": "",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     },
+     {
+      "type": "text",
+      "text": "text"
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "text",
+       "annotations": []
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a result without a call",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_9",
+      "result": "ok",
+      "items": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_9",
+     "type": "function_call_output",
+     "output": "ok"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a result without an id",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "",
+      "result": "ok",
+      "items": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "",
+     "type": "function_call_output",
+     "output": "ok"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a result with an image",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "text",
+      "items": [
+       {
+        "type": "text",
+        "text": "text"
+       },
+       {
+        "type": "uri",
+        "uri": "https://x.test/a.png",
+        "media_type": "image/png"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": [
+      {
+       "type": "input_text",
+       "text": "text"
+      },
+      {
+       "type": "input_image",
+       "image_url": "https://x.test/a.png",
+       "detail": "auto"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a result with marks for the cache",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "text",
+      "items": [
+       {
+        "type": "text",
+        "text": "text",
+        "additional_properties": {
+         "prompt_cache_breakpoint": {
+          "mode": "explicit"
+         }
+        }
+       },
+       {
+        "type": "uri",
+        "uri": "https://x.test/a.png",
+        "media_type": "image/png",
+        "additional_properties": {
+         "prompt_cache_breakpoint": {
+          "mode": "explicit"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": [
+      {
+       "type": "input_text",
+       "text": "text"
+      },
+      {
+       "type": "input_image",
+       "image_url": "https://x.test/a.png",
+       "detail": "auto",
+       "prompt_cache_breakpoint": {
+        "mode": "explicit"
+       }
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a result with a content that has no form",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "text",
+      "items": [
+       {
+        "type": "uri",
+        "uri": "https://x.test/a.png",
+        "media_type": "image/png"
+       },
+       {
+        "type": "error",
+        "message": "x"
+       },
+       {
+        "type": "data",
+        "uri": "data:audio/ogg;base64,AAAA",
+        "media_type": "audio/ogg"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": [
+      {
+       "type": "input_image",
+       "image_url": "https://x.test/a.png",
+       "detail": "auto"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a result with only a content that has no form",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "",
+      "items": [
+       {
+        "type": "data",
+        "uri": "data:audio/ogg;base64,AAAA",
+        "media_type": "audio/ogg"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": ""
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a result with an exception",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "Error: failed",
+      "items": [
+       {
+        "type": "text",
+        "text": "Error: failed"
+       }
+      ],
+      "exception": "private"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": "Error: failed"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a result with a null",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": null,
+      "items": null
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": ""
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a result with letters of another language",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": {
+       "a": "Zürich",
+       "b": [
+        1,
+        2.5,
+        null
+       ]
+      },
+      "items": null
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": "{\"a\": \"Z\\u00fcrich\", \"b\": [1, 2.5, null]}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a result with a list",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": [
+       {
+        "type": "input_text",
+        "text": "a"
+       }
+      ],
+      "items": null
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": [
+      {
+       "type": "input_text",
+       "text": "a"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "reasoning alone without encryption",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "thinking"
+     },
+     {
+      "type": "text",
+      "text": "answer"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "answer",
+       "annotations": []
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "reasoning alone with encryption",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "thinking",
+      "protected_data": "secret"
+     },
+     {
+      "type": "text",
+      "text": "answer"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "reasoning",
+     "id": "rs_1",
+     "summary": [
+      {
+       "type": "summary_text",
+       "text": "thinking"
+      }
+     ],
+     "encrypted_content": "secret"
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "answer",
+       "annotations": []
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "reasoning without an id",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": null,
+      "text": "thinking"
+     },
+     {
+      "type": "text",
+      "text": "answer"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "answer",
+       "annotations": []
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "reasoning without an id before a call",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": null,
+      "text": "thinking"
+     },
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Stateless replay cannot reconstruct reasoning item(s) <missing provider reasoning id> for call(s) call_1 because required reasoning replay data is missing or invalid. Keep the encrypted reasoning content of each reasoning item in the saved history, use service-side continuation, or use explicitly configured atomic compaction to exclude each complete reasoning/tool-call group."
+ },
+ {
+  "why": "reasoning in two parts",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "one",
+      "protected_data": "secret"
+     },
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "two"
+     },
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "reasoning",
+     "id": "rs_1",
+     "summary": [
+      {
+       "type": "summary_text",
+       "text": "one"
+      },
+      {
+       "type": "summary_text",
+       "text": "two"
+      }
+     ],
+     "encrypted_content": "secret"
+    },
+    {
+     "call_id": "call_1",
+     "id": "fc_call_1",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "reasoning in two messages",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "one",
+      "protected_data": "secret"
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "two"
+     },
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "reasoning",
+     "id": "rs_1",
+     "summary": [
+      {
+       "type": "summary_text",
+       "text": "one"
+      },
+      {
+       "type": "summary_text",
+       "text": "two"
+      }
+     ],
+     "encrypted_content": "secret"
+    },
+    {
+     "call_id": "call_1",
+     "id": "fc_call_1",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "encryption only in the second part",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "one"
+     },
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "two",
+      "protected_data": "secret"
+     },
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "reasoning",
+     "id": "rs_1",
+     "summary": [
+      {
+       "type": "summary_text",
+       "text": "one"
+      },
+      {
+       "type": "summary_text",
+       "text": "two"
+      }
+     ],
+     "encrypted_content": "secret"
+    },
+    {
+     "call_id": "call_1",
+     "id": "fc_call_1",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "reasoning without a text",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "",
+      "protected_data": "secret"
+     },
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "reasoning",
+     "id": "rs_1",
+     "summary": [],
+     "encrypted_content": "secret"
+    },
+    {
+     "call_id": "call_1",
+     "id": "fc_call_1",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a reasoning text and no summary",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "thinking",
+      "protected_data": "secret",
+      "additional_properties": {
+       "reasoning_text": true
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "reasoning",
+     "id": "rs_1",
+     "summary": [],
+     "encrypted_content": "secret",
+     "content": [
+      {
+       "type": "reasoning_text",
+       "text": "thinking"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a reasoning text and a summary",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "thinking",
+      "protected_data": "secret",
+      "additional_properties": {
+       "openai": {
+        "reasoning_text": "long"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "reasoning",
+     "id": "rs_1",
+     "summary": [],
+     "encrypted_content": "secret",
+     "content": [
+      {
+       "type": "reasoning_text",
+       "text": "long"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "the old place of the encryption",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "thinking",
+      "additional_properties": {
+       "encrypted_content": "old"
+      }
+     },
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "reasoning",
+     "id": "rs_1",
+     "summary": [
+      {
+       "type": "summary_text",
+       "text": "thinking"
+      }
+     ],
+     "encrypted_content": "old"
+    },
+    {
+     "call_id": "call_1",
+     "id": "fc_call_1",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a user message between reasoning and call",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "thinking"
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    },
+    {
+     "call_id": "call_1",
+     "id": "fc_call_1",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "only the result follows from reasoning",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "thinking"
+     },
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "ok",
+      "items": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Stateless replay cannot reconstruct reasoning item(s) rs_1 for call(s) call_1 because required reasoning replay data is missing or invalid. Keep the encrypted reasoning content of each reasoning item in the saved history, use service-side continuation, or use explicitly configured atomic compaction to exclude each complete reasoning/tool-call group."
+ },
+ {
+  "why": "reasoning before a hosted shell call",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "thinking"
+     },
+     {
+      "type": "shell_tool_call",
+      "call_id": "sh_1",
+      "commands": [
+       "ls"
+      ],
+      "$raw": {
+       "type": "shell_call",
+       "id": "item_1",
+       "call_id": "sh_1",
+       "status": "completed",
+       "action": {
+        "commands": [
+         "ls"
+        ]
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "shell_call",
+     "id": "item_1",
+     "call_id": "sh_1",
+     "status": "completed",
+     "action": {
+      "commands": [
+       "ls"
+      ]
+     }
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "reasoning before a computer call",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "thinking"
+     },
+     {
+      "type": "computer_tool_call",
+      "id": "cu_1",
+      "call_id": "call_1",
+      "actions": [
+       {
+        "type": "wait"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "computer_tool_result",
+      "call_id": "call_1",
+      "screenshot": {
+       "type": "uri",
+       "uri": "https://x.test/a.png",
+       "media_type": "image/png"
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Stateless replay cannot reconstruct reasoning item(s) rs_1 for call(s) call_1 because required reasoning replay data is missing or invalid. Keep the encrypted reasoning content of each reasoning item in the saved history, use service-side continuation, or use explicitly configured atomic compaction to exclude each complete reasoning/tool-call group."
+ },
+ {
+  "why": "two broken groups in one error",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "thinking"
+     },
+     {
+      "type": "function_call",
+      "call_id": "a",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_2",
+      "text": "thinking"
+     },
+     {
+      "type": "function_call",
+      "call_id": "b",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     },
+     {
+      "type": "function_call",
+      "call_id": "c",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Stateless replay cannot reconstruct reasoning item(s) rs_1 for call(s) a; reasoning item(s) rs_2 for call(s) b, c because required reasoning replay data is missing or invalid. Keep the encrypted reasoning content of each reasoning item in the saved history, use service-side continuation, or use explicitly configured atomic compaction to exclude each complete reasoning/tool-call group."
+ },
+ {
+  "why": "a broken group in a stored conversation",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "thinking"
+     },
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "ok",
+      "items": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {
+   "previous_response_id": "resp_1"
+  },
+  "body": {
+   "previous_response_id": "resp_1",
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": "ok"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a remote call with an object",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "mcp_server_tool_call",
+      "call_id": "mcp_1",
+      "tool_name": "find",
+      "server_name": "docs",
+      "arguments": {
+       "q": "ü",
+       "n": 1
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "mcp_call",
+     "id": "mcp_1",
+     "server_label": "docs",
+     "name": "find",
+     "arguments": "{\"q\": \"\\u00fc\", \"n\": 1}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a remote call without arguments",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "mcp_server_tool_call",
+      "call_id": "mcp_1",
+      "tool_name": "find",
+      "server_name": "docs",
+      "arguments": null
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "mcp_call",
+     "id": "mcp_1",
+     "server_label": "docs",
+     "name": "find",
+     "arguments": ""
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a remote result as a text",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "mcp_server_tool_call",
+      "call_id": "mcp_1",
+      "tool_name": "find",
+      "server_name": "docs",
+      "arguments": "{}"
+     },
+     {
+      "type": "mcp_server_tool_result",
+      "call_id": "mcp_1",
+      "output": "done"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "mcp_call",
+     "id": "mcp_1",
+     "server_label": "docs",
+     "name": "find",
+     "arguments": "{}",
+     "output": "done"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a remote result as a null",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "mcp_server_tool_call",
+      "call_id": "mcp_1",
+      "tool_name": "find",
+      "server_name": "docs",
+      "arguments": "{}"
+     },
+     {
+      "type": "mcp_server_tool_result",
+      "call_id": "mcp_1",
+      "output": null
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "mcp_call",
+     "id": "mcp_1",
+     "server_label": "docs",
+     "name": "find",
+     "arguments": "{}",
+     "output": ""
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a remote result as an object",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "mcp_server_tool_call",
+      "call_id": "mcp_1",
+      "tool_name": "find",
+      "server_name": "docs",
+      "arguments": "{}"
+     },
+     {
+      "type": "mcp_server_tool_result",
+      "call_id": "mcp_1",
+      "output": {
+       "b": 1,
+       "a": "ü"
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "mcp_call",
+     "id": "mcp_1",
+     "server_label": "docs",
+     "name": "find",
+     "arguments": "{}",
+     "output": "{\"b\": 1, \"a\": \"\\u00fc\"}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a remote result as a list",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "mcp_server_tool_call",
+      "call_id": "mcp_1",
+      "tool_name": "find",
+      "server_name": "docs",
+      "arguments": "{}"
+     },
+     {
+      "type": "mcp_server_tool_result",
+      "call_id": "mcp_1",
+      "output": [
+       "a",
+       {
+        "text": "b"
+       },
+       {
+        "c": 1
+       },
+       2
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "mcp_call",
+     "id": "mcp_1",
+     "server_label": "docs",
+     "name": "find",
+     "arguments": "{}",
+     "output": "ab{\"c\": 1}2"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a second remote result",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "mcp_server_tool_call",
+      "call_id": "mcp_1",
+      "tool_name": "find",
+      "server_name": "docs",
+      "arguments": "{}"
+     },
+     {
+      "type": "mcp_server_tool_result",
+      "call_id": "mcp_1",
+      "output": "one"
+     },
+     {
+      "type": "mcp_server_tool_result",
+      "call_id": "mcp_1",
+      "output": "two"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "mcp_call",
+     "id": "mcp_1",
+     "server_label": "docs",
+     "name": "find",
+     "arguments": "{}",
+     "output": "one"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a remote result before its call",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "mcp_server_tool_result",
+      "call_id": "mcp_1",
+      "output": "done"
+     },
+     {
+      "type": "mcp_server_tool_call",
+      "call_id": "mcp_1",
+      "tool_name": "find",
+      "server_name": "docs",
+      "arguments": "{}"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "mcp_call",
+     "id": "mcp_1",
+     "server_label": "docs",
+     "name": "find",
+     "arguments": "{}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a question about a hosted tool without arguments",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "function_approval_request",
+      "id": "ap_1",
+      "function_call": {
+       "type": "function_call",
+       "call_id": "call_1",
+       "name": "f",
+       "arguments": null,
+       "hosted": true,
+       "server_name": "docs"
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "mcp_approval_request",
+     "id": "ap_1",
+     "arguments": null,
+     "name": "f",
+     "server_label": "docs"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a file search in progress",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "file_search",
+      "arguments": {
+       "queries": [
+        "a"
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": "{\"type\": \"file_search_call\", \"id\": \"s_1\", \"status\": \"incomplete\", \"queries\": [\"a\"]}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a file search with results only in its result",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "search_tool_result",
+      "call_id": "s_1",
+      "tool_name": "file_search",
+      "result": {
+       "queries": [
+        "a"
+       ],
+       "results": [
+        {
+         "text": "b"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "file_search_call",
+     "id": "s_1",
+     "status": "completed",
+     "queries": [
+      "a"
+     ],
+     "results": [
+      {
+       "text": "b"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a web search with a status",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "web_search",
+      "arguments": {
+       "type": "open_page",
+       "url": "https://x.test"
+      },
+      "status": "failed"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "web_search_call",
+     "id": "s_1",
+     "status": "failed",
+     "action": {
+      "type": "open_page",
+      "url": "https://x.test"
+     }
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a web search with an unknown status",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "web_search",
+      "arguments": {
+       "type": "open_page",
+       "url": "https://x.test"
+      },
+      "status": "odd"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Native search replay has an unsupported status: 'odd'."
+ },
+ {
+  "why": "a web search with a wrong status and no action",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "web_search",
+      "arguments": {},
+      "status": "odd"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Native search replay has an unsupported status: 'odd'."
+ },
+ {
+  "why": "a search in a page without its pattern",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "web_search",
+      "arguments": {
+       "type": "find_in_page"
+      }
+     },
+     {
+      "type": "text",
+      "text": "b"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "b",
+       "annotations": []
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a result of a search before its call",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "search_tool_result",
+      "call_id": "s_1",
+      "tool_name": "web_search",
+      "result": {
+       "action": {
+        "type": "open_page",
+        "url": "https://x.test"
+       }
+      }
+     },
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "web_search",
+      "arguments": {
+       "type": "open_page",
+       "url": "https://x.test"
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Native search replay has a duplicate web_search call ID 's_1'."
+ },
+ {
+  "why": "two results of one search",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "search_tool_result",
+      "call_id": "s_1",
+      "tool_name": "web_search",
+      "result": {
+       "action": {
+        "type": "open_page",
+        "url": "https://x.test"
+       }
+      }
+     },
+     {
+      "type": "search_tool_result",
+      "call_id": "s_1",
+      "tool_name": "web_search",
+      "result": {
+       "action": {
+        "type": "open_page",
+        "url": "https://x.test"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Native search replay has a duplicate web_search result ID 's_1'."
+ },
+ {
+  "why": "a search without an id",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "search_tool_call",
+      "call_id": "",
+      "tool_name": "web_search",
+      "arguments": {
+       "type": "open_page",
+       "url": "https://x.test"
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Native search replay requires a tool name and call ID."
+ },
+ {
+  "why": "a search of another tool",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "own_search",
+      "arguments": {}
+     },
+     {
+      "type": "text",
+      "text": "b"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "b",
+       "annotations": []
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a file search with a wrong list",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "file_search",
+      "arguments": {
+       "queries": "a"
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Stateless file search replay requires valid original queries."
+ },
+ {
+  "why": "a hosted shell call as it came",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "shell_tool_call",
+      "call_id": "sh_1",
+      "commands": [
+       "ls"
+      ],
+      "$raw": {
+       "type": "shell_call",
+       "id": "item_1",
+       "call_id": "sh_1",
+       "status": "completed",
+       "action": {
+        "commands": [
+         "ls"
+        ]
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "shell_call",
+     "id": "item_1",
+     "call_id": "sh_1",
+     "status": "completed",
+     "action": {
+      "commands": [
+       "ls"
+      ]
+     }
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a hosted shell call without an id",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "shell_tool_call",
+      "call_id": "sh_1",
+      "commands": [
+       "ls"
+      ],
+      "$raw": {
+       "type": "shell_call",
+       "id": null,
+       "call_id": "sh_1",
+       "status": "completed",
+       "action": {
+        "commands": [
+         "ls"
+        ]
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Stateless replay cannot reconstruct shell_call for shell call 'sh_1'. Use service-side continuation or preserve the original provider response item."
+ },
+ {
+  "why": "a hosted shell call in a stored conversation",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "shell_tool_call",
+      "call_id": "sh_1",
+      "commands": [
+       "ls"
+      ],
+      "$raw": null
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "previous_response_id": "resp_1"
+  },
+  "body": {
+   "previous_response_id": "resp_1",
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "an empty shell result",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "shell_tool_result",
+      "call_id": "sh_1",
+      "outputs": []
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "shell_call_output",
+     "call_id": "sh_1",
+     "output": []
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a shell result with a limit",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "shell_tool_result",
+      "call_id": "sh_1",
+      "outputs": [],
+      "max_output_length": 10
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "shell_call_output",
+     "call_id": "sh_1",
+     "output": [],
+     "max_output_length": 10
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a local shell result in a stored conversation",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "shell_tool_result",
+      "call_id": "sh_1",
+      "outputs": [],
+      "additional_properties": {
+       "agent_framework.local_tool_result": true
+      }
+     }
+    ]
+   }
+  ],
+  "options": {
+   "previous_response_id": "resp_1"
+  },
+  "body": {
+   "previous_response_id": "resp_1",
+   "input": [
+    {
+     "type": "shell_call_output",
+     "call_id": "sh_1",
+     "output": []
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a local result for the hosted form",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "text",
+      "items": [
+       {
+        "type": "text",
+        "text": "text"
+       }
+      ],
+      "additional_properties": {
+       "openai": {
+        "shell_output_type": "shell_call_output"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "shell_call_output",
+     "output": [
+      {
+       "stdout": "text",
+       "stderr": "",
+       "outcome": {
+        "type": "exit",
+        "exit_code": 0
+       }
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a local result with an object",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": {
+       "stdout": "a",
+       "exit_code": "3"
+      },
+      "items": null,
+      "additional_properties": {
+       "openai": {
+        "shell_output_type": "shell_call_output"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "shell_call_output",
+     "output": [
+      {
+       "stdout": "a",
+       "stderr": "",
+       "outcome": {
+        "type": "exit",
+        "exit_code": 3
+       }
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a local result with a ready output",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": {
+       "output": [
+        {
+         "stdout": "a"
+        }
+       ]
+      },
+      "items": null,
+      "additional_properties": {
+       "openai": {
+        "shell_output_type": "shell_call_output"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "shell_call_output",
+     "output": [
+      {
+       "stdout": "a"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a local result that ran too long",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": {
+       "stdout": "a",
+       "timed_out": true
+      },
+      "items": null,
+      "additional_properties": {
+       "openai": {
+        "shell_output_type": "shell_call_output"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "shell_call_output",
+     "output": [
+      {
+       "stdout": "a",
+       "stderr": "",
+       "outcome": {
+        "type": "timeout"
+       }
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a failed local result for the old form",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "text",
+      "items": [
+       {
+        "type": "text",
+        "text": "text"
+       }
+      ],
+      "exception": "private",
+      "additional_properties": {
+       "openai": {
+        "shell_output_type": "local_shell_call_output",
+        "local_shell_call_item_id": "lsh_1"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "id": "lsh_1",
+     "type": "local_shell_call_output",
+     "output": "{\"stdout\": \"text\", \"exit_code\": 1}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "an old form without an item id",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "ok",
+      "items": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ],
+      "additional_properties": {
+       "openai": {
+        "shell_output_type": "local_shell_call_output"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": "ok"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a computer result with its fields",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "computer_tool_call",
+      "id": "cu_1",
+      "call_id": "call_1",
+      "actions": [
+       {
+        "type": "wait"
+       }
+      ],
+      "status": "completed"
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "computer_tool_result",
+      "call_id": "call_1",
+      "screenshot": {
+       "type": "uri",
+       "uri": "https://x.test/a.png",
+       "media_type": "image/png",
+       "additional_properties": {
+        "detail": "low"
+       }
+      },
+      "id": "out_1",
+      "status": "completed"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "computer_call",
+     "id": "cu_1",
+     "call_id": "call_1",
+     "actions": [
+      {
+       "type": "wait"
+      }
+     ],
+     "status": "completed"
+    },
+    {
+     "type": "computer_call_output",
+     "call_id": "call_1",
+     "output": {
+      "type": "computer_screenshot",
+      "image_url": "https://x.test/a.png",
+      "detail": "low"
+     },
+     "id": "out_1",
+     "status": "completed"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a computer result with a hosted file",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "computer_tool_result",
+      "call_id": "call_1",
+      "screenshot": {
+       "type": "hosted_file",
+       "file_id": "file_1"
+      }
+     }
+    ]
+   }
+  ],
+  "options": {
+   "previous_response_id": "resp_1"
+  },
+  "body": {
+   "previous_response_id": "resp_1",
+   "input": [
+    {
+     "type": "computer_call_output",
+     "call_id": "call_1",
+     "output": {
+      "type": "computer_screenshot",
+      "file_id": "file_1"
+     }
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a file at an address",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "uri",
+      "uri": "https://x.test/a.pdf",
+      "media_type": "application/pdf"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_file",
+       "file_data": "https://x.test/a.pdf"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a wanted file at an address",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "uri",
+      "uri": "https://x.test/a.txt",
+      "media_type": "text/plain",
+      "additional_properties": {
+       "openai": {
+        "content_type": "input_file"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_file",
+       "file_url": "https://x.test/a.txt"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a file with a name",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "data",
+      "uri": "data:application/pdf;base64,AAAA",
+      "media_type": "application/pdf",
+      "additional_properties": {
+       "filename": "a.pdf"
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_file",
+       "file_data": "data:application/pdf;base64,AAAA",
+       "filename": "a.pdf"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "an image with a new detail",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "uri",
+      "uri": "https://x.test/a.png",
+      "media_type": "image/png",
+      "additional_properties": {
+       "openai": {
+        "image_detail": "low"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_image",
+       "image_url": "https://x.test/a.png",
+       "detail": "low"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "an image with a detail of null",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "uri",
+      "uri": "https://x.test/a.png",
+      "media_type": "image/png",
+      "additional_properties": {
+       "detail": null
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_image",
+       "image_url": "https://x.test/a.png",
+       "detail": null
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a hosted file with an image type",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "hosted_file",
+      "file_id": "file_1",
+      "media_type": "image/png"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_image",
+       "file_id": "file_1",
+       "detail": "auto"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "an image of the assistant",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "uri",
+      "uri": "https://x.test/a.png",
+      "media_type": "image/png"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "input_image",
+       "image_url": "https://x.test/a.png",
+       "detail": "auto"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a sound with a mark for the cache",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "data",
+      "uri": "data:audio/wav;base64,AAAA",
+      "media_type": "audio/wav",
+      "additional_properties": {
+       "prompt_cache_breakpoint": {
+        "mode": "explicit"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_audio",
+       "input_audio": {
+        "data": "data:audio/wav;base64,AAAA",
+        "format": "wav"
+       }
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a mark for the cache that is not an object",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "a",
+      "additional_properties": {
+       "prompt_cache_breakpoint": "x"
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "a"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a mark for the cache in the new place",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "a",
+      "additional_properties": {
+       "core": {
+        "prompt_cache_breakpoint": {
+         "mode": "explicit"
+        }
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "a",
+       "prompt_cache_breakpoint": {
+        "mode": "explicit"
+       }
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a citation of a page without a title",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text",
+      "text": "answer",
+      "annotations": [
+       {
+        "type": "citation",
+        "url": "https://x.test",
+        "annotated_regions": [
+         {
+          "type": "text_span",
+          "start_index": 0,
+          "end_index": 6
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "answer",
+       "annotations": [
+        {
+         "type": "url_citation",
+         "url": "https://x.test",
+         "title": "",
+         "start_index": 0,
+         "end_index": 6
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a citation of a page without a region",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text",
+      "text": "answer",
+      "annotations": [
+       {
+        "type": "citation",
+        "url": "https://x.test",
+        "title": "a"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "answer",
+       "annotations": []
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a citation without a source",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text",
+      "text": "answer",
+      "annotations": [
+       {
+        "type": "citation",
+        "title": "a",
+        "annotated_regions": [
+         {
+          "type": "text_span",
+          "start_index": 0,
+          "end_index": 6
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "answer",
+       "annotations": []
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a citation of a file without an index",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text",
+      "text": "answer",
+      "annotations": [
+       {
+        "type": "citation",
+        "file_id": "f",
+        "url": "a.md"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "answer",
+       "annotations": [
+        {
+         "type": "file_citation",
+         "file_id": "f",
+         "filename": "a.md"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "all renamed options",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "max_tokens": 5,
+   "allow_multiple_tool_calls": true,
+   "tools": [
+    {
+     "type": "web_search"
+    }
+   ],
+   "verbosity": "low"
+  },
+  "body": {
+   "tools": [
+    {
+     "type": "web_search"
+    }
+   ],
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model",
+   "parallel_tool_calls": true,
+   "max_output_tokens": 5,
+   "text": {
+    "verbosity": "low"
+   }
+  }
+ },
+ {
+  "why": "options that this service does not have",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "seed": 1,
+   "stop": [
+    "a"
+   ],
+   "frequency_penalty": 0.5,
+   "presence_penalty": 0.5,
+   "logit_bias": {
+    "1": 1.0
+   }
+  },
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "options with a null",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "temperature": null,
+   "reasoning": null,
+   "store": null
+  },
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "options that nobody knows",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "prompt_cache_key": "a",
+   "future": {
+    "a": [
+     1
+    ]
+   }
+  },
+  "body": {
+   "prompt_cache_key": "a",
+   "future": {
+    "a": [
+     1
+    ]
+   },
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a choice without tools",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "tool_choice": "required",
+   "allow_multiple_tool_calls": false
+  },
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "an id of an answer",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "conversation_id": "resp_9"
+  },
+  "body": {
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model",
+   "previous_response_id": "resp_9"
+  }
+ },
+ {
+  "why": "an id of a conversation",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "conversation_id": "conv_9"
+  },
+  "body": {
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model",
+   "conversation": "conv_9"
+  }
+ },
+ {
+  "why": "an id of another form",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "conversation_id": "thread_9"
+  },
+  "body": {
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model",
+   "previous_response_id": "thread_9"
+  }
+ },
+ {
+  "why": "own verbosity and a format",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "text": {
+    "verbosity": "high"
+   },
+   "response_format": {
+    "type": "json_object"
+   }
+  },
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model",
+   "text": {
+    "verbosity": "high",
+    "format": {
+     "type": "json_object"
+    }
+   }
+  }
+ },
+ {
+  "why": "two verbosities",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "text": {
+    "verbosity": "high"
+   },
+   "verbosity": "low"
+  },
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model",
+   "text": {
+    "verbosity": "low"
+   }
+  }
+ },
+ {
+  "why": "the same format two times",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "text": {
+    "format": {
+     "type": "json_object"
+    }
+   },
+   "response_format": {
+    "type": "json_object"
+   }
+  },
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model",
+   "text": {
+    "format": {
+     "type": "json_object"
+    }
+   }
+  }
+ },
+ {
+  "why": "a text that is not an object",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "text": "a"
+  },
+  "error": "text must be a mapping when provided."
+ },
+ {
+  "why": "a schema with a name and without strict",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "response_format": {
+    "type": "json_schema",
+    "name": "a",
+    "schema": {
+     "type": "object"
+    }
+   }
+  },
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model",
+   "text": {
+    "format": {
+     "type": "json_schema",
+     "name": "a",
+     "schema": {
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ {
+  "why": "a schema of another kind",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "response_format": {
+    "$ref": "#/$defs/a",
+    "$defs": {
+     "a": {}
+    }
+   }
+  },
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model",
+   "text": {
+    "format": {
+     "type": "json_schema",
+     "name": "response",
+     "schema": {
+      "$ref": "#/$defs/a",
+      "$defs": {
+       "a": {}
+      }
+     },
+     "strict": true
+    }
+   }
+  }
+ },
+ {
+  "why": "no messages",
+  "messages": [],
+  "options": {},
+  "error": "Messages are required for chat completions"
+ },
+ {
+  "why": "only messages that are not sent",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "error",
+      "message": "x"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Messages are required for chat completions"
+ }
+]

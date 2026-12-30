@@ -179,6 +179,7 @@ fn test_tool_result_plain_outputs_roundtrip_via_dict() {
         "{items:?}"
     );
     assert_eq!(mcp.to_json()["output"], output);
+    assert_eq!(mcp_output(&mcp), &ToolOutput::from(output));
 
     let outputs = json!({"url": "https://example.com/a.png"});
     let image = reread(&Content::image_generation_result("ig_1", outputs.clone()));

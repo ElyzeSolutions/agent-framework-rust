@@ -364,6 +364,8 @@ impl Fields {
 }
 
 fn known_content(value: &Value) -> Option<Content> {
+    // Most JSON of tools has no type. It can be large, so the copy waits for this check.
+    value.get("type")?.as_str()?;
     let content = Content::from_json(value.as_object()?.clone()).ok()?;
     let is_known = !matches!(content.kind, ContentKind::Other(_)) && content.unknown.is_empty();
     is_known.then_some(content)

@@ -1,3 +1,92 @@
 //! Compares the tests of this workspace with the tests of Microsoft.
 
-fn main() {}
+mod catalog;
+mod cli;
+mod error;
+mod files;
+mod judge;
+mod names;
+mod render;
+mod report;
+mod results;
+mod rust_tests;
+mod sources;
+mod upstream;
+
+use std::io::{self, Write};
+use std::process::ExitCode;
+
+use cli::{Arguments, Command, Format};
+use error::Error;
+use report::Report;
+
+fn main() -> ExitCode {
+    let mut out = io::stdout().lock();
+    match cli::parse(std::env::args().skip(1)).and_then(|arguments| run(&arguments, &mut out)) {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
+        // A closed pipe, as in `parity report | head`, is not a mistake.
+        Err(Error::Output(error)) if error.kind() == io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+        Err(error) => {
+            let _ = writeln!(io::stderr(), "error: {error}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// Returns `false` when the command worked and found something wrong.
+fn run(arguments: &Arguments, out: &mut impl Write) -> Result<bool, Error> {
+    let Arguments {
+        command,
+        root,
+        clones,
+    } = arguments;
+    match command {
+        Command::Help => out.write_all(cli::HELP.as_bytes())?,
+        Command::Fetch => {
+            sources::fetch(root, &sources::read(&root.join("parity"))?, clones)?;
+            writeln!(out, "all sources have the revision in sources.toml")?;
+        }
+        Command::Catalog { check: true } => {
+            return show_problems(&catalog::differences(root, clones)?, out);
+        }
+        Command::Catalog { check: false } => {
+            for (file, tests) in catalog::write(root, clones)? {
+                writeln!(out, "{tests:>6} {file}")?;
+            }
+        }
+        Command::Check => return show_problems(&judge::judge(root)?.problems, out),
+        Command::Report {
+            results,
+            format,
+            complete,
+        } => {
+            let outcomes = results.as_deref().map(results::read).transpose()?;
+            let report = Report::new(&judge::judge(root)?.packages, outcomes.as_ref());
+            let text = match format {
+                Format::Table => render::table(&report),
+                Format::List => render::open_tests(&report),
+                Format::Markdown => render::markdown(&report),
+                Format::Json => serde_json::to_string_pretty(&report)? + "\n",
+            };
+            out.write_all(text.as_bytes())?;
+            if *complete && report.missing() > 0 {
+                let missing = report.missing();
+                writeln!(io::stderr(), "not complete: {missing} tests are missing")?;
+                return Ok(false);
+            }
+        }
+    }
+    Ok(true)
+}
+
+fn show_problems(problems: &[String], out: &mut impl Write) -> Result<bool, Error> {
+    for problem in problems {
+        writeln!(out, "{problem}")?;
+    }
+    match problems.len() {
+        0 => writeln!(out, "no problems")?,
+        count => writeln!(out, "problems: {count}")?,
+    }
+    Ok(problems.is_empty())
+}

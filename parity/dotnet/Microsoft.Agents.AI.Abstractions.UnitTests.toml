@@ -1,0 +1,13 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = []
+
+# The Python test with the same behavior.
+[same]
+"AgentSessionStateBagTests.cs::AgentSessionStateBagTests::Constructor_Default_CreatesEmptyStateBag" = "core/tests/core/test_sessions.py::TestAgentSession::test_state_starts_empty"
+
+[[skip]]
+reason = "The session is a reference in Rust. It is never null."
+tests = [
+  "AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::SetInMemoryChatHistory_WithNullSession_ThrowsArgumentNullException",
+  "AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::TryGetInMemoryChatHistory_WithNullSession_ThrowsArgumentNullException",
+]

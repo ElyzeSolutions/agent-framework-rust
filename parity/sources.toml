@@ -1,0 +1,43 @@
+# The versions of Microsoft's projects that the lists in catalog/ come from.
+#
+# `name` is the folder below .cache/upstream. `folder` holds the packages of the source, and `packages` are the ones that
+# this project compares.
+
+[[source]]
+name = "python"
+language = "python"
+repository = "https://github.com/microsoft/agent-framework"
+tag = "python-1.29.0"
+revision = "cfb601ed0db8b41c6834a85b1d7062af8f28d528"
+license = "MIT"
+folder = "python/packages"
+packages = ["core", "openai", "foundry", "azure-cosmos", "azure-cosmos-memory"]
+
+[[source]]
+name = "dotnet"
+language = "dotnet"
+repository = "https://github.com/microsoft/agent-framework"
+tag = "dotnet-1.29.0"
+revision = "05e5fe82a560672d6a04d688e294f5d1732daefc"
+license = "MIT"
+folder = "dotnet/tests"
+packages = [
+  "Microsoft.Agents.AI.Abstractions.UnitTests",
+  "Microsoft.Agents.AI.UnitTests",
+  "Microsoft.Agents.AI.OpenAI.UnitTests",
+  "Microsoft.Agents.AI.Foundry.UnitTests",
+]
+
+[[source]]
+name = "dotnet-extensions"
+language = "dotnet"
+repository = "https://github.com/dotnet/extensions"
+tag = "v11.0.1"
+revision = "1e8c914781cf8378f3bbb547bcb024518a2be74c"
+license = "MIT"
+folder = "test/Libraries"
+packages = [
+  "Microsoft.Extensions.AI.Abstractions.Tests",
+  "Microsoft.Extensions.AI.Tests",
+  "Microsoft.Extensions.AI.OpenAI.Tests",
+]

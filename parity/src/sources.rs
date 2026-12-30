@@ -1,0 +1,145 @@
+//! The versions of Microsoft's projects that we compare with, from `sources.toml`.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde::Deserialize;
+
+use crate::error::Error;
+use crate::files;
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    Python,
+    Dotnet,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Source {
+    pub name: String,
+    pub language: Language,
+    pub repository: String,
+    pub tag: String,
+    pub revision: String,
+    /// The licence of the source. It is here for the reader.
+    #[serde(rename = "license")]
+    pub _license: String,
+    pub folder: String,
+    pub packages: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SourcesFile {
+    source: Vec<Source>,
+}
+
+pub fn read(parity: &Path) -> Result<Vec<Source>, Error> {
+    let file: SourcesFile = files::read_toml(&parity.join("sources.toml"))?;
+    Ok(file.source)
+}
+
+/// Finds the clone of each source and checks its revision. `given` holds the clones that the caller has, by source name.
+pub fn clones(
+    root: &Path,
+    sources: &[Source],
+    given: &BTreeMap<String, PathBuf>,
+) -> Result<Vec<PathBuf>, Error> {
+    if let Some(name) = given
+        .keys()
+        .find(|name| !sources.iter().any(|source| source.name == **name))
+    {
+        return Err(Error::Usage(format!("sources.toml has no source `{name}`")));
+    }
+    let clone = |source: &Source| {
+        let own = || cache(root).join(&source.name);
+        let folder = given.get(&source.name).cloned().unwrap_or_else(own);
+        check_revision(source, &folder)?;
+        Ok(folder)
+    };
+    sources.iter().map(clone).collect()
+}
+
+/// Makes a shallow clone of each source that the caller did not give and that is not there yet.
+pub fn fetch(
+    root: &Path,
+    sources: &[Source],
+    given: &BTreeMap<String, PathBuf>,
+) -> Result<(), Error> {
+    for source in sources {
+        let folder = cache(root).join(&source.name);
+        if !given.contains_key(&source.name) && check_revision(source, &folder).is_err() {
+            download(source, &folder)?;
+        }
+    }
+    clones(root, sources, given).map(drop)
+}
+
+fn cache(root: &Path) -> PathBuf {
+    root.join(".cache/upstream")
+}
+
+fn check_revision(source: &Source, folder: &Path) -> Result<(), Error> {
+    let name = &source.name;
+    if !folder.join(".git").exists() {
+        let place = folder.display();
+        let message = format!("source `{name}`: no clone in {place}, run `parity fetch`");
+        return Err(Error::Upstream(message));
+    }
+    let found = git(folder, &["rev-parse", "HEAD"])?;
+    if found.trim() != source.revision {
+        return Err(Error::Upstream(format!(
+            "source `{name}`: expected revision {}, found {}",
+            source.revision,
+            found.trim()
+        )));
+    }
+    Ok(())
+}
+
+/// Clones only the folder with the tests. The clone gets its name at the end, so a stopped download is never taken for a clone.
+fn download(source: &Source, folder: &Path) -> Result<(), Error> {
+    let part = folder.with_added_extension("part");
+    for old in [folder, &part] {
+        if old.exists() {
+            fs::remove_dir_all(old).map_err(Error::file(old))?;
+        }
+    }
+    fs::create_dir_all(&part).map_err(Error::file(&part))?;
+    let tag = format!("refs/tags/{0}:refs/tags/{0}", source.tag);
+    let packages = source.packages.iter();
+    let packages: Vec<String> = packages
+        .map(|package| format!("{}/{package}", source.folder))
+        .collect();
+    let mut sparse = vec!["sparse-checkout", "set"];
+    sparse.extend(packages.iter().map(String::as_str));
+
+    git(&part, &["init", "--quiet"])?;
+    git(&part, &["remote", "add", "origin", &source.repository])?;
+    git(&part, &sparse)?;
+    let fetch = ["fetch", "--quiet", "--depth=1", "--filter=blob:none"];
+    git(&part, &[&fetch[..], &["origin", &tag]].concat())?;
+    git(&part, &["checkout", "--quiet", "--detach", &source.tag])?;
+    fs::rename(&part, folder).map_err(Error::file(folder))
+}
+
+fn git(folder: &Path, arguments: &[&str]) -> Result<String, Error> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(folder)
+        .args(arguments)
+        .output()
+        .map_err(|error| Error::Upstream(format!("cannot start git: {error}")))?;
+    if !output.status.success() {
+        return Err(Error::Upstream(format!(
+            "git {} failed: {}",
+            arguments.join(" "),
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}

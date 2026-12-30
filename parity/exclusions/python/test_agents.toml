@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "Python builds these docstrings at run time. The Rust documentation is static."
+tests = [
+  "core/tests/core/test_agents.py::test_agent_init_docstring_surfaces_raw_agent_constructor_docs",
+  "core/tests/core/test_agents.py::test_agent_run_docstring_surfaces_raw_agent_runtime_docs",
+]

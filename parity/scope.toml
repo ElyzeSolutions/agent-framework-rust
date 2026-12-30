@@ -1,0 +1,255 @@
+# The files with Python tests that belong to version 1 (`in`), and those that do not (`out`), each with a reason.
+# A file of Microsoft that is not here is an error.
+
+[core]
+in = [
+  "tests/core/test_agents.py",
+  "tests/core/test_as_tool_kwargs_propagation.py",
+  "tests/core/test_clients.py",
+  "tests/core/test_compaction.py",
+  "tests/core/test_data_uri_media_detection.py",
+  "tests/core/test_exceptions.py",
+  "tests/core/test_filesystem.py",
+  "tests/core/test_function_invocation_layout.py",
+  "tests/core/test_function_invocation_logic.py",
+  "tests/core/test_function_invocation_recovery.py",
+  "tests/core/test_harness_agent.py",
+  "tests/core/test_harness_background_agents.py",
+  "tests/core/test_harness_file_access.py",
+  "tests/core/test_harness_file_memory.py",
+  "tests/core/test_harness_loop.py",
+  "tests/core/test_harness_mode.py",
+  "tests/core/test_harness_todo.py",
+  "tests/core/test_harness_tool_approval.py",
+  "tests/core/test_middleware.py",
+  "tests/core/test_middleware_context_result.py",
+  "tests/core/test_middleware_with_agent.py",
+  "tests/core/test_middleware_with_chat.py",
+  "tests/core/test_observability.py",
+  "tests/core/test_serializable_mixin.py",
+  "tests/core/test_sessions.py",
+  "tests/core/test_settings.py",
+  "tests/core/test_skills.py",
+  "tests/core/test_telemetry.py",
+  "tests/core/test_tools.py",
+  "tests/core/test_types.py",
+  "tests/test_types.py",
+]
+
+[[core.out]]
+reason = "Graph workflows are not in version 1."
+files = [
+  "tests/workflow/test_agent_executor.py",
+  "tests/workflow/test_agent_executor_tool_calls.py",
+  "tests/workflow/test_agent_run_event_typing.py",
+  "tests/workflow/test_agent_utils.py",
+  "tests/workflow/test_checkpoint.py",
+  "tests/workflow/test_checkpoint_decode.py",
+  "tests/workflow/test_checkpoint_encode.py",
+  "tests/workflow/test_checkpoint_orchestrations_deserialization.py",
+  "tests/workflow/test_checkpoint_storage_conformance.py",
+  "tests/workflow/test_checkpoint_unrestricted_pickle.py",
+  "tests/workflow/test_checkpoint_validation.py",
+  "tests/workflow/test_edge.py",
+  "tests/workflow/test_executor.py",
+  "tests/workflow/test_executor_future.py",
+  "tests/workflow/test_full_conversation.py",
+  "tests/workflow/test_function_executor.py",
+  "tests/workflow/test_function_executor_future.py",
+  "tests/workflow/test_functional_workflow.py",
+  "tests/workflow/test_output_designation.py",
+  "tests/workflow/test_output_executors_contract.py",
+  "tests/workflow/test_request_info_and_response.py",
+  "tests/workflow/test_request_info_event_rehydrate.py",
+  "tests/workflow/test_request_info_mixin.py",
+  "tests/workflow/test_runner.py",
+  "tests/workflow/test_serialization.py",
+  "tests/workflow/test_state.py",
+  "tests/workflow/test_strict_mode_event_labeling.py",
+  "tests/workflow/test_sub_workflow.py",
+  "tests/workflow/test_typevar_validation.py",
+  "tests/workflow/test_typing_utils.py",
+  "tests/workflow/test_validation.py",
+  "tests/workflow/test_viz.py",
+  "tests/workflow/test_workflow.py",
+  "tests/workflow/test_workflow_agent.py",
+  "tests/workflow/test_workflow_agent_intermediate.py",
+  "tests/workflow/test_workflow_builder.py",
+  "tests/workflow/test_workflow_context.py",
+  "tests/workflow/test_workflow_event_factories.py",
+  "tests/workflow/test_workflow_kwargs.py",
+  "tests/workflow/test_workflow_observability.py",
+  "tests/workflow/test_workflow_states.py",
+  "tests/workflow/test_workflow_status.py",
+]
+
+[[core.out]]
+reason = "The MCP client is not in version 1."
+files = [
+  "tests/core/test_mcp.py",
+  "tests/core/test_mcp_http_auth.py",
+  "tests/core/test_mcp_observability.py",
+  "tests/core/test_mcp_skills.py",
+]
+
+[[core.out]]
+reason = "Vector stores and embeddings are not in version 1."
+files = [
+  "tests/core/test_embedding_client.py",
+  "tests/core/test_embedding_types.py",
+  "tests/core/test_in_memory.py",
+  "tests/core/test_vectors.py",
+]
+
+[[core.out]]
+reason = "Evaluations are not in version 1."
+files = [
+  "tests/core/test_evaluation.py",
+  "tests/core/test_local_eval.py",
+]
+
+[[core.out]]
+reason = "Security labels are not in version 1."
+files = [
+  "tests/test_security.py",
+]
+
+[[core.out]]
+reason = "The hooks need the external agent-hooks SDK for Python."
+files = [
+  "tests/core/test_agent_hooks.py",
+]
+
+[[core.out]]
+reason = "Python marks this memory provider as deprecated. File memory replaces it."
+files = [
+  "tests/core/test_harness_memory.py",
+]
+
+[[core.out]]
+reason = "These tests check how Python finds and loads optional packages."
+files = [
+  "tests/core/test_azure_namespace.py",
+  "tests/core/test_foundry_namespace.py",
+  "tests/core/test_gemini_namespace.py",
+  "tests/core/test_hyperlight_namespace.py",
+  "tests/core/test_mistral_namespace.py",
+  "tests/core/test_monty_namespace.py",
+  "tests/core/test_optional_dependencies.py",
+  "tests/core/test_root_exports.py",
+  "tests/core/test_tools_namespace.py",
+]
+
+[[core.out]]
+reason = "Python builds docstrings and warnings for experimental parts at run time. Rust has rustdoc and Cargo features."
+files = [
+  "tests/core/test_docstrings.py",
+  "tests/core/test_feature_stage.py",
+]
+
+[[core.out]]
+reason = "Postponed annotations exist only in Python."
+files = [
+  "tests/core/test_middleware_future.py",
+  "tests/core/test_tools_future_annotations.py",
+]
+
+[openai]
+in = [
+  "tests/openai/test_exceptions.py",
+  "tests/openai/test_injected_client_model.py",
+  "tests/openai/test_openai_chat_client.py",
+  "tests/openai/test_openai_chat_client_azure.py",
+  "tests/openai/test_openai_shared.py",
+]
+
+[[openai.out]]
+reason = "The Chat Completions API is not in version 1."
+files = [
+  "tests/openai/test_openai_chat_completion_client.py",
+  "tests/openai/test_openai_chat_completion_client_azure.py",
+  "tests/openai/test_openai_chat_completion_client_base.py",
+]
+
+[[openai.out]]
+reason = "Vector stores and embeddings are not in version 1."
+files = [
+  "tests/openai/test_openai_embedding_client.py",
+  "tests/openai/test_openai_embedding_client_azure.py",
+]
+
+[[openai.out]]
+reason = "Live tests of the AG-UI server, which is not in version 1."
+files = [
+  "tests/openai/test_agui_provider_matrix.py",
+]
+
+[[openai.out]]
+reason = "This test checks how Python loads the package."
+files = [
+  "tests/openai/test_openai_imports.py",
+]
+
+[foundry]
+in = [
+  "tests/foundry/test_foundry_agent.py",
+  "tests/foundry/test_foundry_chat_client.py",
+  "tests/foundry/test_foundry_memory_provider.py",
+  "tests/foundry/test_oauth_helpers.py",
+  "tests/foundry/test_to_prompt_agent.py",
+]
+
+[[foundry.out]]
+reason = "Vector stores and embeddings are not in version 1."
+files = [
+  "tests/foundry/test_foundry_embedding_client.py",
+]
+
+[[foundry.out]]
+reason = "Evaluations are not in version 1."
+files = [
+  "tests/test_foundry_evals.py",
+]
+
+[[foundry.out]]
+reason = "Live tests of the AG-UI server, which is not in version 1."
+files = [
+  "tests/foundry/test_agui_provider_matrix.py",
+]
+
+[[foundry.out]]
+reason = "These tests check how Python loads the packages."
+files = [
+  "tests/foundry/test_foundry_toolbox_context.py",
+  "tests/test_foundry_imports.py",
+]
+
+[azure-cosmos]
+in = [
+  "tests/test_cosmos_history_provider.py",
+]
+
+[[azure-cosmos.out]]
+reason = "Vector stores and embeddings are not in version 1."
+files = [
+  "tests/azure_cosmos/test_vector_store.py",
+  "tests/azure_cosmos/test_vector_store_integration.py",
+]
+
+[[azure-cosmos.out]]
+reason = "Checkpoints belong to graph workflows, which are not in version 1."
+files = [
+  "tests/test_cosmos_checkpoint_storage.py",
+]
+
+[azure-cosmos-memory]
+in = [
+  "tests/test_context_provider.py",
+]
+
+[[azure-cosmos-memory.out]]
+reason = "Live tests against a service or an emulator."
+files = [
+  "tests/test_emulator.py",
+  "tests/test_integration.py",
+]

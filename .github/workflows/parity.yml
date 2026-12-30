@@ -1,0 +1,49 @@
+name: Parity
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  report:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Rust
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Build the tool
+        run: cargo build --locked --package parity
+      - name: Show the report
+        run: target/debug/parity report --markdown >> "$GITHUB_STEP_SUMMARY"
+      - name: Check our tests, exclusions and answers
+        run: target/debug/parity check
+
+  catalog:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Rust
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Compare the lists with the sources of Microsoft
+        run: |
+          cargo build --locked --package parity
+          target/debug/parity fetch
+          target/debug/parity catalog --check

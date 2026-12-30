@@ -1,5 +1,6 @@
 """The named middlewares and context providers."""
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -52,11 +53,12 @@ class Terminate(FunctionMiddleware):
 
 
 class Fail(FunctionMiddleware):
-    def __init__(self, tool: str, message: str, fail_the_run: bool = False) -> None:
-        self.tool, self.message, self.fail_the_run = tool, message, fail_the_run
+    def __init__(self, tool: str, message: str, fail_the_run: bool = False, delay_ms: int = 0) -> None:
+        self.tool, self.message, self.fail_the_run, self.delay_ms = tool, message, fail_the_run, delay_ms
 
     async def process(self, context: FunctionInvocationContext, call_next: Next) -> None:
         if context.function.name == self.tool:
+            await asyncio.sleep(self.delay_ms / 1000)
             raise MiddlewareFailure(self.message) if self.fail_the_run else RuntimeError(self.message)
         await call_next()
 
@@ -97,15 +99,25 @@ def upper_case(contents: list[Content]) -> None:
             content.text = content.text.upper()
 
 
+def upper_case_update(update: Any) -> Any:
+    upper_case(update.contents)
+    return update
+
+
 class UpperCaseText(ChatMiddleware):
     async def process(self, context: ChatContext, call_next: Next) -> None:
         if context.stream:
+            context.stream_update_transforms.append(upper_case_update)
+        await call_next()
+        if not context.stream and context.result is not None:
+            for message in context.result.messages:
+                upper_case(message.contents)
 
-            def change(update: Any) -> Any:
-                upper_case(update.contents)
-                return update
 
-            context.stream_update_transforms.append(change)
+class UpperCaseAnswer(AgentMiddleware):
+    async def process(self, context: AgentContext, call_next: Next) -> None:
+        if context.stream:
+            context.stream_update_transforms.append(upper_case_update)
         await call_next()
         if not context.stream and context.result is not None:
             for message in context.result.messages:
@@ -140,6 +152,7 @@ MIDDLEWARES: dict[str, Callable[..., Any]] = {
     "answer_for_tool": AnswerForTool,
     "add_to_each_request": AddToEachRequest,
     "upper_case_text": UpperCaseText,
+    "upper_case_answer": UpperCaseAnswer,
     "answer_for_agent": AnswerForAgent,
     "terminate_agent": TerminateAgent,
 }

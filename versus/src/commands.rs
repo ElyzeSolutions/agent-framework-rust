@@ -42,8 +42,19 @@ fn say(text: &str) {
     drop(writeln!(stdout(), "{text}"));
 }
 
-fn record(store: &Store, filter: &str, check: bool) -> Result<bool> {
+/// The scenarios that a person asked for. None is an error, because a wrong name would look like a success.
+fn chosen(store: &Store, filter: &str) -> Result<Vec<LoadedScenario>> {
     let scenarios = store.scenarios(filter)?;
+    if scenarios.is_empty() {
+        return Err(Error::Usage(format!(
+            "no scenario has {filter:?} in its name"
+        )));
+    }
+    Ok(scenarios)
+}
+
+fn record(store: &Store, filter: &str, check: bool) -> Result<bool> {
+    let scenarios = chosen(store, filter)?;
     // Two processes, because the order of a Python set changes from process to process.
     let mut first = Program::python(store.root())?;
     let mut second = Program::python(store.root())?;
@@ -117,8 +128,8 @@ fn compare(store: &Store, filter: &str, program: &[&str]) -> Result<bool> {
         return Err(Error::Usage(USAGE.to_owned()));
     };
     let start = || Program::start(Command::new(name).args(arguments));
+    let scenarios = chosen(store, filter)?;
     let mut runner = start()?;
-    let scenarios = store.scenarios(filter)?;
     let mut same = 0;
     for scenario in &scenarios {
         match outcomes(&mut runner, scenario) {

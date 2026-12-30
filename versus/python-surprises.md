@@ -30,6 +30,23 @@ A tool of a remote server (`mcp_call`) gets its arguments in the events `respons
 events and keeps the empty text from the event that opens the item. The caller sees a call without arguments, and with
 `store` = false the next request tells the model that the arguments were empty. Without a stream they are right.
 
+### The search words are not in the call of a stream
+
+Scenarios: `basics/hosted_tools` and `recorded/web_search`.
+
+The service opens a web search with `{"type": "search"}` and sends the search words when the item is done. The client reads the
+arguments of the call only from the event that opens the item. So the call has no search words in a stream. They are in the
+result, and the next request has them. Without a stream the call has them too. For a file search the model server of this package
+assumes the same.
+
+### A call without a result stays in the history
+
+Scenario: `stop/before_a_tool`.
+
+The caller stops after it has read a call and before the tool starts. The history keeps the call. The next request has the call
+without a result, and the real service refuses such a request. The same happens in each later turn of the session. When the caller
+stops a moment later, while the tool runs, the history keeps nothing.
+
 ### A failed answer is a good answer
 
 Scenario: `errors/failed_answer`.
@@ -53,6 +70,13 @@ Scenarios: `approvals/standing_for_a_tool`, `approvals/standing_for_arguments` a
 The middleware approves a call and starts the agent again. Without a stream the caller gets the answer of the last start only. It
 has the result of the tool, but not the call. The live updates show both. In both modes the token counts have the last start only,
 so a program that adds up the costs counts too little.
+
+### The half text is lost with standing approvals
+
+Scenario: `stop/live_through_standing_approvals`.
+
+The caller stops in the middle of the text. The history keeps the half text, but not with the middleware for standing approvals.
+There it ends with the result of the tool.
 
 ### A summary comes back to life
 
@@ -119,6 +143,20 @@ These results are strange at first, but there is a reason or a document for them
   run, because the service stores by default (`history/no_session`, `basics/conversation_as_input`).
 - **A tool that the model does not see.** `additional_tools` do not run. The framework gives their calls to the host
   (`basics/hidden_tool`). A test of Microsoft wants this.
+- **The schema of a tool is sorted.** The framework sorts the keys of `parameters` at each level, so that the prompt cache finds
+  them. The client then puts `additionalProperties` at the end. The schema of `response_format`, the arguments and the results keep
+  their order (`basics/key_order`).
+- **The last request still has the tools.** At the limit of the loop the request has `tool_choice` = none and still lists the tools
+  (`limits/iterations`).
+- **A budget ends with the run.** A pause for an approval ends a run. The next one has a new time limit and counts from the start
+  again (`approvals/approve_with_a_new_time_budget`, `approvals/approve_after_the_iteration_limit`). The middleware for standing
+  approvals keeps the budget in the session, and there the tool of a late decision does not run
+  (`approvals/approve_after_the_time_limit`).
+- **An approval that comes too late is used up.** When the turn may not run tools, the call gets an error result, and the same
+  approval again runs nothing (`approvals/approve_without_tools`). The text speaks of a limit, also when the caller set
+  `tool_choice` = none.
+- **The first decision counts.** Two decisions for one request in one turn are not an error
+  (`approvals/two_decisions_for_one_request`).
 - **An unknown tool.** Its error result has no `af-call-` id, although the call has one (`basics/unknown_tool`).
 - **Changed arguments.** The model never sees arguments that middleware changed. It sees its own arguments and the result of the
   others (`middleware/repair_arguments`, `middleware/repair_an_approved_call`). The new approval request has the arguments as an
@@ -129,6 +167,8 @@ These results are strange at first, but there is a reason or a document for them
   before the new messages are stored (`compaction/stored_history_after_a_run`).
 - **An answer from agent middleware is not in the history.** The context providers do not run in this case
   (`middleware/agent_answers`).
+- **Agent middleware can change the history.** The history is saved before the middleware gets the answer. In memory both hold the
+  same objects, so a change in place is also in the next request (`middleware/agent_changes_the_answer`).
 - **A caller that goes away.** When it stops in the text, the history keeps the half text (`stop/while_the_model_writes`). When it
   stops after a tool, the history keeps the call and the result, and the same input again is a second message
   (`stop/after_a_tool`). When it stops while a tool runs, the history keeps nothing, not even the input

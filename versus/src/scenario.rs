@@ -269,6 +269,9 @@ pub enum Middleware {
         /// The whole run fails, not only the call.
         #[serde(default)]
         fail_the_run: bool,
+        /// It waits first, so that the other calls of the batch have a known state.
+        #[serde(default)]
+        delay_ms: u64,
     },
     /// Function middleware: gives another result after the tool ran.
     ReplaceResult {
@@ -291,6 +294,8 @@ pub enum Middleware {
     },
     /// Chat middleware: changes the text of each answer to upper case, also in live updates.
     UpperCaseText {},
+    /// Agent middleware: changes the text of the answer of a run to upper case, also in live updates.
+    UpperCaseAnswer {},
     /// Agent middleware: gives an answer and does not start a run.
     AnswerForAgent {
         /// The text.

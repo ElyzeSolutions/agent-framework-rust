@@ -14,10 +14,10 @@
                 "format": {
                   "name": "weather",
                   "schema": {
-                    "properties": {"city":{"type":"string"},"degrees":{"type":"integer"}},
-                    "required": ["city","degrees"],
                     "title": "Weather",
-                    "type": "object"
+                    "type": "object",
+                    "properties": {"city":{"type":"string"},"degrees":{"type":"integer"}},
+                    "required": ["city","degrees"]
                   },
                   "strict": true,
                   "type": "json_schema"
@@ -534,10 +534,10 @@
                 "format": {
                   "name": "weather",
                   "schema": {
-                    "properties": {"city":{"type":"string"},"degrees":{"type":"integer"}},
-                    "required": ["city","degrees"],
                     "title": "Weather",
-                    "type": "object"
+                    "type": "object",
+                    "properties": {"city":{"type":"string"},"degrees":{"type":"integer"}},
+                    "required": ["city","degrees"]
                   },
                   "strict": true,
                   "type": "json_schema"

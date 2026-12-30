@@ -31,7 +31,7 @@ class ToolLog:
     async def run(self, name: str, results: list[dict[str, Any]], context: Any, arguments: dict[str, Any]) -> Any:
         result = results[min(self.started[name], len(results) - 1)]
         self.started[name] += 1
-        call = {"tool": name, "arguments": arguments, "outcome": "cancelled"}
+        call = {"tool": name, "arguments": arguments, "outcome": "running"}
         if self.waiting:
             # Only tools with a delay are in this list. For the others the overlap is luck.
             call["while_waiting"] = list(self.waiting)
@@ -42,6 +42,9 @@ class ToolLog:
             self.waiting.append(name)
             try:
                 await asyncio.sleep(delay / 1000)
+            except asyncio.CancelledError:
+                call["outcome"] = "cancelled"
+                raise
             finally:
                 self.waiting.remove(name)
         if (text := result.get("steer")) is not None:

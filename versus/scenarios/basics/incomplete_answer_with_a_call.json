@@ -1,5 +1,5 @@
 {
-  "why": "The answer ends at the token limit, but the call in it is complete. The call runs.",
+  "why": "The answer ends at the token limit inside its call, so the call has the status `incomplete`. Its arguments are good JSON, and it runs.",
   "agent": {
     "history": "memory",
     "tools": [

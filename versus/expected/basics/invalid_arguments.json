@@ -16,10 +16,10 @@
                   "description": "Adds two numbers.",
                   "name": "add",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"a":{"type":"integer"},"b":{"type":"integer"}},
                     "required": ["a","b"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -61,10 +61,10 @@
                   "description": "Adds two numbers.",
                   "name": "add",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"a":{"type":"integer"},"b":{"type":"integer"}},
                     "required": ["a","b"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -114,10 +114,10 @@
                   "description": "Adds two numbers.",
                   "name": "add",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"a":{"type":"integer"},"b":{"type":"integer"}},
                     "required": ["a","b"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1163,10 +1163,10 @@
                   "description": "Adds two numbers.",
                   "name": "add",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"a":{"type":"integer"},"b":{"type":"integer"}},
                     "required": ["a","b"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1223,10 +1223,10 @@
                   "description": "Adds two numbers.",
                   "name": "add",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"a":{"type":"integer"},"b":{"type":"integer"}},
                     "required": ["a","b"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1292,10 +1292,10 @@
                   "description": "Adds two numbers.",
                   "name": "add",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"a":{"type":"integer"},"b":{"type":"integer"}},
                     "required": ["a","b"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"

@@ -1,0 +1,28 @@
+{
+  "why": "The run reaches `max_iterations` before the person decides. The turn with the decision counts from the start again, so the tool runs once.",
+  "agent": {
+    "history": "memory",
+    "function_invocation": {"max_iterations": 1},
+    "tools": [
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Delete old.txt.",
+      "model": [{"items": [{"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}]}]
+    },
+    {"approvals": [{"request": 0, "decision": "approve"}], "model": [{"items": [{"text": "Deleted."}]}]},
+    {
+      "approvals": [{"request": 0, "decision": "approve"}],
+      "input": "Once more.",
+      "model": [{"items": [{"text": "It is already gone."}]}]
+    }
+  ]
+}

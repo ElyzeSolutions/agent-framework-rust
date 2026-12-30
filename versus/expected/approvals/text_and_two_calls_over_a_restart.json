@@ -22,10 +22,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -34,10 +34,10 @@
                   "description": "Deletes a file.",
                   "name": "delete_file",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"path":{"type":"string"}},
                     "required": ["path"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -691,10 +691,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -703,10 +703,10 @@
                   "description": "Deletes a file.",
                   "name": "delete_file",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"path":{"type":"string"}},
                     "required": ["path"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1199,10 +1199,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1211,10 +1211,10 @@
                   "description": "Deletes a file.",
                   "name": "delete_file",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"path":{"type":"string"}},
                     "required": ["path"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1660,10 +1660,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1672,10 +1672,10 @@
                   "description": "Deletes a file.",
                   "name": "delete_file",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"path":{"type":"string"}},
                     "required": ["path"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1930,10 +1930,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1942,10 +1942,10 @@
                   "description": "Deletes a file.",
                   "name": "delete_file",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"path":{"type":"string"}},
                     "required": ["path"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -2219,10 +2219,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -2231,10 +2231,10 @@
                   "description": "Deletes a file.",
                   "name": "delete_file",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"path":{"type":"string"}},
                     "required": ["path"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"

@@ -16,10 +16,10 @@
                   "description": "Deletes a file.",
                   "name": "delete_file",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"path":{"type":"string"}},
                     "required": ["path"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -388,10 +388,10 @@
                   "description": "Deletes a file.",
                   "name": "delete_file",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"path":{"type":"string"}},
                     "required": ["path"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -803,10 +803,10 @@
                   "description": "Deletes a file.",
                   "name": "delete_file",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"path":{"type":"string"}},
                     "required": ["path"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1191,10 +1191,10 @@
                   "description": "Deletes a file.",
                   "name": "delete_file",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"path":{"type":"string"}},
                     "required": ["path"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1377,10 +1377,10 @@
                   "description": "Deletes a file.",
                   "name": "delete_file",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"path":{"type":"string"}},
                     "required": ["path"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1590,10 +1590,10 @@
                   "description": "Deletes a file.",
                   "name": "delete_file",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"path":{"type":"string"}},
                     "required": ["path"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"

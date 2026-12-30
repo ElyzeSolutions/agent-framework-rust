@@ -16,7 +16,7 @@
         "result": {"value": "10:15"}
       }
     ],
-    "middleware": [{"kind": "fail", "tool": "get_time", "message": "policy", "fail_the_run": true}]
+    "middleware": [{"kind": "fail", "tool": "get_time", "message": "policy", "fail_the_run": true, "delay_ms": 100}]
   },
   "turns": [
     {

@@ -1,0 +1,38 @@
+{
+  "why": "JSON keys that are not in the order of the alphabet. The model gets the result, its own arguments and the schemas as text, so each order is a part of the behavior: results and arguments keep theirs, and the framework sorts the schema of a tool.",
+  "agent": {
+    "history": "memory",
+    "options": {
+      "response_format": {
+        "title": "Offer",
+        "type": "object",
+        "properties": {"price": {"type": "integer"}, "item": {"type": "string"}},
+        "required": ["price", "item"]
+      }
+    },
+    "tools": [
+      {
+        "name": "find",
+        "description": "Finds an offer.",
+        "parameters": {
+          "type": "object",
+          "required": ["shop"],
+          "properties": {
+            "shop": {"type": "string", "description": "The name."},
+            "filter": {"type": "object", "properties": {"size": {"type": "integer"}, "color": {"type": "string"}}}
+          }
+        },
+        "result": {"value": {"price": 5, "item": "cup", "extra": {"z": 1, "a": [{"y": 2, "b": 3}]}}}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Find a cup.",
+      "model": [
+        {"items": [{"call": {"name": "find", "arguments": {"shop": "North", "filter": {"size": 2, "color": "red"}}}}]},
+        {"items": [{"text": "{\"price\":5,\"item\":\"cup\"}"}]}
+      ]
+    }
+  ]
+}

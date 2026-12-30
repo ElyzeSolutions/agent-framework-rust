@@ -1,0 +1,33 @@
+{
+  "why": "One turn has two decisions for one request, and they contradict each other. The first one counts, in both directions.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Delete old.txt.",
+      "model": [{"items": [{"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}]}]
+    },
+    {
+      "approvals": [{"request": 0, "decision": "refuse"}, {"request": 0, "decision": "approve"}],
+      "model": [{"items": [{"text": "Then I keep it."}]}]
+    },
+    {
+      "input": "Delete new.txt.",
+      "model": [{"items": [{"call": {"name": "delete_file", "arguments": {"path": "new.txt"}}}]}]
+    },
+    {
+      "approvals": [{"request": 1, "decision": "approve"}, {"request": 1, "decision": "refuse"}],
+      "model": [{"items": [{"text": "Deleted."}]}]
+    }
+  ]
+}

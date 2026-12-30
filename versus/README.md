@@ -19,8 +19,8 @@ scenario ──> runner (Python or Rust) ──HTTP──> model server with scr
 - `expected/` has the saved results of Python. Nobody writes them by hand.
 - [python-surprises.md](python-surprises.md) lists results that look strange.
 
-The area folders in `scenarios/` are `basics`, `history`, `approvals`, `call_ids`, `middleware`, `errors`, `stop`, `steering`,
-`limits` and `compaction`.
+The area folders in `scenarios/` are `basics`, `recorded`, `history`, `approvals`, `call_ids`, `middleware`, `errors`, `stop`,
+`steering`, `limits` and `compaction`.
 
 ## Run it
 
@@ -34,11 +34,16 @@ cargo run -p versus -- serve basics/one_tool        # only start the model serve
 ```
 
 The filter is a part of the name `<area>/<name>`. Without it all scenarios run. The exit code is 0 when all is good, 1 when a
-result is different and 2 when the tool itself cannot work.
+result is different and 2 when the tool itself cannot work or when no scenario has the filter in its name.
 
 `record` plays each scenario in two Python processes and does not save a result that changes from run to run. It does not save a
 result either when the framework sends more or fewer requests than the script has, or when `must_fail` is wrong. It also checks
-each event and each body of the model server with the types of the OpenAI client.
+each event and each body that the model server generates with the types of the OpenAI client.
+
+The types accept more than the service sends. So `cargo test` compares the generated events with the recorded streams in
+`recorded/`: reasoning, text, citations, web search, code interpreter and remote tools. There is no recording of a function call,
+a file search, a refusal or an image. A recorded answer (`raw`) is not checked with the types, because it is older than the
+client: the types now require more fields.
 
 A difference is one line with its place:
 
@@ -123,7 +128,7 @@ field, and this is the overview.
 | `stored_history_compaction` | Strategies for the stored history, `before` and `after` a run. |
 | `standing_approvals` | The middleware for standing approvals. `auto_approve` names tools that run without a question. |
 | `message_injection` | The middleware that puts queued messages into a run. |
-| `middleware` | Named middlewares, from the outside to the inside: `repair_arguments`, `terminate`, `fail`, `replace_result`, `answer_for_tool`, `add_to_each_request`, `upper_case_text`, `answer_for_agent`, `terminate_agent`. |
+| `middleware` | Named middlewares, from the outside to the inside: `repair_arguments`, `terminate`, `fail`, `replace_result`, `answer_for_tool`, `add_to_each_request`, `upper_case_text`, `upper_case_answer`, `answer_for_agent`, `terminate_agent`. `fail` can wait with `delay_ms`, so that the other calls of a batch have a known state. |
 | `context` | Named context providers: `instructions`, `messages`, `tools`. |
 
 ### Tool
@@ -149,7 +154,7 @@ field, and this is the overview.
 | `host_results` | Results of the host: `call` is the `call_id`. |
 | `restart` | First, the session and the open requests go through JSON into a new agent object. |
 | `without_session` | The turn runs without the session. |
-| `stop` | The caller goes away: `{"after_updates": 6}` or `{"when_tool_starts": "get_weather"}`. |
+| `stop` | The caller goes away: `{"after_updates": 6}` or `{"when_tool_starts": "get_weather"}`. After `when_tool_starts` the next turn must be longer than the tool, so that a tool that goes on is visible. |
 | `must_fail` | The kind of the error that must come. |
 | `model` | The answers of the model, one for each request of this turn. |
 
@@ -190,11 +195,16 @@ Rules of `normalize`:
    `af-call-<id-1>`. `field` is the name of the closest JSON field, and `N` counts the first uses. The same id has the same name
    everywhere, so a result that belongs to the wrong call is a difference.
 2. The numbers in `elapsed_seconds`, `paused_at` and `start_time` become `<time>`.
+3. A `fingerprint` becomes `<fingerprint>` when the `messages` next to it hold a random UUID, because it is a hash of them. Other
+   fingerprints are compared.
 
-Rule of `differences`:
+Rules of `differences`:
 
 1. The `type` and the `text` of an error at `turns[N].error` are not compared, because they belong to a language. The `kind` is
    compared. `record --check` compares all three.
+2. The order of the keys of an object is compared in `arguments`, `parameters` and `schema` and everything inside them, because
+   the model reads this JSON as text. The difference ends with `.keys()`. The order of all other keys is not compared, and the
+   saved results have them sorted. JSON inside a text, such as the result of a tool, is compared as text.
 
 What the record does not have:
 
@@ -203,6 +213,10 @@ What the record does not have:
 2. Log messages and warnings are not recorded.
 3. `tools` is the order in which the tools start. `while_waiting` names the tools that still waited in this moment, and only
    tools with `delay_ms` are in it.
+4. The time of an update is not recorded. The scenarios `stop/live_*` and `stop/while_the_model_writes` check that updates are
+   live: the model holds its answer, and the caller stops after the words that it got. There is one for each layer around the
+   model. An update that comes late, but before the caller needs it, is not a difference. A layer in a combination that has no
+   scenario is not checked.
 
 ## Add a scenario
 
@@ -231,6 +245,11 @@ A runner in another process reads one JSON object per line from stdin and writes
   retries of the HTTP client.
 - Token budgets of compaction count one token for four characters.
 - `src/outcome.rs` describes the fields of a turn. All values have the JSON form of the framework (`to_dict` in Python).
+- It writes the `outcome` of the tools down at the end of the scenario, not at the end of the turn. A call starts as `running`
+  and gets `cancelled` only when the framework really cancels it.
+- It keeps the order of the keys of the scenario. This package switches the feature `preserve_order` of `serde_json` on, and Cargo
+  then does the same for all crates of one build. So a runner inside this package cannot show that the framework sorts keys
+  without this feature. A runner that is a program of its own build can.
 - A scenario has 60 seconds for each mode.
 
 `compare` starts the program again after a failure and goes on with the next scenario. This command proves that a runner and the

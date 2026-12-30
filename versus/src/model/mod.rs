@@ -178,6 +178,9 @@ fn play_stream(connection: &mut TcpStream, shared: &Shared, played: &Played, req
     };
     for event in events.iter().take(count) {
         if body.send(event).is_err() {
+            if answer.hold_after_events.is_some() {
+                shared.client_closed(played);
+            }
             return;
         }
     }

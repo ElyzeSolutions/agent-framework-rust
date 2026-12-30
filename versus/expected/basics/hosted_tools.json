@@ -33,7 +33,7 @@
               "contents": [
                 {
                   "additional_properties": {},
-                  "arguments": {"queries":["bern"],"query":"bern","type":"search"},
+                  "arguments": {"type":"search"},
                   "call_id": "ws_1",
                   "status": "in_progress",
                   "tool_name": "web_search",
@@ -49,7 +49,7 @@
                 },
                 {
                   "additional_properties": {},
-                  "arguments": {"queries":["bern"]},
+                  "arguments": {"queries":[]},
                   "call_id": "fs_1",
                   "status": "in_progress",
                   "tool_name": "file_search",
@@ -111,7 +111,7 @@
                   "contents": [
                     {
                       "additional_properties": {},
-                      "arguments": {"queries":["bern"],"query":"bern","type":"search"},
+                      "arguments": {"type":"search"},
                       "call_id": "ws_1",
                       "status": "in_progress",
                       "tool_name": "web_search",
@@ -127,7 +127,7 @@
                     },
                     {
                       "additional_properties": {},
-                      "arguments": {"queries":["bern"]},
+                      "arguments": {"queries":[]},
                       "call_id": "fs_1",
                       "status": "in_progress",
                       "tool_name": "file_search",
@@ -187,7 +187,7 @@
             "contents": [
               {
                 "additional_properties": {},
-                "arguments": {"queries":["bern"],"query":"bern","type":"search"},
+                "arguments": {"type":"search"},
                 "call_id": "ws_1",
                 "status": "in_progress",
                 "tool_name": "web_search",
@@ -245,7 +245,7 @@
             "contents": [
               {
                 "additional_properties": {},
-                "arguments": {"queries":["bern"]},
+                "arguments": {"queries":[]},
                 "call_id": "fs_1",
                 "status": "in_progress",
                 "tool_name": "file_search",
@@ -561,7 +561,7 @@
                   "contents": [
                     {
                       "additional_properties": {},
-                      "arguments": {"queries":["bern"],"query":"bern","type":"search"},
+                      "arguments": {"type":"search"},
                       "call_id": "ws_1",
                       "status": "in_progress",
                       "tool_name": "web_search",
@@ -577,7 +577,7 @@
                     },
                     {
                       "additional_properties": {},
-                      "arguments": {"queries":["bern"]},
+                      "arguments": {"queries":[]},
                       "call_id": "fs_1",
                       "status": "in_progress",
                       "tool_name": "file_search",
@@ -1182,7 +1182,7 @@
                   "contents": [
                     {
                       "additional_properties": {},
-                      "arguments": {"queries":["bern"],"query":"bern","type":"search"},
+                      "arguments": {"type":"search"},
                       "call_id": "ws_1",
                       "status": "in_progress",
                       "tool_name": "web_search",
@@ -1198,7 +1198,7 @@
                     },
                     {
                       "additional_properties": {},
-                      "arguments": {"queries":["bern"]},
+                      "arguments": {"queries":[]},
                       "call_id": "fs_1",
                       "status": "in_progress",
                       "tool_name": "file_search",
@@ -1501,7 +1501,7 @@
               "contents": [
                 {
                   "additional_properties": {},
-                  "arguments": {"queries":["bern"],"query":"bern","type":"search"},
+                  "arguments": {"type":"search","queries":["bern"],"query":"bern"},
                   "call_id": "ws_1",
                   "status": "completed",
                   "tool_name": "web_search",
@@ -1571,7 +1571,7 @@
                   "contents": [
                     {
                       "additional_properties": {},
-                      "arguments": {"queries":["bern"],"query":"bern","type":"search"},
+                      "arguments": {"type":"search","queries":["bern"],"query":"bern"},
                       "call_id": "ws_1",
                       "status": "completed",
                       "tool_name": "web_search",
@@ -1744,7 +1744,7 @@
                   "contents": [
                     {
                       "additional_properties": {},
-                      "arguments": {"queries":["bern"],"query":"bern","type":"search"},
+                      "arguments": {"type":"search","queries":["bern"],"query":"bern"},
                       "call_id": "ws_1",
                       "status": "completed",
                       "tool_name": "web_search",
@@ -1947,7 +1947,7 @@
                   "contents": [
                     {
                       "additional_properties": {},
-                      "arguments": {"queries":["bern"],"query":"bern","type":"search"},
+                      "arguments": {"type":"search","queries":["bern"],"query":"bern"},
                       "call_id": "ws_1",
                       "status": "completed",
                       "tool_name": "web_search",

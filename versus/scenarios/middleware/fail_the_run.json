@@ -1,5 +1,5 @@
 {
-  "why": "The middleware fails the whole run in a parallel batch. The caller gets the error, and the next run knows which call had a result.",
+  "why": "The middleware fails the whole run in a parallel batch, after the other tool has ended. The caller gets the error, and the next run knows which call had a result.",
   "agent": {
     "history": "memory",
     "tools": [
@@ -16,7 +16,7 @@
         "result": {"value": "10:15"}
       }
     ],
-    "middleware": [{"kind": "fail", "tool": "get_time", "message": "policy", "fail_the_run": true}]
+    "middleware": [{"kind": "fail", "tool": "get_time", "message": "policy", "fail_the_run": true, "delay_ms": 100}]
   },
   "turns": [
     {

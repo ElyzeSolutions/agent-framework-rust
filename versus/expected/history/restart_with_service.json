@@ -16,10 +16,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -47,10 +47,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -481,10 +481,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -512,10 +512,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -950,10 +950,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -981,10 +981,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1096,10 +1096,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1127,10 +1127,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"

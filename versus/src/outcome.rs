@@ -24,6 +24,9 @@ pub struct TurnOutcome {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub requests: Vec<RequestRecord>,
     /// The calls that reached a tool: `tool`, `arguments`, `outcome` and `while_waiting`, in the order of their start.
+    ///
+    /// `outcome` is `returned`, `failed`, `cancelled` or `running` at the end of the scenario, not at the end of the turn.
+    /// So a tool that goes on after the caller left is visible.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tools: Vec<Value>,
     /// The live updates, in the JSON form of the framework.

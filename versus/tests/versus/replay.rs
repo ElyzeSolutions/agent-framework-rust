@@ -23,7 +23,9 @@ impl Runner for Replay {
             client::begin_turn(url, number);
             for request in std::mem::take(&mut turn.requests) {
                 let open = client::send(url, &request.path, &request.headers, &request.body);
-                if !request.client_closed {
+                if request.client_closed {
+                    client::leave(open);
+                } else {
                     client::read(open);
                 }
             }
@@ -100,4 +102,43 @@ fn random_ids_get_names_and_a_wrong_link_stays_visible() {
         .map(|difference| difference.path.as_str())
         .collect();
     assert_eq!(paths, [".result.id"]);
+}
+
+#[test]
+fn the_order_of_keys_counts_where_the_model_reads_them_as_text() {
+    let found = replay("basics/key_order", |outcome| {
+        let request = outcome.pointer_mut("/turns/0/requests/0/body").unwrap();
+        turn_around(request);
+        let parameters = request.pointer_mut("/tools/0/parameters/properties");
+        turn_around(parameters.unwrap());
+    });
+    let place = ".turns[0].requests[0].body.tools[0].parameters.properties.keys()";
+    let text = r#"expected ["filter","shop"], got ["shop","filter"]"#;
+    assert_eq!(
+        found,
+        [
+            format!("basics/key_order whole{place}: {text}"),
+            format!("basics/key_order stream{place}: {text}"),
+        ]
+    );
+}
+
+fn turn_around(value: &mut Value) {
+    let object = value.as_object_mut().unwrap();
+    *object = std::mem::take(object).into_iter().rev().collect();
+}
+
+#[test]
+fn a_hash_is_hidden_only_when_it_covers_a_random_id() {
+    let hash = |id: &str| {
+        let history = json!({"coverage": {"fingerprint": "abc"}, "messages": [{"id": id}]});
+        normalize(&history)
+            .pointer("/coverage/fingerprint")
+            .cloned()
+    };
+    assert_eq!(
+        hash("0f8fad5bd9cb469fa16570867728950e"),
+        Some(json!("<fingerprint>"))
+    );
+    assert_eq!(hash("msg_1_0"), Some(json!("abc")));
 }

@@ -22,10 +22,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -34,10 +34,10 @@
                   "description": "Asks the person at the screen for a color.",
                   "name": "pick_color",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"question":{"type":"string"}},
                     "required": ["question"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -514,10 +514,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -526,10 +526,10 @@
                   "description": "Asks the person at the screen for a color.",
                   "name": "pick_color",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"question":{"type":"string"}},
                     "required": ["question"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -936,10 +936,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -948,10 +948,10 @@
                   "description": "Asks the person at the screen for a color.",
                   "name": "pick_color",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"question":{"type":"string"}},
                     "required": ["question"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1157,10 +1157,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1169,10 +1169,10 @@
                   "description": "Asks the person at the screen for a color.",
                   "name": "pick_color",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"question":{"type":"string"}},
                     "required": ["question"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"

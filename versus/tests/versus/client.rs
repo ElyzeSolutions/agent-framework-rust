@@ -37,6 +37,11 @@ pub(crate) fn read(mut connection: TcpStream) -> (u16, String) {
     (status, body.to_owned())
 }
 
+/// Leaves when the answer starts. Before that, the server may not know the request yet.
+pub(crate) fn leave(mut connection: TcpStream) {
+    connection.read_exact(&mut [0]).unwrap();
+}
+
 /// Starts a turn.
 pub(crate) fn begin_turn(url: &str, turn: usize) {
     let path = format!("/versus/turn/{turn}");

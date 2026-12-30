@@ -48,6 +48,8 @@ pub fn play(runner: &mut dyn Runner, loaded: &LoadedScenario, mode: Mode) -> Res
 }
 
 /// All events and bodies that the server generates for the answers of a scenario, for a check with the real client.
+///
+/// A recorded answer is not in the list. It is older than the types of the client, which now require more fields.
 #[must_use]
 pub fn sent_events(loaded: &LoadedScenario) -> Vec<Value> {
     let request = serde_json::json!({"model": "test-model"});

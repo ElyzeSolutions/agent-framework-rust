@@ -34,7 +34,7 @@ pub(crate) fn whole(answer: &Answer, number: usize, request: &Value) -> (u16, Va
         .items
         .iter()
         .enumerate()
-        .map(|(index, item)| items::finished(item, number, index))
+        .map(|(index, item)| items::finished(item, number, index, status(answer, index)))
         .collect();
     (200, envelope.finished(&output))
 }
@@ -63,8 +63,9 @@ pub(crate) fn stream(
     );
     let mut output = Vec::new();
     for (index, item) in answer.items.iter().enumerate() {
-        items::play(item, number, index, &mut stream);
-        output.push(items::finished(item, number, index));
+        let done = items::finished(item, number, index, status(answer, index));
+        items::play(item, &done, number, index, &mut stream);
+        output.push(done);
     }
     if let Some(failure) = &answer.error_event {
         stream.push(
@@ -78,6 +79,15 @@ pub(crate) fn stream(
         json!({"response": envelope.finished(&output)}),
     );
     Ok(stream.into_events())
+}
+
+/// The status of an item. An answer that stops early stops inside its last item.
+fn status(answer: &Answer, index: usize) -> &'static str {
+    if answer.incomplete.is_some() && index + 1 == answer.items.len() {
+        "incomplete"
+    } else {
+        "completed"
+    }
 }
 
 fn error_body(code: &str, message: &str, status: u16) -> Value {

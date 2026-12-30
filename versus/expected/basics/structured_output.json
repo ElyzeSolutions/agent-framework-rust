@@ -14,10 +14,10 @@
                 "format": {
                   "name": "Weather",
                   "schema": {
-                    "additionalProperties": false,
+                    "type": "object",
                     "properties": {"city":{"type":"string"},"degrees":{"type":"integer"}},
                     "required": ["city","degrees"],
-                    "type": "object"
+                    "additionalProperties": false
                   },
                   "strict": true,
                   "type": "json_schema"
@@ -29,10 +29,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -68,10 +68,10 @@
                 "format": {
                   "name": "Weather",
                   "schema": {
-                    "additionalProperties": false,
+                    "type": "object",
                     "properties": {"city":{"type":"string"},"degrees":{"type":"integer"}},
                     "required": ["city","degrees"],
-                    "type": "object"
+                    "additionalProperties": false
                   },
                   "strict": true,
                   "type": "json_schema"
@@ -83,10 +83,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -615,10 +615,10 @@
                 "format": {
                   "name": "Weather",
                   "schema": {
-                    "additionalProperties": false,
+                    "type": "object",
                     "properties": {"city":{"type":"string"},"degrees":{"type":"integer"}},
                     "required": ["city","degrees"],
-                    "type": "object"
+                    "additionalProperties": false
                   },
                   "strict": true,
                   "type": "json_schema"
@@ -630,10 +630,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -670,10 +670,10 @@
                 "format": {
                   "name": "Weather",
                   "schema": {
-                    "additionalProperties": false,
+                    "type": "object",
                     "properties": {"city":{"type":"string"},"degrees":{"type":"integer"}},
                     "required": ["city","degrees"],
-                    "type": "object"
+                    "additionalProperties": false
                   },
                   "strict": true,
                   "type": "json_schema"
@@ -685,10 +685,10 @@
                   "description": "Gets the weather of a city.",
                   "name": "get_weather",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"city":{"type":"string"}},
                     "required": ["city"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"

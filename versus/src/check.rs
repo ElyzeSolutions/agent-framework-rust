@@ -27,7 +27,28 @@ impl Scenario {
         }
         for (index, turn) in self.turns.iter().enumerate() {
             turn.check(self)
+                .and_then(|()| self.check_time_after_a_stop(turn, self.turns.get(index + 1)))
                 .map_err(|reason| format!("turn {index}: {reason}"))?;
+        }
+        Ok(())
+    }
+
+    /// A tool that goes on after the caller left is only visible when it ends before the scenario ends.
+    fn check_time_after_a_stop(&self, turn: &Turn, next: Option<&Turn>) -> Result<(), String> {
+        let Some(Stop::WhenToolStarts(name)) = &turn.stop else {
+            return Ok(());
+        };
+        let tools = self.agent.tools.iter().filter(|tool| tool.name == *name);
+        let results = tools.flat_map(|tool| tool.result.iter().chain(&tool.results));
+        let work = results.map(|result| result.delay_ms).max().unwrap_or(0);
+        let answers = next.into_iter().flat_map(|next| &next.model);
+        let time: u64 = answers.map(|answer| answer.delay_ms).sum();
+        if work == 0 || time <= 2 * work {
+            return Err(
+                "a tool that goes on after \"when_tool_starts\" stays hidden. The tool needs a \"delay_ms\", and the \
+                 model needs more than twice this time in the next turn"
+                    .to_owned(),
+            );
         }
         Ok(())
     }

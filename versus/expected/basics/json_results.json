@@ -16,10 +16,10 @@
                   "description": "Reads a record.",
                   "name": "read",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"id":{"type":"integer"}},
                     "required": ["id"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -48,7 +48,7 @@
                 {"arguments":"{\"id\":7}","call_id":"call_1_6","id":"fc_1_6","name":"read","type":"function_call"},
                 {
                   "call_id": "call_1_0",
-                  "output": "{\"name\": \"Z\\u00fcrich\", \"open\": null, \"size\": 2.5, \"tags\": [\"a\", \"b\"]}",
+                  "output": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
                   "type": "function_call_output"
                 },
                 {"call_id":"call_1_1","output":"[1, \"two\", {\"three\": 3}]","type":"function_call_output"},
@@ -67,10 +67,10 @@
                   "description": "Reads a record.",
                   "name": "read",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"id":{"type":"integer"}},
                     "required": ["id"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -218,11 +218,11 @@
                   "items": [
                     {
                       "additional_properties": {},
-                      "text": "{\"name\": \"Z\\u00fcrich\", \"open\": null, \"size\": 2.5, \"tags\": [\"a\", \"b\"]}",
+                      "text": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
                       "type": "text"
                     }
                   ],
-                  "result": "{\"name\": \"Z\\u00fcrich\", \"open\": null, \"size\": 2.5, \"tags\": [\"a\", \"b\"]}",
+                  "result": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
                   "type": "function_result"
                 },
                 {
@@ -461,11 +461,11 @@
                       "items": [
                         {
                           "additional_properties": {},
-                          "text": "{\"name\": \"Z\\u00fcrich\", \"open\": null, \"size\": 2.5, \"tags\": [\"a\", \"b\"]}",
+                          "text": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
                           "type": "text"
                         }
                       ],
-                      "result": "{\"name\": \"Z\\u00fcrich\", \"open\": null, \"size\": 2.5, \"tags\": [\"a\", \"b\"]}",
+                      "result": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
                       "type": "function_result"
                     },
                     {
@@ -1233,11 +1233,11 @@
                 "items": [
                   {
                     "additional_properties": {},
-                    "text": "{\"name\": \"Z\\u00fcrich\", \"open\": null, \"size\": 2.5, \"tags\": [\"a\", \"b\"]}",
+                    "text": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
                     "type": "text"
                   }
                 ],
-                "result": "{\"name\": \"Z\\u00fcrich\", \"open\": null, \"size\": 2.5, \"tags\": [\"a\", \"b\"]}",
+                "result": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
                 "type": "function_result"
               },
               {
@@ -1488,10 +1488,10 @@
                   "description": "Reads a record.",
                   "name": "read",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"id":{"type":"integer"}},
                     "required": ["id"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1569,7 +1569,7 @@
                 },
                 {
                   "call_id": "call_1_0",
-                  "output": "{\"name\": \"Z\\u00fcrich\", \"open\": null, \"size\": 2.5, \"tags\": [\"a\", \"b\"]}",
+                  "output": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
                   "type": "function_call_output"
                 },
                 {"call_id":"call_1_1","output":"[1, \"two\", {\"three\": 3}]","type":"function_call_output"},
@@ -1588,10 +1588,10 @@
                   "description": "Reads a record.",
                   "name": "read",
                   "parameters": {
-                    "additionalProperties": false,
                     "properties": {"id":{"type":"integer"}},
                     "required": ["id"],
-                    "type": "object"
+                    "type": "object",
+                    "additionalProperties": false
                   },
                   "strict": false,
                   "type": "function"
@@ -1714,11 +1714,11 @@
                   "items": [
                     {
                       "additional_properties": {},
-                      "text": "{\"name\": \"Z\\u00fcrich\", \"open\": null, \"size\": 2.5, \"tags\": [\"a\", \"b\"]}",
+                      "text": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
                       "type": "text"
                     }
                   ],
-                  "result": "{\"name\": \"Z\\u00fcrich\", \"open\": null, \"size\": 2.5, \"tags\": [\"a\", \"b\"]}",
+                  "result": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
                   "type": "function_result"
                 },
                 {
@@ -1900,11 +1900,11 @@
                       "items": [
                         {
                           "additional_properties": {},
-                          "text": "{\"name\": \"Z\\u00fcrich\", \"open\": null, \"size\": 2.5, \"tags\": [\"a\", \"b\"]}",
+                          "text": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
                           "type": "text"
                         }
                       ],
-                      "result": "{\"name\": \"Z\\u00fcrich\", \"open\": null, \"size\": 2.5, \"tags\": [\"a\", \"b\"]}",
+                      "result": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
                       "type": "function_result"
                     },
                     {

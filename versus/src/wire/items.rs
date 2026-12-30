@@ -5,19 +5,22 @@ use serde_json::{Map, Value, json};
 use super::Stream;
 use crate::answer::{Arguments, Call, Item, Pieces, Reasoning};
 
-/// The item as it is at the end.
-pub(crate) fn finished(item: &Item, answer: usize, index: usize) -> Value {
+/// The item as it is at the end. `status` is the state of a message or a call.
+pub(crate) fn finished(item: &Item, answer: usize, index: usize, status: &str) -> Value {
     match item {
         Item::Text(text) => message(
             &format!("msg_{answer}_{index}"),
+            status,
             &text_part(&text.whole(), &[]),
         ),
         Item::CitedText(cited) => message(
             &format!("msg_{answer}_{index}"),
+            status,
             &text_part(&cited.text.whole(), &cited.citations),
         ),
         Item::Refusal(text) => message(
             &format!("msg_{answer}_{index}"),
+            status,
             &json!({"type": "refusal", "refusal": text.whole()}),
         ),
         Item::Reasoning(reasoning) => reasoning_item(reasoning, answer, index),
@@ -26,22 +29,21 @@ pub(crate) fn finished(item: &Item, answer: usize, index: usize) -> Value {
             answer,
             index,
             &call.arguments.parts().concat(),
-            "completed",
+            status,
         ),
         Item::Hosted(fields) => hosted_item(fields, answer, index),
     }
 }
 
-/// Adds the events of the item to the stream.
-pub(crate) fn play(item: &Item, answer: usize, index: usize, stream: &mut Stream) {
-    let done = finished(item, answer, index);
+/// Adds the events of the item to the stream. `done` is the finished item.
+pub(crate) fn play(item: &Item, done: &Value, answer: usize, index: usize, stream: &mut Stream) {
     match item {
-        Item::Text(text) => play_message(&done, text, &[], index, stream),
-        Item::CitedText(cited) => play_message(&done, &cited.text, &cited.citations, index, stream),
-        Item::Refusal(text) => play_refusal(&done, text, index, stream),
-        Item::Reasoning(reasoning) => play_reasoning(&done, reasoning, index, stream),
+        Item::Text(text) => play_message(done, text, &[], index, stream),
+        Item::CitedText(cited) => play_message(done, &cited.text, &cited.citations, index, stream),
+        Item::Refusal(text) => play_refusal(done, text, index, stream),
+        Item::Reasoning(reasoning) => play_reasoning(done, reasoning, index, stream),
         Item::Call(call) => {
-            let id = id_of(&done);
+            let id = id_of(done);
             open(
                 stream,
                 index,
@@ -55,7 +57,7 @@ pub(crate) fn play(item: &Item, answer: usize, index: usize, stream: &mut Stream
                 stream,
             );
         }
-        Item::Hosted(_) => play_hosted(&done, index, stream),
+        Item::Hosted(_) => play_hosted(done, index, stream),
     }
     stream.push(
         "response.output_item.done",
@@ -86,8 +88,8 @@ fn text_part(text: &str, citations: &[Value]) -> Value {
     json!({"type": "output_text", "text": text, "annotations": citations, "logprobs": []})
 }
 
-fn message(id: &str, part: &Value) -> Value {
-    json!({"id": id, "type": "message", "role": "assistant", "status": "completed", "content": [part]})
+fn message(id: &str, status: &str, part: &Value) -> Value {
+    json!({"id": id, "type": "message", "role": "assistant", "status": status, "content": [part]})
 }
 
 fn play_message(
@@ -274,7 +276,7 @@ fn hosted_item(fields: &Map<String, Value>, answer: usize, index: usize) -> Valu
 }
 
 /// The states between the first and the last event of an item. An item that is not in the list has no such event.
-const HOSTED_STATES: [(&str, &[&str]); 5] = [
+const HOSTED_STATES: [(&str, &[&str]); 6] = [
     (
         "web_search_call",
         &["in_progress", "searching", "completed"],
@@ -292,6 +294,7 @@ const HOSTED_STATES: [(&str, &[&str]); 5] = [
         &["in_progress", "interpreting", "completed"],
     ),
     ("mcp_call", &["in_progress", "completed"]),
+    ("mcp_list_tools", &["in_progress", "completed"]),
 ];
 
 fn play_hosted(done: &Value, index: usize, stream: &mut Stream) {
@@ -303,19 +306,21 @@ fn play_hosted(done: &Value, index: usize, stream: &mut Stream) {
             .unwrap_or_default()
             .to_owned()
     };
-    let first = match kind {
-        "mcp_call" => with(
-            done,
-            json!({"arguments": "", "output": null, "status": "in_progress"}),
-        ),
-        "code_interpreter_call" => with(
-            done,
-            json!({"code": "", "outputs": null, "status": "in_progress"}),
-        ),
-        "image_generation_call" => with(done, json!({"result": null, "status": "in_progress"})),
-        "web_search_call" | "file_search_call" => with(done, json!({"status": "in_progress"})),
-        _ => done.clone(),
+    // The service only knows what a search looked for when the item is done. No recording of a file search was found, so its
+    // form follows the web search.
+    let empty = match kind {
+        "mcp_call" => json!({"arguments": "", "output": null}),
+        "mcp_list_tools" => json!({"tools": []}),
+        "code_interpreter_call" => json!({"code": "", "outputs": null}),
+        "image_generation_call" => json!({"result": null}),
+        "web_search_call" => json!({"action": {"type": "search"}}),
+        "file_search_call" => json!({"queries": [], "results": null}),
+        _ => json!({}),
     };
+    let mut first = with(done, empty);
+    if first.get("status").is_some() {
+        first = with(&first, json!({"status": "in_progress"}));
+    }
     open(stream, index, &first);
     let states = HOSTED_STATES
         .iter()

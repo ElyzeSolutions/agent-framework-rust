@@ -8,9 +8,13 @@ mod command;
 #[cfg(test)]
 mod files;
 #[cfg(test)]
+mod recorded;
+#[cfg(test)]
 mod replay;
 #[cfg(test)]
 mod server;
+#[cfg(test)]
+mod stop;
 
 use std::path::Path;
 

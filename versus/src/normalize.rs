@@ -2,9 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-/// Replaces random ids by names in the order of their first use, and times by `<time>`.
+use crate::compare::ORDERED_FIELDS;
+
+/// Replaces random ids by names in the order of their first use, times by `<time>` and hashes of random ids by
+/// `<fingerprint>`.
 ///
 /// The same id gets the same name everywhere, so a wrong link between a call and its result stays visible.
 #[must_use]
@@ -22,12 +25,19 @@ struct Names {
     ids: BTreeMap<String, String>,
     /// How many ids each field gave a name to.
     counts: BTreeMap<String, usize>,
+    /// The messages of the closest stored history hold a random id, so the hash of these messages is random too.
+    random_history: bool,
+    /// The order of the keys counts here.
+    ordered: bool,
 }
 
 impl Names {
     /// `field` is the name of the closest object field. It becomes a part of the name.
     fn value(&mut self, field: &str, value: &Value) -> Value {
         match value {
+            Value::String(_) if field == "fingerprint" && self.random_history => {
+                Value::from("<fingerprint>")
+            }
             Value::String(text) => Value::String(self.text(field, text)),
             Value::Array(entries) => entries
                 .iter()
@@ -35,15 +45,33 @@ impl Names {
                 .collect::<Vec<_>>()
                 .into(),
             Value::Object(object) => {
-                let entries = object.iter().map(|(key, entry)| {
-                    let entry = self.value(key, entry);
-                    (self.text("key", key), entry)
-                });
-                Value::Object(entries.collect())
+                let outer = self.random_history;
+                if let Some(messages) = object.get("messages") {
+                    self.random_history = holds_uuid(messages);
+                }
+                let named = self.object(object);
+                self.random_history = outer;
+                Value::Object(named)
             }
             Value::Number(_) if TIME_FIELDS.contains(&field) => Value::from("<time>"),
             other => other.clone(),
         }
+    }
+
+    /// Sorts the keys where their order does not count, because Python writes some of them in the order of a set.
+    fn object(&mut self, object: &Map<String, Value>) -> Map<String, Value> {
+        let mut entries: Vec<(&String, &Value)> = object.iter().collect();
+        if !self.ordered {
+            entries.sort_by_key(|(key, _)| *key);
+        }
+        let named = entries.into_iter().map(|(key, entry)| {
+            let outer = self.ordered;
+            self.ordered |= ORDERED_FIELDS.contains(&key.as_str());
+            let entry = self.value(key, entry);
+            self.ordered = outer;
+            (self.text("key", key), entry)
+        });
+        named.collect()
     }
 
     fn text(&mut self, field: &str, text: &str) -> String {
@@ -69,6 +97,15 @@ impl Names {
         let name = format!("<{field}-{count}>");
         self.ids.insert(id.to_owned(), name.clone());
         name
+    }
+}
+
+fn holds_uuid(value: &Value) -> bool {
+    match value {
+        Value::String(text) => find_uuid(text).is_some(),
+        Value::Array(entries) => entries.iter().any(holds_uuid),
+        Value::Object(object) => object.values().any(holds_uuid),
+        _ => false,
     }
 }
 

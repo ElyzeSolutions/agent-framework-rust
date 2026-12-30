@@ -1,5 +1,5 @@
 {
-  "why": "Hard case l. The loop reaches `max_iterations`. One last request has no tools, and its text is the answer.",
+  "why": "Hard case l. The loop reaches `max_iterations`. One last request has `tool_choice` = none and still lists the tools, and its text is the answer.",
   "agent": {
     "history": "memory",
     "function_invocation": {"max_iterations": 2},

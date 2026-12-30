@@ -182,6 +182,12 @@ impl Fields {
             // Nobody can decide about a request without a call. It must not make the whole message unreadable, so it stays as
             // a content that means nothing here.
             "function_approval_request" if !self.has_call() => self.other(type_name),
+            // The same for a decision about something that is no call. A decision without any call can stay.
+            "function_approval_response"
+                if self.0.contains_key("function_call") && !self.has_call() =>
+            {
+                self.other(type_name)
+            }
             "function_approval_request" => ContentKind::ApprovalRequest(ApprovalRequest {
                 id: self.text("id")?,
                 function_call: self
@@ -284,7 +290,9 @@ impl Fields {
     }
 
     fn has_call(&self) -> bool {
-        self.0.get("function_call").is_some_and(Value::is_object)
+        let call = self.0.get("function_call").and_then(Value::as_object);
+        let type_name = call.and_then(|call| call.get("type")?.as_str());
+        type_name.is_some_and(|name| !name.is_empty())
     }
 
     fn other(&mut self, type_name: String) -> ContentKind {

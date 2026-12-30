@@ -70,7 +70,14 @@ fn a_label_that_no_reader_accepts_is_not_written() {
 
 #[test]
 fn a_request_without_a_call_does_not_spoil_its_message() {
-    for call in [None, Some(json!("f")), Some(json!([]))] {
+    let no_calls = [
+        json!("f"),
+        json!([]),
+        json!({}),
+        json!({"type": ""}),
+        json!({"name": "f"}),
+    ];
+    for call in [None].into_iter().chain(no_calls.map(Some)) {
         let mut request = json!({"type": "function_approval_request", "id": "r", "user_input_request": true,
             "additional_properties": {}});
         if let Some(call) = call {
@@ -85,6 +92,25 @@ fn a_request_without_a_call_does_not_spoil_its_message() {
         assert!(request.to_approval_response(true).is_err());
         assert_eq!(serde_json::to_value(&message).unwrap(), saved);
     }
+}
+
+/// A decision about something that is no call approves nothing. Without any call, the id says which request it means.
+#[test]
+fn a_decision_about_no_call_does_not_spoil_its_message() {
+    for call in [json!("f"), json!([]), json!({}), json!({"name": "f"})] {
+        let saved = json!({"type": "function_approval_response", "id": "r", "approved": true, "function_call": call,
+            "additional_properties": {}});
+        let content = read(saved.clone()).unwrap();
+        assert_eq!(content.as_approval_response(), None);
+        assert_eq!(Value::from(content.to_json()), saved);
+    }
+    let content = read(
+        json!({"type": "function_approval_response", "id": "r", "approved": true,
+        "function_call": null}),
+    );
+    let content = content.unwrap();
+    let response = content.as_approval_response().unwrap();
+    assert!(response.approved && response.function_call.is_none());
 }
 
 #[test]

@@ -17,6 +17,7 @@ mod compaction;
 mod middleware;
 mod observer;
 mod options;
+mod progress;
 mod provider;
 mod run;
 mod session;
@@ -42,6 +43,7 @@ pub use observer::{PrefixPart, RunEvent, RunObserver, ToolStatus, Verdict};
 pub use options::{
     ChatOptions, Instructions, JsonSchemaFormat, ResponseFormat, ToolChoice, ToolMode,
 };
+pub use progress::{Progress, ProgressReader};
 pub use provider::{
     Checkpoint, ContextProvider, FinishedTurn, History, HistoryBudget, HistoryStore, LoadedHistory,
     SaveContext, Turn,

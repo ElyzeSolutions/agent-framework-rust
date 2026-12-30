@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::content::read_contents;
 use crate::{
     Content, ContinuationToken, FinishReason, JsonMap, MergeMode, OperationState, Phase, Raw, Role,
-    TextPlace,
+    TextPlace, ToolProgress,
 };
 
 macro_rules! update {
@@ -37,6 +37,9 @@ macro_rules! update {
             /// Where the text belongs, and whether it ends here.
             #[serde(default, skip_serializing_if = "Option::is_none")]
             pub place: Option<TextPlace>,
+            /// How far a tool is. It is only for the reader: the answer does not have it.
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            pub progress: Option<ToolProgress>,
             /// `Replace` removes the parts that the message has already.
             #[serde(default, skip_serializing_if = "Option::is_none")]
             pub merge_mode: Option<MergeMode>,
@@ -124,6 +127,7 @@ impl From<ChatResponseUpdate> for AgentResponseUpdate {
             message_id: update.message_id,
             phase: update.phase,
             place: update.place,
+            progress: update.progress,
             merge_mode: update.merge_mode,
             agent_id: None,
             model: update.model,

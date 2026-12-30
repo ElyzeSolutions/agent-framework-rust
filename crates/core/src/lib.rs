@@ -52,8 +52,9 @@ pub use stream::{Emitter, ResponseStream, StreamWatch};
 #[cfg(feature = "schema")]
 pub use tool::schema_of;
 pub use tool::{
-    ArgumentError, Execution, IntoToolOutput, Json, LiveTools, Tool, ToolBody, ToolContext,
-    ToolError, ToolRunner, ToolSpec, canonical_schema, join_tools,
+    ArgumentError, DescriptionFormat, Execution, IntoToolOutput, IntoTools, Json, LiveTools,
+    ParameterFormat, Tool, ToolBody, ToolContext, ToolError, ToolRunner, ToolSpec,
+    canonical_schema, describe_parameters, join_tools, same_arguments,
 };
 pub use values::Values;
 

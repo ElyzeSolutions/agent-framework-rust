@@ -2,31 +2,15 @@
 
 use std::sync::Arc;
 
-use agent_framework_types::{Content, JsonMap};
+use agent_framework_types::JsonMap;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use super::function::{Function, Parsed, on_own_thread};
 use super::{
-    ArgumentError, Execution, Inner, IntoToolOutput, Tool, ToolBody, ToolContext, ToolError,
-    ToolRunner, ToolSpec, canonical_schema,
+    Execution, Inner, IntoToolOutput, Tool, ToolBody, ToolContext, ToolRunner, ToolSpec,
+    canonical_schema,
 };
-use crate::BoxFuture;
-
-struct Function<F>(F);
-
-impl<F, B> ToolBody for Function<F>
-where
-    F: Fn(JsonMap, ToolContext) -> B + Send + Sync,
-    B: Future<Output = Result<Vec<Content>, ToolError>> + Send + 'static,
-{
-    fn call(
-        &self,
-        arguments: JsonMap,
-        context: ToolContext,
-    ) -> BoxFuture<'_, Result<Vec<Content>, ToolError>> {
-        Box::pin((self.0)(arguments, context))
-    }
-}
 
 impl Tool {
     /// A tool of an async function with typed arguments. The schema comes from the type.
@@ -69,10 +53,29 @@ impl Tool {
         F: Fn(A, ToolContext) -> B + Send + Sync + 'static,
         B: Future<Output: IntoToolOutput> + Send + 'static,
     {
-        Self::with_schema(name, description, super::schema_of::<A>(), run)
+        let schema = super::schema_of::<A>();
+        Self::from_body(name, description, schema, Function::new(run, true))
+    }
+
+    /// The same as [`Tool::new`] for a function that blocks its thread. It runs on a thread for such work, so it does not stop other
+    /// runs. When a run ends early, such a function still works to its end.
+    #[cfg(feature = "schema")]
+    pub fn new_blocking<A, F, O>(
+        name: impl Into<String>,
+        description: impl Into<String>,
+        run: F,
+    ) -> Self
+    where
+        A: DeserializeOwned + schemars::JsonSchema + Send + 'static,
+        F: Fn(A) -> O + Send + Sync + 'static,
+        O: IntoToolOutput + Send + 'static,
+    {
+        Self::with_context(name, description, on_own_thread(run))
     }
 
     /// A tool with a JSON schema that the program wrote. Use [`JsonMap`] as the type of the arguments when there is no Rust type.
+    ///
+    /// The arguments pass [`ToolSpec::check`], and then serde reads them.
     pub fn with_schema<A, F, B>(
         name: impl Into<String>,
         description: impl Into<String>,
@@ -84,20 +87,10 @@ impl Tool {
         F: Fn(A, ToolContext) -> B + Send + Sync + 'static,
         B: Future<Output: IntoToolOutput> + Send + 'static,
     {
-        let body = Function(move |arguments: JsonMap, context: ToolContext| {
-            let call = serde_json::from_value(Value::Object(arguments))
-                .map(|arguments| run(arguments, context));
-            async move {
-                match call {
-                    Ok(call) => call.await.into_tool_output(),
-                    Err(error) => Err(ArgumentError::from(&error).into()),
-                }
-            }
-        });
-        Self::from_body(name, description, schema, body)
+        Self::from_body(name, description, schema, Function::new(run, false))
     }
 
-    /// A tool of a function that blocks its thread. It runs on a thread for such work, so it does not stop other runs.
+    /// The same as [`Tool::with_schema`] for a function that blocks its thread, see [`Tool::new_blocking`].
     pub fn blocking<A, F, O>(
         name: impl Into<String>,
         description: impl Into<String>,
@@ -109,14 +102,7 @@ impl Tool {
         F: Fn(A) -> O + Send + Sync + 'static,
         O: IntoToolOutput + Send + 'static,
     {
-        let run = Arc::new(run);
-        Self::with_schema(name, description, schema, move |arguments: A, _| {
-            let run = Arc::clone(&run);
-            async move {
-                let work = tokio::task::spawn_blocking(move || run(arguments).into_tool_output());
-                work.await.map_err(ToolError::failed)?
-            }
-        })
+        Self::with_schema(name, description, schema, on_own_thread(run))
     }
 
     /// A tool of a type that implements [`ToolBody`].
@@ -145,20 +131,55 @@ impl Tool {
         let is_function = json.get("type").and_then(Value::as_str) == Some("function");
         let function = json.get("function").and_then(Value::as_object);
         let name = is_function
-            .then(|| json.get("name").or_else(|| function?.get("name")))
+            .then(|| {
+                let own = json.get("name").and_then(Value::as_str);
+                own.or_else(|| function?.get("name")?.as_str())
+            })
             .flatten()
-            .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned();
         let spec = ToolSpec::new(name, "", Value::Null);
         Self::from_parts(spec, ToolRunner::Service(Arc::new(json)))
     }
 
+    /// Gives the tool its code, for example after [`Tool::from_json`]. The facts, the schema and the counters stay.
+    #[must_use]
+    pub fn with_function<A, F, B>(self, run: F) -> Self
+    where
+        A: DeserializeOwned + Send + 'static,
+        F: Fn(A, ToolContext) -> B + Send + Sync + 'static,
+        B: Future<Output: IntoToolOutput> + Send + 'static,
+    {
+        let body: Arc<dyn ToolBody> = Arc::new(Function::new(run, false));
+        self.change_inner(|inner| inner.runner = ToolRunner::Local(body))
+    }
+
+    /// Turns the plain value of the tool into something else before the model sees it, for example to hide a part of it.
+    ///
+    /// When the parser fails, the call fails. The value of the tool never takes its place. A tool without code here does not change.
+    #[must_use]
+    pub fn with_result_parser<P, O>(self, parse: P) -> Self
+    where
+        P: Fn(Value) -> O + Send + Sync + 'static,
+        O: IntoToolOutput + 'static,
+    {
+        self.change_inner(|inner| {
+            if let ToolRunner::Local(body) = &inner.runner {
+                let body = Arc::clone(body);
+                inner.runner = ToolRunner::Local(Arc::new(Parsed { body, parse }));
+            }
+        })
+    }
+
     /// Changes facts about the tool. The changed tool is another tool with the same code and the same counters.
     #[must_use]
     pub fn change(self, change: impl FnOnce(&mut ToolSpec)) -> Self {
+        self.change_inner(|inner| change(&mut inner.spec))
+    }
+
+    fn change_inner(self, change: impl FnOnce(&mut Inner)) -> Self {
         let mut inner = Arc::try_unwrap(self.0).unwrap_or_else(|shared| Inner::clone(&shared));
-        change(&mut inner.spec);
+        change(&mut inner);
         Self(Arc::new(inner))
     }
 

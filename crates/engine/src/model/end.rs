@@ -20,6 +20,8 @@ pub(super) struct ModelEnd<'r> {
     /// What compaction decided. The run takes it over.
     pub(super) changes: Mutex<Vec<Change>>,
     pub(super) was_called: AtomicBool,
+    /// A request is open, and the service has not answered yet.
+    pub(super) is_waiting: AtomicBool,
 }
 
 impl Endpoint<ChatContext> for ModelEnd<'_> {
@@ -32,12 +34,17 @@ impl Endpoint<ChatContext> for ModelEnd<'_> {
                 .messages
                 .entries_mut()
                 .retain(|entry| !entry.is_excluded());
-            let reply = self.setup.client.respond(request);
-            context.reply = Some(if self.setup.config.is_enabled {
-                with_identity(reply)
-            } else {
-                reply
-            });
+            let mut reply = self.setup.client.respond(request);
+            if self.setup.config.is_enabled {
+                reply = with_identity(reply);
+            }
+            reply.follow(&self.setup.stop);
+            // A middleware can try again after a refused request, so it must hear of the refusal here.
+            self.is_waiting.store(true, Ordering::Release);
+            let ready = reply.ready().await;
+            self.is_waiting.store(false, Ordering::Release);
+            ready?;
+            context.reply = Some(reply);
             Ok(())
         })
     }

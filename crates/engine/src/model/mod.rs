@@ -5,7 +5,9 @@ mod end;
 mod identity;
 mod read;
 
+use std::sync::atomic::Ordering;
 use std::sync::{Mutex, PoisonError};
+use std::task::Poll;
 
 use agent_framework_core::transcript::MessageList;
 use agent_framework_core::types::{ChatResponse, ErrorKind, Result};
@@ -150,23 +152,31 @@ impl Run {
         self.read(reply, ask.purpose, ask.out).await
     }
 
-    /// Runs the chat middleware. Its work stops at once when somebody stops the run, because no request is open yet.
+    /// Runs the chat middleware and opens the request. It ends when the service accepted or refused the request. A stop ends the
+    /// work of the middleware at once.
     async fn run_chain(&mut self, context: &mut ChatContext) -> Result<ChatStream> {
         let end = ModelEnd {
             setup: &self.setup,
             changes: Mutex::default(),
             was_called: false.into(),
+            is_waiting: false.into(),
         };
         let next = Next::new(&self.setup.chat_middleware, &end);
         let halt = {
-            let chain = std::pin::pin!(next.run(context));
-            let stop = std::pin::pin!(self.setup.stop.stopped());
-            match futures_util::future::select(chain, stop).await {
-                futures_util::future::Either::Left((halt, _)) => halt,
-                futures_util::future::Either::Right((reason, _)) => {
-                    Err(Halt::Fail(stopped(&reason)))
+            let mut chain = next.run(context);
+            std::future::poll_fn(|task| {
+                if let Poll::Ready(halt) = chain.as_mut().poll(task) {
+                    return Poll::Ready(halt);
                 }
-            }
+                match self.setup.stop.poll_stopped(task) {
+                    // An open request hears of the stop too, and ends in order.
+                    Poll::Ready(reason) if !end.is_waiting.load(Ordering::Acquire) => {
+                        Poll::Ready(Err(Halt::Fail(stopped(&reason))))
+                    }
+                    _ => Poll::Pending,
+                }
+            })
+            .await
         };
         let was_called = end.was_called.into_inner();
         let changes = end

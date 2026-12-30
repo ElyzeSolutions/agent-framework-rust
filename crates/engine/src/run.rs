@@ -73,7 +73,7 @@ pub(crate) fn stopped(reason: &StopReason) -> Error {
 
 /// One run.
 pub(crate) struct Run {
-    pub(crate) setup: Setup,
+    pub(crate) setup: Arc<Setup>,
     /// The options of the next model call. The tools are in `tools`.
     pub(crate) options: ChatOptions,
     /// The tools of this run. A tool can change them; the next model call sees it.
@@ -125,7 +125,7 @@ impl Run {
         let budget = Budget::of_session(saved, &*config.clock);
         let saved_revision = request.session.get().map(Session::revision);
         Ok(Self {
-            setup: Setup {
+            setup: Arc::new(Setup {
                 client,
                 limits,
                 id: uuid::Uuid::new_v4().to_string().into(),
@@ -141,7 +141,7 @@ impl Run {
                 observer: request.observer,
                 late_messages: request.late_messages,
                 config,
-            },
+            }),
             options,
             tools: LiveTools::new(tools),
             budget,

@@ -1,20 +1,24 @@
 //! Runs one call: the middleware, the check of the arguments, the tool, and the result.
 
+use std::any::Any;
+use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use agent_framework_core::types::{Content, Error, FunctionCall, JsonMap};
 use agent_framework_core::{
     Endpoint, MiddlewareFuture, Next, RunEvent, Tool, ToolCall, ToolContext, ToolError, ToolStatus,
 };
 
+use futures_util::FutureExt as _;
+
 use super::waves::counts;
 use super::{After, Ended, Executable, result};
 use crate::run::Setup;
 
 /// What all calls of a batch share.
-pub(super) struct Scope<'r> {
-    pub(super) setup: &'r Setup,
+pub(super) struct Scope {
+    pub(super) setup: Arc<Setup>,
     /// The context of a tool, without the ids of its call.
     pub(super) context: ToolContext,
 }
@@ -29,12 +33,9 @@ pub(super) struct Track {
 
 impl Track {
     /// The end of the call, and whether the call started and has no end.
-    pub(super) fn into_parts(self) -> (Option<Ended>, bool) {
-        let ended = self
-            .ended
-            .into_inner()
-            .unwrap_or_else(PoisonError::into_inner);
-        (ended, self.is_open.into_inner())
+    pub(super) fn take(&self) -> (Option<Ended>, bool) {
+        let mut ended = self.ended.lock().unwrap_or_else(PoisonError::into_inner);
+        (ended.take(), self.is_open.load(Ordering::Acquire))
     }
 
     fn end(&self, ended: Ended) {
@@ -67,11 +68,11 @@ impl Endpoint<ToolCall> for Body {
 
 /// Runs one call and writes its end into the track. The answer is a reason to stop the batch.
 pub(super) async fn one_call(
-    scope: &Scope<'_>,
+    scope: Arc<Scope>,
     executable: Executable,
-    track: &Track,
+    track: Arc<Track>,
 ) -> Option<Error> {
-    let setup = scope.setup;
+    let setup = &*scope.setup;
     let started = setup.config.clock.now();
     let event = started_event(&executable.call);
     // The tool waits for the observer. Without a saved start, nobody knows after a crash that the tool ran.
@@ -83,7 +84,7 @@ pub(super) async fn one_call(
         .call
         .as_function_call()
         .and_then(|call| call.id.clone());
-    let (ended, status) = run_call(scope, executable).await;
+    let (ended, status) = run_call(&scope, executable).await;
     let abort = match &ended.after {
         After::Abort(error) => Some(error.clone()),
         _ => None,
@@ -109,7 +110,7 @@ pub(super) fn started_event(call: &Content) -> RunEvent {
     }
 }
 
-async fn run_call(scope: &Scope<'_>, executable: Executable) -> (Ended, ToolStatus) {
+async fn run_call(scope: &Scope, executable: Executable) -> (Ended, ToolStatus) {
     let Executable {
         call,
         tool,
@@ -129,10 +130,19 @@ async fn run_call(scope: &Scope<'_>, executable: Executable) -> (Ended, ToolStat
         checked: state.checked,
     };
     let next = Next::new(&scope.setup.tool_middleware, &body);
-    let end = next.run(&mut state.call).await;
-    let (mut ended, status) = finish(scope.setup, &call, state.call.output, end);
+    // A tool that panics is a tool that failed. The other calls and the run go on.
+    let end = AssertUnwindSafe(next.run(&mut state.call));
+    let end = end.catch_unwind().await;
+    let end = end.unwrap_or_else(|panic| Err(ToolError::message(panic_text(&*panic))));
+    let (mut ended, status) = finish(&scope.setup, &call, state.call.output, end);
     ended.counts &= is_counted;
     (ended, status)
+}
+
+fn panic_text(panic: &(dyn Any + Send)) -> String {
+    let text = panic.downcast_ref::<&str>().copied();
+    let text = text.or_else(|| panic.downcast_ref::<String>().map(String::as_str));
+    format!("The tool panicked: {}", text.unwrap_or("no text"))
 }
 
 struct Prepared {
@@ -141,7 +151,7 @@ struct Prepared {
 }
 
 /// Middleware sees checked arguments when they are right, and the raw ones when they are not. Then it can repair them.
-fn prepare(scope: &Scope<'_>, call: &Content, tool: Tool, is_approved: bool) -> Prepared {
+fn prepare(scope: &Scope, call: &Content, tool: Tool, is_approved: bool) -> Prepared {
     let body = call.as_function_call();
     let raw = body.map_or_default(FunctionCall::arguments_map);
     let checked = tool.check_arguments(raw.clone()).ok();

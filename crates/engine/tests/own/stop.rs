@@ -1,4 +1,4 @@
-//! A stop ends a run in order. A drop ends it at once.
+//! A stop ends a run in order. A drop ends it without a word.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -87,7 +87,7 @@ async fn a_closed_stream_does_not_stop_the_token_of_the_caller() {
 }
 
 #[tokio::test]
-async fn a_drop_ends_a_tool_at_once() {
+async fn a_drop_ends_a_tool_at_its_next_await_point() {
     let is_dropped = Arc::new(AtomicBool::new(false));
     let started = Arc::new(Notify::new());
     let (flag, signal) = (Arc::clone(&is_dropped), Arc::clone(&started));
@@ -112,7 +112,12 @@ async fn a_drop_ends_a_tool_at_once() {
     }
     assert!(!is_dropped.load(Ordering::SeqCst));
     drop(stream);
-    assert!(is_dropped.load(Ordering::SeqCst));
+    let ends = async {
+        while !is_dropped.load(Ordering::SeqCst) {
+            tokio::task::yield_now().await;
+        }
+    };
+    in_time(ends).await;
     assert_eq!(client.calls(), 1);
 }
 

@@ -1,10 +1,12 @@
 //! Runs the calls of a batch: side by side, or alone when a tool or the settings ask for it.
 
+use std::sync::Arc;
+
 use agent_framework_core::types::{Content, Error, Result};
 use agent_framework_core::{Execution, RunEvent, Tool, ToolContext, ToolStatus};
-use futures_util::StreamExt as _;
 use futures_util::future::{Either, select};
-use futures_util::stream::FuturesUnordered;
+use tokio::task::JoinSet;
+use tracing::Instrument as _;
 
 use super::one_call::{Scope, Track, one_call};
 use super::{After, Done, Ended, Executable, Slot, Step, result};
@@ -34,11 +36,11 @@ impl Run {
                 failure: None,
             };
         }
-        let scope = Scope {
-            setup: &self.setup,
+        let scope = Arc::new(Scope {
+            setup: Arc::clone(&self.setup),
             context: self.tool_context(),
-        };
-        let tracks: Vec<Track> = calls.iter().map(|_| Track::default()).collect();
+        });
+        let tracks: Vec<Arc<Track>> = calls.iter().map(|_| Arc::default()).collect();
         let mut failure = self
             .refuse_calls_without_place(&mut waiting, &mut calls)
             .await;
@@ -49,7 +51,7 @@ impl Run {
             failure = run_waves(&scope, waiting, &tracks).await;
         }
         for (slot, track) in calls.iter_mut().zip(tracks) {
-            let (ended, is_uncertain) = track.into_parts();
+            let (ended, is_uncertain) = track.take();
             slot.is_uncertain = is_uncertain;
             if ended.is_some() {
                 slot.ended = ended;
@@ -69,7 +71,7 @@ impl Run {
         ToolContext {
             session: self.setup.session().cloned(),
             values: self.setup.values.clone(),
-            run_id: std::sync::Arc::clone(&self.setup.id),
+            run_id: Arc::clone(&self.setup.id),
             tools: self.tools.clone(),
             control: self.setup.control.clone(),
             stop: self.setup.stop.clone(),
@@ -131,33 +133,49 @@ pub(super) fn counts(tool: Option<&Tool>) -> bool {
 }
 
 /// Runs all waves. The answer is the reason why the batch stopped before its end.
-async fn run_waves(scope: &Scope<'_>, waiting: Vec<Placed>, tracks: &[Track]) -> Option<Error> {
+///
+/// Each call has a task of its own. So a tool goes on when the reader of the stream is slow, and its result is kept at once. A drop of
+/// the run ends all tasks at their next await point.
+async fn run_waves(
+    scope: &Arc<Scope>,
+    waiting: Vec<Placed>,
+    tracks: &[Arc<Track>],
+) -> Option<Error> {
     let mut waiting = waiting.into_iter().peekable();
     while waiting.peek().is_some() {
         if let Err(error) = scope.setup.check_stop() {
             return Some(error);
         }
         let wave = next_wave(&mut waiting, scope.setup.config.is_parallel);
-        let mut running: FuturesUnordered<_> = wave
-            .into_iter()
-            .filter_map(|(place, executable)| {
-                let track = tracks.get(place)?;
-                Some(one_call(scope, executable, track))
-            })
-            .collect();
-        loop {
-            let stop = std::pin::pin!(scope.setup.stop.stopped());
-            // A call that ends in the same moment as the stop keeps its result, because the calls come first.
-            match select(running.next(), stop).await {
-                Either::Left((Some(None), _)) => {}
-                // This drops the other calls. They end at their next await point.
-                Either::Left((Some(Some(error)), _)) => return Some(error),
-                Either::Left((None, _)) => break,
-                Either::Right((reason, _)) => return Some(stopped(&reason)),
+        let mut running = JoinSet::new();
+        for (place, executable) in wave {
+            if let Some(track) = tracks.get(place) {
+                let call = one_call(Arc::clone(scope), executable, Arc::clone(track));
+                running.spawn(call.in_current_span());
             }
+        }
+        if let Some(error) = wait_for_wave(scope, &mut running).await {
+            // The other calls end at their next await point. Nothing of the batch works any more when the run goes on.
+            running.shutdown().await;
+            return Some(error);
         }
     }
     None
+}
+
+/// Waits until all calls ended. The answer is the reason why the others must stop.
+async fn wait_for_wave(scope: &Scope, running: &mut JoinSet<Option<Error>>) -> Option<Error> {
+    loop {
+        let next = std::pin::pin!(running.join_next());
+        let stop = std::pin::pin!(scope.setup.stop.stopped());
+        match select(next, stop).await {
+            Either::Left((Some(Ok(None)), _)) => {}
+            Either::Left((Some(Ok(Some(error))), _)) => return Some(error),
+            Either::Left((Some(Err(error)), _)) => return Some(Error::other(error)),
+            Either::Left((None, _)) => return None,
+            Either::Right((reason, _)) => return Some(stopped(&reason)),
+        }
+    }
 }
 
 /// The next calls that may run side by side. An exclusive tool waits for all calls before it, and the calls after it wait for it.

@@ -21,9 +21,9 @@ impl Run {
         let mut results = Vec::with_capacity(calls.len());
         for slot in calls {
             let reason = match (is_stop, slot.is_uncertain) {
-                (true, true) => NoResult::Uncertain,
+                (_, true) => NoResult::Uncertain,
                 (true, false) => NoResult::NotStarted,
-                (false, _) => NoResult::Aborted,
+                (false, false) => NoResult::Aborted,
             };
             let contents = slot.ended.map_or_default(|ended| ended.contents);
             let before = results.len();

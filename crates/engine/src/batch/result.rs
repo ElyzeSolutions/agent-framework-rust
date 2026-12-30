@@ -17,7 +17,7 @@ const NO_PLACE: &str = "The tool did not run: this run has no tool calls left. D
 const ABORTED: &str =
     "Error: Tool execution was aborted by middleware before a result was produced.";
 const ABORTED_BEFORE: &str = "Error: Tool execution was aborted before a result was produced.";
-const UNCERTAIN: &str = "Error: The run was stopped while the tool worked. It is not known whether the tool had an effect. Check the state before you call it again.";
+const UNCERTAIN: &str = "Error: The tool was stopped while it worked. It is not known whether the tool had an effect. Check the state before you call it again.";
 const NOT_STARTED: &str =
     "Error: The run was stopped before the tool started. The tool did not run.";
 
@@ -30,7 +30,7 @@ pub(crate) enum NoResult<'a> {
     Unknown(&'a str),
     /// Somebody stopped the run before the call started.
     NotStarted,
-    /// Somebody stopped the run while the tool worked.
+    /// The tool was stopped while it worked, by a stop of the run or by another call of its batch.
     Uncertain,
 }
 

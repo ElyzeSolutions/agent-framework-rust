@@ -9,6 +9,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use super::finite;
+
 /// A value that a session can keep. Each type with a JSON form is one.
 ///
 /// Keep the keys that your type does not know, for example with `#[serde(flatten)]`: another version can need them.
@@ -17,12 +19,12 @@ pub trait StateValue: Serialize + DeserializeOwned + Send + Sync + 'static {}
 impl<T: Serialize + DeserializeOwned + Send + Sync + 'static> StateValue for T {}
 
 trait Stored: Any + Send + Sync {
-    fn to_json(&self) -> serde_json::Result<Value>;
+    fn to_json(&self, key: &str) -> serde_json::Result<Value>;
 }
 
 impl<T: StateValue> Stored for T {
-    fn to_json(&self) -> serde_json::Result<Value> {
-        serde_json::to_value(self)
+    fn to_json(&self, key: &str) -> serde_json::Result<Value> {
+        finite::to_json(key, self)
     }
 }
 
@@ -34,14 +36,14 @@ enum Slot {
 }
 
 impl Slot {
-    fn to_json(&self) -> serde_json::Result<Value> {
+    fn to_json(&self, key: &str) -> serde_json::Result<Value> {
         match self {
             Self::Json(value) => Ok(value.clone()),
-            Self::Typed(value) => value.as_ref().to_json(),
+            Self::Typed(value) => value.as_ref().to_json(key),
         }
     }
 
-    fn typed<T: StateValue>(&mut self) -> serde_json::Result<&mut T> {
+    fn typed<T: StateValue>(&mut self, key: &str) -> serde_json::Result<&mut T> {
         let is_ready = match self {
             Self::Typed(value) => (value.as_ref() as &dyn Any).is::<T>(),
             Self::Json(_) => false,
@@ -49,7 +51,7 @@ impl Slot {
         if !is_ready {
             let value: T = match &*self {
                 Self::Json(value) => T::deserialize(value)?,
-                Self::Typed(value) => T::deserialize(value.as_ref().to_json()?)?,
+                Self::Typed(value) => T::deserialize(value.as_ref().to_json(key)?)?,
             };
             *self = Self::Typed(Box::new(value));
         }
@@ -79,9 +81,9 @@ impl State {
     }
 
     pub(super) fn to_json(&self) -> Result<JsonMap> {
-        let write = |(key, slot): (&String, &Slot)| match slot.to_json() {
+        let write = |(key, slot): (&String, &Slot)| match slot.to_json(key) {
             Ok(value) => Ok((key.clone(), value)),
-            Err(error) => Err(damaged(key, error)),
+            Err(error) => Err(unwritable(key, error)),
         };
         self.slots.iter().map(write).collect()
     }
@@ -90,7 +92,7 @@ impl State {
         let Some(slot) = self.slots.get_mut(key) else {
             return Ok(None);
         };
-        let value: &mut T = slot.typed().map_err(|error| damaged(key, error))?;
+        let value: &mut T = slot.typed(key).map_err(|error| damaged(key, error))?;
         Ok(Some(value))
     }
 
@@ -103,7 +105,7 @@ impl State {
             Entry::Occupied(entry) => entry.into_mut(),
             Entry::Vacant(entry) => entry.insert(Slot::Typed(Box::new(T::default()))),
         };
-        let value = slot.typed().map_err(|error| damaged(key, error))?;
+        let value = slot.typed(key).map_err(|error| damaged(key, error))?;
         self.revision += 1;
         Ok(change(value))
     }
@@ -136,5 +138,11 @@ impl State {
 /// A value with another form is never read as "nothing there": the value can be the record of a tool that ran.
 fn damaged(key: &str, error: serde_json::Error) -> Error {
     let text = format!("The session value '{key}' does not have the expected form.");
+    Error::new(ErrorKind::Storage, text).with_source(error)
+}
+
+/// A value that JSON cannot hold is an error before anything is saved.
+fn unwritable(key: &str, error: serde_json::Error) -> Error {
+    let text = format!("The session value '{key}' cannot be saved: {error}");
     Error::new(ErrorKind::Storage, text).with_source(error)
 }

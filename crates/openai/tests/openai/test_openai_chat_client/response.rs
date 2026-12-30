@@ -16,6 +16,7 @@ mod images;
 mod logprobs;
 mod mcp;
 mod reasoning;
+mod replay;
 mod search;
 mod search_citations;
 mod served_model;

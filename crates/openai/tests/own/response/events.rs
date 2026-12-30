@@ -60,8 +60,7 @@ fn comments_a_byte_order_mark_and_other_fields_are_no_events() {
 fn the_data_of_one_event_can_have_many_lines() {
     let event = |event: &Value| {
         let text = serde_json::to_string_pretty(event).unwrap();
-        let lines: String = text.lines().map(|line| format!("data: {line}\n")).collect();
-        lines + "\n"
+        format!("data: {}\n\n", text.replace('\n', "\ndata: "))
     };
     let body: String = events().iter().map(event).collect();
     check(&read_stream(body, context()));

@@ -110,7 +110,7 @@ fn test_streaming_text_snapshots_preserve_separate_output_messages() {
             .collect();
         let read = stream(&events);
         let messages = &read.answer().messages;
-        let found: Vec<_> = messages.iter().map(|message| message.text()).collect();
+        let found: Vec<_> = messages.iter().map(Message::text).collect();
         assert_eq!(found, texts);
     }
 }

@@ -120,7 +120,7 @@ fn test_parse_chunk_from_openai_ignores_search_progress_events() {
     for tool in ["web_search_call", "file_search_call"] {
         for step in ["in_progress", "searching", "completed"] {
             let event = json!({"type": format!("response.{tool}.{step}"), "item_id": "ws_1"});
-            assert!(update(event).contents.is_empty());
+            assert_eq!(update(event).contents, []);
         }
     }
 }

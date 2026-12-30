@@ -33,9 +33,9 @@ fn many_small_pieces() {
     check_linear(|size| {
         let mut events = Vec::new();
         for kind in ["reasoning_text", "output_text"] {
-            let pieces = (0..1_000 * size).map(|_| delta(kind, kind, " some words"));
+            let pieces = (0..1_000 * size).map(|_| delta(kind, kind, "some words,"));
             events.extend(pieces);
-            let text = " some words".repeat(1_000 * size);
+            let text = "some words,".repeat(1_000 * size);
             events.push(whole_part(kind, kind, "text", &text));
         }
         events.push(added(&json!({
@@ -48,7 +48,7 @@ fn many_small_pieces() {
         events.push(end());
         let read = read_stream(body(&events), context());
         let text = read.answer().text();
-        assert_eq!(text.len(), " some words".len() * 1_000 * size);
+        assert_eq!(text.len(), "some words,".len() * 1_000 * size);
         read
     });
 }

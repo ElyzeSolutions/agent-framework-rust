@@ -143,7 +143,7 @@ fn an_error_event_has_two_forms() {
 #[test]
 fn an_error_event_without_details_is_still_an_error() {
     let read = read_stream("event: error\ndata: {}\n\n", context());
-    assert!(read.updates.is_empty());
+    assert_eq!(read.updates.len(), 0);
     assert!(read.error().downcast_ref::<ServiceError>().is_some());
 }
 

@@ -106,7 +106,7 @@ fn test_parse_chunk_from_openai_function_call_is_actionable() {
             r#"{"location": "Seattle"}"#,
         ),
     ]);
-    assert!(read.updates[0].contents.is_empty());
+    assert_eq!(read.updates[0].contents, []);
     let call = call(only(&read.updates[1].contents));
     assert_eq!((&*call.call_id, &*call.name), ("call_123", "get_weather"));
     assert!(!call.informational_only);

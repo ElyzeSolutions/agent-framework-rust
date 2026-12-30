@@ -1,5 +1,7 @@
 //! Parts of an answer that arrive one after the other.
 
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -79,6 +81,13 @@ macro_rules! update {
                 self.contents.iter().filter(|content| content.user_input_request)
             }
         }
+
+        /// The text of the update.
+        impl fmt::Display for $name {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str(&self.text())
+            }
+        }
     };
 }
 
@@ -115,5 +124,17 @@ impl From<ChatResponseUpdate> for AgentResponseUpdate {
             additional_properties: update.additional_properties,
             raw: update.raw,
         }
+    }
+}
+
+impl AgentResponseUpdate {
+    /// An update of a model as an update of the agent with this name. An author that the update names already stays.
+    #[must_use]
+    pub fn from_chat(update: ChatResponseUpdate, agent_name: Option<&str>) -> Self {
+        let mut update = Self::from(update);
+        if update.author_name.as_deref().unwrap_or_default().is_empty() {
+            update.author_name = agent_name.map(str::to_owned);
+        }
+        update
     }
 }

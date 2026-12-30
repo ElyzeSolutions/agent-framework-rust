@@ -6,9 +6,9 @@ use std::task::{Context, Poll};
 use agent_framework_types::Result;
 use futures_core::Stream;
 use futures_util::StreamExt as _;
-use futures_util::stream::BoxStream;
+use futures_util::stream::{self, BoxStream};
 
-use super::{Part, ResponseStream, StreamWatch};
+use super::{End, Part, ResponseStream, StreamWatch};
 use crate::{BoxFuture, StopToken};
 
 impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
@@ -82,7 +82,15 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
         G: Send + 'static,
     {
         let mut response = Some(response);
-        let parts = self.parts.filter_map(move |part| {
+        // What somebody read already goes first.
+        let (end, rest) = match self.end {
+            End::Open => (None, self.parts),
+            End::Final(response) => (Some(Ok(Part::Final(response))), stream::empty().boxed()),
+            End::Failed(error) => (Some(Err(error)), stream::empty().boxed()),
+        };
+        let first = self.first.map(|update| Ok(Part::Update(update)));
+        let parts = stream::iter(first.into_iter().chain(end)).chain(rest);
+        let parts = parts.filter_map(move |part| {
             std::future::ready(match part {
                 Ok(Part::Update(value)) => Some(Ok(Part::Update(update(value)))),
                 Ok(Part::Final(value)) => {

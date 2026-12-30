@@ -39,6 +39,8 @@ use emitter::{Live, Part};
 #[must_use = "a stream does nothing before somebody reads it"]
 pub struct ResponseStream<U, F> {
     parts: BoxStream<'static, Result<Part<U, F>>>,
+    /// An update that [`ready`](Self::ready) read before the reader asked for it.
+    first: Option<U>,
     end: End<F>,
     stop: StopToken,
 }
@@ -143,6 +145,7 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
     fn from_parts(parts: BoxStream<'static, Result<Part<U, F>>>, stop: StopToken) -> Self {
         Self {
             parts,
+            first: None,
             end: End::Open,
             stop,
         }
@@ -158,6 +161,21 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
     pub fn follow(&mut self, other: &StopToken) {
         let parts = std::mem::replace(&mut self.parts, stream::empty().boxed());
         self.parts = layers::Follow::new(parts, other.clone(), self.stop.clone()).boxed();
+    }
+
+    /// Starts the work and waits for its first part, so a caller knows whether the service accepted the request. The reader still
+    /// gets this part.
+    ///
+    /// # Errors
+    ///
+    /// The work failed before its first part.
+    pub async fn ready(&mut self) -> Result<()> {
+        if self.first.is_none()
+            && let Some(update) = self.next().await
+        {
+            self.first = Some(update?);
+        }
+        Ok(())
     }
 
     /// Reads the rest and gives the final answer.
@@ -208,6 +226,9 @@ impl<U, F> Stream for ResponseStream<U, F> {
 
     fn poll_next(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         let this = self.get_mut();
+        if let Some(update) = this.first.take() {
+            return Poll::Ready(Some(Ok(update)));
+        }
         if !matches!(this.end, End::Open) {
             return Poll::Ready(None);
         }

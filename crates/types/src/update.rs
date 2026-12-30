@@ -4,6 +4,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::content::read_contents;
 use crate::{
     Content, ContinuationToken, FinishReason, JsonMap, MergeMode, OperationState, Raw, Role,
 };
@@ -15,7 +16,7 @@ macro_rules! update {
         #[serde(tag = "type", rename = $tag)]
         pub struct $name {
             /// New parts of the message.
-            #[serde(default)]
+            #[serde(default, deserialize_with = "read_contents")]
             pub contents: Vec<Content>,
             /// Who writes.
             #[serde(default, skip_serializing_if = "Option::is_none")]

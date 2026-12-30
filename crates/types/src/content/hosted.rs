@@ -7,7 +7,7 @@ use super::{Arguments, Content};
 use crate::{Letters, spaced_json};
 
 /// What a tool of the provider gave: a content, plain JSON, or a list of both.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(untagged)]
 pub enum ToolOutput {
     /// A content.
@@ -19,7 +19,24 @@ pub enum ToolOutput {
 }
 
 impl ToolOutput {
-    /// The output as contents. Contents stay as they are, a text becomes one text part, and other JSON becomes a text.
+    /// True when this output is exactly this JSON. A content is never plain JSON, also when it looks the same.
+    fn is_json(&self, json: &Value) -> bool {
+        match (self, json) {
+            (Self::Json(own), json) => own == json,
+            (Self::List(items), Value::Array(values)) => {
+                items.len() == values.len()
+                    && items
+                        .iter()
+                        .zip(values)
+                        .all(|(item, value)| item.is_json(value))
+            }
+            _ => false,
+        }
+    }
+
+    /// The output as contents.
+    ///
+    /// Contents stay as they are, a text becomes one text part, an empty list gives no part, and other JSON becomes a text.
     #[must_use]
     pub fn into_contents(self) -> Vec<Content> {
         let text = |value: Value| match value {
@@ -29,11 +46,26 @@ impl ToolOutput {
         };
         match self {
             Self::Content(content) => vec![*content],
+            Self::Json(Value::Array(items)) if items.is_empty() => Vec::new(),
             Self::Json(value) => vec![text(value)],
             Self::List(items) if items.iter().all(|item| matches!(item, Self::Content(_))) => {
                 items.into_iter().flat_map(Self::into_contents).collect()
             }
             list @ Self::List(_) => vec![text(serde_json::to_value(list).unwrap_or_default())],
+        }
+    }
+}
+
+/// A list of plain JSON has two forms, [`ToolOutput::List`] and one JSON array. They are the same output, and a list that was
+/// written and read again must be equal to the first one.
+impl PartialEq for ToolOutput {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Content(one), Self::Content(other)) => one == other,
+            (Self::List(one), Self::List(other)) => one == other,
+            (Self::Json(one), other) => other.is_json(one),
+            (one, Self::Json(other)) => one.is_json(other),
+            _ => false,
         }
     }
 }

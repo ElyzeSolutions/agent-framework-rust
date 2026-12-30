@@ -1,7 +1,9 @@
 //! One part of a message.
 
+mod build;
 mod call;
 mod computer;
+mod copy;
 mod hosted;
 mod media;
 mod read;
@@ -18,6 +20,7 @@ pub use hosted::{
     McpCall, McpResult, SearchCall, SearchResult, ShellCall, ShellOutput, ShellResult, ToolOutput,
 };
 pub use media::{HostedFile, HostedVectorStore, MediaContent};
+pub(crate) use read::read_contents;
 pub use text::{ConsentRequest, ErrorContent, ReasoningContent, TextContent};
 
 use crate::{Annotation, JsonMap, Raw, UsageDetails};
@@ -126,7 +129,7 @@ pub struct OtherContent {
     #[serde(skip)]
     pub type_name: String,
     /// All its fields, without the ones that [`Content`] has.
-    #[serde(flatten)]
+    #[serde(flatten, serialize_with = "write::without_errors")]
     pub fields: JsonMap,
 }
 
@@ -172,6 +175,22 @@ kinds! {
     ApprovalRequest = "function_approval_request",
     ApprovalResponse = "function_approval_response",
     ConsentRequest = "oauth_consent_request",
+}
+
+impl ContentKind {
+    /// True for a type that arrives in parts, which join into one content.
+    #[must_use]
+    pub const fn can_join(&self) -> bool {
+        matches!(
+            self,
+            Self::Text(_)
+                | Self::Reasoning(_)
+                | Self::FunctionCall(_)
+                | Self::Usage(_)
+                | Self::CodeInterpreterCall(_)
+                | Self::CodeInterpreterResult(_)
+        )
+    }
 }
 
 macro_rules! from_kind {
@@ -226,6 +245,18 @@ from_kind! {
     ApprovalResponse(ApprovalResponse) as as_approval_response, as_approval_response_mut;
     ConsentRequest(ConsentRequest);
     Other(OtherContent);
+}
+
+impl From<&str> for Content {
+    fn from(text: &str) -> Self {
+        Self::text(text)
+    }
+}
+
+impl From<String> for Content {
+    fn from(text: String) -> Self {
+        Self::text(text)
+    }
 }
 
 impl Content {
@@ -294,35 +325,16 @@ impl Content {
         UsageContent { usage_details }.into()
     }
 
-    /// Asks a person whether this call may run.
-    pub fn approval_request(id: impl Into<String>, function_call: impl Into<Self>) -> Self {
-        let function_call = Box::new(function_call.into());
-        ApprovalRequest {
-            id: id.into(),
-            function_call,
-        }
-        .into()
-    }
-
-    /// The decision of a person about a call.
-    pub fn approval_response(
-        id: impl Into<String>,
-        approved: bool,
-        function_call: Option<Self>,
-    ) -> Self {
-        let function_call = function_call.map(Box::new);
-        ApprovalResponse {
-            id: id.into(),
-            approved,
-            function_call,
-        }
-        .into()
-    }
-
     /// Says how this part of a stream joins the parts before it.
+    ///
+    /// Only some types can join, see [`ContentKind::can_join`]. For each other type this changes nothing.
     #[must_use]
     pub fn with_merge_mode(mut self, mode: MergeMode) -> Self {
-        self.merge_mode = Some(mode);
+        if self.kind.can_join() {
+            self.merge_mode = Some(mode);
+        } else {
+            tracing::warn!(content = self.type_name(), "this type has no merge mode");
+        }
         self
     }
 
@@ -352,6 +364,28 @@ impl Content {
         self.as_text_content().map(|body| body.text.as_str())
     }
 
+    /// The arguments of a call: of a function, a tool of an MCP server or a search.
+    #[must_use]
+    pub fn arguments(&self) -> Option<&Arguments> {
+        match &self.kind {
+            ContentKind::FunctionCall(call) => call.arguments.as_ref(),
+            ContentKind::McpCall(call) => call.arguments.as_ref(),
+            ContentKind::SearchCall(call) => call.arguments.as_ref(),
+            _ => None,
+        }
+    }
+
+    /// True for a call that only tells what happened. Nobody must run it.
+    #[must_use]
+    pub fn is_informational(&self) -> bool {
+        match &self.kind {
+            ContentKind::FunctionCall(call) => call.informational_only,
+            ContentKind::ComputerCall(call) => call.informational_only,
+            ContentKind::McpCall(_) => true,
+            _ => false,
+        }
+    }
+
     /// The counts of a `usage` part.
     #[must_use]
     pub fn as_usage(&self) -> Option<&UsageDetails> {
@@ -363,27 +397,20 @@ impl Content {
     }
 }
 
-/// For a call, a result, an error or a text the most useful text; for each other type its name.
+/// The text of a text, the message of an error, and for each other type its name.
 impl std::fmt::Display for Content {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.kind {
             ContentKind::Text(body) => f.write_str(&body.text),
-            ContentKind::Error(ErrorContent {
-                message,
-                error_code: Some(code),
-                ..
-            }) => {
-                write!(
-                    f,
-                    "Error {code}: {}",
-                    message.as_deref().unwrap_or_default()
-                )
+            ContentKind::Error(error) => {
+                // An empty code or message says as little as none.
+                let message = error.message.as_deref().unwrap_or_default();
+                match error.error_code.as_deref().unwrap_or_default() {
+                    "" if message.is_empty() => f.write_str("Unknown error"),
+                    "" => f.write_str(message),
+                    code => write!(f, "Error {code}: {message}"),
+                }
             }
-            ContentKind::Error(ErrorContent {
-                message: Some(message),
-                ..
-            }) => f.write_str(message),
-            ContentKind::Error(_) => f.write_str("Unknown error"),
             other => write!(f, "Content(type={})", other.type_name()),
         }
     }

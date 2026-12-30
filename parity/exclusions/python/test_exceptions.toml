@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "In Python a program can write that an error has no cause. In Rust there is only one way to make an error without a cause, and test_exception_without_inner_exception covers it."
+tests = [
+    "core/tests/core/test_exceptions.py::test_exception_inner_exception_none_explicit",
+]

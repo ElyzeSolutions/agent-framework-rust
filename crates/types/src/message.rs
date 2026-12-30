@@ -3,29 +3,58 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Content, JsonMap, Raw, Role};
+use crate::content::read_contents;
+use crate::type_name::check_type;
+use crate::{Content, Error, JsonMap, Raw, Result, Role};
 
 /// A message: who wrote it, and its parts.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename = "message")]
+#[serde(tag = "type", rename = "message", try_from = "MessageJson")]
 pub struct Message {
     /// Who wrote it.
     pub role: Role,
     /// The parts.
-    #[serde(default)]
     pub contents: Vec<Content>,
     /// The name of the author, when there are several.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub author_name: Option<String>,
     /// The id of the message. The framework does not invent it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub message_id: Option<String>,
     /// JSON that the framework carries and does not read, except its own keys.
-    #[serde(default)]
     pub additional_properties: JsonMap,
     /// What the provider gave. It is not in JSON.
     #[serde(skip)]
     pub raw: Raw,
+}
+
+/// A message as it is in JSON.
+#[derive(Deserialize)]
+struct MessageJson {
+    #[serde(rename = "type")]
+    type_name: Option<String>,
+    role: Role,
+    #[serde(default, deserialize_with = "read_contents")]
+    contents: Vec<Content>,
+    author_name: Option<String>,
+    message_id: Option<String>,
+    additional_properties: Option<JsonMap>,
+}
+
+impl TryFrom<MessageJson> for Message {
+    type Error = Error;
+
+    fn try_from(json: MessageJson) -> Result<Self> {
+        check_type("message", json.type_name.as_deref())?;
+        Ok(Self {
+            role: json.role,
+            contents: json.contents,
+            author_name: json.author_name,
+            message_id: json.message_id,
+            additional_properties: json.additional_properties.unwrap_or_default(),
+            raw: Raw::default(),
+        })
+    }
 }
 
 impl Message {

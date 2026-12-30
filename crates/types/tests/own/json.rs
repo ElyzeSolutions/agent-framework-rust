@@ -31,6 +31,19 @@ fn contents_of_python_survive_a_read_and_a_write() {
     }
 }
 
+/// Python writes this form with `to_dict(exclude_none=False)`.
+#[test]
+fn contents_with_nulls_are_the_same_contents() {
+    for line in PYTHON.lines().filter(|line| !line.is_empty()) {
+        let content: Content = serde_json::from_str(line).unwrap();
+        let with_nulls = content.to_json_with_nulls();
+        assert!(with_nulls.len() >= 43, "{with_nulls:?}");
+        let restored = Content::from_json(with_nulls).unwrap();
+        assert_eq!(restored, content, "{line}");
+        assert_eq!(restored.to_json(), content.to_json(), "{line}");
+    }
+}
+
 #[test]
 fn an_unknown_field_is_kept() {
     let line =

@@ -52,20 +52,49 @@ fn write_value(text: &mut String, value: &Value, letters: Letters, sorted: bool)
             text.push('}');
         }
         Value::String(string) => write_text(text, string, letters),
-        Value::Null | Value::Bool(_) | Value::Number(_) => text.push_str(&value.to_string()),
+        Value::Number(number) => match number.as_f64().filter(|_| number.is_f64()) {
+            Some(float) => write_float(text, float, &number.to_string()),
+            None => text.push_str(&number.to_string()),
+        },
+        Value::Null | Value::Bool(_) => text.push_str(&value.to_string()),
     }
 }
 
+/// Python writes `1e+16` and `1e-05`, where `serde_json` writes `1e16` and `0.00001`. The digits are the same. `Display` of Rust
+/// chooses another last digit in rare cases, so it gives only the exponent here.
+fn write_float(text: &mut String, float: f64, written: &str) {
+    if float == 0.0 || (1e-4..1e16).contains(&float.abs()) {
+        text.push_str(written);
+        return;
+    }
+    let scientific = format!("{float:e}");
+    let exponent = scientific.split_once('e').map_or("0", |(_, power)| power);
+    let (sign, exponent) = exponent
+        .strip_prefix('-')
+        .map_or(('+', exponent), |exponent| ('-', exponent));
+    let mantissa = written
+        .split_once('e')
+        .map_or(written, |(digits, _)| digits);
+    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
+    let digits = digits.trim_matches('0');
+    let (first, rest) = digits.split_at_checked(1).unwrap_or((digits, ""));
+    let minus = if float < 0.0 { "-" } else { "" };
+    let point = if rest.is_empty() { "" } else { "." };
+    // Writing to a text never fails.
+    let _ = write!(text, "{minus}{first}{point}{rest}e{sign}{exponent:0>2}");
+}
+
 fn write_text(text: &mut String, string: &str, letters: Letters) {
-    // The escapes of serde_json for ASCII are the ones of Python, except for the delete character.
+    // The escapes of serde_json for ASCII are the ones of Python. Only the delete character has none in serde_json.
+    let is_plain = |letter: char| matches!(letter, ' '..='~');
     let quoted = Value::from(string).to_string();
-    if letters == Letters::Unicode || quoted.is_ascii() {
+    if letters == Letters::Unicode || quoted.chars().all(is_plain) {
         text.push_str(&quoted);
         return;
     }
     let mut units = [0; 2];
     for letter in quoted.chars() {
-        if letter.is_ascii() {
+        if is_plain(letter) {
             text.push(letter);
         } else {
             for unit in letter.encode_utf16(&mut units) {

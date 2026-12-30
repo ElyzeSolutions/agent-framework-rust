@@ -1,14 +1,24 @@
-//! `packages/core/tests/core/test_types.py`
+//! `packages/core/tests/core/test_types.py`, one module for each topic.
 
+mod annotations;
 mod answer_objects;
+mod approvals;
 mod chunks;
 mod coalescing;
 mod code_interpreter;
+mod content_json;
 mod continuation;
+mod copies;
+mod function_call;
+mod function_result;
 mod instructions;
+mod media;
+mod message;
+mod provider_tools;
 mod reasoning_joining;
 mod response_updates;
 mod structured;
+mod text_content;
 mod text_joining;
 mod update_borders;
 mod usage;
@@ -124,4 +134,26 @@ fn texts(contents: &[Content]) -> Vec<&str> {
         _ => None,
     });
     texts.collect()
+}
+
+/// Reads a content from JSON that `json!` made.
+fn read(json: Value) -> Content {
+    serde_json::from_value(json).unwrap()
+}
+
+/// Why this JSON is not a content.
+fn read_error(json: Value) -> String {
+    serde_json::from_value::<Content>(json)
+        .unwrap_err()
+        .to_string()
+}
+
+/// Writes a content to a text and reads it again.
+fn reread(content: &Content) -> Content {
+    serde_json::from_str(&serde_json::to_string(content).unwrap()).unwrap()
+}
+
+/// Arguments or properties that `json!` made.
+fn object(json: Value) -> JsonMap {
+    serde_json::from_value(json).unwrap()
 }

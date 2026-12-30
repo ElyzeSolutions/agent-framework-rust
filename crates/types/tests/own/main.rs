@@ -1,7 +1,10 @@
 //! Tests that do not come from Microsoft.
 #![cfg(test)]
 
+mod contents;
 mod joining;
 mod json;
+mod limits;
 mod long_streams;
+mod python_cases;
 mod reference;

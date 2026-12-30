@@ -4,6 +4,7 @@ use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
+use super::write::FIELDS;
 use super::{
     ApprovalRequest, ApprovalResponse, CodeInterpreterCall, CodeInterpreterResult, ComputerCall,
     ComputerResult, ConsentRequest, Content, ContentKind, ErrorContent, FunctionCall,
@@ -12,6 +13,13 @@ use super::{
     ShellCall, ShellOutput, ShellResult, TextContent, ToolOutput, UsageContent,
 };
 use crate::{Error, ErrorKind, JsonMap, Raw, Result};
+
+/// Reads the `contents` of a message or an update.
+pub(crate) fn read_contents<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<Content>, D::Error> {
+    Content::list_from_json(Value::deserialize(deserializer)?).map_err(D::Error::custom)
+}
 
 impl<'de> Deserialize<'de> for Content {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -34,42 +42,71 @@ impl Content {
                 "Content mapping requires 'type'",
             ));
         }
+        if type_name == "function_call" {
+            fields.infer_hosted()?;
+        } else if fields.0.get("hosted").is_some_and(|value| !value.is_null()) {
+            return Err(wrong("hosted", "absent: only a function_call has it"));
+        }
+        fields
+            .0
+            .retain(|name, value| !(value.is_null() && FIELDS.contains(&name.as_str())));
         let annotations = fields.take("annotations")?;
-        let additional_properties: JsonMap =
-            fields.take("additional_properties")?.unwrap_or_default();
+        let additional_properties = fields.take("additional_properties")?.unwrap_or_default();
+        check_label(&additional_properties)?;
         let user_input_request = fields.take("user_input_request")?.unwrap_or(false);
         let merge_mode = fields.take("merge_mode")?;
-        let label = match additional_properties.get("server_label") {
-            None | Some(Value::Null) => None,
-            Some(Value::String(label)) => Some(label.as_str()).filter(|label| !label.is_empty()),
-            Some(_) => return Err(wrong("server_label", "a text")),
-        };
-        let kind = fields.kind(type_name, label)?;
-        let mergeable = matches!(
-            kind,
-            ContentKind::Text(_)
-                | ContentKind::Reasoning(_)
-                | ContentKind::FunctionCall(_)
-                | ContentKind::Usage(_)
-                | ContentKind::CodeInterpreterCall(_)
-                | ContentKind::CodeInterpreterResult(_)
-        );
-        if merge_mode.is_some() && !mergeable {
+        let raw = fields.take::<Value>("raw_representation")?;
+        let kind = fields.kind(type_name)?;
+        if merge_mode.is_some() && !kind.can_join() {
             let message = format!(
                 "Content of type '{}' does not support merge_mode",
                 kind.type_name()
             );
             return Err(Error::new(ErrorKind::InvalidValue, message));
         }
+        // Each type that uses this field has taken it. For the others it says nothing, and Python does not write it.
+        fields.0.remove("informational_only");
         Ok(Self {
             kind,
             annotations,
             additional_properties,
             user_input_request,
             merge_mode,
-            raw: Raw::default(),
+            raw: raw.map_or_default(Raw::new),
             unknown: fields.0,
         })
+    }
+
+    /// Reads a list in which a text stands for a text part and an object for any part. An empty place is left out.
+    ///
+    /// One text alone is a list with one part.
+    ///
+    /// # Errors
+    ///
+    /// An object is not a content, or the list holds another kind of value.
+    pub fn list_from_json(json: Value) -> Result<Vec<Self>> {
+        let items = match json {
+            Value::Null => return Ok(Vec::new()),
+            Value::Array(items) => items,
+            one => vec![one],
+        };
+        let read = |item| match item {
+            Value::Null => None,
+            Value::String(text) => Some(Ok(Self::text(text))),
+            Value::Object(fields) => Some(Self::from_json(fields)),
+            _ => {
+                let message = "A list of contents can hold only texts and objects.";
+                Some(Err(Error::new(ErrorKind::InvalidType, message)))
+            }
+        };
+        items.into_iter().filter_map(read).collect()
+    }
+}
+
+fn check_label(properties: &JsonMap) -> Result<()> {
+    match properties.get("server_label") {
+        None | Some(Value::Null | Value::String(_)) => Ok(()),
+        Some(_) => Err(wrong("server_label", "a text")),
     }
 }
 
@@ -96,7 +133,12 @@ impl Fields {
         Ok(self.take(name)?.unwrap_or(false))
     }
 
-    fn kind(&mut self, type_name: String, label: Option<&str>) -> Result<ContentKind> {
+    fn contents(&mut self, name: &str) -> Result<Option<Vec<Content>>> {
+        let list = self.take(name)?;
+        list.map(Content::list_from_json).transpose()
+    }
+
+    fn kind(&mut self, type_name: String) -> Result<ContentKind> {
         Ok(match type_name.as_str() {
             "text" => ContentKind::Text(TextContent {
                 text: self.text("text")?,
@@ -107,6 +149,9 @@ impl Fields {
                 protected_data: self.take("protected_data")?,
                 status: self.take("status")?,
             }),
+            "data" if self.0.contains_key("data") => {
+                return Err(wrong("data", "absent: JSON has the bytes in 'uri'"));
+            }
             "data" => ContentKind::Data(self.media()?),
             "uri" => ContentKind::Uri(self.media()?),
             "error" => ContentKind::Error(ErrorContent {
@@ -114,12 +159,12 @@ impl Fields {
                 error_code: self.take("error_code")?,
                 error_details: self.take("error_details")?,
             }),
-            "function_call" => ContentKind::FunctionCall(self.function_call(label)?),
+            "function_call" => ContentKind::FunctionCall(self.function_call()?),
             "function_result" => ContentKind::FunctionResult(FunctionResult {
                 call_id: self.text("call_id")?,
                 exception: self.take("exception")?,
                 result: self.0.remove("result").filter(|result| !result.is_null()),
-                items: self.take("items")?,
+                items: self.contents("items")?,
                 status: self.take("status")?,
                 id: self.take("id")?,
             }),
@@ -156,13 +201,13 @@ impl Fields {
         Ok(match type_name.as_str() {
             "code_interpreter_tool_call" => ContentKind::CodeInterpreterCall(CodeInterpreterCall {
                 call_id: self.take("call_id")?,
-                inputs: self.take("inputs")?,
+                inputs: self.contents("inputs")?,
                 status: self.take("status")?,
             }),
             "code_interpreter_tool_result" => {
                 ContentKind::CodeInterpreterResult(CodeInterpreterResult {
                     call_id: self.take("call_id")?,
-                    outputs: self.take("outputs")?,
+                    outputs: self.contents("outputs")?,
                     status: self.take("status")?,
                 })
             }
@@ -172,7 +217,7 @@ impl Fields {
             "image_generation_tool_result" => {
                 ContentKind::ImageGenerationResult(ImageGenerationResult {
                     image_id: self.take("image_id")?,
-                    outputs: self.output("outputs", true),
+                    outputs: self.image_outputs(),
                 })
             }
             "mcp_server_tool_call" => ContentKind::McpCall(McpCall {
@@ -183,7 +228,7 @@ impl Fields {
             }),
             "mcp_server_tool_result" => ContentKind::McpResult(McpResult {
                 call_id: self.text("call_id")?,
-                output: self.output("output", false),
+                output: self.tool_output(),
             }),
             "search_tool_call" => ContentKind::SearchCall(SearchCall {
                 call_id: self.text("call_id")?,
@@ -195,7 +240,7 @@ impl Fields {
                 call_id: self.text("call_id")?,
                 tool_name: self.text("tool_name")?,
                 result: self.0.remove("result").filter(|result| !result.is_null()),
-                items: self.take("items")?,
+                items: self.contents("items")?,
                 status: self.take("status")?,
             }),
             "shell_tool_call" => ContentKind::ShellCall(ShellCall {
@@ -207,7 +252,7 @@ impl Fields {
             }),
             "shell_tool_result" => ContentKind::ShellResult(ShellResult {
                 call_id: self.take("call_id")?,
-                outputs: self.take("outputs")?,
+                outputs: self.contents("outputs")?,
                 max_output_length: self.take("max_output_length")?,
             }),
             "shell_command_output" => ContentKind::ShellOutput(ShellOutput {
@@ -248,58 +293,101 @@ impl Fields {
     }
 
     /// Old data has no `hosted`. There, the property `server_label` says that the provider runs the call.
-    fn function_call(&mut self, label: Option<&str>) -> Result<FunctionCall> {
-        let hosted = match self.0.remove("hosted") {
-            None => label.is_some(),
-            Some(Value::Bool(hosted)) => hosted,
-            Some(_) => return Err(wrong("hosted", "true or false")),
-        };
-        let mut server_name: Option<String> = self.take("server_name")?;
-        match (&server_name, label) {
-            (None, Some(label)) => server_name = Some(label.to_owned()),
-            (Some(name), Some(label)) if name != label => {
-                let message = "The server_name of a function call conflicts with its server_label.";
-                return Err(Error::new(ErrorKind::InvalidValue, message));
+    ///
+    /// This runs before all fields with `null` go away, because `hosted` must not be `null`.
+    fn infer_hosted(&mut self) -> Result<()> {
+        let properties = self.0.get("additional_properties");
+        let label = properties
+            .and_then(|properties| properties.get("server_label"))
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        let is_named = label.as_ref().is_some_and(|label| !label.is_empty());
+        match self.0.get("hosted") {
+            None => {
+                if is_named {
+                    tracing::warn!(
+                        "a function call has no `hosted`; the legacy property `server_label` says that the provider runs it"
+                    );
+                }
+                self.0.insert("hosted".to_owned(), Value::from(is_named));
             }
-            _ => {}
+            Some(Value::Bool(_)) => {}
+            Some(_) => return Err(wrong("hosted", "true or false")),
         }
+        let Some(label) = label else {
+            return Ok(());
+        };
+        match self.0.get("server_name") {
+            None | Some(Value::Null) => {
+                if is_named {
+                    self.0.insert("server_name".to_owned(), Value::from(label));
+                }
+                Ok(())
+            }
+            Some(name) if *name == label => Ok(()),
+            Some(_) => {
+                let message = "The server_name of a function call conflicts with its server_label.";
+                Err(Error::new(ErrorKind::InvalidValue, message))
+            }
+        }
+    }
+
+    fn function_call(&mut self) -> Result<FunctionCall> {
         Ok(FunctionCall {
             call_id: self.text("call_id")?,
             name: self.text("name")?,
             arguments: self.take("arguments")?,
             exception: self.take("exception")?,
             informational_only: self.flag("informational_only")?,
-            server_name,
+            server_name: self.take("server_name")?,
             status: self.take("status")?,
-            hosted,
+            hosted: self.flag("hosted")?,
             id: self.take("id")?,
         })
     }
 
-    /// The output of a tool can be any JSON. An object is a content only when nothing gets lost: writing the content must give
-    /// the same object. `alone` says whether one object, not in a list, can be a content too.
-    fn output(&mut self, name: &str, alone: bool) -> Option<ToolOutput> {
-        match self.0.remove(name)? {
-            Value::Null => None,
-            Value::Array(items) => Some(ToolOutput::List(
-                items.into_iter().map(read_output).collect(),
-            )),
-            object @ Value::Object(_) if alone => Some(read_output(object)),
-            other => Some(ToolOutput::Json(other)),
-        }
+    /// The images of a provider: contents, or JSON of the provider.
+    fn image_outputs(&mut self) -> Option<ToolOutput> {
+        Some(match self.0.remove("outputs")? {
+            Value::Array(items) => ToolOutput::List(items.into_iter().map(read_image).collect()),
+            other => read_output(other),
+        })
+    }
+
+    /// The output of a tool can be any JSON. Only in a list, an object can be a content.
+    fn tool_output(&mut self) -> Option<ToolOutput> {
+        Some(match self.0.remove("output")? {
+            Value::Array(items) => ToolOutput::List(items.into_iter().map(read_output).collect()),
+            other => ToolOutput::Json(other),
+        })
     }
 }
 
+fn known_content(value: &Value) -> Option<Content> {
+    // Most JSON of tools has no type. It can be large, so the copy waits for this check.
+    value.get("type")?.as_str()?;
+    let content = Content::from_json(value.as_object()?.clone()).ok()?;
+    let is_known = !matches!(content.kind, ContentKind::Other(_)) && content.unknown.is_empty();
+    is_known.then_some(content)
+}
+
+/// In a list of images, each object that has the form of a content is one.
+fn read_image(value: Value) -> ToolOutput {
+    known_content(&value).map_or(ToolOutput::Json(value), ToolOutput::from)
+}
+
+/// JSON of a tool can look like a content. It is one only when nothing gets lost: writing the content must give the same
+/// object, with or without its `null` fields.
 fn read_output(value: Value) -> ToolOutput {
-    let Value::Object(object) = &value else {
-        return ToolOutput::Json(value);
+    let is_same = |content: &Content| {
+        let Value::Object(object) = &value else {
+            return false;
+        };
+        content.to_json() == *object
+            || (object.values().any(Value::is_null) && content.to_json_with_nulls() == *object)
     };
-    let content = Content::from_json(object.clone()).ok().filter(|content| {
-        let known = !matches!(content.kind, ContentKind::Other(_)) && content.unknown.is_empty();
-        known && serde_json::to_value(content).is_ok_and(|written| written == value)
-    });
-    match content {
-        Some(content) => ToolOutput::Content(Box::new(content)),
+    match known_content(&value).filter(is_same) {
+        Some(content) => content.into(),
         None => ToolOutput::Json(value),
     }
 }

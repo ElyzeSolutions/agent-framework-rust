@@ -4,18 +4,24 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::Content;
+use crate::JsonMap;
 
 /// A check that a person or the host must confirm.
+///
+/// The provider gets a confirmed check back, so nothing of it may get lost.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SafetyCheck {
     /// The id of the check.
     pub id: String,
     /// A short code.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
     /// What to look at.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// Fields that this version does not know. They are written again.
+    #[serde(flatten)]
+    pub other: JsonMap,
 }
 
 /// The model wants actions on a computer.

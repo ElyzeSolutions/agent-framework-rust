@@ -235,9 +235,9 @@ fn check(id: &str) -> SafetyCheck {
 #[test]
 fn test_computer_tool_call_preserves_actions_and_pending_checks() {
     let checks = vec![SafetyCheck {
-        id: "check-1".into(),
         code: Some("malicious_instructions".into()),
         message: Some("Review this page before continuing.".into()),
+        ..check("check-1")
     }];
     let actions = vec![
         json!({"type": "click", "x": 12, "y": 30}),

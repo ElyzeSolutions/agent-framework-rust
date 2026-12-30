@@ -1,8 +1,8 @@
 //! Limits of the contents that no test of Python covers.
 
 use agent_framework_types::{
-    AgentResponseUpdate, Content, ContentKind, DataUri, ErrorKind, MediaContent, Message,
-    ToolOutput, detect_media_type, detect_media_type_of_base64,
+    AgentResponseUpdate, Content, ContentKind, DataUri, ErrorKind, FunctionCall, MediaContent,
+    Message, ToolOutput, detect_media_type, detect_media_type_of_base64,
 };
 use serde_json::{Value, from_value, json};
 
@@ -31,6 +31,72 @@ fn a_server_label_must_be_a_text() {
         let content = json!({"type": "text", "additional_properties": {"server_label": label}});
         assert_eq!(read(content).is_ok(), is_valid, "{label}");
     }
+}
+
+/// Properties are open, so a program or a join can bring a label that no reader accepts.
+#[test]
+fn a_label_that_no_reader_accepts_is_not_written() {
+    let call = |name: Option<&str>, label: Value| {
+        let call = FunctionCall {
+            server_name: name.map(str::to_owned),
+            ..FunctionCall::new("c", "n", "{}")
+        };
+        Content::from(call)
+            .with_property("server_label", label)
+            .with_property("other", 1)
+    };
+    for (content, is_written) in [
+        (call(Some("one"), json!("two")), false),
+        (call(Some("one"), json!("")), false),
+        (call(Some("one"), json!("one")), true),
+        (call(Some("one"), json!(null)), true),
+        (call(None, json!("two")), true),
+        (call(None, json!(5)), false),
+        (Content::text("x").with_property("server_label", 5), false),
+    ] {
+        let json = content.to_json();
+        let has_label = json["additional_properties"].get("server_label").is_some();
+        assert_eq!(has_label, is_written, "{json:?}");
+        let restored = Content::from_json(json).unwrap();
+        if let (Some(old), Some(new)) = (content.as_function_call(), restored.as_function_call()) {
+            assert_eq!(new.hosted, old.hosted);
+            assert!(old.server_name.is_none() || new.server_name == old.server_name);
+            assert_eq!(restored.additional_properties["other"], 1);
+        }
+        let request = Content::approval_request("i", content).to_json();
+        Content::from_json(request).unwrap();
+    }
+}
+
+#[test]
+fn a_request_without_a_call_does_not_spoil_its_message() {
+    for call in [None, Some(json!("f")), Some(json!([]))] {
+        let mut request = json!({"type": "function_approval_request", "id": "r", "user_input_request": true,
+            "additional_properties": {}});
+        if let Some(call) = call {
+            request["function_call"] = call;
+        }
+        let saved = json!({"type": "message", "role": "assistant", "additional_properties": {},
+            "contents": [{"type": "text", "text": "x", "additional_properties": {}}, request]});
+        let message: Message = from_value(saved.clone()).unwrap();
+        assert_eq!(message.text(), "x");
+        let request = &message.contents[1];
+        assert!(matches!(request.kind, ContentKind::Other(_)));
+        assert!(request.to_approval_response(true).is_err());
+        assert_eq!(serde_json::to_value(&message).unwrap(), saved);
+    }
+}
+
+#[test]
+fn a_safety_check_keeps_all_its_fields() {
+    let saved = json!({"type": "computer_tool_call", "call_id": "c", "id": "i", "actions": [{"type": "wait"}],
+        "user_input_request": true, "additional_properties": {},
+        "pending_safety_checks": [{"id": "a"}, {"id": "b", "code": "x", "url": "https://example.com", "n": null}]});
+    let content = read(saved.clone()).unwrap();
+    assert_eq!(Value::from(content.to_json()), saved);
+    let checks = &content.as_computer_call().unwrap().pending_safety_checks;
+    let other = &checks.as_ref().unwrap()[1].other;
+    assert_eq!(other["url"], "https://example.com");
 }
 
 #[test]

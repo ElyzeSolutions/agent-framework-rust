@@ -179,6 +179,9 @@ impl Fields {
             "hosted_vector_store" => ContentKind::HostedVectorStore(HostedVectorStore {
                 vector_store_id: self.text("vector_store_id")?,
             }),
+            // Nobody can decide about a request without a call. It must not make the whole message unreadable, so it stays as
+            // a content that means nothing here.
+            "function_approval_request" if !self.has_call() => self.other(type_name),
             "function_approval_request" => ContentKind::ApprovalRequest(ApprovalRequest {
                 id: self.text("id")?,
                 function_call: self
@@ -276,11 +279,17 @@ impl Fields {
                 acknowledged_safety_checks: self.take("acknowledged_safety_checks")?,
                 id: self.take("id")?,
             }),
-            _ => {
-                let fields = std::mem::take(&mut self.0);
-                ContentKind::Other(OtherContent { type_name, fields })
-            }
+            _ => self.other(type_name),
         })
+    }
+
+    fn has_call(&self) -> bool {
+        self.0.get("function_call").is_some_and(Value::is_object)
+    }
+
+    fn other(&mut self, type_name: String) -> ContentKind {
+        let fields = std::mem::take(&mut self.0);
+        ContentKind::Other(OtherContent { type_name, fields })
     }
 
     fn media(&mut self) -> Result<MediaContent> {

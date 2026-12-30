@@ -1,0 +1,39 @@
+{
+  "why": "The caller brings its own conversation with a finished tool call and has no session.",
+  "agent": {
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": [
+        {"role": "system", "text": "Be short."},
+        {"role": "user", "text": "Weather in Bern?"},
+        {
+          "role": "assistant",
+          "contents": [
+            {
+              "type": "function_call",
+              "call_id": "call_a",
+              "name": "get_weather",
+              "arguments": "{\"city\":\"Bern\"}"
+            }
+          ]
+        },
+        {"role": "tool", "contents": [{"type": "function_result", "call_id": "call_a", "result": "Sunny"}]},
+        {"role": "assistant", "text": "Sunny."},
+        {"role": "user", "text": "And in Basel?"}
+      ],
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Basel"}}}]},
+        {"items": [{"text": "Also sunny."}]}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "why": "The approved tool fails. The model gets the error, and the approval is used up.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "result": {"error": "disk error"},
+        "approval": "always_require"
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Delete old.txt.",
+      "model": [{"items": [{"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}]}]
+    },
+    {
+      "approvals": [{"request": 0, "decision": "approve"}],
+      "model": [{"items": [{"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}]}]
+    },
+    {"approvals": [{"request": 1, "decision": "refuse"}], "model": [{"items": [{"text": "I stop here."}]}]}
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "why": "Two calls need approval and the decisions come in two turns. Nothing runs before both are there.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Delete a.txt and b.txt.",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "delete_file", "arguments": {"path": "a.txt"}}},
+            {"call": {"name": "delete_file", "arguments": {"path": "b.txt"}}}
+          ]
+        }
+      ]
+    },
+    {"approvals": [{"request": 0, "decision": "approve"}], "model": []},
+    {
+      "restart": true,
+      "approvals": [{"request": 1, "decision": "refuse"}],
+      "model": [{"items": [{"text": "Only a.txt is gone."}]}]
+    }
+  ]
+}

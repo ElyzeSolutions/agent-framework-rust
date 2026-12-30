@@ -1,0 +1,22 @@
+{
+  "why": "Hard case h. The caller drops the run while a slow tool works. The tool stops, no other request goes out, and the history gets nothing of this run. The next turn is longer than the tool, so a tool or a run that goes on is visible.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny", "delay_ms": 100}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "stop": {"when_tool_starts": "get_weather"},
+      "model": [{"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]}]
+    },
+    {"input": "Never mind.", "model": [{"items": [{"text": "Fine."}], "delay_ms": 600}]}
+  ]
+}

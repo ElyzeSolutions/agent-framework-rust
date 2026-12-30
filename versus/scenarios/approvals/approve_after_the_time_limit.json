@@ -1,0 +1,29 @@
+{
+  "why": "The model needs longer than `max_duration_seconds`, and then its call needs approval. The middleware for standing approvals keeps the budget of the run in the session. So the tool does not run, the approval is used up, and the same approval again runs nothing.",
+  "agent": {
+    "history": "memory",
+    "function_invocation": {"max_duration_seconds": 0.1},
+    "standing_approvals": {},
+    "tools": [
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Delete old.txt.",
+      "model": [{"items": [{"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}], "delay_ms": 300}]
+    },
+    {"approvals": [{"request": 0, "decision": "approve"}], "model": [{"items": [{"text": "I could not delete it."}]}]},
+    {
+      "approvals": [{"request": 0, "decision": "approve"}],
+      "input": "Once more.",
+      "model": [{"items": [{"text": "Please ask again."}]}]
+    }
+  ]
+}

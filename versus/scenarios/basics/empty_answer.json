@@ -1,0 +1,8 @@
+{
+  "why": "The model answers with an empty text.",
+  "agent": {"history": "memory"},
+  "turns": [
+    {"input": "Say nothing.", "model": [{"items": [{"text": ""}]}]},
+    {"input": "And now?", "model": [{"items": [{"text": "Now."}]}]}
+  ]
+}

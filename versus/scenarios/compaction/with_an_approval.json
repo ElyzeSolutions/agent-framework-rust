@@ -1,0 +1,43 @@
+{
+  "why": "Compaction in a run that continues after an approval.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "results": [
+          {"value": "Bern: sun"},
+          {"value": "Basel: rain"},
+          {"value": "Geneva: snow"},
+          {"value": "Zurich: fog"},
+          {"value": "Lugano: wind"}
+        ]
+      },
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ],
+    "compaction": {"strategy": "sliding_window", "keep_last_groups": 2}
+  },
+  "turns": [
+    {
+      "input": "Weather in two cities, then delete old.txt.",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Basel"}}}]},
+        {"items": [{"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}]}
+      ]
+    },
+    {
+      "restart": true,
+      "approvals": [{"request": 0, "decision": "approve"}],
+      "model": [{"items": [{"text": "Done."}]}]
+    }
+  ]
+}

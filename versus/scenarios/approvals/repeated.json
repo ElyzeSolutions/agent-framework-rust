@@ -1,0 +1,27 @@
+{
+  "why": "Hard case c. The same approval comes a second time. The tool does not run again.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Delete old.txt.",
+      "model": [{"items": [{"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}]}]
+    },
+    {"approvals": [{"request": 0, "decision": "approve"}], "model": [{"items": [{"text": "Deleted."}]}]},
+    {
+      "approvals": [{"request": 0, "decision": "approve"}],
+      "input": "Once more.",
+      "model": [{"items": [{"text": "It is already gone."}]}]
+    }
+  ]
+}

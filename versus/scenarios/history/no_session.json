@@ -1,0 +1,23 @@
+{
+  "why": "Without a session the second turn does not know the first one.",
+  "agent": {
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"text": "Sunny."}]}
+      ]
+    },
+    {"input": "What did I ask?", "model": [{"items": [{"text": "Nothing."}]}]}
+  ]
+}

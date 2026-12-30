@@ -1,0 +1,25 @@
+{
+  "why": "Chat middleware runs for each model call. It adds a message that is not stored, and it changes the live text.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ],
+    "middleware": [{"kind": "add_to_each_request", "text": "Be polite."}, {"kind": "upper_case_text"}]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"text": ["It is ", "sunny."]}]}
+      ]
+    },
+    {"input": "Thanks.", "model": [{"items": [{"text": "bye"}]}]}
+  ]
+}

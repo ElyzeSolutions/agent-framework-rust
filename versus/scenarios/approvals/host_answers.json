@@ -1,0 +1,23 @@
+{
+  "why": "A tool that is only a declaration. The run ends with the call, and the host sends the result in the next turn.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "pick_color",
+        "description": "Asks the person at the screen for a color.",
+        "parameters": {"type": "object", "properties": {"question": {"type": "string"}}, "required": ["question"]},
+        "host_answers": true
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Ask for a color.",
+      "model": [
+        {"items": [{"call": {"name": "pick_color", "arguments": {"question": "Which one?"}, "id": "call_color"}}]}
+      ]
+    },
+    {"host_results": [{"call": "call_color", "result": "red"}], "model": [{"items": [{"text": "Red it is."}]}]}
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "why": "A remote tool server at the provider asks for approval. The decision goes to the provider, and no local tool runs.",
+  "agent": {
+    "history": "service",
+    "options": {
+      "tools": [
+        {
+          "type": "mcp",
+          "server_label": "docs",
+          "server_url": "https://example.com/mcp",
+          "require_approval": "always"
+        }
+      ]
+    }
+  },
+  "turns": [
+    {
+      "input": "Look it up.",
+      "model": [
+        {
+          "items": [
+            {
+              "hosted": {
+                "type": "mcp_approval_request",
+                "id": "mcpr_1",
+                "server_label": "docs",
+                "name": "lookup",
+                "arguments": "{\"q\":\"x\"}"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {"approvals": [{"request": 0, "decision": "approve"}], "model": [{"items": [{"text": "Found it."}]}]}
+  ]
+}

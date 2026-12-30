@@ -1,0 +1,25 @@
+{
+  "why": "The service keeps the messages in a conversation object. The requests name the conversation and not the last answer.",
+  "agent": {
+    "history": "service",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "options": {"conversation_id": "conv_1"},
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}], "conversation": "conv_1"},
+        {"items": [{"text": "Sunny."}], "conversation": "conv_1"}
+      ]
+    },
+    {"input": "Do I need a coat?", "model": [{"items": [{"text": "No."}], "conversation": "conv_1"}]}
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "why": "Context providers add instructions, messages and a tool before each run. The messages do not get into the history.",
+  "agent": {
+    "history": "memory",
+    "instructions": "Be short.",
+    "context": [
+      {"kind": "instructions", "text": "The user is Ana."},
+      {"kind": "messages", "messages": [{"role": "user", "text": "Ana likes rain."}]},
+      {
+        "kind": "tools",
+        "tools": [
+          {
+            "name": "get_weather",
+            "description": "Gets the weather of a city.",
+            "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+            "result": {"value": "Sunny, 21 degrees"}
+          }
+        ]
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"text": "Sunny, sorry."}]}
+      ]
+    },
+    {"input": "Thanks.", "model": [{"items": [{"text": "Bye."}]}]}
+  ]
+}

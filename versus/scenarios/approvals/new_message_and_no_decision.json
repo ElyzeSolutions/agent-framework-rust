@@ -1,0 +1,23 @@
+{
+  "why": "The person does not decide and writes something else. The open call does not go to the model.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Delete old.txt.",
+      "model": [{"items": [{"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}]}]
+    },
+    {"input": "Forget it. How are you?", "model": [{"items": [{"text": "Fine."}]}]},
+    {"input": "Good.", "model": [{"items": [{"text": "Yes."}]}]}
+  ]
+}

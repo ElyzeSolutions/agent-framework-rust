@@ -1,0 +1,36 @@
+{
+  "why": "Hard case g. Old tool calls go away with their results, and the user message stays.",
+  "agent": {
+    "instructions": "Compare the cities.",
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "results": [
+          {"value": "Bern: sun"},
+          {"value": "Basel: rain"},
+          {"value": "Geneva: snow"},
+          {"value": "Zurich: fog"},
+          {"value": "Lugano: wind"}
+        ]
+      }
+    ],
+    "compaction": {"strategy": "selective_tool_call", "keep_last_tool_call_groups": 2}
+  },
+  "turns": [
+    {
+      "input": "Where is the best weather?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Basel"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Geneva"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Zurich"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Lugano"}}}]},
+        {"items": [{"text": "Bern."}]}
+      ]
+    },
+    {"input": "Thanks.", "model": [{"items": [{"text": "Bye."}]}]}
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "why": "Hard case c. The approval arrives without the session that recorded the request.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Delete old.txt.",
+      "model": [{"items": [{"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}]}]
+    },
+    {
+      "without_session": true,
+      "input": "Yes, do it.",
+      "approvals": [{"request": 0, "decision": "approve"}],
+      "model": [{"items": [{"text": "What should I do?"}]}]
+    },
+    {"approvals": [{"request": 0, "decision": "approve"}], "model": [{"items": [{"text": "Deleted."}]}]}
+  ]
+}

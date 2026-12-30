@@ -1,0 +1,28 @@
+{
+  "why": "The model calls a tool that does not exist. The call gets an error result and the run goes on.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "get_wether", "arguments": {"city": "Bern"}}},
+            {"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}
+          ]
+        },
+        {"items": [{"text": "Sunny."}]}
+      ]
+    }
+  ]
+}

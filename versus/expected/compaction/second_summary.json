@@ -1,0 +1,1010 @@
+{
+  "whole": {
+    "turns": [
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Where is the best weather?","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "instructions": "Compare the cities.",
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Where is the best weather?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_1_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Bern: sun","type":"function_call_output"}
+              ],
+              "instructions": "Compare the cities.",
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Where is the best weather?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_1_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Bern: sun","type":"function_call_output"},
+                {
+                  "arguments": "{\"city\":\"Basel\"}",
+                  "call_id": "call_2_0",
+                  "id": "fc_2_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_2_0","output":"Basel: rain","type":"function_call_output"}
+              ],
+              "instructions": "Compare the cities.",
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Where is the best weather?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_1_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Bern: sun","type":"function_call_output"},
+                {
+                  "arguments": "{\"city\":\"Basel\"}",
+                  "call_id": "call_2_0",
+                  "id": "fc_2_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_2_0","output":"Basel: rain","type":"function_call_output"},
+                {
+                  "arguments": "{\"city\":\"Geneva\"}",
+                  "call_id": "call_3_0",
+                  "id": "fc_3_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_3_0","output":"Geneva: snow","type":"function_call_output"}
+              ],
+              "instructions": "Compare the cities.",
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {
+                  "content": [
+                    {
+                      "text": "**Generate a clear and complete summary of the entire conversation in no more than five sentences.**\n\nThe summary must always:\n- Reflect contributions from both the user and the assistant\n- Preserve context to support ongoing dialogue\n- Incorporate any previously provided summary\n- Emphasize the most relevant and meaningful points\n\nThe summary must never:\n- Offer critique, correction, interpretation, or speculation\n- Highlight errors, misunderstandings, or judgments of accuracy\n- Comment on events or ideas not present in the conversation\n- Omit any details included in an earlier summary\n",
+                      "type": "input_text"
+                    }
+                  ],
+                  "role": "system",
+                  "type": "message"
+                },
+                {
+                  "content": [
+                    {
+                      "text": "1. [user] Where is the best weather?\n2. [assistant] function_call get_weather({\"city\":\"Bern\"}) [call_id=call_1_0]\n3. [tool] function_result: Bern: sun [call_id=call_1_0]\n4. [assistant] function_call get_weather({\"city\":\"Basel\"}) [call_id=call_2_0]\n5. [tool] function_result: Basel: rain [call_id=call_2_0]",
+                      "type": "input_text"
+                    }
+                  ],
+                  "role": "user",
+                  "type": "message"
+                }
+              ],
+              "model": "test-summary-model",
+              "stream": false
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {
+                  "content": [{"annotations":[],"text":"First summary.","type":"output_text"}],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "arguments": "{\"city\":\"Geneva\"}",
+                  "call_id": "call_3_0",
+                  "id": "fc_3_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_3_0","output":"Geneva: snow","type":"function_call_output"},
+                {
+                  "arguments": "{\"city\":\"Zurich\"}",
+                  "call_id": "call_4_0",
+                  "id": "fc_4_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_4_0","output":"Zurich: fog","type":"function_call_output"}
+              ],
+              "instructions": "Compare the cities.",
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {
+                  "content": [
+                    {
+                      "text": "**Generate a clear and complete summary of the entire conversation in no more than five sentences.**\n\nThe summary must always:\n- Reflect contributions from both the user and the assistant\n- Preserve context to support ongoing dialogue\n- Incorporate any previously provided summary\n- Emphasize the most relevant and meaningful points\n\nThe summary must never:\n- Offer critique, correction, interpretation, or speculation\n- Highlight errors, misunderstandings, or judgments of accuracy\n- Comment on events or ideas not present in the conversation\n- Omit any details included in an earlier summary\n",
+                      "type": "input_text"
+                    }
+                  ],
+                  "role": "system",
+                  "type": "message"
+                },
+                {
+                  "content": [
+                    {
+                      "text": "1. [assistant] First summary.\n2. [assistant] function_call get_weather({\"city\":\"Bern\"}) [call_id=call_1_0]\n3. [tool] function_result: Bern: sun [call_id=call_1_0]\n4. [assistant] function_call get_weather({\"city\":\"Basel\"}) [call_id=call_2_0]\n5. [tool] function_result: Basel: rain [call_id=call_2_0]\n6. [assistant] function_call get_weather({\"city\":\"Geneva\"}) [call_id=call_3_0]\n7. [tool] function_result: Geneva: snow [call_id=call_3_0]",
+                      "type": "input_text"
+                    }
+                  ],
+                  "role": "user",
+                  "type": "message"
+                }
+              ],
+              "model": "test-summary-model",
+              "stream": false
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {
+                  "content": [{"annotations":[],"text":"Second summary.","type":"output_text"}],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "arguments": "{\"city\":\"Zurich\"}",
+                  "call_id": "call_4_0",
+                  "id": "fc_4_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_4_0","output":"Zurich: fog","type":"function_call_output"},
+                {
+                  "arguments": "{\"city\":\"Lugano\"}",
+                  "call_id": "call_6_0",
+                  "id": "fc_6_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_6_0","output":"Lugano: wind","type":"function_call_output"}
+              ],
+              "instructions": "Compare the cities.",
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "get_weather": {
+                "description": "Gets the weather of a city.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {"city":{"type":"string"}},
+                  "required": ["city"],
+                  "type": "object"
+                },
+                "schema_changed": true
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {
+                "_group": {
+                  "has_reasoning": false,
+                  "id": "group_msg_1",
+                  "index": 3,
+                  "kind": "tool_call",
+                  "token_count": 89,
+                  "token_count_basis": 2
+                }
+              },
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "hosted": false,
+                  "id": "af-call-<id-1>",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                }
+              ],
+              "message_id": "msg_1",
+              "role": "assistant",
+              "type": "message"
+            },
+            {
+              "additional_properties": {
+                "_group": {
+                  "has_reasoning": false,
+                  "id": "group_msg_1",
+                  "index": 3,
+                  "kind": "tool_call",
+                  "token_count": 70,
+                  "token_count_basis": 2
+                }
+              },
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                  "call_id": "call_1_0",
+                  "id": "af-call-<id-1>",
+                  "items": [{"additional_properties":{},"text":"Bern: sun","type":"text"}],
+                  "result": "Bern: sun",
+                  "type": "function_result"
+                }
+              ],
+              "message_id": "msg_2",
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {
+                "_group": {
+                  "has_reasoning": false,
+                  "id": "group_msg_3",
+                  "index": 4,
+                  "kind": "tool_call",
+                  "token_count": 90,
+                  "token_count_basis": 2
+                }
+              },
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_2_0","openai":{"item_id":"fc_2_0"},"status":"completed"},
+                  "arguments": "{\"city\":\"Basel\"}",
+                  "call_id": "call_2_0",
+                  "hosted": false,
+                  "id": "af-call-<id-2>",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                }
+              ],
+              "message_id": "msg_3",
+              "role": "assistant",
+              "type": "message"
+            },
+            {
+              "additional_properties": {
+                "_group": {
+                  "has_reasoning": false,
+                  "id": "group_msg_3",
+                  "index": 4,
+                  "kind": "tool_call",
+                  "token_count": 70,
+                  "token_count_basis": 2
+                }
+              },
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_2_0","openai":{"item_id":"fc_2_0"},"status":"completed"},
+                  "call_id": "call_2_0",
+                  "id": "af-call-<id-2>",
+                  "items": [{"additional_properties":{},"text":"Basel: rain","type":"text"}],
+                  "result": "Basel: rain",
+                  "type": "function_result"
+                }
+              ],
+              "message_id": "msg_4",
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {
+                "_group": {
+                  "has_reasoning": false,
+                  "id": "group_msg_5",
+                  "index": 5,
+                  "kind": "tool_call",
+                  "token_count": 90,
+                  "token_count_basis": 2
+                }
+              },
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_3_0","openai":{"item_id":"fc_3_0"},"status":"completed"},
+                  "arguments": "{\"city\":\"Geneva\"}",
+                  "call_id": "call_3_0",
+                  "hosted": false,
+                  "id": "af-call-<id-3>",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                }
+              ],
+              "message_id": "msg_5",
+              "role": "assistant",
+              "type": "message"
+            },
+            {
+              "additional_properties": {
+                "_group": {
+                  "has_reasoning": false,
+                  "id": "group_msg_5",
+                  "index": 5,
+                  "kind": "tool_call",
+                  "token_count": 70,
+                  "token_count_basis": 2
+                }
+              },
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_3_0","openai":{"item_id":"fc_3_0"},"status":"completed"},
+                  "call_id": "call_3_0",
+                  "id": "af-call-<id-3>",
+                  "items": [{"additional_properties":{},"text":"Geneva: snow","type":"text"}],
+                  "result": "Geneva: snow",
+                  "type": "function_result"
+                }
+              ],
+              "message_id": "msg_6",
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {
+                "_excluded": false,
+                "_group": {
+                  "has_reasoning": false,
+                  "id": "group_msg_7",
+                  "index": 6,
+                  "kind": "tool_call",
+                  "token_count": 90,
+                  "token_count_basis": 2
+                }
+              },
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_4_0","openai":{"item_id":"fc_4_0"},"status":"completed"},
+                  "arguments": "{\"city\":\"Zurich\"}",
+                  "call_id": "call_4_0",
+                  "hosted": false,
+                  "id": "af-call-<id-4>",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                }
+              ],
+              "message_id": "msg_7",
+              "role": "assistant",
+              "type": "message"
+            },
+            {
+              "additional_properties": {
+                "_excluded": false,
+                "_group": {
+                  "has_reasoning": false,
+                  "id": "group_msg_7",
+                  "index": 6,
+                  "kind": "tool_call",
+                  "token_count": 70,
+                  "token_count_basis": 2
+                }
+              },
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_4_0","openai":{"item_id":"fc_4_0"},"status":"completed"},
+                  "call_id": "call_4_0",
+                  "id": "af-call-<id-4>",
+                  "items": [{"additional_properties":{},"text":"Zurich: fog","type":"text"}],
+                  "result": "Zurich: fog",
+                  "type": "function_result"
+                }
+              ],
+              "message_id": "msg_8",
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {
+                "_excluded": false,
+                "_group": {
+                  "has_reasoning": false,
+                  "id": "group_msg_10",
+                  "index": 7,
+                  "kind": "tool_call",
+                  "token_count": 90,
+                  "token_count_basis": 2
+                }
+              },
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_6_0","openai":{"item_id":"fc_6_0"},"status":"completed"},
+                  "arguments": "{\"city\":\"Lugano\"}",
+                  "call_id": "call_6_0",
+                  "hosted": false,
+                  "id": "af-call-<id-5>",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                }
+              ],
+              "message_id": "msg_10",
+              "role": "assistant",
+              "type": "message"
+            },
+            {
+              "additional_properties": {
+                "_excluded": false,
+                "_group": {
+                  "has_reasoning": false,
+                  "id": "group_msg_10",
+                  "index": 7,
+                  "kind": "tool_call",
+                  "token_count": 71,
+                  "token_count_basis": 2
+                }
+              },
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_6_0","openai":{"item_id":"fc_6_0"},"status":"completed"},
+                  "call_id": "call_6_0",
+                  "id": "af-call-<id-5>",
+                  "items": [{"additional_properties":{},"text":"Lugano: wind","type":"text"}],
+                  "result": "Lugano: wind",
+                  "type": "function_result"
+                }
+              ],
+              "message_id": "msg_11",
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Bern.","type":"text"}
+              ],
+              "message_id": "msg_8_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "response_id": "resp_8",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 60,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 30,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 90
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Where is the best weather?","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_1",
+                      "index": 3,
+                      "kind": "tool_call",
+                      "token_count": 89,
+                      "token_count_basis": 2
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "message_id": "msg_1",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_1",
+                      "index": 3,
+                      "kind": "tool_call",
+                      "token_count": 70,
+                      "token_count_basis": 2
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Bern: sun","type":"text"}],
+                      "result": "Bern: sun",
+                      "type": "function_result"
+                    }
+                  ],
+                  "message_id": "msg_2",
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_3",
+                      "index": 4,
+                      "kind": "tool_call",
+                      "token_count": 90,
+                      "token_count_basis": 2
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_2_0","openai":{"item_id":"fc_2_0"},"status":"completed"},
+                      "arguments": "{\"city\":\"Basel\"}",
+                      "call_id": "call_2_0",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "get_weather",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "message_id": "msg_3",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_3",
+                      "index": 4,
+                      "kind": "tool_call",
+                      "token_count": 70,
+                      "token_count_basis": 2
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_2_0","openai":{"item_id":"fc_2_0"},"status":"completed"},
+                      "call_id": "call_2_0",
+                      "id": "af-call-<id-2>",
+                      "items": [{"additional_properties":{},"text":"Basel: rain","type":"text"}],
+                      "result": "Basel: rain",
+                      "type": "function_result"
+                    }
+                  ],
+                  "message_id": "msg_4",
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_5",
+                      "index": 5,
+                      "kind": "tool_call",
+                      "token_count": 90,
+                      "token_count_basis": 2
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_3_0","openai":{"item_id":"fc_3_0"},"status":"completed"},
+                      "arguments": "{\"city\":\"Geneva\"}",
+                      "call_id": "call_3_0",
+                      "hosted": false,
+                      "id": "af-call-<id-3>",
+                      "name": "get_weather",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "message_id": "msg_5",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_5",
+                      "index": 5,
+                      "kind": "tool_call",
+                      "token_count": 70,
+                      "token_count_basis": 2
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_3_0","openai":{"item_id":"fc_3_0"},"status":"completed"},
+                      "call_id": "call_3_0",
+                      "id": "af-call-<id-3>",
+                      "items": [{"additional_properties":{},"text":"Geneva: snow","type":"text"}],
+                      "result": "Geneva: snow",
+                      "type": "function_result"
+                    }
+                  ],
+                  "message_id": "msg_6",
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_excluded": false,
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_7",
+                      "index": 6,
+                      "kind": "tool_call",
+                      "token_count": 90,
+                      "token_count_basis": 2
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_4_0","openai":{"item_id":"fc_4_0"},"status":"completed"},
+                      "arguments": "{\"city\":\"Zurich\"}",
+                      "call_id": "call_4_0",
+                      "hosted": false,
+                      "id": "af-call-<id-4>",
+                      "name": "get_weather",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "message_id": "msg_7",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_excluded": false,
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_7",
+                      "index": 6,
+                      "kind": "tool_call",
+                      "token_count": 70,
+                      "token_count_basis": 2
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_4_0","openai":{"item_id":"fc_4_0"},"status":"completed"},
+                      "call_id": "call_4_0",
+                      "id": "af-call-<id-4>",
+                      "items": [{"additional_properties":{},"text":"Zurich: fog","type":"text"}],
+                      "result": "Zurich: fog",
+                      "type": "function_result"
+                    }
+                  ],
+                  "message_id": "msg_8",
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_excluded": false,
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_10",
+                      "index": 7,
+                      "kind": "tool_call",
+                      "token_count": 90,
+                      "token_count_basis": 2
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_6_0","openai":{"item_id":"fc_6_0"},"status":"completed"},
+                      "arguments": "{\"city\":\"Lugano\"}",
+                      "call_id": "call_6_0",
+                      "hosted": false,
+                      "id": "af-call-<id-5>",
+                      "name": "get_weather",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "message_id": "msg_10",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_excluded": false,
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_10",
+                      "index": 7,
+                      "kind": "tool_call",
+                      "token_count": 71,
+                      "token_count_basis": 2
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_6_0","openai":{"item_id":"fc_6_0"},"status":"completed"},
+                      "call_id": "call_6_0",
+                      "id": "af-call-<id-5>",
+                      "items": [{"additional_properties":{},"text":"Lugano: wind","type":"text"}],
+                      "result": "Lugano: wind",
+                      "type": "function_result"
+                    }
+                  ],
+                  "message_id": "msg_11",
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Bern.","type":"text"}
+                  ],
+                  "message_id": "msg_8_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        },
+        "tools": [
+          {"arguments":{"city":"Bern"},"outcome":"returned","tool":"get_weather"},
+          {"arguments":{"city":"Basel"},"outcome":"returned","tool":"get_weather"},
+          {"arguments":{"city":"Geneva"},"outcome":"returned","tool":"get_weather"},
+          {"arguments":{"city":"Zurich"},"outcome":"returned","tool":"get_weather"},
+          {"arguments":{"city":"Lugano"},"outcome":"returned","tool":"get_weather"}
+        ]
+      }
+    ]
+  }
+}

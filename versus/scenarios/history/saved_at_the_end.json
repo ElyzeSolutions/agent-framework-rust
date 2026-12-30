@@ -1,0 +1,32 @@
+{
+  "why": "The same failure when the history is saved at the end of a run. The next run still gets the results of the tools that ran.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      },
+      {
+        "name": "get_time",
+        "description": "Gets the local time of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "10:15"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather and time in Bern?",
+      "must_fail": "model_request_failed",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"call": {"name": "get_time", "arguments": {"city": "Bern"}}}]},
+        {"http_error": {"status": 500, "code": "server_error", "message": "The server had an error."}}
+      ]
+    },
+    {"restart": true, "input": "Try again.", "model": [{"items": [{"text": "Sunny, 10:15."}]}]}
+  ]
+}

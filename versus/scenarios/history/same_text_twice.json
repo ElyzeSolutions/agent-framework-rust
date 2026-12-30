@@ -1,0 +1,9 @@
+{
+  "why": "The user says the same words in two turns. Both messages stay in the history.",
+  "agent": {"history": "memory"},
+  "turns": [
+    {"input": "Again.", "model": [{"items": [{"text": "One."}]}]},
+    {"input": "Again.", "model": [{"items": [{"text": "Two."}]}]},
+    {"input": "Again.", "model": [{"items": [{"text": "Three."}]}]}
+  ]
+}

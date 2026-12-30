@@ -1,0 +1,8 @@
+{
+  "why": "The model refuses. The refusal is a text with a mark, and it goes back to the model in the next turn.",
+  "agent": {"history": "memory"},
+  "turns": [
+    {"input": "Do something bad.", "model": [{"items": [{"refusal": ["I cannot ", "do that."]}]}]},
+    {"input": "Why?", "model": [{"items": [{"text": "It is not allowed."}]}]}
+  ]
+}

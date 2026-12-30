@@ -1,0 +1,26 @@
+{
+  "why": "Hard case f while the service keeps the conversation. Before the error goes to the caller, one more request gives the results to the service.",
+  "agent": {
+    "history": "service",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "must_fail": "model_request_failed",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"http_error": {"status": 500, "code": "server_error", "message": "The server had an error."}},
+        {"items": [{"text": "This answer is thrown away."}]}
+      ]
+    },
+    {"input": "Weather in Bern?", "model": [{"items": [{"text": "Sunny."}]}]}
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "why": "Live text through context providers and through the compaction of the stored history. The model holds its second answer after a few words, so the caller must get them before the answer ends.",
+  "modes": ["stream"],
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ],
+    "context": [{"kind": "instructions", "text": "The user is Ana."}],
+    "stored_history_compaction": {"before": {"strategy": "sliding_window", "keep_last_groups": 2}}
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "stop": {"after_updates": 15},
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"text": ["It is ", "sunny ", "in Bern."]}], "hold_after_events": 6}
+      ]
+    },
+    {"input": "Short, please.", "model": [{"items": [{"text": "Sun."}]}]}
+  ]
+}

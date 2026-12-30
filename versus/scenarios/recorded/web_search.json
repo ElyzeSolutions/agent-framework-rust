@@ -1,0 +1,372 @@
+{
+  "why": "A recorded stream with a web search and a cited text. The events are from the test `WebSearchTool_Streaming` of dotnet/extensions 11.0.1. Deltas in a row are joined.",
+  "agent": {"history": "memory", "options": {"tools": [{"type": "web_search"}]}},
+  "turns": [
+    {
+      "input": "What is the latest news about .NET?",
+      "model": [
+        {
+          "raw": {
+            "events": [
+              {
+                "type": "response.created",
+                "response": {
+                  "id": "resp_02441a08b3f3bf4b006988809034f4819e8525bfe16c85a287",
+                  "object": "response",
+                  "created_at": 1770553488,
+                  "status": "in_progress",
+                  "background": false,
+                  "completed_at": null,
+                  "error": null,
+                  "frequency_penalty": 0.0,
+                  "incomplete_details": null,
+                  "instructions": null,
+                  "max_output_tokens": null,
+                  "max_tool_calls": null,
+                  "model": "gpt-4o-2024-08-06",
+                  "output": [],
+                  "parallel_tool_calls": true,
+                  "presence_penalty": 0.0,
+                  "previous_response_id": null,
+                  "prompt_cache_key": null,
+                  "prompt_cache_retention": null,
+                  "reasoning": {"effort": null, "summary": null},
+                  "safety_identifier": null,
+                  "service_tier": "auto",
+                  "store": true,
+                  "temperature": 1.0,
+                  "text": {"format": {"type": "text"}, "verbosity": "medium"},
+                  "tool_choice": "auto",
+                  "tools": [
+                    {
+                      "type": "web_search",
+                      "filters": null,
+                      "search_context_size": "medium",
+                      "user_location": {
+                        "type": "approximate",
+                        "city": null,
+                        "country": "US",
+                        "region": null,
+                        "timezone": null
+                      }
+                    }
+                  ],
+                  "top_logprobs": 0,
+                  "top_p": 1.0,
+                  "truncation": "disabled",
+                  "usage": null,
+                  "user": null,
+                  "metadata": {}
+                },
+                "sequence_number": 0
+              },
+              {
+                "type": "response.in_progress",
+                "response": {
+                  "id": "resp_02441a08b3f3bf4b006988809034f4819e8525bfe16c85a287",
+                  "object": "response",
+                  "created_at": 1770553488,
+                  "status": "in_progress",
+                  "background": false,
+                  "completed_at": null,
+                  "error": null,
+                  "frequency_penalty": 0.0,
+                  "incomplete_details": null,
+                  "instructions": null,
+                  "max_output_tokens": null,
+                  "max_tool_calls": null,
+                  "model": "gpt-4o-2024-08-06",
+                  "output": [],
+                  "parallel_tool_calls": true,
+                  "presence_penalty": 0.0,
+                  "previous_response_id": null,
+                  "prompt_cache_key": null,
+                  "prompt_cache_retention": null,
+                  "reasoning": {"effort": null, "summary": null},
+                  "safety_identifier": null,
+                  "service_tier": "auto",
+                  "store": true,
+                  "temperature": 1.0,
+                  "text": {"format": {"type": "text"}, "verbosity": "medium"},
+                  "tool_choice": "auto",
+                  "tools": [
+                    {
+                      "type": "web_search",
+                      "filters": null,
+                      "search_context_size": "medium",
+                      "user_location": {
+                        "type": "approximate",
+                        "city": null,
+                        "country": "US",
+                        "region": null,
+                        "timezone": null
+                      }
+                    }
+                  ],
+                  "top_logprobs": 0,
+                  "top_p": 1.0,
+                  "truncation": "disabled",
+                  "usage": null,
+                  "user": null,
+                  "metadata": {}
+                },
+                "sequence_number": 1
+              },
+              {
+                "type": "response.output_item.added",
+                "item": {
+                  "id": "ws_02441a08b3f3bf4b00698880914730819eb48b3ae0c359bff3",
+                  "type": "web_search_call",
+                  "status": "in_progress",
+                  "action": {"type": "search"}
+                },
+                "output_index": 0,
+                "sequence_number": 2
+              },
+              {
+                "type": "response.web_search_call.in_progress",
+                "item_id": "ws_02441a08b3f3bf4b00698880914730819eb48b3ae0c359bff3",
+                "output_index": 0,
+                "sequence_number": 3
+              },
+              {
+                "type": "response.web_search_call.searching",
+                "item_id": "ws_02441a08b3f3bf4b00698880914730819eb48b3ae0c359bff3",
+                "output_index": 0,
+                "sequence_number": 4
+              },
+              {
+                "type": "response.web_search_call.completed",
+                "item_id": "ws_02441a08b3f3bf4b00698880914730819eb48b3ae0c359bff3",
+                "output_index": 0,
+                "sequence_number": 5
+              },
+              {
+                "type": "response.output_item.done",
+                "item": {
+                  "id": "ws_02441a08b3f3bf4b00698880914730819eb48b3ae0c359bff3",
+                  "type": "web_search_call",
+                  "status": "completed",
+                  "action": {
+                    "type": "search",
+                    "queries": [".NET latest news October 2023"],
+                    "query": ".NET latest news October 2023",
+                    "sources": [
+                      {
+                        "type": "url",
+                        "url": "https://devblogs.microsoft.com/dotnet/announcing-dotnet-10",
+                        "title": "Announcing .NET 10 - .NET Blog"
+                      }
+                    ]
+                  }
+                },
+                "output_index": 0,
+                "sequence_number": 6
+              },
+              {
+                "type": "response.output_item.added",
+                "item": {
+                  "id": "msg_02441a08b3f3bf4b0069888093b5d4819e8c89ede1d425e487",
+                  "type": "message",
+                  "status": "in_progress",
+                  "content": [],
+                  "role": "assistant"
+                },
+                "output_index": 1,
+                "sequence_number": 7
+              },
+              {
+                "type": "response.content_part.added",
+                "content_index": 0,
+                "item_id": "msg_02441a08b3f3bf4b0069888093b5d4819e8c89ede1d425e487",
+                "output_index": 1,
+                "part": {"type": "output_text", "annotations": [], "logprobs": [], "text": ""},
+                "sequence_number": 8
+              },
+              {
+                "type": "response.output_text.delta",
+                "content_index": 0,
+                "delta": ".NET 10 was officially released.",
+                "item_id": "msg_02441a08b3f3bf4b0069888093b5d4819e8c89ede1d425e487",
+                "logprobs": [],
+                "output_index": 1,
+                "sequence_number": 9
+              },
+              {
+                "type": "response.output_text.annotation.added",
+                "annotation": {
+                  "type": "url_citation",
+                  "end_index": 538,
+                  "start_index": 434,
+                  "title": "Announcing .NET 10 - .NET Blog",
+                  "url": "https://devblogs.microsoft.com/dotnet/announcing-dotnet-10?utm_source=openai"
+                },
+                "annotation_index": 0,
+                "content_index": 0,
+                "item_id": "msg_02441a08b3f3bf4b0069888093b5d4819e8c89ede1d425e487",
+                "output_index": 1,
+                "sequence_number": 10
+              },
+              {
+                "type": "response.output_text.done",
+                "content_index": 0,
+                "item_id": "msg_02441a08b3f3bf4b0069888093b5d4819e8c89ede1d425e487",
+                "logprobs": [],
+                "output_index": 1,
+                "sequence_number": 11,
+                "text": ".NET 10 was officially released."
+              },
+              {
+                "type": "response.content_part.done",
+                "content_index": 0,
+                "item_id": "msg_02441a08b3f3bf4b0069888093b5d4819e8c89ede1d425e487",
+                "output_index": 1,
+                "part": {
+                  "type": "output_text",
+                  "annotations": [
+                    {
+                      "type": "url_citation",
+                      "end_index": 538,
+                      "start_index": 434,
+                      "title": "Announcing .NET 10 - .NET Blog",
+                      "url": "https://devblogs.microsoft.com/dotnet/announcing-dotnet-10?utm_source=openai"
+                    }
+                  ],
+                  "logprobs": [],
+                  "text": ".NET 10 was officially released."
+                },
+                "sequence_number": 12
+              },
+              {
+                "type": "response.output_item.done",
+                "item": {
+                  "id": "msg_02441a08b3f3bf4b0069888093b5d4819e8c89ede1d425e487",
+                  "type": "message",
+                  "status": "completed",
+                  "content": [
+                    {
+                      "type": "output_text",
+                      "annotations": [
+                        {
+                          "type": "url_citation",
+                          "end_index": 538,
+                          "start_index": 434,
+                          "title": "Announcing .NET 10 - .NET Blog",
+                          "url": "https://devblogs.microsoft.com/dotnet/announcing-dotnet-10?utm_source=openai"
+                        }
+                      ],
+                      "logprobs": [],
+                      "text": ".NET 10 was officially released."
+                    }
+                  ],
+                  "role": "assistant"
+                },
+                "output_index": 1,
+                "sequence_number": 13
+              },
+              {
+                "type": "response.completed",
+                "response": {
+                  "id": "resp_02441a08b3f3bf4b006988809034f4819e8525bfe16c85a287",
+                  "object": "response",
+                  "created_at": 1770553488,
+                  "status": "completed",
+                  "background": false,
+                  "completed_at": 1770553497,
+                  "error": null,
+                  "frequency_penalty": 0.0,
+                  "incomplete_details": null,
+                  "instructions": null,
+                  "max_output_tokens": null,
+                  "max_tool_calls": null,
+                  "model": "gpt-4o-2024-08-06",
+                  "output": [
+                    {
+                      "id": "ws_02441a08b3f3bf4b00698880914730819eb48b3ae0c359bff3",
+                      "type": "web_search_call",
+                      "status": "completed",
+                      "action": {
+                        "type": "search",
+                        "queries": [".NET latest news October 2023"],
+                        "query": ".NET latest news October 2023",
+                        "sources": [
+                          {
+                            "type": "url",
+                            "url": "https://devblogs.microsoft.com/dotnet/announcing-dotnet-10",
+                            "title": "Announcing .NET 10 - .NET Blog"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "msg_02441a08b3f3bf4b0069888093b5d4819e8c89ede1d425e487",
+                      "type": "message",
+                      "status": "completed",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "annotations": [
+                            {
+                              "type": "url_citation",
+                              "end_index": 538,
+                              "start_index": 434,
+                              "title": "Announcing .NET 10 - .NET Blog",
+                              "url": "https://devblogs.microsoft.com/dotnet/announcing-dotnet-10?utm_source=openai"
+                            }
+                          ],
+                          "logprobs": [],
+                          "text": ".NET 10 was officially released."
+                        }
+                      ],
+                      "role": "assistant"
+                    }
+                  ],
+                  "parallel_tool_calls": true,
+                  "presence_penalty": 0.0,
+                  "previous_response_id": null,
+                  "prompt_cache_key": null,
+                  "prompt_cache_retention": null,
+                  "reasoning": {"effort": null, "summary": null},
+                  "safety_identifier": null,
+                  "service_tier": "default",
+                  "store": true,
+                  "temperature": 1.0,
+                  "text": {"format": {"type": "text"}, "verbosity": "medium"},
+                  "tool_choice": "auto",
+                  "tools": [
+                    {
+                      "type": "web_search",
+                      "filters": null,
+                      "search_context_size": "medium",
+                      "user_location": {
+                        "type": "approximate",
+                        "city": null,
+                        "country": "US",
+                        "region": null,
+                        "timezone": null
+                      }
+                    }
+                  ],
+                  "top_logprobs": 0,
+                  "top_p": 1.0,
+                  "truncation": "disabled",
+                  "usage": {
+                    "input_tokens": 17013,
+                    "input_tokens_details": {"cached_tokens": 0},
+                    "output_tokens": 1138,
+                    "output_tokens_details": {"reasoning_tokens": 0},
+                    "total_tokens": 18151
+                  },
+                  "user": null,
+                  "metadata": {}
+                },
+                "sequence_number": 14
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {"input": "Thanks.", "model": [{"items": [{"text": "Bye."}]}]}
+  ]
+}

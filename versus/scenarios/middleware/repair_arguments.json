@@ -1,0 +1,21 @@
+{
+  "why": "Function middleware sees the raw arguments and repairs them before the check. The tool runs with the repaired arguments.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ],
+    "middleware": [{"kind": "repair_arguments", "tool": "get_weather", "arguments": {"city": "Bern"}}]
+  },
+  "turns": [
+    {
+      "input": "Weather here?",
+      "model": [{"items": [{"call": {"name": "get_weather", "arguments": {}}}]}, {"items": [{"text": "Sunny."}]}]
+    }
+  ]
+}

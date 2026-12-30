@@ -1,0 +1,17 @@
+[package]
+name = "versus"
+description = "Compares this framework with Microsoft Agent Framework for Python on the wire"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+serde.workspace = true
+# The order of keys is a part of the comparison.
+serde_json = { workspace = true, features = ["preserve_order"] }
+thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,13 @@
+{
+  "why": "The caller stops reading in the middle of the text. The request to the model ends at once, and the history keeps the text that arrived.",
+  "modes": ["stream"],
+  "agent": {"history": "memory"},
+  "turns": [
+    {
+      "input": "Tell a story.",
+      "stop": {"after_updates": 6},
+      "model": [{"items": [{"text": ["Once ", "upon ", "a time"]}], "hold_after_events": 6}]
+    },
+    {"input": "Short, please.", "model": [{"items": [{"text": "The end."}]}]}
+  ]
+}

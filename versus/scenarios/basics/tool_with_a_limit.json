@@ -1,0 +1,32 @@
+{
+  "why": "A tool with `max_invocations` = 1. The second call fails, and the limit also counts in the next turn.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "max_invocations": 1,
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Basel"}}}]},
+        {"items": [{"text": "Only Bern is known."}]}
+      ]
+    },
+    {
+      "input": "And Zurich?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Zurich"}}}]},
+        {"items": [{"text": "Not known."}]}
+      ]
+    }
+  ]
+}

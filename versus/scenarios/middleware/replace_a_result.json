@@ -1,0 +1,38 @@
+{
+  "why": "One middleware changes the result after the tool, and another one answers for a tool that does not run.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      },
+      {
+        "name": "get_time",
+        "description": "Gets the local time of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "10:15"}
+      }
+    ],
+    "middleware": [
+      {"kind": "replace_result", "tool": "get_weather", "result": "[hidden]"},
+      {"kind": "answer_for_tool", "tool": "get_time", "result": "noon"}
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather and time in Bern?",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "get_weather", "arguments": {"city": "Bern"}}},
+            {"call": {"name": "get_time", "arguments": {"city": "Bern"}}}
+          ]
+        },
+        {"items": [{"text": "Noon."}]}
+      ]
+    }
+  ]
+}

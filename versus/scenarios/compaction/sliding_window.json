@@ -1,0 +1,36 @@
+{
+  "why": "Hard case g. Before the sixth model call only the last groups stay. A call and its result go together, and the stored history keeps everything.",
+  "agent": {
+    "instructions": "Compare the cities.",
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "results": [
+          {"value": "Bern: sun"},
+          {"value": "Basel: rain"},
+          {"value": "Geneva: snow"},
+          {"value": "Zurich: fog"},
+          {"value": "Lugano: wind"}
+        ]
+      }
+    ],
+    "compaction": {"strategy": "sliding_window", "keep_last_groups": 2}
+  },
+  "turns": [
+    {
+      "input": "Where is the best weather?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Basel"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Geneva"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Zurich"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Lugano"}}}]},
+        {"items": [{"text": "Bern."}]}
+      ]
+    },
+    {"input": "Thanks.", "model": [{"items": [{"text": "Bye."}]}]}
+  ]
+}

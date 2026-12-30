@@ -1,0 +1,2809 @@
+{
+  "stream": {
+    "turns": [
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Where is the best weather?","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "instructions": "Compare the cities.",
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Request that the configured context compaction strategy run before the next model call. Call this tool by itself, after any other tool calls whose results should be eligible for compaction; do not call it in parallel with other tools.",
+                  "name": "compact_context",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "description": "Why the agent is requesting compaction before the next model call.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Where is the best weather?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_1_0",
+                  "name": "get_weather",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Bern: sun","type":"function_call_output"}
+              ],
+              "instructions": "Compare the cities.",
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Request that the configured context compaction strategy run before the next model call. Call this tool by itself, after any other tool calls whose results should be eligible for compaction; do not call it in parallel with other tools.",
+                  "name": "compact_context",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "description": "Why the agent is requesting compaction before the next model call.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Where is the best weather?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_1_0",
+                  "name": "get_weather",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Bern: sun","type":"function_call_output"},
+                {
+                  "arguments": "{\"city\":\"Basel\"}",
+                  "call_id": "call_2_0",
+                  "id": "fc_2_0",
+                  "name": "get_weather",
+                  "type": "function_call"
+                },
+                {"call_id":"call_2_0","output":"Basel: rain","type":"function_call_output"}
+              ],
+              "instructions": "Compare the cities.",
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Request that the configured context compaction strategy run before the next model call. Call this tool by itself, after any other tool calls whose results should be eligible for compaction; do not call it in parallel with other tools.",
+                  "name": "compact_context",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "description": "Why the agent is requesting compaction before the next model call.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Where is the best weather?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Basel\"}",
+                  "call_id": "call_2_0",
+                  "id": "fc_2_0",
+                  "name": "get_weather",
+                  "type": "function_call"
+                },
+                {"call_id":"call_2_0","output":"Basel: rain","type":"function_call_output"},
+                {"arguments":"{}","call_id":"call_3_0","id":"fc_3_0","name":"compact_context","type":"function_call"},
+                {
+                  "call_id": "call_3_0",
+                  "output": "Compaction requested. The configured strategy will run before the next model call.",
+                  "type": "function_call_output"
+                }
+              ],
+              "instructions": "Compare the cities.",
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Request that the configured context compaction strategy run before the next model call. Call this tool by itself, after any other tool calls whose results should be eligible for compaction; do not call it in parallel with other tools.",
+                  "name": "compact_context",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "description": "Why the agent is requesting compaction before the next model call.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "compact_context": {
+                "description": "Request that the configured context compaction strategy run before the next model call. Call this tool by itself, after any other tool calls whose results should be eligible for compaction; do not call it in parallel with other tools.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "reason": {
+                      "description": "Why the agent is requesting compaction before the next model call.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "get_weather": {
+                "description": "Gets the weather of a city.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {"city":{"type":"string"}},
+                  "required": ["city"],
+                  "type": "object"
+                },
+                "schema_changed": true
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_0",
+                    "openai": {"item_id":"fc_1_0","output_index":0},
+                    "output_index": 0
+                  },
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "hosted": false,
+                  "id": "af-call-<id-1>",
+                  "name": "get_weather",
+                  "type": "function_call"
+                }
+              ],
+              "role": "assistant",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_0",
+                    "openai": {"item_id":"fc_1_0","output_index":0},
+                    "output_index": 0
+                  },
+                  "call_id": "call_1_0",
+                  "id": "af-call-<id-1>",
+                  "items": [{"additional_properties":{},"text":"Bern: sun","type":"text"}],
+                  "result": "Bern: sun",
+                  "type": "function_result"
+                }
+              ],
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_2_0",
+                    "openai": {"item_id":"fc_2_0","output_index":0},
+                    "output_index": 0
+                  },
+                  "arguments": "{\"city\":\"Basel\"}",
+                  "call_id": "call_2_0",
+                  "hosted": false,
+                  "id": "af-call-<id-2>",
+                  "name": "get_weather",
+                  "type": "function_call"
+                }
+              ],
+              "role": "assistant",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_2_0",
+                    "openai": {"item_id":"fc_2_0","output_index":0},
+                    "output_index": 0
+                  },
+                  "call_id": "call_2_0",
+                  "id": "af-call-<id-2>",
+                  "items": [{"additional_properties":{},"text":"Basel: rain","type":"text"}],
+                  "result": "Basel: rain",
+                  "type": "function_result"
+                }
+              ],
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_3_0",
+                    "openai": {"item_id":"fc_3_0","output_index":0},
+                    "output_index": 0
+                  },
+                  "arguments": "{}",
+                  "call_id": "call_3_0",
+                  "hosted": false,
+                  "id": "af-call-<id-3>",
+                  "name": "compact_context",
+                  "type": "function_call"
+                }
+              ],
+              "role": "assistant",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_3_0",
+                    "openai": {"item_id":"fc_3_0","output_index":0},
+                    "output_index": 0
+                  },
+                  "call_id": "call_3_0",
+                  "id": "af-call-<id-3>",
+                  "items": [
+                    {
+                      "additional_properties": {},
+                      "text": "Compaction requested. The configured strategy will run before the next model call.",
+                      "type": "text"
+                    }
+                  ],
+                  "result": "Compaction requested. The configured strategy will run before the next model call.",
+                  "type": "function_result"
+                }
+              ],
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "core": {"stream_part_id":"[\"openai\",\"msg_4_0\",\"content_index\",0]"},
+                    "logprobs": [],
+                    "openai": {"content_index":0,"item_id":"msg_4_0","logprobs":[]}
+                  },
+                  "text": "Bern.",
+                  "type": "text"
+                }
+              ],
+              "message_id": "msg_4_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "response_id": "resp_4",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 40,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 20,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 60
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Where is the best weather?","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Bern: sun","type":"text"}],
+                      "result": "Bern: sun",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_2_0",
+                        "openai": {"item_id":"fc_2_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{\"city\":\"Basel\"}",
+                      "call_id": "call_2_0",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "get_weather",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_2_0",
+                        "openai": {"item_id":"fc_2_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "call_id": "call_2_0",
+                      "id": "af-call-<id-2>",
+                      "items": [{"additional_properties":{},"text":"Basel: rain","type":"text"}],
+                      "result": "Basel: rain",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_3_0",
+                        "openai": {"item_id":"fc_3_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{}",
+                      "call_id": "call_3_0",
+                      "hosted": false,
+                      "id": "af-call-<id-3>",
+                      "name": "compact_context",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_3_0",
+                        "openai": {"item_id":"fc_3_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "call_id": "call_3_0",
+                      "id": "af-call-<id-3>",
+                      "items": [
+                        {
+                          "additional_properties": {},
+                          "text": "Compaction requested. The configured strategy will run before the next model call.",
+                          "type": "text"
+                        }
+                      ],
+                      "result": "Compaction requested. The configured strategy will run before the next model call.",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {"stream_part_id":"[\"openai\",\"msg_4_0\",\"content_index\",0]"},
+                        "logprobs": [],
+                        "openai": {"content_index":0,"item_id":"msg_4_0","logprobs":[]}
+                      },
+                      "text": "Bern.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_4_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        },
+        "tools": [
+          {"arguments":{"city":"Bern"},"outcome":"returned","tool":"get_weather"},
+          {"arguments":{"city":"Basel"},"outcome":"returned","tool":"get_weather"}
+        ],
+        "updates": [
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_1"},
+            "model": "test-model",
+            "response_id": "resp_1",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_1"},
+            "model": "test-model",
+            "response_id": "resp_1",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "{\"city\"",
+                "call_id": "call_1_0",
+                "hosted": false,
+                "id": "af-call-<id-1>",
+                "merge_mode": "append",
+                "name": "get_weather",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": ":\"Bern\"}",
+                "call_id": "call_1_0",
+                "hosted": false,
+                "id": "af-call-<id-1>",
+                "merge_mode": "append",
+                "name": "get_weather",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "{\"city\":\"Bern\"}",
+                "call_id": "call_1_0",
+                "hosted": false,
+                "id": "af-call-<id-1>",
+                "merge_mode": "replace",
+                "name": "get_weather",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 10,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 5,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 15
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "tool_calls",
+            "model": "test-model",
+            "response_id": "resp_1",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "call_id": "call_1_0",
+                "id": "af-call-<id-1>",
+                "items": [{"additional_properties":{},"text":"Bern: sun","type":"text"}],
+                "result": "Bern: sun",
+                "type": "function_result"
+              }
+            ],
+            "role": "tool",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_2"},
+            "model": "test-model",
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_2"},
+            "model": "test-model",
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_2_0",
+                  "openai": {"item_id":"fc_2_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "{\"city\":",
+                "call_id": "call_2_0",
+                "hosted": false,
+                "id": "af-call-<id-2>",
+                "merge_mode": "append",
+                "name": "get_weather",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_2_0",
+                  "openai": {"item_id":"fc_2_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "\"Basel\"}",
+                "call_id": "call_2_0",
+                "hosted": false,
+                "id": "af-call-<id-2>",
+                "merge_mode": "append",
+                "name": "get_weather",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_2_0",
+                  "openai": {"item_id":"fc_2_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "{\"city\":\"Basel\"}",
+                "call_id": "call_2_0",
+                "hosted": false,
+                "id": "af-call-<id-2>",
+                "merge_mode": "replace",
+                "name": "get_weather",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 20,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 10,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 30
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "tool_calls",
+            "model": "test-model",
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_2_0",
+                  "openai": {"item_id":"fc_2_0","output_index":0},
+                  "output_index": 0
+                },
+                "call_id": "call_2_0",
+                "id": "af-call-<id-2>",
+                "items": [{"additional_properties":{},"text":"Basel: rain","type":"text"}],
+                "result": "Basel: rain",
+                "type": "function_result"
+              }
+            ],
+            "role": "tool",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_3"},
+            "model": "test-model",
+            "response_id": "resp_3",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_3"},
+            "model": "test-model",
+            "response_id": "resp_3",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_3_0",
+                  "openai": {"item_id":"fc_3_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "{",
+                "call_id": "call_3_0",
+                "hosted": false,
+                "id": "af-call-<id-3>",
+                "merge_mode": "append",
+                "name": "compact_context",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_3_0",
+                  "openai": {"item_id":"fc_3_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "}",
+                "call_id": "call_3_0",
+                "hosted": false,
+                "id": "af-call-<id-3>",
+                "merge_mode": "append",
+                "name": "compact_context",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_3_0",
+                  "openai": {"item_id":"fc_3_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "{}",
+                "call_id": "call_3_0",
+                "hosted": false,
+                "id": "af-call-<id-3>",
+                "merge_mode": "replace",
+                "name": "compact_context",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 30,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 15,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 45
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "tool_calls",
+            "model": "test-model",
+            "response_id": "resp_3",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_3_0",
+                  "openai": {"item_id":"fc_3_0","output_index":0},
+                  "output_index": 0
+                },
+                "call_id": "call_3_0",
+                "id": "af-call-<id-3>",
+                "items": [
+                  {
+                    "additional_properties": {},
+                    "text": "Compaction requested. The configured strategy will run before the next model call.",
+                    "type": "text"
+                  }
+                ],
+                "result": "Compaction requested. The configured strategy will run before the next model call.",
+                "type": "function_result"
+              }
+            ],
+            "role": "tool",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_4"},
+            "model": "test-model",
+            "response_id": "resp_4",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_4"},
+            "model": "test-model",
+            "response_id": "resp_4",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_4_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_4_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_4_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_4_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_4_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "Bern.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_4_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_4_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_4_0","logprobs":[]}
+                },
+                "merge_mode": "replace",
+                "text": "Bern.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_4_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 40,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 20,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 60
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "stop",
+            "model": "test-model",
+            "response_id": "resp_4",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {
+              "agent_framework.evaluation": {
+                "compact_context": {
+                  "description": "Request that the configured context compaction strategy run before the next model call. Call this tool by itself, after any other tool calls whose results should be eligible for compaction; do not call it in parallel with other tools.",
+                  "input_schema": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "description": "Why the agent is requesting compaction before the next model call.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "get_weather": {
+                  "description": "Gets the weather of a city.",
+                  "input_schema": {
+                    "additionalProperties": false,
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object"
+                  },
+                  "schema_changed": true
+                }
+              }
+            },
+            "contents": [],
+            "type": "agent_response_update"
+          }
+        ]
+      },
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Where is the best weather?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_call_1_0",
+                  "name": "get_weather",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Bern: sun","type":"function_call_output"},
+                {
+                  "arguments": "{\"city\":\"Basel\"}",
+                  "call_id": "call_2_0",
+                  "id": "fc_call_2_0",
+                  "name": "get_weather",
+                  "type": "function_call"
+                },
+                {"call_id":"call_2_0","output":"Basel: rain","type":"function_call_output"},
+                {
+                  "arguments": "{}",
+                  "call_id": "call_3_0",
+                  "id": "fc_call_3_0",
+                  "name": "compact_context",
+                  "type": "function_call"
+                },
+                {
+                  "call_id": "call_3_0",
+                  "output": "Compaction requested. The configured strategy will run before the next model call.",
+                  "type": "function_call_output"
+                },
+                {
+                  "content": [{"annotations":[],"logprobs":[],"text":"Bern.","type":"output_text"}],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {"content":[{"text":"Thanks.","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "instructions": "Compare the cities.",
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Request that the configured context compaction strategy run before the next model call. Call this tool by itself, after any other tool calls whose results should be eligible for compaction; do not call it in parallel with other tools.",
+                  "name": "compact_context",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "description": "Why the agent is requesting compaction before the next model call.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "compact_context": {
+                "description": "Request that the configured context compaction strategy run before the next model call. Call this tool by itself, after any other tool calls whose results should be eligible for compaction; do not call it in parallel with other tools.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "reason": {
+                      "description": "Why the agent is requesting compaction before the next model call.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "get_weather": {
+                "description": "Gets the weather of a city.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {"city":{"type":"string"}},
+                  "required": ["city"],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "core": {"stream_part_id":"[\"openai\",\"msg_5_0\",\"content_index\",0]"},
+                    "logprobs": [],
+                    "openai": {"content_index":0,"item_id":"msg_5_0","logprobs":[]}
+                  },
+                  "text": "Bye.",
+                  "type": "text"
+                }
+              ],
+              "message_id": "msg_5_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "response_id": "resp_5",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 10,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 5,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 15
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Where is the best weather?","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Bern: sun","type":"text"}],
+                      "result": "Bern: sun",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_2_0",
+                        "openai": {"item_id":"fc_2_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{\"city\":\"Basel\"}",
+                      "call_id": "call_2_0",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "get_weather",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_2_0",
+                        "openai": {"item_id":"fc_2_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "call_id": "call_2_0",
+                      "id": "af-call-<id-2>",
+                      "items": [{"additional_properties":{},"text":"Basel: rain","type":"text"}],
+                      "result": "Basel: rain",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_3_0",
+                        "openai": {"item_id":"fc_3_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{}",
+                      "call_id": "call_3_0",
+                      "hosted": false,
+                      "id": "af-call-<id-3>",
+                      "name": "compact_context",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_3_0",
+                        "openai": {"item_id":"fc_3_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "call_id": "call_3_0",
+                      "id": "af-call-<id-3>",
+                      "items": [
+                        {
+                          "additional_properties": {},
+                          "text": "Compaction requested. The configured strategy will run before the next model call.",
+                          "type": "text"
+                        }
+                      ],
+                      "result": "Compaction requested. The configured strategy will run before the next model call.",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {"stream_part_id":"[\"openai\",\"msg_4_0\",\"content_index\",0]"},
+                        "logprobs": [],
+                        "openai": {"content_index":0,"item_id":"msg_4_0","logprobs":[]}
+                      },
+                      "text": "Bern.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_4_0",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Thanks.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {"stream_part_id":"[\"openai\",\"msg_5_0\",\"content_index\",0]"},
+                        "logprobs": [],
+                        "openai": {"content_index":0,"item_id":"msg_5_0","logprobs":[]}
+                      },
+                      "text": "Bye.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_5_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        },
+        "updates": [
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_5"},
+            "model": "test-model",
+            "response_id": "resp_5",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_5"},
+            "model": "test-model",
+            "response_id": "resp_5",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_5_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_5_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_5_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_5_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_5_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "Bye.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_5_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_5_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_5_0","logprobs":[]}
+                },
+                "merge_mode": "replace",
+                "text": "Bye.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_5_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 10,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 5,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 15
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "stop",
+            "model": "test-model",
+            "response_id": "resp_5",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {
+              "agent_framework.evaluation": {
+                "compact_context": {
+                  "description": "Request that the configured context compaction strategy run before the next model call. Call this tool by itself, after any other tool calls whose results should be eligible for compaction; do not call it in parallel with other tools.",
+                  "input_schema": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "description": "Why the agent is requesting compaction before the next model call.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "get_weather": {
+                  "description": "Gets the weather of a city.",
+                  "input_schema": {
+                    "additionalProperties": false,
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object"
+                  }
+                }
+              }
+            },
+            "contents": [],
+            "type": "agent_response_update"
+          }
+        ]
+      }
+    ]
+  },
+  "whole": {
+    "turns": [
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Where is the best weather?","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "instructions": "Compare the cities.",
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Request that the configured context compaction strategy run before the next model call. Call this tool by itself, after any other tool calls whose results should be eligible for compaction; do not call it in parallel with other tools.",
+                  "name": "compact_context",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "description": "Why the agent is requesting compaction before the next model call.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Where is the best weather?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_1_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Bern: sun","type":"function_call_output"}
+              ],
+              "instructions": "Compare the cities.",
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Request that the configured context compaction strategy run before the next model call. Call this tool by itself, after any other tool calls whose results should be eligible for compaction; do not call it in parallel with other tools.",
+                  "name": "compact_context",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "description": "Why the agent is requesting compaction before the next model call.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Where is the best weather?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_1_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Bern: sun","type":"function_call_output"},
+                {
+                  "arguments": "{\"city\":\"Basel\"}",
+                  "call_id": "call_2_0",
+                  "id": "fc_2_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_2_0","output":"Basel: rain","type":"function_call_output"}
+              ],
+              "instructions": "Compare the cities.",
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Request that the configured context compaction strategy run before the next model call. Call this tool by itself, after any other tool calls whose results should be eligible for compaction; do not call it in parallel with other tools.",
+                  "name": "compact_context",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "description": "Why the agent is requesting compaction before the next model call.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Where is the best weather?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Basel\"}",
+                  "call_id": "call_2_0",
+                  "id": "fc_2_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_2_0","output":"Basel: rain","type":"function_call_output"},
+                {
+                  "arguments": "{}",
+                  "call_id": "call_3_0",
+                  "id": "fc_3_0",
+                  "name": "compact_context",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "call_id": "call_3_0",
+                  "output": "Compaction requested. The configured strategy will run before the next model call.",
+                  "type": "function_call_output"
+                }
+              ],
+              "instructions": "Compare the cities.",
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Request that the configured context compaction strategy run before the next model call. Call this tool by itself, after any other tool calls whose results should be eligible for compaction; do not call it in parallel with other tools.",
+                  "name": "compact_context",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "description": "Why the agent is requesting compaction before the next model call.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "compact_context": {
+                "description": "Request that the configured context compaction strategy run before the next model call. Call this tool by itself, after any other tool calls whose results should be eligible for compaction; do not call it in parallel with other tools.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "reason": {
+                      "description": "Why the agent is requesting compaction before the next model call.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "get_weather": {
+                "description": "Gets the weather of a city.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {"city":{"type":"string"}},
+                  "required": ["city"],
+                  "type": "object"
+                },
+                "schema_changed": true
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {
+                "_exclude_reason": "tool_call_compaction",
+                "_excluded": true,
+                "_group": {
+                  "has_reasoning": false,
+                  "id": "group_msg_1",
+                  "index": 1,
+                  "kind": "tool_call",
+                  "token_count": null,
+                  "token_count_basis": null
+                }
+              },
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "hosted": false,
+                  "id": "af-call-<id-1>",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                }
+              ],
+              "message_id": "msg_1",
+              "role": "assistant",
+              "type": "message"
+            },
+            {
+              "additional_properties": {
+                "_exclude_reason": "tool_call_compaction",
+                "_excluded": true,
+                "_group": {
+                  "has_reasoning": false,
+                  "id": "group_msg_1",
+                  "index": 1,
+                  "kind": "tool_call",
+                  "token_count": null,
+                  "token_count_basis": null
+                }
+              },
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                  "call_id": "call_1_0",
+                  "id": "af-call-<id-1>",
+                  "items": [{"additional_properties":{},"text":"Bern: sun","type":"text"}],
+                  "result": "Bern: sun",
+                  "type": "function_result"
+                }
+              ],
+              "message_id": "msg_2",
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {
+                "_excluded": false,
+                "_group": {
+                  "has_reasoning": false,
+                  "id": "group_msg_3",
+                  "index": 2,
+                  "kind": "tool_call",
+                  "token_count": null,
+                  "token_count_basis": null
+                }
+              },
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_2_0","openai":{"item_id":"fc_2_0"},"status":"completed"},
+                  "arguments": "{\"city\":\"Basel\"}",
+                  "call_id": "call_2_0",
+                  "hosted": false,
+                  "id": "af-call-<id-2>",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                }
+              ],
+              "message_id": "msg_3",
+              "role": "assistant",
+              "type": "message"
+            },
+            {
+              "additional_properties": {
+                "_excluded": false,
+                "_group": {
+                  "has_reasoning": false,
+                  "id": "group_msg_3",
+                  "index": 2,
+                  "kind": "tool_call",
+                  "token_count": null,
+                  "token_count_basis": null
+                }
+              },
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_2_0","openai":{"item_id":"fc_2_0"},"status":"completed"},
+                  "call_id": "call_2_0",
+                  "id": "af-call-<id-2>",
+                  "items": [{"additional_properties":{},"text":"Basel: rain","type":"text"}],
+                  "result": "Basel: rain",
+                  "type": "function_result"
+                }
+              ],
+              "message_id": "msg_4",
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {
+                "_excluded": false,
+                "_group": {
+                  "has_reasoning": false,
+                  "id": "group_msg_5",
+                  "index": 3,
+                  "kind": "tool_call",
+                  "token_count": null,
+                  "token_count_basis": null
+                }
+              },
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "_agent_compaction_trigger_consumed": true,
+                    "fc_id": "fc_3_0",
+                    "openai": {"item_id":"fc_3_0"},
+                    "status": "completed"
+                  },
+                  "arguments": "{}",
+                  "call_id": "call_3_0",
+                  "hosted": false,
+                  "id": "af-call-<id-3>",
+                  "name": "compact_context",
+                  "status": "completed",
+                  "type": "function_call"
+                }
+              ],
+              "message_id": "msg_5",
+              "role": "assistant",
+              "type": "message"
+            },
+            {
+              "additional_properties": {
+                "_excluded": false,
+                "_group": {
+                  "has_reasoning": false,
+                  "id": "group_msg_5",
+                  "index": 3,
+                  "kind": "tool_call",
+                  "token_count": null,
+                  "token_count_basis": null
+                }
+              },
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_3_0","openai":{"item_id":"fc_3_0"},"status":"completed"},
+                  "call_id": "call_3_0",
+                  "id": "af-call-<id-3>",
+                  "items": [
+                    {
+                      "additional_properties": {},
+                      "text": "Compaction requested. The configured strategy will run before the next model call.",
+                      "type": "text"
+                    }
+                  ],
+                  "result": "Compaction requested. The configured strategy will run before the next model call.",
+                  "type": "function_result"
+                }
+              ],
+              "message_id": "msg_6",
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Bern.","type":"text"}
+              ],
+              "message_id": "msg_4_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "response_id": "resp_4",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 40,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 20,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 60
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Where is the best weather?","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_exclude_reason": "tool_call_compaction",
+                    "_excluded": true,
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_1",
+                      "index": 1,
+                      "kind": "tool_call",
+                      "token_count": null,
+                      "token_count_basis": null
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "message_id": "msg_1",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_exclude_reason": "tool_call_compaction",
+                    "_excluded": true,
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_1",
+                      "index": 1,
+                      "kind": "tool_call",
+                      "token_count": null,
+                      "token_count_basis": null
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Bern: sun","type":"text"}],
+                      "result": "Bern: sun",
+                      "type": "function_result"
+                    }
+                  ],
+                  "message_id": "msg_2",
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_excluded": false,
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_3",
+                      "index": 2,
+                      "kind": "tool_call",
+                      "token_count": null,
+                      "token_count_basis": null
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_2_0","openai":{"item_id":"fc_2_0"},"status":"completed"},
+                      "arguments": "{\"city\":\"Basel\"}",
+                      "call_id": "call_2_0",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "get_weather",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "message_id": "msg_3",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_excluded": false,
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_3",
+                      "index": 2,
+                      "kind": "tool_call",
+                      "token_count": null,
+                      "token_count_basis": null
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_2_0","openai":{"item_id":"fc_2_0"},"status":"completed"},
+                      "call_id": "call_2_0",
+                      "id": "af-call-<id-2>",
+                      "items": [{"additional_properties":{},"text":"Basel: rain","type":"text"}],
+                      "result": "Basel: rain",
+                      "type": "function_result"
+                    }
+                  ],
+                  "message_id": "msg_4",
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_excluded": false,
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_5",
+                      "index": 3,
+                      "kind": "tool_call",
+                      "token_count": null,
+                      "token_count_basis": null
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "_agent_compaction_trigger_consumed": true,
+                        "fc_id": "fc_3_0",
+                        "openai": {"item_id":"fc_3_0"},
+                        "status": "completed"
+                      },
+                      "arguments": "{}",
+                      "call_id": "call_3_0",
+                      "hosted": false,
+                      "id": "af-call-<id-3>",
+                      "name": "compact_context",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "message_id": "msg_5",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_excluded": false,
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_5",
+                      "index": 3,
+                      "kind": "tool_call",
+                      "token_count": null,
+                      "token_count_basis": null
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_3_0","openai":{"item_id":"fc_3_0"},"status":"completed"},
+                      "call_id": "call_3_0",
+                      "id": "af-call-<id-3>",
+                      "items": [
+                        {
+                          "additional_properties": {},
+                          "text": "Compaction requested. The configured strategy will run before the next model call.",
+                          "type": "text"
+                        }
+                      ],
+                      "result": "Compaction requested. The configured strategy will run before the next model call.",
+                      "type": "function_result"
+                    }
+                  ],
+                  "message_id": "msg_6",
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Bern.","type":"text"}
+                  ],
+                  "message_id": "msg_4_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        },
+        "tools": [
+          {"arguments":{"city":"Bern"},"outcome":"returned","tool":"get_weather"},
+          {"arguments":{"city":"Basel"},"outcome":"returned","tool":"get_weather"}
+        ]
+      },
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Where is the best weather?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Basel\"}",
+                  "call_id": "call_2_0",
+                  "id": "fc_call_2_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_2_0","output":"Basel: rain","type":"function_call_output"},
+                {
+                  "arguments": "{}",
+                  "call_id": "call_3_0",
+                  "id": "fc_call_3_0",
+                  "name": "compact_context",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "call_id": "call_3_0",
+                  "output": "Compaction requested. The configured strategy will run before the next model call.",
+                  "type": "function_call_output"
+                },
+                {
+                  "content": [{"annotations":[],"logprobs":[],"text":"Bern.","type":"output_text"}],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {"content":[{"text":"Thanks.","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "instructions": "Compare the cities.",
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Request that the configured context compaction strategy run before the next model call. Call this tool by itself, after any other tool calls whose results should be eligible for compaction; do not call it in parallel with other tools.",
+                  "name": "compact_context",
+                  "parameters": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "description": "Why the agent is requesting compaction before the next model call.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "compact_context": {
+                "description": "Request that the configured context compaction strategy run before the next model call. Call this tool by itself, after any other tool calls whose results should be eligible for compaction; do not call it in parallel with other tools.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "reason": {
+                      "description": "Why the agent is requesting compaction before the next model call.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "get_weather": {
+                "description": "Gets the weather of a city.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {"city":{"type":"string"}},
+                  "required": ["city"],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Bye.","type":"text"}
+              ],
+              "message_id": "msg_5_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "response_id": "resp_5",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 10,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 5,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 15
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Where is the best weather?","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_exclude_reason": "tool_call_compaction",
+                    "_excluded": true,
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_1",
+                      "index": 1,
+                      "kind": "tool_call",
+                      "token_count": null,
+                      "token_count_basis": null
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "message_id": "msg_1",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_exclude_reason": "tool_call_compaction",
+                    "_excluded": true,
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_1",
+                      "index": 1,
+                      "kind": "tool_call",
+                      "token_count": null,
+                      "token_count_basis": null
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Bern: sun","type":"text"}],
+                      "result": "Bern: sun",
+                      "type": "function_result"
+                    }
+                  ],
+                  "message_id": "msg_2",
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_excluded": false,
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_3",
+                      "index": 2,
+                      "kind": "tool_call",
+                      "token_count": null,
+                      "token_count_basis": null
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_2_0","openai":{"item_id":"fc_2_0"},"status":"completed"},
+                      "arguments": "{\"city\":\"Basel\"}",
+                      "call_id": "call_2_0",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "get_weather",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "message_id": "msg_3",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_excluded": false,
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_3",
+                      "index": 2,
+                      "kind": "tool_call",
+                      "token_count": null,
+                      "token_count_basis": null
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_2_0","openai":{"item_id":"fc_2_0"},"status":"completed"},
+                      "call_id": "call_2_0",
+                      "id": "af-call-<id-2>",
+                      "items": [{"additional_properties":{},"text":"Basel: rain","type":"text"}],
+                      "result": "Basel: rain",
+                      "type": "function_result"
+                    }
+                  ],
+                  "message_id": "msg_4",
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_excluded": false,
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_5",
+                      "index": 3,
+                      "kind": "tool_call",
+                      "token_count": null,
+                      "token_count_basis": null
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "_agent_compaction_trigger_consumed": true,
+                        "fc_id": "fc_3_0",
+                        "openai": {"item_id":"fc_3_0"},
+                        "status": "completed"
+                      },
+                      "arguments": "{}",
+                      "call_id": "call_3_0",
+                      "hosted": false,
+                      "id": "af-call-<id-3>",
+                      "name": "compact_context",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "message_id": "msg_5",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {
+                    "_excluded": false,
+                    "_group": {
+                      "has_reasoning": false,
+                      "id": "group_msg_5",
+                      "index": 3,
+                      "kind": "tool_call",
+                      "token_count": null,
+                      "token_count_basis": null
+                    }
+                  },
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_3_0","openai":{"item_id":"fc_3_0"},"status":"completed"},
+                      "call_id": "call_3_0",
+                      "id": "af-call-<id-3>",
+                      "items": [
+                        {
+                          "additional_properties": {},
+                          "text": "Compaction requested. The configured strategy will run before the next model call.",
+                          "type": "text"
+                        }
+                      ],
+                      "result": "Compaction requested. The configured strategy will run before the next model call.",
+                      "type": "function_result"
+                    }
+                  ],
+                  "message_id": "msg_6",
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Bern.","type":"text"}
+                  ],
+                  "message_id": "msg_4_0",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Thanks.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Bye.","type":"text"}
+                  ],
+                  "message_id": "msg_5_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        }
+      }
+    ]
+  }
+}

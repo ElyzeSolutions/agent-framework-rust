@@ -1,0 +1,36 @@
+{
+  "why": "The middleware ends the run while the service keeps the conversation. One more request without tools gives the results to the service.",
+  "agent": {
+    "history": "service",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      },
+      {
+        "name": "get_time",
+        "description": "Gets the local time of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "10:15"}
+      }
+    ],
+    "middleware": [{"kind": "terminate", "tool": "get_time", "result": "stopped"}]
+  },
+  "turns": [
+    {
+      "input": "Weather and time?",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "get_weather", "arguments": {"city": "Bern"}}},
+            {"call": {"name": "get_time", "arguments": {"city": "Bern"}}}
+          ]
+        },
+        {"items": [{"text": "This answer is thrown away."}]}
+      ]
+    },
+    {"input": "And?", "model": [{"items": [{"text": "Sunny."}]}]}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "why": "One tool call. The second request carries the call and its result, and the answer holds all messages.",
+  "agent": {
+    "name": "assistant",
+    "instructions": "Answer in one sentence.",
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "How is the weather in Bern?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"text": ["It is ", "sunny."]}]}
+      ]
+    }
+  ]
+}

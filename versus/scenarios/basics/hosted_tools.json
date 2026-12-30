@@ -1,0 +1,74 @@
+{
+  "why": "Tools that run at the provider: web search, file search, code, image and a remote tool server. The next turn shows what goes back to the model, and what is lost, see `python-surprises.md`.",
+  "agent": {"history": "memory", "options": {"tools": [{"type": "web_search"}]}},
+  "turns": [
+    {
+      "input": "Search.",
+      "model": [
+        {
+          "items": [
+            {
+              "hosted": {
+                "type": "web_search_call",
+                "id": "ws_1",
+                "status": "completed",
+                "action": {"type": "search", "query": "bern", "queries": ["bern"]}
+              }
+            },
+            {
+              "hosted": {
+                "type": "file_search_call",
+                "id": "fs_1",
+                "status": "completed",
+                "queries": ["bern"],
+                "results": [{"file_id": "file_1", "filename": "b.txt", "score": 0.5, "text": "Bern"}]
+              }
+            },
+            {"text": "Found."}
+          ]
+        }
+      ]
+    },
+    {
+      "input": "Compute.",
+      "model": [
+        {
+          "items": [
+            {
+              "hosted": {
+                "type": "code_interpreter_call",
+                "id": "ci_1",
+                "status": "completed",
+                "container_id": "cntr_1",
+                "code": "print(1)",
+                "outputs": [{"type": "logs", "logs": "1\n"}]
+              }
+            },
+            {
+              "hosted": {
+                "type": "mcp_call",
+                "id": "mcp_1",
+                "status": "completed",
+                "server_label": "docs",
+                "name": "lookup",
+                "arguments": "{\"q\":\"x\"}",
+                "output": "found x",
+                "error": null
+              }
+            },
+            {
+              "hosted": {
+                "type": "image_generation_call",
+                "id": "ig_1",
+                "status": "completed",
+                "result": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+              }
+            },
+            {"text": "1"}
+          ]
+        }
+      ]
+    },
+    {"input": "Thanks.", "model": [{"items": [{"text": "Bye."}]}]}
+  ]
+}

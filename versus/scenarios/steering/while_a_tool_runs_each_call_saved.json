@@ -1,0 +1,26 @@
+{
+  "why": "Hard case k with the history saved after each model call.",
+  "agent": {
+    "history": "memory",
+    "history_after_each_model_call": true,
+    "message_injection": true,
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny", "steer": "In Fahrenheit, please."}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"text": "70 degrees."}]}
+      ]
+    },
+    {"input": "Thanks.", "model": [{"items": [{"text": "Bye."}]}]}
+  ]
+}

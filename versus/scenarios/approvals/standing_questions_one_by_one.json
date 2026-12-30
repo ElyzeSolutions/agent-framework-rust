@@ -1,0 +1,31 @@
+{
+  "why": "With the standing-approval middleware two requests of one batch come to the person one after the other.",
+  "agent": {
+    "history": "memory",
+    "standing_approvals": {},
+    "tools": [
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Delete a.txt and b.txt.",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "delete_file", "arguments": {"path": "a.txt"}}},
+            {"call": {"name": "delete_file", "arguments": {"path": "b.txt"}}}
+          ]
+        }
+      ]
+    },
+    {"restart": true, "approvals": [{"request": 0, "decision": "approve"}], "model": []},
+    {"approvals": [{"request": 1, "decision": "approve"}], "model": [{"items": [{"text": "Both are gone."}]}]}
+  ]
+}

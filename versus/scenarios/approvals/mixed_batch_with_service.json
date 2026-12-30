@@ -1,0 +1,47 @@
+{
+  "why": "Hard case b when the service keeps the conversation. All results go to the service in one request.",
+  "agent": {
+    "history": "service",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      },
+      {
+        "name": "pick_color",
+        "description": "Asks the person at the screen for a color.",
+        "parameters": {"type": "object", "properties": {"question": {"type": "string"}}, "required": ["question"]},
+        "host_answers": true
+      },
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Do all three.",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "get_weather", "arguments": {"city": "Bern"}}},
+            {"call": {"name": "pick_color", "arguments": {"question": "Which one?"}, "id": "call_color"}},
+            {"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}
+          ]
+        }
+      ]
+    },
+    {
+      "restart": true,
+      "host_results": [{"call": "call_color", "result": "red"}],
+      "approvals": [{"request": 0, "decision": "approve"}],
+      "model": [{"items": [{"text": "All done."}]}]
+    }
+  ]
+}

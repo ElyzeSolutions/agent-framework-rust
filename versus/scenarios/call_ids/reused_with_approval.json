@@ -1,0 +1,27 @@
+{
+  "why": "Hard case d with an approval. The first use of the `call_id` is approved, and the second one asks again.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Delete a.txt.",
+      "model": [{"items": [{"call": {"name": "delete_file", "arguments": {"path": "a.txt"}, "id": "call_x"}}]}]
+    },
+    {"approvals": [{"request": 0, "decision": "approve"}], "model": [{"items": [{"text": "Deleted."}]}]},
+    {
+      "input": "Delete b.txt.",
+      "model": [{"items": [{"call": {"name": "delete_file", "arguments": {"path": "b.txt"}, "id": "call_x"}}]}]
+    },
+    {"approvals": [{"request": 1, "decision": "approve"}], "model": [{"items": [{"text": "Deleted too."}]}]}
+  ]
+}

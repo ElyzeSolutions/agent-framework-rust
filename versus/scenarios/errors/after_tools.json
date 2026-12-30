@@ -1,0 +1,26 @@
+{
+  "why": "Hard case f. The provider fails after a tool ran, and the caller sends the same input again. The tool does not run again, and the model gets its result.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "must_fail": "model_request_failed",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"http_error": {"status": 500, "code": "server_error", "message": "The server had an error."}}
+      ]
+    },
+    {"restart": true, "input": "Weather in Bern?", "model": [{"items": [{"text": "Sunny."}]}]},
+    {"input": "Thanks.", "model": [{"items": [{"text": "Bye."}]}]}
+  ]
+}

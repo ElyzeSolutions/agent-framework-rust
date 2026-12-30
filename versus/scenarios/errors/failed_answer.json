@@ -1,0 +1,30 @@
+{
+  "why": "The answer has the status `failed`, first alone and then with a call in it. The Python framework reports no error and runs the call, see `python-surprises.md`.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Hello",
+      "model": [{"items": [{"text": "Hel"}], "failed": {"code": "server_error", "message": "The model failed."}}]
+    },
+    {
+      "input": "Weather in Bern?",
+      "model": [
+        {
+          "items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}],
+          "failed": {"code": "server_error", "message": "The model failed."}
+        },
+        {"items": [{"text": "Sunny."}]}
+      ]
+    }
+  ]
+}

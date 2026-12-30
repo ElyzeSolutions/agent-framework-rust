@@ -1,0 +1,938 @@
+{
+  "stream": {
+    "turns": [
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {
+                  "content": [{"text":"What is the sum of the first 5 positive integers?","type":"input_text"}],
+                  "role": "user",
+                  "type": "message"
+                }
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": true
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {"agent_framework.evaluation":{}},
+          "created_at": "2025-09-01T18:53:31.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "core": {
+                      "stream_part_id": "[\"openai\",\"rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704\",\"summary_index\",0]"
+                    },
+                    "openai": {"item_id":"rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704","summary_index":0}
+                  },
+                  "id": "rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704",
+                  "text": "**Calculating a simple sum**",
+                  "type": "text_reasoning"
+                },
+                {
+                  "additional_properties": {
+                    "core": {
+                      "stream_part_id": "[\"openai\",\"msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704\",\"content_index\",0]"
+                    },
+                    "logprobs": [],
+                    "openai": {
+                      "content_index": 0,
+                      "item_id": "msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704",
+                      "logprobs": []
+                    }
+                  },
+                  "text": "The sum of the first 5 positive integers is 15.",
+                  "type": "text"
+                }
+              ],
+              "message_id": "msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "o4-mini-2025-04-16",
+          "response_id": "resp_68b5ebab461881969ed94149372c2a530698ecbf1b9f2704",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_read_input_token_count": 0,
+            "input_token_count": 17,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 64,
+            "output_token_count": 122,
+            "reasoning_output_token_count": 64,
+            "total_token_count": 139
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {},
+                      "text": "What is the sum of the first 5 positive integers?",
+                      "type": "text"
+                    }
+                  ],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {
+                          "stream_part_id": "[\"openai\",\"rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704\",\"summary_index\",0]"
+                        },
+                        "openai": {"item_id":"rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704","summary_index":0}
+                      },
+                      "id": "rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704",
+                      "text": "**Calculating a simple sum**",
+                      "type": "text_reasoning"
+                    },
+                    {
+                      "additional_properties": {
+                        "core": {
+                          "stream_part_id": "[\"openai\",\"msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704\",\"content_index\",0]"
+                        },
+                        "logprobs": [],
+                        "openai": {
+                          "content_index": 0,
+                          "item_id": "msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704",
+                          "logprobs": []
+                        }
+                      },
+                      "text": "The sum of the first 5 positive integers is 15.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        },
+        "updates": [
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_68b5ebab461881969ed94149372c2a530698ecbf1b9f2704"},
+            "model": "test-model",
+            "response_id": "resp_68b5ebab461881969ed94149372c2a530698ecbf1b9f2704",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_68b5ebab461881969ed94149372c2a530698ecbf1b9f2704"},
+            "model": "test-model",
+            "response_id": "resp_68b5ebab461881969ed94149372c2a530698ecbf1b9f2704",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "id": "rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704",
+                "merge_mode": "append",
+                "text": "",
+                "type": "text_reasoning"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {
+                    "stream_part_id": "[\"openai\",\"rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704\",\"summary_index\",0]"
+                  },
+                  "openai": {"item_id":"rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704","summary_index":0}
+                },
+                "id": "rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704",
+                "merge_mode": "append",
+                "text": "**Calculating a simple sum",
+                "type": "text_reasoning"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {
+                    "stream_part_id": "[\"openai\",\"rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704\",\"summary_index\",0]"
+                  },
+                  "openai": {"item_id":"rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704","summary_index":0}
+                },
+                "id": "rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704",
+                "merge_mode": "replace",
+                "text": "**Calculating a simple sum**",
+                "type": "text_reasoning"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {
+                    "stream_part_id": "[\"openai\",\"msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704\",\"content_index\",0]"
+                  },
+                  "logprobs": [],
+                  "openai": {
+                    "content_index": 0,
+                    "item_id": "msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704",
+                    "logprobs": []
+                  }
+                },
+                "merge_mode": "append",
+                "text": "",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {
+                    "stream_part_id": "[\"openai\",\"msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704\",\"content_index\",0]"
+                  },
+                  "logprobs": [],
+                  "openai": {
+                    "content_index": 0,
+                    "item_id": "msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704",
+                    "logprobs": []
+                  }
+                },
+                "merge_mode": "append",
+                "text": "The sum of the first 5 positive integers is 15.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {
+                    "stream_part_id": "[\"openai\",\"msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704\",\"content_index\",0]"
+                  },
+                  "logprobs": [],
+                  "openai": {
+                    "content_index": 0,
+                    "item_id": "msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704",
+                    "logprobs": []
+                  }
+                },
+                "merge_mode": "replace",
+                "text": "The sum of the first 5 positive integers is 15.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 17,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 64,
+                  "output_token_count": 122,
+                  "reasoning_output_token_count": 64,
+                  "total_token_count": 139
+                }
+              }
+            ],
+            "created_at": "2025-09-01T18:53:31.000000Z",
+            "finish_reason": "stop",
+            "model": "o4-mini-2025-04-16",
+            "response_id": "resp_68b5ebab461881969ed94149372c2a530698ecbf1b9f2704",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {"agent_framework.evaluation":{}},
+            "contents": [],
+            "type": "agent_response_update"
+          }
+        ]
+      },
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {
+                  "content": [{"text":"What is the sum of the first 5 positive integers?","type":"input_text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "content": [
+                    {
+                      "annotations": [],
+                      "logprobs": [],
+                      "text": "The sum of the first 5 positive integers is 15.",
+                      "type": "output_text"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {"content":[{"text":"Thanks.","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": true
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {"agent_framework.evaluation":{}},
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                    "logprobs": [],
+                    "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                  },
+                  "text": "Bye.",
+                  "type": "text"
+                }
+              ],
+              "message_id": "msg_2_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "response_id": "resp_2",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 10,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 5,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 15
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {},
+                      "text": "What is the sum of the first 5 positive integers?",
+                      "type": "text"
+                    }
+                  ],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {
+                          "stream_part_id": "[\"openai\",\"rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704\",\"summary_index\",0]"
+                        },
+                        "openai": {"item_id":"rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704","summary_index":0}
+                      },
+                      "id": "rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704",
+                      "text": "**Calculating a simple sum**",
+                      "type": "text_reasoning"
+                    },
+                    {
+                      "additional_properties": {
+                        "core": {
+                          "stream_part_id": "[\"openai\",\"msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704\",\"content_index\",0]"
+                        },
+                        "logprobs": [],
+                        "openai": {
+                          "content_index": 0,
+                          "item_id": "msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704",
+                          "logprobs": []
+                        }
+                      },
+                      "text": "The sum of the first 5 positive integers is 15.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Thanks.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                        "logprobs": [],
+                        "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                      },
+                      "text": "Bye.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_2_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        },
+        "updates": [
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_2"},
+            "model": "test-model",
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_2"},
+            "model": "test-model",
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_2_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "Bye.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_2_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                },
+                "merge_mode": "replace",
+                "text": "Bye.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_2_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 10,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 5,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 15
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "stop",
+            "model": "test-model",
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {"agent_framework.evaluation":{}},
+            "contents": [],
+            "type": "agent_response_update"
+          }
+        ]
+      }
+    ]
+  },
+  "whole": {
+    "turns": [
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {
+                  "content": [{"text":"What is the sum of the first 5 positive integers?","type":"input_text"}],
+                  "role": "user",
+                  "type": "message"
+                }
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": false
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {"agent_framework.evaluation":{}},
+          "created_at": "2025-09-01T18:53:31.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "core": {
+                      "stream_part_id": "[\"openai\",\"rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704\",\"summary_index\",0]"
+                    },
+                    "openai": {"item_id":"rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704","summary_index":0}
+                  },
+                  "id": "rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704",
+                  "text": "**Calculating a simple sum**",
+                  "type": "text_reasoning"
+                },
+                {
+                  "additional_properties": {"logprobs":[],"openai":{"logprobs":[]}},
+                  "text": "The sum of the first 5 positive integers is 15.",
+                  "type": "text"
+                }
+              ],
+              "message_id": "msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "o4-mini-2025-04-16",
+          "response_id": "resp_68b5ebab461881969ed94149372c2a530698ecbf1b9f2704",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_read_input_token_count": 0,
+            "input_token_count": 17,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 64,
+            "output_token_count": 122,
+            "reasoning_output_token_count": 64,
+            "total_token_count": 139
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {},
+                      "text": "What is the sum of the first 5 positive integers?",
+                      "type": "text"
+                    }
+                  ],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {
+                          "stream_part_id": "[\"openai\",\"rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704\",\"summary_index\",0]"
+                        },
+                        "openai": {"item_id":"rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704","summary_index":0}
+                      },
+                      "id": "rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704",
+                      "text": "**Calculating a simple sum**",
+                      "type": "text_reasoning"
+                    },
+                    {
+                      "additional_properties": {"logprobs":[],"openai":{"logprobs":[]}},
+                      "text": "The sum of the first 5 positive integers is 15.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        }
+      },
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {
+                  "content": [{"text":"What is the sum of the first 5 positive integers?","type":"input_text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "content": [
+                    {
+                      "annotations": [],
+                      "logprobs": [],
+                      "text": "The sum of the first 5 positive integers is 15.",
+                      "type": "output_text"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {"content":[{"text":"Thanks.","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": false
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {"agent_framework.evaluation":{}},
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Bye.","type":"text"}
+              ],
+              "message_id": "msg_2_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "response_id": "resp_2",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 10,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 5,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 15
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {},
+                      "text": "What is the sum of the first 5 positive integers?",
+                      "type": "text"
+                    }
+                  ],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {
+                          "stream_part_id": "[\"openai\",\"rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704\",\"summary_index\",0]"
+                        },
+                        "openai": {"item_id":"rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704","summary_index":0}
+                      },
+                      "id": "rs_68b5ebabc0088196afb9fa86b487732d0698ecbf1b9f2704",
+                      "text": "**Calculating a simple sum**",
+                      "type": "text_reasoning"
+                    },
+                    {
+                      "additional_properties": {"logprobs":[],"openai":{"logprobs":[]}},
+                      "text": "The sum of the first 5 positive integers is 15.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_68b5ebae5a708196b74b94f22ca8995e0698ecbf1b9f2704",
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Thanks.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Bye.","type":"text"}
+                  ],
+                  "message_id": "msg_2_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        }
+      }
+    ]
+  }
+}

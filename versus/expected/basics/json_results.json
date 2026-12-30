@@ -1,0 +1,1989 @@
+{
+  "stream": {
+    "turns": [
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [{"content":[{"text":"Read all.","type":"input_text"}],"role":"user","type":"message"}],
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Reads a record.",
+                  "name": "read",
+                  "parameters": {
+                    "properties": {"id":{"type":"integer"}},
+                    "required": ["id"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Read all.","type":"input_text"}],"role":"user","type":"message"},
+                {"arguments":"{\"id\":1}","call_id":"call_1_0","id":"fc_1_0","name":"read","type":"function_call"},
+                {"arguments":"{\"id\":2}","call_id":"call_1_1","id":"fc_1_1","name":"read","type":"function_call"},
+                {"arguments":"{\"id\":3}","call_id":"call_1_2","id":"fc_1_2","name":"read","type":"function_call"},
+                {"arguments":"{\"id\":4}","call_id":"call_1_3","id":"fc_1_3","name":"read","type":"function_call"},
+                {"arguments":"{\"id\":5}","call_id":"call_1_4","id":"fc_1_4","name":"read","type":"function_call"},
+                {"arguments":"{\"id\":6}","call_id":"call_1_5","id":"fc_1_5","name":"read","type":"function_call"},
+                {"arguments":"{\"id\":7}","call_id":"call_1_6","id":"fc_1_6","name":"read","type":"function_call"},
+                {
+                  "call_id": "call_1_0",
+                  "output": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
+                  "type": "function_call_output"
+                },
+                {"call_id":"call_1_1","output":"[1, \"two\", {\"three\": 3}]","type":"function_call_output"},
+                {"call_id":"call_1_2","output":"7","type":"function_call_output"},
+                {"call_id":"call_1_3","output":"","type":"function_call_output"},
+                {"call_id":"call_1_4","output":"","type":"function_call_output"},
+                {"call_id":"call_1_5","output":"1.0","type":"function_call_output"},
+                {"call_id":"call_1_6","output":"true","type":"function_call_output"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Reads a record.",
+                  "name": "read",
+                  "parameters": {
+                    "properties": {"id":{"type":"integer"}},
+                    "required": ["id"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "read": {
+                "description": "Reads a record.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {"id":{"type":"integer"}},
+                  "required": ["id"],
+                  "type": "object"
+                },
+                "schema_changed": true
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_0",
+                    "openai": {"item_id":"fc_1_0","output_index":0},
+                    "output_index": 0
+                  },
+                  "arguments": "{\"id\":1}",
+                  "call_id": "call_1_0",
+                  "hosted": false,
+                  "id": "af-call-<id-1>",
+                  "name": "read",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_1",
+                    "openai": {"item_id":"fc_1_1","output_index":1},
+                    "output_index": 1
+                  },
+                  "arguments": "{\"id\":2}",
+                  "call_id": "call_1_1",
+                  "hosted": false,
+                  "id": "af-call-<id-2>",
+                  "name": "read",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_2",
+                    "openai": {"item_id":"fc_1_2","output_index":2},
+                    "output_index": 2
+                  },
+                  "arguments": "{\"id\":3}",
+                  "call_id": "call_1_2",
+                  "hosted": false,
+                  "id": "af-call-<id-3>",
+                  "name": "read",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_3",
+                    "openai": {"item_id":"fc_1_3","output_index":3},
+                    "output_index": 3
+                  },
+                  "arguments": "{\"id\":4}",
+                  "call_id": "call_1_3",
+                  "hosted": false,
+                  "id": "af-call-<id-4>",
+                  "name": "read",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_4",
+                    "openai": {"item_id":"fc_1_4","output_index":4},
+                    "output_index": 4
+                  },
+                  "arguments": "{\"id\":5}",
+                  "call_id": "call_1_4",
+                  "hosted": false,
+                  "id": "af-call-<id-5>",
+                  "name": "read",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_5",
+                    "openai": {"item_id":"fc_1_5","output_index":5},
+                    "output_index": 5
+                  },
+                  "arguments": "{\"id\":6}",
+                  "call_id": "call_1_5",
+                  "hosted": false,
+                  "id": "af-call-<id-6>",
+                  "name": "read",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_6",
+                    "openai": {"item_id":"fc_1_6","output_index":6},
+                    "output_index": 6
+                  },
+                  "arguments": "{\"id\":7}",
+                  "call_id": "call_1_6",
+                  "hosted": false,
+                  "id": "af-call-<id-7>",
+                  "name": "read",
+                  "type": "function_call"
+                }
+              ],
+              "role": "assistant",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_0",
+                    "openai": {"item_id":"fc_1_0","output_index":0},
+                    "output_index": 0
+                  },
+                  "call_id": "call_1_0",
+                  "id": "af-call-<id-1>",
+                  "items": [
+                    {
+                      "additional_properties": {},
+                      "text": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
+                      "type": "text"
+                    }
+                  ],
+                  "result": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
+                  "type": "function_result"
+                },
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_1",
+                    "openai": {"item_id":"fc_1_1","output_index":1},
+                    "output_index": 1
+                  },
+                  "call_id": "call_1_1",
+                  "id": "af-call-<id-2>",
+                  "items": [{"additional_properties":{},"text":"[1, \"two\", {\"three\": 3}]","type":"text"}],
+                  "result": "[1, \"two\", {\"three\": 3}]",
+                  "type": "function_result"
+                },
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_2",
+                    "openai": {"item_id":"fc_1_2","output_index":2},
+                    "output_index": 2
+                  },
+                  "call_id": "call_1_2",
+                  "id": "af-call-<id-3>",
+                  "items": [{"additional_properties":{},"text":"7","type":"text"}],
+                  "result": "7",
+                  "type": "function_result"
+                },
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_3",
+                    "openai": {"item_id":"fc_1_3","output_index":3},
+                    "output_index": 3
+                  },
+                  "call_id": "call_1_3",
+                  "id": "af-call-<id-4>",
+                  "items": [{"additional_properties":{},"text":"","type":"text"}],
+                  "result": "",
+                  "type": "function_result"
+                },
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_4",
+                    "openai": {"item_id":"fc_1_4","output_index":4},
+                    "output_index": 4
+                  },
+                  "call_id": "call_1_4",
+                  "id": "af-call-<id-5>",
+                  "items": [{"additional_properties":{},"text":"","type":"text"}],
+                  "result": "",
+                  "type": "function_result"
+                },
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_5",
+                    "openai": {"item_id":"fc_1_5","output_index":5},
+                    "output_index": 5
+                  },
+                  "call_id": "call_1_5",
+                  "id": "af-call-<id-6>",
+                  "items": [{"additional_properties":{},"text":"1.0","type":"text"}],
+                  "result": "1.0",
+                  "type": "function_result"
+                },
+                {
+                  "additional_properties": {
+                    "fc_id": "fc_1_6",
+                    "openai": {"item_id":"fc_1_6","output_index":6},
+                    "output_index": 6
+                  },
+                  "call_id": "call_1_6",
+                  "id": "af-call-<id-7>",
+                  "items": [{"additional_properties":{},"text":"true","type":"text"}],
+                  "result": "true",
+                  "type": "function_result"
+                }
+              ],
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                    "logprobs": [],
+                    "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                  },
+                  "text": "Done.",
+                  "type": "text"
+                }
+              ],
+              "message_id": "msg_2_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "response_id": "resp_2",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 20,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 10,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 30
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Read all.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{\"id\":1}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "read",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_1",
+                        "openai": {"item_id":"fc_1_1","output_index":1},
+                        "output_index": 1
+                      },
+                      "arguments": "{\"id\":2}",
+                      "call_id": "call_1_1",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "read",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_2",
+                        "openai": {"item_id":"fc_1_2","output_index":2},
+                        "output_index": 2
+                      },
+                      "arguments": "{\"id\":3}",
+                      "call_id": "call_1_2",
+                      "hosted": false,
+                      "id": "af-call-<id-3>",
+                      "name": "read",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_3",
+                        "openai": {"item_id":"fc_1_3","output_index":3},
+                        "output_index": 3
+                      },
+                      "arguments": "{\"id\":4}",
+                      "call_id": "call_1_3",
+                      "hosted": false,
+                      "id": "af-call-<id-4>",
+                      "name": "read",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_4",
+                        "openai": {"item_id":"fc_1_4","output_index":4},
+                        "output_index": 4
+                      },
+                      "arguments": "{\"id\":5}",
+                      "call_id": "call_1_4",
+                      "hosted": false,
+                      "id": "af-call-<id-5>",
+                      "name": "read",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_5",
+                        "openai": {"item_id":"fc_1_5","output_index":5},
+                        "output_index": 5
+                      },
+                      "arguments": "{\"id\":6}",
+                      "call_id": "call_1_5",
+                      "hosted": false,
+                      "id": "af-call-<id-6>",
+                      "name": "read",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_6",
+                        "openai": {"item_id":"fc_1_6","output_index":6},
+                        "output_index": 6
+                      },
+                      "arguments": "{\"id\":7}",
+                      "call_id": "call_1_6",
+                      "hosted": false,
+                      "id": "af-call-<id-7>",
+                      "name": "read",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [
+                        {
+                          "additional_properties": {},
+                          "text": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
+                          "type": "text"
+                        }
+                      ],
+                      "result": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
+                      "type": "function_result"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_1",
+                        "openai": {"item_id":"fc_1_1","output_index":1},
+                        "output_index": 1
+                      },
+                      "call_id": "call_1_1",
+                      "id": "af-call-<id-2>",
+                      "items": [{"additional_properties":{},"text":"[1, \"two\", {\"three\": 3}]","type":"text"}],
+                      "result": "[1, \"two\", {\"three\": 3}]",
+                      "type": "function_result"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_2",
+                        "openai": {"item_id":"fc_1_2","output_index":2},
+                        "output_index": 2
+                      },
+                      "call_id": "call_1_2",
+                      "id": "af-call-<id-3>",
+                      "items": [{"additional_properties":{},"text":"7","type":"text"}],
+                      "result": "7",
+                      "type": "function_result"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_3",
+                        "openai": {"item_id":"fc_1_3","output_index":3},
+                        "output_index": 3
+                      },
+                      "call_id": "call_1_3",
+                      "id": "af-call-<id-4>",
+                      "items": [{"additional_properties":{},"text":"","type":"text"}],
+                      "result": "",
+                      "type": "function_result"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_4",
+                        "openai": {"item_id":"fc_1_4","output_index":4},
+                        "output_index": 4
+                      },
+                      "call_id": "call_1_4",
+                      "id": "af-call-<id-5>",
+                      "items": [{"additional_properties":{},"text":"","type":"text"}],
+                      "result": "",
+                      "type": "function_result"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_5",
+                        "openai": {"item_id":"fc_1_5","output_index":5},
+                        "output_index": 5
+                      },
+                      "call_id": "call_1_5",
+                      "id": "af-call-<id-6>",
+                      "items": [{"additional_properties":{},"text":"1.0","type":"text"}],
+                      "result": "1.0",
+                      "type": "function_result"
+                    },
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_6",
+                        "openai": {"item_id":"fc_1_6","output_index":6},
+                        "output_index": 6
+                      },
+                      "call_id": "call_1_6",
+                      "id": "af-call-<id-7>",
+                      "items": [{"additional_properties":{},"text":"true","type":"text"}],
+                      "result": "true",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                        "logprobs": [],
+                        "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                      },
+                      "text": "Done.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_2_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        },
+        "tools": [
+          {"arguments":{"id":1},"outcome":"returned","tool":"read"},
+          {"arguments":{"id":2},"outcome":"returned","tool":"read"},
+          {"arguments":{"id":3},"outcome":"returned","tool":"read"},
+          {"arguments":{"id":4},"outcome":"returned","tool":"read"},
+          {"arguments":{"id":5},"outcome":"returned","tool":"read"},
+          {"arguments":{"id":6},"outcome":"returned","tool":"read"},
+          {"arguments":{"id":7},"outcome":"returned","tool":"read"}
+        ],
+        "updates": [
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_1"},
+            "model": "test-model",
+            "response_id": "resp_1",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_1"},
+            "model": "test-model",
+            "response_id": "resp_1",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "{\"id",
+                "call_id": "call_1_0",
+                "hosted": false,
+                "id": "af-call-<id-1>",
+                "merge_mode": "append",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "\":1}",
+                "call_id": "call_1_0",
+                "hosted": false,
+                "id": "af-call-<id-1>",
+                "merge_mode": "append",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "{\"id\":1}",
+                "call_id": "call_1_0",
+                "hosted": false,
+                "id": "af-call-<id-1>",
+                "merge_mode": "replace",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_1",
+                  "openai": {"item_id":"fc_1_1","output_index":1},
+                  "output_index": 1
+                },
+                "arguments": "{\"id",
+                "call_id": "call_1_1",
+                "hosted": false,
+                "id": "af-call-<id-2>",
+                "merge_mode": "append",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_1",
+                  "openai": {"item_id":"fc_1_1","output_index":1},
+                  "output_index": 1
+                },
+                "arguments": "\":2}",
+                "call_id": "call_1_1",
+                "hosted": false,
+                "id": "af-call-<id-2>",
+                "merge_mode": "append",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_1",
+                  "openai": {"item_id":"fc_1_1","output_index":1},
+                  "output_index": 1
+                },
+                "arguments": "{\"id\":2}",
+                "call_id": "call_1_1",
+                "hosted": false,
+                "id": "af-call-<id-2>",
+                "merge_mode": "replace",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_2",
+                  "openai": {"item_id":"fc_1_2","output_index":2},
+                  "output_index": 2
+                },
+                "arguments": "{\"id",
+                "call_id": "call_1_2",
+                "hosted": false,
+                "id": "af-call-<id-3>",
+                "merge_mode": "append",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_2",
+                  "openai": {"item_id":"fc_1_2","output_index":2},
+                  "output_index": 2
+                },
+                "arguments": "\":3}",
+                "call_id": "call_1_2",
+                "hosted": false,
+                "id": "af-call-<id-3>",
+                "merge_mode": "append",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_2",
+                  "openai": {"item_id":"fc_1_2","output_index":2},
+                  "output_index": 2
+                },
+                "arguments": "{\"id\":3}",
+                "call_id": "call_1_2",
+                "hosted": false,
+                "id": "af-call-<id-3>",
+                "merge_mode": "replace",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_3",
+                  "openai": {"item_id":"fc_1_3","output_index":3},
+                  "output_index": 3
+                },
+                "arguments": "{\"id",
+                "call_id": "call_1_3",
+                "hosted": false,
+                "id": "af-call-<id-4>",
+                "merge_mode": "append",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_3",
+                  "openai": {"item_id":"fc_1_3","output_index":3},
+                  "output_index": 3
+                },
+                "arguments": "\":4}",
+                "call_id": "call_1_3",
+                "hosted": false,
+                "id": "af-call-<id-4>",
+                "merge_mode": "append",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_3",
+                  "openai": {"item_id":"fc_1_3","output_index":3},
+                  "output_index": 3
+                },
+                "arguments": "{\"id\":4}",
+                "call_id": "call_1_3",
+                "hosted": false,
+                "id": "af-call-<id-4>",
+                "merge_mode": "replace",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_4",
+                  "openai": {"item_id":"fc_1_4","output_index":4},
+                  "output_index": 4
+                },
+                "arguments": "{\"id",
+                "call_id": "call_1_4",
+                "hosted": false,
+                "id": "af-call-<id-5>",
+                "merge_mode": "append",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_4",
+                  "openai": {"item_id":"fc_1_4","output_index":4},
+                  "output_index": 4
+                },
+                "arguments": "\":5}",
+                "call_id": "call_1_4",
+                "hosted": false,
+                "id": "af-call-<id-5>",
+                "merge_mode": "append",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_4",
+                  "openai": {"item_id":"fc_1_4","output_index":4},
+                  "output_index": 4
+                },
+                "arguments": "{\"id\":5}",
+                "call_id": "call_1_4",
+                "hosted": false,
+                "id": "af-call-<id-5>",
+                "merge_mode": "replace",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_5",
+                  "openai": {"item_id":"fc_1_5","output_index":5},
+                  "output_index": 5
+                },
+                "arguments": "{\"id",
+                "call_id": "call_1_5",
+                "hosted": false,
+                "id": "af-call-<id-6>",
+                "merge_mode": "append",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_5",
+                  "openai": {"item_id":"fc_1_5","output_index":5},
+                  "output_index": 5
+                },
+                "arguments": "\":6}",
+                "call_id": "call_1_5",
+                "hosted": false,
+                "id": "af-call-<id-6>",
+                "merge_mode": "append",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_5",
+                  "openai": {"item_id":"fc_1_5","output_index":5},
+                  "output_index": 5
+                },
+                "arguments": "{\"id\":6}",
+                "call_id": "call_1_5",
+                "hosted": false,
+                "id": "af-call-<id-6>",
+                "merge_mode": "replace",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_6",
+                  "openai": {"item_id":"fc_1_6","output_index":6},
+                  "output_index": 6
+                },
+                "arguments": "{\"id",
+                "call_id": "call_1_6",
+                "hosted": false,
+                "id": "af-call-<id-7>",
+                "merge_mode": "append",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_6",
+                  "openai": {"item_id":"fc_1_6","output_index":6},
+                  "output_index": 6
+                },
+                "arguments": "\":7}",
+                "call_id": "call_1_6",
+                "hosted": false,
+                "id": "af-call-<id-7>",
+                "merge_mode": "append",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_6",
+                  "openai": {"item_id":"fc_1_6","output_index":6},
+                  "output_index": 6
+                },
+                "arguments": "{\"id\":7}",
+                "call_id": "call_1_6",
+                "hosted": false,
+                "id": "af-call-<id-7>",
+                "merge_mode": "replace",
+                "name": "read",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 10,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 5,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 15
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "tool_calls",
+            "model": "test-model",
+            "response_id": "resp_1",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "call_id": "call_1_0",
+                "id": "af-call-<id-1>",
+                "items": [
+                  {
+                    "additional_properties": {},
+                    "text": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
+                    "type": "text"
+                  }
+                ],
+                "result": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
+                "type": "function_result"
+              },
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_1",
+                  "openai": {"item_id":"fc_1_1","output_index":1},
+                  "output_index": 1
+                },
+                "call_id": "call_1_1",
+                "id": "af-call-<id-2>",
+                "items": [{"additional_properties":{},"text":"[1, \"two\", {\"three\": 3}]","type":"text"}],
+                "result": "[1, \"two\", {\"three\": 3}]",
+                "type": "function_result"
+              },
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_2",
+                  "openai": {"item_id":"fc_1_2","output_index":2},
+                  "output_index": 2
+                },
+                "call_id": "call_1_2",
+                "id": "af-call-<id-3>",
+                "items": [{"additional_properties":{},"text":"7","type":"text"}],
+                "result": "7",
+                "type": "function_result"
+              },
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_3",
+                  "openai": {"item_id":"fc_1_3","output_index":3},
+                  "output_index": 3
+                },
+                "call_id": "call_1_3",
+                "id": "af-call-<id-4>",
+                "items": [{"additional_properties":{},"text":"","type":"text"}],
+                "result": "",
+                "type": "function_result"
+              },
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_4",
+                  "openai": {"item_id":"fc_1_4","output_index":4},
+                  "output_index": 4
+                },
+                "call_id": "call_1_4",
+                "id": "af-call-<id-5>",
+                "items": [{"additional_properties":{},"text":"","type":"text"}],
+                "result": "",
+                "type": "function_result"
+              },
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_5",
+                  "openai": {"item_id":"fc_1_5","output_index":5},
+                  "output_index": 5
+                },
+                "call_id": "call_1_5",
+                "id": "af-call-<id-6>",
+                "items": [{"additional_properties":{},"text":"1.0","type":"text"}],
+                "result": "1.0",
+                "type": "function_result"
+              },
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_6",
+                  "openai": {"item_id":"fc_1_6","output_index":6},
+                  "output_index": 6
+                },
+                "call_id": "call_1_6",
+                "id": "af-call-<id-7>",
+                "items": [{"additional_properties":{},"text":"true","type":"text"}],
+                "result": "true",
+                "type": "function_result"
+              }
+            ],
+            "role": "tool",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_2"},
+            "model": "test-model",
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_2"},
+            "model": "test-model",
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_2_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "Done.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_2_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                },
+                "merge_mode": "replace",
+                "text": "Done.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_2_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 20,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 10,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 30
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "stop",
+            "model": "test-model",
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {
+              "agent_framework.evaluation": {
+                "read": {
+                  "description": "Reads a record.",
+                  "input_schema": {
+                    "additionalProperties": false,
+                    "properties": {"id":{"type":"integer"}},
+                    "required": ["id"],
+                    "type": "object"
+                  },
+                  "schema_changed": true
+                }
+              }
+            },
+            "contents": [],
+            "type": "agent_response_update"
+          }
+        ]
+      }
+    ]
+  },
+  "whole": {
+    "turns": [
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [{"content":[{"text":"Read all.","type":"input_text"}],"role":"user","type":"message"}],
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Reads a record.",
+                  "name": "read",
+                  "parameters": {
+                    "properties": {"id":{"type":"integer"}},
+                    "required": ["id"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Read all.","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"id\":1}",
+                  "call_id": "call_1_0",
+                  "id": "fc_1_0",
+                  "name": "read",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "arguments": "{\"id\":2}",
+                  "call_id": "call_1_1",
+                  "id": "fc_1_1",
+                  "name": "read",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "arguments": "{\"id\":3}",
+                  "call_id": "call_1_2",
+                  "id": "fc_1_2",
+                  "name": "read",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "arguments": "{\"id\":4}",
+                  "call_id": "call_1_3",
+                  "id": "fc_1_3",
+                  "name": "read",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "arguments": "{\"id\":5}",
+                  "call_id": "call_1_4",
+                  "id": "fc_1_4",
+                  "name": "read",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "arguments": "{\"id\":6}",
+                  "call_id": "call_1_5",
+                  "id": "fc_1_5",
+                  "name": "read",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "arguments": "{\"id\":7}",
+                  "call_id": "call_1_6",
+                  "id": "fc_1_6",
+                  "name": "read",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "call_id": "call_1_0",
+                  "output": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
+                  "type": "function_call_output"
+                },
+                {"call_id":"call_1_1","output":"[1, \"two\", {\"three\": 3}]","type":"function_call_output"},
+                {"call_id":"call_1_2","output":"7","type":"function_call_output"},
+                {"call_id":"call_1_3","output":"","type":"function_call_output"},
+                {"call_id":"call_1_4","output":"","type":"function_call_output"},
+                {"call_id":"call_1_5","output":"1.0","type":"function_call_output"},
+                {"call_id":"call_1_6","output":"true","type":"function_call_output"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Reads a record.",
+                  "name": "read",
+                  "parameters": {
+                    "properties": {"id":{"type":"integer"}},
+                    "required": ["id"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "read": {
+                "description": "Reads a record.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {"id":{"type":"integer"}},
+                  "required": ["id"],
+                  "type": "object"
+                },
+                "schema_changed": true
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                  "arguments": "{\"id\":1}",
+                  "call_id": "call_1_0",
+                  "hosted": false,
+                  "id": "af-call-<id-1>",
+                  "name": "read",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1"},"status":"completed"},
+                  "arguments": "{\"id\":2}",
+                  "call_id": "call_1_1",
+                  "hosted": false,
+                  "id": "af-call-<id-2>",
+                  "name": "read",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {"fc_id":"fc_1_2","openai":{"item_id":"fc_1_2"},"status":"completed"},
+                  "arguments": "{\"id\":3}",
+                  "call_id": "call_1_2",
+                  "hosted": false,
+                  "id": "af-call-<id-3>",
+                  "name": "read",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {"fc_id":"fc_1_3","openai":{"item_id":"fc_1_3"},"status":"completed"},
+                  "arguments": "{\"id\":4}",
+                  "call_id": "call_1_3",
+                  "hosted": false,
+                  "id": "af-call-<id-4>",
+                  "name": "read",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {"fc_id":"fc_1_4","openai":{"item_id":"fc_1_4"},"status":"completed"},
+                  "arguments": "{\"id\":5}",
+                  "call_id": "call_1_4",
+                  "hosted": false,
+                  "id": "af-call-<id-5>",
+                  "name": "read",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {"fc_id":"fc_1_5","openai":{"item_id":"fc_1_5"},"status":"completed"},
+                  "arguments": "{\"id\":6}",
+                  "call_id": "call_1_5",
+                  "hosted": false,
+                  "id": "af-call-<id-6>",
+                  "name": "read",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {
+                  "additional_properties": {"fc_id":"fc_1_6","openai":{"item_id":"fc_1_6"},"status":"completed"},
+                  "arguments": "{\"id\":7}",
+                  "call_id": "call_1_6",
+                  "hosted": false,
+                  "id": "af-call-<id-7>",
+                  "name": "read",
+                  "status": "completed",
+                  "type": "function_call"
+                }
+              ],
+              "role": "assistant",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                  "call_id": "call_1_0",
+                  "id": "af-call-<id-1>",
+                  "items": [
+                    {
+                      "additional_properties": {},
+                      "text": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
+                      "type": "text"
+                    }
+                  ],
+                  "result": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
+                  "type": "function_result"
+                },
+                {
+                  "additional_properties": {"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1"},"status":"completed"},
+                  "call_id": "call_1_1",
+                  "id": "af-call-<id-2>",
+                  "items": [{"additional_properties":{},"text":"[1, \"two\", {\"three\": 3}]","type":"text"}],
+                  "result": "[1, \"two\", {\"three\": 3}]",
+                  "type": "function_result"
+                },
+                {
+                  "additional_properties": {"fc_id":"fc_1_2","openai":{"item_id":"fc_1_2"},"status":"completed"},
+                  "call_id": "call_1_2",
+                  "id": "af-call-<id-3>",
+                  "items": [{"additional_properties":{},"text":"7","type":"text"}],
+                  "result": "7",
+                  "type": "function_result"
+                },
+                {
+                  "additional_properties": {"fc_id":"fc_1_3","openai":{"item_id":"fc_1_3"},"status":"completed"},
+                  "call_id": "call_1_3",
+                  "id": "af-call-<id-4>",
+                  "items": [{"additional_properties":{},"text":"","type":"text"}],
+                  "result": "",
+                  "type": "function_result"
+                },
+                {
+                  "additional_properties": {"fc_id":"fc_1_4","openai":{"item_id":"fc_1_4"},"status":"completed"},
+                  "call_id": "call_1_4",
+                  "id": "af-call-<id-5>",
+                  "items": [{"additional_properties":{},"text":"","type":"text"}],
+                  "result": "",
+                  "type": "function_result"
+                },
+                {
+                  "additional_properties": {"fc_id":"fc_1_5","openai":{"item_id":"fc_1_5"},"status":"completed"},
+                  "call_id": "call_1_5",
+                  "id": "af-call-<id-6>",
+                  "items": [{"additional_properties":{},"text":"1.0","type":"text"}],
+                  "result": "1.0",
+                  "type": "function_result"
+                },
+                {
+                  "additional_properties": {"fc_id":"fc_1_6","openai":{"item_id":"fc_1_6"},"status":"completed"},
+                  "call_id": "call_1_6",
+                  "id": "af-call-<id-7>",
+                  "items": [{"additional_properties":{},"text":"true","type":"text"}],
+                  "result": "true",
+                  "type": "function_result"
+                }
+              ],
+              "role": "tool",
+              "type": "message"
+            },
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Done.","type":"text"}
+              ],
+              "message_id": "msg_2_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "response_id": "resp_2",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 20,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 10,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 30
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Read all.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "arguments": "{\"id\":1}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "read",
+                      "status": "completed",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1"},"status":"completed"},
+                      "arguments": "{\"id\":2}",
+                      "call_id": "call_1_1",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "read",
+                      "status": "completed",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_1_2","openai":{"item_id":"fc_1_2"},"status":"completed"},
+                      "arguments": "{\"id\":3}",
+                      "call_id": "call_1_2",
+                      "hosted": false,
+                      "id": "af-call-<id-3>",
+                      "name": "read",
+                      "status": "completed",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_1_3","openai":{"item_id":"fc_1_3"},"status":"completed"},
+                      "arguments": "{\"id\":4}",
+                      "call_id": "call_1_3",
+                      "hosted": false,
+                      "id": "af-call-<id-4>",
+                      "name": "read",
+                      "status": "completed",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_1_4","openai":{"item_id":"fc_1_4"},"status":"completed"},
+                      "arguments": "{\"id\":5}",
+                      "call_id": "call_1_4",
+                      "hosted": false,
+                      "id": "af-call-<id-5>",
+                      "name": "read",
+                      "status": "completed",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_1_5","openai":{"item_id":"fc_1_5"},"status":"completed"},
+                      "arguments": "{\"id\":6}",
+                      "call_id": "call_1_5",
+                      "hosted": false,
+                      "id": "af-call-<id-6>",
+                      "name": "read",
+                      "status": "completed",
+                      "type": "function_call"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_1_6","openai":{"item_id":"fc_1_6"},"status":"completed"},
+                      "arguments": "{\"id\":7}",
+                      "call_id": "call_1_6",
+                      "hosted": false,
+                      "id": "af-call-<id-7>",
+                      "name": "read",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [
+                        {
+                          "additional_properties": {},
+                          "text": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
+                          "type": "text"
+                        }
+                      ],
+                      "result": "{\"name\": \"Z\\u00fcrich\", \"size\": 2.5, \"tags\": [\"a\", \"b\"], \"open\": null}",
+                      "type": "function_result"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1"},"status":"completed"},
+                      "call_id": "call_1_1",
+                      "id": "af-call-<id-2>",
+                      "items": [{"additional_properties":{},"text":"[1, \"two\", {\"three\": 3}]","type":"text"}],
+                      "result": "[1, \"two\", {\"three\": 3}]",
+                      "type": "function_result"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_1_2","openai":{"item_id":"fc_1_2"},"status":"completed"},
+                      "call_id": "call_1_2",
+                      "id": "af-call-<id-3>",
+                      "items": [{"additional_properties":{},"text":"7","type":"text"}],
+                      "result": "7",
+                      "type": "function_result"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_1_3","openai":{"item_id":"fc_1_3"},"status":"completed"},
+                      "call_id": "call_1_3",
+                      "id": "af-call-<id-4>",
+                      "items": [{"additional_properties":{},"text":"","type":"text"}],
+                      "result": "",
+                      "type": "function_result"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_1_4","openai":{"item_id":"fc_1_4"},"status":"completed"},
+                      "call_id": "call_1_4",
+                      "id": "af-call-<id-5>",
+                      "items": [{"additional_properties":{},"text":"","type":"text"}],
+                      "result": "",
+                      "type": "function_result"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_1_5","openai":{"item_id":"fc_1_5"},"status":"completed"},
+                      "call_id": "call_1_5",
+                      "id": "af-call-<id-6>",
+                      "items": [{"additional_properties":{},"text":"1.0","type":"text"}],
+                      "result": "1.0",
+                      "type": "function_result"
+                    },
+                    {
+                      "additional_properties": {"fc_id":"fc_1_6","openai":{"item_id":"fc_1_6"},"status":"completed"},
+                      "call_id": "call_1_6",
+                      "id": "af-call-<id-7>",
+                      "items": [{"additional_properties":{},"text":"true","type":"text"}],
+                      "result": "true",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Done.","type":"text"}
+                  ],
+                  "message_id": "msg_2_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        },
+        "tools": [
+          {"arguments":{"id":1},"outcome":"returned","tool":"read"},
+          {"arguments":{"id":2},"outcome":"returned","tool":"read"},
+          {"arguments":{"id":3},"outcome":"returned","tool":"read"},
+          {"arguments":{"id":4},"outcome":"returned","tool":"read"},
+          {"arguments":{"id":5},"outcome":"returned","tool":"read"},
+          {"arguments":{"id":6},"outcome":"returned","tool":"read"},
+          {"arguments":{"id":7},"outcome":"returned","tool":"read"}
+        ]
+      }
+    ]
+  }
+}

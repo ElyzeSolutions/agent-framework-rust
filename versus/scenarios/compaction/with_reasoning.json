@@ -1,0 +1,61 @@
+{
+  "why": "Hard case g with encrypted reasoning. The reasoning item goes away together with its call and its result.",
+  "agent": {
+    "instructions": "Compare the cities.",
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "results": [
+          {"value": "Bern: sun"},
+          {"value": "Basel: rain"},
+          {"value": "Geneva: snow"},
+          {"value": "Zurich: fog"},
+          {"value": "Lugano: wind"}
+        ]
+      }
+    ],
+    "compaction": {"strategy": "sliding_window", "keep_last_groups": 2}
+  },
+  "turns": [
+    {
+      "input": "Where is the best weather?",
+      "model": [
+        {
+          "items": [
+            {"reasoning": {"summary": ["Step 1."], "encrypted": "secret-1"}},
+            {"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}
+          ]
+        },
+        {
+          "items": [
+            {"reasoning": {"summary": ["Step 2."], "encrypted": "secret-2"}},
+            {"call": {"name": "get_weather", "arguments": {"city": "Basel"}}}
+          ]
+        },
+        {
+          "items": [
+            {"reasoning": {"summary": ["Step 3."], "encrypted": "secret-3"}},
+            {"call": {"name": "get_weather", "arguments": {"city": "Geneva"}}}
+          ]
+        },
+        {
+          "items": [
+            {"reasoning": {"summary": ["Step 4."], "encrypted": "secret-4"}},
+            {"call": {"name": "get_weather", "arguments": {"city": "Zurich"}}}
+          ]
+        },
+        {
+          "items": [
+            {"reasoning": {"summary": ["Step 5."], "encrypted": "secret-5"}},
+            {"call": {"name": "get_weather", "arguments": {"city": "Lugano"}}}
+          ]
+        },
+        {"items": [{"text": "Bern."}]}
+      ]
+    },
+    {"input": "Thanks.", "model": [{"items": [{"text": "Bye."}]}]}
+  ]
+}

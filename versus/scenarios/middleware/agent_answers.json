@@ -1,0 +1,5 @@
+{
+  "why": "Agent middleware answers without a model request. The history provider does not run, so the history stays empty.",
+  "agent": {"history": "memory", "middleware": [{"kind": "answer_for_agent", "text": "The office is closed."}]},
+  "turns": [{"input": "Hello?", "model": []}, {"input": "Hello again?", "model": []}]
+}

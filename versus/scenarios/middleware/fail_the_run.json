@@ -1,0 +1,36 @@
+{
+  "why": "The middleware fails the whole run in a parallel batch, after the other tool has ended. The caller gets the error, and the next run knows which call had a result.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      },
+      {
+        "name": "get_time",
+        "description": "Gets the local time of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "10:15"}
+      }
+    ],
+    "middleware": [{"kind": "fail", "tool": "get_time", "message": "policy", "fail_the_run": true, "delay_ms": 100}]
+  },
+  "turns": [
+    {
+      "input": "Weather and time in Bern?",
+      "must_fail": "middleware_failure",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "get_weather", "arguments": {"city": "Bern"}}},
+            {"call": {"name": "get_time", "arguments": {"city": "Bern"}}}
+          ]
+        }
+      ]
+    },
+    {"restart": true, "input": "Weather and time in Bern?", "model": [{"items": [{"text": "Sunny."}]}]}
+  ]
+}

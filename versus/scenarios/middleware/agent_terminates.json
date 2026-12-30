@@ -1,0 +1,5 @@
+{
+  "why": "Agent middleware ends the run before it starts. The caller gets no answer at all, see `python-surprises.md`.",
+  "agent": {"history": "memory", "middleware": [{"kind": "terminate_agent"}]},
+  "turns": [{"input": "Hello?", "model": []}]
+}

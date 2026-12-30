@@ -1,0 +1,22 @@
+{
+  "why": "The middleware ends the run after the tool ran. The result of the tool stays.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ],
+    "middleware": [{"kind": "terminate", "tool": "get_weather", "after_the_tool": true}]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "model": [{"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]}]
+    },
+    {"input": "And?", "model": [{"items": [{"text": "Sunny."}]}]}
+  ]
+}

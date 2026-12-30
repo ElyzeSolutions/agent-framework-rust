@@ -1,0 +1,31 @@
+{
+  "why": "The session goes through JSON into a new agent between the turns, and nothing is lost.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"text": "Sunny."}]}
+      ]
+    },
+    {
+      "restart": true,
+      "input": "And in Basel?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Basel"}}}]},
+        {"items": [{"text": "Also sunny."}]}
+      ]
+    }
+  ]
+}

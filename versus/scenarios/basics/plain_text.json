@@ -1,0 +1,10 @@
+{
+  "why": "A text answer without tools and without a session. It shows the smallest request, the token counts and the pieces of the live text.",
+  "agent": {"instructions": "Answer in one word."},
+  "turns": [
+    {
+      "input": "What is the capital of France?",
+      "model": [{"items": [{"text": ["Par", "is"]}], "usage": {"input": 12, "cached": 4, "output": 3}}]
+    }
+  ]
+}

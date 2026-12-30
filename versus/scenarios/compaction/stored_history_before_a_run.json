@@ -1,0 +1,12 @@
+{
+  "why": "Compaction of the loaded history before each run.",
+  "agent": {
+    "history": "memory",
+    "stored_history_compaction": {"before": {"strategy": "sliding_window", "keep_last_groups": 2}}
+  },
+  "turns": [
+    {"input": "One.", "model": [{"items": [{"text": "1"}]}]},
+    {"input": "Two.", "model": [{"items": [{"text": "2"}]}]},
+    {"input": "Three.", "model": [{"items": [{"text": "3"}]}]}
+  ]
+}

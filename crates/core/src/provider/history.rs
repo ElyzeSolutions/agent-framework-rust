@@ -2,7 +2,9 @@
 
 use std::sync::Arc;
 
+use agent_framework_transcript::Tokenizer;
 use agent_framework_types::{Message, Result};
+use serde::{Deserialize, Serialize};
 
 use super::ContextProvider;
 use crate::{BoxFuture, Session};
@@ -15,12 +17,100 @@ pub trait HistoryStore: Send + Sync {
     /// All messages of a session, the oldest one first.
     fn load<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Result<Vec<Message>>>;
 
+    /// The newest checkpoint of a session, and only the messages after it.
+    ///
+    /// Without its own version it gives all messages and no checkpoint. A store with its own version leaves out the oldest whole turns
+    /// when the rest has more tokens than the budget. It also gives each message an id that stays the same at each load, because a
+    /// checkpoint names a message.
+    fn load_recent<'a>(
+        &'a self,
+        session: &'a Session,
+        budget: Option<&'a HistoryBudget>,
+    ) -> BoxFuture<'a, Result<LoadedHistory>> {
+        let _ = budget;
+        let messages = self.load(session);
+        Box::pin(async move { Ok(LoadedHistory::new(messages.await?)) })
+    }
+
+    /// Keeps a checkpoint. The messages before it stay in the store. The answer is false when the store has no place for checkpoints.
+    fn save_checkpoint<'a>(
+        &'a self,
+        session: &'a Session,
+        checkpoint: &'a Checkpoint,
+    ) -> BoxFuture<'a, Result<bool>> {
+        let _ = (session, checkpoint);
+        Box::pin(std::future::ready(Ok(false)))
+    }
+
     /// Adds messages after the ones that the store has. It gets only new messages, all of one run or of one model call together.
     fn save<'a>(
         &'a self,
         session: &'a Session,
         messages: &'a [Message],
     ) -> BoxFuture<'a, Result<()>>;
+}
+
+/// Messages that take the place of the older part of a conversation, for example a summary and facts to keep.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct Checkpoint {
+    /// What the model sees in place of the older messages.
+    pub messages: Vec<Message>,
+    /// The id of the last message that the checkpoint covers.
+    pub through: String,
+}
+
+impl Checkpoint {
+    /// A checkpoint for all messages up to the one with this id.
+    pub fn new(messages: Vec<Message>, through: impl Into<String>) -> Self {
+        Self {
+            messages,
+            through: through.into(),
+        }
+    }
+}
+
+/// The most tokens that a history may have, and how to count them.
+#[derive(Clone)]
+#[non_exhaustive]
+pub struct HistoryBudget {
+    /// The most tokens, with the ones of the checkpoint.
+    pub tokens: u64,
+    /// The counter.
+    pub tokenizer: Arc<dyn Tokenizer>,
+}
+
+impl HistoryBudget {
+    /// A budget with this counter.
+    pub fn new(tokens: u64, tokenizer: impl Tokenizer + 'static) -> Self {
+        Self {
+            tokens,
+            tokenizer: Arc::new(tokenizer),
+        }
+    }
+}
+
+/// What a store loaded.
+#[derive(Debug, Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct LoadedHistory {
+    /// The newest checkpoint.
+    pub checkpoint: Option<Checkpoint>,
+    /// The messages after the checkpoint, the oldest one first.
+    pub messages: Vec<Message>,
+    /// The budget was too small, so older messages that no checkpoint covers are missing. A program can tell it to the person.
+    pub is_cut: bool,
+}
+
+impl LoadedHistory {
+    /// All messages of a conversation, without a checkpoint.
+    #[must_use]
+    pub fn new(messages: Vec<Message>) -> Self {
+        Self {
+            messages,
+            ..Self::default()
+        }
+    }
 }
 
 /// A store and the rules for it. An agent can have several, for example one for the model and one for an audit.

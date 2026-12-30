@@ -9,6 +9,8 @@ use agent_framework_transcript::{
 use agent_framework_types::Message;
 use serde_json::{Value, json};
 
+mod kept_marks;
+
 fn run(texts: &[&str]) -> Transcript {
     let mut run = Transcript::new();
     for text in texts {

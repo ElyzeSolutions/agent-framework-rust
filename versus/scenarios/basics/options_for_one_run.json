@@ -1,0 +1,29 @@
+{
+  "why": "Options of the agent and of one run. The run wins, and the next run has the options of the agent again.",
+  "agent": {
+    "history": "memory",
+    "options": {
+      "temperature": 0.2,
+      "max_tokens": 100,
+      "metadata": {"team": "red"},
+      "allow_multiple_tool_calls": false,
+      "reasoning": {"effort": "low"}
+    },
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Hello",
+      "options": {"temperature": 0.9, "top_p": 0.5, "model": "other-model", "metadata": {"run": "1"}},
+      "model": [{"items": [{"text": "Hi."}]}]
+    },
+    {"input": "Hello again", "model": [{"items": [{"text": "Hi again."}]}]}
+  ]
+}

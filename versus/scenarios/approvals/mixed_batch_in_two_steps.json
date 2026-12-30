@@ -1,0 +1,47 @@
+{
+  "why": "Hard case b with the answers in two turns. After the first answer nothing runs and the model gets no request.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      },
+      {
+        "name": "pick_color",
+        "description": "Asks the person at the screen for a color.",
+        "parameters": {"type": "object", "properties": {"question": {"type": "string"}}, "required": ["question"]},
+        "host_answers": true
+      },
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Do all three.",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "get_weather", "arguments": {"city": "Bern"}}},
+            {"call": {"name": "pick_color", "arguments": {"question": "Which one?"}, "id": "call_color"}},
+            {"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}
+          ]
+        }
+      ]
+    },
+    {"approvals": [{"request": 0, "decision": "approve"}], "model": []},
+    {
+      "restart": true,
+      "host_results": [{"call": "call_color", "result": "red"}],
+      "model": [{"items": [{"text": "All done."}]}]
+    }
+  ]
+}

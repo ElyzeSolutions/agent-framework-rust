@@ -1,0 +1,737 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  # agents: a state value null is a value. A typed read of an optional value says "present and null", which is not the same as "absent".
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryGetValue_WithNullValue_ReturnsTrueAndNull",
+  # agents: a null in the state is written as null under its key, and it is still there after save and load.
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::SerializeDeserialize_WithNullValue_Roundtrips",
+  # agents: an empty state is written as an empty object. The key is not left out of the session JSON.
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::JsonSerializerSerialize_EmptyStateBag_ReturnsEmptyObject",
+  # agents: a typed state value is stored as a plain JSON object with its fields (and the key `type`, if the type is registered with an id), not as text in JSON, so that another process can read it.
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::Serialize_WithComplexObject_ReturnsJsonWithProperties",
+  # agents: a typed read of a value with another type is an error, directly after the write and also after save and load. It is never "absent", because then a provider would start again with empty state. Python tests prove it only for the state of the todo and mode providers, not for the general read.
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::GetValue_WithDifferentTypeAfterSet_ThrowsInvalidOperationException",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::GetValue_WithDifferentTypeAfterDeserializedRoundtrip_ThrowsInvalidOperationException",
+  # agents: the error of a wrong typed read says what is stored and which type was asked for.
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::GetValue_TypeMismatch_ExceptionMessageContainsBothTypeNames",
+  # agents: a failed typed read does not change the stored value. A later read with the right type gets it.
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::GetValue_WithConverterReturningNull_CanRetryWithDifferentOptions",
+  # agents: tools that run in parallel write different keys of one session state. No write is lost.
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::SetValue_MultipleConcurrentWrites_DoesNotThrowAsync",
+  # agents: a session can be saved while tools still write to its state. The saved JSON is always complete.
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::ConcurrentWritesAndSerialize_DoesNotThrowAsync",
+  # agents: two providers in one session each see only their own part of the state, also when they use the same field names.
+  "ProviderSessionStateTests.cs::ProviderSessionStateTests::GetOrInitializeState_IsolatesStateBetweenDifferentKeys",
+  # agents: one provider object serves two sessions. State of one session never appears in the other one.
+  "ProviderSessionStateTests.cs::ProviderSessionStateTests::GetOrInitializeState_IsolatesStateBetweenDifferentSessions",
+  # agents: two runs without a session share no provider state. Each run starts with empty state.
+  "ProviderSessionStateTests.cs::ProviderSessionStateTests::GetOrInitializeState_ReInitializesWhenSessionIsNull",
+  # agents: each message that a history provider loads carries the id and the type of that provider. The new input has no such mark.
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokingCoreAsync_StampsHistoryMessagesWithChatHistorySourceAsync",
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::InvokingAsyncReturnsAllMessagesAsync",
+  # agents: loaded history is never given to the save function again. The test needs a provider of the program that does not remove duplicates itself; the Python test uses the built-in one, which would hide the error.
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedCoreAsync_CallsStoreChatHistoryWithFilteredMessagesAsync",
+  # agents: with default settings the history stores the input and the answer, but no message that another context provider added. (.NET needs a filter for that, in Python it is the default.)
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::InvokedAsync_CustomFilter_OverridesDefaultAsync",
+  # agents: when the model call fails and no tool ran, the history provider gets no save call and the stored history does not change. First test: a provider of the program. Second test: the built-in one in memory. This must hold for the normal mode with one save at the end; the Python test `test_invalidated_response_is_not_persisted` covers only an invalidated answer with a save after each model call.
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedCoreAsync_SkipsStorageWhenInvokeExceptionIsNotNullAsync",
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::InvokedAsync_WithException_DoesNotAddMessagesAsync",
+  # agents: a run without input messages and with an empty answer stores nothing.
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::InvokedAsyncWithEmptyDoesNotFailAsync",
+  # agents: the built-in history in memory keeps its messages under the key "in_memory" by default. The name is part of the saved session, so a session that Python saved is found again. (The .NET name of the key is different. The Python tests use the constant or check only that nothing is stored, so a wrong name would pass.)
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::StateKeys_ReturnsDefaultKey_WhenNoOptionsProvided",
+  # agents: a read of the history in memory without a state gives an empty list and no error. The Python test covers only the save without a state.
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::GetMessages_ReturnsEmptyList_WhenNullSession",
+  # agents: before the run, a provider finds only the new messages of the caller in the input. Loaded history and messages of other providers are kept apart.
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokingCoreAsync_FiltersInputToExternalOnlyByDefaultAsync",
+  # agents: after the run, a provider finds the same new input, and next to it the messages of the answer. Loaded history is not in the input.
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokedCoreAsync_CallsStoreAIContextWithFilteredMessagesAsync",
+  # agents: messages of another provider are not in this input either, so a memory provider never saves them as new input.
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokedCoreAsync_DefaultFilterExcludesNonExternalMessagesAsync",
+  # agents: when the model call fails, whole or streamed, the step after the run is not called for any provider, and the history does not get the failed input. Two things can be stored all the same: calls that were already saved one by one, and the recovery record of finished tools.
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokedCoreAsync_SkipsStorageWhenInvokeExceptionIsNotNullAsync",
+  # agents: instructions of a provider follow the instructions of the agent, joined with exactly one newline.
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokingCoreAsync_MergesInstructionsAsync",
+  # agents: tools of a provider are added after the tools of the agent. They do not replace them. (In Python only tests of evaluations show this, and evaluations are not in version 1.)
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokingCoreAsync_MergesToolsAsync",
+  # agents: a provider that adds only messages does not change the instructions and the tools of the agent.
+  "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::ProvideAIContextAsync_PreservesInstructionsAndToolsAsync",
+  # agents: when neither the agent nor a provider has instructions, the request has none. They do not become an empty text. The input stays as it is.
+  "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::ProvideAIContextAsync_PreservesNullInstructionsAndToolsAsync",
+  # types: a message whose `_attribution` is a text or null still loads, and it has no source id. It is not an error. When messages are split for storage, it is input. But the resume of a paused batch of mixed calls asks only if the key exists, so there such a message is not new input.
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceId_WithNullAttributionValue_ReturnsNull",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceId_WithWrongAttributionType_ReturnsNull",
+  # agents: a typed run sends an object schema as it is. Nothing is wrapped.
+  "AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::RunAsyncGeneric_WithObjectType_DoesNotWrapSchemaAsync",
+  # agents: a typed run for a number, a list or an enum sends the schema as {"data": ...}, because providers need an object as the root.
+  "AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::RunAsyncGeneric_WithPrimitiveType_WrapsSchemaAsync",
+  "AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::RunAsyncGeneric_WithArrayType_WrapsSchemaAsync",
+  "AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::RunAsyncGeneric_WithEnumType_WrapsSchemaAsync",
+  # agents: the typed value of such a run comes out of "data" again. The caller never sees the wrapper.
+  "AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::RunAsyncGeneric_PrimitiveEndToEnd_WrapsAndDeserializesCorrectlyAsync",
+  "AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::RunAsyncGeneric_ArrayEndToEnd_WrapsAndDeserializesCorrectlyAsync",
+  "AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::RunAsyncGeneric_EnumEndToEnd_WrapsAndDeserializesCorrectlyAsync",
+  # agents: a typed run for an object reads the answer as it is and takes nothing out of it. Python tests only the option `response_format`, not a typed run.
+  "AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::RunAsyncGeneric_ObjectEndToEnd_NoWrappingAndDeserializesCorrectlyAsync",
+  # agents: a root with anyOf, with a list of types or with the schema `true` is wrapped too. The schema inside, its name and its description do not change. The object around it requires "data" and forbids other fields.
+  "AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::WrapNonObjectSchema_WithAlternateRoot_PreservesSchemaAndMetadata",
+  # agents: if the model answers without the "data" wrapper, the whole JSON is the value.
+  "AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::AgentResponseGeneric_Result_FallsBackWhenDataPropertyMissing",
+  # types: the JSON text `null` for an object type is an error, not "no value". Python does the same (checked by run).
+  "AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::AgentResponseGeneric_Result_ThrowsWhenDeserializedValueIsNull",
+  # agents: a run without input is valid, whole and streamed. No empty user message is added (checked by run in Python). For an agent of version 1, the Python tests have such a run only as a retry after a failure (test_retry_uses_recorded_result_without_reexecuting_tool) or with a continuation token, and only without a stream.
+  "AIAgentTests.cs::AIAgentTests::InvokeWithoutMessageCallsMockedInvokeWithEmptyArrayAsync",
+  "AIAgentTests.cs::AIAgentTests::InvokeStreamingWithoutMessageCallsMockedInvokeWithEmptyArrayAsync",
+  # agents: an agent without a given id makes one id when it is built, and keeps it. A new id at each read would break traces and answers. Python does the same (checked by run).
+  "AIAgentTests.cs::AIAgentTests::ValidateAgentIDIsIdempotent",
+  # types: all fields of a response survive JSON: agent id, response id, date, usage, properties, continuation token.
+  "AgentResponseTests.cs::AgentResponseTests::JsonSerializationRoundtrips",
+  # types: all fields of an update survive JSON, with the order of mixed contents (text, data, call).
+  "AgentResponseUpdateTests.cs::AgentResponseUpdateTests::JsonSerializationRoundtrips",
+  # types: the text of an update joins only its text contents, without a separator. Data, calls and results between them add nothing. The Python test has only text contents.
+  "AgentResponseUpdateTests.cs::AgentResponseUpdateTests::TextGetUsesAllTextContent",
+  # types: a response without messages still gives its usage in one update.
+  "AgentResponseTests.cs::AgentResponseTests::ToAgentResponseUpdatesWithUsageOnlyProducesSingleUpdate",
+  # types: a response without messages still gives its properties in one update.
+  "AgentResponseTests.cs::AgentResponseTests::ToAgentResponseUpdatesWithAdditionalPropertiesOnlyProducesSingleUpdate",
+  # types: an agent update made from a chat update keeps author, contents, ids, date, role, token, properties and the raw value.
+  "AgentResponseUpdateTests.cs::AgentResponseUpdateTests::ConstructorWithChatResponseUpdateRoundtrips",
+  # types: a new role starts a new message, also without a message id; usage of several updates is added; properties go to the response. The date in the Rust test follows Python: the last date wins (.NET: the first one).
+  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::ToAgentResponseSuccessfullyCreatesResponseAsync",
+  # types: a usage content goes to the usage of the response and never stays in the message.
+  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::ToAgentResponseUsesContentExtractedFromContentsAsync",
+  # types: in a stream without ids, neighbor text parts join and neighbor reasoning parts join. The two kinds never mix, and their order stays. The Python test has only one reasoning part.
+  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::ToAgentResponseCoalescesTextContentAndTextReasoningContentSeparatelyAsync",
+  # tracing: the usage token is correct at bits 0, 63, 64 and 127. (Stable Rust has no 128-bit atomic, so two 64-bit halves are likely.)
+  "FeatureUsageTests.cs::FeatureUsageTests::MarkUsed_BoundaryIndex_ProducesExpectedToken",
+  # tracing: with bits in both halves, the low half is filled with zeros.
+  "FeatureUsageTests.cs::FeatureUsageTests::GetToken_BitsInBothLanes_PadsLowLane",
+  # tracing: no used feature gives no token, not a token with the value 0.
+  "FeatureUsageTests.cs::FeatureUsageTests::GetToken_EmptyMask_ReturnsNull",
+  # tracing: features that are used while the token is off are not recorded, so they do not appear later when it is on.
+  "FeatureUsageTests.cs::FeatureUsageTests::MarkUsed_Disabled_DoesNotAccumulate",
+  # tracing: to build a history provider does not count as use; to load history with it does. The number follows Python: bit 12, so the token is `v1.1000` (.NET: bit 13, `v1.2000`).
+  "FeatureUsageTests.cs::FeatureUsageTests::InMemoryChatHistoryProvider_ActivatesOnlyWhenParticipatingAsync",
+  # tracing: for a foreign host every usage token is removed: at the start, at the end, several ones, and other versions. The last row follows Python: no space is left at the end.
+  "FeatureUsageTests.cs::FeatureUsageTests::ApplyToUserAgent_Excluded_StripsOnlyValidFeatureComments",
+  # tracing: if there is no token to send, a header without a valid old token stays: other comments, and text that only looks like a token. Two rows follow Python: spaces around the value are cut, and a token with text directly after it is removed (`app/1.0suffix`).
+  "FeatureUsageTests.cs::FeatureUsageTests::ApplyToUserAgent_NoToken_PreservesHeaderWithoutValidFeatureCommentByteForByte",
+]
+
+# The Python test with the same behavior.
+[same]
+"AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::AgentResponseGeneric_Result_DeserializesObjectWithoutUnwrapping" = "core/tests/core/test_types.py::test_agent_response_value_parses_final_message_with_response_format"
+"AIAgentTests.cs::AIAgentTests::Description_ReturnsValueFromDerivedClass" = "core/tests/core/test_agents.py::test_chat_client_agent_init_with_name"
+"AIAgentTests.cs::AIAgentTests::InvokeStreamingWithStringMessageCallsMockedInvokeWithMessageInCollectionAsync" = "core/tests/core/test_agents.py::test_chat_client_agent_streaming_session_history_saved_without_get_final_response"
+"AIAgentTests.cs::AIAgentTests::InvokeWithStringMessageCallsMockedInvokeWithMessageInCollectionAsync" = "core/tests/core/test_agents.py::test_chat_client_agent_update_session_messages"
+"AIAgentTests.cs::AIAgentTests::Name_ReturnsNullByDefault" = "core/tests/core/test_agents.py::test_chat_client_agent_init"
+"AIAgentTests.cs::AIAgentTests::Name_ReturnsValueFromDerivedClass" = "core/tests/core/test_agents.py::test_chat_client_agent_init_with_name"
+"AIAgentTests.cs::AIAgentTests::ValidateAgentIDCanBeProvidedByDerivedAgentClass" = "core/tests/core/test_agents.py::test_chat_client_agent_init"
+"AIContextProviderTests.cs::AIContextProviderTests::InvokedAsync_ReturnsCompletedTaskAsync" = "core/tests/core/test_sessions.py::TestContextProvider::test_after_run_is_noop"
+"AIContextProviderTests.cs::AIContextProviderTests::InvokedCoreAsync_DefaultResponseFilterPassesAllResponseMessagesAsync" = "core/tests/core/test_agents.py::test_context_provider_receives_full_agent_response_non_streaming"
+"AIContextProviderTests.cs::AIContextProviderTests::InvokingCoreAsync_ReturnsEmptyContextByDefaultAsync" = "core/tests/core/test_agents.py::test_chat_agent_no_context_instructions"
+"AIContextProviderTests.cs::AIContextProviderTests::InvokingCoreAsync_StampsProvidedMessagesWithAIContextProviderSourceAsync" = "core/tests/core/test_sessions.py::TestSessionContext::test_extend_messages_sender_sets_source_type"
+"AgentAbstractionsJsonUtilitiesTests.cs::AgentAbstractionsJsonUtilitiesTests::DefaultOptions_UsesCamelCasePropertyNames_ForAgentResponse" = "core/tests/core/test_types.py::test_agent_run_response_complex_serialization"
+"AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::AdditionalPropertiesKey_IsAttribution" = "core/tests/core/test_sessions.py::TestSessionContext::test_extend_messages_sets_attribution"
+"AgentResponseTests.cs::AgentResponseTests::ConstructorWithChatResponseRoundtrips" = "core/tests/core/test_agents.py::test_context_provider_receives_full_agent_response_non_streaming"
+"AgentResponseTests.cs::AgentResponseTests::ConstructorWithNullEmptyArgsIsValid" = "core/tests/core/test_types.py::test_agent_run_response_init_none_messages"
+"AgentResponseTests.cs::AgentResponseTests::ParseAsStructuredOutputWithJSOSuccess" = "core/tests/core/test_types.py::test_agent_response_value_parses_final_message_with_response_format"
+"AgentResponseTests.cs::AgentResponseTests::TextGetReturnsEmptyStringWithNoMessages" = "core/tests/core/test_types.py::test_agent_run_response_text_property_empty"
+"AgentResponseTests.cs::AgentResponseTests::ToStringOutputsText" = "core/tests/core/test_types.py::test_agent_run_response_str_method"
+"AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::ToAgentResponseCoalescesVariousSequenceAndGapLengthsAsync" = "core/tests/core/test_types.py::test_coalesce_matches_repeated_add"
+"AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::SetInMemoryChatHistory_WhenNoExistingState_CreatesNewState" = "core/tests/core/test_agents.py::test_chat_client_agent_prepare_session_and_messages"
+"AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::SetInMemoryChatHistory_WithCustomStateKey_UsesCustomKey" = "core/tests/core/test_agents.py::test_chat_agent_persists_history_per_service_call"
+"AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::TryGetInMemoryChatHistory_WhenStateExists_ReturnsTrueAndMessages" = "core/tests/core/test_agents.py::test_chat_client_agent_update_session_messages"
+"AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::TryGetInMemoryChatHistory_WithCustomStateKey_UsesCustomKey" = "core/tests/core/test_agents.py::test_chat_agent_persists_history_per_service_call"
+"AgentSessionStateBagTests.cs::AgentSessionStateBagTests::Constructor_Default_CreatesEmptyStateBag" = "core/tests/core/test_sessions.py::TestAgentSession::test_state_starts_empty"
+"AgentSessionStateBagTests.cs::AgentSessionStateBagTests::JsonSerializerRoundtrip_WithComplexObject_PreservesData" = "core/tests/core/test_sessions.py::TestFileSessionStore::test_round_trips_session_across_store_instances"
+"AgentSessionStateBagTests.cs::AgentSessionStateBagTests::JsonSerializerRoundtrip_WithStringValue_PreservesData" = "core/tests/core/test_sessions.py::TestAgentSession::test_roundtrip"
+"AgentSessionStateBagTests.cs::AgentSessionStateBagTests::SerializeDeserialize_WithComplexObject_Roundtrips" = "core/tests/core/test_sessions.py::TestStateTypeRegistry::test_custom_encoder_and_decoder_support_plain_classes"
+"AgentSessionStateBagTests.cs::AgentSessionStateBagTests::SerializeDeserialize_WithStringValue_Roundtrips" = "core/tests/core/test_sessions.py::TestAgentSession::test_roundtrip"
+"AgentSessionStateBagTests.cs::AgentSessionStateBagTests::Serialize_WithStringValue_ReturnsJsonWithValue" = "core/tests/core/test_sessions.py::TestAgentSession::test_to_dict"
+"AgentSessionTests.cs::AgentSessionTests::StateBag_Default_IsEmpty" = "core/tests/core/test_sessions.py::TestAgentSession::test_state_starts_empty"
+"ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedCoreAsync_PassesResponseMessagesToStoreAsync" = "core/tests/core/test_sessions.py::TestHistoryProviderBase::test_after_run_stores_inputs_and_responses"
+"ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokingCoreAsync_CallsProvideChatHistoryAndReturnsMessagesAsync" = "core/tests/core/test_agents.py::test_chat_client_agent_prepare_session_and_messages"
+"ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokingCoreAsync_HistoryAppearsBeforeRequestMessagesAsync" = "core/tests/core/test_agents.py::test_psc_prepared_history_preserves_interleaved_compaction_order"
+"ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokingCoreAsync_NoFilterAppliedWhenProvideOutputFilterIsNullAsync" = "core/tests/core/test_compaction.py::test_in_memory_history_provider_default_loads_all"
+"ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::AsAgentRequestMessageSourcedMessage_DoesNotModifyOriginalMessage" = "core/tests/core/test_sessions.py::TestSessionContext::test_extend_messages_copies_messages"
+"ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::AsAgentRequestMessageSourcedMessage_PreservesMessageContent" = "core/tests/core/test_agents.py::test_chat_agent_context_instructions_in_messages"
+"ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::AsAgentRequestMessageSourcedMessage_WithNoAdditionalProperties_ReturnsClonesMessageWithAttribution" = "core/tests/core/test_sessions.py::TestSessionContext::test_extend_messages_sets_attribution"
+"ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::AsAgentRequestMessageSourcedMessage_WithNullAdditionalProperties_ReturnsClonesMessageWithAttribution" = "core/tests/core/test_sessions.py::TestSessionContext::test_extend_messages_sender_sets_source_type"
+"FeatureUsageTests.cs::FeatureUsageTests::ApplyToUserAgent_RefreshesStaleComment_PreservesUnrelatedBytes_AndIsIdempotent" = "core/tests/core/test_telemetry.py::test_apply_feature_token_adds_and_refreshes_live_mask"
+"FeatureUsageTests.cs::FeatureUsageTests::GetToken_UsesLowercaseVersionedHexFormat" = "core/tests/core/test_telemetry.py::test_mark_feature_used_is_thread_safe"
+"FeatureUsageTests.cs::FeatureUsageTests::MarkUsed_AllBitsConcurrently_AccumulatesEveryBit" = "core/tests/core/test_telemetry.py::test_mark_feature_used_is_thread_safe"
+"FeatureUsageTests.cs::FeatureUsageTests::MarkUsed_DuplicateIndex_DoesNotChangeToken" = "core/tests/core/test_telemetry.py::test_mark_feature_used_accumulates_and_deduplicates"
+"FeatureUsageTests.cs::FeatureUsageTests::MarkUsed_InvalidIndex_ThrowsArgumentOutOfRangeException" = "core/tests/core/test_telemetry.py::test_mark_feature_used_rejects_out_of_range_bit"
+"InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::SetMessages_UpdatesState" = "core/tests/core/test_agents.py::test_chat_client_agent_prepare_session_and_messages"
+"InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::StateKeys_ReturnsCustomKey_WhenSetViaOptions" = "core/tests/core/test_sessions.py::TestInMemoryHistoryProvider::test_source_id_attribution"
+"MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingAsync_ReturnsOnlyInputMessages_WhenNoMessagesProvidedAsync" = "core/tests/core/test_agents.py::test_chat_agent_no_context_instructions"
+"MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingAsync_StampsProvidedMessagesWithAIContextProviderSourceAsync" = "core/tests/core/test_sessions.py::TestSessionContext::test_extend_messages_sender_sets_source_type"
+"ProviderSessionStateTests.cs::ProviderSessionStateTests::GetOrInitializeState_ReturnsCachedStateFromStateBagOnSecondCall" = "core/tests/core/test_agents.py::test_chat_agent_persists_history_per_service_call"
+"ProviderSessionStateTests.cs::ProviderSessionStateTests::SaveState_NoOpWhenSessionIsNull" = "core/tests/core/test_sessions.py::TestInMemoryHistoryProvider::test_save_messages_deduplication_with_none_state"
+"ProviderSessionStateTests.cs::ProviderSessionStateTests::SaveState_SavesToStateBag" = "core/tests/core/test_sessions.py::TestInMemoryHistoryProvider::test_stores_and_loads_messages"
+
+[[skip]]
+reason = "C# only: the test checks that a null argument is refused. A Rust argument of this type cannot be null."
+tests = [
+  "AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::SetInMemoryChatHistory_WithNullSession_ThrowsArgumentNullException",
+  "AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::TryGetInMemoryChatHistory_WithNullSession_ThrowsArgumentNullException",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::SetValue_WithNullKey_ThrowsArgumentException",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::GetValue_WithNullKey_ThrowsArgumentException",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryGetValue_WithNullKey_ThrowsArgumentException",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryRemoveValue_WithNullKey_ThrowsArgumentException",
+  "AgentSessionStoreTests.cs::AgentSessionStoreTests::GetOrCreateSessionAsync_NullAgent_ThrowsAsync",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedAsync_NullContext_ThrowsArgumentNullExceptionAsync",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedContext_Constructor_ThrowsForNullAgent",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedContext_Constructor_ThrowsForNullRequestMessages",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedContext_FailureConstructor_ThrowsForNullException",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedContext_SuccessConstructor_ThrowsForNullResponseMessages",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokingAsync_NullContext_ThrowsArgumentNullExceptionAsync",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokingContext_Constructor_ThrowsForNullAgent",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokingContext_Constructor_ThrowsForNullMessages",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokingContext_RequestMessages_SetterThrowsForNull",
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::InvokedAsync_WithNullContext_ThrowsArgumentNullExceptionAsync",
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::InvokingAsync_WithNullContext_ThrowsArgumentNullExceptionAsync",
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::SetMessages_ThrowsForNullMessages",
+  "ProviderSessionStateTests.cs::ProviderSessionStateTests::Constructor_ThrowsForNullStateInitializer",
+  "ProviderSessionStateTests.cs::ProviderSessionStateTests::Constructor_ThrowsForNullStateKey",
+]
+
+[[skip]]
+reason = "C# only: GetService asks an object for a service by its type. Python has no such lookup, and Rust uses the concrete type or a trait."
+tests = [
+  "AgentSessionStoreTests.cs::AgentSessionStoreTests::GetService_CompatibleUnkeyedType_ReturnsStore",
+  "AgentSessionStoreTests.cs::AgentSessionStoreTests::GetService_GenericOverload_UsesVirtualMethod",
+  "AgentSessionStoreTests.cs::AgentSessionStoreTests::GetService_NullType_Throws",
+  "AgentSessionStoreTests.cs::AgentSessionStoreTests::GetService_UnsupportedRequest_ReturnsDefault",
+  "AgentSessionTests.cs::AgentSessionTests::GetService_Generic_ReturnsCorrectType",
+  "AgentSessionTests.cs::AgentSessionTests::GetService_Generic_ReturnsNullForUnrelatedType",
+  "AgentSessionTests.cs::AgentSessionTests::GetService_RequestingUnrelatedType_ReturnsNull",
+  "AgentSessionTests.cs::AgentSessionTests::GetService_WithNullServiceType_ThrowsArgumentNullException",
+  "AgentSessionTests.cs::AgentSessionTests::GetService_WithServiceKey_ReturnsNull",
+  "AgentSessionTests.cs::AgentSessionTests::GetService_RequestingAgentSessionType_ReturnsSession",
+  "AgentSessionTests.cs::AgentSessionTests::GetService_RequestingExactThreadType_ReturnsSession",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::GetService_Generic_ReturnsCorrectType",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::GetService_Generic_ReturnsNullForUnrelatedType",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::GetService_RequestingUnrelatedType_ReturnsNull",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::GetService_WithNullServiceType_ThrowsArgumentNullException",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::GetService_WithServiceKey_ReturnsNull",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::GetService_RequestingBaseProviderType_ReturnsProvider",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::GetService_RequestingExactProviderType_ReturnsProvider",
+]
+
+[[skip]]
+reason = "Trivial: the test writes, reads, replaces or removes one entry of a map. The Rust state is a standard JSON map, so this would test the standard library."
+tests = [
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::GetValue_WithExistingKey_ReturnsValue",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::GetValue_WithNonexistentKey_ReturnsNull",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryGetValue_WithExistingKey_ReturnsTrueAndValue",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryGetValue_WithNonexistentKey_ReturnsFalseAndNull",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::SetValue_WithValidKeyAndValue_StoresValue",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::SetValue_OverwritesExistingValue",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::SetValue_WithComplexObject_StoresValue",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryGetValue_WithComplexObject_ReturnsTrueAndValue",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::SetValue_OverwriteNullWithValue_ReturnsValue",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::SetValue_OverwriteWithNull_ReturnsNull",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::SerializeDeserialize_WithNullValue_CanOverwrite",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryRemoveValue_DoesNotAffectOtherKeys",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryRemoveValue_ExistingKey_ReturnsTrueAndRemoves",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryRemoveValue_NonexistentKey_ReturnsFalse",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryRemoveValue_ThenSetValue_Works",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::Deserialize_FromJsonDocument_ReturnsEmptyStateBag",
+  "AgentSessionTests.cs::AgentSessionTests::StateBag_MultipleKeys_StoreAndRetrieveIndependently",
+  "AgentSessionTests.cs::AgentSessionTests::StateBag_OverwriteValue_ReturnsUpdatedValue",
+  "AgentSessionTests.cs::AgentSessionTests::StateBag_Values_Roundtrips",
+  "AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::SetInMemoryChatHistory_WhenExistingState_ReplacesMessages",
+  "AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::SetInMemoryChatHistory_WithEmptyList_SetsEmptyList",
+  "AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::TryGetInMemoryChatHistory_WhenStateDoesNotExist_ReturnsFalse",
+  "AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::TryGetInMemoryChatHistory_WithCustomStateKey_DoesNotFindDefaultKey",
+]
+
+[[skip]]
+reason = "Trivial: a property or a setting returns the value that the constructor or the program gave it."
+tests = [
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedContext_Agent_ReturnsConstructorValue",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedContext_ResponseMessages_Roundtrips",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedContext_Session_ReturnsConstructorValue",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokingContext_Agent_ReturnsConstructorValue",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokingContext_RequestMessages_SetterRoundtrips",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokingContext_Session_ReturnsConstructorValue",
+  "ProviderSessionStateTests.cs::ProviderSessionStateTests::StateKey_UsesCustomKeyWhenProvided",
+  "ProviderSessionStateTests.cs::ProviderSessionStateTests::StateKey_UsesProvidedKey",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test of this list, which Rust has. .NET repeats it for a second method (GetValue and TryGetValue, Serialize and JsonSerializer, SetValue and Count, read and save while others write) or with an empty list in a variable."
+tests = [
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::SetValue_WithNullValue_StoresNull",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::GetValue_WithNullValue_ReturnsNull",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::Serialize_EmptyStateBag_ReturnsEmptyObject",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::JsonSerializerSerialize_WithStringValue_ProducesSameOutputAsSerializeMethod",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryGetValue_WhenConverterReturnsNull_DoesNotCacheTheFailedRead",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::ConcurrentReadsAndWrites_DoesNotThrowAsync",
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::InvokedAsyncWithEmptyMessagesDoesNotChangeProviderAsync",
+]
+
+[[skip]]
+reason = "Rust has one typed read, and a value of another type is an error there. .NET has a second read that answers false, the same as for a missing key, so damaged state looks like no state."
+tests = [
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryGetValue_WithDifferentTypeAfterSet_ReturnsFalse",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryGetValue_WithDifferentTypeAfterDeserializedRead_ReturnsFalse",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryGetValue_ComplexTypeAfterSetString_ReturnsFalse",
+]
+
+[[skip]]
+reason = "C# only: the test proves that two reads return the same object in memory. The Rust state holds JSON values, and a typed read makes a new value."
+tests = [
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::GetValue_CachesDeserializedValue",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::GetValue_WithComplexObject_CachesDeserializedValue",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryGetValue_WithRestoredObject_CachesDeserializedValue",
+]
+
+[[skip]]
+reason = "C# only: the test is about the options and the source generator of the .NET JSON serializer. In Rust the compiler refuses a type that cannot be written as JSON."
+tests = [
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::JsonSerializerSerialize_WithUnknownType_Throws",
+  "ProviderSessionStateTests.cs::ProviderSessionStateTests::Constructor_AcceptsCustomJsonSerializerOptions",
+  "ProviderSessionStateTests.cs::ProviderSessionStateTests::Constructor_AcceptsNullJsonSerializerOptions",
+]
+
+[[skip]]
+reason = "Python behaves differently: a state that is null (instead of absent) is an error at load (`_deserialize_state` in `_sessions.py`). .NET accepts it and gives an empty state or none."
+tests = [
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::Deserialize_NullElement_ReturnsEmptyStateBag",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::JsonSerializerDeserialize_NullJson_ReturnsNull",
+]
+
+[[skip]]
+reason = "Python behaves differently: a saved message list that is null is an error when the history is read (`InMemoryHistoryProvider.get_messages`), .NET says that there is no history."
+tests = [
+  "AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::TryGetInMemoryChatHistory_WhenStateExistsWithNullMessages_ReturnsFalse",
+]
+
+[[skip]]
+reason = "Python behaves differently: it accepts any text as a key of the state and as the id of a provider, .NET refuses an empty or blank one."
+tests = [
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::SetValue_WithEmptyKey_ThrowsArgumentException",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::SetValue_WithWhitespaceKey_ThrowsArgumentException",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::GetValue_WithEmptyKey_ThrowsArgumentException",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryGetValue_WithEmptyKey_ThrowsArgumentException",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryRemoveValue_WithEmptyKey_ThrowsArgumentException",
+  "AgentSessionStateBagTests.cs::AgentSessionStateBagTests::TryRemoveValue_WithWhitespaceKey_ThrowsArgumentException",
+  "ProviderSessionStateTests.cs::ProviderSessionStateTests::Constructor_ThrowsForEmptyOrWhitespaceStateKey",
+]
+
+[[skip]]
+reason = "Python behaves differently: a session store refuses an empty id, as .NET does (Python test `test_empty_session_id_raises`), but it accepts an id of spaces only (`SessionStore.validate_session_id`)."
+tests = [
+  "AgentSessionStoreKeyTests.cs::AgentSessionStoreKeyTests::Constructor_BlankSessionId_Throws",
+]
+
+[[skip]]
+reason = "Python behaves differently: the key of a session store is one text (`SessionStore` in `_sessions.py`), and the program puts the user or the tenant into it. .NET has a key object with named partitions, for example user and tenant."
+tests = [
+  "AgentSessionStoreKeyTests.cs::AgentSessionStoreKeyTests::Constructor_BlankPartition_Throws",
+  "AgentSessionStoreKeyTests.cs::AgentSessionStoreKeyTests::Constructor_CopiesAndSortsPartitions",
+  "AgentSessionStoreKeyTests.cs::AgentSessionStoreKeyTests::Constructor_WithoutPartitions_LeavesPartitionsNull",
+  "AgentSessionStoreKeyTests.cs::AgentSessionStoreKeyTests::Equality_DistinguishesPartitionNamesValuesAndMissingPartitions",
+  "AgentSessionStoreKeyTests.cs::AgentSessionStoreKeyTests::Equality_IgnoresPartitionInsertionOrder",
+  "AgentSessionStoreKeyTests.cs::AgentSessionStoreKeyTests::Equality_NullPartitions_DistinguishesSessionAndPartitionedKeys",
+  "AgentSessionStoreKeyTests.cs::AgentSessionStoreKeyTests::WithPartition_ReturnsNewKeyAndPreservesOriginal",
+  "AgentSessionStoreKeyTests.cs::AgentSessionStoreKeyTests::WithPartition_SameValue_ReturnsSameInstance",
+]
+
+[[skip]]
+reason = "Python behaves differently: a provider always gets a session, because the agent makes a private one for the run if the caller gave none (`_prepare_session_and_messages` in `_agents.py`). That such runs share no state is a new test of this list."
+tests = [
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedContext_Session_CanBeNull",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokingContext_Session_CanBeNull",
+  "ProviderSessionStateTests.cs::ProviderSessionStateTests::GetOrInitializeState_WorksWhenSessionIsNull",
+]
+
+[[skip]]
+reason = "Python behaves differently: the state of a provider starts as an empty map (`_prepare_session_and_messages` in `_agents.py`). It has no function that makes the first state."
+tests = [
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::StateInitializer_IsInvoked_WhenSessionHasNoState",
+  "ProviderSessionStateTests.cs::ProviderSessionStateTests::GetOrInitializeState_InitializesFromStateInitializerOnFirstCall",
+]
+
+[[skip]]
+reason = "Python behaves differently: it calls the providers only after a successful run (`_run_after_providers` in `_agents.py`), so there is no context with an error."
+tests = [
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedContext_InvokeException_Roundtrips",
+]
+
+[[skip]]
+reason = "Python behaves differently: by default it does not store messages that other context providers added (`store_context_messages` is false), and each of these tests expects them in the store. That loaded history is not stored again is a new test of this list."
+tests = [
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedCoreAsync_DefaultFilterExcludesChatHistorySourcedMessagesAsync",
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::InvokedAsync_DefaultFilter_ExcludesChatHistoryMessagesAsync",
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::InvokedAsyncAddsMessagesAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: a compaction provider shortens the history and only marks the stored messages, .NET has a reducer inside the history provider that replaces them."
+tests = [
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::AddMessagesAsync_WithReducer_AfterMessageAdded_InvokesReducerAsync",
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::AddMessagesAsync_WithReducer_ButWrongTrigger_DoesNotInvokeReducerAsync",
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::GetMessagesAsync_WithReducer_BeforeMessagesRetrieval_InvokesReducerAsync",
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::GetMessagesAsync_WithReducer_ButWrongTrigger_DoesNotInvokeReducerAsync",
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::Constructor_Arguments_SetOnPropertiesCorrectly",
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::Constructor_DefaultsToBeforeMessageRetrieval_ForNotProvidedTriggerEvent",
+]
+
+[[skip]]
+reason = "C# only: a null check of an argument. A Rust reference is never null."
+tests = [
+  "AIContextProviderTests.cs::AIContextProviderTests::GetService_WithNullServiceType_ThrowsArgumentNullException",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokedAsync_NullContext_ThrowsArgumentNullExceptionAsync",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokedContext_Constructor_ThrowsForNullAgent",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokedContext_Constructor_ThrowsForNullMessages",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokedContext_FailureConstructor_ThrowsForNullException",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokedContext_SuccessConstructor_ThrowsForNullResponseMessages",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokingAsync_NullContext_ThrowsArgumentNullExceptionAsync",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokingContext_Constructor_ThrowsForNullAIContext",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokingContext_Constructor_ThrowsForNullAgent",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokingContext_Constructor_ThrowsForNullMessages",
+  "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingAsync_NullContext_ThrowsArgumentNullExceptionAsync",
+  "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingContext_Constructor_ThrowsForNullAgent",
+  "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingContext_Constructor_ThrowsForNullRequestMessages",
+  "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingContext_RequestMessages_SetterThrowsForNull",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::Constructor_WithNullValue_Throws",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::Add_WithNullDictionary_ThrowsArgumentNullException",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::Contains_WithNullDictionary_ThrowsArgumentNullException",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::Remove_WithNullDictionary_ThrowsArgumentNullException",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::TryAdd_WithNullDictionary_ThrowsArgumentNullException",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::TryGetValue_WithNullDictionary_ThrowsArgumentNullException",
+  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedPath_NullPath_ThrowsArgumentNullException",
+]
+
+[[skip]]
+reason = "C# only: `GetService` finds an object by its .NET type. Python has no such lookup."
+tests = [
+  "AIContextProviderTests.cs::AIContextProviderTests::GetService_Generic_ReturnsCorrectType",
+  "AIContextProviderTests.cs::AIContextProviderTests::GetService_Generic_ReturnsNullForUnrelatedType",
+  "AIContextProviderTests.cs::AIContextProviderTests::GetService_RequestingAIContextProviderType_ReturnsContextProvider",
+  "AIContextProviderTests.cs::AIContextProviderTests::GetService_RequestingExactContextProviderType_ReturnsContextProvider",
+  "AIContextProviderTests.cs::AIContextProviderTests::GetService_RequestingUnrelatedType_ReturnsNull",
+  "AIContextProviderTests.cs::AIContextProviderTests::GetService_WithServiceKey_ReturnsNull",
+  "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::GetService_ReturnsProviderForMessageAIContextProviderType",
+]
+
+[[skip]]
+reason = "Trivial: a getter returns the value that the constructor or the setter got."
+tests = [
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokedContext_Agent_ReturnsConstructorValue",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokedContext_ResponseMessages_Roundtrips",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokedContext_Session_ReturnsConstructorValue",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokingContext_AIContext_ConstructorValueRoundtrips",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokingContext_Agent_ReturnsConstructorValue",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokingContext_Session_ReturnsConstructorValue",
+  "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingContext_Properties_Roundtrip",
+  "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingContext_RequestMessages_SetterAcceptsValidValue",
+  "AIContextTests.cs::AIContextTests::SetAIFunctionsRoundtrips",
+  "AIContextTests.cs::AIContextTests::SetInstructionsRoundtrips",
+  "AIContextTests.cs::AIContextTests::SetMessagesRoundtrips",
+]
+
+[[skip]]
+reason = "Python differs: a provider always gets a session. The agent makes a private one when the caller gives none."
+tests = [
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokedContext_Session_CanBeNull",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokingContext_Session_CanBeNull",
+  "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingContext_Constructor_AllowsNullSession",
+]
+
+[[skip]]
+reason = "Python differs: a provider is not called after a failed run, so there is no error to hand over."
+tests = [
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokedContext_InvokeException_Roundtrips",
+]
+
+[[skip]]
+reason = "Python differs in the order: loaded history and messages of a provider go before the input of the caller. .NET puts messages of a provider last. In both, every message reaches the model; Python proves its order in test_chat_client_agent_prepare_session_and_messages and test_chat_agent_context_instructions_in_messages."
+tests = [
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokingCoreAsync_CallsProvideAIContextAndReturnsMergedContextAsync",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokingCoreAsync_MergesWithOriginalUnfilteredMessagesAsync",
+  "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingAsync_MergesWithOriginalUnfilteredMessagesAsync",
+  "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingAsync_ReturnsInputAndProvidedMessagesAsync",
+]
+
+[[skip]]
+reason = "C# convenience: one value for each .NET type, stored under the full name of the type. In Python the additional properties are a plain map with text keys."
+tests = [
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::Add_ThrowsArgumentException_WhenSameTypeAddedTwice",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::Add_WithIntValue_StoresValueCorrectly",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::Add_WithMultipleDifferentTypes_StoresAllValues",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::Add_WithStringValue_StoresValueCorrectly",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::Add_WithValidValue_StoresValueUsingTypeName",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::Contains_AfterRemove_ReturnsFalse",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::Contains_WithDifferentType_ReturnsFalse",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::Contains_WithExistingType_ReturnsTrue",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::Contains_WithNonExistingType_ReturnsFalse",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::Remove_CalledTwice_ReturnsFalseOnSecondCall",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::Remove_OnlyRemovesSpecifiedType",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::Remove_WithExistingType_ReturnsTrueAndRemovesValue",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::Remove_WithNonExistingType_ReturnsFalse",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::TryAdd_WithExistingType_ReturnsFalseAndKeepsOriginalValue",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::TryAdd_WithIntValue_ReturnsTrueAndStoresValue",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::TryAdd_WithMultipleDifferentTypes_StoresAllValues",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::TryAdd_WithStringValue_ReturnsTrueAndStoresValue",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::TryAdd_WithValidValue_ReturnsTrueAndStoresValue",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::TryGetValue_AfterTryAddFails_ReturnsOriginalValue",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::TryGetValue_WithExistingValue_ReturnsTrueAndValue",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::TryGetValue_WithIntValue_ReturnsCorrectValue",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::TryGetValue_WithNonExistingValue_ReturnsFalseAndNull",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::TryGetValue_WithStringValue_ReturnsCorrectValue",
+  "AdditionalPropertiesExtensionsTests.cs::AdditionalPropertiesExtensionsTests::TryGetValue_WithWrongType_ReturnsFalse",
+]
+
+[[skip]]
+reason = "C# only: equality operators and hash codes that are written by hand. In Python the mark is plain JSON data, and Rust derives the comparison."
+tests = [
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::EqualityOperator_WithBothDefault_ReturnsTrue",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::EqualityOperator_WithDifferentSourceIdOnly_ReturnsFalse",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::EqualityOperator_WithDifferentSourceTypeOnly_ReturnsFalse",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::EqualityOperator_WithDifferentValues_ReturnsFalse",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::EqualityOperator_WithEqualValues_ReturnsTrue",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::Equals_BothDefaultValues_ReturnsTrue",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::Equals_WithBothNullSourceIds_ReturnsTrue",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::Equals_WithDifferentCaseSourceId_ReturnsFalse",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::Equals_WithDifferentSourceId_ReturnsFalse",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::Equals_WithDifferentSourceTypeAndSourceId_ReturnsFalse",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::Equals_WithDifferentSourceType_ReturnsFalse",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::Equals_WithOneNullSourceId_ReturnsFalse",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::Equals_WithSameSourceTypeAndSourceId_ReturnsTrue",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::GetHashCode_ConsistentWithEquals",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::GetHashCode_WithDifferentSourceId_ReturnsDifferentHashCode",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::GetHashCode_WithDifferentSourceType_ReturnsDifferentHashCode",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::GetHashCode_WithNullSourceId_DoesNotThrow",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::GetHashCode_WithSameValues_ReturnsSameHashCode",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::InequalityOperator_WithBothDefault_ReturnsFalse",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::InequalityOperator_WithDifferentSourceIdOnly_ReturnsTrue",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::InequalityOperator_WithDifferentSourceTypeOnly_ReturnsTrue",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::InequalityOperator_WithDifferentValues_ReturnsTrue",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::InequalityOperator_WithEqualValues_ReturnsFalse",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::ObjectEquals_WithBoxedDifferentAttribution_ReturnsFalse",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::ObjectEquals_WithDifferentType_ReturnsFalse",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::ObjectEquals_WithEqualAttribution_ReturnsTrue",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::ObjectEquals_WithNullObject_ReturnsFalse",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::EqualityOperator_StaticWithNewInstanceHavingSameValue_ReturnsTrue",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::EqualityOperator_WithDefaultValues_ReturnsTrue",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::EqualityOperator_WithDifferentValues_ReturnsFalse",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::EqualityOperator_WithEqualValues_ReturnsTrue",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::EqualityOperator_WithStaticInstances_ReturnsTrue",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::Equals_StaticExternalWithNewInstanceHavingSameValue_ReturnsTrue",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::Equals_WithDifferentCase_ReturnsFalse",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::Equals_WithDifferentValue_ReturnsFalse",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::Equals_WithEqualValue_ReturnsTrue",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::Equals_WithNullObject_ReturnsFalse",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::Equals_WithSameInstance_ReturnsTrue",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::GetHashCode_ConsistentWithEquals",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::GetHashCode_WithDifferentValue_ReturnsDifferentHashCode",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::GetHashCode_WithSameValue_ReturnsSameHashCode",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::IEquatable_ImplementedCorrectly",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::InequalityOperator_DifferentStaticInstances_ReturnsTrue",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::InequalityOperator_WithBothDefault_ReturnsFalse",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::InequalityOperator_WithDifferentValues_ReturnsTrue",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::InequalityOperator_WithEqualValues_ReturnsFalse",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::ObjectEquals_WithDifferentType_ReturnsFalse",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::ObjectEquals_WithEqualAgentRequestMessageSource_ReturnsTrue",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::ObjectEquals_WithNullObject_ReturnsFalse",
+]
+
+[[skip]]
+reason = "Trivial: reading the source id gives the id that was written, or nothing when there is none."
+tests = [
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::Constructor_SetsSourceTypeAndSourceId",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceId_WithAttribution_ReturnsSourceId",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceId_WithDifferentSourceIds_ReturnsCorrectSourceId",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceId_WithEmptyAdditionalProperties_ReturnsNull",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceId_WithMultipleProperties_ReturnsCorrectSourceId",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceId_WithNoAdditionalProperties_ReturnsNull",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceId_WithNullAdditionalProperties_ReturnsNull",
+]
+
+[[skip]]
+reason = "Python differs: a mark that already exists keeps its first source (test_extend_messages_does_not_overwrite_existing_attribution). .NET replaces it with the new source."
+tests = [
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::AsAgentRequestMessageSourcedMessage_WithDifferentSourceId_ReturnsClonesMessageWithNewAttribution",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::AsAgentRequestMessageSourcedMessage_WithDifferentSourceType_ReturnsClonesMessageWithNewAttribution",
+]
+
+[[skip]]
+reason = "Python differs: a mark that is not an object (a text, for example) stays as it is when a provider adds the message. .NET replaces it with a correct mark."
+tests = [
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::AsAgentRequestMessageSourcedMessage_WithWrongAttributionType_ReturnsClonesMessageWithNewAttribution",
+]
+
+[[skip]]
+reason = "Python differs: the source id is required. .NET allows a source without an id."
+tests = [
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::Constructor_WithNullSourceId_SetsNullSourceId",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::AsAgentRequestMessageSourcedMessage_WithDefaultNullSourceId_ReturnsClonesMessageWithNullSourceId",
+]
+
+[[skip]]
+reason = "Python differs: it always copies the message. .NET returns the same object when the mark is already right."
+tests = [
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::AsAgentRequestMessageSourcedMessage_WithMatchingSourceTypeAndNullSourceId_ReturnsSameInstance",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::AsAgentRequestMessageSourcedMessage_WithMatchingSourceTypeAndSourceId_ReturnsSameInstance",
+]
+
+[[skip]]
+reason = "C# only: the test passes null for a required argument. Rust does not compile such a call."
+tests = [
+  "AIAgentTests.cs::AIAgentTests::GetService_WithNullServiceType_ThrowsArgumentNullException",
+  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::ToAgentResponseWithInvalidArgsThrows",
+  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponse_WithNullArgument_ThrowsArgumentNullException",
+  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponseUpdate_WithNullArgument_ThrowsArgumentNullException",
+  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponseUpdatesAsync_WithNullArgument_ThrowsArgumentNullExceptionAsync",
+  "AgentRunContextTests.cs::AgentRunContextTests::Constructor_NullAgent_ThrowsArgumentNullException",
+  "AgentRunContextTests.cs::AgentRunContextTests::Constructor_NullRequestMessages_ThrowsArgumentNullException",
+  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::GetServiceThrowsForNullType",
+  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::RequiresInnerAgent",
+  "FeatureUsageTests.cs::FeatureUsageTests::ApplyToUserAgent_NullUserAgent_ThrowsArgumentNullException",
+]
+
+[[skip]]
+reason = "The test only reads a value back that was set, or an empty default. There is no behavior to prove."
+tests = [
+  "AIAgentMetadataTests.cs::AIAgentMetadataTests::Constructor_WithNoArguments_SetsProviderNameToNull",
+  "AIAgentMetadataTests.cs::AIAgentMetadataTests::Constructor_WithNullProviderName_SetsProviderNameToNull",
+  "AIAgentMetadataTests.cs::AIAgentMetadataTests::Constructor_WithProviderName_SetsProperty",
+  "AIAgentTests.cs::AIAgentTests::Description_ReturnsNullByDefault",
+  "AgentResponseTests.cs::AgentResponseTests::ConstructorWithMessagesRoundtrips",
+  "AgentResponseTests.cs::AgentResponseTests::PropertiesRoundtrip",
+  "AgentResponseUpdateTests.cs::AgentResponseUpdateTests::ConstructorPropsDefaulted",
+  "AgentResponseUpdateTests.cs::AgentResponseUpdateTests::PropertiesRoundtrip",
+]
+
+[[skip]]
+reason = "The end-to-end test of the same type (RunAsyncGeneric_...EndToEnd) runs the same code and proves the same result. It is in the list `new`."
+tests = [
+  "AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::AgentResponseGeneric_Result_UnwrapsPrimitiveFromDataProperty",
+  "AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::AgentResponseGeneric_Result_UnwrapsArrayFromDataProperty",
+  "AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::AgentResponseGeneric_Result_UnwrapsEnumFromDataProperty",
+]
+
+[[skip]]
+reason = "In .NET a response format can exist without a schema. In a typed run in Rust, the type always gives the schema."
+tests = [
+  "AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::WrapNonObjectSchema_WithoutSchema_ThrowsInvalidOperationException",
+]
+
+[[skip]]
+reason = "Python behaves differently: an empty answer gives no typed value and no error. .NET gives an error."
+tests = [
+  "AIAgentStructuredOutputTests.cs::AIAgentStructuredOutputTests::AgentResponseGeneric_Result_ThrowsWhenTextIsEmpty",
+]
+
+[[skip]]
+reason = "C# only: a separate overload for one message. In Rust one message and a list of messages use the same conversion, and other tests use lists."
+tests = [
+  "AIAgentTests.cs::AIAgentTests::InvokeWithSingleMessageCallsMockedInvokeWithMessageInCollectionAsync",
+  "AIAgentTests.cs::AIAgentTests::InvokeStreamingWithSingleMessageCallsMockedInvokeWithMessageInCollectionAsync",
+]
+
+[[skip]]
+reason = "C# only: GetService finds an object by its runtime type, for dependency injection. Python and Rust have no such lookup."
+tests = [
+  "AIAgentTests.cs::AIAgentTests::GetService_Generic_ReturnsCorrectType",
+  "AIAgentTests.cs::AIAgentTests::GetService_Generic_ReturnsNullForUnrelatedType",
+  "AIAgentTests.cs::AIAgentTests::GetService_RequestingAIAgentType_ReturnsAgent",
+  "AIAgentTests.cs::AIAgentTests::GetService_RequestingExactAgentType_ReturnsAgent",
+  "AIAgentTests.cs::AIAgentTests::GetService_RequestingUnrelatedType_ReturnsNull",
+  "AIAgentTests.cs::AIAgentTests::GetService_WithServiceKey_ReturnsNull",
+  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::GetServiceDelegatesToInnerIfKeyIsNotNull",
+  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::GetServiceDelegatesToInnerIfNotCompatibleWithRequest",
+  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::GetServiceReturnsSelfIfCompatibleWithRequestAndKeyIsNull",
+]
+
+[[skip]]
+reason = ".NET keeps the current run in a hidden variable of the task (AIAgent.CurrentRunContext). Python has no such public value: middleware, providers and tools get the run as an argument, so there is nothing to set or to restore."
+tests = [
+  "AIAgentTests.cs::AIAgentTests::RunAsync_Cancellation_RestoresPreviousCurrentRunContextAsync",
+  "AIAgentTests.cs::AIAgentTests::RunAsync_Exception_RestoresPreviousCurrentRunContextAsync",
+  "AIAgentTests.cs::AIAgentTests::RunAsync_IncompleteRun_RestoresCallerContextBeforeAndAfterAwaitAsync",
+  "AIAgentTests.cs::AIAgentTests::RunAsync_NestedRun_RestoresOuterCurrentRunContextAsync",
+  "AIAgentTests.cs::AIAgentTests::RunAsync_SetsCurrentRunContext_AccessibleFromRunCoreAsync",
+  "AIAgentTests.cs::AIAgentTests::RunMethods_ShareMaterializedMessagesWithRunContextAsync",
+  "AIAgentTests.cs::AIAgentTests::RunStreamingAsync_EarlyDisposal_RestoresPreviousCurrentRunContextAsync",
+  "AIAgentTests.cs::AIAgentTests::RunStreamingAsync_SetsCurrentRunContext_AccessibleFromRunCoreStreamingAsync",
+  "AgentRunContextTests.cs::AgentRunContextTests::Agent_ReturnsValueFromConstructor",
+  "AgentRunContextTests.cs::AgentRunContextTests::Constructor_NullAgentRunOptions_DoesNotThrow",
+  "AgentRunContextTests.cs::AgentRunContextTests::Constructor_NullSession_DoesNotThrow",
+  "AgentRunContextTests.cs::AgentRunContextTests::RequestMessages_EmptyCollection_ReturnsEmptyCollection",
+  "AgentRunContextTests.cs::AgentRunContextTests::RequestMessages_ReturnsValueFromConstructor",
+  "AgentRunContextTests.cs::AgentRunContextTests::RunOptions_ReturnsValueFromConstructor",
+  "AgentRunContextTests.cs::AgentRunContextTests::Session_ReturnsValueFromConstructor",
+]
+
+[[skip]]
+reason = "C# only: settings of the .NET JSON serializer (one shared settings object, runtime type information, escape rules, converters for test types)."
+tests = [
+  "AgentAbstractionsJsonUtilitiesTests.cs::AgentAbstractionsJsonUtilitiesTests::DefaultOptions_AllowsReadingNumbersFromStrings_AndOmitsNulls",
+  "AgentAbstractionsJsonUtilitiesTests.cs::AgentAbstractionsJsonUtilitiesTests::DefaultOptions_HasExpectedConfiguration",
+  "AgentAbstractionsJsonUtilitiesTests.cs::AgentAbstractionsJsonUtilitiesTests::DefaultOptions_SerializesEnumsAsStrings",
+  "AgentAbstractionsJsonUtilitiesTests.cs::AgentAbstractionsJsonUtilitiesTests::DefaultOptions_UsesExpectedEscaping",
+  "AgentAbstractionsJsonUtilitiesTests.cs::AgentAbstractionsJsonUtilitiesTests::DefaultOptions_UsesReflectionWhenDefault",
+]
+
+[[skip]]
+reason = "Python behaves differently: it joins the texts inside one message with a space. .NET joins them without a separator."
+tests = [
+  "AgentResponseTests.cs::AgentResponseTests::TextGetConcatenatesAllTextContent",
+]
+
+[[skip]]
+reason = "Python behaves differently: usage and properties go into the update of the last message. .NET makes one more update for them."
+tests = [
+  "AgentResponseTests.cs::AgentResponseTests::ToAgentResponseUpdatesProducesUpdates",
+]
+
+[[skip]]
+reason = "Python behaves differently: a message has no date. Each update gets the date of the response; .NET takes the date of the message."
+tests = [
+  "AgentResponseTests.cs::AgentResponseTests::ToAgentResponseUpdatesPropagatesCreatedAt",
+]
+
+[[skip]]
+reason = "Python behaves differently: a response without messages gives one update with the fields of the response. .NET gives no update for an empty response."
+tests = [
+  "AgentResponseTests.cs::AgentResponseTests::ToAgentResponseUpdatesWithNoMessagesProducesEmptyArray",
+]
+
+[[skip]]
+reason = "Python behaves differently: it keeps the last date, and 1 January 1970 is a normal date. .NET keeps the first date and ignores 1970."
+tests = [
+  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::ToAgentResponse_AlternativeTimestampsAsync",
+  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::ToAgentResponse_TimestampFoldingAsync",
+]
+
+[[skip]]
+reason = "C# only: a class needs a handwritten copy function. In Rust the compiler writes the copy, and an owned map in a copy is always independent."
+tests = [
+  "AgentRunOptionsTests.cs::AgentRunOptionsTests::CloneCreatesIndependentAdditionalPropertiesDictionary",
+  "AgentRunOptionsTests.cs::AgentRunOptionsTests::CloneReturnsNewInstanceWithSameValues",
+  "AgentRunOptionsTests.cs::AgentRunOptionsTests::CloningConstructorCopiesProperties",
+]
+
+[[skip]]
+reason = "Python behaves differently: it reads the variable that turns the usage token off at each use. .NET reads it once."
+tests = [
+  "FeatureUsageTests.cs::FeatureUsageTests::Configuration_IsCachedUntilRefreshedForTests",
+]
+
+[[skip]]
+reason = "The test fixes the order of two checks for a feature number that no caller uses: all feature numbers are constants of the library."
+tests = [
+  "FeatureUsageTests.cs::FeatureUsageTests::MarkUsed_Disabled_DoesNotValidateIndex",
+]
+
+[[skip]]
+reason = "C# only: the test looks at object identity of a cached text, or at C# attributes of the class."
+tests = [
+  "FeatureUsageTests.cs::FeatureUsageTests::GetToken_UnchangedMask_ReturnsCachedTokenInstance",
+  "FeatureUsageTests.cs::FeatureUsageTests::PublicSurface_IsHiddenAndExperimental",
+]

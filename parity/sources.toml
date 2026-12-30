@@ -1,0 +1,180 @@
+# The versions of Microsoft's projects that the lists in catalog/ come from.
+#
+# `name` is the folder below .cache/upstream. `folder` holds the packages of the source, and `packages` are the ones that
+# this project compares. `not_tests` are names that look like tests, but are none. The tool asks for an entry when it cannot tell.
+
+# `lab` is not in the list. Microsoft says that its benchmarks and research tools are not a part of the framework.
+[[source]]
+name = "python"
+language = "python"
+repository = "https://github.com/microsoft/agent-framework"
+tag = "python-1.29.0"
+revision = "cfb601ed0db8b41c6834a85b1d7062af8f28d528"
+license = "MIT"
+folder = "python/packages"
+packages = [
+  "a2a",
+  "ag-ui",
+  "anthropic",
+  "azure-ai-search",
+  "azure-contentunderstanding",
+  "azure-cosmos",
+  "azure-cosmos-memory",
+  "azure-documentdb",
+  "bedrock",
+  "chatkit",
+  "claude",
+  "cohere",
+  "copilotstudio",
+  "core",
+  "declarative",
+  "devui",
+  "duckdb",
+  "foundry",
+  "foundry_hosting",
+  "foundry_hosting_a2a",
+  "foundry_hosting_invocations",
+  "foundry_hosting_responses",
+  "foundry_local",
+  "gemini",
+  "github_copilot",
+  "hosting",
+  "hosting-a2a",
+  "hosting-mcp",
+  "hosting-responses",
+  "hosting-telegram",
+  "hyperlight",
+  "mem0",
+  "mistral",
+  "mongodb",
+  "monty",
+  "nvidia",
+  "ollama",
+  "openai",
+  "oracle",
+  "orchestrations",
+  "postgres",
+  "purview",
+  "qdrant",
+  "redis",
+  "sql-server",
+  "tools",
+  "typesafe",
+]
+
+[[source.not_tests]]
+reason = "Helper classes with a base class of the framework. They have no tests."
+names = [
+  "core/tests/core/test_middleware.py::TestAgentMiddleware",
+  "core/tests/core/test_middleware.py::TestChatMiddleware",
+  "core/tests/core/test_middleware.py::TestFunctionMiddleware",
+]
+
+[[source.not_tests]]
+reason = "A skill with a method that has the name of a test."
+names = ["core/tests/core/test_skills.py::_MixedPropertyMethodSkill"]
+
+[[source.not_tests]]
+reason = "`@executor` makes a part of a workflow from this function."
+names = ["core/tests/workflow/test_agent_executor_tool_calls.py::test_executor"]
+
+[[source.not_tests]]
+reason = "The test client of a web framework, imported under this name."
+names = [
+  "ag-ui/tests/ag_ui/test_endpoint.py::TestClient",
+  "ag-ui/tests/ag_ui/test_http_round_trip.py::TestClient",
+  "ag-ui/tests/ag_ui/test_multi_turn.py::TestClient",
+  "ag-ui/tests/ag_ui/test_workflow_agent_tool_rejection.py::TestClient",
+  "ag-ui/tests/ag_ui/test_workflow_scope_ownership.py::TestClient",
+  "devui/tests/devui/test_server.py::TestClient",
+]
+
+[[source]]
+name = "dotnet"
+language = "dotnet"
+repository = "https://github.com/microsoft/agent-framework"
+tag = "dotnet-1.29.0"
+revision = "05e5fe82a560672d6a04d688e294f5d1732daefc"
+license = "MIT"
+folder = "dotnet/tests"
+packages = [
+  "Aspire.Hosting.AgentFramework.DevUI.UnitTests",
+  "Microsoft.Agents.AI.A2A.UnitTests",
+  "Microsoft.Agents.AI.Abstractions.UnitTests",
+  "Microsoft.Agents.AI.AgentHooks.UnitTests",
+  "Microsoft.Agents.AI.Anthropic.UnitTests",
+  "Microsoft.Agents.AI.AzureAI.Persistent.UnitTests",
+  "Microsoft.Agents.AI.Copilot.UnitTests",
+  "Microsoft.Agents.AI.CosmosNoSql.UnitTests",
+  "Microsoft.Agents.AI.Declarative.UnitTests",
+  "Microsoft.Agents.AI.DevUI.UnitTests",
+  "Microsoft.Agents.AI.FeatureRegistry.UnitTests",
+  "Microsoft.Agents.AI.Foundry.Hosting.Responses.UnitTests",
+  "Microsoft.Agents.AI.Foundry.Hosting.UnitTests",
+  "Microsoft.Agents.AI.Foundry.UnitTests",
+  "Microsoft.Agents.AI.Harness.UnitTests",
+  "Microsoft.Agents.AI.Hosting.A2A.UnitTests",
+  "Microsoft.Agents.AI.Hosting.AGUI.AspNetCore.UnitTests",
+  "Microsoft.Agents.AI.Hosting.AzureStorage.UnitTests",
+  "Microsoft.Agents.AI.Hosting.OpenAI.UnitTests",
+  "Microsoft.Agents.AI.Hosting.UnitTests",
+  "Microsoft.Agents.AI.Hyperlight.UnitTests",
+  "Microsoft.Agents.AI.LocalCodeAct.UnitTests",
+  "Microsoft.Agents.AI.Mcp.UnitTests",
+  "Microsoft.Agents.AI.Mem0.UnitTests",
+  "Microsoft.Agents.AI.OpenAI.UnitTests",
+  "Microsoft.Agents.AI.Purview.UnitTests",
+  "Microsoft.Agents.AI.Tools.Shell.UnitTests",
+  "Microsoft.Agents.AI.UnitTests",
+  "Microsoft.Agents.AI.Valkey.UnitTests",
+  "Microsoft.Agents.AI.Workflows.Declarative.Mcp.UnitTests",
+  "Microsoft.Agents.AI.Workflows.Declarative.UnitTests",
+  "Microsoft.Agents.AI.Workflows.Generators.UnitTests",
+  "Microsoft.Agents.AI.Workflows.UnitTests",
+]
+
+[[source]]
+name = "dotnet-extensions"
+language = "dotnet"
+repository = "https://github.com/dotnet/extensions"
+tag = "v11.0.1"
+revision = "1e8c914781cf8378f3bbb547bcb024518a2be74c"
+license = "MIT"
+folder = "test/Libraries"
+packages = [
+  "Microsoft.Extensions.AI.Abstractions.Tests",
+  "Microsoft.Extensions.AI.Tests",
+  "Microsoft.Extensions.AI.OpenAI.Tests",
+]
+
+[[source]]
+name = "durable-python"
+language = "python"
+repository = "https://github.com/microsoft/agent-framework-durable-extension"
+tag = "main"
+revision = "f390260566eb6a882c9ac4d0f507be1fb464fc90"
+license = "MIT"
+folder = "python/packages"
+packages = ["durabletask", "azurefunctions"]
+
+[[source.not_tests]]
+reason = "The file imports these tests from another package, where they count."
+names = [
+  "azurefunctions/tests/test_live_retention_json_oracles_af.py::test_live_json_oracles_accept_object_key_order_but_preserve_array_order_and_null_presence",
+  "azurefunctions/tests/test_live_retention_json_oracles_af.py::test_live_json_oracles_reject_identical_non_json_objects",
+  "azurefunctions/tests/test_live_retention_json_oracles_af.py::test_live_json_oracles_reject_nonfinite_values_even_when_python_equality_would_skip_serialization",
+  "azurefunctions/tests/test_live_retention_json_oracles_af.py::test_live_json_oracles_reject_python_equal_but_wire_distinct_values",
+]
+
+[[source]]
+name = "durable-dotnet"
+language = "dotnet"
+repository = "https://github.com/microsoft/agent-framework-durable-extension"
+tag = "main"
+revision = "f390260566eb6a882c9ac4d0f507be1fb464fc90"
+license = "MIT"
+folder = "dotnet/tests"
+packages = [
+  "Microsoft.Agents.AI.DurableTask.UnitTests",
+  "Microsoft.Agents.AI.Hosting.AzureFunctions.UnitTests",
+]

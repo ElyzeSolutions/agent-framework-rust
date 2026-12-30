@@ -1,0 +1,525 @@
+{
+  "why": "A recorded stream with the tools of a remote server. The events are from the test `McpToolCall_ApprovalNotRequired_Streaming` of dotnet/extensions 11.0.1. Deltas in a row are joined.",
+  "agent": {"history": "memory"},
+  "turns": [
+    {
+      "input": "Where is the README.md of the abstractions?",
+      "model": [
+        {
+          "raw": {
+            "events": [
+              {
+                "type": "response.created",
+                "sequence_number": 0,
+                "response": {
+                  "id": "resp_68be44fd7298819e82fd82c8516e970d03a2537be0e84a54",
+                  "object": "response",
+                  "created_at": 1757299965,
+                  "status": "in_progress",
+                  "background": false,
+                  "error": null,
+                  "incomplete_details": null,
+                  "instructions": null,
+                  "max_output_tokens": null,
+                  "max_tool_calls": null,
+                  "model": "gpt-4o-mini-2024-07-18",
+                  "output": [],
+                  "parallel_tool_calls": true,
+                  "previous_response_id": null,
+                  "prompt_cache_key": null,
+                  "reasoning": {"effort": null, "summary": null},
+                  "safety_identifier": null,
+                  "service_tier": "auto",
+                  "store": true,
+                  "temperature": 1.0,
+                  "text": {"format": {"type": "text"}, "verbosity": "medium"},
+                  "tool_choice": "auto",
+                  "tools": [
+                    {
+                      "type": "mcp",
+                      "allowed_tools": null,
+                      "headers": null,
+                      "require_approval": "never",
+                      "server_description": null,
+                      "server_label": "deepwiki",
+                      "server_url": "https://mcp.deepwiki.com/<redacted>"
+                    }
+                  ],
+                  "top_logprobs": 0,
+                  "top_p": 1.0,
+                  "truncation": "disabled",
+                  "usage": null,
+                  "user": null,
+                  "metadata": {}
+                }
+              },
+              {
+                "type": "response.in_progress",
+                "sequence_number": 1,
+                "response": {
+                  "id": "resp_68be44fd7298819e82fd82c8516e970d03a2537be0e84a54",
+                  "object": "response",
+                  "created_at": 1757299965,
+                  "status": "in_progress",
+                  "background": false,
+                  "error": null,
+                  "incomplete_details": null,
+                  "instructions": null,
+                  "max_output_tokens": null,
+                  "max_tool_calls": null,
+                  "model": "gpt-4o-mini-2024-07-18",
+                  "output": [],
+                  "parallel_tool_calls": true,
+                  "previous_response_id": null,
+                  "prompt_cache_key": null,
+                  "reasoning": {"effort": null, "summary": null},
+                  "safety_identifier": null,
+                  "service_tier": "auto",
+                  "store": true,
+                  "temperature": 1.0,
+                  "text": {"format": {"type": "text"}, "verbosity": "medium"},
+                  "tool_choice": "auto",
+                  "tools": [
+                    {
+                      "type": "mcp",
+                      "allowed_tools": null,
+                      "headers": null,
+                      "require_approval": "never",
+                      "server_description": null,
+                      "server_label": "deepwiki",
+                      "server_url": "https://mcp.deepwiki.com/<redacted>"
+                    }
+                  ],
+                  "top_logprobs": 0,
+                  "top_p": 1.0,
+                  "truncation": "disabled",
+                  "usage": null,
+                  "user": null,
+                  "metadata": {}
+                }
+              },
+              {
+                "type": "response.output_item.added",
+                "sequence_number": 2,
+                "output_index": 0,
+                "item": {
+                  "id": "mcpl_68be44fd8f68819eba7a74a2f6d27a5a03a2537be0e84a54",
+                  "type": "mcp_list_tools",
+                  "server_label": "deepwiki",
+                  "tools": []
+                }
+              },
+              {
+                "type": "response.mcp_list_tools.in_progress",
+                "sequence_number": 3,
+                "output_index": 0,
+                "item_id": "mcpl_68be44fd8f68819eba7a74a2f6d27a5a03a2537be0e84a54"
+              },
+              {
+                "type": "response.mcp_list_tools.completed",
+                "sequence_number": 4,
+                "output_index": 0,
+                "item_id": "mcpl_68be44fd8f68819eba7a74a2f6d27a5a03a2537be0e84a54"
+              },
+              {
+                "type": "response.output_item.done",
+                "sequence_number": 5,
+                "output_index": 0,
+                "item": {
+                  "id": "mcpl_68be44fd8f68819eba7a74a2f6d27a5a03a2537be0e84a54",
+                  "type": "mcp_list_tools",
+                  "server_label": "deepwiki",
+                  "tools": [
+                    {
+                      "annotations": {"read_only": false},
+                      "description": "Get a list of documentation topics for a GitHub repository",
+                      "input_schema": {
+                        "type": "object",
+                        "properties": {
+                          "repoName": {
+                            "type": "string",
+                            "description": "GitHub repository: owner/repo (e.g. \"facebook/react\")"
+                          }
+                        },
+                        "required": ["repoName"],
+                        "additionalProperties": false,
+                        "$schema": "http://json-schema.org/draft-07/schema#"
+                      },
+                      "name": "read_wiki_structure"
+                    },
+                    {
+                      "annotations": {"read_only": false},
+                      "description": "View documentation about a GitHub repository",
+                      "input_schema": {
+                        "type": "object",
+                        "properties": {
+                          "repoName": {
+                            "type": "string",
+                            "description": "GitHub repository: owner/repo (e.g. \"facebook/react\")"
+                          }
+                        },
+                        "required": ["repoName"],
+                        "additionalProperties": false,
+                        "$schema": "http://json-schema.org/draft-07/schema#"
+                      },
+                      "name": "read_wiki_contents"
+                    },
+                    {
+                      "annotations": {"read_only": false},
+                      "description": "Ask any question about a GitHub repository",
+                      "input_schema": {
+                        "type": "object",
+                        "properties": {
+                          "repoName": {
+                            "type": "string",
+                            "description": "GitHub repository: owner/repo (e.g. \"facebook/react\")"
+                          },
+                          "question": {"type": "string", "description": "The question to ask about the repository"}
+                        },
+                        "required": ["repoName", "question"],
+                        "additionalProperties": false,
+                        "$schema": "http://json-schema.org/draft-07/schema#"
+                      },
+                      "name": "ask_question"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "response.output_item.added",
+                "sequence_number": 6,
+                "output_index": 1,
+                "item": {
+                  "id": "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54",
+                  "type": "mcp_call",
+                  "approval_request_id": null,
+                  "arguments": "",
+                  "error": null,
+                  "name": "read_wiki_structure",
+                  "output": null,
+                  "server_label": "deepwiki"
+                }
+              },
+              {
+                "type": "response.mcp_call.in_progress",
+                "sequence_number": 7,
+                "output_index": 1,
+                "item_id": "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54"
+              },
+              {
+                "type": "response.mcp_call_arguments.delta",
+                "sequence_number": 8,
+                "output_index": 1,
+                "item_id": "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54",
+                "delta": "{\"repoName\":\"dotnet/extensions\"}",
+                "obfuscation": ""
+              },
+              {
+                "type": "response.mcp_call_arguments.done",
+                "sequence_number": 9,
+                "output_index": 1,
+                "item_id": "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54",
+                "arguments": "{\"repoName\":\"dotnet/extensions\"}"
+              },
+              {
+                "type": "response.mcp_call.completed",
+                "sequence_number": 10,
+                "output_index": 1,
+                "item_id": "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54"
+              },
+              {
+                "type": "response.output_item.done",
+                "sequence_number": 11,
+                "output_index": 1,
+                "item": {
+                  "id": "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54",
+                  "type": "mcp_call",
+                  "approval_request_id": null,
+                  "arguments": "{\"repoName\":\"dotnet/extensions\"}",
+                  "error": null,
+                  "name": "read_wiki_structure",
+                  "output": "Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Core Abstractions\n  - 3.2 AI Function System\n  - 3.3 Chat Completion\n  - 3.4 Caching System\n  - 3.5 Evaluation and Reporting\n- 4 HTTP Resilience and Diagnostics\n  - 4.1 Standard Resilience\n  - 4.2 Hedging Strategies\n- 5 Telemetry and Compliance\n- 6 Testing Infrastructure\n  - 6.1 AI Service Integration Testing\n  - 6.2 Time Provider Testing",
+                  "server_label": "deepwiki"
+                }
+              },
+              {
+                "type": "response.output_item.added",
+                "sequence_number": 12,
+                "output_index": 2,
+                "item": {
+                  "id": "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54",
+                  "type": "mcp_call",
+                  "approval_request_id": null,
+                  "arguments": "",
+                  "error": null,
+                  "name": "ask_question",
+                  "output": null,
+                  "server_label": "deepwiki"
+                }
+              },
+              {
+                "type": "response.mcp_call.in_progress",
+                "sequence_number": 13,
+                "output_index": 2,
+                "item_id": "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54"
+              },
+              {
+                "type": "response.mcp_call_arguments.delta",
+                "sequence_number": 14,
+                "output_index": 2,
+                "item_id": "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54",
+                "delta": "{\"repoName\":\"dotnet/extensions\",\"question\":\"What is the path to the README.md file for Microsoft.Extensions.AI.Abstractions?\"}",
+                "obfuscation": "IT"
+              },
+              {
+                "type": "response.mcp_call_arguments.done",
+                "sequence_number": 15,
+                "output_index": 2,
+                "item_id": "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54",
+                "arguments": "{\"repoName\":\"dotnet/extensions\",\"question\":\"What is the path to the README.md file for Microsoft.Extensions.AI.Abstractions?\"}"
+              },
+              {
+                "type": "response.mcp_call.completed",
+                "sequence_number": 16,
+                "output_index": 2,
+                "item_id": "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54"
+              },
+              {
+                "type": "response.output_item.done",
+                "sequence_number": 17,
+                "output_index": 2,
+                "item": {
+                  "id": "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54",
+                  "type": "mcp_call",
+                  "approval_request_id": null,
+                  "arguments": "{\"repoName\":\"dotnet/extensions\",\"question\":\"What is the path to the README.md file for Microsoft.Extensions.AI.Abstractions?\"}",
+                  "error": null,
+                  "name": "ask_question",
+                  "output": "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstractions/README.md` . This file provides an overview of the `Microsoft.Extensions.AI.Abstractions` library, including installation instructions and usage examples for its core components like `IChatClient` and `IEmbeddingGenerator`   .\n\n## README.md Content Overview\nThe `README.md` file for `Microsoft.Extensions.AI.Abstractions` details the purpose of the library, which is to provide abstractions for generative AI components . It includes instructions on how to install the NuGet package `Microsoft.Extensions.AI.Abstractions` .\n\nThe document also provides usage examples for the `IChatClient` interface, which defines methods for interacting with AI services that offer \"chat\" capabilities . This includes examples for requesting both complete and streaming chat responses  .\n\nFurthermore, the `README.md` explains the `IEmbeddingGenerator` interface, which is used for generating vector embeddings from input values . It demonstrates how to use `GenerateAsync` to create embeddings . The file also discusses how both `IChatClient` and `IEmbeddingGenerator` implementations can be layered to create pipelines of functionality, incorporating features like caching and telemetry  .\n\nNotes:\nThe user's query specifically asked for the path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions`. The provided codebase context, particularly the wiki page for \"AI Extensions Framework\", directly lists this file as a relevant source file . The content of the `README.md` file itself further confirms its relevance to the `Microsoft.Extensions.AI.Abstractions` library.\n\nWiki pages you might want to explore:\n- [AI Extensions Framework (dotnet/extensions)](/wiki/dotnet/extensions#3)\n- [Chat Completion (dotnet/extensions)](/wiki/dotnet/extensions#3.3)\n\nView this search on DeepWiki: https://deepwiki.com/search/what-is-the-path-to-the-readme_bb6bee43-3136-4b21-bc5d-02ca1611d857\n",
+                  "server_label": "deepwiki"
+                }
+              },
+              {
+                "type": "response.output_item.added",
+                "sequence_number": 18,
+                "output_index": 3,
+                "item": {
+                  "id": "msg_68be450c39e8819eb9bf6fcb9fd16ecb03a2537be0e84a54",
+                  "type": "message",
+                  "status": "in_progress",
+                  "content": [],
+                  "role": "assistant"
+                }
+              },
+              {
+                "type": "response.content_part.added",
+                "sequence_number": 19,
+                "item_id": "msg_68be450c39e8819eb9bf6fcb9fd16ecb03a2537be0e84a54",
+                "output_index": 3,
+                "content_index": 0,
+                "part": {"type": "output_text", "annotations": [], "logprobs": [], "text": ""}
+              },
+              {
+                "type": "response.output_text.delta",
+                "sequence_number": 20,
+                "item_id": "msg_68be450c39e8819eb9bf6fcb9fd16ecb03a2537be0e84a54",
+                "output_index": 3,
+                "content_index": 0,
+                "delta": "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `dotnet/extensions` repository is:\n\n```\nsrc/Libraries/Microsoft.Extensions.AI.Abstractions/README.md\n```\n\nThis file provides an overview of the library, installation instructions, and usage examples for its core components. If you have any more questions about it, feel free to ask!",
+                "logprobs": [],
+                "obfuscation": "a5sNdjeWpJXIK"
+              },
+              {
+                "type": "response.output_text.done",
+                "sequence_number": 21,
+                "item_id": "msg_68be450c39e8819eb9bf6fcb9fd16ecb03a2537be0e84a54",
+                "output_index": 3,
+                "content_index": 0,
+                "text": "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `dotnet/extensions` repository is:\n\n```\nsrc/Libraries/Microsoft.Extensions.AI.Abstractions/README.md\n```\n\nThis file provides an overview of the library, installation instructions, and usage examples for its core components. If you have any more questions about it, feel free to ask!",
+                "logprobs": []
+              },
+              {
+                "type": "response.content_part.done",
+                "sequence_number": 22,
+                "item_id": "msg_68be450c39e8819eb9bf6fcb9fd16ecb03a2537be0e84a54",
+                "output_index": 3,
+                "content_index": 0,
+                "part": {
+                  "type": "output_text",
+                  "annotations": [],
+                  "logprobs": [],
+                  "text": "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `dotnet/extensions` repository is:\n\n```\nsrc/Libraries/Microsoft.Extensions.AI.Abstractions/README.md\n```\n\nThis file provides an overview of the library, installation instructions, and usage examples for its core components. If you have any more questions about it, feel free to ask!"
+                }
+              },
+              {
+                "type": "response.output_item.done",
+                "sequence_number": 23,
+                "output_index": 3,
+                "item": {
+                  "id": "msg_68be450c39e8819eb9bf6fcb9fd16ecb03a2537be0e84a54",
+                  "type": "message",
+                  "status": "completed",
+                  "content": [
+                    {
+                      "type": "output_text",
+                      "annotations": [],
+                      "logprobs": [],
+                      "text": "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `dotnet/extensions` repository is:\n\n```\nsrc/Libraries/Microsoft.Extensions.AI.Abstractions/README.md\n```\n\nThis file provides an overview of the library, installation instructions, and usage examples for its core components. If you have any more questions about it, feel free to ask!"
+                    }
+                  ],
+                  "role": "assistant"
+                }
+              },
+              {
+                "type": "response.completed",
+                "sequence_number": 24,
+                "response": {
+                  "id": "resp_68be44fd7298819e82fd82c8516e970d03a2537be0e84a54",
+                  "object": "response",
+                  "created_at": 1757299965,
+                  "status": "completed",
+                  "background": false,
+                  "error": null,
+                  "incomplete_details": null,
+                  "instructions": null,
+                  "max_output_tokens": null,
+                  "max_tool_calls": null,
+                  "model": "gpt-4o-mini-2024-07-18",
+                  "output": [
+                    {
+                      "id": "mcpl_68be44fd8f68819eba7a74a2f6d27a5a03a2537be0e84a54",
+                      "type": "mcp_list_tools",
+                      "server_label": "deepwiki",
+                      "tools": [
+                        {
+                          "annotations": {"read_only": false},
+                          "description": "Get a list of documentation topics for a GitHub repository",
+                          "input_schema": {
+                            "type": "object",
+                            "properties": {
+                              "repoName": {
+                                "type": "string",
+                                "description": "GitHub repository: owner/repo (e.g. \"facebook/react\")"
+                              }
+                            },
+                            "required": ["repoName"],
+                            "additionalProperties": false,
+                            "$schema": "http://json-schema.org/draft-07/schema#"
+                          },
+                          "name": "read_wiki_structure"
+                        },
+                        {
+                          "annotations": {"read_only": false},
+                          "description": "View documentation about a GitHub repository",
+                          "input_schema": {
+                            "type": "object",
+                            "properties": {
+                              "repoName": {
+                                "type": "string",
+                                "description": "GitHub repository: owner/repo (e.g. \"facebook/react\")"
+                              }
+                            },
+                            "required": ["repoName"],
+                            "additionalProperties": false,
+                            "$schema": "http://json-schema.org/draft-07/schema#"
+                          },
+                          "name": "read_wiki_contents"
+                        },
+                        {
+                          "annotations": {"read_only": false},
+                          "description": "Ask any question about a GitHub repository",
+                          "input_schema": {
+                            "type": "object",
+                            "properties": {
+                              "repoName": {
+                                "type": "string",
+                                "description": "GitHub repository: owner/repo (e.g. \"facebook/react\")"
+                              },
+                              "question": {"type": "string", "description": "The question to ask about the repository"}
+                            },
+                            "required": ["repoName", "question"],
+                            "additionalProperties": false,
+                            "$schema": "http://json-schema.org/draft-07/schema#"
+                          },
+                          "name": "ask_question"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54",
+                      "type": "mcp_call",
+                      "approval_request_id": null,
+                      "arguments": "{\"repoName\":\"dotnet/extensions\"}",
+                      "error": null,
+                      "name": "read_wiki_structure",
+                      "output": "Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Core Abstractions\n  - 3.2 AI Function System\n  - 3.3 Chat Completion\n  - 3.4 Caching System\n  - 3.5 Evaluation and Reporting\n- 4 HTTP Resilience and Diagnostics\n  - 4.1 Standard Resilience\n  - 4.2 Hedging Strategies\n- 5 Telemetry and Compliance\n- 6 Testing Infrastructure\n  - 6.1 AI Service Integration Testing\n  - 6.2 Time Provider Testing",
+                      "server_label": "deepwiki"
+                    },
+                    {
+                      "id": "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54",
+                      "type": "mcp_call",
+                      "approval_request_id": null,
+                      "arguments": "{\"repoName\":\"dotnet/extensions\",\"question\":\"What is the path to the README.md file for Microsoft.Extensions.AI.Abstractions?\"}",
+                      "error": null,
+                      "name": "ask_question",
+                      "output": "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstractions/README.md` . This file provides an overview of the `Microsoft.Extensions.AI.Abstractions` library, including installation instructions and usage examples for its core components like `IChatClient` and `IEmbeddingGenerator`   .\n\n## README.md Content Overview\nThe `README.md` file for `Microsoft.Extensions.AI.Abstractions` details the purpose of the library, which is to provide abstractions for generative AI components . It includes instructions on how to install the NuGet package `Microsoft.Extensions.AI.Abstractions` .\n\nThe document also provides usage examples for the `IChatClient` interface, which defines methods for interacting with AI services that offer \"chat\" capabilities . This includes examples for requesting both complete and streaming chat responses  .\n\nFurthermore, the `README.md` explains the `IEmbeddingGenerator` interface, which is used for generating vector embeddings from input values . It demonstrates how to use `GenerateAsync` to create embeddings . The file also discusses how both `IChatClient` and `IEmbeddingGenerator` implementations can be layered to create pipelines of functionality, incorporating features like caching and telemetry  .\n\nNotes:\nThe user's query specifically asked for the path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions`. The provided codebase context, particularly the wiki page for \"AI Extensions Framework\", directly lists this file as a relevant source file . The content of the `README.md` file itself further confirms its relevance to the `Microsoft.Extensions.AI.Abstractions` library.\n\nWiki pages you might want to explore:\n- [AI Extensions Framework (dotnet/extensions)](/wiki/dotnet/extensions#3)\n- [Chat Completion (dotnet/extensions)](/wiki/dotnet/extensions#3.3)\n\nView this search on DeepWiki: https://deepwiki.com/search/what-is-the-path-to-the-readme_bb6bee43-3136-4b21-bc5d-02ca1611d857\n",
+                      "server_label": "deepwiki"
+                    },
+                    {
+                      "id": "msg_68be450c39e8819eb9bf6fcb9fd16ecb03a2537be0e84a54",
+                      "type": "message",
+                      "status": "completed",
+                      "content": [
+                        {
+                          "type": "output_text",
+                          "annotations": [],
+                          "logprobs": [],
+                          "text": "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `dotnet/extensions` repository is:\n\n```\nsrc/Libraries/Microsoft.Extensions.AI.Abstractions/README.md\n```\n\nThis file provides an overview of the library, installation instructions, and usage examples for its core components. If you have any more questions about it, feel free to ask!"
+                        }
+                      ],
+                      "role": "assistant"
+                    }
+                  ],
+                  "parallel_tool_calls": true,
+                  "previous_response_id": null,
+                  "prompt_cache_key": null,
+                  "reasoning": {"effort": null, "summary": null},
+                  "safety_identifier": null,
+                  "service_tier": "default",
+                  "store": true,
+                  "temperature": 1.0,
+                  "text": {"format": {"type": "text"}, "verbosity": "medium"},
+                  "tool_choice": "auto",
+                  "tools": [
+                    {
+                      "type": "mcp",
+                      "allowed_tools": null,
+                      "headers": null,
+                      "require_approval": "never",
+                      "server_description": null,
+                      "server_label": "deepwiki",
+                      "server_url": "https://mcp.deepwiki.com/<redacted>"
+                    }
+                  ],
+                  "top_logprobs": 0,
+                  "top_p": 1.0,
+                  "truncation": "disabled",
+                  "usage": {
+                    "input_tokens": 1420,
+                    "input_tokens_details": {"cached_tokens": 0},
+                    "output_tokens": 149,
+                    "output_tokens_details": {"reasoning_tokens": 0},
+                    "total_tokens": 1569
+                  },
+                  "user": null,
+                  "metadata": {}
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {"input": "Thanks.", "model": [{"items": [{"text": "Bye."}]}]}
+  ]
+}

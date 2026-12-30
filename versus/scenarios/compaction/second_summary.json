@@ -1,0 +1,38 @@
+{
+  "why": "Two summaries in one run without a stream. The Python framework puts messages of the first summary into the second one again, see `python-surprises.md`.",
+  "modes": ["whole"],
+  "agent": {
+    "instructions": "Compare the cities.",
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "results": [
+          {"value": "Bern: sun"},
+          {"value": "Basel: rain"},
+          {"value": "Geneva: snow"},
+          {"value": "Zurich: fog"},
+          {"value": "Lugano: wind"}
+        ]
+      }
+    ],
+    "compaction": {"strategy": "summarization", "target_count": 4, "threshold": 4}
+  },
+  "turns": [
+    {
+      "input": "Where is the best weather?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Basel"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Geneva"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Zurich"}}}]},
+        {"items": [{"text": "First summary."}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Lugano"}}}]},
+        {"items": [{"text": "Second summary."}]},
+        {"items": [{"text": "Bern."}]}
+      ]
+    }
+  ]
+}

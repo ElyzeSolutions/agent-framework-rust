@@ -1,0 +1,12 @@
+{
+  "why": "The first request fails. The session stays as it was, and the next run works.",
+  "agent": {"history": "memory"},
+  "turns": [
+    {
+      "input": "Hello",
+      "must_fail": "model_request_failed",
+      "model": [{"http_error": {"status": 500, "code": "server_error", "message": "The server had an error."}}]
+    },
+    {"input": "Hello", "model": [{"items": [{"text": "Hi."}]}]}
+  ]
+}

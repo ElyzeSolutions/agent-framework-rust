@@ -1,0 +1,63 @@
+{
+  "stream": {
+    "turns": [
+      {
+        "error": {
+          "kind": "model_request_failed",
+          "text": "(\"<class 'agent_framework_openai._chat_client.OpenAIChatClient'> service failed to complete the prompt: Error code: 429 - Too many requests.\", RateLimitError('Error code: 429 - Too many requests.'))",
+          "type": "ChatClientException"
+        },
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [{"content":[{"text":"Hello","type":"input_text"}],"role":"user","type":"message"}],
+              "model": "test-model",
+              "store": false,
+              "stream": true
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "session": {"service_session_id":null,"session_id":"<session_id-1>","state":{"in_memory":{}},"type":"session"},
+        "updates": []
+      }
+    ]
+  },
+  "whole": {
+    "turns": [
+      {
+        "error": {
+          "kind": "model_request_failed",
+          "text": "(\"<class 'agent_framework_openai._chat_client.OpenAIChatClient'> service failed to complete the prompt: Error code: 429 - Too many requests.\", RateLimitError('Error code: 429 - Too many requests.'))",
+          "type": "ChatClientException"
+        },
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [{"content":[{"text":"Hello","type":"input_text"}],"role":"user","type":"message"}],
+              "model": "test-model",
+              "store": false,
+              "stream": false
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "session": {"service_session_id":null,"session_id":"<session_id-1>","state":{"in_memory":{}},"type":"session"}
+      }
+    ]
+  }
+}

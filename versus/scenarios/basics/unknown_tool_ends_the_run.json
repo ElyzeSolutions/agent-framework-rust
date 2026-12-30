@@ -1,0 +1,29 @@
+{
+  "why": "With `terminate_on_unknown_calls` an unknown tool ends the run before any call of the batch runs.",
+  "agent": {
+    "history": "memory",
+    "function_invocation": {"terminate_on_unknown_calls": true},
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "must_fail": "unknown_tool",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "get_weather", "arguments": {"city": "Bern"}}},
+            {"call": {"name": "get_wether", "arguments": {"city": "Bern"}}}
+          ]
+        }
+      ]
+    }
+  ]
+}

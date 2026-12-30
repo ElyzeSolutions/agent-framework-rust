@@ -1,0 +1,25 @@
+{
+  "why": "A tool with `max_invocation_exceptions` = 1. After one failure the tool does not run again.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "max_invocation_exceptions": 1,
+        "result": {"error": "broken"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"text": "It does not work."}]}
+      ]
+    }
+  ]
+}

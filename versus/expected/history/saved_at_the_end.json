@@ -1,0 +1,1468 @@
+{
+  "stream": {
+    "turns": [
+      {
+        "error": {
+          "kind": "model_request_failed",
+          "text": "(\"<class 'agent_framework_openai._chat_client.OpenAIChatClient'> service failed to complete the prompt: Error code: 500 - The server had an error.\", InternalServerError('Error code: 500 - The server had an error.'))",
+          "type": "ChatClientException"
+        },
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Weather and time in Bern?","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Gets the local time of a city.",
+                  "name": "get_time",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Weather and time in Bern?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_1_0",
+                  "name": "get_weather",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Sunny, 21 degrees","type":"function_call_output"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Gets the local time of a city.",
+                  "name": "get_time",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Weather and time in Bern?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_1_0",
+                  "name": "get_weather",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Sunny, 21 degrees","type":"function_call_output"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_2_0",
+                  "id": "fc_2_0",
+                  "name": "get_time",
+                  "type": "function_call"
+                },
+                {"call_id":"call_2_0","output":"10:15","type":"function_call_output"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Gets the local time of a city.",
+                  "name": "get_time",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "_pending_function_settlement": {
+              "run_inputs_added": true,
+              "runs": [
+                {
+                  "input_messages": [
+                    {
+                      "additional_properties": {},
+                      "contents": [{"additional_properties":{},"text":"Weather and time in Bern?","type":"text"}],
+                      "role": "user",
+                      "type": "message"
+                    }
+                  ],
+                  "messages": [
+                    {
+                      "additional_properties": {},
+                      "contents": [
+                        {
+                          "additional_properties": {
+                            "fc_id": "fc_1_0",
+                            "openai": {"item_id":"fc_1_0","output_index":0},
+                            "output_index": 0
+                          },
+                          "arguments": "{\"city\":\"Bern\"}",
+                          "call_id": "call_1_0",
+                          "hosted": false,
+                          "id": "af-call-<id-1>",
+                          "name": "get_weather",
+                          "type": "function_call"
+                        }
+                      ],
+                      "role": "assistant",
+                      "type": "message"
+                    },
+                    {
+                      "additional_properties": {},
+                      "contents": [
+                        {
+                          "additional_properties": {
+                            "fc_id": "fc_1_0",
+                            "openai": {"item_id":"fc_1_0","output_index":0},
+                            "output_index": 0
+                          },
+                          "call_id": "call_1_0",
+                          "id": "af-call-<id-1>",
+                          "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                          "result": "Sunny, 21 degrees",
+                          "type": "function_result"
+                        }
+                      ],
+                      "role": "tool",
+                      "type": "message"
+                    },
+                    {
+                      "additional_properties": {},
+                      "contents": [
+                        {
+                          "additional_properties": {
+                            "fc_id": "fc_2_0",
+                            "openai": {"item_id":"fc_2_0","output_index":0},
+                            "output_index": 0
+                          },
+                          "arguments": "{\"city\":\"Bern\"}",
+                          "call_id": "call_2_0",
+                          "hosted": false,
+                          "id": "af-call-<id-2>",
+                          "name": "get_time",
+                          "type": "function_call"
+                        }
+                      ],
+                      "role": "assistant",
+                      "type": "message"
+                    },
+                    {
+                      "additional_properties": {},
+                      "contents": [
+                        {
+                          "additional_properties": {
+                            "fc_id": "fc_2_0",
+                            "openai": {"item_id":"fc_2_0","output_index":0},
+                            "output_index": 0
+                          },
+                          "call_id": "call_2_0",
+                          "id": "af-call-<id-2>",
+                          "items": [{"additional_properties":{},"text":"10:15","type":"text"}],
+                          "result": "10:15",
+                          "type": "function_result"
+                        }
+                      ],
+                      "role": "tool",
+                      "type": "message"
+                    }
+                  ],
+                  "request_keys": ["3dea7fdec2ae8db4c85c72788e7927649f2a5374dd01219a148a9ca33ecee383"]
+                }
+              ]
+            },
+            "in_memory": {}
+          },
+          "type": "session"
+        },
+        "tools": [
+          {"arguments":{"city":"Bern"},"outcome":"returned","tool":"get_weather"},
+          {"arguments":{"city":"Bern"},"outcome":"returned","tool":"get_time"}
+        ],
+        "updates": [
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_1"},
+            "model": "test-model",
+            "response_id": "resp_1",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_1"},
+            "model": "test-model",
+            "response_id": "resp_1",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "{\"city\"",
+                "call_id": "call_1_0",
+                "hosted": false,
+                "id": "af-call-<id-1>",
+                "merge_mode": "append",
+                "name": "get_weather",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": ":\"Bern\"}",
+                "call_id": "call_1_0",
+                "hosted": false,
+                "id": "af-call-<id-1>",
+                "merge_mode": "append",
+                "name": "get_weather",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "{\"city\":\"Bern\"}",
+                "call_id": "call_1_0",
+                "hosted": false,
+                "id": "af-call-<id-1>",
+                "merge_mode": "replace",
+                "name": "get_weather",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 10,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 5,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 15
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "tool_calls",
+            "model": "test-model",
+            "response_id": "resp_1",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_1_0",
+                  "openai": {"item_id":"fc_1_0","output_index":0},
+                  "output_index": 0
+                },
+                "call_id": "call_1_0",
+                "id": "af-call-<id-1>",
+                "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                "result": "Sunny, 21 degrees",
+                "type": "function_result"
+              }
+            ],
+            "role": "tool",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_2"},
+            "model": "test-model",
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_2"},
+            "model": "test-model",
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_2_0",
+                  "openai": {"item_id":"fc_2_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "{\"city\"",
+                "call_id": "call_2_0",
+                "hosted": false,
+                "id": "af-call-<id-2>",
+                "merge_mode": "append",
+                "name": "get_time",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_2_0",
+                  "openai": {"item_id":"fc_2_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": ":\"Bern\"}",
+                "call_id": "call_2_0",
+                "hosted": false,
+                "id": "af-call-<id-2>",
+                "merge_mode": "append",
+                "name": "get_time",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_2_0",
+                  "openai": {"item_id":"fc_2_0","output_index":0},
+                  "output_index": 0
+                },
+                "arguments": "{\"city\":\"Bern\"}",
+                "call_id": "call_2_0",
+                "hosted": false,
+                "id": "af-call-<id-2>",
+                "merge_mode": "replace",
+                "name": "get_time",
+                "type": "function_call"
+              }
+            ],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 20,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 10,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 30
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "tool_calls",
+            "model": "test-model",
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "contents": [
+              {
+                "additional_properties": {
+                  "fc_id": "fc_2_0",
+                  "openai": {"item_id":"fc_2_0","output_index":0},
+                  "output_index": 0
+                },
+                "call_id": "call_2_0",
+                "id": "af-call-<id-2>",
+                "items": [{"additional_properties":{},"text":"10:15","type":"text"}],
+                "result": "10:15",
+                "type": "function_result"
+              }
+            ],
+            "role": "tool",
+            "type": "agent_response_update"
+          }
+        ]
+      },
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Weather and time in Bern?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_1_0",
+                  "name": "get_weather",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Sunny, 21 degrees","type":"function_call_output"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_2_0",
+                  "id": "fc_2_0",
+                  "name": "get_time",
+                  "type": "function_call"
+                },
+                {"call_id":"call_2_0","output":"10:15","type":"function_call_output"},
+                {"content":[{"text":"Try again.","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": true,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Gets the local time of a city.",
+                  "name": "get_time",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "get_time": {
+                "description": "Gets the local time of a city.",
+                "input_schema": {"properties":{"city":{"type":"string"}},"required":["city"],"type":"object"}
+              },
+              "get_weather": {
+                "description": "Gets the weather of a city.",
+                "input_schema": {"properties":{"city":{"type":"string"}},"required":["city"],"type":"object"}
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "core": {"stream_part_id":"[\"openai\",\"msg_4_0\",\"content_index\",0]"},
+                    "logprobs": [],
+                    "openai": {"content_index":0,"item_id":"msg_4_0","logprobs":[]}
+                  },
+                  "text": "Sunny, 10:15.",
+                  "type": "text"
+                }
+              ],
+              "message_id": "msg_4_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "response_id": "resp_4",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 10,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 5,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 15
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Weather and time in Bern?","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_1_0",
+                        "openai": {"item_id":"fc_1_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                      "result": "Sunny, 21 degrees",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_2_0",
+                        "openai": {"item_id":"fc_2_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_2_0",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "get_time",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "fc_id": "fc_2_0",
+                        "openai": {"item_id":"fc_2_0","output_index":0},
+                        "output_index": 0
+                      },
+                      "call_id": "call_2_0",
+                      "id": "af-call-<id-2>",
+                      "items": [{"additional_properties":{},"text":"10:15","type":"text"}],
+                      "result": "10:15",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Try again.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {
+                        "core": {"stream_part_id":"[\"openai\",\"msg_4_0\",\"content_index\",0]"},
+                        "logprobs": [],
+                        "openai": {"content_index":0,"item_id":"msg_4_0","logprobs":[]}
+                      },
+                      "text": "Sunny, 10:15.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_4_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        },
+        "updates": [
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_4"},
+            "model": "test-model",
+            "response_id": "resp_4",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "continuation_token": {"response_id":"resp_4"},
+            "model": "test-model",
+            "response_id": "resp_4",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_4_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_4_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_4_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_4_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_4_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "Sunny, 10:15.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_4_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_4_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_4_0","logprobs":[]}
+                },
+                "merge_mode": "replace",
+                "text": "Sunny, 10:15.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_4_0",
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "contents": [],
+            "model": "test-model",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 10,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 5,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 15
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "stop",
+            "model": "test-model",
+            "response_id": "resp_4",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {
+              "agent_framework.evaluation": {
+                "get_time": {
+                  "description": "Gets the local time of a city.",
+                  "input_schema": {"properties":{"city":{"type":"string"}},"required":["city"],"type":"object"}
+                },
+                "get_weather": {
+                  "description": "Gets the weather of a city.",
+                  "input_schema": {"properties":{"city":{"type":"string"}},"required":["city"],"type":"object"}
+                }
+              }
+            },
+            "contents": [],
+            "type": "agent_response_update"
+          }
+        ]
+      }
+    ]
+  },
+  "whole": {
+    "turns": [
+      {
+        "error": {
+          "kind": "model_request_failed",
+          "text": "(\"<class 'agent_framework_openai._chat_client.OpenAIChatClient'> service failed to complete the prompt: Error code: 500 - The server had an error.\", InternalServerError('Error code: 500 - The server had an error.'))",
+          "type": "ChatClientException"
+        },
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Weather and time in Bern?","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Gets the local time of a city.",
+                  "name": "get_time",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Weather and time in Bern?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_1_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Sunny, 21 degrees","type":"function_call_output"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Gets the local time of a city.",
+                  "name": "get_time",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Weather and time in Bern?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_1_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Sunny, 21 degrees","type":"function_call_output"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_2_0",
+                  "id": "fc_2_0",
+                  "name": "get_time",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_2_0","output":"10:15","type":"function_call_output"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Gets the local time of a city.",
+                  "name": "get_time",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "_pending_function_settlement": {
+              "run_inputs_added": true,
+              "runs": [
+                {
+                  "input_messages": [
+                    {
+                      "additional_properties": {},
+                      "contents": [{"additional_properties":{},"text":"Weather and time in Bern?","type":"text"}],
+                      "role": "user",
+                      "type": "message"
+                    }
+                  ],
+                  "messages": [
+                    {
+                      "additional_properties": {},
+                      "contents": [
+                        {
+                          "additional_properties": {
+                            "fc_id": "fc_1_0",
+                            "openai": {"item_id":"fc_1_0"},
+                            "status": "completed"
+                          },
+                          "arguments": "{\"city\":\"Bern\"}",
+                          "call_id": "call_1_0",
+                          "hosted": false,
+                          "id": "af-call-<id-1>",
+                          "name": "get_weather",
+                          "status": "completed",
+                          "type": "function_call"
+                        }
+                      ],
+                      "role": "assistant",
+                      "type": "message"
+                    },
+                    {
+                      "additional_properties": {},
+                      "contents": [
+                        {
+                          "additional_properties": {
+                            "fc_id": "fc_1_0",
+                            "openai": {"item_id":"fc_1_0"},
+                            "status": "completed"
+                          },
+                          "call_id": "call_1_0",
+                          "id": "af-call-<id-1>",
+                          "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                          "result": "Sunny, 21 degrees",
+                          "type": "function_result"
+                        }
+                      ],
+                      "role": "tool",
+                      "type": "message"
+                    },
+                    {
+                      "additional_properties": {},
+                      "contents": [
+                        {
+                          "additional_properties": {
+                            "fc_id": "fc_2_0",
+                            "openai": {"item_id":"fc_2_0"},
+                            "status": "completed"
+                          },
+                          "arguments": "{\"city\":\"Bern\"}",
+                          "call_id": "call_2_0",
+                          "hosted": false,
+                          "id": "af-call-<id-2>",
+                          "name": "get_time",
+                          "status": "completed",
+                          "type": "function_call"
+                        }
+                      ],
+                      "role": "assistant",
+                      "type": "message"
+                    },
+                    {
+                      "additional_properties": {},
+                      "contents": [
+                        {
+                          "additional_properties": {
+                            "fc_id": "fc_2_0",
+                            "openai": {"item_id":"fc_2_0"},
+                            "status": "completed"
+                          },
+                          "call_id": "call_2_0",
+                          "id": "af-call-<id-2>",
+                          "items": [{"additional_properties":{},"text":"10:15","type":"text"}],
+                          "result": "10:15",
+                          "type": "function_result"
+                        }
+                      ],
+                      "role": "tool",
+                      "type": "message"
+                    }
+                  ],
+                  "request_keys": ["3dea7fdec2ae8db4c85c72788e7927649f2a5374dd01219a148a9ca33ecee383"]
+                }
+              ]
+            },
+            "in_memory": {}
+          },
+          "type": "session"
+        },
+        "tools": [
+          {"arguments":{"city":"Bern"},"outcome":"returned","tool":"get_weather"},
+          {"arguments":{"city":"Bern"},"outcome":"returned","tool":"get_time"}
+        ]
+      },
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"Weather and time in Bern?","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_1_0",
+                  "id": "fc_1_0",
+                  "name": "get_weather",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_1_0","output":"Sunny, 21 degrees","type":"function_call_output"},
+                {
+                  "arguments": "{\"city\":\"Bern\"}",
+                  "call_id": "call_2_0",
+                  "id": "fc_2_0",
+                  "name": "get_time",
+                  "status": "completed",
+                  "type": "function_call"
+                },
+                {"call_id":"call_2_0","output":"10:15","type":"function_call_output"},
+                {"content":[{"text":"Try again.","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "model": "test-model",
+              "store": false,
+              "stream": false,
+              "tool_choice": "auto",
+              "tools": [
+                {
+                  "description": "Gets the weather of a city.",
+                  "name": "get_weather",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                },
+                {
+                  "description": "Gets the local time of a city.",
+                  "name": "get_time",
+                  "parameters": {
+                    "properties": {"city":{"type":"string"}},
+                    "required": ["city"],
+                    "type": "object",
+                    "additionalProperties": false
+                  },
+                  "strict": false,
+                  "type": "function"
+                }
+              ]
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {
+            "agent_framework.evaluation": {
+              "get_time": {
+                "description": "Gets the local time of a city.",
+                "input_schema": {"properties":{"city":{"type":"string"}},"required":["city"],"type":"object"}
+              },
+              "get_weather": {
+                "description": "Gets the weather of a city.",
+                "input_schema": {"properties":{"city":{"type":"string"}},"required":["city"],"type":"object"}
+              }
+            }
+          },
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "UnnamedAgent",
+              "contents": [
+                {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Sunny, 10:15.","type":"text"}
+              ],
+              "message_id": "msg_4_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "model": "test-model",
+          "response_id": "resp_4",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 10,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 5,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 15
+          }
+        },
+        "session": {
+          "service_session_id": null,
+          "session_id": "<session_id-1>",
+          "state": {
+            "in_memory": {
+              "messages": [
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Weather and time in Bern?","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_1_0",
+                      "hosted": false,
+                      "id": "af-call-<id-1>",
+                      "name": "get_weather",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},
+                      "call_id": "call_1_0",
+                      "id": "af-call-<id-1>",
+                      "items": [{"additional_properties":{},"text":"Sunny, 21 degrees","type":"text"}],
+                      "result": "Sunny, 21 degrees",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_2_0","openai":{"item_id":"fc_2_0"},"status":"completed"},
+                      "arguments": "{\"city\":\"Bern\"}",
+                      "call_id": "call_2_0",
+                      "hosted": false,
+                      "id": "af-call-<id-2>",
+                      "name": "get_time",
+                      "status": "completed",
+                      "type": "function_call"
+                    }
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [
+                    {
+                      "additional_properties": {"fc_id":"fc_2_0","openai":{"item_id":"fc_2_0"},"status":"completed"},
+                      "call_id": "call_2_0",
+                      "id": "af-call-<id-2>",
+                      "items": [{"additional_properties":{},"text":"10:15","type":"text"}],
+                      "result": "10:15",
+                      "type": "function_result"
+                    }
+                  ],
+                  "role": "tool",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "contents": [{"additional_properties":{},"text":"Try again.","type":"text"}],
+                  "role": "user",
+                  "type": "message"
+                },
+                {
+                  "additional_properties": {},
+                  "author_name": "UnnamedAgent",
+                  "contents": [
+                    {
+                      "additional_properties": {"logprobs":[],"openai":{"logprobs":[]}},
+                      "text": "Sunny, 10:15.",
+                      "type": "text"
+                    }
+                  ],
+                  "message_id": "msg_4_0",
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ]
+            }
+          },
+          "type": "session"
+        }
+      }
+    ]
+  }
+}

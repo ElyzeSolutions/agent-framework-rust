@@ -1,0 +1,13 @@
+{
+  "why": "Compaction of the stored history after each run. It works on the messages that were stored before this run, so it is one run late. Removed messages stay in the session with a mark.",
+  "agent": {
+    "history": "memory",
+    "history_settings": {"skip_excluded": true},
+    "stored_history_compaction": {"after": {"strategy": "sliding_window", "keep_last_groups": 2}}
+  },
+  "turns": [
+    {"input": "One.", "model": [{"items": [{"text": "1"}]}]},
+    {"input": "Two.", "model": [{"items": [{"text": "2"}]}]},
+    {"restart": true, "input": "Three.", "model": [{"items": [{"text": "3"}]}]}
+  ]
+}

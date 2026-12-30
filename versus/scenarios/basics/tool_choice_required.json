@@ -1,0 +1,39 @@
+{
+  "why": "`tool_choice` = required counts for the first request only. If not, the loop would never end.",
+  "agent": {
+    "history": "memory",
+    "options": {"tool_choice": "required"},
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      },
+      {
+        "name": "get_time",
+        "description": "Gets the local time of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "10:15"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"text": "Sunny."}]}
+      ]
+    },
+    {
+      "input": "Time?",
+      "options": {"tool_choice": {"mode": "required", "required_function_name": "get_time"}},
+      "model": [
+        {"items": [{"call": {"name": "get_time", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"text": "10:15."}]}
+      ]
+    },
+    {"input": "Bye", "options": {"tool_choice": "none"}, "model": [{"items": [{"text": "Bye."}]}]}
+  ]
+}

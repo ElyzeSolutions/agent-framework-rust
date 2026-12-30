@@ -1,0 +1,23 @@
+{
+  "why": "The person first writes something else and approves later. The old request still counts, and the call goes back to its old place in the history.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Delete old.txt.",
+      "model": [{"items": [{"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}]}]
+    },
+    {"input": "Wait. How are you?", "model": [{"items": [{"text": "Fine."}]}]},
+    {"approvals": [{"request": 0, "decision": "approve"}], "model": [{"items": [{"text": "Deleted."}]}]}
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "why": "With `allow_concurrent_invocation` = false each call starts after the call before it has ended.",
+  "agent": {
+    "history": "memory",
+    "function_invocation": {"allow_concurrent_invocation": false},
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny", "delay_ms": 60}
+      },
+      {
+        "name": "get_time",
+        "description": "Gets the local time of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "10:15", "delay_ms": 20}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather and time in Bern?",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "get_weather", "arguments": {"city": "Bern"}}},
+            {"call": {"name": "get_time", "arguments": {"city": "Bern"}}}
+          ]
+        },
+        {"items": [{"text": "Sunny, 10:15."}]}
+      ]
+    }
+  ]
+}

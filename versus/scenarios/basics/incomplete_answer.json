@@ -1,0 +1,11 @@
+{
+  "why": "The model stops at the token limit and at the content filter. The finish reason shows it, and the text stays.",
+  "agent": {"history": "memory"},
+  "turns": [
+    {
+      "input": "Tell a long story.",
+      "model": [{"items": [{"text": "Once upon"}], "incomplete": "max_output_tokens"}]
+    },
+    {"input": "Go on.", "model": [{"items": [{"text": "a time"}], "incomplete": "content_filter"}]}
+  ]
+}

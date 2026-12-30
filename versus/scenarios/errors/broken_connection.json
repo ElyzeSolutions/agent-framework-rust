@@ -1,0 +1,25 @@
+{
+  "why": "The connection breaks in the middle of the second answer. The tool ran before, and the next run gets its result.",
+  "agent": {
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny, 21 degrees"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "must_fail": "model_request_failed",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"text": ["It is ", "sunny."]}], "break_after_events": 5}
+      ]
+    },
+    {"input": "Weather in Bern?", "model": [{"items": [{"text": "Sunny."}]}]}
+  ]
+}

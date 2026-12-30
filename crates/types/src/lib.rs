@@ -1,0 +1,33 @@
+//! The data of Agent Framework for Rust: messages, contents, answers, streamed updates, usage and errors.
+//!
+//! The JSON form is the one of Microsoft Agent Framework for Python. Both can read what the other one saved.
+
+mod annotation;
+mod content;
+mod error;
+mod json_text;
+mod message;
+mod open;
+mod props;
+mod raw;
+mod response;
+mod update;
+mod usage;
+
+pub use annotation::{Annotation, CoordinateSpace};
+pub use content::{
+    ApprovalRequest, ApprovalResponse, Arguments, CodeInterpreterCall, CodeInterpreterResult,
+    ComputerCall, ComputerResult, ConsentRequest, Content, ContentKind, ErrorContent, FunctionCall,
+    FunctionResult, HostedFile, HostedVectorStore, ImageGenerationCall, ImageGenerationResult,
+    McpCall, McpResult, MediaContent, MergeMode, OtherContent, ReasoningContent, SafetyCheck,
+    SearchCall, SearchResult, ShellCall, ShellOutput, ShellResult, TextContent, ToolOutput,
+};
+pub use error::{Error, ErrorKind, Result};
+pub use json_text::{Letters, spaced_json};
+pub use message::Message;
+pub use open::{FinishReason, Role};
+pub use props::{JsonMap, get_property, merge_properties, with_property};
+pub use raw::Raw;
+pub use response::{AgentResponse, ChatResponse, ContinuationToken, OperationState};
+pub use update::{AgentResponseUpdate, ChatResponseUpdate};
+pub use usage::UsageDetails;

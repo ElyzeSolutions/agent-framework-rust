@@ -1,0 +1,111 @@
+//! A message.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::{Content, JsonMap, Raw, Role};
+
+/// A message: who wrote it, and its parts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename = "message")]
+pub struct Message {
+    /// Who wrote it.
+    pub role: Role,
+    /// The parts.
+    #[serde(default)]
+    pub contents: Vec<Content>,
+    /// The name of the author, when there are several.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author_name: Option<String>,
+    /// The id of the message. The framework does not invent it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message_id: Option<String>,
+    /// JSON that the framework carries and does not read, except its own keys.
+    #[serde(default)]
+    pub additional_properties: JsonMap,
+    /// What the provider gave. It is not in JSON.
+    #[serde(skip)]
+    pub raw: Raw,
+}
+
+impl Message {
+    /// A message with these parts.
+    #[must_use]
+    pub fn new(role: Role, contents: Vec<Content>) -> Self {
+        Self {
+            role,
+            contents,
+            author_name: None,
+            message_id: None,
+            additional_properties: JsonMap::new(),
+            raw: Raw::default(),
+        }
+    }
+
+    /// Instructions for the model.
+    pub fn system(text: impl Into<String>) -> Self {
+        Self::new(Role::SYSTEM, vec![Content::text(text)])
+    }
+
+    /// A text of a person.
+    pub fn user(text: impl Into<String>) -> Self {
+        Self::new(Role::USER, vec![Content::text(text)])
+    }
+
+    /// A text of the model.
+    pub fn assistant(text: impl Into<String>) -> Self {
+        Self::new(Role::ASSISTANT, vec![Content::text(text)])
+    }
+
+    /// Results of tools.
+    #[must_use]
+    pub fn tool(contents: Vec<Content>) -> Self {
+        Self::new(Role::TOOL, contents)
+    }
+
+    /// Sets the id.
+    #[must_use]
+    pub fn with_id(mut self, id: impl Into<String>) -> Self {
+        self.message_id = Some(id.into());
+        self
+    }
+
+    /// Sets the name of the author.
+    #[must_use]
+    pub fn with_author(mut self, name: impl Into<String>) -> Self {
+        self.author_name = Some(name.into());
+        self
+    }
+
+    /// Adds an open property.
+    #[must_use]
+    pub fn with_property(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
+        self.additional_properties.insert(key.into(), value.into());
+        self
+    }
+
+    /// The texts of all `text` parts, with one space between them.
+    #[must_use]
+    pub fn text(&self) -> String {
+        let texts: Vec<_> = self.contents.iter().filter_map(Content::as_text).collect();
+        texts.join(" ")
+    }
+}
+
+impl From<&str> for Message {
+    fn from(text: &str) -> Self {
+        Self::user(text)
+    }
+}
+
+impl From<String> for Message {
+    fn from(text: String) -> Self {
+        Self::user(text)
+    }
+}
+
+impl From<Content> for Message {
+    fn from(content: Content) -> Self {
+        Self::new(Role::USER, vec![content])
+    }
+}

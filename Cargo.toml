@@ -12,6 +12,8 @@ repository = "https://github.com/ElyzeSolutions/agent-framework-rust"
 
 [workspace.dependencies]
 agent-framework-rust-transport = { path = "crates/transport", version = "0.1.0" }
+agent-framework-rust-types = { path = "crates/types", version = "0.1.0" }
+base64 = "0.22"
 bytes = "1.11"
 futures-core = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
@@ -20,6 +22,7 @@ reqwest = { version = "0.13", default-features = false, features = ["http2", "ru
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", default-features = false }
+tracing = { version = "0.1", default-features = false, features = ["std"] }
 
 # A rule that a machine can check is here. An exception is written on the line:
 # `#[expect(clippy::name, reason = "...")]`.

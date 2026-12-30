@@ -1,0 +1,77 @@
+//! JSON as Python writes it: `", "` and `": "` between the parts.
+//!
+//! A model reads the text of a tool result, and a hash is taken from some texts. So the text must be the same in both languages.
+
+use std::fmt::Write;
+
+use serde_json::Value;
+
+/// How [`spaced_json`] writes a value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Letters {
+    /// Letters stay as they are.
+    Unicode,
+    /// All letters outside of ASCII are written as `\u00e9`.
+    Ascii,
+}
+
+/// Writes a value as Python's `json.dumps` does. With `sorted`, the keys of all objects are in alphabetical order.
+#[must_use]
+pub fn spaced_json(value: &Value, letters: Letters, sorted: bool) -> String {
+    let mut text = String::new();
+    write_value(&mut text, value, letters, sorted);
+    text
+}
+
+fn write_value(text: &mut String, value: &Value, letters: Letters, sorted: bool) {
+    match value {
+        Value::Array(items) => {
+            text.push('[');
+            for (position, item) in items.iter().enumerate() {
+                if position > 0 {
+                    text.push_str(", ");
+                }
+                write_value(text, item, letters, sorted);
+            }
+            text.push(']');
+        }
+        Value::Object(fields) => {
+            let mut fields: Vec<_> = fields.iter().collect();
+            if sorted {
+                fields.sort_by_key(|(key, _)| *key);
+            }
+            text.push('{');
+            for (position, (key, value)) in fields.into_iter().enumerate() {
+                if position > 0 {
+                    text.push_str(", ");
+                }
+                write_text(text, key, letters);
+                text.push_str(": ");
+                write_value(text, value, letters, sorted);
+            }
+            text.push('}');
+        }
+        Value::String(string) => write_text(text, string, letters),
+        Value::Null | Value::Bool(_) | Value::Number(_) => text.push_str(&value.to_string()),
+    }
+}
+
+fn write_text(text: &mut String, string: &str, letters: Letters) {
+    // The escapes of serde_json for ASCII are the ones of Python, except for the delete character.
+    let quoted = Value::from(string).to_string();
+    if letters == Letters::Unicode || quoted.is_ascii() {
+        text.push_str(&quoted);
+        return;
+    }
+    let mut units = [0; 2];
+    for letter in quoted.chars() {
+        if letter.is_ascii() {
+            text.push(letter);
+        } else {
+            for unit in letter.encode_utf16(&mut units) {
+                // Writing to a text never fails.
+                let _ = write!(text, "\\u{unit:04x}");
+            }
+        }
+    }
+}

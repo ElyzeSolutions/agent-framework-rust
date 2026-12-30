@@ -1,5 +1,6 @@
 //! Files that are named after ids of other people, and that are never half written.
 
+pub(crate) mod json;
 mod name;
 mod replace;
 mod work;

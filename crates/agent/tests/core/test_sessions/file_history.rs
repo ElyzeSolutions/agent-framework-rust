@@ -161,6 +161,19 @@ mod test_file_history_provider {
     }
 
     #[tokio::test]
+    async fn test_none_session_id_uses_default_jsonl_file() {
+        // Each session in Rust has an id. A program that comes from Python finds its messages without a session here.
+        let mut case = Case::new("default");
+        let path = case.history.path_of("");
+        assert_eq!(path.file_name().unwrap(), "default.jsonl");
+        case.save(&[Message::user("hello")]).await;
+        assert!(path.is_file());
+        assert_eq!(case.texts().await, ["hello"]);
+        case.session = Session::with_id("");
+        assert_eq!(case.texts().await.len(), 0);
+    }
+
+    #[tokio::test]
     async fn test_non_mapping_jsonl_line_raises() {
         let case = Case::new("non-mapping");
         fs::write(case.path(), "[1, 2, 3]\n").unwrap();

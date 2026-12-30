@@ -108,14 +108,12 @@ impl SessionStore for FileSessionStore {
 
     fn save<'a>(&'a self, key: &'a SessionKey, session: &'a Session) -> BoxFuture<'a, Result<()>> {
         let mover = Arc::clone(&self.mover);
-        Box::pin(async move {
-            let bytes = snapshot::write(session)?;
-            let write = move |path: &Path| {
-                let written = replace_file(path, &bytes, mover.as_ref());
-                written.map_err(|error| failed("save the session", path, error))
-            };
-            self.work(key, write).await
-        })
+        let session = session.clone();
+        // The JSON is made under the lock. Else a save that waited could put an older state over a newer one.
+        Box::pin(self.work(key, move |path| {
+            let written = replace_file(path, &snapshot::write(&session)?, mover.as_ref());
+            written.map_err(|error| failed("save the session", path, error))
+        }))
     }
 
     fn delete<'a>(&'a self, key: &'a SessionKey) -> BoxFuture<'a, Result<()>> {

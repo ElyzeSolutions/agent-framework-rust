@@ -6,6 +6,8 @@ use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::{Value, json};
 
+use crate::files::json;
+
 /// The version of the form. The Python version writes and reads the same one.
 const VERSION: &str = "1.0";
 
@@ -18,7 +20,7 @@ pub(super) fn write(session: &Session) -> Result<Vec<u8>> {
         "state": session.state()?,
         "version": VERSION,
     });
-    Ok(serde_json::to_vec(&file)?)
+    json::write(&file)
 }
 
 /// Why a file is no session.
@@ -41,7 +43,7 @@ impl Damage {
 
 /// The session in a file. The texts of errors go before `in '<path>'`.
 pub(super) fn read(bytes: &[u8]) -> Result<Session, Damage> {
-    let file: Value = serde_json::from_slice(bytes).map_err(|error| why(bytes, error))?;
+    let file: Value = json::read(bytes).map_err(|error| why(bytes, error))?;
     let wrong_schema = |cause| Damage::unknown("The session snapshot has an invalid schema", cause);
     match file.get("version") {
         None => {}
@@ -67,7 +69,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<Session, Damage> {
     Session::deserialize(file).map_err(|cause| wrong_schema(Some(cause)))
 }
 
-/// `serde_json` also refuses good JSON: very deep values, and numbers that are too large. Such a file is not corrupt.
+/// Good JSON can be refused too: very deep values, and numbers that are too large. Such a file is not corrupt.
 fn why(bytes: &[u8], error: serde_json::Error) -> Damage {
     let is_json = std::str::from_utf8(bytes)
         .is_ok_and(|text| serde_json::from_str::<IgnoredAny>(text).is_ok());

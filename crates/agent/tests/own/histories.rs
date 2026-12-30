@@ -55,6 +55,22 @@ async fn a_file_without_its_last_line_break_does_not_mix_two_messages() {
 }
 
 #[tokio::test]
+async fn messages_that_compaction_took_out_stay_in_the_session() {
+    let session = Session::new();
+    let messages = [
+        Message::user("keep"),
+        Message::assistant("skip").with_property("_excluded", true),
+        Message::assistant("again").with_property("_excluded", false),
+    ];
+    let history = SessionHistory::new().skip_excluded();
+    history.save(&session, &messages).await.unwrap();
+    let loaded = history.load(&session).await.unwrap();
+    assert_eq!(texts(&loaded), ["keep", "again"]);
+    let all = SessionHistory::new().load(&session).await.unwrap();
+    assert_eq!(all, messages);
+}
+
+#[tokio::test]
 async fn sessions_do_not_share_a_history() {
     let (_folder, history, _) = files();
     let sessions = ["a/b", "a\\b", "A/B", "a"].map(Session::with_id);

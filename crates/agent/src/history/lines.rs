@@ -8,7 +8,7 @@ use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use serde_json::Value;
 
 use super::new_messages;
-use crate::files::failed;
+use crate::files::{failed, json};
 
 /// Reads all messages. A missing file has none.
 ///
@@ -17,7 +17,7 @@ pub(super) fn read(path: &Path) -> Result<Vec<Message>> {
     messages_of(&bytes_of(path)?, path)
 }
 
-/// Adds the messages that the file does not have. When the write fails, the file is as before.
+/// Adds the messages that the file does not have. After an error the file is as before.
 pub(super) fn append(path: &Path, messages: &[Message]) -> Result<()> {
     let old = bytes_of(path)?;
     let stored = messages_of(&old, path)?;
@@ -27,7 +27,7 @@ pub(super) fn append(path: &Path, messages: &[Message]) -> Result<()> {
     }
     let new = new_messages(&stored, messages);
     for message in new {
-        serde_json::to_writer(&mut lines, message)?;
+        lines.extend(json::write(&serde_json::to_value(message)?)?);
         lines.push(b'\n');
     }
     if new.is_empty() {
@@ -41,14 +41,17 @@ pub(super) fn append(path: &Path, messages: &[Message]) -> Result<()> {
         .open(path)
         .map_err(failed)?;
     file.write_all(&lines).map_err(|error| {
-        cut(&file, old.len());
+        cut(path, old.len());
         failed(error)
     })
 }
 
 /// Removes a part of a line that a failed write left. When this fails too, the next read reports the line.
-fn cut(file: &File, length: usize) {
-    if let Ok(length) = u64::try_from(length) {
+///
+/// Windows does not cut a file that was opened to add something, so it is opened again.
+fn cut(path: &Path, length: usize) {
+    let file = OpenOptions::new().write(true).open(path);
+    if let (Ok(file), Ok(length)) = (file, u64::try_from(length)) {
         let _ = file.set_len(length);
     }
 }
@@ -81,7 +84,7 @@ enum Missing {
 }
 
 fn message_of(line: &[u8]) -> Result<Message, Missing> {
-    let value: Value = serde_json::from_slice(line).map_err(Missing::Json)?;
+    let value: Value = json::read(line).map_err(Missing::Json)?;
     if !value.is_object() {
         return Err(Missing::Mapping);
     }

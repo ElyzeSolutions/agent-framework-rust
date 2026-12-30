@@ -53,10 +53,15 @@ impl FileHistory {
         self
     }
 
-    /// The file of the session with this id.
+    /// The file of the session with this id. Python has a file for messages without a session too: its id is empty here.
     #[must_use]
     pub fn path_of(&self, session_id: &str) -> PathBuf {
-        let name = safe_name(session_id, "~session-");
+        let id = if session_id.is_empty() {
+            "default"
+        } else {
+            session_id
+        };
+        let name = safe_name(id, "~session-");
         self.folder.join(format!("{name}.jsonl"))
     }
 
@@ -66,24 +71,27 @@ impl FileHistory {
         session: &Session,
         work: impl FnOnce(&Path) -> Result<T> + Send + 'static,
     ) -> BoxFuture<'static, Result<T>> {
-        let folder = Arc::clone(&self.folder);
-        Box::pin(exclusively(self.path_of(session.id()), move |path| {
-            check_place(path, &folder)?;
-            work(path)
-        }))
+        // One quick look at the folder. It comes before the lock, because all names of one file need the same lock.
+        match real_place(self.path_of(session.id()), &self.folder) {
+            Ok(path) => Box::pin(exclusively(path, work)),
+            Err(error) => Box::pin(std::future::ready(Err(error))),
+        }
     }
 }
 
-/// A link can lead to another file of the folder, and nowhere else.
-fn check_place(path: &Path, folder: &Path) -> Result<()> {
-    let is_link = match path.symlink_metadata() {
-        Ok(file) => file.is_symlink(),
-        Err(error) if error.kind() == IoKind::NotFound => false,
-        Err(error) => return Err(failed("read the history", path, error)),
-    };
-    let is_inside = |path: PathBuf| path.starts_with(folder);
-    if !is_link || path.canonicalize().is_ok_and(is_inside) {
-        return Ok(());
+/// The file itself. A link can lead to another file of the folder, and nowhere else.
+fn real_place(path: PathBuf, folder: &Path) -> Result<PathBuf> {
+    match path.symlink_metadata() {
+        Ok(file) if file.is_symlink() => {}
+        Err(error) if error.kind() != IoKind::NotFound => {
+            return Err(failed("read the history", &path, error));
+        }
+        _ => return Ok(path),
+    }
+    if let Ok(real) = path.canonicalize()
+        && real.starts_with(folder)
+    {
+        return Ok(real);
     }
     let text = format!(
         "Session history path escaped storage directory: '{}'",

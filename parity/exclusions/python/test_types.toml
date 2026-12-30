@@ -62,7 +62,7 @@ tests = [
 ]
 
 [[exclude]]
-reason = "In Rust one method takes both the change of a held answer and the function that makes its new updates. So the second one cannot be missing."
+reason = "Python fails while the program runs when a held answer changes and nothing makes its new updates. In Rust `hold_and_change` takes both functions, so the second one cannot be missing. `hold` only checks the answer."
 tests = [
     "core/tests/core/test_types.py::TestResponseStreamGatesAndBuffering::test_buffered_result_replacement_requires_result_to_updates",
 ]

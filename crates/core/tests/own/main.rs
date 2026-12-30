@@ -5,6 +5,7 @@ mod agent;
 #[path = "../core/test_types/logs.rs"]
 mod logs;
 mod middleware;
+mod options;
 mod session;
 mod stream;
 mod stream_end;

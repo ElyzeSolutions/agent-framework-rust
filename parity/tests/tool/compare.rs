@@ -306,3 +306,28 @@ fn finds_mistakes_in_our_lists() {
     ours.write(answers, &twice);
     assert!(ours.parity(&["check"]).1.contains("has two answers"));
 }
+
+#[test]
+fn a_large_file_can_have_topic_modules() {
+    let ours = complete();
+    let one =
+        "mod starts { #[test] fn test_first() {} mod test_mcp_loop { #[test] fn test_runs() {} } }";
+    ours.write("crates/a/tests/sample_kit/main.rs", "mod test_loop;");
+    ours.write("crates/a/tests/sample_kit/test_loop.rs", one);
+    std::fs::remove_dir_all(ours.path().join("crates/a/tests/sample_kit/test_loop"))
+        .expect("a folder");
+    assert_eq!(ours.parity(&["check"]).1, "no problems\n");
+    let results = RESULTS.replace("test test_loop::test", "test test_loop::starts::test");
+    ours.write("results.txt", &results);
+    let results = ours.path().join("results.txt").display().to_string();
+    let (code, _, errors) = ours.parity(&["report", "--complete", "--results", &results]);
+    assert_eq!((code, errors.as_str()), (0, ""));
+
+    let two = format!("{one} mod ends {{ #[test] fn test_first() {{}} }}");
+    ours.write("crates/a/tests/sample_kit/test_loop.rs", &two);
+    let output = ours.parity(&["check"]).1;
+    assert!(
+        output.starts_with("`sample_kit::test_loop::test_first` is written twice"),
+        "{output}"
+    );
+}

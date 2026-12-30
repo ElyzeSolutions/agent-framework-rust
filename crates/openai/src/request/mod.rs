@@ -1,1 +1,204 @@
 //! Turns messages and options into the body of a request.
+//!
+//! The same input gives the same bytes: the prompt cache of the service counts from the start of the request.
+
+mod annotations;
+mod calls;
+mod computer;
+mod dialect;
+mod format;
+mod groups;
+mod hosted;
+mod input;
+mod item;
+mod mcp;
+mod options;
+mod parts;
+mod raw_cache;
+mod reasoning;
+mod search;
+mod shell;
+mod tools;
+
+use std::collections::BTreeMap;
+
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_core::{ChatOptions, ChatRequest, Delivery, Instructions};
+use serde::ser::{Serialize, SerializeMap, Serializer};
+use serde_json::Value;
+
+pub use dialect::{Dialect, OpenAi};
+pub use hosted::{
+    CodeInterpreter, FileSearch, ImageGeneration, McpApproval, McpServer, OpenAiTool, UserLocation,
+    WebSearch, computer, hosted_shell, local_shell,
+};
+pub(crate) use options::stored_conversation;
+pub use raw_cache::RawJson;
+pub(crate) use tools::{ToolCache, local_shell as local_shell_name};
+
+use item::{Item, not_empty};
+
+/// The body of a request before it is written.
+///
+/// It is written as one JSON object with `fields`, `tools` and `input`.
+#[derive(Debug, Clone, Default)]
+#[non_exhaustive]
+pub struct RequestBody {
+    /// All fields besides the two lists.
+    pub fields: JsonMap,
+    /// The tools, already as JSON text. The field is left out without any tool.
+    pub tools: Vec<RawJson>,
+    /// The messages and the items between them.
+    pub input: Vec<Value>,
+}
+
+impl RequestBody {
+    /// The JSON text for the service.
+    ///
+    /// # Errors
+    ///
+    /// Never for a body that this module made.
+    pub fn to_bytes(&self) -> Result<Vec<u8>> {
+        Ok(serde_json::to_vec(self)?)
+    }
+
+    /// The body as one JSON value, for a program that looks into it.
+    ///
+    /// # Errors
+    ///
+    /// Never for a body that this module made.
+    pub fn to_json(&self) -> Result<Value> {
+        Ok(serde_json::from_slice(&self.to_bytes()?)?)
+    }
+}
+
+/// The long list `input` is the last field, and the fields are in alphabetical order.
+impl Serialize for RequestBody {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let fields: BTreeMap<_, _> = self.fields.iter().collect();
+        let mut map = serializer.serialize_map(None)?;
+        for (key, value) in fields {
+            if key != "input" && (key != "tools" || self.tools.is_empty()) {
+                map.serialize_entry(key, value)?;
+            }
+        }
+        if !self.tools.is_empty() {
+            map.serialize_entry("tools", &self.tools)?;
+        }
+        map.serialize_entry("input", &self.input)?;
+        map.end()
+    }
+}
+
+/// What one client knows when it writes a request.
+pub(crate) struct Writer<'a> {
+    pub(crate) model: Option<&'a str>,
+    pub(crate) tools: &'a ToolCache,
+    pub(crate) dialect: &'a dyn Dialect,
+}
+
+impl Writer<'_> {
+    /// Checks the request and writes its body. The order of the checks decides which error a program sees.
+    pub(crate) fn write(&self, request: &ChatRequest) -> Result<RequestBody> {
+        let options = &request.options;
+        options.validate()?;
+        let stored = stored_conversation(options).is_some();
+        let mut fields = options::fields(options, self.model)?;
+        let mut input = input::write(request.messages.entries(), stored, self.dialect)?;
+        if input.is_empty() {
+            let text = "Messages are required for chat completions";
+            return Err(Error::new(ErrorKind::ChatClientInvalidRequest, text));
+        }
+        if self.dialect.needs_model() && !has_model(&fields) {
+            let text = "model must be a non-empty string";
+            return Err(Error::new(ErrorKind::InvalidValue, text));
+        }
+        if let Some(instructions) = &options.instructions {
+            add_instructions(instructions, stored, &mut fields, &mut input);
+        }
+        let mut tools = tools::write(&options.tools, self.tools, self.dialect)?;
+        tools.extend(open_tools(options)?);
+        options::add_choice(&mut fields, options.tool_choice.as_ref(), !tools.is_empty())?;
+        add_format(options, &mut fields)?;
+        let streamed = request.delivery == Delivery::Streamed;
+        fields.insert("stream".to_owned(), streamed.into());
+        if let Some(Value::Object(more)) = options.extra.get("extra_body") {
+            fields.extend(more.clone());
+        }
+        let mut body = RequestBody {
+            fields,
+            tools,
+            input,
+        };
+        self.dialect.finish(&mut body, request)?;
+        Ok(body)
+    }
+}
+
+fn has_model(fields: &JsonMap) -> bool {
+    not_empty(fields.get("model").and_then(Value::as_str)).is_some()
+}
+
+/// Tools in the open options, in the form of the service.
+fn open_tools(options: &ChatOptions) -> Result<Vec<RawJson>> {
+    match options.extra.get("tools") {
+        None | Some(Value::Null) => Ok(Vec::new()),
+        Some(Value::Array(tools)) => tools.iter().map(RawJson::new).collect(),
+        Some(_) => Err(search::wrong("tools must be a list.")),
+    }
+}
+
+fn add_format(options: &ChatOptions, fields: &mut JsonMap) -> Result<()> {
+    let format = match (
+        &options.response_format,
+        options.extra.get("response_format"),
+    ) {
+        (Some(format), _) => Some(format::typed(format)?),
+        (None, None | Some(Value::Null)) => None,
+        (None, Some(Value::Object(format))) => Some(format::open(format)?),
+        (None, Some(_)) => return Err(search::wrong("response_format must be a mapping.")),
+    };
+    let mut text = format::write(fields.remove("text"), format)?;
+    if let Some(verbosity) = fields.remove("verbosity") {
+        let text = text.get_or_insert_default();
+        text.insert("verbosity".to_owned(), verbosity);
+    }
+    if let Some(text) = text.filter(|text| !text.is_empty()) {
+        fields.insert("text".to_owned(), text.into());
+    }
+    Ok(())
+}
+
+/// A text is the field `instructions`. Parts can have marks for the cache, and only a message can have parts.
+fn add_instructions(
+    instructions: &Instructions,
+    stored: bool,
+    fields: &mut JsonMap,
+    input: &mut Vec<Value>,
+) {
+    let parts = match instructions {
+        _ if instructions.is_empty() => return,
+        Instructions::Text(text) => {
+            fields.insert("instructions".to_owned(), text.as_str().into());
+            return;
+        }
+        Instructions::Parts(parts) => parts,
+    };
+    // The service would keep a message in its conversation, and each request would add one more.
+    let texts = parts
+        .iter()
+        .map(|part| part.as_str().or(part.get("text")?.as_str()));
+    if stored && let Some(texts) = texts.collect::<Option<Vec<_>>>() {
+        fields.insert("instructions".to_owned(), texts.join("\n").into());
+        return;
+    }
+    let part = |part: &Value| match part {
+        Value::String(text) => Item::new("input_text").with("text", text.as_str()).into(),
+        part => part.clone(),
+    };
+    let content: Vec<_> = parts.iter().map(part).collect();
+    let message = Item::new("message")
+        .with("role", "developer")
+        .with("content", content);
+    input.insert(0, message.into());
+}

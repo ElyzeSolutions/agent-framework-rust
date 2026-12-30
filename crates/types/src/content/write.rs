@@ -1,5 +1,7 @@
 //! Writes a content as JSON.
 
+use std::cell::Cell;
+
 use serde::{Serialize, Serializer};
 use serde_json::Value;
 
@@ -63,7 +65,8 @@ struct Written<'a> {
     user_input_request: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     merge_mode: Option<MergeMode>,
-    additional_properties: &'a JsonMap,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    additional_properties: Option<&'a JsonMap>,
     #[serde(skip_serializing_if = "Option::is_none")]
     annotations: Option<&'a [Annotation]>,
     #[serde(flatten, serialize_with = "without_errors")]
@@ -101,6 +104,25 @@ fn hide_errors(fields: &mut JsonMap) {
     }
 }
 
+thread_local! {
+    static HIDES_PROPERTIES: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `write`. No [`Content`] that it writes has its `additional_properties` in the JSON, at any depth of any value.
+///
+/// They are data of the program, and a model must not see them.
+pub fn without_additional_properties<T>(write: impl FnOnce() -> T) -> T {
+    /// Sets the old value again, also after a panic.
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            HIDES_PROPERTIES.set(self.0);
+        }
+    }
+    let _restore = Restore(HIDES_PROPERTIES.replace(true));
+    write()
+}
+
 impl Serialize for Content {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         Written {
@@ -108,7 +130,7 @@ impl Serialize for Content {
             kind: &self.kind,
             user_input_request: self.user_input_request,
             merge_mode: self.merge_mode,
-            additional_properties: &self.additional_properties,
+            additional_properties: (!HIDES_PROPERTIES.get()).then_some(&self.additional_properties),
             annotations: self.annotations.as_deref(),
             unknown: &self.unknown,
         }

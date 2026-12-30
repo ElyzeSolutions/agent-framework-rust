@@ -23,12 +23,25 @@ name = "agent-framework-rust-engine"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
  "futures-util",
+ "schemars",
  "serde",
  "serde_json",
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "agent-framework-rust-testkit"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-core",
+ "agent-framework-rust-engine",
+ "futures-util",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

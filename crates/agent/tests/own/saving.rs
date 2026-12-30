@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use agent_framework_agent::{HistoryMode, RunEnd, SavedPart, SessionHistory};
-use agent_framework_core::types::{Content, Error, ErrorKind, Message, Role};
+use agent_framework_core::types::{AgentResponse, Content, Error, ErrorKind, Message, Role};
 use agent_framework_core::{ContextProvider, History, SaveContext, Session};
 
 use crate::support::{Log, Noting, history, providers, run, texts, turn};
@@ -88,6 +88,33 @@ async fn each_model_call_is_saved_in_all_histories() {
     save.await.unwrap();
     assert_eq!(log.take(), ["answers saves out", "all saves in, out"]);
     assert_eq!(saved.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn the_agent_hears_when_the_input_of_a_run_is_saved() {
+    let log = Log::default();
+    let mut answers = history("answers", &log);
+    answers.save_input = false;
+    let agent = providers(vec![
+        Arc::new(Noting::new("a", &log)),
+        Arc::new(history("all", &log)),
+        Arc::new(answers),
+    ]);
+    let answer = AgentResponse::new(vec![Message::assistant("out")]);
+    let turn = turn(&Session::new(), "in").finish(answer);
+    let input_saved = || {
+        log.add("input saved".to_owned());
+        Ok(())
+    };
+    let end = agent.after_run(&turn, AT_END, RunEnd::Run, &input_saved);
+    end.await.unwrap();
+    let expected = [
+        "answers saves out",
+        "all saves in, out",
+        "input saved",
+        "a after",
+    ];
+    assert_eq!(log.take(), expected);
 }
 
 #[tokio::test]

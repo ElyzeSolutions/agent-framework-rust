@@ -59,7 +59,9 @@ impl Providers {
     ///
     /// # Errors
     ///
-    /// An id is empty, or two providers have the same id: they would share one state.
+    /// - An id is empty, or two providers have the same id: they would share one state.
+    /// - A provider has the id `in_memory` and is no history that saves the questions and the answers. The session keeps its messages
+    ///   under this id when nobody else keeps them.
     pub fn new(providers: Vec<Arc<dyn ContextProvider>>) -> Result<Self> {
         let mut ids: Vec<_> = providers.iter().map(|provider| provider.id()).collect();
         ids.sort_unstable();
@@ -70,6 +72,14 @@ impl Providers {
         let mut pairs = ids.iter().zip(ids.iter().skip(1));
         if let Some((id, _)) = pairs.find(|(one, next)| one == next) {
             return refuse(format!("Two context providers have the id '{id}'."));
+        }
+        let shared = providers.iter().find(|one| one.id() == keys::HISTORY);
+        let is_whole = |own: &History| own.load || own.save_input && own.save_answers;
+        if shared.is_some_and(|own| !own.as_history().is_some_and(is_whole)) {
+            return refuse(format!(
+                "The id '{}' is for a history that saves the input and the answers. Use another id.",
+                keys::HISTORY
+            ));
         }
         Ok(Self(providers))
     }
@@ -98,12 +108,8 @@ impl Providers {
         let mut providers = self.clone();
         let is_kept = run.continues || run.service_keeps || self.histories().any(|own| own.load);
         if run.has_session && !is_kept {
-            let mut history = History::new(SessionHistory::new());
-            if self.iter().any(|provider| provider.id() == keys::HISTORY) {
-                // The program writes the messages of the session itself, so they are only loaded here.
-                history.save_input = false;
-                history.save_answers = false;
-            }
+            // A write-only history can have the same id. When it saves in the session too, this one finds nothing new after it.
+            let history = History::new(SessionHistory::new());
             providers.0.insert(0, Arc::new(history));
         }
         providers

@@ -1,0 +1,159 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  # tracing: the usage token `(feat=...)` goes only to https hosts equal to or below `cognitiveservices.azure.com`, `openai.azure.com` and `services.ai.azure.com`. The case of the host and a dot at its end do not matter. Python has the same rule. For the OpenAI client it tests one good host only, `resource.openai.azure.com`.
+  "UserAgentPolicyTests.cs::UserAgentPolicyTests::AzureOpenAIOrigin_AcceptsApprovedHttpsOrigins",
+  # tracing: no usage token for plain http, for a host that only contains an Azure name (`resource.openai.azure.com.example.test`), for `inference.ai.azure.com` from the OpenAI client, for the public OpenAI host and for other hosts. Python has the same rule and tests only one foreign https host.
+  "UserAgentPolicyTests.cs::UserAgentPolicyTests::AzureOpenAIOrigin_RejectsNonAzureOpenAIOrigins",
+  # openai: a run of an agent over the Responses client to an Azure host sends exactly one request, and its `User-Agent` on the wire has the name of the framework and the current usage token. Python tests only the function that writes the header.
+  "UserAgentPolicyTests.cs::UserAgentPolicyTests::AzureOpenAIResponsesAgent_EmitsBaseAndFeatureUserAgentAsync",
+  # openai: with `AGENT_FRAMEWORK_FEATURE_MASK_DISABLED=true`, a request of a whole run to an Azure host has the name of the framework in `User-Agent`, but no usage token. Python tests the switch only in the functions that write the text, not on a request. .NET uses Chat Completions here; write the Rust test with the Responses client.
+  "UserAgentPolicyTests.cs::UserAgentPolicyTests::AzureOpenAIChatAgent_DisabledMaskEmitsOnlyBaseUserAgentAsync",
+  # openai: with `store = false`, the body of one request has `store: false` and also `include: ["reasoning.encrypted_content"]`. Without the first part the service keeps the conversation. Python proves the two parts in two different tests: `test_prepare_options_store_parameter_handling` never looks at `include`, and `test_tool_loop_store_false_replays_encrypted_reasoning_group` never looks at `store`.
+  "Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::AsIChatClientWithStoredOutputDisabled_Default_ConfiguresStoredOutputDisabledWithReasoningEncryptedContent",
+  # openai: a whole run of an agent marks the OpenAI bit of the feature mask (56 in Python, 54 in .NET). Python proves it only for embeddings and for a Chat Completions stream. This test applies only if Rust sends the usage token.
+  "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::NonStreamingExecution_MarksOpenAIFeatureUsageAsync",
+  # openai: a streamed run of an agent that nobody reads sends no model request and does not mark the OpenAI bit. The first read sends exactly one request, also when the answer is empty. Two details follow Python and not .NET: the bit of the agent itself (0) is already set by the call of `run`, and an empty answer still gives one update without content. Python proves the rule only below the agent: no request in `test_close_before_start_does_not_call_provider` (chat client), the mark in a Chat Completions test.
+  "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::StreamingExecution_IsColdAndMarksOpenAIFeatureUsageAsync",
+]
+
+# The Python test with the same behavior.
+[same]
+"Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::AsIChatClientWithStoredOutputDisabled_DoesNotDuplicateReasoningEncryptedContent" = "openai/tests/openai/test_openai_chat_client.py::test_prepare_request_does_not_duplicate_encrypted_reasoning_include"
+"Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::AsIChatClientWithStoredOutputDisabled_PreservesExistingRawRepresentationFactory" = "openai/tests/openai/test_openai_chat_client.py::test_non_streaming_reasoning_function_group_round_trips_for_stateless_replay"
+"UserAgentPolicyTests.cs::UserAgentPolicyTests::AzureOpenAIPipeline_SynchronousRequestPreservesCallerUserAgentAndAddsFeatureToken" = "openai/tests/openai/test_openai_shared.py::test_feature_usage_hook_stamps_approved_origin_and_strips_custom_origin"
+
+[[skip]]
+reason = "C# only: a check for null arguments. In Rust an argument cannot be null."
+tests = [
+  "Extensions/AIAgentWithOpenAIExtensionsTests.cs::AIAgentWithOpenAIExtensionsTests::RunAsync_ResponseItem_WithNullAgent_ThrowsArgumentNullExceptionAsync",
+  "Extensions/AIAgentWithOpenAIExtensionsTests.cs::AIAgentWithOpenAIExtensionsTests::RunAsync_ResponseItem_WithNullMessages_ThrowsArgumentNullExceptionAsync",
+  "Extensions/AIAgentWithOpenAIExtensionsTests.cs::AIAgentWithOpenAIExtensionsTests::RunAsync_WithNullAgent_ThrowsArgumentNullExceptionAsync",
+  "Extensions/AIAgentWithOpenAIExtensionsTests.cs::AIAgentWithOpenAIExtensionsTests::RunAsync_WithNullMessages_ThrowsArgumentNullExceptionAsync",
+  "Extensions/AIAgentWithOpenAIExtensionsTests.cs::AIAgentWithOpenAIExtensionsTests::RunStreamingAsync_ResponseItem_WithNullAgent_ThrowsArgumentNullException",
+  "Extensions/AIAgentWithOpenAIExtensionsTests.cs::AIAgentWithOpenAIExtensionsTests::RunStreamingAsync_ResponseItem_WithNullMessages_ThrowsArgumentNullException",
+  "Extensions/AIAgentWithOpenAIExtensionsTests.cs::AIAgentWithOpenAIExtensionsTests::RunStreamingAsync_WithNullAgent_ThrowsArgumentNullException",
+  "Extensions/AIAgentWithOpenAIExtensionsTests.cs::AIAgentWithOpenAIExtensionsTests::RunStreamingAsync_WithNullMessages_ThrowsArgumentNullException",
+  "Extensions/AgentResponseExtensionsTests.cs::AgentResponseExtensionsTests::AsOpenAIChatCompletion_WithNullResponse_ThrowsArgumentNullException",
+  "Extensions/AgentResponseExtensionsTests.cs::AgentResponseExtensionsTests::AsOpenAIResponse_WithNullResponse_ThrowsArgumentNullException",
+  "Extensions/OpenAIChatClientExtensionsTests.cs::OpenAIChatClientExtensionsTests::CreateAIAgent_WithNullClient_ThrowsArgumentNullException",
+  "Extensions/OpenAIChatClientExtensionsTests.cs::OpenAIChatClientExtensionsTests::CreateAIAgent_WithNullOptions_ThrowsArgumentNullException",
+  "Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::AsIChatClientWithStoredOutputDisabled_WithNullClient_ThrowsArgumentNullException",
+  "Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::CreateAIAgent_WithNullClient_ThrowsArgumentNullException",
+  "Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::CreateAIAgent_WithNullOptions_ThrowsArgumentNullException",
+]
+
+[[skip]]
+reason = "C# only: an adapter gives the streamed answer of an agent the form of the Responses stream type of the OpenAI SDK for .NET, and passes on only updates that hold an event object of that SDK. Rust reads the wire itself and has no SDK types."
+tests = [
+  "ChatClient/AsyncStreamingResponseUpdateCollectionResultTests.cs::AsyncStreamingResponseUpdateCollectionResultTests::GetContinuationToken_ReturnsNull",
+  "ChatClient/AsyncStreamingResponseUpdateCollectionResultTests.cs::AsyncStreamingResponseUpdateCollectionResultTests::GetRawPagesAsync_ReturnsSinglePageAsync",
+  "ChatClient/AsyncStreamingResponseUpdateCollectionResultTests.cs::AsyncStreamingResponseUpdateCollectionResultTests::IterateCollection_WithChatResponseUpdateContainingStreamingResponseUpdate_YieldsUpdatesAsync",
+  "ChatClient/AsyncStreamingResponseUpdateCollectionResultTests.cs::AsyncStreamingResponseUpdateCollectionResultTests::IterateCollection_WithChatResponseUpdateWithoutStreamingResponseUpdate_SkipsUpdateAsync",
+  "ChatClient/AsyncStreamingResponseUpdateCollectionResultTests.cs::AsyncStreamingResponseUpdateCollectionResultTests::IterateCollection_WithNonStreamingResponseUpdateRawRepresentation_SkipsUpdateAsync",
+  "ChatClient/AsyncStreamingResponseUpdateCollectionResultTests.cs::AsyncStreamingResponseUpdateCollectionResultTests::IterateCollection_WithStreamingResponseUpdateRawRepresentation_YieldsUpdatesAsync",
+]
+
+[[skip]]
+reason = "C# only: an adapter changes the streamed answer of an agent into the Chat Completions stream type of the OpenAI SDK for .NET. Rust has no SDK types, and the Chat Completions API is not in version 1."
+tests = [
+  "ChatClient/AsyncStreamingChatCompletionUpdateCollectionResultTests.cs::AsyncStreamingChatCompletionUpdateCollectionResultTests::GetContinuationToken_ReturnsNull",
+  "ChatClient/AsyncStreamingChatCompletionUpdateCollectionResultTests.cs::AsyncStreamingChatCompletionUpdateCollectionResultTests::GetRawPagesAsync_ReturnsSinglePageAsync",
+  "ChatClient/AsyncStreamingChatCompletionUpdateCollectionResultTests.cs::AsyncStreamingChatCompletionUpdateCollectionResultTests::IterateCollection_WithMultipleUpdates_YieldsAllUpdatesAsync",
+  "ChatClient/AsyncStreamingChatCompletionUpdateCollectionResultTests.cs::AsyncStreamingChatCompletionUpdateCollectionResultTests::IterateCollection_YieldsUpdatesAsync",
+]
+
+[[skip]]
+reason = "C# only: an artificial HTTP response with fixed values, which the OpenAI SDK for .NET needs around a stream. No request belongs to it."
+tests = [
+  "ChatClient/StreamingUpdatePipelineResponseTests.cs::StreamingUpdatePipelineResponseTests::BufferContentAsync_ThrowsNotSupportedExceptionAsync",
+  "ChatClient/StreamingUpdatePipelineResponseTests.cs::StreamingUpdatePipelineResponseTests::BufferContent_ThrowsNotSupportedException",
+  "ChatClient/StreamingUpdatePipelineResponseTests.cs::StreamingUpdatePipelineResponseTests::ContentStream_Get_ReturnsNull",
+  "ChatClient/StreamingUpdatePipelineResponseTests.cs::StreamingUpdatePipelineResponseTests::ContentStream_Set_IsNoOp",
+  "ChatClient/StreamingUpdatePipelineResponseTests.cs::StreamingUpdatePipelineResponseTests::Content_ReturnsEmptyBinaryData",
+  "ChatClient/StreamingUpdatePipelineResponseTests.cs::StreamingUpdatePipelineResponseTests::Dispose_DoesNotThrow",
+  "ChatClient/StreamingUpdatePipelineResponseTests.cs::StreamingUpdatePipelineResponseTests::Headers_DoNotExposeTransportMetadata",
+  "ChatClient/StreamingUpdatePipelineResponseTests.cs::StreamingUpdatePipelineResponseTests::ReasonPhrase_ReturnsOk",
+  "ChatClient/StreamingUpdatePipelineResponseTests.cs::StreamingUpdatePipelineResponseTests::Status_ReturnsOkStatus",
+]
+
+[[skip]]
+reason = "C# only: overloads that accept messages of the OpenAI SDK for .NET and return its answer types. An agent in Python and Rust takes the messages of the framework."
+tests = [
+  "Extensions/AIAgentWithOpenAIExtensionsTests.cs::AIAgentWithOpenAIExtensionsTests::RunAsync_CallsUnderlyingAgentAsync",
+  "Extensions/AIAgentWithOpenAIExtensionsTests.cs::AIAgentWithOpenAIExtensionsTests::RunAsync_ResponseItem_CallsUnderlyingAgentAsync",
+  "Extensions/AIAgentWithOpenAIExtensionsTests.cs::AIAgentWithOpenAIExtensionsTests::RunStreamingAsync_CallsUnderlyingAgentAsync",
+  "Extensions/AIAgentWithOpenAIExtensionsTests.cs::AIAgentWithOpenAIExtensionsTests::RunStreamingAsync_ResponseItem_CallsUnderlyingAgentAsync",
+]
+
+[[skip]]
+reason = "Not in version 1: the conversion of an agent answer back into an answer object of the OpenAI SDK for .NET. Python has no such function on its agent answer."
+tests = [
+  "Extensions/AgentResponseExtensionsTests.cs::AgentResponseExtensionsTests::AsOpenAIChatCompletion_WithChatCompletionRawRepresentation_ReturnsChatCompletion",
+  "Extensions/AgentResponseExtensionsTests.cs::AgentResponseExtensionsTests::AsOpenAIChatCompletion_WithNonChatCompletionRawRepresentation_ConvertsChatResponse",
+  "Extensions/AgentResponseExtensionsTests.cs::AgentResponseExtensionsTests::AsOpenAIResponse_WithNonResponseResultRawRepresentation_ConvertsChatResponse",
+  "Extensions/AgentResponseExtensionsTests.cs::AgentResponseExtensionsTests::AsOpenAIResponse_WithResponseResultRawRepresentation_ReturnsOriginalInstance",
+]
+
+[[skip]]
+reason = "C# only: .NET makes the chat client inside a helper function, so it needs a factory argument to wrap this client, and the test finds the wrapper by its type at run time. In Python and Rust the program gives the finished client, wrapped or not, to the agent."
+tests = [
+  "Extensions/OpenAIChatClientExtensionsTests.cs::OpenAIChatClientExtensionsTests::CreateAIAgent_WithClientFactoryUsingAsBuilder_AppliesFactoryCorrectly",
+  "Extensions/OpenAIChatClientExtensionsTests.cs::OpenAIChatClientExtensionsTests::CreateAIAgent_WithClientFactory_AppliesFactoryCorrectly",
+  "Extensions/OpenAIChatClientExtensionsTests.cs::OpenAIChatClientExtensionsTests::CreateAIAgent_WithNullClientFactory_WorksNormally",
+  "Extensions/OpenAIChatClientExtensionsTests.cs::OpenAIChatClientExtensionsTests::CreateAIAgent_WithOptionsAndClientFactory_AppliesFactoryCorrectly",
+  "Extensions/OpenAIChatClientExtensionsTests.cs::OpenAIChatClientExtensionsTests::CreateAIAgent_WithoutClientFactory_WorksNormally",
+  "Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::CreateAIAgent_WithClientFactory_AppliesFactoryCorrectly",
+  "Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::CreateAIAgent_WithNullClientFactory_WorksNormally",
+  "Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::CreateAIAgent_WithoutClientFactory_WorksNormally",
+]
+
+[[skip]]
+reason = "C# only: dependency injection. The test reads by reflection if a service provider arrived in the function-calling client."
+tests = [
+  "Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::CreateAIAgent_WithClientFactoryAndServices_AppliesBothCorrectly",
+  "Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::CreateAIAgent_WithOptionsAndServices_PassesServicesToAgent",
+  "Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::CreateAIAgent_WithServices_PassesServicesToAgent",
+]
+
+[[skip]]
+reason = "C# only: `GetService` finds the inner SDK client by its type at run time. Python and Rust have no such lookup."
+tests = [
+  "Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::AsIChatClientWithStoredOutputDisabled_InnerResponsesClientIsAccessible",
+  "Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::AsIChatClientWithStoredOutputDisabled_WithIncludeReasoningFalse_InnerResponsesClientIsAccessible",
+]
+
+[[skip]]
+reason = "C# only: the test gives the .NET switch for encrypted reasoning its default value `true` by hand. Python has no such switch, so this is the same case as `AsIChatClientWithStoredOutputDisabled_Default_ConfiguresStoredOutputDisabledWithReasoningEncryptedContent`, which will be written in Rust."
+tests = [
+  "Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::AsIChatClientWithStoredOutputDisabled_WithIncludeReasoningTrue_ConfiguresStoredOutputDisabledWithReasoningEncryptedContent",
+]
+
+[[skip]]
+reason = "Python behaves differently: its OpenAI client asks for encrypted reasoning in every request that does not continue a conversation at the service, and the caller cannot turn this off. .NET has a switch to leave it out."
+tests = [
+  "Extensions/OpenAIResponseClientExtensionsTests.cs::OpenAIResponseClientExtensionsTests::AsIChatClientWithStoredOutputDisabled_WithIncludeReasoningFalse_ConfiguresStoredOutputDisabledWithoutReasoningEncryptedContent",
+]
+
+[[skip]]
+reason = "The Chat Completions API is not in version 1. The same rule for the same host is tested for the Responses API with `AzureOpenAIResponsesAgent_EmitsBaseAndFeatureUserAgentAsync`."
+tests = [
+  "UserAgentPolicyTests.cs::UserAgentPolicyTests::AzureOpenAIChatAgent_EmitsBaseAndFeatureUserAgentAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: it sends the name of the framework to every host and removes only the usage token for hosts outside of Azure. .NET sends neither of them to such hosts. The part about the token is in `AzureOpenAIOrigin_RejectsNonAzureOpenAIOrigins`, which will be written in Rust."
+tests = [
+  "UserAgentPolicyTests.cs::UserAgentPolicyTests::IneligibleOpenAIChatAgent_DoesNotEmitAgentFrameworkUserAgentAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: it always puts the name of the framework in front of the given `User-Agent`, also when the name is already there. .NET then leaves the header as it is."
+tests = [
+  "UserAgentPolicyTests.cs::UserAgentPolicyTests::AzureOpenAIBasePolicy_PreservesExistingFrameworkIdentifierAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: when only an old usage token was in `User-Agent`, Python sends an empty header and .NET removes the header. The removal of the token itself is proven by the Python test `test_remove_feature_token_strips_standalone_token`."
+tests = [
+  "UserAgentPolicyTests.cs::UserAgentPolicyTests::AzureOpenAIFeaturePolicy_RequestWithoutRecordedUsageDropsStaleFeatureOnlyUserAgentAsync",
+]

@@ -291,11 +291,11 @@ fn finds_mistakes_in_our_lists() {
         &new_file,
         "`sample-kit/tests/test_new.py` is missing",
     );
-    let same_name = format!("{PYTHON}tests/test_graph.py::test_Graph\n");
+    let same_name = format!("{PYTHON}tests/test_loop.py::test_First\n");
     expect_problem(
         catalog,
         &same_name,
-        "`sample_kit::test_graph::test_graph` is the Rust name of",
+        "`sample_kit::test_loop::test_first` is the Rust name of",
     );
 
     let answers = "parity/dotnet/Sample.Tests.toml";

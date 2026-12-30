@@ -7,6 +7,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::function::{Function, Parsed, on_own_thread};
+use super::schema::is_canonical;
 use super::{
     Execution, Inner, IntoToolOutput, Tool, ToolBody, ToolContext, ToolRunner, ToolSpec,
     canonical_schema,
@@ -75,7 +76,8 @@ impl Tool {
 
     /// A tool with a JSON schema that the program wrote. Use [`JsonMap`] as the type of the arguments when there is no Rust type.
     ///
-    /// The arguments pass [`ToolSpec::check`], and then serde reads them.
+    /// The arguments pass [`ToolSpec::check`], and then serde reads them. When serde wants a whole number inside of an object or a list
+    /// and the schema wants it too, `3.0` becomes `3` there. A text never becomes a number.
     pub fn with_schema<A, F, B>(
         name: impl Into<String>,
         description: impl Into<String>,
@@ -129,15 +131,10 @@ impl Tool {
     #[must_use]
     pub fn service(json: JsonMap) -> Self {
         let is_function = json.get("type").and_then(Value::as_str) == Some("function");
-        let function = json.get("function").and_then(Value::as_object);
-        let name = is_function
-            .then(|| {
-                let own = json.get("name").and_then(Value::as_str);
-                own.or_else(|| function?.get("name")?.as_str())
-            })
-            .flatten()
-            .unwrap_or_default()
-            .to_owned();
+        let own = json.get("name").filter(|_| is_function);
+        let inner = || json.get("function")?.get("name")?.as_str();
+        let name = own.and_then(Value::as_str).or_else(inner);
+        let name = name.unwrap_or_default().to_owned();
         let spec = ToolSpec::new(name, "", Value::Null);
         Self::from_parts(spec, ToolRunner::Service(Arc::new(json)))
     }
@@ -174,7 +171,10 @@ impl Tool {
     /// Changes facts about the tool. The changed tool is another tool with the same code and the same counters.
     #[must_use]
     pub fn change(self, change: impl FnOnce(&mut ToolSpec)) -> Self {
-        self.change_inner(|inner| change(&mut inner.spec))
+        self.change_inner(|inner| {
+            change(&mut inner.spec);
+            inner.spec.sort_parameters();
+        })
     }
 
     fn change_inner(self, change: impl FnOnce(&mut Inner)) -> Self {
@@ -242,6 +242,13 @@ impl ToolSpec {
             max_calls: None,
             max_failures: None,
             additional_properties: JsonMap::new(),
+        }
+    }
+
+    /// The fields are public, so a program can bring a schema in another order.
+    pub(super) fn sort_parameters(&mut self) {
+        if !is_canonical(&self.parameters) {
+            self.parameters = Arc::new(canonical_schema(self.parameters.as_ref().clone()));
         }
     }
 }

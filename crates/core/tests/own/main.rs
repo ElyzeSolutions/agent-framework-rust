@@ -8,3 +8,4 @@ mod stream;
 mod tool;
 mod tool_arguments;
 mod tool_results;
+mod tool_unions;

@@ -64,6 +64,75 @@ fn a_schema_of_the_program_is_checked_at_its_top_only() {
     assert_eq!(check(&tool, accepted.clone()).unwrap(), accepted);
 }
 
+/// Checked with Python 1.29.0.
+#[test]
+fn a_schema_of_the_program_is_checked_as_in_python() {
+    for (schema, sent, expected) in [
+        (json!({"const": 1}), json!(2), Ok(json!(2))),
+        (json!({"enum": []}), json!(1), Ok(json!(1))),
+        (json!({"enum": [1, 2]}), json!(1.0), Ok(json!(1.0))),
+        (
+            json!({"enum": [1, 2], "type": "integer"}),
+            json!(1.0),
+            Ok(json!(1)),
+        ),
+        (json!({"type": "integer"}), json!(-0.0), Ok(json!(0))),
+        (json!({"type": []}), json!(1), Ok(json!(1))),
+        (json!(true), json!(3.0), Ok(json!(3.0))),
+        (
+            json!({"type": "object", "properties": {"n": {"type": "integer"}}}),
+            json!({"n": 3.0}),
+            Ok(json!({"n": 3.0})),
+        ),
+        (
+            json!({"type": ["integer"]}),
+            json!("x"),
+            Err("Invalid type for 'v' in 't': expected one of [integer], got string"),
+        ),
+        (
+            json!({"type": ["integer", "null"]}),
+            json!("x"),
+            Err("Invalid type for 'v' in 't': expected one of [integer, null], got string"),
+        ),
+    ] {
+        let tool = with_schema(json!({"type": "object", "properties": {"v": schema}}));
+        let result = check(&tool, json!({"v": sent}));
+        let result = result.map(|arguments| arguments["v"].clone());
+        assert_eq!(
+            result.map_err(|error| error.detail),
+            expected.map_err(str::to_owned),
+            "{schema}"
+        );
+    }
+    let closed = with_schema(json!({"type": "object", "additionalProperties": false}));
+    let error = check(&closed, json!({"b": 1, "a": 2})).unwrap_err();
+    assert_eq!(error.detail, "Unexpected argument(s) for 't': a, b");
+}
+
+/// The check looks at the top only, and Python gives `3.0` to its function. A Rust type wants a real whole number.
+#[test]
+fn a_whole_number_deep_in_a_schema_of_the_program_fits_a_rust_type() {
+    #[derive(serde::Deserialize)]
+    struct Input {
+        place: Place,
+    }
+    let schema = json!({
+        "type": "object",
+        "properties": {
+            "place": {
+                "type": "object",
+                "properties": {"street": {"type": "string"}, "number": {"type": "integer"}},
+            },
+        },
+    });
+    let tool = Tool::with_schema("t", "", schema, async |input: Input, _| input.place.number);
+    let send = |number: Value| check(&tool, json!({"place": {"street": "s", "number": number}}));
+    assert_eq!(send(json!(7.0)).unwrap()["place"]["number"], json!(7));
+    // Only a typed tool reads numbers from a text.
+    assert!(send(json!("7")).is_err());
+    assert!(send(json!(7.5)).is_err());
+}
+
 #[test]
 fn names_come_in_alphabetical_order() {
     let schema = json!({"properties": {"b": {}, "a": {}}, "required": ["b", "a"], "additionalProperties": false});

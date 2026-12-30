@@ -100,11 +100,12 @@ impl Tool {
             }
         };
         let name = text("name")?.ok_or_else(|| wrong("A tool must have a name.".to_owned()))?;
-        let schema = json
-            .get("input_model")
-            .filter(|schema| schema.is_object())
-            .cloned();
-        let schema = schema.unwrap_or_else(|| json!({"type": "object", "properties": {}}));
+        let schema = match json.get("input_model") {
+            None | Some(Value::Null) => json!({"type": "object", "properties": {}}),
+            Some(schema @ Value::Object(_)) => schema.clone(),
+            // Without this error, the tool would take each argument.
+            Some(_) => return Err(wrong("input_model must be a JSON schema.".to_owned())),
+        };
         let kind = text("kind")?.map(str::to_owned);
         let (max_calls, max_failures) = (
             limit("max_invocations")?,

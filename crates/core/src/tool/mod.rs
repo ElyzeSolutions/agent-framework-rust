@@ -11,6 +11,8 @@ mod function;
 mod json;
 mod list;
 mod output;
+mod parts;
+mod problem;
 mod saved;
 mod schema;
 
@@ -129,7 +131,8 @@ pub struct Tool(Arc<Inner>);
 impl Tool {
     /// A tool of these parts.
     #[must_use]
-    pub fn from_parts(spec: ToolSpec, runner: ToolRunner) -> Self {
+    pub fn from_parts(mut spec: ToolSpec, runner: ToolRunner) -> Self {
+        spec.sort_parameters();
         Self(Arc::new(Inner {
             spec,
             runner,
@@ -213,7 +216,7 @@ impl Tool {
     /// Checks the arguments and gives them back as the tool wants them. Wrong arguments change no counter.
     ///
     /// A tool with the schema of a Rust type converts values: `"3"` and `3.0` become `3` for a whole number. A tool with a schema of
-    /// the program converts only `3.0`, see [`ToolSpec::check`].
+    /// the program converts only `3.0`, see [`Tool::with_schema`].
     ///
     /// # Errors
     ///

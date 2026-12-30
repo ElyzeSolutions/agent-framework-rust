@@ -44,7 +44,7 @@ pub(super) fn missing_names<'a>(schema: &'a Value, arguments: &JsonMap) -> Vec<&
 }
 
 /// The names that a closed schema does not know, in alphabetical order.
-pub(super) fn unknown_names<'a>(schema: &Value, arguments: &'a JsonMap) -> Vec<&'a str> {
+fn unknown_names<'a>(schema: &Value, arguments: &'a JsonMap) -> Vec<&'a str> {
     if schema.get("additionalProperties") != Some(&Value::Bool(false)) {
         return Vec::new();
     }
@@ -77,6 +77,7 @@ fn check_value(tool: &str, name: &str, value: &Value, schema: &Value) -> Result<
     let Some(problem) = problem_of(value, schema) else {
         return Ok(());
     };
+    let is_list = schema.get("type").is_some_and(Value::is_array);
     let detail = match &problem {
         Problem::Value(allowed) => {
             let allowed = as_text(allowed);
@@ -84,7 +85,7 @@ fn check_value(tool: &str, name: &str, value: &Value, schema: &Value) -> Result<
         }
         Problem::Type(types) => {
             let expected = match types.as_slice() {
-                [one] => (*one).to_owned(),
+                [one] if !is_list => (*one).to_owned(),
                 many => format!("one of [{}]", many.join(", ")),
             };
             let found = type_name(value);
@@ -106,7 +107,12 @@ pub(super) enum Problem<'a> {
     Type(Vec<&'a str>),
 }
 
-impl Problem<'_> {
+impl<'a> Problem<'a> {
+    /// The value must be one of these. An empty list allows each value.
+    pub(super) fn of_value(value: &Value, allowed: &'a [Value]) -> Option<Self> {
+        (!allowed.is_empty() && !is_one_of(value, allowed)).then_some(Self::Value(allowed))
+    }
+
     /// The rule as the end of a sentence. It comes from the schema only.
     pub(super) fn rule(&self) -> String {
         match self {
@@ -116,14 +122,12 @@ impl Problem<'_> {
     }
 }
 
-/// Compares a value with `enum`, `const` and `type` of its schema, in this order.
+/// Compares a value with `enum` and `type` of its schema, in this order.
 pub(super) fn problem_of<'a>(value: &Value, schema: &'a Value) -> Option<Problem<'a>> {
-    let fixed = schema.get("const").map(std::slice::from_ref);
     let listed = schema.get("enum").and_then(Value::as_array);
-    for allowed in listed.map(Vec::as_slice).into_iter().chain(fixed) {
-        if !allowed.is_empty() && !is_one_of(value, allowed) {
-            return Some(Problem::Value(allowed));
-        }
+    let problem = listed.and_then(|allowed| Problem::of_value(value, allowed));
+    if problem.is_some() {
+        return problem;
     }
     let mut types = types_of(schema).peekable();
     types.peek()?;

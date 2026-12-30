@@ -21,6 +21,15 @@ pub fn canonical_schema(schema: Value) -> Value {
     }
 }
 
+/// True when [`canonical_schema`] would change nothing.
+pub(super) fn is_canonical(schema: &Value) -> bool {
+    match schema {
+        Value::Object(map) => map.keys().is_sorted() && map.values().all(is_canonical),
+        Value::Array(items) => items.iter().all(is_canonical),
+        _ => true,
+    }
+}
+
 /// The schema of a Rust type.
 ///
 /// Formats such as `int64` and `double` are left out: JSON Schema does not have them, and some services refuse them.

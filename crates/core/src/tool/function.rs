@@ -7,7 +7,8 @@ use agent_framework_types::{Content, JsonMap};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::convert::{convert, find_problem};
+use super::convert::Converter;
+use super::problem::find_problem;
 use super::{ArgumentError, IntoToolOutput, ToolBody, ToolContext, ToolError, ToolSpec};
 use crate::BoxFuture;
 
@@ -51,11 +52,21 @@ where
         } else {
             spec.check(arguments)?
         });
+        let converter = Converter {
+            root: &spec.parameters,
+            reads_text: self.is_typed,
+        };
         if self.is_typed {
-            convert(&mut value, &spec.parameters);
+            converter.convert(&mut value);
         }
         // The value is only for this question. `call` reads the arguments again, after the limits.
-        let Err(error) = A::deserialize(&value) else {
+        let mut result = A::deserialize(&value).map(drop);
+        if result.is_err() && !self.is_typed {
+            // The check looks at the top only. serde also refuses `3.0` for a whole number inside of an object or a list.
+            converter.convert(&mut value);
+            result = A::deserialize(&value).map(drop);
+        }
+        let Err(error) = result else {
             return Ok(match value {
                 Value::Object(arguments) => arguments,
                 _ => JsonMap::new(),
@@ -110,7 +121,7 @@ where
         context: ToolContext,
     ) -> BoxFuture<'_, Result<Vec<Content>, ToolError>> {
         let call = self.body.call_raw(arguments, context);
-        Box::pin(async move { (self.parse)(call.await?).into_tool_output() })
+        Box::pin(async move { (self.parse)(call.await?).into_parsed_output() })
     }
 
     fn call_raw(

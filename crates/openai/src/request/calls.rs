@@ -94,6 +94,28 @@ fn hosted(content: &Content, call: &FunctionCall) -> Option<Value> {
     Some(item.into())
 }
 
+/// The tools that the service found go back as they came. They are no result of a function of the program.
+pub(super) fn found_tools(content: &Content, result: &FunctionResult) -> Option<Value> {
+    let kind = "tool_search_output";
+    let properties = &content.additional_properties;
+    let property = |key: &str| fact(properties, key, key).filter(|value| !value.is_null());
+    if property("item_type")? != kind {
+        return None;
+    }
+    if let Some(raw) = raw_item(content).filter(|raw| raw.get("type") == Some(&kind.into())) {
+        return Some(Value::Object(raw.clone()));
+    }
+    let tools = result.result.clone().filter(Value::is_array);
+    let status = result.status.as_deref();
+    let item = Item::new(kind)
+        .maybe("id", property("item_id").cloned())
+        .with("call_id", result.call_id.as_str())
+        .with("tools", tools.unwrap_or_else(|| Value::Array(Vec::new())))
+        .maybe("status", not_empty(status))
+        .maybe("execution", property("execution").cloned());
+    Some(item.into())
+}
+
 /// The item for a result. The text of an exception never goes to the model, only the text of the result.
 pub(super) fn result(content: &Content, result: &FunctionResult) -> Result<Value> {
     if let Some(item) = shell::local_output(content, result) {

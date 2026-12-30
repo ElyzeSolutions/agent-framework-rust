@@ -89,7 +89,16 @@ impl<'a> MessageWriter<'a, '_> {
     fn add(&mut self, content: &'a Content, reasoning: &mut Reasoning<'a>) -> Result<()> {
         match &content.kind {
             // These say something new to the service, also when it keeps the conversation.
-            ContentKind::FunctionResult(result) => self.item(calls::result(content, result)?),
+            ContentKind::FunctionResult(result) => {
+                if let Some(item) = calls::found_tools(content, result) {
+                    // This one comes from the service.
+                    if !self.stored {
+                        self.item(item);
+                    }
+                } else {
+                    self.item(calls::result(content, result)?);
+                }
+            }
             ContentKind::ComputerResult(result) => self.item_in_order(computer::result(result)?),
             ContentKind::ApprovalResponse(answer) => {
                 if let Some(item) = mcp::response(answer) {

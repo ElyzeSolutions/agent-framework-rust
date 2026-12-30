@@ -130,6 +130,7 @@ impl Parser {
                 let mut event: Value = json.read()?;
                 self.contents(kind, &mut event, &mut update)?;
             }
+            _ if is_progress(kind) => {}
             _ => tracing::debug!(kind, "an event without contents"),
         }
         if self.served_model.is_some() {
@@ -383,6 +384,12 @@ fn has_contents(kind: &str) -> bool {
             | "response.code_interpreter_call_code.done"
             | "response.image_generation_call.partial_image"
     ) || kind.starts_with(SEARCH_OUTPUT)
+}
+
+/// The known events that only say that a search goes on.
+fn is_progress(kind: &str) -> bool {
+    let steps = ["response.web_search_call.", "response.file_search_call."];
+    steps.iter().any(|step| kind.starts_with(step))
 }
 
 /// Takes the item out of its event. Contents share it.

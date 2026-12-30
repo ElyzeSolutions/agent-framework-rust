@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use super::LiveTools;
-use crate::{RunControl, Session, StopToken, Values};
+use crate::{Progress, RunControl, Session, StopToken, Values};
 
 /// The context of one tool call. The model sees nothing of it.
 #[derive(Debug, Clone, Default)]
@@ -21,6 +21,8 @@ pub struct ToolContext {
     pub call_id: String,
     /// The tools of the run. The tool can add and remove some.
     pub tools: LiveTools,
+    /// Tells the reader of the run how far the tool is.
+    pub progress: Progress,
     /// Steers the run.
     pub control: RunControl,
     /// Tells when somebody stops the run.

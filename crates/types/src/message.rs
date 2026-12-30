@@ -5,7 +5,10 @@ use serde_json::Value;
 
 use crate::content::read_contents;
 use crate::type_name::check_type;
-use crate::{Content, Error, JsonMap, Raw, Result, Role};
+use crate::{Content, Error, JsonMap, Phase, Raw, Result, Role};
+
+/// The key of the phase in the open properties. Python refuses a message with a field that it does not know, but it keeps these.
+const PHASE: &str = "_phase";
 
 /// A message: who wrote it, and its parts.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -111,6 +114,19 @@ impl Message {
     pub fn with_property(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
         self.additional_properties.insert(key.into(), value.into());
         self
+    }
+
+    /// What the text of this message is for, when the model said it.
+    #[must_use]
+    pub fn phase(&self) -> Option<Phase> {
+        let name = self.additional_properties.get(PHASE)?.as_str()?;
+        Some(name.to_owned().into())
+    }
+
+    /// Says what the text of this message is for. It is an open property, so a stored message keeps it.
+    pub fn set_phase(&mut self, phase: &Phase) {
+        let name = Value::from(phase.as_str());
+        self.additional_properties.insert(PHASE.to_owned(), name);
     }
 
     /// The texts of all `text` parts, with one space between them.

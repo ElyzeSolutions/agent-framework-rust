@@ -11,6 +11,7 @@ mod json_text;
 mod media_type;
 mod message;
 mod open;
+mod place;
 mod props;
 mod raw;
 mod response;
@@ -38,6 +39,7 @@ pub use media_type::{
 };
 pub use message::Message;
 pub use open::{FinishReason, Phase, Role};
+pub use place::{TextPlace, TextState};
 pub use props::{JsonMap, get_property, merge_properties, with_property};
 pub use raw::Raw;
 pub use response::{AgentResponse, ChatResponse, ContinuationToken, OperationState};

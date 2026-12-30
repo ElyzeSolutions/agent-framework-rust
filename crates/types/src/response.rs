@@ -1,10 +1,11 @@
 //! A whole answer.
 
 use std::collections::BTreeSet;
+use std::fmt;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::error::Category;
 
 use crate::{
     Content, Error, ErrorKind, FinishReason, JsonMap, Message, Raw, Result, Role, UsageDetails,
@@ -130,7 +131,7 @@ impl ChatResponse {
     ///
     /// # Errors
     ///
-    /// The text is not JSON of this type.
+    /// The text is not JSON of this type. [`Error::downcast_ref`] finds the error of `serde_json`.
     pub fn parse<T: DeserializeOwned>(&self) -> Result<Option<T>> {
         parse(&self.messages)
     }
@@ -169,7 +170,7 @@ impl AgentResponse {
     ///
     /// # Errors
     ///
-    /// The text is not JSON of this type.
+    /// The text is not JSON of this type. [`Error::downcast_ref`] finds the error of `serde_json`.
     pub fn parse<T: DeserializeOwned>(&self) -> Result<Option<T>> {
         parse(&self.messages)
     }
@@ -195,12 +196,44 @@ impl From<ChatResponse> for AgentResponse {
     }
 }
 
+/// An answer with one message.
+impl From<Message> for ChatResponse {
+    fn from(message: Message) -> Self {
+        Self::new(vec![message])
+    }
+}
+
+/// An answer with one message.
+impl From<Message> for AgentResponse {
+    fn from(message: Message) -> Self {
+        Self::new(vec![message])
+    }
+}
+
+/// The text of the answer.
+impl fmt::Display for ChatResponse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.text())
+    }
+}
+
+/// The text of the answer.
+impl fmt::Display for AgentResponse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.text())
+    }
+}
+
 fn parse<T: DeserializeOwned>(messages: &[Message]) -> Result<Option<T>> {
     let Some(text) = final_text(messages) else {
         return Ok(None);
     };
     serde_json::from_str(&text).map(Some).map_err(|error| {
-        let message = format!("Response text is not valid JSON: {error}");
+        let problem = match error.classify() {
+            Category::Data => "does not have the expected form",
+            _ => "is not valid JSON",
+        };
+        let message = format!("Response text {problem}: {error}");
         Error::new(ErrorKind::InvalidValue, message).with_source(error)
     })
 }
@@ -231,8 +264,6 @@ impl Content {
     /// True for a text in which the model refuses to answer.
     #[must_use]
     pub fn is_refusal(&self) -> bool {
-        let named = crate::get_property(&self.additional_properties, "core", "model_output_kind");
-        let old = self.additional_properties.get("model_output_kind");
-        self.as_text().is_some() && named.or(old).and_then(Value::as_str) == Some("refusal")
+        self.as_text().is_some() && self.output_kind().is_some_and(|kind| kind == "refusal")
     }
 }

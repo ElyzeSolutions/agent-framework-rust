@@ -5,6 +5,7 @@
 mod annotation;
 mod content;
 mod error;
+mod join;
 mod json_text;
 mod message;
 mod open;
@@ -21,8 +22,12 @@ pub use content::{
     FunctionResult, HostedFile, HostedVectorStore, ImageGenerationCall, ImageGenerationResult,
     McpCall, McpResult, MediaContent, MergeMode, OtherContent, ReasoningContent, SafetyCheck,
     SearchCall, SearchResult, ShellCall, ShellOutput, ShellResult, TextContent, ToolOutput,
+    UsageContent,
 };
 pub use error::{Error, ErrorKind, Result};
+pub use join::{
+    AgentResponseJoiner, ChatResponseJoiner, CumulativeUsageProjector, prepend_instructions,
+};
 pub use json_text::{Letters, spaced_json};
 pub use message::Message;
 pub use open::{FinishReason, Role};

@@ -26,6 +26,13 @@ pub enum Change {
         /// Its new marks.
         marks: Marks,
     },
+    /// Compaction gave the message an id, or a note on one of its calls. The contents say the same as before.
+    Message {
+        /// The message.
+        key: MessageKey,
+        /// The message with the id or the note.
+        message: Arc<Message>,
+    },
     /// A summary takes the place of messages of the run.
     Summary {
         /// The first message that it covers. The summary goes before it.
@@ -99,6 +106,8 @@ impl MessageList {
             entry.stands_for.extend(entry.key.take());
             entry.origin = Origin::ThisCall;
             entry.message = message.into();
+            // The group and the tokens belong to the old message. A hidden message stays hidden.
+            entry.marks.group = None;
         }
     }
 
@@ -106,6 +115,10 @@ impl MessageList {
     pub fn change(&mut self, index: usize, change: impl FnOnce(&mut Message)) {
         if let Some(entry) = self.entries.get_mut(index) {
             change(Arc::make_mut(&mut entry.message));
+            entry.is_changed = true;
+            if let Some(group) = &mut entry.marks.group {
+                group.token_count = None;
+            }
         }
     }
 

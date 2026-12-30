@@ -5,11 +5,13 @@ use agent_framework_core::types::{
     OperationState, Raw, UsageDetails,
 };
 use http::HeaderMap;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
+use serde_json::value::RawValue;
 
 use super::errors::{ServiceError, request_id};
 use super::json::Fields;
+use super::repair::or_absent;
 
 /// Facts about an answer that have no place in the types of the framework.
 ///
@@ -44,28 +46,49 @@ impl AnswerFacts {
 /// The fields of an answer that this crate reads. `I` is what it needs of each output item.
 ///
 /// The service sends the tools and the instructions of the request back, three times in one stream. They are skipped here without
-/// a copy.
+/// a copy. A field of an odd type counts as absent.
 #[derive(Deserialize)]
-#[serde(bound = "I: Deserialize<'de>")]
+#[serde(bound = "I: serde::de::DeserializeOwned")]
 pub(super) struct Reply<I> {
+    #[serde(default, deserialize_with = "or_absent")]
     pub(super) id: Option<String>,
+    #[serde(default, deserialize_with = "or_absent")]
     pub(super) status: Option<String>,
+    #[serde(default, deserialize_with = "or_absent")]
     pub(super) model: Option<String>,
+    #[serde(default, deserialize_with = "or_absent")]
     pub(super) output: Option<Vec<I>>,
+    #[serde(default, deserialize_with = "or_absent")]
     pub(super) metadata: Option<JsonMap>,
     pub(super) error: Option<Value>,
+    #[serde(default, deserialize_with = "or_absent")]
     created_at: Option<f64>,
     usage: Option<Value>,
     conversation: Option<Value>,
     incomplete_details: Option<Value>,
+    #[serde(default, deserialize_with = "or_absent")]
     store: Option<bool>,
 }
 
 /// An output item of which only the type matters.
-#[derive(Deserialize)]
+///
+/// Something that is no item has no type.
+#[derive(Default)]
 pub(super) struct ItemType {
-    #[serde(rename = "type")]
     kind: Option<String>,
+}
+
+impl<'de> Deserialize<'de> for ItemType {
+    fn deserialize<D: Deserializer<'de>>(source: D) -> Result<Self, D::Error> {
+        #[derive(Default, Deserialize)]
+        struct Item {
+            #[serde(rename = "type")]
+            kind: Option<String>,
+        }
+        let text = <&RawValue>::deserialize(source)?.get();
+        let Item { kind } = serde_json::from_str(text).unwrap_or_default();
+        Ok(Self { kind })
+    }
 }
 
 /// Gives the type of an output item.
@@ -152,7 +175,7 @@ impl<I: Kind> Reply<I> {
         AnswerFacts {
             status: self.status.clone(),
             incomplete_reason: self.incomplete_reason().map(str::to_owned),
-            error: self.error.as_ref().map(ServiceError::read),
+            error: self.error.as_ref().map(ServiceError::of),
             headers: headers.clone(),
         }
     }
@@ -166,13 +189,15 @@ impl<I: Kind> Reply<I> {
         headers: &HeaderMap,
     ) {
         update.conversation_id = self.conversation_id(store);
-        if stage == Stage::Ended || self.has_ended() {
+        // An answer can be complete in its first event already. Then no other event may come.
+        let has_ended = stage == Stage::Ended || self.has_ended();
+        if has_ended {
             update.operation_state = Some(OperationState::Terminal);
             update.raw.append(Raw::new(self.facts(headers)));
         } else if stage == Stage::Running || self.is_running() {
             update.continuation_token = self.token();
         }
-        if stage == Stage::Ended {
+        if has_ended {
             update.created_at = self.created_at();
             update.finish_reason = self.finish_reason();
             let usage = self.usage().map(Content::usage);

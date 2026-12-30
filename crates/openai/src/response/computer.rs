@@ -8,6 +8,7 @@ use agent_framework_core::types::{
 };
 use serde_json::Value;
 
+use super::errors::unreadable;
 use super::json::{Fields, Props, raw};
 
 fn invalid(message: &str) -> Error {
@@ -59,7 +60,7 @@ pub(super) fn computer_result(item: &Arc<Value>) -> Result<Content> {
         .flat("detail", output.field("detail").cloned());
     let mut screenshot = if let Some(address) = output.filled("image_url") {
         props = props.flat("file_id", file_id);
-        let mut image = Content::uri(address, None)?;
+        let mut image = Content::uri(address, None).map_err(unreadable)?;
         if let Some(media) = image.as_media_mut() {
             media.file_id = file_id.map(str::to_owned);
         }

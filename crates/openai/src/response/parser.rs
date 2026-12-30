@@ -4,8 +4,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agent_framework_core::types::{
-    Annotation, ChatResponseUpdate, Content, FunctionCall, JsonMap, MergeMode, OperationState, Raw,
-    Result, Role,
+    Annotation, ChatResponseUpdate, Content, ErrorKind, FunctionCall, JsonMap, MergeMode,
+    OperationState, Raw, Result, Role,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -14,9 +14,9 @@ use serde_json::value::RawValue;
 use super::AnswerContext;
 use super::calls::{code_part, partial_image};
 use super::citations::search_addresses;
-use super::errors::{Interrupted, ServiceError, failed, unreadable};
+use super::errors::{Interrupted, ServiceError, body_value, failed, unreadable};
 use super::items::Items;
-use super::json::{Fields, Props, RawJson, take_text};
+use super::json::{Fields, Props, RawJson, is_said, take_text};
 use super::lifecycle::{ItemType, Reply, Stage};
 use super::text::{Place, Thought, annotation, citations, reasoning_part, refusal, text_part};
 
@@ -32,6 +32,8 @@ pub(super) struct Parser {
     cited: HashSet<(String, i64, i64)>,
     /// The addresses of all documents that Azure AI Search found.
     pub(super) addresses: Vec<String>,
+    /// The searches with their addresses in the list. The service can send one output two times.
+    searches: HashSet<String>,
     response_id: Option<String>,
     events: usize,
     end: End,
@@ -73,6 +75,7 @@ impl Parser {
             calls: HashMap::new(),
             cited: HashSet::new(),
             addresses: Vec::new(),
+            searches: HashSet::new(),
             response_id: context.continues.clone(),
             events: 0,
             end: End::Open,
@@ -98,6 +101,27 @@ impl Parser {
     ///
     /// The event is an error of the service, or it is not readable.
     pub(super) fn read(&mut self, json: &RawJson, name: &str) -> Result<ChatResponseUpdate> {
+        let result = json.tolerant(|json| Ok((self.event(json, name)?, json.clone())));
+        let (mut update, json) = result.map_err(|error| {
+            // The text of a gateway is better than what is wrong with its form.
+            let is_text = name == "error" && error.kind() == ErrorKind::ChatClientInvalidResponse;
+            if is_text {
+                failed(ServiceError::read(&body_value(json.as_bytes())))
+            } else {
+                error
+            }
+        })?;
+        if self.served_model.is_some() {
+            update.model.clone_from(&self.served_model);
+        }
+        if let Some(hook) = &self.context.hook {
+            hook.update(&json, &mut update)?;
+        }
+        self.events += 1;
+        Ok(update)
+    }
+
+    fn event(&mut self, json: &RawJson, name: &str) -> Result<ChatResponseUpdate> {
         let mut update = ChatResponseUpdate {
             role: Some(Role::ASSISTANT),
             operation_state: Some(OperationState::InProgress),
@@ -105,15 +129,13 @@ impl Parser {
             raw: Raw::new(json.clone()),
             ..ChatResponseUpdate::default()
         };
-        let head: Head<'_> = serde_json::from_slice(json.as_bytes()).map_err(unreadable)?;
+        let head: Head<'_> = json.parse()?;
         let kind = head.kind.as_deref().unwrap_or(name);
         // Some services put the error one level deeper than the documentation says.
-        if let Some(error) = head.error.filter(is_said) {
-            return Err(failed(ServiceError::read(&error)));
-        }
+        let has_error = head.error.as_ref().is_some_and(is_said);
         match kind {
-            "error" => {
-                let event: Value = json.read()?;
+            _ if has_error || kind == "error" => {
+                let event: Value = json.parse()?;
                 return Err(failed(ServiceError::read(&event)));
             }
             "response.created" => self.lifecycle(head.response, Stage::Created, &mut update)?,
@@ -127,19 +149,12 @@ impl Parser {
                 self.lifecycle(head.response, Stage::Ended, &mut update)?;
             }
             _ if has_contents(kind) => {
-                let mut event: Value = json.read()?;
+                let mut event: Value = json.parse()?;
                 self.contents(kind, &mut event, &mut update)?;
             }
             _ if is_progress(kind) => {}
             _ => tracing::debug!(kind, "an event without contents"),
         }
-        if self.served_model.is_some() {
-            update.model.clone_from(&self.served_model);
-        }
-        if let Some(hook) = &self.context.hook {
-            hook.update(json, &mut update)?;
-        }
-        self.events += 1;
         Ok(update)
     }
 
@@ -202,9 +217,7 @@ impl Parser {
             }
             "response.image_generation_call.partial_image" => partial_image(event).into(),
             _ if kind.starts_with(SEARCH_OUTPUT) => {
-                let output = event.field("output");
-                self.addresses
-                    .extend(output.into_iter().flat_map(search_addresses));
+                self.search(event.text("item_id"), event);
                 Vec::new()
             }
             _ => self.piece(kind, event).into_iter().collect(),
@@ -274,6 +287,10 @@ impl Parser {
             "function_call" => {
                 let place = event.number("output_index");
                 let names = (item.name("call_id"), item.name("name"));
+                // The item before it at this place must not get the arguments of this one.
+                if let Some(place) = place {
+                    self.calls.remove(&place);
+                }
                 if let (Some(place), (Some(call_id), Some(name))) = (place, names) {
                     let namespace = item.name("namespace");
                     let call = KnownCall {
@@ -284,12 +301,18 @@ impl Parser {
                     self.calls.insert(place, call);
                 }
             }
-            "azure_ai_search_call_output" => {
-                let output = item.field("output");
-                self.addresses
-                    .extend(output.into_iter().flat_map(search_addresses));
-            }
+            "azure_ai_search_call_output" => self.search(item.text("id"), item),
             _ => {}
+        }
+    }
+
+    /// Keeps the addresses of a search one time. Their number is their place in the list of all searches.
+    fn search(&mut self, id: Option<&str>, source: &Value) {
+        let addresses = source.field("output").map(search_addresses);
+        let addresses = addresses.unwrap_or_default();
+        let id = id.filter(|id| !id.is_empty() && !addresses.is_empty());
+        if id.is_none_or(|id| self.searches.insert(id.to_owned())) {
+            self.addresses.extend(addresses);
         }
     }
 
@@ -395,15 +418,4 @@ fn is_progress(kind: &str) -> bool {
 /// Takes the item out of its event. Contents share it.
 fn take_item(event: &mut Value) -> Arc<Value> {
     Arc::new(event.get_mut("item").map_or_default(Value::take))
-}
-
-/// A value with something in it.
-fn is_said(value: &Value) -> bool {
-    match value {
-        Value::Null | Value::Bool(false) => false,
-        Value::String(text) => !text.is_empty(),
-        Value::Array(list) => !list.is_empty(),
-        Value::Object(map) => !map.is_empty(),
-        _ => true,
-    }
 }

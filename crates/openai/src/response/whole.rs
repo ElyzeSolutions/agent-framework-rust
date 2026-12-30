@@ -4,6 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{ChatResponse, Content, Message, Raw, Result, Role};
+use http::StatusCode;
 use serde_json::Value;
 
 use super::citations::add_search_documents;
@@ -15,12 +16,19 @@ use super::lifecycle::Reply;
 use super::{AnswerContext, contents_of};
 
 pub(super) fn read(json: &RawJson, context: &AnswerContext) -> Result<ChatResponse> {
-    let mut reply: Reply<Value> = serde_json::from_slice(json.as_bytes()).map_err(unreadable)?;
+    json.tolerant(|json| read_once(json, context))
+}
+
+fn read_once(json: &RawJson, context: &AnswerContext) -> Result<ChatResponse> {
+    let mut reply: Reply<Value> = json.parse()?;
     if reply.id.is_none() && reply.output.is_none() {
         // A gateway can send an error with a status of success.
         return Err(
             match reply.error.as_ref().filter(|error| !error.is_null()) {
-                Some(error) => failed(ServiceError::read(error)),
+                Some(error) => failed(ServiceError {
+                    status: Some(StatusCode::OK),
+                    ..ServiceError::of(error)
+                }),
                 None => unreadable(NotAnAnswer),
             },
         );

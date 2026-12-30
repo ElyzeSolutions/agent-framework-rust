@@ -185,6 +185,26 @@ fn an_answer_that_ended_before_its_first_event_still_needs_an_orderly_end() {
     check_interrupted(&then_broken(events), Some("resp_1"), 2);
 }
 
+/// The first event can have the whole answer, for example when a caller asks for an old one.
+#[test]
+fn the_first_event_can_have_the_usage() {
+    let mut only = ended("incomplete");
+    only["type"] = json!("response.created");
+    only["response"]["incomplete_details"] = json!({"reason": "max_output_tokens"});
+    let end = ended("completed");
+    for (events, expected) in [
+        (vec![only.clone()], FinishReason::LENGTH),
+        (vec![only, end], FinishReason::STOP),
+    ] {
+        let read = read_stream(body(&events), context());
+        let answer = read.answer();
+        let usage = answer.usage_details.as_ref().unwrap();
+        assert_eq!(usage.get(UsageDetails::TOTAL), Some(7));
+        assert_eq!(answer.finish_reason, Some(expected));
+        assert!(answer.created_at.is_some());
+    }
+}
+
 #[test]
 fn a_reader_gets_each_text_before_the_next_part_arrives() {
     let first = body(&[created("resp_1"), delta("output_text", "msg_1", "12")]);

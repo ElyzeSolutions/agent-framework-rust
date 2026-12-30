@@ -13,7 +13,7 @@ use agent_framework_transport::TransportError;
 use http::{HeaderMap, StatusCode};
 use serde_json::Value;
 
-use super::json::Fields;
+use super::json::{Fields, is_said};
 
 /// The service refused a request or stopped an answer. It is the cause of the error of the framework.
 #[derive(Clone, Default)]
@@ -48,16 +48,33 @@ impl ServiceError {
         Duration::try_from_secs_f64(seconds.or_else(|| number("retry-after"))?).ok()
     }
 
+    /// Reads an event or a body with an error. The details are in the field `error`, or beside it.
+    pub(super) fn read(body: &Value) -> Self {
+        let Some(error) = body.field("error").filter(|error| is_said(error)) else {
+            return Self::of(body);
+        };
+        let (inner, outer) = (Self::of(error), Self::of(body));
+        Self {
+            code: inner.code.or(outer.code),
+            message: inner.message.or(outer.message),
+            param: inner.param.or(outer.param),
+            ..inner
+        }
+    }
+
     /// Reads the error object of the service.
-    pub(super) fn read(error: &Value) -> Self {
+    pub(super) fn of(error: &Value) -> Self {
         let code = error.field("code").map(|code| match code {
             Value::String(text) => text.clone(),
             other => other.to_string(),
         });
-        let message = error.as_str().or_else(|| error.text("message"));
+        // Services with FastAPI say what is wrong in `detail`.
+        let message = error.filled("message").or_else(|| error.filled("detail"));
+        let message = message.map(str::to_owned);
+        let message = message.or_else(|| error.as_str().map(shortened));
         Self {
             code: code.filter(|code| !code.is_empty()),
-            message: message.map(str::to_owned),
+            message: message.filter(|text| !text.is_empty()),
             param: error.name("param"),
             body: error.clone(),
             ..Self::default()
@@ -221,20 +238,37 @@ impl ContentFilterError {
 /// [`ErrorKind::ChatClientContentFilter`], and the error has a [`ContentFilterError`] as a detail.
 #[must_use]
 pub fn service_error(status: StatusCode, headers: &HeaderMap, body: &[u8]) -> Error {
-    let body: Value = serde_json::from_slice(body).unwrap_or_default();
-    let error = body.field("error").unwrap_or(&body);
     let cause = ServiceError {
         status: Some(status),
         headers: headers.clone(),
-        ..ServiceError::read(error)
+        ..ServiceError::read(&body_value(body))
     };
     if status == StatusCode::BAD_REQUEST && cause.code.as_deref() == Some("content_filter") {
         let message = format!("The service encountered a content error: {cause}");
         return Error::new(ErrorKind::ChatClientContentFilter, message)
-            .with_detail(ContentFilterError::read(error))
+            .with_detail(ContentFilterError::read(&cause.body))
             .with_source(cause);
     }
     failed(cause)
+}
+
+/// The JSON of a body. The page or the plain text of a gateway becomes a text.
+pub(super) fn body_value(body: &[u8]) -> Value {
+    serde_json::from_slice(body).unwrap_or_else(|_| {
+        let text = String::from_utf8_lossy(body);
+        match text.trim() {
+            "" => Value::Null,
+            text => text.into(),
+        }
+    })
+}
+
+/// The start of a text. A page of a gateway is too long for a message; `ServiceError::body` has all of it.
+fn shortened(text: &str) -> String {
+    match text.char_indices().nth(500) {
+        Some((end, _)) => format!("{}...", text.get(..end).unwrap_or_default()),
+        None => text.to_owned(),
+    }
 }
 
 /// The error for a request without an answer.

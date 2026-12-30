@@ -34,9 +34,14 @@ pub(super) fn read(mut body: Body, context: AnswerContext) -> ChatStream {
                 }
             }
             for event in events.drain(..) {
-                if event.data == DONE {
+                let data = event.data.trim_ascii();
+                if data.starts_with(DONE) {
                     is_last = true;
                     break;
+                }
+                // Some gateways keep the connection alive with an event that says nothing.
+                if data.is_empty() && event.name != "error" {
+                    continue;
                 }
                 let update = parser.read(&RawJson(event.data), &event.name)?;
                 collector.add(&update)?;
@@ -70,7 +75,7 @@ pub(super) fn read(mut body: Body, context: AnswerContext) -> ChatStream {
 }
 
 /// The mark that some services send after the last event.
-const DONE: &str = "[DONE]";
+const DONE: &[u8] = b"[DONE]";
 
 fn is_whole(event: &Event) -> bool {
     serde_json::from_slice::<IgnoredAny>(&event.data).is_ok()

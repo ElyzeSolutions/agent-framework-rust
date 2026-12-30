@@ -104,7 +104,8 @@ fn complete_mcp_calls(messages: &mut [Message]) {
         if let ContentKind::McpResult(result) = &content.kind {
             let item = content.raw.get::<Value>();
             let asked = item.and_then(|item| arguments(item.field("arguments")));
-            if let Some(asked) = asked {
+            // Calls without an id cannot be told apart.
+            if let Some(asked) = asked.filter(|_| !result.call_id.is_empty()) {
                 finished.insert(result.call_id.clone(), asked);
             }
         }

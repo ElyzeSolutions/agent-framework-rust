@@ -5,12 +5,19 @@
 use std::fmt;
 use std::sync::Arc;
 
-use agent_framework_core::types::{Arguments, JsonMap, Letters, Raw, Result, spaced_json};
+use agent_framework_core::types::{
+    Arguments, ErrorKind, JsonMap, Letters, Raw, Result, spaced_json,
+};
 use bytes::Bytes;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use super::errors::unreadable;
+use super::repair::repaired;
+
 /// The JSON text that the service sent: one event, or a whole body.
+///
+/// It is the text as it came. Only a text that a strict reader refuses, for example with half of an emoji, is written again.
 ///
 /// It is in [`Raw`] of each update and each answer: `update.raw.get::<RawJson>()`. A content that comes from an output item has the
 /// item there as a [`Value`].
@@ -18,7 +25,7 @@ use serde_json::Value;
 pub struct RawJson(pub(super) Bytes);
 
 impl RawJson {
-    /// The text as it came.
+    /// The bytes of the text.
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
         &self.0
@@ -31,6 +38,24 @@ impl RawJson {
     /// The JSON does not have the form of the type.
     pub fn read<T: DeserializeOwned>(&self) -> Result<T> {
         Ok(serde_json::from_slice(&self.0)?)
+    }
+
+    /// Reads the text for the parser. An error says that the service sent something that is not an answer.
+    pub(super) fn parse<'a, T: serde::Deserialize<'a>>(&'a self) -> Result<T> {
+        serde_json::from_slice(&self.0).map_err(unreadable)
+    }
+
+    /// Reads the text with `read`. When it is not readable, reads it one more time without its odd values.
+    ///
+    /// `read` must change nothing before it knows the text.
+    pub(super) fn tolerant<T>(&self, mut read: impl FnMut(&Self) -> Result<T>) -> Result<T> {
+        let result = read(self);
+        match &result {
+            Err(error) if error.kind() == ErrorKind::ChatClientInvalidResponse => {
+                repaired(&self.0).map_or(result, |text| read(&Self(text)))
+            }
+            _ => result,
+        }
     }
 }
 
@@ -61,9 +86,10 @@ pub(super) trait Fields {
         self.filled(key).map(str::to_owned)
     }
 
-    /// A whole number.
+    /// A whole number, also in the form `12.0`.
     fn number(&self, key: &str) -> Option<i64> {
-        self.field(key)?.as_i64()
+        let value = self.field(key)?;
+        value.as_i64().or_else(|| whole(value.as_f64()?))
     }
 
     /// A list, or an empty one.
@@ -93,6 +119,27 @@ pub(super) trait Fields {
 impl Fields for Value {
     fn field(&self, key: &str) -> Option<&Value> {
         self.get(key).filter(|value| !value.is_null())
+    }
+}
+
+fn whole(number: f64) -> Option<i64> {
+    // Each whole number below this one has an exact form.
+    const LIMIT: f64 = 9_007_199_254_740_992.0;
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the number is whole and in the range"
+    )]
+    (number.fract() == 0.0 && number.abs() < LIMIT).then_some(number as i64)
+}
+
+/// A value with something in it.
+pub(super) fn is_said(value: &Value) -> bool {
+    match value {
+        Value::Null | Value::Bool(false) => false,
+        Value::String(text) => !text.is_empty(),
+        Value::Array(list) => !list.is_empty(),
+        Value::Object(map) => !map.is_empty(),
+        _ => true,
     }
 }
 

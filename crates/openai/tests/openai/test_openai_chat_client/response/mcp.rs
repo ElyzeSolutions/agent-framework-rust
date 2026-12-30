@@ -35,7 +35,12 @@ fn test_parse_response_from_openai_with_mcp_server_tool_result() {
     assert_eq!(call.tool_name, "get_data");
     assert_eq!(call.server_name.as_deref(), Some("TestServer"));
     assert_eq!(result.call_id, "mcp_call_123");
-    assert!(result.output.is_some());
+    assert_eq!(
+        call.arguments,
+        Some(Arguments::Text(r#"{"key":"value"}"#.into()))
+    );
+    let part = json!({"type": "text", "text": "MCP result", "additional_properties": {}});
+    assert_eq!(to_json(&contents[1])["output"], json!([part]));
 }
 
 #[test]

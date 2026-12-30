@@ -38,7 +38,7 @@ pub use middleware::{
     AgentContext, ChatContext, Endpoint, Halt, Middleware, MiddlewareFuture, MiddlewareSet, Next,
     Stage, ToolCall, from_fn,
 };
-pub use observer::{RunEvent, RunObserver, ToolStatus, Verdict};
+pub use observer::{PrefixPart, RunEvent, RunObserver, ToolStatus, Verdict};
 pub use options::{
     ChatOptions, Instructions, JsonSchemaFormat, ResponseFormat, ToolChoice, ToolMode,
 };

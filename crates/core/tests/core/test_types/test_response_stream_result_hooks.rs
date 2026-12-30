@@ -40,10 +40,10 @@ async fn test_multiple_result_hooks_chained() {
 #[tokio::test]
 async fn test_result_hook_returning_none_keeps_previous() {
     let events = Events::default();
-    let stream = numbered(1).watch(Look(events.clone()));
+    let stream = numbered(2).watch(Look(events.clone()));
     let answer = stream.finish().await.unwrap();
-    assert_eq!(events.all(), ["update", "end"]);
-    assert_eq!(answer.text(), "update_0");
+    assert_eq!(events.all(), ["update", "update", "end"]);
+    assert_eq!(answer.text(), "update_0update_1");
 }
 
 #[tokio::test]

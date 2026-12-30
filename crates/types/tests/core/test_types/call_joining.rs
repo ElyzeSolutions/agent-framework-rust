@@ -101,9 +101,14 @@ fn test_function_call_content_add_merging_and_errors() {
     // The full text of a call can change its name, but it can never make a hosted call a local one.
     let old = FunctionCall {
         hosted: true,
+        id: Some("occurrence".to_owned()),
         ..named("old_tool", "{}")
     };
-    let call = joined(old, snapshot(named("new_tool", "{}")));
+    let new = FunctionCall {
+        id: Some("occurrence".to_owned()),
+        ..named("new_tool", "{}")
+    };
+    let call = joined(old, snapshot(new));
     assert_eq!(call.name, "new_tool");
     assert!(call.hosted);
 }

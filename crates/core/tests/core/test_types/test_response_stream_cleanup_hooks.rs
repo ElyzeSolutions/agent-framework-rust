@@ -281,21 +281,29 @@ fn test_primary_error_survives_cleanup_failure() {
     }
 }
 
-/// `async with` of Python is the scope of the value here: an error in the scope drops the stream.
+/// `async with` of Python is the scope of the value here: an error in the scope drops the stream. A program can also close it. Then it
+/// has both errors, and none hides the other one.
 #[tokio::test]
 async fn test_context_body_error_survives_close_failure() {
-    async fn body(mut stream: Texts, error: Error) -> Result<()> {
+    async fn body(stream: &mut Texts, error: Error) -> Result<()> {
         assert_eq!(stream.next().await.unwrap()?, "first");
         Err(error)
     }
-    for (_, primary) in both_ends() {
+    for (closes, primary) in both_ends() {
         let events = Events::default();
         let source = events.source(some_texts(&["first", "second"]));
-        let stream = ResponseStream::from_updates(source, |all| Ok(all.concat()))
+        let mut stream = ResponseStream::from_updates(source, |all| Ok(all.concat()))
             .cleanup(events.later_fail("cleanup", failure("close failed")));
-        let error = within(body(stream, primary.clone())).await.unwrap_err();
-        assert!(error.is_same(&primary));
-        assert_eq!(events.all(), ["iterator"]);
+        let error = within(body(&mut stream, primary.clone())).await;
+        assert!(error.unwrap_err().is_same(&primary));
+        if closes {
+            let second = within(stream.close()).await.unwrap_err();
+            assert_eq!(second.to_string(), "close failed");
+            assert_eq!(events.all(), ["iterator", "cleanup"]);
+        } else {
+            drop(stream);
+            assert_eq!(events.all(), ["iterator"]);
+        }
     }
 }
 

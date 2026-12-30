@@ -47,7 +47,8 @@ async fn test_updates_property_returns_collected() {
     assert_eq!(updates[1].text(), "update_1");
 }
 
-/// A scope is opened again for each step, so it can open one more scope for the step that starts.
+/// All scopes are open while the source works. The one that is added last is around the others. A scope can also open one more for the
+/// step that starts.
 #[tokio::test]
 async fn test_pull_context_added_by_factory_applies_to_current_pull() {
     let events = Events::default();
@@ -56,20 +57,30 @@ async fn test_pull_context_added_by_factory_applies_to_current_pull() {
         log.add("pull");
         Ok(ChatResponseUpdate::text_part("update"))
     });
-    let scopes = events.clone();
-    let mut stream = ResponseStream::from_updates(source, combine).scope(move || {
-        scopes.add("initial_enter");
-        let initial = scopes.at_drop("initial_exit");
-        scopes.add("added_enter");
-        // A tuple drops its values in their order.
-        (scopes.at_drop("added_exit"), initial)
-    });
+    let scope = |enter: &'static str, exit: &'static str| {
+        let events = events.clone();
+        move || {
+            events.add(enter);
+            events.at_drop(exit)
+        }
+    };
+    let from_inside = scope("added_enter", "added_exit");
+    let open = scope("initial_enter", "initial_exit");
+    let mut stream = ResponseStream::from_updates(source, combine)
+        .scope(scope("own_enter", "own_exit"))
+        .scope(move || {
+            let initial = open();
+            // A tuple drops its values in their order.
+            (from_inside(), initial)
+        });
 
     stream.next().await.unwrap().unwrap();
     let one_step = [
         "initial_enter",
         "added_enter",
+        "own_enter",
         "pull",
+        "own_exit",
         "added_exit",
         "initial_exit",
     ];

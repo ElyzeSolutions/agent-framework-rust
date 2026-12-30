@@ -38,6 +38,7 @@ Snake case starts a new word before a capital letter that follows a small letter
 `OpenAIChat` becomes `open_ai_chat`, `TestMCPSkill` becomes `test_mcp_skill`, `A2AExecutor` becomes `a2a_executor`. Digits belong
 to the word before them.
 
+A large file can have topic modules between the file and the class or the test: `test_types::media::test_x`.
 A module can be a file or a `mod` block. One Python test with parameters is one Rust test that goes through all values. The tool
 reads the source, so it does not see a test that a macro writes. It accepts `#[test]` and forms such as `#[tokio::test]`.
 

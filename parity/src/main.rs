@@ -62,7 +62,9 @@ fn run(arguments: &Arguments, out: &mut impl Write) -> Result<bool, Error> {
             complete,
         } => {
             let outcomes = results.as_deref().map(results::read).transpose()?;
-            let report = Report::new(judge::judge(root)?, outcomes.as_ref());
+            let judgement = judge::judge(root)?;
+            let outcomes = outcomes.map(|outcomes| judgement.name_results(outcomes));
+            let report = Report::new(judgement, outcomes.as_ref());
             let text = match format {
                 Format::Table => render::table(&report),
                 Format::List => render::open_tests(&report),

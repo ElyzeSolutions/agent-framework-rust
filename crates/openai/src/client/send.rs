@@ -50,7 +50,7 @@ impl Sender {
         &self,
         path: &str,
         model: Option<&str>,
-        body: Vec<u8>,
+        body: impl Into<Bytes>,
         extra: &JsonMap,
     ) -> Result<TransportRequest> {
         let mut out = match model.filter(|_| self.by_deployment) {
@@ -72,7 +72,7 @@ impl Sender {
         method: Method,
         path: &str,
         mut query: Vec<(String, String)>,
-        body: Vec<u8>,
+        body: impl Into<Bytes>,
         extra: &JsonMap,
     ) -> Result<TransportRequest> {
         let extra = CallOptions::read(extra).map_err(wrong)?;

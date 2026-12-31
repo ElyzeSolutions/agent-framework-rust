@@ -14,7 +14,7 @@ use agent_framework_transport::TransportResponse;
 use serde_json::Value;
 
 use super::connection::{Call, Connection, fields};
-use super::form::Form;
+use super::form;
 use super::start::has_events;
 use super::{client, usage};
 use crate::client::Api;
@@ -101,8 +101,9 @@ async fn listen(
         ],
         &options.extra,
     );
-    let mut form = Form::of(&fields);
-    form.file("file", &file_name(&request.audio), &request.audio);
+    let mut form = form::of(&fields);
+    let audio = &request.audio;
+    form::add_file(&mut form, "file", &file_name(audio), audio);
     let path = if is_translation {
         "audio/translations"
     } else {

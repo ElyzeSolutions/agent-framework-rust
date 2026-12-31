@@ -6,14 +6,14 @@ use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind, Raw, Result};
 use agent_framework_media::files::{FileClient, FileDownload, FileInfo, FileList, FileOptions};
 use agent_framework_media::{FileData, ServiceInfo, extension_of, media_type_of};
-use futures_util::StreamExt as _;
+use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use http::Method;
 use serde_json::Value;
 use uuid::Uuid;
 
 use super::client;
 use super::connection::{Call, Connection, Found, fields, part, until_stop};
-use super::form::Form;
+use super::form;
 use super::pages::Pages;
 use crate::client::Api;
 use crate::response::json::Fields as _;
@@ -89,8 +89,8 @@ impl OpenAiFileClient {
         let purpose = options.purpose.as_deref().unwrap_or("user_data");
         // A container has no purposes.
         let purpose = scope.is_none().then(|| purpose.into());
-        let mut form = Form::of(&fields([("purpose", purpose)], &options.extra));
-        form.file("file", &file_name(&file), &file);
+        let mut form = form::of(&fields([("purpose", purpose)], &options.extra));
+        form::add_file(&mut form, "file", &file_name(&file), &file);
         drop(file);
         let about = Call::new(&options.extra, &options.call);
         let request = self.0.post_form(&self.path(options)?, None, form, about)?;
@@ -119,17 +119,24 @@ impl OpenAiFileClient {
         let about = Call::new(&options.extra, &options.call).accept("application/octet-stream");
         let request = self.0.ask(Method::GET, &path, Vec::new(), about)?;
         let answer = self.0.send(request).await?;
-        let connection = Arc::clone(&self.0);
-        let body = answer.body;
+        // The bytes come after this work, so they need the stop too.
+        let stop = options.call.stop.clone();
+        let parts = (answer.body, Arc::clone(&self.0), stop);
+        let body = stream::try_unfold(parts, |(mut body, connection, stop)| async move {
+            let next = async {
+                let part = body.try_next().await;
+                part.map_err(|error| connection.broken(error))
+            };
+            let part = until_stop(&stop, next).await?;
+            Ok(part.map(|part| (part, (body, connection, stop))))
+        });
         Ok(FileDownload {
             media_type: Some(
                 info.media_type
                     .unwrap_or_else(|| "application/octet-stream".to_owned()),
             ),
             name: info.name,
-            body: body
-                .map(move |part| part.map_err(|error| connection.broken(error)))
-                .boxed(),
+            body: body.boxed(),
         })
     }
 

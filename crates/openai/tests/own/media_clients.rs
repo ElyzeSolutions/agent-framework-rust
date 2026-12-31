@@ -331,6 +331,22 @@ fn an_id_is_one_part_of_the_path() {
     assert_eq!(service.sent().len(), 1);
 }
 
+/// A large file can come for minutes after the answer began.
+#[test]
+fn a_stop_ends_a_download() {
+    let service = FakeTransport::new()
+        .reply(json(json!({"id": "a", "filename": "a.txt"})))
+        .reply(HttpReply::status(StatusCode::OK, "the bytes"));
+    let options = FileOptions::default();
+    let stop = options.call.stop.clone();
+    let error = run(async {
+        let download = files(&service).download("a", options).await.unwrap();
+        stop.stop("the person left");
+        download.read(100).await
+    });
+    assert_eq!(error.unwrap_err().kind(), ErrorKind::Cancelled);
+}
+
 #[test]
 fn the_file_client_needs_no_model() {
     let builder = OpenAiFileClient::builder().environment(Environment::empty());

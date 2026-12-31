@@ -5,13 +5,11 @@ use std::future;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{ModelCallInfo, StopToken};
 use agent_framework_media::ServiceInfo;
-use agent_framework_transport::{TransportError, TransportRequest, TransportResponse};
-use http::header::{CONTENT_TYPE, HeaderValue};
+use agent_framework_transport::{Form, TransportError, TransportRequest, TransportResponse};
 use http::{Method, StatusCode};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::form::Form;
 use crate::client::{EVENTS, JSON, Sender, describe_call};
 use crate::errors::of_service;
 use crate::response::{RawJson, ServiceError, no_answer};
@@ -99,10 +97,9 @@ impl Connection {
         form: Form,
         call: Call<'_>,
     ) -> Result<TransportRequest> {
-        let (kind, body) = form.finish();
-        let mut out = self.sender.post(path, model, body, call.extra)?;
-        let kind = HeaderValue::from_str(&kind).map_err(Error::other)?;
-        out.headers.insert(CONTENT_TYPE, kind);
+        let form = form.into_request(path).map_err(Error::other)?;
+        let mut out = self.sender.post(path, model, form.body, call.extra)?;
+        out.headers.extend(form.headers);
         call.describe(&mut out);
         Ok(out)
     }

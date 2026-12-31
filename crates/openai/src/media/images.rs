@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::connection::{Call, Connection, fields, until_stop, wrong};
-use super::form::Form;
+use super::form;
 use super::{client, usage};
 use crate::client::Api;
 use crate::response::RawJson;
@@ -101,7 +101,7 @@ impl Connection {
         let sent = if request.originals.is_empty() {
             self.post("images/generations", Some(model), &fields, about)?
         } else {
-            let mut form = Form::of(&std::mem::take(&mut fields));
+            let mut form = form::of(&std::mem::take(&mut fields));
             // The older models know only the name without brackets.
             let name = match request.originals.len() {
                 1 => "image",
@@ -109,7 +109,7 @@ impl Connection {
             };
             for original in &request.originals {
                 let file = FileData::from_content(original)?;
-                form.file(name, &file_name(&file), &file);
+                form::add_file(&mut form, name, &file_name(&file), &file);
             }
             self.post_form("images/edits", Some(model), form, about)?
         };

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::types::{Error, Result as AgentResult};
-use agent_framework_core::{BoxFuture, ContextProvider, Tool, Turn};
+use agent_framework_core::{BoxFuture, ContextProvider, StateId, Tool, Turn};
 
 use super::function::Executor;
 use super::mounts::normalize_mount_path;
@@ -204,6 +204,10 @@ impl fmt::Debug for CodeActProvider {
 impl ContextProvider for CodeActProvider {
     fn id(&self) -> &str {
         &self.id
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        self.tools().iter().flat_map(Tool::state_ids).collect()
     }
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, AgentResult<()>> {

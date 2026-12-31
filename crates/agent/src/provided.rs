@@ -7,7 +7,7 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, ContentKind, Error, ErrorKind, Message, Result,
 };
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, BoxFuture, ChatOptions, ContextProvider, RunRequest,
+    Agent, AgentInfo, AgentStream, BoxFuture, ChatOptions, ContextProvider, RunRequest, StateId,
     StreamWatch, Tool, Turn,
 };
 
@@ -94,8 +94,14 @@ impl Agent for ProvidedAgent {
         self.next.runs_middleware()
     }
 
+    fn state_ids(&self) -> Vec<StateId> {
+        let mut all = self.next.state_ids();
+        all.extend(self.providers.state_ids());
+        all
+    }
+
     fn keeps_state(&self) -> bool {
-        self.next.keeps_state()
+        self.next.keeps_state() || !self.providers.state_ids().is_empty()
     }
 
     fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {

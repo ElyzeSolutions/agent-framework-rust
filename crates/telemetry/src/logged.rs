@@ -9,7 +9,7 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{
     Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatClient, ChatOptions, ChatRequest,
-    ChatStream, ClientInfo, ResponseStream, RunRequest, StreamWatch, Tool,
+    ChatStream, ClientInfo, ResponseStream, RunRequest, StateId, StreamWatch, Tool,
 };
 use serde_json::Value;
 use tracing::{Level, debug, error, trace};
@@ -120,6 +120,10 @@ impl Agent for LoggedAgent {
 
     fn setup(&self) -> Option<AgentSetup> {
         self.0.setup()
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        self.0.state_ids()
     }
 
     fn keeps_state(&self) -> bool {

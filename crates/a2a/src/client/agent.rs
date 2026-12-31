@@ -6,7 +6,7 @@ use a2a::AgentCard;
 use a2a_client::{A2AClient, Transport};
 use agent_framework_agent::{Providers, with_middleware};
 use agent_framework_core::types::{AgentResponse, ContinuationToken, Raw, Result};
-use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest, Session};
+use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest, Session, StateId};
 
 use super::A2AAgentBuilder;
 use super::forward::Forwarded;
@@ -121,6 +121,10 @@ impl Agent for A2AAgent {
     fn provider_keys(&self) -> Vec<String> {
         let providers = self.0.providers.iter();
         providers.map(|provider| provider.id().to_owned()).collect()
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        self.0.providers.state_ids()
     }
 
     fn history_keys(&self) -> Vec<String> {

@@ -47,10 +47,24 @@ impl SettingValue for Address {
 ///
 /// The setting is missing or empty.
 pub fn address(settings: &Settings, name: &str, given: Option<Secret>) -> Result<Secret> {
-    let Address(address) = settings.required(name, given.map(Address))?;
-    if address.expose().trim().is_empty() {
-        let text = format!("{name} must not be empty.");
-        return Err(Error::new(ErrorKind::InvalidValue, text));
+    match not_empty(settings, name, given)? {
+        Some(address) => Ok(address),
+        None => settings.required(name, None),
     }
-    Ok(address)
+}
+
+/// Finds a part of an address or of a sign-in that can be missing. An empty one is an error, and never a reason to look in the next place.
+///
+/// # Errors
+///
+/// The setting is empty.
+pub fn not_empty(settings: &Settings, name: &str, given: Option<Secret>) -> Result<Option<Secret>> {
+    let found = settings.get(name, given.map(Address))?;
+    match found {
+        Some(Address(text)) if text.expose().trim().is_empty() => {
+            let text = format!("{name} must not be empty.");
+            Err(Error::new(ErrorKind::InvalidValue, text))
+        }
+        found => Ok(found.map(|Address(text)| text)),
+    }
 }

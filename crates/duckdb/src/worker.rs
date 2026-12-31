@@ -1,16 +1,13 @@
-//! A connection that blocks, on a thread of its own.
+//! The one connection of a store, on a thread of its own.
 
-use std::sync::{Arc, Mutex, PoisonError, mpsc};
-use std::thread;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use agent_framework_core::{BoxFuture, Secret};
-use agent_framework_sql::{Database, Row, SqlValue, Statement, Transaction, driver_error};
+use agent_framework_sql::{Answer, Blocking, Database, Row, SqlValue, Statement, Transaction};
 use agent_framework_types::{Error, ErrorKind, Result};
-use tokio::sync::{Mutex as Turn, OwnedMutexGuard, oneshot};
+use tokio::sync::{Mutex as Turn, OwnedMutexGuard};
 
 use crate::connection::{Config, Connection, Open};
-
-const NAME: &str = "DuckDB";
 
 /// How to open the connection.
 struct Source {
@@ -19,37 +16,96 @@ struct Source {
     open: Box<Open>,
 }
 
-impl Source {
-    fn connect(&self) -> Result<Box<dyn Connection>> {
-        // The error of the driver can quote the address and the options, so it does not go on.
-        (self.open)(&self.address, &self.config).map_err(|_| {
-            Error::new(
-                ErrorKind::Integration,
-                "DuckDB connection failed. Verify the connection string and configuration.",
-            )
-        })
-    }
+/// What the thread has.
+struct Session {
+    source: Source,
+    connection: Option<Box<dyn Connection>>,
 }
 
-/// Work for the thread.
-enum Job {
-    /// The same text, once for each list of values.
-    Run {
-        text: String,
-        values: Vec<Vec<SqlValue>>,
-        answer: oneshot::Sender<Result<Vec<Vec<Row>>>>,
-    },
+impl Session {
+    /// The connection. The first statement opens it.
+    fn connect(&mut self) -> Result<&mut Box<dyn Connection>> {
+        if self.connection.is_none() {
+            // The error of the driver can quote the address and the options, so it does not go on.
+            let Source {
+                address,
+                config,
+                open,
+            } = &self.source;
+            let connection = open(address, config).map_err(|_| {
+                Error::new(
+                    ErrorKind::Integration,
+                    "DuckDB connection failed. Verify the connection string and configuration.",
+                )
+            })?;
+            return Ok(self.connection.insert(connection));
+        }
+        self.connection.as_mut().ok_or_else(closed)
+    }
+
+    /// Runs the same text once for each list of values.
+    fn run(&mut self, text: String, values: Vec<Vec<SqlValue>>) -> Result<Vec<Vec<Row>>> {
+        let connection = self.connect()?;
+        let mut statement = Statement::new(text);
+        let runs = values.into_iter().map(|values| {
+            statement.values = values;
+            connection.run(&statement)
+        });
+        runs.collect()
+    }
+
     /// Takes back what a transaction has changed.
-    Rollback(oneshot::Sender<Result<()>>),
-    /// The last job.
-    Close(oneshot::Sender<()>),
+    fn rollback(&mut self) -> Result<()> {
+        // Without a connection nothing has changed, and this is no time to open one.
+        self.connection.as_mut().map_or(Ok(()), |connection| {
+            connection.run(&Statement::new("ROLLBACK")).map(drop)
+        })
+    }
 }
 
 enum Thread {
     /// Nobody has asked for something yet.
     Idle(Source),
-    Running(mpsc::Sender<Job>),
+    Running(Blocking<Session>),
     Closed,
+}
+
+fn closed() -> Error {
+    Error::new(ErrorKind::Integration, "The DuckDB client is closed.")
+}
+
+/// Gives a job to the thread. The first job starts it.
+fn send<A: Send + 'static>(
+    thread: &Mutex<Thread>,
+    job: impl FnOnce(&mut Session) -> A + Send + 'static,
+) -> Result<Answer<A>> {
+    let mut thread = thread.lock().unwrap_or_else(PoisonError::into_inner);
+    *thread = match std::mem::replace(&mut *thread, Thread::Closed) {
+        Thread::Idle(source) => Thread::Running(Blocking::start("DuckDB", move || Session {
+            source,
+            connection: None,
+        })?),
+        other => other,
+    };
+    match &*thread {
+        Thread::Running(running) => running.send(job),
+        Thread::Idle(_) | Thread::Closed => Err(closed()),
+    }
+}
+
+async fn ask(
+    thread: &Mutex<Thread>,
+    text: &str,
+    values: Vec<Vec<SqlValue>>,
+) -> Result<Vec<Vec<Row>>> {
+    let text = text.to_owned();
+    let answer = send(thread, move |session| session.run(text, values))?;
+    answer.wait().await?
+}
+
+async fn ask_one(thread: &Mutex<Thread>, statement: &Statement) -> Result<Vec<Row>> {
+    let answers = ask(thread, &statement.text, vec![statement.values.clone()]).await?;
+    Ok(answers.into_iter().flatten().collect())
 }
 
 /// One connection that does one thing after the other.
@@ -74,103 +130,6 @@ impl Worker {
             turn: Arc::default(),
         }
     }
-}
-
-fn stopped() -> Error {
-    driver_error(NAME, "The thread of the connection has stopped.")
-}
-
-fn send(thread: &Mutex<Thread>, job: Job) -> Result<()> {
-    let mut thread = thread.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Thread::Idle(_) = *thread {
-        let (sender, jobs) = mpsc::channel();
-        if let Thread::Idle(source) = std::mem::replace(&mut *thread, Thread::Running(sender)) {
-            let builder = thread::Builder::new().name("agent-framework-duckdb".to_owned());
-            // The thread ends by itself after the last job.
-            builder
-                .spawn(move || work(&source, &jobs))
-                .map(drop)
-                .map_err(|error| driver_error(NAME, error))?;
-        }
-    }
-    match &*thread {
-        Thread::Running(jobs) => jobs.send(job).map_err(|_| stopped()),
-        Thread::Idle(_) | Thread::Closed => Err(Error::new(
-            ErrorKind::Integration,
-            "The DuckDB client is closed.",
-        )),
-    }
-}
-
-/// The loop of the thread. It ends when the store closes, or when nobody can send a job any more.
-fn work(source: &Source, jobs: &mpsc::Receiver<Job>) {
-    let mut connection: Option<Box<dyn Connection>> = None;
-    for job in jobs {
-        match job {
-            Job::Run {
-                text,
-                values,
-                answer,
-            } => {
-                let result = run(source, &mut connection, text, values);
-                // The caller can be gone. That is no error.
-                let _ = answer.send(result);
-            }
-            Job::Rollback(answer) => {
-                // Without a connection nothing has changed, and this is no time to open one.
-                let result = connection.as_mut().map_or(Ok(()), |connection| {
-                    connection.run(&Statement::new("ROLLBACK")).map(drop)
-                });
-                let _ = answer.send(result);
-            }
-            Job::Close(answer) => {
-                drop(connection);
-                let _ = answer.send(());
-                return;
-            }
-        }
-    }
-}
-
-fn run(
-    source: &Source,
-    connection: &mut Option<Box<dyn Connection>>,
-    text: String,
-    values: Vec<Vec<SqlValue>>,
-) -> Result<Vec<Vec<Row>>> {
-    let connection = match connection {
-        Some(connection) => connection,
-        None => connection.insert(source.connect()?),
-    };
-    let mut statement = Statement::new(text);
-    let runs = values.into_iter().map(|values| {
-        statement.values = values;
-        connection.run(&statement)
-    });
-    runs.collect()
-}
-
-async fn ask(
-    thread: &Mutex<Thread>,
-    text: &str,
-    values: Vec<Vec<SqlValue>>,
-) -> Result<Vec<Vec<Row>>> {
-    let (answer, result) = oneshot::channel();
-    let text = text.to_owned();
-    send(
-        thread,
-        Job::Run {
-            text,
-            values,
-            answer,
-        },
-    )?;
-    result.await.map_err(|_| stopped())?
-}
-
-async fn ask_one(thread: &Mutex<Thread>, statement: &Statement) -> Result<Vec<Row>> {
-    let answers = ask(thread, &statement.text, vec![statement.values.clone()]).await?;
-    Ok(answers.into_iter().flatten().collect())
 }
 
 impl Database for Worker {
@@ -202,12 +161,9 @@ impl Database for Worker {
                 let mut thread = self.thread.lock().unwrap_or_else(PoisonError::into_inner);
                 std::mem::replace(&mut *thread, Thread::Closed)
             };
-            if let Thread::Running(jobs) = thread {
-                let (answer, closed) = oneshot::channel();
-                if jobs.send(Job::Close(answer)).is_ok() {
-                    // An error here is a thread that has stopped. Then the connection is closed too.
-                    let _ = closed.await;
-                }
+            if let Thread::Running(running) = thread {
+                // The file is free for others after this. An error is a thread that has stopped, and then the connection is closed too.
+                let _ = running.run(|session| session.connection = None).await;
             }
         })
     }
@@ -223,11 +179,9 @@ struct OpenTransaction {
 
 impl OpenTransaction {
     /// Puts the end behind the work that is still in the queue. The next caller comes after it.
-    fn send_rollback(&mut self) -> Result<oneshot::Receiver<Result<()>>> {
+    fn send_rollback(&mut self) -> Result<Answer<Result<()>>> {
         self.is_open = false;
-        let (answer, result) = oneshot::channel();
-        send(&self.thread, Job::Rollback(answer))?;
-        Ok(result)
+        send(&self.thread, Session::rollback)
     }
 }
 
@@ -263,9 +217,6 @@ impl Transaction for OpenTransaction {
     }
 
     fn rollback(mut self: Box<Self>) -> BoxFuture<'static, Result<()>> {
-        Box::pin(async move {
-            let result = self.send_rollback()?;
-            result.await.map_err(|_| stopped())?
-        })
+        Box::pin(async move { self.send_rollback()?.wait().await? })
     }
 }

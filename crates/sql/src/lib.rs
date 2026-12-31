@@ -7,9 +7,11 @@
 //! - [`Dialect`]: what is different in the text of one database.
 //! - [`Database`] and [`Transaction`]: the driver. They are small, so a test needs no database.
 //! - [`Pool`]: open connections for a driver that has no pool.
+//! - [`Blocking`]: a thread for a driver that blocks.
 //!
 //! No value ever gets into the text of a statement: only [`Writer::bind`] takes values, and it gives back a placeholder.
 
+mod blocking;
 mod client;
 mod collection;
 mod database;
@@ -27,12 +29,13 @@ mod table;
 pub mod testing;
 mod value;
 
+pub use blocking::{Answer, Blocking};
 pub use database::{Database, Transaction, driver_error};
 pub use dialect::{Comparison, Dialect, Scored, SearchPlan, Slot, Step, Upsert, no_options};
 pub use encode::needs_type;
 pub use filter::translate;
 pub use pool::{Connector, Lease, Pool};
-pub use settings::{Places, address};
+pub use settings::{Places, address, not_empty};
 pub use statement::{Statement, Writer};
 pub use store::SqlStore;
 pub use table::{Column, Table, short_name};

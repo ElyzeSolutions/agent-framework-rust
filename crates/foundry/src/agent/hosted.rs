@@ -4,10 +4,12 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use agent_framework_agent::{AgentTool, ChatAgent, ChatAgentBuilder};
-use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, JsonMap, Result};
+use agent_framework_core::types::{
+    AgentResponse, AgentResponseUpdate, ChatResponse, ChatResponseUpdate, JsonMap, Result,
+};
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, BoxFuture, ChatContext, Middleware, MiddlewareFuture, Next,
-    RunRequest, Session, StreamWatch, Tool,
+    Agent, AgentInfo, AgentStream, BoxFuture, ChatContext, ChatOptions, Middleware,
+    MiddlewareFuture, Next, RunLease, RunRequest, Session, StreamWatch, Tool,
 };
 use serde_json::Value;
 
@@ -123,7 +125,21 @@ impl Agent for FoundryAgent {
             }
         }
         request.middleware = request.middleware.with_chat(Hosted::default());
-        self.agent.respond(request)
+        // The handle of the machine is in the session, so the whole run holds it, with the middleware of the agent.
+        if request.session.is_none() {
+            return self.agent.respond(request);
+        }
+        let agent = self.agent.clone();
+        let stop = request.stop.clone();
+        let mut stream = AgentStream::from_future(async move {
+            let lease = request.take_session()?;
+            if let Some(lease) = &lease {
+                request.values.typed_mut().insert(lease.for_inner());
+            }
+            Ok(agent.respond(request).watch(Holds(lease)))
+        });
+        stream.follow(&stop);
+        stream
     }
 
     fn session_keys(&self) -> Vec<String> {
@@ -140,6 +156,20 @@ impl Agent for FoundryAgent {
 
     fn history_keys(&self) -> Vec<String> {
         self.agent.history_keys()
+    }
+
+    fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
+        self.agent.service_keeps(options)
+    }
+}
+
+/// Holds the session until the end of the answer, or until the stream is dropped.
+struct Holds(Option<RunLease>);
+
+impl StreamWatch<AgentResponseUpdate, AgentResponse> for Holds {
+    fn end(&mut self, end: Result<AgentResponse>) -> BoxFuture<'_, Result<AgentResponse>> {
+        self.0 = None;
+        Box::pin(std::future::ready(end))
     }
 }
 

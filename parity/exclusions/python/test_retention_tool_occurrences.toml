@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The Python test checks the counts of tokens on copies of the messages for its strategy. The Rust version makes no copies and counts bytes."
+tests = [
+  "durabletask/tests/test_retention_tool_occurrences.py::test_retention_annotations_preserve_reasoning_and_original_content_tokens",
+]

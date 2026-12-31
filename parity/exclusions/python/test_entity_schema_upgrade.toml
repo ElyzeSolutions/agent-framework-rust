@@ -1,0 +1,26 @@
+[[exclude]]
+reason = "The test checks a helper function of the Python tests."
+tests = [
+  "durabletask/tests/test_entity_schema_upgrade.py::test_local_acceptance_rejects_non_loopback_or_invalid_endpoints",
+  "durabletask/tests/test_entity_schema_upgrade.py::test_local_acceptance_accepts_only_explicit_loopback_ports",
+]
+
+[[exclude]]
+reason = "The test is about the Python class that wrote version 1. This program reads that version and never writes it."
+tests = [
+  "durabletask/tests/test_entity_schema_upgrade.py::test_legacy_writer_does_not_persist_its_in_memory_failure_flag",
+]
+
+[[exclude]]
+reason = "Python has a register for state formats of other programs, with their own checks and conversions. There is one format, and the register is not in the version for Rust, see `docs/differences.md`."
+tests = [
+  "durabletask/tests/test_entity_schema_upgrade.py::test_registry_extends_synthetic_versions_without_guessing_production_v3",
+  "durabletask/tests/test_entity_schema_upgrade.py::test_converter_failure_cannot_mutate_original_json",
+]
+
+[[exclude]]
+reason = "The Python entity keeps a copy of the state in memory between two operations, and the test is about that copy. Here each operation reads the saved state again."
+tests = [
+  "durabletask/tests/test_entity_schema_upgrade.py::test_rejected_candidate_is_not_cached_as_admitted_state",
+  "durabletask/tests/test_entity_schema_upgrade.py::test_conversion_retry_does_not_confuse_boolean_and_integer_source_changes",
+]

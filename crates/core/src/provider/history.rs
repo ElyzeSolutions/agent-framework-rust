@@ -121,6 +121,13 @@ impl LoadedHistory {
     }
 }
 
+/// Switches the histories of one run off that load messages: nothing is loaded, and nothing is saved there. A history that is only
+/// written stays. Put it into the values of the run: `agent.run("Hi").value(SkipHistories)`.
+///
+/// This is for a host that knows that the model service has the conversation. The model would get each message two times.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SkipHistories;
+
 /// A store and the rules for it. An agent can have several, for example one for the model and one for an audit.
 #[derive(Clone)]
 pub struct History {

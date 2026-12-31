@@ -1,0 +1,18 @@
+[[exclude]]
+reason = "The same split into a reader and a writer is checked by the tests of `test_state_reader`."
+tests = [
+  "durabletask/tests/test_shared_state_consumers_dt.py::test_public_state_dispatch_keeps_readers_separate_from_the_v2_writer",
+]
+
+[[exclude]]
+reason = "The test has a Python class with aliases and number conversions for the answer. Here the caller reads the JSON value into its own type, and the type says what it takes."
+tests = [
+  "durabletask/tests/test_shared_state_consumers_dt.py::test_shared_typed_projection_cannot_change_original_json_values",
+  "durabletask/tests/test_shared_state_consumers_dt.py::test_client_invalid_retained_value_is_a_processing_error_not_text_fallback",
+]
+
+[[exclude]]
+reason = "The test changes an answer that a caller got and reads the state again. An answer in Rust is an own value and shares nothing with the state."
+tests = [
+  "durabletask/tests/test_shared_state_consumers_dt.py::test_client_cold_reads_are_detached_from_consumer_mutations",
+]

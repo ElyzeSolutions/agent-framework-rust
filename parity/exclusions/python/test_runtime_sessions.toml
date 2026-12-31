@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "A provider that changes the id of the conversation at the service does so for good here. The agent alone decides which id is in use."
+tests = [
+  "durabletask/tests/test_runtime_sessions.py::test_external_primary_restores_original_service_id_even_if_provider_mutates_session",
+]

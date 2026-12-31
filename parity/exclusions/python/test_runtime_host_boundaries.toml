@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test checks that a Python module does not export a name. The entity is no public type here."
+tests = [
+  "durabletask/tests/test_runtime_host_boundaries.py::test_entity_factory_is_internal",
+]

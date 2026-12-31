@@ -7,7 +7,10 @@ use agent_framework_agent::{
     ChatAgent, FileHistory, SessionHistory, new_messages, remove_finished_approvals,
 };
 use agent_framework_core::types::{Content, ErrorKind, Message, Role};
-use agent_framework_core::{Agent as _, ChatOptions, History, HistoryStore, Session};
+use agent_framework_core::{
+    Agent as _, AgentExt as _, ChatOptions, ClientInfo, History, HistoryStore, Session,
+    SkipHistories,
+};
 use agent_framework_testkit::{FakeClient, check_history_rule};
 use tempfile::{TempDir, tempdir};
 
@@ -287,4 +290,53 @@ fn an_agent_tells_who_keeps_the_messages() {
         .map(|one| (one.loads, one.saves, one.in_session))
         .collect();
     assert_eq!(facts, [(true, true, true), (false, true, false)]);
+}
+
+/// A host can know that the service has the conversation. Then nothing is loaded, and only a copy is written.
+#[tokio::test]
+async fn a_run_can_go_without_the_histories_that_load() {
+    let client = FakeClient::default();
+    let (main, copy) = (
+        SessionHistory::with_id("main"),
+        SessionHistory::with_id("copy"),
+    );
+    let agent = ChatAgent::builder(client.clone())
+        .provider(History::new(main.clone()))
+        .provider(History::new(copy.clone()).write_only())
+        .build()
+        .unwrap();
+    let session = Session::new();
+    agent.run("one").session(&session).await.unwrap();
+    let run = agent.run("two").session(&session).value(SkipHistories);
+    run.await.unwrap();
+    assert_eq!(client.requests()[1].messages.visible().count(), 1);
+    assert_eq!(main.load(&session).await.unwrap().len(), 2);
+    assert_eq!(copy.load(&session).await.unwrap().len(), 4);
+    agent.run("three").session(&session).await.unwrap();
+    assert_eq!(client.requests()[2].messages.visible().count(), 3);
+}
+
+#[test]
+fn an_agent_says_if_its_service_keeps_the_conversation() {
+    let of = |store| ChatOptions {
+        store,
+        ..ChatOptions::default()
+    };
+    for by_default in [false, true] {
+        let info = ClientInfo {
+            stores_by_default: by_default,
+            ..ClientInfo::default()
+        };
+        for own in [None, Some(false), Some(true)] {
+            let client = FakeClient::default().with_info(info.clone());
+            let agent = ChatAgent::builder(client)
+                .options(&of(own))
+                .build()
+                .unwrap();
+            for of_run in [None, Some(false), Some(true)] {
+                let expected = of_run.or(own).unwrap_or(by_default);
+                assert_eq!(agent.service_keeps(&of(of_run)), Some(expected));
+            }
+        }
+    }
 }

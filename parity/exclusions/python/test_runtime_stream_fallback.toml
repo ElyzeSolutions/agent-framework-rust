@@ -1,0 +1,15 @@
+[[exclude]]
+reason = "In Python an agent can refuse the argument `stream`, and then the entity asks it again without it. Here every agent has one way to run, and its stream may have only the final answer. So there is no second call that a refusal could allow."
+tests = [
+  "durabletask/tests/test_runtime_stream_fallback.py::test_eager_core_middleware_failure_after_finalization_does_not_restart_model",
+  "durabletask/tests/test_runtime_stream_fallback.py::test_synchronous_refusal_in_direct_or_inherited_run_completes_once",
+  "durabletask/tests/test_runtime_stream_fallback.py::test_synchronous_callable_refusal_returns_direct_response_once",
+  "durabletask/tests/test_runtime_stream_fallback.py::test_synchronous_callable_helper_refusal_does_not_retry",
+  "durabletask/tests/test_runtime_stream_fallback.py::test_legacy_async_refusal_is_terminal_even_before_model_progress",
+  "durabletask/tests/test_runtime_stream_fallback.py::test_async_body_type_errors_never_authorize_a_nonstream_retry",
+  "durabletask/tests/test_runtime_stream_fallback.py::test_observed_progress_blocks_even_an_explicit_synchronous_refusal",
+  "durabletask/tests/test_runtime_stream_fallback.py::test_actual_run_argument_binding_failure_still_falls_back_before_body",
+  "durabletask/tests/test_runtime_stream_fallback.py::test_awaited_setup_preserves_original_exception_identity",
+  "durabletask/tests/test_runtime_stream_fallback.py::test_cancelled_setup_does_not_fallback_or_commit",
+  "durabletask/tests/test_runtime_stream_fallback.py::test_synchronous_factory_can_still_return_a_direct_or_awaited_response",
+]

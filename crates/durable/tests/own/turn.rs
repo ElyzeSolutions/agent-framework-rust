@@ -1,0 +1,111 @@
+//! A worker dies in the middle of a turn of an agent, and another one gets the same request.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use agent_framework_agent::ChatAgent;
+use agent_framework_core::Tool;
+use agent_framework_core::types::{AgentResponse, ChatResponse, Content, FunctionCall, JsonMap};
+use agent_framework_durable::durabletask::EntityId;
+use agent_framework_durable::worker::{EntityCall, EntityHandler, EntityReply, StateWrite};
+use agent_framework_durable::{DurableAgent, Journal, MemoryJournal};
+use agent_framework_testkit::{FakeClient, ManualClock, answer, in_time, results, say, tool};
+use serde_json::{Value, json};
+use tokio::sync::Notify;
+
+fn call(name: &str) -> ChatResponse {
+    let call = FunctionCall::new(format!("c-{name}"), name, "{}");
+    answer(vec![Content::from(call)])
+}
+
+/// The work of this tool reaches the outside, and then its answer never comes.
+fn endless(started: &Arc<Notify>) -> Tool {
+    let started = Arc::clone(started);
+    let schema = json!({"type": "object", "properties": {}});
+    Tool::with_schema("send", "", schema, move |_: JsonMap, _| {
+        let started = Arc::clone(&started);
+        async move {
+            started.notify_one();
+            std::future::pending::<String>().await
+        }
+    })
+}
+
+fn turn() -> EntityCall {
+    let entity = EntityId::new("dafx-agent", "session").unwrap();
+    let request = json!({"message": "private go", "correlationId": "c1"});
+    EntityCall::new(entity, "run", Some(request))
+}
+
+fn text(reply: EntityReply) -> String {
+    let answer: AgentResponse = serde_json::from_value(reply.result.unwrap()).unwrap();
+    answer.text()
+}
+
+#[tokio::test]
+async fn the_next_worker_goes_on_after_the_last_finished_step() {
+    let started = Arc::new(Notify::new());
+    let note = tool("note", &[], |_| "noted".to_owned());
+    let send = endless(&started);
+    let client = FakeClient::new([call("note"), call("send"), say("done")]);
+    let clock = ManualClock::new();
+    let store = Arc::new(MemoryJournal::new());
+    let worker = || {
+        let agent = ChatAgent::builder(client.clone())
+            .name("agent")
+            .tools(vec![note.clone(), send.clone()]);
+        let journal = Journal::new(Arc::clone(&store) as _).with_clock(Arc::new(clock.clone()));
+        DurableAgent::new(Arc::new(agent.build().unwrap()))
+            .unwrap()
+            .with_journal(journal)
+            .with_clock(Arc::new(clock.clone()))
+    };
+
+    let first = worker();
+    let first = tokio::spawn(async move { first.call(turn()).await.is_ok() });
+    in_time(started.notified()).await;
+    first.abort();
+    assert!(first.await.unwrap_err().is_cancelled());
+    // The right of the dead worker is over.
+    clock.advance(Duration::from_secs(61));
+
+    // The entity has no new state: the turn was not finished.
+    let reply = in_time(worker().call(turn())).await.unwrap();
+    assert_eq!(text(reply), "done");
+    assert_eq!(note.call_count(), 1);
+    assert_eq!(send.call_count(), 1);
+    assert_eq!(client.calls(), 3);
+    let requests = client.requests();
+    let known = results(requests[2].messages.visible());
+    assert_eq!(known.len(), 2, "{known:?}");
+    assert_eq!(known[0], ("c-note", "noted"));
+    assert_eq!(known[1].0, "c-send");
+    assert!(known[1].1.contains("not known whether"), "{}", known[1].1);
+}
+
+/// The state of the entity was not saved, but the turn is complete: the model and the tools do not work again.
+#[tokio::test]
+async fn a_finished_turn_whose_state_got_lost_is_not_done_again() {
+    let client = FakeClient::new([call("note"), say("done")]);
+    let note = tool("note", &[], |_| "noted".to_owned());
+    let journal = Journal::new(Arc::new(MemoryJournal::new()));
+    let agent = ChatAgent::builder(client.clone())
+        .name("agent")
+        .tools(vec![note.clone()]);
+    let agent = DurableAgent::new(Arc::new(agent.build().unwrap())).unwrap();
+    let agent = agent.with_journal(journal);
+    let mut states = Vec::<Value>::new();
+    for _ in 0..2 {
+        let reply = in_time(agent.call(turn())).await.unwrap();
+        let state = reply.state.clone();
+        assert_eq!(text(reply), "done");
+        let StateWrite::Replace(state) = state else {
+            panic!("the state must be saved");
+        };
+        let state: Value = serde_json::from_str(&state).unwrap();
+        states.push(state["data"]["conversationHistory"].clone());
+    }
+    assert_eq!(states[0], states[1]);
+    assert_eq!(note.call_count(), 1);
+    assert_eq!(client.calls(), 2);
+}

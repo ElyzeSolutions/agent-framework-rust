@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "Checks how Python's date library and its warnings read time zones in words, or that two threads share its settings. This version and all programs that write the state use ISO 8601, and another text gives no time."
+tests = [
+  "durabletask/tests/test_native_poll_boundary.py::test_overlapping_legacy_reads_do_not_change_process_warning_policy",
+  "durabletask/tests/test_native_poll_boundary.py::test_legacy_timezone_wire_values_keep_native_parsing",
+  "durabletask/tests/test_native_poll_boundary.py::test_legacy_local_zone_handling_remains_owned_by_dateutil",
+]

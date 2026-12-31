@@ -1,0 +1,27 @@
+[[exclude]]
+reason = "Python puts its own provider into the agent. Here the agent keeps its providers, and the entity brings the messages in and out of the session, so there is nothing to put in or to leave alone."
+tests = [
+  "durabletask/tests/test_durable_history_autoswap.py::TestAutomaticDurableHistory::test_service_managed_history_still_gets_a_provider",
+  "durabletask/tests/test_durable_history_autoswap.py::TestAutomaticDurableHistory::test_store_true_still_gets_a_provider",
+  "durabletask/tests/test_durable_history_autoswap.py::TestAutomaticDurableHistory::test_existing_durable_provider_is_untouched",
+  "durabletask/tests/test_durable_history_autoswap.py::TestUserAgentIsNotMutated::test_original_agent_keeps_its_providers",
+  "durabletask/tests/test_durable_history_autoswap.py::TestUserAgentIsNotMutated::test_entity_construction_does_not_mutate_the_agent",
+  "durabletask/tests/test_durable_history_autoswap.py::TestFollowCompactionRetention::test_enabled_via_registration",
+  "durabletask/tests/test_durable_history_autoswap.py::TestFollowCompactionRetention::test_explicit_provider_configuration_wins",
+  "durabletask/tests/test_durable_history_autoswap.py::TestFollowCompactionRetention::test_an_unset_provider_inherits_the_retention_mode",
+  "durabletask/tests/test_durable_history_autoswap.py::TestFollowCompactionRetention::test_an_unset_provider_stays_unpruned_under_keep_all",
+  "durabletask/tests/test_durable_history_autoswap.py::TestFollowCompactionRetention::test_inherited_policy_can_change_when_preparing_an_existing_agent",
+  "durabletask/tests/test_durable_history_autoswap.py::TestFollowCompactionRetention::test_explicit_policy_stays_pinned_across_repreparation",
+]
+
+[[exclude]]
+reason = "The modes of retention are the values of an enum, so another one does not compile."
+tests = [
+  "durabletask/tests/test_durable_history_autoswap.py::TestFollowCompactionRetention::test_auto_is_not_a_retention_mode",
+]
+
+[[exclude]]
+reason = "The entity reads each answer as a stream, and there is no second way to call the agent. The test for an id that the service never knows checks the number of calls."
+tests = [
+  "durabletask/tests/test_durable_history_autoswap.py::TestRejectedConversationIdRecovery::test_streaming_rejection_does_not_add_a_nonstreamed_attempt",
+]

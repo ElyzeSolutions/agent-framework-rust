@@ -140,9 +140,11 @@ dependencies = [
  "a2a-client-lf",
  "a2a-lf",
  "a2a-server-lf",
+ "agent-framework-rust-a2a",
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-orchestrations",
+ "agent-framework-rust-security",
  "agent-framework-rust-skills",
  "agent-framework-rust-testkit",
  "agent-framework-rust-workflows",
@@ -155,6 +157,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_path_to_error",
+ "tempfile",
  "tokio",
  "tracing",
  "uuid",
@@ -294,6 +297,30 @@ dependencies = [
  "http",
  "serde_json",
  "sha2",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "agent-framework-rust-azurefunctions"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-durable",
+ "agent-framework-rust-testkit",
+ "axum",
+ "base64 0.22.1",
+ "bytes",
+ "chrono",
+ "http",
+ "percent-encoding",
+ "prost",
+ "prost-types",
+ "serde",
+ "serde_json",
+ "tempfile",
  "tokio",
  "tracing",
  "uuid",
@@ -534,6 +561,30 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "agent-framework-rust-durable"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-compaction",
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "anyhow",
+ "base64 0.22.1",
+ "chrono",
+ "durabletask-rust",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tonic",
+ "tracing",
  "uuid",
 ]
 
@@ -2691,6 +2742,30 @@ name = "dunce"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
+
+[[package]]
+name = "durabletask-rust"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5ac191d10cf3c6e8d38b7123bed3bd3c3b9318939249d85e57939cc32dfc99a8"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "chrono",
+ "flate2",
+ "prost",
+ "prost-types",
+ "protoc-bin-vendored",
+ "ring",
+ "serde",
+ "serde_json",
+ "subtle",
+ "tokio",
+ "tonic",
+ "tonic-prost",
+ "tonic-prost-build",
+ "uuid",
+]
 
 [[package]]
 name = "dyn-clone"
@@ -5639,6 +5714,7 @@ dependencies = [
  "aws-lc-rs",
  "log",
  "once_cell",
+ "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",

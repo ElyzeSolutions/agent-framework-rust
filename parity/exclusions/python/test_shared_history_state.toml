@@ -1,0 +1,22 @@
+[[exclude]]
+reason = "It checks that Python objects do not share parts with their copies. In this version a copy never shares a part that can change."
+tests = [
+  "durabletask/tests/test_shared_history_state.py::test_direct_entry_factories_detach_source_and_exported_snapshots",
+  "durabletask/tests/test_shared_history_state.py::test_state_snapshots_do_not_alias_unknown_root_session_or_delivery_maps",
+  "durabletask/tests/test_shared_history_state.py::test_direct_data_factory_detaches_source_and_exported_snapshots",
+  "durabletask/tests/test_shared_history_state.py::test_record_response_matches_stage_response_and_preserves_history_object_identity",
+  "durabletask/tests/test_shared_history_state.py::test_expire_responses_matches_stage_expiry_and_preserves_history_object_identity",
+]
+
+[[exclude]]
+reason = "An old state has another type in this version, and the type has no function that writes."
+tests = [
+  "durabletask/tests/test_shared_history_state.py::test_legacy_delivery_operations_reject_without_writes_or_schema_upgrade",
+]
+
+[[exclude]]
+reason = "A Python program puts a wrong value into a state that was checked before. In this version each change is checked, and the value of the test is no JSON."
+tests = [
+  "durabletask/tests/test_shared_history_state.py::test_record_response_rejects_invalid_unknown_root_without_touching_existing_payload",
+  "durabletask/tests/test_shared_history_state.py::test_record_response_validates_opaque_root_before_duplicate_return_without_changing_maps",
+]

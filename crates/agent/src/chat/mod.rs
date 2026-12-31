@@ -216,6 +216,11 @@ impl Agent for ChatAgent {
             histories: histories.collect(),
         })
     }
+
+    fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
+        let store = options.store.or(self.0.settings.options.store);
+        Some(store.unwrap_or(self.client().info().stores_by_default))
+    }
 }
 
 impl fmt::Debug for ChatAgent {

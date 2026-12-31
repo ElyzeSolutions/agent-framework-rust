@@ -4,6 +4,7 @@
 
 - First version, in development.
 - A call of a tool runs only when the provider confirmed the end of the answer: not after a filter, a guardrail, a limit, a failure or a cut stream. `confirm_answer` and `confirm_end` give the same rule to your own chat client.
+- Azure Functions: durable agents as an app with a custom handler, with routes for requests over HTTP, tools for MCP, and the files for the Functions host.
 - Skills in code and in folders, with resources, scripts and a cache.
 - Conditions for compaction: `when` and `until` say when a strategy starts and when it has done enough, and `run_when` gives a condition to any strategy.
 - Filters for what a history saves and gives (`History::filter_input`, `filter_answers`, `filter_loaded`) and for what one context provider sees (`FilteredProvider`). `ProvidedAgent` puts context providers around any agent.

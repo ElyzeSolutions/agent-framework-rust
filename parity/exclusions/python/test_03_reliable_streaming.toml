@@ -1,0 +1,8 @@
+[[exclude]]
+reason = "The test starts a Python sample in a Functions host with a key for a real model."
+tests = [
+  "azurefunctions/tests/integration_tests/test_03_reliable_streaming.py::TestSampleReliableStreaming::test_agent_run_and_stream",
+  "azurefunctions/tests/integration_tests/test_03_reliable_streaming.py::TestSampleReliableStreaming::test_stream_with_sse_format",
+  "azurefunctions/tests/integration_tests/test_03_reliable_streaming.py::TestSampleReliableStreaming::test_stream_nonexistent_conversation",
+  "azurefunctions/tests/integration_tests/test_03_reliable_streaming.py::TestSampleReliableStreaming::test_health_endpoint",
+]

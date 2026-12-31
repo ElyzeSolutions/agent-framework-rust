@@ -1713,3 +1713,46 @@ framework, so a .NET program cannot read it.
 - One limit counts for a body and for an event of an MCP server, 16 MiB without a setting. .NET has 4 MiB for an event.
 - A dropped call ends its MCP session in the background.
 - The error of a tool of the program has no name of a class in front. The log has only the names of the action and of the tool.
+
+## Azure Functions
+
+**The app**
+
+- The program is a custom handler: the Functions host starts it and sends it each trigger. `write_functions` writes the `function.json`
+  files before a deployment, and `host_json` makes a `host.json`. This one lets the scheduler send only the work that the app can do.
+- A body of an unknown length does not arrive, because the host does not give it to a custom handler. The answer is
+  "Message is required".
+- When the host sends work of the scheduler without its history or state, the app asks for all of it. It never starts a conversation
+  again from nothing.
+- A program that stops gives its unfinished work back to the scheduler.
+- There is no mode for the deployment. `address_version` says which addresses new conversations get. The app goes on with the
+  conversations of an older program when its agents have `with_old_sessions` or `with_old_proofs`.
+- A name of an agent with a sign that has a meaning in a route or an address is an error. So are two functions that differ only in
+  their case or in signs that the host does not know.
+
+**A request to an agent**
+
+- When the time of the caller is over, the status is 202 and not 500. The agent is still at work, and a caller that sends the request
+  again would make it work twice.
+- A caller can give a `correlationId`. With the same one in the same conversation it gets the first answer, and the agent does not
+  run again.
+- The only role of a caller is `user`. Another one is an error with the status 400.
+- An id of a conversation has at most 256 characters and no control characters. A body is at most 1 MiB, else the status is 413. The
+  program can change this limit.
+- An error about two different ids names the places and not the ids.
+- When the scheduler cannot be reached the status is 503, without the text of the error.
+- A blank message in JSON is refused, as a blank text is.
+- `agentResponse` is also there for answers of older states.
+- An entity without a saved text has no answer yet. In Python this is an error.
+
+**Addresses and logs**
+
+- Names and ids have an escape for each sign that has another meaning in an address.
+- `host.json` can start with the mark that some editors write.
+- The key of the function and the admin key are never in a log, an error or a `Debug` text.
+
+**MCP**
+
+- When the time is over, the error says that the agent is still at work.
+
+Workflows are not in the app yet.

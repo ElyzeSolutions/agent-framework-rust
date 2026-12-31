@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "The test looks at the Python class of the entity and its wrapped methods."
+tests = [
+  "azurefunctions/tests/test_entity_operation_privacy_af.py::test_every_operation_the_entity_class_defines_is_wrapped",
+]
+
+[[exclude]]
+reason = "Here nobody can put a cancellation and an error into one group. A program that stops gives the work back, see `a_program_that_stops_gives_new_work_back`."
+tests = [
+  "azurefunctions/tests/test_entity_operation_privacy_af.py::test_operation_cancellation_groups_propagate",
+]

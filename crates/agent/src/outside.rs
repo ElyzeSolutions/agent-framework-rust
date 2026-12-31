@@ -38,6 +38,7 @@ where
         AgentStream::from_future(async move {
             let chain = request.middleware.agent.clone();
             let mut context = AgentContext::new(info, request);
+            context.metadata.typed_mut().insert(start.keys.clone());
             match Next::new(&chain, &start).run(&mut context).await {
                 Ok(()) | Err(Halt::Stop) => {}
                 Err(Halt::Fail(error)) => return Err(error),

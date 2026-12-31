@@ -362,7 +362,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - The caller sees only what the loop wrote. Python also shows the first input again in each round of a fresh context, and an input that is used again.
 - In a stream, a message of the loop comes with the first part of its round and has a message id and the response id of this round (.NET).
 - A round without a note does not send the last note again. Python does, and the model reads an old note as a new one.
-- A fresh context takes the session back directly before the next round. When the time is over in between, the session keeps the round that ended. Late messages of a person stay.
+- A fresh context takes the session back directly before the next round. When the time is over in between, the session keeps the round that ended. Late messages of a person
+  stay, and so do approvals: Python gives a standing approval back that the person took away during the loop.
 - A fresh context waits for no other run: when another run works with the session, the loop fails and changes nothing.
 - A verdict in JSON counts also when the client of the judge ignores the asked form. Python reads only the words `VERDICT: DONE` then.
 - The time limit has no effect inside of a round that is not streamed, as in Python. A reader that comes back too late gets the error of the time limit.

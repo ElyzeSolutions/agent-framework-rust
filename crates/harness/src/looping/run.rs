@@ -1,6 +1,6 @@
 //! The rounds of one run.
 
-use agent_framework_agent::{HistoryMode, Providers, RunEnd};
+use agent_framework_agent::{HistoryMode, OwnKeys, Providers, RunEnd};
 use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Content, Error, ErrorKind, Message, Result,
     merge_properties,
@@ -67,7 +67,9 @@ pub(super) async fn run(setup: AgentLoop, mut rounds: Rounds) -> Result<AgentRes
     let snapshot = session.as_ref().filter(|_| setup.is_fresh);
     let snapshot = snapshot.map(|session| {
         let live = setup.conditions.iter().flat_map(|it| it.live_keys());
-        Snapshot::of(session, live.collect())
+        let own = rounds.metadata().get::<OwnKeys>();
+        let approvals = own.into_iter().flat_map(|own| own.approvals.clone());
+        Snapshot::of(session, live.chain(approvals).collect())
     });
     let mut round = LoopRound::new(rounds.agent().clone(), session.clone());
     round.input.clone_from(&input);

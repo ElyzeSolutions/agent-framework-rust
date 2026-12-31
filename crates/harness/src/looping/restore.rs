@@ -7,15 +7,16 @@ use agent_framework_core::{Session, keys};
 use serde_json::Value;
 
 /// These stay as they are now. The first one says which results the model did not get: an old one would give results a second time or
-/// lose some. The second one has messages that a person wrote during the loop.
-const LIVE: [&str; 2] = [keys::SETTLEMENT, keys::LATE_MESSAGES];
+/// lose some. The second one has messages that a person wrote during the loop. The third one has what a person allowed: a right that
+/// the person took back must not return, and one that came with the input of the loop must not go away.
+const LIVE: [&str; 3] = [keys::SETTLEMENT, keys::LATE_MESSAGES, keys::APPROVALS];
 
 /// A session as it was.
 pub(super) struct Snapshot {
     session: Session,
     service_id: Option<Value>,
     state: JsonMap,
-    /// Keys of the conditions that stay too.
+    /// Keys of the conditions and of the approvals that stay too.
     live: BTreeSet<String>,
 }
 

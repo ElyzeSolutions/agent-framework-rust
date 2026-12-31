@@ -9,6 +9,7 @@ use agent_framework_core::{
     AgentContext, AgentExt as _, AgentStream, MiddlewareSet, StopToken, from_fn,
 };
 use agent_framework_harness::ToolApproval;
+use agent_framework_harness::approval::ToolApprovalRule;
 use agent_framework_harness::looping::{
     AgentLoop, CompletionMarker, Decision, EXIT_REASON, Judge, LoopBudget, LoopReport, LoopRound,
     ask,
@@ -168,6 +169,32 @@ async fn a_fresh_loop_does_not_take_a_session_from_a_run_that_works() {
     let (end, ()) = in_time(async { tokio::join!(first, other) }).await;
     end.unwrap_err();
     assert!(talk.session.contains("other"));
+}
+
+/// What a person allows counts for all rounds, and a right that the person takes back stays away. A fresh context changes only the
+/// conversation.
+#[tokio::test]
+async fn a_fresh_context_keeps_the_approvals_of_now() {
+    for key in ["tool_approval", "own_key"] {
+        let approval = ToolApproval::new().key(key);
+        let rule = |name| ToolApprovalRule::new(name).unwrap();
+        let (taking, giving) = (approval.clone(), approval.clone());
+        let agent_loop = AgentLoop::new(always).max_rounds(2).fresh_context();
+        let agent_loop = agent_loop.next_input(move |round| {
+            let session = round.session.as_ref()?;
+            assert!(taking.remove_rule(session, &rule("old")).unwrap());
+            taking.add_rule(session, rule("new")).unwrap();
+            None::<Message>
+        });
+        let middleware = MiddlewareSet::new().with_agent(agent_loop);
+        let middleware = middleware.with_agent(approval);
+        let talk = Talk::build(|agent| agent.middleware(middleware));
+        giving.add_rule(&talk.session, rule("old")).unwrap();
+        talk.says("one").says("two");
+        talk.run("go").await;
+        assert_eq!(talk.client.calls(), 2);
+        assert_eq!(giving.rules(&talk.session).unwrap(), [rule("new")]);
+    }
 }
 
 /// After a restart between two runs, the next run has all rounds of the first one.

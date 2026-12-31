@@ -855,6 +855,25 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The caller gets a general text for a failure of the agent, and the log has the reason.
 - A stream that is silent for 15 seconds sends a comment, so that no proxy closes it. Clients skip comments.
 
+## Sessions in Azure Blob Storage
+
+Python has no such store. The names of the containers and blobs are the ones of .NET, but the JSON of a session is the one of this
+framework, so a .NET program cannot read it.
+
+- A save replaces only the version that the session was loaded from. .NET always writes, so the last process wins and the work of the
+  other one is lost. Here the second save is an error with the source `SessionChanged`, and it changes nothing.
+- So a new session cannot take the place of one that is there, and a session that somebody removed does not come back. To start again
+  with the same key, delete it first.
+- A save whose answer was lost is no change of somebody else: each blob has the id of its last save.
+- The container is made by the first save that finds none, and not before the first read. A store that only reads needs no right to make
+  one.
+- An answer 404 without the code of the service is an error. It can come from a gateway, and "no session" would start a new conversation.
+- A session of more than 100 MiB is not saved.
+- The prefix of the names cannot have an empty part, `.` or `..`, because the address would lead to another place.
+- The line in the log about a session that was not there names no session and no agent.
+- A token goes only to an address with `https`.
+- There is no login with a shared access signature. A program can give its own transport to `BlobSessionStore::over`.
+
 ## Microsoft Foundry
 
 **Connection**

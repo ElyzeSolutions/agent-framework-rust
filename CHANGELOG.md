@@ -29,4 +29,8 @@
 - A context provider that tells the model which shell, system and programs it has.
 - `execute_code`: the model writes Python code that calls the tools of the agent. The code is checked first, and it runs in its own process with limits. This is no sandbox.
 - Agents on other machines over the A2A protocol, and a server that offers an agent to others: with tasks, streams, conversations, separate callers, and a card with the skills of the agent.
+- Graph workflows: typed executors and edges that are checked before the run, rounds with checkpoints as JSON, questions to a person, workflows in workflows, agents as executors, a workflow as an agent, workflows as one async function, and drawings with Graphviz and Mermaid. The feature `evaluation` scores the agents and the output of a workflow.
+- Vector stores for Qdrant, Azure AI Search and Azure Cosmos DB over HTTP, and for MongoDB and Azure DocumentDB with the driver of MongoDB. Each one is an own crate, or a part of one, and passes the conformance tests.
+- Context for an agent from an index or a knowledge base of Azure AI Search.
+- Redis and Valkey: a chat history that keeps calls and results together under a limit, a memory with a search for words and meanings, and a vector store with hashes or JSON documents.
 - Graph workflows: typed executors and edges that are checked before the run, rounds with checkpoints as JSON, questions to a person, workflows in workflows, agents as executors, a workflow as an agent, workflows as one async function, and drawings with Graphviz and Mermaid. The crate `evaluation` scores the agents and the output of a workflow.

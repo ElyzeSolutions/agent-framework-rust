@@ -3,6 +3,7 @@
 //! [`RestClient`](crate::RestClient) is a ready implementation. A program that uses the SDK of Microsoft can put it behind these
 //! traits instead.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use agent_framework_core::BoxFuture;
@@ -30,6 +31,22 @@ pub trait CosmosClient: Send + Sync {
         spec: &'a ContainerSpec,
     ) -> BoxFuture<'a, Result<Arc<dyn Container>, CosmosError>>;
 
+    /// Reads the description of a database, to see that it exists and that this program may use it.
+    fn check_database<'a>(&'a self, name: &'a str) -> BoxFuture<'a, Result<(), CosmosError>>;
+
+    /// The names of all containers of a database.
+    fn containers<'a>(
+        &'a self,
+        database: &'a str,
+    ) -> BoxFuture<'a, Result<Vec<String>, CosmosError>>;
+
+    /// Deletes a container with its documents.
+    fn delete_container<'a>(
+        &'a self,
+        database: &'a str,
+        name: &'a str,
+    ) -> BoxFuture<'a, Result<(), CosmosError>>;
+
     /// Ends the work with the account. Later requests fail.
     fn close(&self) -> BoxFuture<'_, ()> {
         Box::pin(std::future::ready(()))
@@ -45,8 +62,13 @@ pub trait CosmosClient: Send + Sync {
 ///   [`Unclear`](crate::CosmosErrorKind::Unclear): the caller looks what is there.
 /// - A read sees what the same client wrote before.
 pub trait Container: Send + Sync {
-    /// Runs a query and returns its results in order.
-    fn query<'a>(&'a self, query: &'a Query) -> BoxFuture<'a, Result<Vec<Value>, CosmosError>>;
+    /// Runs a query and returns its results in order, and what they cost.
+    fn run<'a>(&'a self, query: &'a Query) -> BoxFuture<'a, Result<Answer, CosmosError>>;
+
+    /// Runs a query and returns only its results.
+    fn query<'a>(&'a self, query: &'a Query) -> BoxFuture<'a, Result<Vec<Value>, CosmosError>> {
+        Box::pin(async move { Ok(self.run(query).await?.results) })
+    }
 
     /// Does all operations in one partition, or none. The result has one entry for each operation.
     fn batch<'a>(
@@ -55,8 +77,13 @@ pub trait Container: Send + Sync {
         operations: &'a [Operation],
     ) -> BoxFuture<'a, Result<Vec<ItemResult>, CosmosError>>;
 
-    /// Reads the description of the container, to see that it exists and that this program may use it.
-    fn check(&self) -> BoxFuture<'_, Result<(), CosmosError>>;
+    /// Reads the description of the container, in the form of the REST API.
+    fn describe(&self) -> BoxFuture<'_, Result<Value, CosmosError>>;
+
+    /// Sees that the container exists and that this program may use it.
+    fn check(&self) -> BoxFuture<'_, Result<(), CosmosError>> {
+        Box::pin(async { self.describe().await.map(drop) })
+    }
 }
 
 /// The values that choose one logical partition.
@@ -102,11 +129,60 @@ pub struct Query {
     /// The text.
     pub text: String,
     /// The parameters, each name with its `@`.
-    pub parameters: Vec<(&'static str, Value)>,
+    pub parameters: Vec<(Cow<'static, str>, Value)>,
     /// Where it looks.
     pub scope: Scope,
     /// The largest number of results in one answer of the service.
     pub page_size: Option<u32>,
+    /// Which of its results to give. A query over the whole container that has an order or a limit needs it.
+    pub rows: Option<Rows>,
+}
+
+/// The rows of a query that has `@top` in its text.
+///
+/// The parameters `@skip` and `@top` are not in [`Query::parameters`]. The container adds them, because the numbers change when it asks
+/// each part of itself: then every part gives its first rows, and the container puts them together, leaves out some and cuts the rest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rows {
+    /// So many rows are left out. `None`: the text has no `@skip`.
+    pub skip: Option<u64>,
+    /// The most rows.
+    pub top: u64,
+    /// The order of the text. `None`: it has none.
+    pub order: Option<RowOrder>,
+}
+
+/// How a container puts the rows of its parts together. It must be the order of the text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RowOrder {
+    /// The name of the value in a row.
+    pub field: String,
+    /// The biggest value comes first.
+    pub is_descending: bool,
+}
+
+/// The answer to a query.
+#[derive(Debug, Clone, PartialEq, Default)]
+#[non_exhaustive]
+pub struct Answer {
+    /// All results.
+    pub results: Vec<Value>,
+    /// What the query cost, in request units. `None`: the service said something that is not a number.
+    pub request_charge: Option<f64>,
+    /// The id of the last request, for the support of Microsoft.
+    pub activity_id: Option<String>,
+}
+
+impl Answer {
+    /// An answer with these results.
+    #[must_use]
+    pub fn new(results: Vec<Value>) -> Self {
+        Self {
+            results,
+            request_charge: Some(0.0),
+            activity_id: None,
+        }
+    }
 }
 
 impl Query {
@@ -117,13 +193,14 @@ impl Query {
             parameters: Vec::new(),
             scope,
             page_size: None,
+            rows: None,
         }
     }
 
     /// Adds a parameter.
     #[must_use]
-    pub fn with(mut self, name: &'static str, value: impl Into<Value>) -> Self {
-        self.parameters.push((name, value.into()));
+    pub fn with(mut self, name: impl Into<Cow<'static, str>>, value: impl Into<Value>) -> Self {
+        self.parameters.push((name.into(), value.into()));
         self
     }
 }
@@ -133,6 +210,8 @@ impl Query {
 pub enum Operation {
     /// Adds a document. It fails when the partition has its id.
     Create(JsonMap),
+    /// Adds a document, or writes over the one that has its id.
+    Upsert(JsonMap),
     /// Writes over a document.
     Replace {
         /// The id.

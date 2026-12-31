@@ -73,6 +73,83 @@ fn an_ignored_test_counts_when_it_ran() {
 }
 
 #[test]
+fn a_test_that_somebody_ran_has_its_own_number() {
+    let ours = complete();
+    let test = "#[test] #[ignore = \"needs a database\"] fn test_first() {} mod test_mcp_loop;";
+    ours.write("crates/a/tests/sample_kit/test_loop.rs", test);
+    let line = "test test_loop::test_first - should panic ... ok\n";
+    let skipped = "test test_loop::test_first ... ignored, needs a database\n";
+    let each_check = RESULTS.replace(line, skipped);
+    let numbers = |markdown: &str| {
+        let row = markdown
+            .lines()
+            .find(|line| line.starts_with("| sample-kit"));
+        row.expect("the row").to_owned()
+    };
+
+    // The results of this run have it, so there is no date.
+    let (code, markdown, _) = report(&ours, RESULTS, "--markdown");
+    assert_eq!(code, 0, "{markdown}");
+    let columns = "| written | by hand | conditional | open | passed |";
+    assert!(markdown.contains(columns), "{markdown}");
+    let row = "| sample-kit | 4 | 1 | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 |";
+    assert_eq!(numbers(&markdown), row);
+    let note = "By hand: 1 ignored test ran with these results. It is not a part of each check.\n";
+    assert!(markdown.ends_with(note), "{markdown}");
+
+    // Only the saved results have it. The newest date counts.
+    let saved = |outcome: &str| {
+        format!("Running tests/sample_kit/main.rs\ntest test_loop::test_first ... {outcome}\n")
+    };
+    ours.write("parity/results/2026-01-30.txt", &saved("FAILED"));
+    assert_eq!(report(&ours, &each_check, "--list").0, 1);
+    ours.write("parity/results/2026-02-01.txt", &saved("ok"));
+    let (code, markdown, _) = report(&ours, &each_check, "--markdown");
+    assert_eq!((code, numbers(&markdown).as_str()), (0, row));
+    let note = "By hand: 1 ignored test ran with saved results, 2026-02-01. It is not a part of each check.\n";
+    assert!(markdown.ends_with(note), "{markdown}");
+    let table = ours.parity(&["report"]).1;
+    assert!(table.ends_with(note), "{table}");
+    let json = report(&ours, &each_check, "--json").1;
+    let json: Value = serde_json::from_str(&json).expect("JSON");
+    assert_eq!(json["python"]["counts"]["by_hand"], 1);
+    assert_eq!(json["python"]["counts"]["passed"], 1);
+    let file = &json["python"]["packages"][0]["files"][0];
+    assert_eq!(
+        file["by_hand"]["tests/test_loop.py::test_first"],
+        "2026-02-01"
+    );
+
+    // A failure of this run counts more than an old success, and a newer failure too.
+    let failed = RESULTS.replace(line, &line.replace("ok", "FAILED"));
+    let (code, list, _) = report(&ours, &failed, "--list");
+    assert_eq!((code, list), (1, format!("failed {FIRST}\n")));
+    ours.write("parity/results/2026-02-02.txt", &saved("FAILED"));
+    let (code, list, _) = report(&ours, &each_check, "--list");
+    assert_eq!((code, list), (1, format!("open {FIRST}\n")));
+}
+
+#[test]
+fn saved_results_prove_nothing_about_other_tests() {
+    let ours = complete();
+    let saved = "Running tests/sample_kit/main.rs\ntest test_loop::test_first ... ok\n";
+    ours.write("parity/results/2026-02-01.txt", saved);
+    let results = RESULTS.replace("test test_loop::test_first - should panic ... ok\n", "");
+    let (code, list, _) = report(&ours, &results, "--list");
+    assert_eq!((code, list), (1, format!("did not run {FIRST}\n")));
+    let markdown = report(&ours, &results, "--markdown").1;
+    assert!(!markdown.to_lowercase().contains("by hand"), "{markdown}");
+
+    ours.write("parity/results/today.txt", saved);
+    let (code, _, errors) = ours.parity(&["report"]);
+    assert_eq!(code, 2);
+    assert!(
+        errors.contains("today.txt: the name must be a date"),
+        "{errors}"
+    );
+}
+
+#[test]
 fn names_a_test_that_did_not_run() {
     let ours = complete();
     let results = RESULTS.replace("test test_loop::test_first - should panic ... ok\n", "");

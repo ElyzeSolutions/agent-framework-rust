@@ -80,6 +80,7 @@ impl Call {
         let start = start(&self.info, self.model.as_deref());
         let operation = Operation::start(&self.telemetry, &start);
         let span = operation.span();
+        // Safe in a span: `output` is a kind of result.
         span.record(OUTPUT_TYPE, self.output);
         if self.is_streamed {
             span.record(names::STREAM, true);
@@ -87,6 +88,7 @@ impl Call {
         if operation.shows_content()
             && let Some(options) = open_options(&self.extra)
         {
+            // Safe in a span: `options` is here only when the switch for private data is on.
             span.record(REQUEST_OPTIONS, options);
         }
         operation
@@ -194,6 +196,7 @@ fn answered(operation: &mut Operation, answer: &impl Answer) {
     {
         let message = Message::new(Role::ASSISTANT, words.to_vec());
         let messages = content::messages([&message], None);
+        // Safe in a span: `messages` is here only when the switch for private data is on.
         operation.span().record(names::OUTPUT_MESSAGES, messages);
     }
 }

@@ -1,0 +1,41 @@
+{
+  "why": "The question for a person ends the first run without an error. After a restart the tool runs in the second run, and its span is there.",
+  "telemetry": "private_data",
+  "agent": {
+    "name": "Guide",
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny"}
+      },
+      {
+        "name": "delete_file",
+        "description": "Deletes a file.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+        "approval": "always_require",
+        "result": {"value": "Deleted"}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern, and delete old.txt.",
+      "model": [
+        {
+          "items": [
+            {"call": {"name": "get_weather", "arguments": {"city": "Bern"}}},
+            {"call": {"name": "delete_file", "arguments": {"path": "old.txt"}}}
+          ]
+        }
+      ]
+    },
+    {
+      "restart": true,
+      "approvals": [{"request": 0, "decision": "approve"}],
+      "model": [{"items": [{"text": "Sunny, and the file is gone."}]}]
+    }
+  ]
+}

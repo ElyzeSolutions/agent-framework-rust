@@ -13,6 +13,7 @@ use agent_framework_core::types::{ChatResponse, Content, Error, Message, Result,
 use super::LOCAL_HISTORY_CONVERSATION;
 use super::digest::{Counted, RequestKeys};
 use super::each_call::AcceptedAnswer;
+use super::held_turn::HeldTurn;
 use super::open_batch::{self, OpenBatch, OpenCall};
 use super::settlement::{self, Input};
 use super::stopped::Unfinished;
@@ -56,6 +57,7 @@ impl Kept {
         conversation: &Transcript,
         keys: RequestKeys,
         unfinished: Option<Unfinished>,
+        waiting: &[HeldTurn],
     ) -> Self {
         let entries = conversation.entries().iter();
         let input = entries.filter(|entry| entry.origin == Origin::Input);
@@ -65,6 +67,16 @@ impl Kept {
         let mut kept = Self::default();
         kept.input = input;
         kept.keys = keys;
+        if let Some(first) = waiting.first() {
+            // The caller did not write this input, and it can have a text that nobody allowed yet.
+            let question = HeldTurn::question_of(waiting).unwrap_or_default();
+            let answers = kept
+                .input
+                .iter()
+                .filter_map(|message| only_answers(message));
+            kept.input = question.into_iter().chain(answers).map(Arc::new).collect();
+            kept.keys = RequestKeys::of(first.input());
+        }
         kept.has_caller_results = has_caller_results;
         kept.unfinished = unfinished;
         kept
@@ -451,6 +463,17 @@ impl Run {
 }
 
 /// A call that runs, or that has a result already. A part that only waits for somebody is not in the batch.
+/// The results and decisions in a message of the input.
+fn only_answers(message: &Message) -> Option<Message> {
+    let is_answer =
+        |content: &&Content| is_result(content) || content.as_approval_response().is_some();
+    let answers: Vec<Content> = message.contents.iter().filter(is_answer).cloned().collect();
+    (!answers.is_empty()).then(|| Message {
+        contents: answers,
+        ..message.clone()
+    })
+}
+
 fn open_call(slot: &Slot) -> Option<OpenCall> {
     let Some(ended) = &slot.ended else {
         return Some(OpenCall::new(&slot.call, []));

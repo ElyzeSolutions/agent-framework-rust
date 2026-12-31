@@ -10,8 +10,8 @@ use tokio::sync::Mutex;
 
 use super::handler::{AnswerHandler, Handler};
 use super::memory::Keep;
-use super::{Context, Executor, HandlerResult, Inner, Memory};
-use crate::{Any, BoxError, DataTypes, DataValue, RequestInfo, Workflow, WorkflowData};
+use super::{Context, Executor, HandlerResult, Inner, Memory, SubWorkflow};
+use crate::{AgentView, Any, BoxError, DataTypes, DataValue, RequestInfo, WorkflowData};
 
 pub(super) type Save = Box<dyn Fn() -> BoxFuture<'static, Result<JsonMap, BoxError>> + Send + Sync>;
 pub(super) type Restore = Box<dyn Fn(JsonMap) -> BoxFuture<'static, HandlerResult> + Send + Sync>;
@@ -51,9 +51,11 @@ impl ExecutorBuilder {
                 nested: None,
                 forget: Vec::new(),
                 agent: None,
+                agent_view: None,
                 held_agents: Vec::new(),
                 held_state: Vec::new(),
                 session: None,
+                remembers: false,
                 owner: Owner::new(),
                 lock: Mutex::new(()),
                 state: StateId::new(),
@@ -72,13 +74,19 @@ impl ExecutorBuilder {
     }
 
     /// Says that the executor runs this workflow inside.
-    pub(super) fn nest(&mut self, workflow: Workflow) {
+    pub(super) fn nest(&mut self, workflow: SubWorkflow) {
         self.inner.nested = Some(workflow);
     }
 
     /// Says that the executor runs this agent.
     pub(crate) fn agent(mut self, agent: Arc<dyn Agent>) -> Self {
         self.inner.agent = Some(agent);
+        self
+    }
+
+    /// Says that the executor does nothing else than to run its agent with what this view gives.
+    pub(crate) fn agent_view(mut self, view: AgentView) -> Self {
+        self.inner.agent_view = Some(view);
         self
     }
 
@@ -94,6 +102,13 @@ impl ExecutorBuilder {
     /// Names memories that the handlers use, for example the ones behind a [`Tool`](agent_framework_core::Tool::state_ids).
     pub fn holds_state(mut self, memories: impl IntoIterator<Item = StateId>) -> Self {
         self.inner.held_state.extend(memories);
+        self
+    }
+
+    /// Says that the handlers remember what a caller wrote, for example in the shared state. A server then lets only one person use the
+    /// workflow. An executor with an agent, or with something to [forget](Self::on_forget), says it by itself.
+    pub const fn remembers_caller(mut self) -> Self {
+        self.inner.remembers = true;
         self
     }
 

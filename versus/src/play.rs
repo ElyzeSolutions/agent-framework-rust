@@ -19,6 +19,12 @@ pub fn play(runner: &mut dyn Runner, loaded: &LoadedScenario, mode: Mode) -> Res
     let scenario = &loaded.scenario;
     let server = ModelServer::start(Script::of(scenario))?;
     let mut turns = runner.run(loaded, mode, &server.url())?;
+    for telemetry in turns.iter_mut().filter_map(|turn| turn.telemetry.as_mut()) {
+        server.hide_address(telemetry);
+    }
+    for (turn, calls) in turns.iter_mut().zip(server.mcp_calls()) {
+        turn.mcp = calls;
+    }
     let (requests, mut problems) = server.finish();
     for (index, (turn, planned)) in turns.iter().zip(&scenario.turns).enumerate() {
         let kind = turn.error.as_ref().map(|error| error.kind.as_str());

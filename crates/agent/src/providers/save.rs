@@ -47,6 +47,23 @@ impl Providers {
         part: SavedPart<'_>,
         input_saved: &(dyn Fn() -> Result<()> + Sync),
     ) -> Result<()> {
+        let messages = self.messages_for(history, session, part);
+        if !messages.is_empty() {
+            history.store.save(session, &messages).await?;
+        }
+        if history.save_input {
+            input_saved()?;
+        }
+        Ok(())
+    }
+
+    /// The messages that a history saves.
+    pub(super) fn messages_for(
+        &self,
+        history: &History,
+        session: &Session,
+        part: SavedPart<'_>,
+    ) -> Vec<Message> {
         let mut messages = Vec::new();
         for (id, context) in part.context {
             if self.saves_context(history, id) {
@@ -69,13 +86,7 @@ impl Providers {
             let filter = history.filter_answers.as_ref();
             messages.extend(MessageFilter::apply(filter, answers));
         }
-        if !messages.is_empty() {
-            history.store.save(session, &messages).await?;
-        }
-        if history.save_input {
-            input_saved()?;
-        }
-        Ok(())
+        messages
     }
 
     /// A history never saves again what it loaded. What another history loaded was saved before too, so it needs an explicit name.

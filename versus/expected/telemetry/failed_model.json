@@ -1,0 +1,239 @@
+{
+  "stream": {
+    "turns": [
+      {
+        "error": {
+          "kind": "model_request_failed",
+          "text": "(\"<class 'agent_framework_openai._chat_client.OpenAIChatClient'> service failed to complete the prompt: Error code: 400 - no such setting\", BadRequestError('Error code: 400 - no such setting'))",
+          "type": "ChatClientException"
+        },
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [{"content":[{"text":"Hello?","type":"input_text"}],"role":"user","type":"message"}],
+              "model": "test-model",
+              "stream": true
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "telemetry": {
+          "events": [
+            {
+              "attributes": {"gen_ai.system":"openai"},
+              "body": {"content":"Hello?"},
+              "name": "gen_ai.user.message",
+              "source": "agent_framework",
+              "span": "chat test-model"
+            }
+          ],
+          "metrics": {
+            "gen_ai.client.operation.duration": {
+              "description": "Captures the duration of operations of function-invoking chat clients",
+              "limits": [0.01,0.02,0.04,0.08,0.16,0.32,0.64,1.28,2.56,5.12,10.24,20.48,40.96,81.92],
+              "points": [
+                {
+                  "attributes": {
+                    "error.type": "ChatClientException",
+                    "gen_ai.operation.name": "chat",
+                    "gen_ai.provider.name": "openai",
+                    "gen_ai.request.model": "test-model",
+                    "server.address": "http://<server>/v1/"
+                  },
+                  "count": 1,
+                  "sum": "<time>"
+                }
+              ],
+              "source": "agent_framework",
+              "unit": "s"
+            }
+          },
+          "spans": [
+            {
+              "attributes": {
+                "error.type": "ChatClientException",
+                "gen_ai.agent.id": "<gen_ai.agent.id-1>",
+                "gen_ai.agent.name": "Guide",
+                "gen_ai.input.messages": {"json":[{"parts":[{"content":"Hello?","type":"text"}],"role":"user"}]},
+                "gen_ai.operation.name": "invoke_agent",
+                "gen_ai.provider.name": "microsoft.agent_framework",
+                "gen_ai.request.choice.count": 1,
+                "gen_ai.request.model": "test-model"
+              },
+              "description": "ChatClientException(\"<class 'agent_framework_openai._chat_client.OpenAIChatClient'> service failed to complete the prompt: Error code: 400 - no such setting\", BadRequestError('Error code: 400 - no such setting'))",
+              "events": [
+                {
+                  "attributes": {
+                    "exception.escaped": "False",
+                    "exception.message": "(\"<class 'agent_framework_openai._chat_client.OpenAIChatClient'> service failed to complete the prompt: Error code: 400 - no such setting\", BadRequestError('Error code: 400 - no such setting'))",
+                    "exception.stacktrace": "<stacktrace>",
+                    "exception.type": "agent_framework.exceptions.ChatClientException"
+                  },
+                  "name": "exception"
+                }
+              ],
+              "kind": "internal",
+              "name": "invoke_agent Guide",
+              "source": "agent_framework",
+              "status": "error"
+            },
+            {
+              "attributes": {
+                "error.type": "ChatClientException",
+                "gen_ai.input.messages": {"json":[{"parts":[{"content":"Hello?","type":"text"}],"role":"user"}]},
+                "gen_ai.operation.name": "chat",
+                "gen_ai.provider.name": "openai",
+                "gen_ai.request.choice.count": 1,
+                "gen_ai.request.model": "test-model",
+                "server.address": "http://<server>/v1/"
+              },
+              "description": "ChatClientException(\"<class 'agent_framework_openai._chat_client.OpenAIChatClient'> service failed to complete the prompt: Error code: 400 - no such setting\", BadRequestError('Error code: 400 - no such setting'))",
+              "events": [
+                {
+                  "attributes": {
+                    "exception.escaped": "False",
+                    "exception.message": "(\"<class 'agent_framework_openai._chat_client.OpenAIChatClient'> service failed to complete the prompt: Error code: 400 - no such setting\", BadRequestError('Error code: 400 - no such setting'))",
+                    "exception.stacktrace": "<stacktrace>",
+                    "exception.type": "agent_framework.exceptions.ChatClientException"
+                  },
+                  "name": "exception"
+                }
+              ],
+              "kind": "internal",
+              "name": "chat test-model",
+              "parent": "invoke_agent Guide",
+              "source": "agent_framework",
+              "status": "error"
+            }
+          ]
+        },
+        "updates": []
+      }
+    ]
+  },
+  "whole": {
+    "turns": [
+      {
+        "error": {
+          "kind": "model_request_failed",
+          "text": "(\"<class 'agent_framework_openai._chat_client.OpenAIChatClient'> service failed to complete the prompt: Error code: 400 - no such setting\", BadRequestError('Error code: 400 - no such setting'))",
+          "type": "ChatClientException"
+        },
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [{"content":[{"text":"Hello?","type":"input_text"}],"role":"user","type":"message"}],
+              "model": "test-model",
+              "stream": false
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "telemetry": {
+          "events": [
+            {
+              "attributes": {"gen_ai.system":"openai"},
+              "body": {"content":"Hello?"},
+              "name": "gen_ai.user.message",
+              "source": "agent_framework",
+              "span": "chat test-model"
+            }
+          ],
+          "metrics": {
+            "gen_ai.client.operation.duration": {
+              "description": "Captures the duration of operations of function-invoking chat clients",
+              "limits": [0.01,0.02,0.04,0.08,0.16,0.32,0.64,1.28,2.56,5.12,10.24,20.48,40.96,81.92],
+              "points": [
+                {
+                  "attributes": {
+                    "error.type": "ChatClientException",
+                    "gen_ai.operation.name": "chat",
+                    "gen_ai.provider.name": "openai",
+                    "gen_ai.request.model": "test-model",
+                    "server.address": "http://<server>/v1/"
+                  },
+                  "count": 1,
+                  "sum": "<time>"
+                }
+              ],
+              "source": "agent_framework",
+              "unit": "s"
+            }
+          },
+          "spans": [
+            {
+              "attributes": {
+                "error.type": "ChatClientException",
+                "gen_ai.agent.id": "<gen_ai.agent.id-1>",
+                "gen_ai.agent.name": "Guide",
+                "gen_ai.input.messages": {"json":[{"parts":[{"content":"Hello?","type":"text"}],"role":"user"}]},
+                "gen_ai.operation.name": "invoke_agent",
+                "gen_ai.provider.name": "microsoft.agent_framework",
+                "gen_ai.request.choice.count": 1,
+                "gen_ai.request.model": "test-model"
+              },
+              "description": "ChatClientException(\"<class 'agent_framework_openai._chat_client.OpenAIChatClient'> service failed to complete the prompt: Error code: 400 - no such setting\", BadRequestError('Error code: 400 - no such setting'))",
+              "events": [
+                {
+                  "attributes": {
+                    "exception.escaped": "False",
+                    "exception.message": "(\"<class 'agent_framework_openai._chat_client.OpenAIChatClient'> service failed to complete the prompt: Error code: 400 - no such setting\", BadRequestError('Error code: 400 - no such setting'))",
+                    "exception.stacktrace": "<stacktrace>",
+                    "exception.type": "agent_framework.exceptions.ChatClientException"
+                  },
+                  "name": "exception"
+                }
+              ],
+              "kind": "internal",
+              "name": "invoke_agent Guide",
+              "source": "agent_framework",
+              "status": "error"
+            },
+            {
+              "attributes": {
+                "error.type": "ChatClientException",
+                "gen_ai.input.messages": {"json":[{"parts":[{"content":"Hello?","type":"text"}],"role":"user"}]},
+                "gen_ai.operation.name": "chat",
+                "gen_ai.provider.name": "openai",
+                "gen_ai.request.choice.count": 1,
+                "gen_ai.request.model": "test-model",
+                "server.address": "http://<server>/v1/"
+              },
+              "description": "ChatClientException(\"<class 'agent_framework_openai._chat_client.OpenAIChatClient'> service failed to complete the prompt: Error code: 400 - no such setting\", BadRequestError('Error code: 400 - no such setting'))",
+              "events": [
+                {
+                  "attributes": {
+                    "exception.escaped": "False",
+                    "exception.message": "(\"<class 'agent_framework_openai._chat_client.OpenAIChatClient'> service failed to complete the prompt: Error code: 400 - no such setting\", BadRequestError('Error code: 400 - no such setting'))",
+                    "exception.stacktrace": "<stacktrace>",
+                    "exception.type": "agent_framework.exceptions.ChatClientException"
+                  },
+                  "name": "exception"
+                }
+              ],
+              "kind": "internal",
+              "name": "chat test-model",
+              "parent": "invoke_agent Guide",
+              "source": "agent_framework",
+              "status": "error"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

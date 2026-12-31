@@ -7,10 +7,12 @@ use agent_framework_durable::durabletask::wire::operation_result::ResultType;
 use agent_framework_durable::durabletask::wire::{
     EntityBatchRequest, EntityBatchResult, OperationRequest,
 };
-use agent_framework_durable::{RunRequest, Runner, Tasks};
+use agent_framework_durable::{RunRequest, Runner, Tasks, WorkflowClient};
 use agent_framework_testkit::{FakeClient, Reply, in_time};
+use agent_framework_workflows::{Context, Executor, SubWorkflow};
 use serde_json::{Value, json};
 
+use crate::bench::{Bench, Board, single};
 use crate::host::{Host, Plain, chat};
 use crate::state::map;
 use crate::test_executors::one_call;
@@ -138,5 +140,46 @@ async fn test_state_tag_does_not_coerce_nonobject_state() {
             .refuse(json!({"message": "go", "correlationId": "request"}))
             .await;
         assert!(error.message().contains("JSON object"), "{error}");
+    }
+}
+
+/// The marker of the Python SDK is a name like any other one: a value keeps it on its whole way.
+#[tokio::test]
+async fn test_generated_workflow_preserves_native_start_and_child_result() {
+    for is_marked in [false, true] {
+        for is_nested in [false, true] {
+            let value = marked(is_marked);
+            let make = move || {
+                let echo = |value: Value, ctx: Context<(), Value>| {
+                    ctx.output(value);
+                    async { Ok(()) }
+                };
+                let leaf = single("json-leaf", &Executor::function("echo", echo).unwrap());
+                if !is_nested {
+                    return leaf;
+                }
+                let child = SubWorkflow::new("child", &leaf).direct_output();
+                single("json-parent", &child.build().unwrap())
+            };
+            let name = if is_nested {
+                "json-parent"
+            } else {
+                "json-leaf"
+            };
+            let board = Board::default();
+            let client = WorkflowClient::new(board.clone(), name).unwrap();
+            client.start_as("root", value.clone()).await.unwrap();
+            let started = board.started();
+            let input: Value = started[0].input.clone().unwrap();
+
+            let mut bench = Bench::new(make);
+            let first = bench.start_as(&started[0].name, "root", None, &input).await;
+            let end = bench.go_on("root", first).await;
+            let outputs = end.outputs();
+            let outputs: Vec<Value> = outputs.iter().map(|one| one.to_json().unwrap()).collect();
+            assert_eq!(outputs, [value]);
+            assert_eq!(bench.steps, ["dafx-json-leaf-echo"]);
+            bench.same_after_restart("root", &end).await;
+        }
     }
 }

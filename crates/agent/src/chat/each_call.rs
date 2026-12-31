@@ -65,7 +65,10 @@ impl CallHistory for Histories {
         };
         Box::pin(async move {
             // The loop itself forgets the results that are saved.
-            let saved = self.providers.save_histories(session, part, &|| Ok(()));
+            let left = call.is_left_out;
+            let outside = left.then(|| self.providers.clone().without_session());
+            let providers = outside.as_ref().unwrap_or(&self.providers);
+            let saved = providers.save_histories(session, part, &|| Ok(()));
             saved.await?;
             let ids = call.response.messages.iter().flat_map(call_ids);
             let mut calls = self.calls.lock().unwrap_or_else(PoisonError::into_inner);

@@ -9,7 +9,7 @@ use agent_framework_core::{
     Session, SkipHistories, StopToken, Tool, Turn, Values, join_tools,
 };
 use agent_framework_engine::{
-    LoopRequest, RunSession, SaveEachCall, SaveGate, SessionInbox, StoppedRun, ToolLoop,
+    HeldTurn, LoopRequest, RunSession, SaveEachCall, SaveGate, SessionInbox, StoppedRun, ToolLoop,
 };
 
 use agent_framework_telemetry::{RunFacts, RunSpan};
@@ -24,6 +24,7 @@ use super::input;
 use super::record::ToolRecord;
 use super::source::{self, Sources};
 use super::stopped::{LastTry, Lease, Question, SaveStoppedRuns};
+use crate::outside::forget_outer_gate;
 use crate::providers::with_additions;
 use crate::{CurrentSession, ForRun, HistoryMode, Providers, RunEnd};
 
@@ -120,31 +121,32 @@ pub(super) async fn prepare(
     let tool_loop = for_run::tool_loop(agent, &mut request.values, &mut merged, own_model)?;
     let client = tool_loop.client().info();
     let conversation = Conversation::settle(&mut merged, request.session.as_ref(), client)?;
-    let providers = providers_of_run(agent, &mut request, conversation)?;
+    let providers = providers_of_run(agent, &mut request, conversation, gate.as_ref())?;
     let session = run_session(request.session.as_ref(), &providers);
     let saves_each_call = settings.saves_each_call && providers.histories().next().is_some();
     let mode = history_mode(saves_each_call, conversation)?;
-    let mut start = input::read(session.get(), std::mem::take(&mut request.input))?;
+    let mut start = input::read(
+        &providers,
+        session.get(),
+        std::mem::take(&mut request.input),
+    )?;
 
-    let is_wanted = saves_stopped.map_or(settings.saves_stopped_runs, |wish| wish.0);
     let can_get_lost = !conversation.service_keeps && !conversation.continues;
     let stopped = (can_get_lost && !is_in_background(&merged))
-        .then(|| stopped_run(agent, is_wanted, gate.is_some(), &request.stop));
+        .then(|| stopped_run(agent, saves_stopped, gate.is_some(), &request.stop));
     // Declared behind the lease, so it is dropped before it.
-    let question = keep_question(stopped.as_ref(), &session, &start.new, last, &mut lease);
+    let asked = HeldTurn::question_of(providers.waiting()).unwrap_or_else(|| start.new.clone());
+    let question = keep_question(stopped.as_ref(), &session, asked, last, &mut lease);
 
     let mut turn = new_turn(agent, &session, &request);
-    let conversation_id = merged.conversation_id.clone();
-    turn.options.conversation_id = conversation_id;
+    let id = &merged.conversation_id;
+    turn.options.conversation_id.clone_from(id);
     turn.input.clone_from(&start.new);
     turn.continues = conversation.continues;
     providers.before_run(&mut turn, mode).await?;
     let (messages, left) = input::conversation(&providers, &mut turn, &mut start)?;
 
-    let mut options = with_additions(&settings.options, &mut turn).merge(&request.options);
-    options.conversation_id = merged.conversation_id;
-    options.extra = merged.extra;
-    options.model = merged.model;
+    let mut options = options_of_run(&settings.options, &mut turn, &request.options, merged);
     options.tools = all_tools(&options.tools, &sources, &turn.values, session.get()).await?;
 
     let mut middleware = settings.middleware.clone();
@@ -153,8 +155,7 @@ pub(super) async fn prepare(
         .saves_each_call
         .then(|| Arc::new(Histories::new(providers.clone())));
     if let Some(calls) = calls.clone() {
-        let own = SaveEachCall::new(calls, turn.session.clone(), conversation.service_keeps);
-        middleware = middleware.with_chat(with_gate(own, gate.as_ref()));
+        middleware = middleware.with_chat(each_call(calls, &turn, conversation, gate.as_ref()));
     }
     middleware.extend(turn.take_middleware());
     // The middleware of the providers has keys too.
@@ -179,6 +180,7 @@ pub(super) async fn prepare(
         session,
         history: conversation.owner(),
         request_keys: start.keys,
+        waiting: providers.waiting().to_vec(),
         values,
         middleware,
         delivery: request.delivery,
@@ -211,10 +213,25 @@ pub(super) async fn prepare(
     Ok((tool_loop, loop_request, finish))
 }
 
+/// The options with the additions of the providers. `settled` has what the run decided before them.
+fn options_of_run(
+    own: &ChatOptions,
+    turn: &mut Turn,
+    of_run: &ChatOptions,
+    settled: ChatOptions,
+) -> ChatOptions {
+    let mut options = with_additions(own, turn).merge(of_run);
+    options.conversation_id = settled.conversation_id;
+    options.extra = settled.extra;
+    options.model = settled.model;
+    options
+}
+
 fn providers_of_run(
     agent: &ChatAgent,
     request: &mut RunRequest,
     conversation: Conversation,
+    gate: Option<&SaveGate>,
 ) -> Result<Providers> {
     let mut providers = agent.0.providers.clone();
     if let Some(RunHistory(history)) = request.values.typed_mut().remove() {
@@ -229,6 +246,10 @@ fn providers_of_run(
         continues: conversation.continues,
         service_keeps: conversation.service_keeps,
     });
+    let providers = match (gate, &request.session) {
+        (Some(gate), Some(session)) => providers.behind(gate.waiting(session)),
+        _ => providers,
+    };
     // It counts for this run only. A tool of the run can start other agents.
     match request.values.typed_mut().remove::<SkipHistories>() {
         Some(SkipHistories) => Ok(providers.without_loading()),
@@ -239,14 +260,21 @@ fn providers_of_run(
 /// Takes the gate of a check out of the request. When a middleware runs the agent again, for example in a loop, this run needs the answer
 /// of the one before.
 async fn take_gate(request: &mut RunRequest) -> Result<Option<SaveGate>> {
+    forget_outer_gate(&mut request.values);
     let gate = request.values.typed_mut().remove::<SaveGate>();
     if let Some(gate) = &gate {
-        gate.release_ends().await?;
+        gate.start_run(request.session.as_ref()).await?;
     }
     Ok(gate)
 }
 
-fn with_gate(saves: SaveEachCall, gate: Option<&SaveGate>) -> SaveEachCall {
+fn each_call(
+    calls: Arc<Histories>,
+    turn: &Turn,
+    conversation: Conversation,
+    gate: Option<&SaveGate>,
+) -> SaveEachCall {
+    let saves = SaveEachCall::new(calls, turn.session.clone(), conversation.service_keeps);
     match gate {
         Some(gate) => saves.with_gate(gate.clone()),
         None => saves,
@@ -276,7 +304,13 @@ fn is_in_background(options: &ChatOptions) -> bool {
 
 /// Gets what must stay when a person stops the run. An answer that a middleware still has to allow is not a part of it. Without the
 /// wish of the program, only a run that asks somebody something stays.
-fn stopped_run(agent: &ChatAgent, is_wanted: bool, has_gate: bool, stop: &StopToken) -> StoppedRun {
+fn stopped_run(
+    agent: &ChatAgent,
+    wish: Option<SaveStoppedRuns>,
+    has_gate: bool,
+    stop: &StopToken,
+) -> StoppedRun {
+    let is_wanted = wish.map_or(agent.0.settings.saves_stopped_runs, |wish| wish.0);
     let run = if has_gate {
         StoppedRun::only_question(stop.clone())
     } else {
@@ -289,7 +323,7 @@ fn stopped_run(agent: &ChatAgent, is_wanted: bool, has_gate: bool, stop: &StopTo
 fn keep_question(
     stopped: Option<&StoppedRun>,
     session: &RunSession,
-    input: &[Message],
+    input: Vec<Message>,
     last: &LastTry,
     lease: &mut Lease,
 ) -> Option<Question> {
@@ -301,7 +335,7 @@ fn keep_question(
     if !stopped.keeps_each_end() {
         return None;
     }
-    let question = Question::new(stopped.clone(), session.clone(), input.to_vec());
+    let question = Question::new(stopped.clone(), session.clone(), input);
     Some(question)
 }
 

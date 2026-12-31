@@ -1,6 +1,7 @@
 //! Port of `test_entity_schema_upgrade.py`: a conversation of the old program goes on at its own address.
 
 mod addresses;
+mod workflows;
 
 mod evidence;
 

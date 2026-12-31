@@ -29,6 +29,7 @@ pub trait PurviewCache: Send + Sync {
     fn remove<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<()>>;
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<T: PurviewCache + ?Sized> PurviewCache for Arc<T> {
     fn get<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<Option<Value>>> {
         (**self).get(key)

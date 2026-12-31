@@ -16,8 +16,14 @@ pub fn normalize(outcome: &Value) -> Value {
     names.value("value", outcome)
 }
 
-/// Fields of the session that hold a time of this machine, or a time that a run took.
-const TIME_FIELDS: [&str; 3] = ["elapsed_seconds", "paused_at", "start_time"];
+/// Fields that hold a time of this machine, or a time that a run or a tool took.
+const TIME_FIELDS: [&str; 5] = [
+    "agent_framework.function.invocation.duration",
+    "elapsed_seconds",
+    "gen_ai.response.time_to_first_chunk",
+    "paused_at",
+    "start_time",
+];
 
 #[derive(Debug, Default)]
 struct Names {

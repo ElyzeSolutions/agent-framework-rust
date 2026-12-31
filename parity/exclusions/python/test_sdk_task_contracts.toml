@@ -1,0 +1,8 @@
+[[exclude]]
+reason = "The test is about the tasks of the Python SDK. The Rust SDK `durabletask-rust` has its own tests for them, and a workflow here reads the events of the history itself."
+tests = [
+  "durabletask/tests/test_sdk_task_contracts.py::test_task_all_waits_for_remaining_children_after_failure",
+  "durabletask/tests/test_sdk_task_contracts.py::test_nested_task_race_keeps_first_completion_as_winner",
+  "durabletask/tests/test_sdk_task_contracts.py::test_recorded_failure_names_remain_readable_without_rewriting_history",
+  "durabletask/tests/test_sdk_task_contracts.py::test_new_failure_uses_qualified_name",
+]

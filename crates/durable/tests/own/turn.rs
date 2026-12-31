@@ -166,6 +166,45 @@ async fn a_note_that_is_too_large_ends_the_turn_at_once() {
     assert_eq!((client.calls(), large.call_count()), (1, 1));
 }
 
+/// The reader of JSON has a limit. A state behind it would be lost with the whole conversation.
+#[tokio::test]
+async fn a_message_that_is_nested_too_deep_does_not_break_the_conversation() {
+    let deep = |levels: usize| (0..levels).fold(json!(1), |inner, _| json!([inner]));
+    let with = |levels: usize, is_in_message: bool| {
+        let mut reply = answer(vec![Content::text("deep")]);
+        let properties = if is_in_message {
+            &mut reply.messages.first_mut().unwrap().additional_properties
+        } else {
+            &mut reply.additional_properties
+        };
+        properties.insert("deep".to_owned(), deep(levels));
+        reply
+    };
+    // The framework refuses such a message itself. The rest of an answer comes to the state as it is.
+    let refusals = [(true, "inside each other"), (false, "nested too deep")];
+    let cases = refusals.into_iter().flat_map(|refusal| {
+        let levels = [(100, true), (124, false), (200, false)];
+        levels.map(|(levels, is_saved)| (levels, is_saved, refusal))
+    });
+    for (levels, is_saved, (is_in_message, refusal)) in cases {
+        let client = FakeClient::new([with(levels, is_in_message), say("next")]);
+        let agent = ChatAgent::builder(client).name("agent").build().unwrap();
+        let agent = DurableAgent::new(Arc::new(agent)).unwrap();
+        let first = in_time(agent.call(turn())).await.unwrap();
+        let StateWrite::Replace(state) = first.state.clone() else {
+            panic!("the state must be saved");
+        };
+        let first = text(first);
+        assert_eq!(first == "deep", is_saved, "{levels}: {first}");
+        assert!(is_saved || first.contains(refusal), "{levels}: {first}");
+        let mut second = turn();
+        second.state = Some(state);
+        second.input = Some(json!({"message": "and now", "correlationId": "c2"}));
+        let second = in_time(agent.call(second)).await.unwrap();
+        assert_eq!(text(second), "next");
+    }
+}
+
 /// The state of the entity was not saved, but the turn is complete: the model and the tools do not work again.
 #[tokio::test]
 async fn a_finished_turn_whose_state_got_lost_is_not_done_again() {

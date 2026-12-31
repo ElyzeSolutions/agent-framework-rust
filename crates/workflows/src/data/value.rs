@@ -4,6 +4,7 @@ use std::any::Any as StdAny;
 use std::fmt;
 use std::sync::Arc;
 
+use agent_framework_core::finite_json;
 use agent_framework_core::types::Result;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -39,7 +40,7 @@ impl<T: WorkflowData> Rust for T {
     }
 
     fn json(&self) -> Result<Value> {
-        Ok(serde_json::to_value(self)?)
+        Ok(finite_json(self)?)
     }
 }
 
@@ -126,7 +127,9 @@ impl DataValue {
         (self.kind == T::data_type()).then(|| self.get()).flatten()
     }
 
-    pub(crate) fn items(&self) -> Option<&[Self]> {
+    /// The collected messages of a fan-in. Each one keeps its own type. Every other value gives nothing.
+    #[must_use]
+    pub fn items(&self) -> Option<&[Self]> {
         match &self.held {
             Held::Items(items) => Some(items),
             Held::Rust(_) | Held::Json(_) => None,

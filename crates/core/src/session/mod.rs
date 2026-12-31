@@ -15,6 +15,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::Owner;
+pub use finite::finite_json;
 use state::State;
 pub use state::StateValue;
 

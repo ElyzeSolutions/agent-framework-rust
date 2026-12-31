@@ -71,7 +71,9 @@ impl Rules {
         let (build, host) = executor.parts()?;
         let (heard, given) = (memory.clone(), memory.clone());
         let next = host.clone();
+        let forgetful = memory.clone();
         build
+            .on_forget(move || forgetful.set(Talk::default()))
             .keep("handoff", &memory)
             .on(move |message: Heard, _: TalkContext| {
                 heard.with(|talk| {

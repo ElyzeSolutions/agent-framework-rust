@@ -5,8 +5,8 @@ use std::sync::Arc;
 use agent_framework_core::telemetry::features;
 use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Message, Result, Role};
 use agent_framework_workflows::{
-    AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, BoxError, Context, Executor,
-    Workflow, WorkflowBuilder, WorkflowData,
+    AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, BoxError, Context, Conversation,
+    Executor, Workflow, WorkflowBuilder, WorkflowData,
 };
 use tracing::warn;
 
@@ -131,7 +131,11 @@ impl ConcurrentBuilder {
         };
         let extra = std::slice::from_ref(&aggregator);
         let builder = self.settings.start(
-            (features::ORCHESTRATION_CONCURRENT, "Concurrent"),
+            (
+                features::ORCHESTRATION_CONCURRENT,
+                "Concurrent",
+                Conversation::Anew,
+            ),
             &dispatcher,
             &executors,
             Usual::None,

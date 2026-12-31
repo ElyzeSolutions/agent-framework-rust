@@ -13,7 +13,7 @@ use std::sync::Arc;
 use agent_framework_core::Agent;
 use agent_framework_core::telemetry::features;
 use agent_framework_core::types::{Error, Result};
-use agent_framework_workflows::{AgentExecutor, Context, Executor, Memory, Workflow};
+use agent_framework_workflows::{AgentExecutor, Context, Conversation, Executor, Memory, Workflow};
 
 pub use ledger::{MagenticProgressLedger, MagenticProgressLedgerItem};
 pub use manager::MagenticManager;
@@ -25,6 +25,7 @@ pub use types::{
 };
 
 use crate::invalid;
+use crate::leader::{Leader, MakeManager};
 use crate::participant::Participant;
 use crate::settings::{Settings, Usual, shared_settings};
 use crate::team::{Team, check_names, connect};
@@ -37,12 +38,10 @@ const ORCHESTRATOR_ID: &str = "magentic_orchestrator";
 const DEFAULT_ROUNDS: usize = 50;
 const DEFAULT_STALLS: usize = 3;
 
-type MakeManager = Arc<dyn Fn() -> Arc<dyn MagenticManager> + Send + Sync>;
-
 /// Builds a workflow after the pattern of Magentic-One: a manager makes a plan for the task, gives instructions to one participant after
 /// the other, looks at the progress after each answer, and writes the final answer.
 ///
-/// - The input is one message with the task. One workflow does one task.
+/// - The input is one message with the task. One workflow does one task. As an agent, it does one task for each session.
 /// - The one that has the turn sees its instruction and the answers of the others before it, but only their texts. It does not see the
 ///   task or the plan, so the manager puts everything into the instruction.
 /// - When the team makes no progress, all participants forget what they did, and the manager makes a new plan.
@@ -74,7 +73,7 @@ type MakeManager = Arc<dyn Fn() -> Arc<dyn MagenticManager> + Send + Sync>;
 pub struct MagenticBuilder {
     participants: Vec<Participant>,
     settings: Settings,
-    manager: Option<MakeManager>,
+    manager: Option<MakeManager<dyn MagenticManager>>,
     limits: Limits,
     plan_review: bool,
     error: Option<Error>,
@@ -106,7 +105,8 @@ impl MagenticBuilder {
         self.manager(move || StandardMagenticManager::new(Arc::clone(&agent)))
     }
 
-    /// Lets this manager plan. Each [`MagenticBuilder::build`] calls the function one time.
+    /// Lets this manager plan. Each [`MagenticBuilder::build`] calls the function one time. So does an agent of the workflow when
+    /// another session begins.
     ///
     /// ```
     /// # use std::sync::Arc;
@@ -177,7 +177,7 @@ impl MagenticBuilder {
         let orchestrator = Orchestrator {
             team: Team::new(&self.participants, &executors),
             resettable: resettable.map(|one| one.id().to_owned()).collect(),
-            manager: make(),
+            manager: Leader::new(make),
             limits: self.limits,
             plan_review: self.plan_review,
             memory: Memory::default(),
@@ -191,7 +191,11 @@ impl MagenticBuilder {
         settings.max_iterations.get_or_insert(rounds);
         let extra = std::slice::from_ref(&orchestrator);
         let builder = settings.start(
-            (features::ORCHESTRATION_MAGENTIC, "Magentic"),
+            (
+                features::ORCHESTRATION_MAGENTIC,
+                "Magentic",
+                Conversation::Kept,
+            ),
             &orchestrator,
             &executors,
             Usual::None,

@@ -13,7 +13,7 @@ use agent_framework_agent::ChatAgent;
 use agent_framework_core::telemetry::features;
 use agent_framework_core::types::Result;
 use agent_framework_core::{Agent as _, ChatOptions, Tool};
-use agent_framework_workflows::{Executor, Memory, Workflow};
+use agent_framework_workflows::{Conversation, Executor, Memory, Workflow};
 use tracing::warn;
 
 pub use tool::handoff_tool_name;
@@ -206,7 +206,11 @@ impl HandoffBuilder {
         let mut all = executors.iter();
         let first = all.find(|one| one.id() == start.as_str());
         let first = first.ok_or_else(|| unknown("Start", start))?;
-        let kind = (features::ORCHESTRATION_HANDOFF, "Handoff");
+        let kind = (
+            features::ORCHESTRATION_HANDOFF,
+            "Handoff",
+            Conversation::Kept,
+        );
         let mut builder = settings.start(kind, first, &executors, Usual::All, &[])?;
         for one in &executors {
             let others = executors.iter().filter(|other| other.id() != one.id());

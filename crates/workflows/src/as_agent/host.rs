@@ -11,8 +11,8 @@ use uuid::Uuid;
 use super::{WorkflowAgent, answers, request};
 use crate::run::Runs;
 use crate::{
-    DataType, DataValue, FunctionWorkflow, RequestInfo, RunState, RunValues, Workflow,
-    WorkflowData as _, WorkflowRun,
+    Conversation, DataType, DataValue, Executor, FunctionWorkflow, RequestInfo, RunState,
+    RunValues, State, Workflow, WorkflowData as _, WorkflowRun,
 };
 
 /// The answers of the caller, each with the id of its request.
@@ -44,6 +44,19 @@ pub trait Hosted: Runs {
 
     /// Starts a new run. The context is the history and the messages of context providers.
     fn begin(&self, context: Vec<Message>, input: Vec<Message>) -> Result<WorkflowRun<Self>>;
+
+    /// Who remembers the conversation.
+    fn conversation(&self) -> Conversation {
+        Conversation::EachRun
+    }
+
+    /// The state that all executors share and that a checkpoint has.
+    fn shared_state(&self) -> Option<&State> {
+        None
+    }
+
+    /// Lets the executors of the workflow forget the conversation.
+    fn forget(&self) {}
 
     /// Adds what the agents of the workflow get.
     fn give(run: WorkflowRun<Self>, given: Given) -> WorkflowRun<Self>;
@@ -96,6 +109,19 @@ impl Hosted for Workflow {
     fn begin(&self, mut context: Vec<Message>, input: Vec<Message>) -> Result<WorkflowRun<Self>> {
         context.extend(input);
         Ok(self.run(context))
+    }
+
+    fn conversation(&self) -> Conversation {
+        self.0.settings.conversation
+    }
+
+    fn shared_state(&self) -> Option<&State> {
+        Some(&self.0.board.state)
+    }
+
+    fn forget(&self) {
+        let executors = self.graph().executors();
+        executors.iter().for_each(Executor::forget);
     }
 
     fn give(run: WorkflowRun<Self>, given: Given) -> WorkflowRun<Self> {

@@ -67,6 +67,14 @@ fn colors() -> Json {
     })
 }
 
+/// An empty answer is no answer to a question: the workflow asks again, as in Python.
+#[tokio::test]
+async fn parse_null_entity_with_empty_value_returns_blank_value() {
+    for answer in ["", " "] {
+        assert_eq!(parse(&Json::Null, answer).await, None, "{answer:?}");
+    }
+}
+
 #[tokio::test]
 async fn parse_null_entity_with_non_empty_value_returns_string_value() {
     assert_eq!(

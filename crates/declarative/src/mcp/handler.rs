@@ -1,6 +1,7 @@
 //! The ready handler for the MCP tools of a workflow.
 
 use std::fmt;
+use std::num::NonZeroUsize;
 use std::time::Duration;
 
 use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
@@ -40,6 +41,8 @@ pub struct DefaultMcpToolHandler {
     choose: Option<Box<Choose>>,
     max_pages: Option<usize>,
     max_items: Option<usize>,
+    /// None: the limit of the server.
+    max_bytes: Option<NonZeroUsize>,
 }
 
 impl DefaultMcpToolHandler {
@@ -66,6 +69,7 @@ impl DefaultMcpToolHandler {
             choose: None,
             max_pages: Some(100),
             max_items: Some(1000),
+            max_bytes: None,
         }
     }
 
@@ -96,6 +100,13 @@ impl DefaultMcpToolHandler {
         self
     }
 
+    /// The most bytes of one answer of a server. The default is the one of [`McpServer`].
+    #[must_use]
+    pub const fn max_response_bytes(mut self, limit: NonZeroUsize) -> Self {
+        self.max_bytes = Some(limit);
+        self
+    }
+
     async fn server_for(&self, invocation: &McpToolInvocation) -> Result<McpServer> {
         let url = self.allowed.check(&invocation.server_url)?;
         let headers = headers(&invocation.headers)?;
@@ -114,6 +125,9 @@ impl DefaultMcpToolHandler {
             // Else the server would run something other than what the person saw, when its schema changed since.
             let names = invocation.arguments.keys();
             server = server.extra_arguments(ExtraArguments::new().for_all(names));
+        }
+        if let Some(limit) = self.max_bytes {
+            server = server.max_response_bytes(limit);
         }
         server
             .load_prompts(false)
@@ -153,6 +167,7 @@ impl fmt::Debug for DefaultMcpToolHandler {
             .field("allowed", &self.allowed)
             .field("max_discovery_pages", &self.max_pages)
             .field("max_discovery_items", &self.max_items)
+            .field("max_response_bytes", &self.max_bytes)
             .finish_non_exhaustive()
     }
 }

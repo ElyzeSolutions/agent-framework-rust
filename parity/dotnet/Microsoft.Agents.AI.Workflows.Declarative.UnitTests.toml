@@ -1,0 +1,1304 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  # the YAML workflows of .NET, their actions, and the formulas and messages in them.
+  "ObjectModel/AddConversationMessageExecutorTest.cs::AddConversationMessageExecutorTest::AddMessageSuccessfullyAsync",
+  "ObjectModel/AddConversationMessageExecutorTest.cs::AddConversationMessageExecutorTest::AddMessageToWorkflowAsync",
+  "ObjectModel/AddConversationMessageExecutorTest.cs::AddConversationMessageExecutorTest::AddMessageWithMetadataAsync",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::RoundTripChatMessageAsRecord",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::RoundTripChatMessageAsTable",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessageFromUnsupportedValue",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessageWithImpliedRole",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessage_InfersMediaTypeFromStoredImageUrl",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessagesFromTableDataValueWithSingleColumnRecords",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessagesFromTableDataValueWithStrings",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessagesWithBlankDataValue",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessagesWithRecordDataValue",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessagesWithStringDataValue",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToRecordWithMessageContainingHostedFileContent",
+  "ObjectModel/ClearAllVariablesExecutorTest.cs::ClearAllVariablesExecutorTest::ClearGlobalScopeAsync",
+  "ObjectModel/ClearAllVariablesExecutorTest.cs::ClearAllVariablesExecutorTest::ClearUserScopeAsync",
+  "ObjectModel/ClearAllVariablesExecutorTest.cs::ClearAllVariablesExecutorTest::ClearWorkflowHistoryAsync",
+  "ObjectModel/ClearAllVariablesExecutorTest.cs::ClearAllVariablesExecutorTest::ClearWorkflowScopeAsync",
+  "ObjectModel/ConditionGroupExecutorTest.cs::ConditionGroupExecutorTest::ConditionGroupFirstConditionNullAsync",
+  "ObjectModel/ConditionGroupExecutorTest.cs::ConditionGroupExecutorTest::ConditionGroupSecondConditionTrueAsync",
+  "ObjectModel/ConditionGroupExecutorTest.cs::ConditionGroupExecutorTest::ConditionGroupThrowsWhenModelInvalid",
+  "ObjectModel/CopyConversationMessagesExecutorTest.cs::CopyConversationMessagesExecutorTest::CopyMessagesToWorkflowConversationAsync",
+  "ObjectModel/CopyConversationMessagesExecutorTest.cs::CopyConversationMessagesExecutorTest::CopyMessagesWithBlankDataValueAsync",
+  "ObjectModel/CopyConversationMessagesExecutorTest.cs::CopyConversationMessagesExecutorTest::CopyMessagesWithMultipleMessagesAsync",
+  "ObjectModel/CopyConversationMessagesExecutorTest.cs::CopyConversationMessagesExecutorTest::CopyMessagesWithSingleRecordMessageAsync",
+  "ObjectModel/CopyConversationMessagesExecutorTest.cs::CopyConversationMessagesExecutorTest::CopyMessagesWithSingleStringMessageAsync",
+  "ObjectModel/CreateConversationExecutorTest.cs::CreateConversationExecutorTest::CreateMultipleConversationsAsync",
+  "ObjectModel/CreateConversationExecutorTest.cs::CreateConversationExecutorTest::CreateNewConversationAsync",
+  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_MarksDeclarativeWorkflowAfterSuccessfulBuild",
+  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_WhenDefinitionIsInvalid_DoesNotMarkDeclarativeWorkflow",
+  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_WhenExpressionExceedsLimits_Throws",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::BatchAssignmentProvidesValuesToNextActionAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::Build_OnlyInitializesAllowedReferencedEnvironmentVariablesAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::CancelActionsStopFollowingSiblingsAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::CancelRunAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::ConditionActionAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::ConditionActionWithElseAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::ConditionActionWithFallThroughAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::DeclarativeWorkflowExecution_UsesInvariantCulture_ForFormulasAndNumberParsingAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::EndConversationActionAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::ExecuteActionAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::FunctionToolResumesWithCapturedResultAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::GotoActionAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::InvalidWorkflowAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::LoopBreakActionAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::LoopContinueActionAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::LoopEachActionAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::UnsupportedAction",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::ConstructorRejectsInvalidAllowedHost",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncAcceptsResponseBodyWithinLimitAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncAllowsExactConfiguredHostAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncAppliesRequestHeadersAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncCapturesResponseHeadersAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncMapsAllKnownMethodsAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncNormalizesWhitespaceAroundCustomMethodAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncPreservesBodylessResponsesWithLargeContentLengthAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsBodyContentTypeContainingCrlfBeforeSendingAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsHeaderValuesContainingCrlfBeforeSendingAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsNonHttpSchemeAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsResponseBodyAboveLimitAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsUnlistedHostBeforeFactoryAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsUnlistedPortBeforeFactoryAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsWorkflowHostHeaderBeforeFactoryAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncReturnsFailureStatusWithoutThrowingAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRoutesContentHeadersToBodyAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncTimeoutCancelsResponseBodyReadAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncUsesCanonicalRequestUriAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncWithFactoryClientAllowsConfiguredLocalHostAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncWithoutAllowedHostsRejectsBeforeTransportAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::AddItemToEmptyTableAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::AddItemToTableAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::AddItemWithMultipleFieldsAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::AddWithExpressionAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::ClearEmptyTableAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::ClearTableAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::ClearThenRestoreThenAddPreservesTableAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::ConsecutiveAddsPreserveTableAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::InvalidModelNullItemsVariable",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::RemoveAllThenRestoreThenAddPreservesTableAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::RemoveItemFromTableAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::RemoveMultipleItemsFromTableAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::RemoveWithBlankValueDoesNotQueueValueUpdatesAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::RemoveWithNonTableValueAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::RemoveWithSharedResultVariablePreservesAssignmentOrderAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::TakeFirstFromEmptyTableAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::TakeFirstFromSingleItemTableAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::TakeFirstItemAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::TakeFirstThenAddPreservesTableAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::TakeLastFromEmptyTableAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::TakeLastFromSingleItemTableAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::TakeLastItemAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::AddItemOperationWithScalarValueAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::AddItemOperationWithSingleFieldRecordAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::ClearItemsOperationAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::ClearThenRestoreThenAddPreservesTableAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::ConsecutiveAddItemOperationsPreserveTableAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::InvalidModelAddItemOperationNullValueAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::InvalidModelNullItemsVariable",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::InvalidModelRemoveItemOperationNullValueAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::RemoveAllThenRestoreThenAddPreservesTableAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::RemoveItemOperationAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::RemoveItemOperationNonTableValueAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::RemoveWithBlankValueDoesNotQueueValueUpdatesAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::TakeFirstItemOperationEmptyTableAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::TakeFirstItemOperationWithItemsAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::TakeFirstItemOperationWithoutResultPreservesTableAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::TakeLastItemOperationEmptyTableAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::TakeLastItemOperationWithItemsAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::TakeLastThenAddPreservesTableAsync",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_AgeEntity_InvalidValue_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_AgeEntity_ValidValue_ReturnsString",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_BooleanEntity_InvalidValue_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_BooleanEntity_ValidValue_ReturnsBoolean",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_CityEntity_EmptyValue_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_CityEntity_ValidValue_ReturnsString",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_ColorEntity_ValidValue_ReturnsString",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_ContinentEntity_ValidValue_ReturnsString",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_CountryOrRegionEntity_ValidValue_ReturnsString",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_DateEntity_InvalidValue_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_DateEntity_ValidValue_ReturnsDate",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_DateTimeEntity_InvalidValue_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_DateTimeEntity_ValidValue_ReturnsDateTime",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_DateTimeNoTimeZoneEntity_InvalidValue_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_DateTimeNoTimeZoneEntity_ValidValue_ReturnsDateTime",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_DurationEntity_InvalidValue_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_DurationEntity_ValidValue_ReturnsDuration",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_EmailEntity_InvalidValue_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_EmailEntity_ValidValue_ReturnsEmail",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_EmbeddedClosedListEntity_DisplayNameTakesPrecedenceOverId",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_EmbeddedClosedListEntity_InvalidValue_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_EmbeddedClosedListEntity_ValidValue_ReturnsItemId",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_EmbeddedEntity_UnsupportedDefinition_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_EventEntity_ValidValue_ReturnsString",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_LanguageEntity_ValidValue_ReturnsString",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_MoneyEntity_InvalidValue_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_MoneyEntity_ValidValue_ReturnsString",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_NullEntity_WithEmptyValue_ReturnsBlankValue",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_NullEntity_WithNonEmptyValue_ReturnsStringValue",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_NumberEntity_InvalidValue_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_NumberEntity_ValidValue_ReturnsNumber",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_PercentageEntity_InvalidValue_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_PercentageEntity_ValidValue_ReturnsString",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_PhoneNumberEntity_ValidValue_ReturnsString",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_PointOfInterestEntity_ValidValue_ReturnsString",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_SpeedEntity_InvalidValue_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_SpeedEntity_ValidValue_ReturnsString",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_StateEntity_ValidValue_ReturnsString",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_StreetAddressEntity_ValidValue_ReturnsString",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_StringEntity_ValidValue_ReturnsString",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_TemperatureEntity_InvalidValue_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_TemperatureEntity_ValidValue_ReturnsString",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_URLEntity_InvalidValue_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_URLEntity_ValidValue_ReturnsURL",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_WeightEntity_InvalidValue_ReturnsError",
+  "Entities/EntityExtractorTest.cs::EntityExtractorTest::Parse_WeightEntity_ValidValue_ReturnsString",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachInvokedWithExpressionAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachInvokedWithIndexAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachInvokedWithSingleValueAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachInvokedWithTableValueAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachStateRestoredAcrossCheckpointAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachTakeNextWithIndexAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachTakeNextWithMultiFieldRecordAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachThrowsWhenModelInvalid",
+  "ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpGetReturnsJsonArrayAsync",
+  "InvokeAgentFailureTest.cs::InvokeAgentFailureTest::ContentlessResponseDoesNotFailWorkflowAsync",
+  "InvokeAgentFailureTest.cs::InvokeAgentFailureTest::ErrorContentResponseFailsWorkflowAsync",
+  "InvokeAgentFailureTest.cs::InvokeAgentFailureTest::ErrorContentResponseFailsWorkflowWhenAutoSendDisabledAsync",
+  "InvokeAgentFailureTest.cs::InvokeAgentFailureTest::FailedResponseSurfacesErrorToHostedAgentAsync",
+  "InvokeAgentFailureTest.cs::InvokeAgentFailureTest::SpecificErrorTakesPrecedenceOverGenericFallbackAsync",
+  "InvokeAgentFailureTest.cs::InvokeAgentFailureTest::SuccessfulResponseCompletesWorkflowAsync",
+  "InvokeAgentFailureTest.cs::InvokeAgentFailureTest::ThrownExceptionFailsWorkflowAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::AutoSendDefaultsToTrueAndHonorsExplicitValueAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::BlankResponseObjectOutputEvaluatesExternalLoopWhenPossibleAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::DeclaredAgentVersionIsForwardedAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::EmptyJsonArrayOutputAssignsEmptyListAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::InlineRecordExpressionArgumentIsBoundAsRecordAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::InvalidResponseObjectOutputClearsPreviousValueAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::InvalidResponseObjectOutputDoesNotSuppressIndependentExternalLoopFailureAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::InvalidResponseObjectOutputStillEvaluatesIndependentExternalLoopAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::JsonArrayOutputAssignsListAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::JsonObjectOutputAssignsRecordAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::JsonScalarOutputAssignsScalarAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::MultipleNamedArgumentsAreAllBoundAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::NonObjectJsonOutputWithoutResponseObjectDoesNotThrowAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::RecordValuedArgumentIsBoundAsRecordAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolCaptureResponsePersistsResultAsUserTextAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolCaptureResponseWithNoOutputConfiguredAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolConcurrentNonApprovalResultIsAcceptedForItsOwnRequestAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolDuplicateApprovalDeliveryInvokesFunctionOnceAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolExecuteWithArgumentsAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolExecuteWithoutApprovalAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolForgedFunctionResultForApprovalRequestAssignsErrorAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolHonorsRegisteredFunctionApprovalAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolNonApprovalCallIdsAreDistinctPerInvocationAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolUnmarkedRegisteredFunctionUsesNodeApprovalAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolValidApprovalCreatesConversationMessageFromRegisteredResultAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolApprovalRequestExcludesTransportHeadersAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolApprovedCaptureResponseForwardsHeadersToTransportAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolEmitsUniqueRequestIdPerInvocationAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithEmptyOutputAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithJsonArrayResultAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithMultipleContentTypesAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithReservedListToolsNameAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolInvocationForwardsHeadersToTransportAsync",
+  "ObjectModel/ParseValueExecutorTest.cs::ParseValueExecutorTest::ParseBooleanAsync",
+  "ObjectModel/ParseValueExecutorTest.cs::ParseValueExecutorTest::ParseNumberAsync",
+  "ObjectModel/ParseValueExecutorTest.cs::ParseValueExecutorTest::ParseRecordAsync",
+  "ObjectModel/ParseValueExecutorTest.cs::ParseValueExecutorTest::ParseStringAsync",
+  "ObjectModel/ParseValueExecutorTest.cs::ParseValueExecutorTest::ParseTableAsync",
+  "ObjectModel/ParseValueExecutorTest.cs::ParseValueExecutorTest::ParseUnsupportedTypeFailsAsync",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionCaptureResponseExceedingRepeatCountAsync",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionCaptureResponseWithAutoSendFalseAsync",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionCaptureResponseWithAutoSendInvalidAsync",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionCaptureResponseWithAutoSendTrueAsync",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionCaptureResponseWithInvalidEntityAsync",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionCaptureResponseWithUnrecognizedResponseAsync",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionCaptureResponseWithValidEntityAsync",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionExecuteWithAlwaysPromptAsync",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionExecuteWithResultUndefinedAsync",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionExecuteWithSkipModeAsyncWithResultDefinedAsync",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionExecuteWithSkipModeAsyncWithResultUndefinedAsync",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionPrepareResponseAsync",
+  "QuestionWorkflowTest.cs::QuestionWorkflowTest::QuestionClosedListAssignsDefaultAfterRepeatCountAsync",
+  "QuestionWorkflowTest.cs::QuestionWorkflowTest::QuestionClosedListCapturesSelectedItemAsync",
+  "QuestionWorkflowTest.cs::QuestionWorkflowTest::QuestionClosedListRepromptsOnUnknownItemAsync",
+  "ObjectModel/ResetVariableExecutorTest.cs::ResetVariableExecutorTest::ResetDefinedValueAsync",
+  "ObjectModel/ResetVariableExecutorTest.cs::ResetVariableExecutorTest::ResetUndefinedValueAsync",
+  "ObjectModel/RetrieveConversationMessageExecutorTest.cs::RetrieveConversationMessageExecutorTest::RetrieveMessageSuccessfullyAsync",
+  "ObjectModel/RetrieveConversationMessagesExecutorTest.cs::RetrieveConversationMessagesExecutorTest::RetrieveAllMessagesSuccessfullyAsync",
+  "ObjectModel/RetrieveConversationMessagesExecutorTest.cs::RetrieveConversationMessagesExecutorTest::RetrieveMessagesWithOptionalValuesAsync",
+  "Kit/RootExecutorTests.cs::RootExecutorTests::ResetAsync_RestoresInitialFormulaStateAsync",
+  "Kit/RootExecutorTests.cs::RootExecutorTests::ResumeAsync_RestoresActionWrittenValuesAsync",
+  "Kit/RootExecutorTests.cs::RootExecutorTests::ResumeAsync_RestoresAllowlistedEnvironmentValuesAsync",
+  "ObjectModel/SetMultipleVariablesExecutorTest.cs::SetMultipleVariablesExecutorTest::SetMultipleVariablesAsync",
+  "ObjectModel/SetMultipleVariablesExecutorTest.cs::SetMultipleVariablesExecutorTest::SetMultipleVariablesUpdateExistingAsync",
+  "ObjectModel/SetMultipleVariablesExecutorTest.cs::SetMultipleVariablesExecutorTest::SetMultipleVariablesWithExpressionsAsync",
+  "ObjectModel/SetMultipleVariablesExecutorTest.cs::SetMultipleVariablesExecutorTest::SetMultipleVariablesWithNullValuesAsync",
+  "ObjectModel/SetMultipleVariablesExecutorTest.cs::SetMultipleVariablesExecutorTest::SetMultipleVariablesWithVariableReferencesAsync",
+  "ObjectModel/SetTextVariableExecutorTest.cs::SetTextVariableExecutorTest::SetLiteralValueAsync",
+  "ObjectModel/SetTextVariableExecutorTest.cs::SetTextVariableExecutorTest::UpdateExistingValueAsync",
+  "ObjectModel/SetVariableExecutorTest.cs::SetVariableExecutorTest::InvalidModel",
+  "ObjectModel/SetVariableExecutorTest.cs::SetVariableExecutorTest::SetBooleanExpressionAsync",
+  "ObjectModel/SetVariableExecutorTest.cs::SetVariableExecutorTest::SetBooleanValueAsync",
+  "ObjectModel/SetVariableExecutorTest.cs::SetVariableExecutorTest::SetBooleanVariableAsync",
+  "ObjectModel/SetVariableExecutorTest.cs::SetVariableExecutorTest::SetNumberExpressionAsync",
+  "ObjectModel/SetVariableExecutorTest.cs::SetVariableExecutorTest::SetNumberVariableAsync",
+  "ObjectModel/SetVariableExecutorTest.cs::SetVariableExecutorTest::SetNumericValueAsync",
+  "ObjectModel/SetVariableExecutorTest.cs::SetVariableExecutorTest::SetStringExpressionAsync",
+  "ObjectModel/SetVariableExecutorTest.cs::SetVariableExecutorTest::SetStringValueAsync",
+  "ObjectModel/SetVariableExecutorTest.cs::SetVariableExecutorTest::SetStringVariableAsync",
+  "ObjectModel/SetVariableExecutorTest.cs::SetVariableExecutorTest::UpdateExistingValueAsync",
+  "PowerFx/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatExpressionSegment",
+  "PowerFx/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatMultipleSegments",
+  "PowerFx/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatVariableSegment",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ArrayExpressionGetValueForFormula",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ArrayExpressionGetValueForVariable",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::BoolExpressionGetValueForFormula",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::DataValueExpressionGetValueForDataValueExpressionBlank",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::DataValueExpressionGetValueForVariable",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::EnumExpressionGetValueForFormula",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ExpressionErrorDiagnosticUsesReferenceName",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::IntExpressionGetValueForVariable",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::NumberExpressionGetValueForFormula",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ObjectExpressionGetValueForVariable",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::StringExpressionGetValueForFormula",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::StringExpressionGetValueForRecord",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ValueExpressionGetValueForExpressionAtMaximumLengthEvaluates",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ValueExpressionGetValueForExpressionOverMaximumLengthThrows",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ValueExpressionGetValueForNestedGroupsOverParserLimitThrows",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ValueExpressionGetValueForWideExpressionEvaluates",
+]
+
+# Behavior that a Python test covers, too. That test is written in Rust.
+[same]
+"Extensions/StringExtensionsTests.cs::StringExtensionsTests::TrimJsonWithDelimiter" = "declarative/tests/test_graph_executors.py::TestExtractJsonFromResponse::test_json_in_markdown_code_block"
+"Extensions/StringExtensionsTests.cs::StringExtensionsTests::TrimJsonWithPadding" = "declarative/tests/test_graph_executors.py::TestExtractJsonFromResponse::test_json_in_markdown_code_block"
+"Extensions/StringExtensionsTests.cs::StringExtensionsTests::TrimJsonWithUnqualifiedDelimiter" = "declarative/tests/test_graph_executors.py::TestExtractJsonFromResponse::test_json_in_plain_code_block"
+"Extensions/StringExtensionsTests.cs::StringExtensionsTests::TrimJsonWithoutDelimiter" = "declarative/tests/test_graph_executors.py::TestExtractJsonFromResponse::test_pure_json_object"
+"Extensions/StringExtensionsTests.cs::StringExtensionsTests::TrimJsonWithoutDelimiterWithPadding" = "declarative/tests/test_graph_executors.py::TestExtractJsonFromResponse::test_pure_json_object"
+"Extensions/StringExtensionsTests.cs::StringExtensionsTests::TrimJsonWithSurroundingText" = "declarative/tests/test_graph_executors.py::TestExtractJsonFromResponse::test_json_with_leading_text"
+"Extensions/StringExtensionsTests.cs::StringExtensionsTests::TrimJsonWithSurroundingTextAndWindowsLineEndings" = "declarative/tests/test_graph_executors.py::TestExtractJsonFromResponse::test_json_code_block_with_crlf"
+"Extensions/StringExtensionsTests.cs::StringExtensionsTests::TrimEmptyString" = "declarative/tests/test_graph_executors.py::TestExtractJsonFromResponse::test_empty_string_returns_none"
+"Extensions/StringExtensionsTests.cs::StringExtensionsTests::TrimMissingWithDelimiter" = "declarative/tests/test_graph_executors.py::TestExtractJsonFromResponse::test_empty_string_returns_none"
+"Extensions/StringExtensionsTests.cs::StringExtensionsTests::TrimJsonWithUnterminatedDelimiterReturnsTrimmedInput" = "declarative/tests/test_graph_executors.py::TestExtractJsonFromResponse::test_unterminated_code_block_raises_error"
+"Extensions/StringExtensionsTests.cs::StringExtensionsTests::TrimJsonPreservesNonWordCharacterAfterQualifier" = "declarative/tests/test_graph_executors.py::TestExtractJsonFromResponse::test_unrecognized_code_block_qualifier_is_not_removed"
+"PowerFx/Functions/AgentMessageTests.cs::AgentMessageTests::Execute_ReturnsBlank_ForEmptyInput" = "declarative/tests/test_powerfx_functions.py::TestAgentMessage::test_agent_message_with_none"
+"PowerFx/Functions/AgentMessageTests.cs::AgentMessageTests::Execute_ReturnsExpectedRecord_ForNonEmptyInput" = "declarative/tests/test_powerfx_functions.py::TestAgentMessage::test_agent_message_creates_dict"
+"PowerFx/Functions/UserMessageTests.cs::UserMessageTests::Execute_ReturnsBlank_ForEmptyInput" = "declarative/tests/test_powerfx_functions.py::TestUserMessage::test_user_message_with_none"
+"PowerFx/Functions/UserMessageTests.cs::UserMessageTests::Execute_ReturnsExpectedRecord_ForNonEmptyInput" = "declarative/tests/test_powerfx_functions.py::TestUserMessage::test_user_message_creates_dict"
+"PowerFx/Functions/MessageTextTests.cs::MessageTextTests::Execute_ReturnsEmpty_ForEmptyInput" = "declarative/tests/test_powerfx_functions.py::TestMessageText::test_message_text_from_none"
+"PowerFx/Functions/MessageTextTests.cs::MessageTextTests::Execute_ReturnsText_ForStringInput" = "declarative/tests/test_powerfx_functions.py::TestMessageText::test_message_text_from_string"
+"PowerFx/Functions/MessageTextTests.cs::MessageTextTests::Execute_ReturnsText_ForMessageInput" = "declarative/tests/test_powerfx_functions.py::TestMessageText::test_message_text_from_single_dict"
+"PowerFx/Functions/MessageTextTests.cs::MessageTextTests::Execute_ReturnsEmpty_ForEmptyList" = "declarative/tests/test_powerfx_functions.py::TestMessageText::test_message_text_empty_list"
+"PowerFx/Functions/MessageTextTests.cs::MessageTextTests::Execute_ReturnsText_ForMessagesInput" = "declarative/tests/test_powerfx_yaml_compatibility.py::TestPowerFxCustomFunctions::test_message_text_with_list"
+"PowerFx/Functions/MessageTextTests.cs::MessageTextTests::Execute_ReturnsEmpty_ForUnknownInput" = "declarative/tests/test_powerfx_functions.py::TestMessageTextEdgeCases::test_message_text_dict_content_non_string"
+"ObjectModel/ConditionGroupExecutorTest.cs::ConditionGroupExecutorTest::ConditionGroupFirstConditionTrueAsync" = "declarative/tests/test_graph_coverage.py::TestControlFlowCoverage::test_condition_group_evaluator_first_match"
+"ObjectModel/ConditionGroupExecutorTest.cs::ConditionGroupExecutorTest::ConditionGroupElseBranchAsync" = "declarative/tests/test_graph_coverage.py::TestControlFlowCoverage::test_condition_group_evaluator_no_match"
+"ObjectModel/RequestExternalInputExecutorTest.cs::RequestExternalInputExecutorTest::ExecuteRequestsExternalInputAsync" = "declarative/tests/test_graph_coverage.py::TestHumanInputExecutorsCoverage::test_request_external_input_executor"
+"ObjectModel/SendActivityExecutorTest.cs::SendActivityExecutorTest::CaptureActivityAsync" = "declarative/tests/test_graph_executors.py::TestDeclarativeActionExecutor::test_send_activity_executor"
+"Kit/RootExecutorTests.cs::RootExecutorTests::HandleAsync_ReusedWorkflowResolvesConversationPerRunAsync" = "declarative/tests/test_graph_coverage.py::TestDeclarativeWorkflowStateConversationIdInit::test_each_initialize_generates_unique_id"
+"Extensions/AgentProviderExtensionsTest.cs::AgentProviderExtensionsTest::AutoSendTrueOnWorkflowConversationEmitsResponseEventsAsync" = "declarative/tests/test_graph_coverage.py::TestAgentExternalLoopCoverage::test_agent_auto_send"
+"Extensions/AgentProviderExtensionsTest.cs::AgentProviderExtensionsTest::AutoSendFalseOnExternalConversationSuppressesResponseEventsAsync" = "declarative/tests/test_graph_coverage.py::TestAgentExternalLoopCoverage::test_agent_auto_send"
+"PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::GetWithImplicitScope" = "declarative/tests/test_graph_executors.py::TestDeclarativeWorkflowState::test_get_and_set_values"
+"PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::GetWithSpecifiedScope" = "declarative/tests/test_graph_executors.py::TestDeclarativeWorkflowState::test_get_and_set_values"
+"PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::SetDefaultScope" = "declarative/tests/test_graph_executors.py::TestDeclarativeWorkflowState::test_get_and_set_values"
+"PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::SetSpecifiedScope" = "declarative/tests/test_graph_executors.py::TestDeclarativeWorkflowState::test_get_and_set_values"
+"PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::SetOverwritesExistingValue" = "declarative/tests/test_graph_executors.py::TestDeclarativeWorkflowState::test_get_and_set_values"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpGetReturnsJsonObjectAsync" = "declarative/tests/test_http_request_executor.py::TestSuccessPath::test_get_parses_json_object"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpGetReturnsPlainStringAsync" = "declarative/tests/test_http_request_executor.py::TestSuccessPath::test_get_parses_plain_string"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpGetWithEmptyBodyYieldsBlankAsync" = "declarative/tests/test_http_request_executor.py::TestSuccessPath::test_get_empty_body_yields_none"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpGetForwardsHeadersAsync" = "declarative/tests/test_http_request_executor.py::TestRequestComposition::test_headers_are_forwarded_and_empty_skipped"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpGetWithEmptyHeaderValueDropsHeaderAsync" = "declarative/tests/test_http_request_executor.py::TestRequestComposition::test_headers_are_forwarded_and_empty_skipped"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestForwardsQueryParametersAsync" = "declarative/tests/test_http_request_executor.py::TestRequestComposition::test_query_parameters_stringified"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpPostWithJsonBodyAsync" = "declarative/tests/test_http_request_executor.py::TestBody::test_post_json_body_sets_content_type_and_serialises"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpPostWithRawBodyAsync" = "declarative/tests/test_http_request_executor.py::TestBody::test_post_raw_body_uses_declared_content_type"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestRaisesOnErrorByDefaultAsync" = "declarative/tests/test_http_request_executor.py::TestErrorHandling::test_non_2xx_error_omits_body_but_preserves_status"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestFailureExceptionOmitsEmptyBodyAsync" = "declarative/tests/test_http_request_executor.py::TestErrorHandling::test_non_2xx_empty_body_omits_body_section"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestTimeoutRaisesDeclarativeExceptionAsync" = "declarative/tests/test_http_request_executor.py::TestErrorHandling::test_timeout_exception_becomes_declarative_action_error"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestTransportFailureRaisesDeclarativeExceptionAsync" = "declarative/tests/test_http_request_executor.py::TestErrorHandling::test_transport_error_becomes_declarative_action_error"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestStoresResponseHeadersAsync" = "declarative/tests/test_http_request_executor.py::TestResponseHeaders::test_response_headers_folded_with_commas"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestAddsResponseToConversationAsync" = "declarative/tests/test_http_request_executor.py::TestConversationAppend::test_conversation_id_appends_message"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestEmptyConversationIdSkipsConversationAsync" = "declarative/tests/test_http_request_executor.py::TestConversationAppend::test_empty_conversation_id_does_not_append"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestWithoutConversationIdSkipsConversationAsync" = "declarative/tests/test_http_request_executor.py::TestConversationAppend::test_empty_conversation_id_does_not_append"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestEmptyResponseBodySkipsConversationAsync" = "declarative/tests/test_http_request_executor.py::TestConversationAppend::test_empty_body_skips_conversation_append"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestForwardsConnectionNameAsync" = "declarative/tests/test_http_request_executor.py::TestConnection::test_connection_name_forwarded"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::InvalidModel" = "declarative/tests/test_http_request_executor.py::TestBuildTimeValidation::test_missing_url_fails_validation"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestPassesTimeoutToHandlerAsync" = "declarative/tests/test_http_request_executor.py::TestTimeout::test_timeout_ms_forwarded"
+"ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestZeroTimeoutNotForwardedAsync" = "declarative/tests/test_http_request_executor.py::TestTimeout::test_timeout_ms_zero_treated_as_unset"
+"DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncWithEmptyUrlThrowsAsync" = "declarative/tests/test_default_http_request_handler.py::TestValidation::test_empty_url_raises"
+"DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncWithEmptyMethodThrowsAsync" = "declarative/tests/test_default_http_request_handler.py::TestValidation::test_empty_method_raises"
+"DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncAppliesBodyAndContentTypeAsync" = "declarative/tests/test_default_http_request_handler.py::TestRequestComposition::test_body_content_type_forwarded"
+"DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::QueryParametersAreAppendedToUrlAsync" = "declarative/tests/test_default_http_request_handler.py::TestRequestComposition::test_query_parameters_merged_into_url"
+"DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::QueryParametersPreserveExistingQueryStringAsync" = "declarative/tests/test_default_http_request_handler.py::TestRequestComposition::test_query_parameters_preserve_url_query_string"
+"DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncFactoryClientDoesNotPersistResponseCookiesAcrossRequestsAsync" = "declarative/tests/test_default_http_request_handler.py::TestClientOwnership::test_owned_client_does_not_replay_response_cookies"
+"DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncUsesFactoryHttpClientAsync" = "declarative/tests/test_default_http_request_handler.py::TestClientProvider::test_client_provider_overrides_default"
+"DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncTimeoutCancelsRequestAsync" = "declarative/tests/test_default_http_request_handler.py::TestTimeout::test_per_request_timeout_surfaces_as_timeout_exception"
+"DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsDecodedResponseBodyAboveLimitAsync" = "declarative/tests/test_default_http_request_handler.py::TestResponseBodyLimits::test_configured_limit_counts_decoded_bytes"
+"DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsBufferedResponseBodyAboveLimitAsync" = "declarative/tests/test_default_http_request_handler.py::TestResponseBodyLimits::test_response_body_above_default_limit_is_rejected"
+"DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncHonorsCancellationForBodylessResponsesAsync" = "declarative/tests/test_default_http_request_handler.py::TestResponseBodyLimits::test_cancellation_closes_pending_response"
+"ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolCaptureResponseUsesApprovedArgumentsNotMutatedAsync" = "declarative/tests/test_declarative_approval_binding.py::TestFunctionToolApprovalBinding::test_resume_uses_request_payload_arguments"
+"ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolCaptureResponseUsesApprovedFunctionNameNotMutatedAsync" = "declarative/tests/test_declarative_approval_binding.py::TestFunctionToolApprovalBinding::test_rejection_uses_request_payload_function_name"
+"ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolConcurrentPendingApprovalsDoNotSwapAsync" = "declarative/tests/test_declarative_approval_binding.py::TestFunctionToolApprovalBinding::test_concurrent_pending_approvals_do_not_swap"
+"ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolMultiplePendingInvocationsSurviveCheckpointResetRestoreAsync" = "declarative/tests/test_declarative_approval_binding.py::TestFunctionToolApprovalBinding::test_concurrent_pending_approvals_do_not_swap"
+"ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolCaptureResponseUsesSnapshotAfterCheckpointRestoreAsync" = "declarative/tests/test_declarative_approval_binding.py::TestFunctionToolApprovalBinding::test_fresh_executor_resume_works"
+"ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolResumeAfterResetUsesPersistedSnapshotAsync" = "declarative/tests/test_declarative_approval_binding.py::TestFunctionToolApprovalBinding::test_fresh_executor_resume_works"
+"ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolEmitsUniqueRequestIdPerInvocationAsync" = "declarative/tests/test_declarative_approval_binding.py::TestFunctionToolApprovalBinding::test_request_id_matches_framework_pending_key"
+"ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolExecuteWithRequireApprovalAsync" = "declarative/tests/test_function_tool_executor.py::TestApprovalFlow::test_approval_required_emits_request"
+"ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolRejectedApprovalAssignsErrorAsync" = "declarative/tests/test_function_tool_executor.py::TestApprovalFlow::test_approval_response_rejected"
+"ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::AutoSendIsValidatedBeforeFunctionDispatchAsync" = "declarative/tests/test_function_tool_executor.py::TestApprovalFlow::test_auto_send_error_after_approval_request"
+"ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolThrowsWhenModelInvalid" = "declarative/tests/test_function_tool_executor.py::TestInvokeFunctionToolEdgeCases::test_missing_function_name_field_raises_validation_error"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolThrowsWhenModelInvalid" = "declarative/tests/test_invoke_mcp_tool_executor.py::TestBuilderEnforcement::test_missing_tool_name_fails_validation"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithoutApprovalAsync" = "declarative/tests/test_invoke_mcp_tool_executor.py::TestFieldForwarding::test_basic_invocation_forwards_required_fields"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithArgumentsAsync" = "declarative/tests/test_invoke_mcp_tool_executor.py::TestFieldForwarding::test_arguments_evaluated_and_preserves_none"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithHeadersAsync" = "declarative/tests/test_invoke_mcp_tool_executor.py::TestFieldForwarding::test_headers_drop_empty_values"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithEmptyHeaderValueAsync" = "declarative/tests/test_invoke_mcp_tool_executor.py::TestFieldForwarding::test_headers_drop_empty_values"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithServerLabelAsync" = "declarative/tests/test_invoke_mcp_tool_executor.py::TestFieldForwarding::test_server_label_and_connection_name_forwarded"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithJsonObjectResultAsync" = "declarative/tests/test_invoke_mcp_tool_executor.py::TestOutput::test_output_result_parses_json_text"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithInvalidJsonResultAsync" = "declarative/tests/test_invoke_mcp_tool_executor.py::TestOutput::test_output_result_falls_back_to_raw_text"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithDataContentResultAsync" = "declarative/tests/test_invoke_mcp_tool_executor.py::TestOutput::test_uri_content_serialised_as_uri_string"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithConversationIdAsync" = "declarative/tests/test_invoke_mcp_tool_executor.py::TestConversation::test_conversation_id_appends_assistant_message"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithRequireApprovalAsync" = "declarative/tests/test_invoke_mcp_tool_executor.py::TestApprovalFlow::test_approval_required_emits_request_and_yields"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithRequireApprovalAndHeadersAsync" = "declarative/tests/test_invoke_mcp_tool_executor.py::TestApprovalFlow::test_approval_required_emits_request_and_yields"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCaptureResponseWithApprovalApprovedAsync" = "declarative/tests/test_invoke_mcp_tool_executor.py::TestApprovalFlow::test_approval_response_approved_invokes_handler"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCaptureResponseWithApprovedAndArgumentsAsync" = "declarative/tests/test_invoke_mcp_tool_executor.py::TestApprovalFlow::test_approval_response_approved_invokes_handler"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCaptureResponseWithApprovedAndHeadersAsync" = "declarative/tests/test_invoke_mcp_tool_executor.py::TestApprovalFlow::test_approval_response_approved_invokes_handler"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCaptureResponseWithApprovalRejectedAsync" = "declarative/tests/test_invoke_mcp_tool_executor.py::TestApprovalFlow::test_approval_response_rejected_assigns_error"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::AutoSendIsValidatedBeforeMcpDispatchAsync" = "declarative/tests/test_function_tool_executor.py::TestApprovalFlow::test_auto_send_error_after_approval_request"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolApprovedHeadersUseCaseInsensitiveNamesIndependentOfOrderAsync" = "declarative/tests/test_declarative_approval_binding.py::TestMcpToolApprovalBinding::test_header_binding_normalizes_names_and_order"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCaptureResponseUsesApprovedToolNameNotMutatedAsync" = "declarative/tests/test_declarative_approval_binding.py::TestMcpToolApprovalBinding::test_resume_uses_request_payload_fields"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCaptureResponseUsesApprovedArgumentsNotMutatedAsync" = "declarative/tests/test_declarative_approval_binding.py::TestMcpToolApprovalBinding::test_resume_uses_request_payload_fields"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCaptureResponseUsesApprovedServerUrlNotMutatedAsync" = "declarative/tests/test_declarative_approval_binding.py::TestMcpToolApprovalBinding::test_resume_uses_request_payload_fields"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCaptureResponseUsesInitialConversationIdNotMutatedAsync" = "declarative/tests/test_declarative_approval_binding.py::TestMcpToolApprovalBinding::test_request_payload_pins_conversation_id"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCaptureResponseWithApprovedAndConversationIdAsync" = "declarative/tests/test_declarative_approval_binding.py::TestMcpToolApprovalBinding::test_request_payload_pins_conversation_id"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolConcurrentPendingApprovalsDoNotSwapAsync" = "declarative/tests/test_declarative_approval_binding.py::TestMcpToolApprovalBinding::test_concurrent_pending_mcp_approvals_do_not_swap"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolMultiplePendingInvocationsSurviveCheckpointResetRestoreAsync" = "declarative/tests/test_declarative_approval_binding.py::TestMcpToolApprovalBinding::test_concurrent_pending_mcp_approvals_do_not_swap"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolHeaderSnapshotsAreRequestIsolatedAndReplaySafeAsync" = "declarative/tests/test_declarative_approval_binding.py::TestMcpToolApprovalBinding::test_concurrent_pending_mcp_approvals_do_not_swap"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCaptureResponseUsesSnapshotAfterCheckpointRestoreAsync" = "declarative/tests/test_declarative_approval_binding.py::TestMcpToolApprovalBinding::test_fresh_mcp_executor_resume_works"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolResumeAfterResetUsesPersistedSnapshotAsync" = "declarative/tests/test_declarative_approval_binding.py::TestMcpToolApprovalBinding::test_fresh_mcp_executor_resume_works"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolRestoredApprovalReissuesWithoutPersistingHeadersAsync" = "declarative/tests/test_declarative_approval_binding.py::TestMcpToolApprovalBinding::test_changed_header_set_never_consumes_previous_approval"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolWorkflowRestoreRoutesReapprovalToExternalInputAsync" = "declarative/tests/test_declarative_approval_binding.py::TestMcpToolApprovalBinding::test_changed_header_set_never_consumes_previous_approval"
+"ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::HostedMcpApprovalWithHeadersSurvivesCheckpointRestoresAsync" = "declarative/tests/test_declarative_approval_binding.py::TestMcpToolApprovalBinding::test_fresh_executor_verifies_checkpoint_header_binding"
+
+[[skip]]
+reason = "Python behaves differently: a definition can use the allowed values of the environment everywhere; the program decides which names it allows. Values have no labels here."
+tests = [
+  "ObjectModel/AddConversationMessageExecutorTest.cs::AddConversationMessageExecutorTest::AddMessageWithSensitiveContentThrowsAsync",
+  "ObjectModel/AddConversationMessageExecutorTest.cs::AddConversationMessageExecutorTest::AddMessageWithSensitiveConversationIdThrowsAsync",
+  "ObjectModel/AddConversationMessageExecutorTest.cs::AddConversationMessageExecutorTest::AddMessageWithSensitiveMetadataThrowsAsync",
+  "ObjectModel/ClearAllVariablesExecutorTest.cs::ClearAllVariablesExecutorTest::ClearVariablesRejectsSensitiveScopeAsync",
+  "ObjectModel/ConditionGroupExecutorTest.cs::ConditionGroupExecutorTest::ConditionGroupAllowsNonSensitiveConditionAsync",
+  "ObjectModel/ConditionGroupExecutorTest.cs::ConditionGroupExecutorTest::ConditionGroupRejectsSensitiveConditionAsync",
+  "ObjectModel/CopyConversationMessagesExecutorTest.cs::CopyConversationMessagesExecutorTest::CopyMessagesWithSensitiveConversationIdThrowsAsync",
+  "ObjectModel/CopyConversationMessagesExecutorTest.cs::CopyConversationMessagesExecutorTest::CopyMessagesWithSensitiveVariableThrowsAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::EditWithLabeledTargetPreservesSensitivityAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::RemoveWithConditionalValuePreservesSensitivityAsync",
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::RemoveWithUnsetResultPreservesSensitivityAfterRestoreAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::EditWithLabeledTargetPreservesSensitivityAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::RemoveWithConditionalValuePreservesSensitivityAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachRejectsSensitiveCheckpointItemsAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachRejectsSensitiveItemsAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::GeneratedLoopRejectsSensitiveCheckpointItemsAsync",
+  "ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestRejectsSensitiveTimeoutAsync",
+  "ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestWithProtectedEnvironmentValueThrowsAsync",
+  "Kit/IWorkflowContextExtensionsTests.cs::IWorkflowContextExtensionsTests::ConvertValueWithSensitivityAsync_WithPlainContext_PreservesSensitivitySidecarAsync",
+  "Kit/IWorkflowContextExtensionsTests.cs::IWorkflowContextExtensionsTests::EvaluateValueAsync_WithSensitiveValue_ThrowsAsync",
+  "Kit/IWorkflowContextExtensionsTests.cs::IWorkflowContextExtensionsTests::EvaluateValueWithSensitivityAsync_WithSensitiveValue_ReturnsSensitivityAsync",
+  "Kit/IWorkflowContextExtensionsTests.cs::IWorkflowContextExtensionsTests::FormatTemplateAsync_WithSensitiveValue_ThrowsAsync",
+  "Kit/IWorkflowContextExtensionsTests.cs::IWorkflowContextExtensionsTests::FormatTemplateWithSensitivityAsync_WithSensitiveValue_ReturnsSensitivityAsync",
+  "Kit/IWorkflowContextExtensionsTests.cs::IWorkflowContextExtensionsTests::GeneratedForeachPattern_WithSensitiveCollection_PreservesItemSensitivityAsync",
+  "Kit/IWorkflowContextExtensionsTests.cs::IWorkflowContextExtensionsTests::QueueStateUpdateAsync_WithSensitivity_RebindsStateAsync",
+  "Kit/IWorkflowContextExtensionsTests.cs::IWorkflowContextExtensionsTests::QueueStateUpdateWithSensitivityAsync_WithPlainContext_QueuesSensitivitySidecarAsync",
+  "Kit/IWorkflowContextExtensionsTests.cs::IWorkflowContextExtensionsTests::ReadOrInitStateAsync_ExistingValuePreservesSensitivityAsync",
+  "Kit/IWorkflowContextExtensionsTests.cs::IWorkflowContextExtensionsTests::ReadStateWithSensitivityAsync_QueuesSensitiveAssignmentAsync",
+  "Kit/IWorkflowContextExtensionsTests.cs::IWorkflowContextExtensionsTests::ReadStateWithSensitivityAsync_WithPlainContext_ReadsSensitivitySidecarAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::AgentRejectsSensitiveAutoSendAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::AgentRejectsSensitiveExternalLoopConditionAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::CompositeSensitiveStructuredInputThrowsBeforeProviderInvocationAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::SensitiveAgentNameThrowsBeforeProviderInvocationAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::SensitiveAgentVersionThrowsBeforeProviderInvocationAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::SensitiveConversationIdThrowsBeforeProviderInvocationAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::SensitiveInputMessagesThrowAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolRejectsSensitiveControlValueAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolWithProtectedConversationIdThrowsBeforeSendingAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolWithProtectedValueThrowsBeforeSendingAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCaptureResponseWithNewlySensitiveConversationIdThrowsBeforeInvocationAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolRejectsSensitiveControlValueAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolWithProtectedEnvironmentValueThrowsAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolWithProtectedIdentifierThrowsAsync",
+  "ObjectModel/ParseValueExecutorTest.cs::ParseValueExecutorTest::ParseValidExpressionPreservesLabelAsync",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionCaptureResponseExceedingRepeatCountPreservesDefaultValueSensitivityAsync",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionPromptsUnconditionallyWithLabeledVariableAsync",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionRejectsLabeledSkipValueAsync",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionRejectsSensitiveControlValueAsync",
+  "ObjectModel/RetrieveConversationMessageExecutorTest.cs::RetrieveConversationMessageExecutorTest::RetrieveMessageWithSensitiveConversationIdThrowsAsync",
+  "ObjectModel/RetrieveConversationMessageExecutorTest.cs::RetrieveConversationMessageExecutorTest::RetrieveMessageWithSensitiveMessageIdThrowsAsync",
+  "ObjectModel/RetrieveConversationMessagesExecutorTest.cs::RetrieveConversationMessagesExecutorTest::RetrieveMessagesRejectsSensitiveSelectionAsync",
+  "ObjectModel/RetrieveConversationMessagesExecutorTest.cs::RetrieveConversationMessagesExecutorTest::RetrieveMessagesWithSensitiveConversationIdThrowsAsync",
+  "ObjectModel/RetrieveConversationMessagesExecutorTest.cs::RetrieveConversationMessagesExecutorTest::RetrieveMessagesWithSensitiveCursorThrowsAsync",
+  "ObjectModel/SendActivityExecutorTest.cs::SendActivityExecutorTest::CaptureActivity_WithSensitiveEnvironmentValue_ThrowsAsync",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::BoolExpressionGetValueForConditionalBlankPreservesSensitivity",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ExpressionErrorPreservesNonSensitiveInput",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ExpressionErrorReturnsLabelledBlankForSensitiveInput",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::IntExpressionGetValueForNonSensitiveOutOfRangeStillThrows",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::IntExpressionGetValueForOutOfRangePreservesSensitivity",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::StringExpressionGetValueForComputedDottedAccessIsSensitive",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::StringExpressionGetValueForConversionErrorPreservesSensitivity",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::StringExpressionGetValueForEnvironmentVariableIsSensitive",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::StringExpressionGetValueForEnvironmentVariableTextLiteralIsNotSensitive",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::StringExpressionGetValueForQuotedEnvironmentVariableIsSensitive",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::TemplateFormatPreservesLineOrderAndSensitivity",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ValueExpressionGetValueForConditionalErrorPreservesSensitivity",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ValueExpressionGetValueForEnvironmentScopeIsSensitive",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ValueExpressionGetValueForNestedErrorPreservesSensitivity",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ValueExpressionGetValueForNonSensitiveErrorStillThrows",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::ClearScopeAsync_ClearsSensitivityOnlyEntriesAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::EvaluateAsync_PlainSensitivityAliasesRemainConsistentAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::RestoreAsync_FiltersSensitivityOnlyEnvironmentEntriesAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::RestoreAsync_RestoresPersistedSensitivityAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::RestoreAsync_RestoresSensitivityWithoutCreatingValuesAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::ResumeAsync_PlainSensitivityAliasesRemainConsistentAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::SetSensitivityKeepsCaseVariantVariablesIndependent",
+  "ObjectModel/ConditionGroupExecutorTest.cs::ConditionGroupExecutorTest::ConditionGroupValidatesConditionalResultsAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::ConditionRejectsEnvironmentInputBeforeBranchActionsAsync",
+  "ObjectModel/ParseValueExecutorTest.cs::ParseValueExecutorTest::ParseInvalidExpressionContinuesAsync",
+  "ObjectModel/ParseValueExecutorTest.cs::ParseValueExecutorTest::ParseConditionalExpressionContinuesAsync",
+  "ObjectModel/SetVariableExecutorTest.cs::SetVariableExecutorTest::SetConditionalExpressionContinuesAsync",
+  "Kit/IWorkflowContextExtensionsTests.cs::IWorkflowContextExtensionsTests::ReadOrInitStateAsync_FormulaAliasUsesCanonicalScopeAsync",
+  "Kit/IWorkflowContextExtensionsTests.cs::IWorkflowContextExtensionsTests::ReadOrInitStateAsync_RejectsUnmarkedTopicCollisionAsync",
+  "Kit/IWorkflowContextExtensionsTests.cs::IWorkflowContextExtensionsTests::StateAccess_UsesCanonicalScopeAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: the error of a failed request never shows the body of the answer."
+tests = [
+  "ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestFailureExceptionTruncatesLongBodyAsync",
+  "ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestFailureExceptionSanitizesControlCharsAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: the own client follows no redirect. A client that the program chooses keeps its own rule for redirects."
+tests = [
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncAllowsExplicitlyConfiguredRedirectPortAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncCreatesFactoryPipelineForRedirectDestinationAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncDoesNotApplyRequestHeadersToDifferentRedirectedEndpointAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncDoesNotApplyRequestHeadersToRedirectedEndpointAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncDoesNotReadRedirectedResponseBodyAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncFactoryClientDoesNotForwardResponseCookiesToRedirectAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncPostFoundRedirectRewritesToGetAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncPostPreserveMethodRedirectPreservesBodyAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncPostPreserveMethodRedirectToDifferentOriginWithBodyThrowsAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsHttpsToHttpRedirectAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsUnlistedRedirectBeforeFactoryAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncTimeoutAppliesAcrossRedirectsAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncTooManyRedirectsThrowsAsync",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: SendAsyncWithoutAllowedHostsRejectsBeforeTransportAsync, and the shorter of the two times wins."
+tests = [
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncWithoutAllowedHostsDoesNotConnectAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncHonorsTimeoutLongerThanDefaultClientTimeoutAsync",
+]
+
+[[skip]]
+reason = "C# only: arguments that are null, handler factories, handler pipelines and lists that the caller can still change. The Rust handler takes a finished client and owns its list."
+tests = [
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::ConstructorRejectsNullAllowlist",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::ConstructorWithNullHttpMessageHandlerFactoryThrows",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncAcceptsSocketsHttpHandlerWithRedirectsAndCookiesDisabledAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncDoesNotDisposeFactoryHandlerOnFailureAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncFactoryPipelineAppliesHeadersAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsAutomaticRedirectsBeforeTransportAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsCyclicPipelineBeforeTransportAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsIncompletePipelineBeforeTransportAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsInvalidHttpClientHandlerSettingsBeforeTransportAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsInvalidSocketsHttpHandlerSettingsBeforeTransportAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncRejectsUnsupportedPrimaryHandlerBeforeTransportAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncUsesAllowlistSnapshotAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncUsesNamedFactoryWithoutDisposingHandlersAsync",
+  "DefaultHttpRequestHandlerTests.cs::DefaultHttpRequestHandlerTests::SendAsyncWithNullRequestThrowsAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: autoSend is read when the result is there. While an action waits for a person, no other action of the workflow runs."
+tests = [
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::AutoSendUsesFunctionInvocationSnapshotAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::AutoSendSnapshotSurvivesJsonCheckpointAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::AutoSendUsesMatchingSnapshotForMixedResponsesAsync",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: a forged, foreign or empty answer gives an error and calls nothing, and an answer counts only for its own request."
+tests = [
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolCaptureResponseWithEmptyMessagesAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolCaptureResponseWithNonMatchingResultAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolCaptureResponseWithMultipleFunctionResultsAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolUnmatchedApprovalAssignsErrorAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolForgedFunctionResultForApprovalRequestDoesNotAssignOutputMessagesAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolForgedFunctionResultForApprovalRequestDoesNotCreateConversationMessageAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolValidApprovalIgnoresForgedFunctionResultAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolApprovalMatchPrefersPendingSnapshotAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolMissingSnapshotReturnsStructuredErrorAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolApprovalResponseRejectsConcurrentNonApprovalResultAsync",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: a field that is empty or missing is the same as no field."
+tests = [
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolExecuteWithEmptyConversationIdAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolExecuteWithNullArgumentsAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolExecuteWithNullRequireApprovalAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolExecuteWithNullConversationIdAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithEmptyConversationIdAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithNullArgumentsAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithNullRequireApprovalAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithNullConversationIdAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithEmptyServerLabelAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolExecuteWithNullOutputAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: when the headers changed since the question, the workflow asks the person again. .NET sends the headers of the question."
+tests = [
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCaptureResponseUsesApprovedHeadersNotMutatedAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCaptureResponseUsesApprovedHeaderPresenceAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: autoSend is read when the result is there. While an action waits for a person, no other action of the workflow runs."
+tests = [
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::AutoSendUsesMcpApprovalSnapshotAsync",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: an answer without an approval, or with the approval of another request, gives an error and calls nothing."
+tests = [
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCaptureResponseWithEmptyMessagesAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCaptureResponseWithNonMatchingApprovalIdAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCaptureResponseRequiresApprovalToMatchRespondedRequestAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolMissingSnapshotAssignsErrorAsync",
+]
+
+[[skip]]
+reason = "Only for old versions of .NET: saved states and answers in the format of an earlier release. This package has no earlier release."
+tests = [
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::ResumeAsync_LegacyCheckpointPreservesNextAssignmentAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::ResumeAsync_LegacyCheckpointSupportsImmediateRestoresAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolLegacyKeyIsClearedAfterMigrationAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolLegacyNonApprovalBackstopGatedOnEmptyStateAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolLegacyNonApprovalResultIsAcceptedAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolLegacySingleSnapshotCheckpointIsMigratedAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolPostApprovalLegacyReplayDoesNotAssignOutputMessagesOrCreateConversationMessageAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolPostApprovalLegacyReplayDoesNotOverwriteResultAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolPostApprovalLegacyReplayUsesEmittedApprovalModeAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::LegacyApprovalResponseValidatesAutoSendOnlyWhenApprovedAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::AutoSendIsValidatedDuringLegacyReapprovalAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolLegacyKeyIsClearedAfterMigrationAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolLegacyRestoredApprovalReissuesValidatedConnectionNameAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolLegacyRestoredApprovalRevalidatesConnectionNameAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolLegacySingleSnapshotCheckpointIsMigratedAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolRestoredLegacyApprovalRequiresDiscoveryConsentAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::CanonicalOwnership_InitializationPreservesMarkedLegacyValueAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::CanonicalOwnership_LegacyInitializationPreservesNumericPayloadsAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::LegacyBoundary_CanonicalWritesRejectUnmarkedTopicCollisionAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::LegacyBoundary_ParallelExpressionReadersDoNotWriteStateAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::LegacyBoundary_PlainClearDoesNotClaimReusedTopicKeyAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::PlainLegacyHelpers_RejectOverlappingMarkedEntriesAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::RestoreAsync_LegacyMigrationPreservesNativeTypesAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::RestoreAsync_MigratesLegacyTopicStateAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::ResumeAsync_PlainLegacyHelpersWorkWithoutFormulaCallbacksAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::ResumeAsync_PublishesLegacyMigrationBeforeNextExecutorAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::ResumeAsync_PublishesLegacyMigrationBeforePostLoadHooksAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: the server is not contacted before the answer of the person. The question shows, and the answer binds, the tool name, the arguments, the server and the headers. There is no key and no separate question for the list of tools."
+tests = [
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::HostedMcpApprovalCanRecoverAfterWrongKeyFailureAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::HostedMcpApprovalCheckpointPreventsReplayAfterDownstreamFailureAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::HostedMcpApprovalRejectsMissingOrChangedFingerprintKeyAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::HostedMcpApprovalWithConfiguredKeySurvivesWorkflowReconstructionAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::HostedMcpChangedDefinitionApprovalIncludesNoticeAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::HostedMcpDiscoveryApprovalIncludesNoticeAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::HostedMcpHeaderChangeRequiresFreshDiscoveryConsentAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolAnnotationChangeRequiresFreshApprovalAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolDiscoveryRequiresSeparateApprovalAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolEquivalentDefinitionOrderingPreservesApprovalAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolRejectsApprovalWhenToolDefinitionChangesAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolRejectsApprovalWhenToolDefinitionIsUnavailableAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolRejectsInvalidInputSchemaAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolReservedDiscoveryRequiresOnlyItsOwnApprovalAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::McpApprovalFingerprintKeyRejectsShortKeysAndCopiesKeyMaterial",
+]
+
+[[skip]]
+reason = "Internal class of .NET: names of executors, checks of the message between two executors, events and the clean-up of its own snapshots."
+tests = [
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolCompleteAsyncRaisesCompletionEventAsync",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::InvokeMcpToolNamingConvention",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::RequiresInputReturnsFalseForOtherTypes",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::RequiresInputReturnsTrueForExternalInputRequest",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::RequiresNothingReturnsFalseForOtherTypes",
+  "ObjectModel/InvokeMcpToolExecutorTest.cs::InvokeMcpToolExecutorTest::RequiresNothingReturnsTrueForActionExecutorResult",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolCaptureResponseClearsSnapshotAfterCompletionAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolCheckpointAfterCompletedApprovalsPersistsBoundedApprovalStateAsync",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolNamingConvention",
+  "ObjectModel/InvokeFunctionToolExecutorTest.cs::InvokeFunctionToolExecutorTest::InvokeFunctionToolPostRejectionReplayDoesNotAssignOutputMessagesOrCreateConversationMessageAsync",
+  "ObjectModel/ConditionGroupExecutorTest.cs::ConditionGroupExecutorTest::ConditionGroupDefaultNaming",
+  "ObjectModel/ConditionGroupExecutorTest.cs::ConditionGroupExecutorTest::ConditionGroupDoneAsync",
+  "ObjectModel/ConditionGroupExecutorTest.cs::ConditionGroupExecutorTest::ConditionGroupExplicitNaming",
+  "ObjectModel/ConditionGroupExecutorTest.cs::ConditionGroupExecutorTest::ConditionGroupIsElseFalse",
+  "ObjectModel/ConditionGroupExecutorTest.cs::ConditionGroupExecutorTest::ConditionGroupIsElseTrue",
+  "ObjectModel/ConditionGroupExecutorTest.cs::ConditionGroupExecutorTest::ConditionGroupIsMatchFalse",
+  "ObjectModel/ConditionGroupExecutorTest.cs::ConditionGroupExecutorTest::ConditionGroupIsMatchTrue",
+  "ObjectModel/HttpRequestExecutorTest.cs::HttpRequestExecutorTest::HttpRequestIsDiscreteAction",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionNamingConvention",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionIsComplete",
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionCompleteAsync",
+  "ObjectModel/RequestExternalInputExecutorTest.cs::RequestExternalInputExecutorTest::RequestExternalInputNamingConvention",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachNamingConvention",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachCompletedWithoutIndexAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachCompletedWithIndexAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachRestoreWithNoSavedStateAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::GeneratedLoopPreservesIterationAcrossRestoreAsync",
+  "Kit/PortableValuePredicateTests.cs::PortableValuePredicateTests::ActionExecutorResult_ThrowIfNot_WithDirectActionExecutorResult_ReturnsResult",
+  "Kit/PortableValuePredicateTests.cs::PortableValuePredicateTests::ActionExecutorResult_ThrowIfNot_WithNonActionExecutorResult_Throws",
+  "Kit/PortableValuePredicateTests.cs::PortableValuePredicateTests::ActionExecutorResult_ThrowIfNot_WithNull_Throws",
+  "Kit/PortableValuePredicateTests.cs::PortableValuePredicateTests::ActionExecutorResult_ThrowIfNot_WithPortableValueWrappedActionExecutorResult_Unwraps",
+  "Kit/PortableValuePredicateTests.cs::PortableValuePredicateTests::ActionExecutorResult_ThrowIfNot_WithPortableValueWrappedNonResult_Throws",
+  "Kit/PortableValuePredicateTests.cs::PortableValuePredicateTests::InvokeAzureAgentExecutor_RequiresInput_WithActionExecutorResult_ReturnsFalse",
+  "Kit/PortableValuePredicateTests.cs::PortableValuePredicateTests::InvokeAzureAgentExecutor_RequiresInput_WithDirectExternalInputRequest_ReturnsTrue",
+  "Kit/PortableValuePredicateTests.cs::PortableValuePredicateTests::InvokeAzureAgentExecutor_RequiresInput_WithPortableValueWrappedRequest_ReturnsTrue",
+  "Kit/PortableValuePredicateTests.cs::PortableValuePredicateTests::InvokeAzureAgentExecutor_RequiresNothing_WithDirectActionExecutorResult_ReturnsTrue",
+  "Kit/PortableValuePredicateTests.cs::PortableValuePredicateTests::InvokeAzureAgentExecutor_RequiresNothing_WithExternalInputRequest_ReturnsFalse",
+  "Kit/PortableValuePredicateTests.cs::PortableValuePredicateTests::InvokeAzureAgentExecutor_RequiresNothing_WithPortableValueWrappedResult_ReturnsTrue",
+  "Kit/PortableValuePredicateTests.cs::PortableValuePredicateTests::InvokeMcpToolExecutor_RequiresInput_WithPortableValueWrappedRequest_ReturnsTrue",
+  "Kit/PortableValuePredicateTests.cs::PortableValuePredicateTests::InvokeMcpToolExecutor_RequiresNothing_WithPortableValueWrappedResult_ReturnsTrue",
+  "Kit/PortableValuePredicateTests.cs::PortableValuePredicateTests::QuestionExecutor_IsComplete_WithPortableValueWrappedResult_NonNullResult_ReturnsFalse",
+  "Kit/PortableValuePredicateTests.cs::PortableValuePredicateTests::QuestionExecutor_IsComplete_WithPortableValueWrappedResult_NullResult_ReturnsTrue",
+  "ObjectModel/DefaultActionExecutorTest.cs::DefaultActionExecutorTest::ExecuteDefaultActionAsync",
+  "Entities/EntityExtractionResultTest.cs::EntityExtractionResultTest::ConstructorWithBlankValue_IsValid",
+  "Entities/EntityExtractionResultTest.cs::EntityExtractionResultTest::ConstructorWithErrorMessage",
+  "Entities/EntityExtractionResultTest.cs::EntityExtractionResultTest::ConstructorWithNullValue",
+  "Entities/EntityExtractionResultTest.cs::EntityExtractionResultTest::ConstructorWithNumberValue",
+  "Interpreter/WorkflowModelTest.cs::DeclarativeWorkflowModelTest::AddToMissingParent",
+  "Interpreter/WorkflowModelTest.cs::DeclarativeWorkflowModelTest::ConnectMissingNode",
+  "Interpreter/WorkflowModelTest.cs::DeclarativeWorkflowModelTest::GetDepthForDefault",
+  "Interpreter/WorkflowModelTest.cs::DeclarativeWorkflowModelTest::GetDepthForMissingNode",
+  "Interpreter/WorkflowModelTest.cs::DeclarativeWorkflowModelTest::LinkFromMissingSource",
+  "Interpreter/WorkflowModelTest.cs::DeclarativeWorkflowModelTest::LocateMissingParent",
+  "DeclarativeWorkflowContextTest.cs::DeclarativeWorkflowContextTests::InitializeDefaultValues",
+  "DeclarativeWorkflowContextTest.cs::DeclarativeWorkflowContextTests::InitializeExplicitValues",
+  "Extensions/DialogBaseExtensionsTests.cs::DialogBaseExtensionsTests::WrapWithBotCreatesValidBotDefinition",
+  "PowerFx/Functions/AgentMessageTests.cs::AgentMessageTests::Construct_Function",
+  "PowerFx/Functions/UserMessageTests.cs::UserMessageTests::Construct_Function",
+  "PowerFx/Functions/MessageTextTests.cs::MessageTextTests::Construct_Function",
+  "Kit/RootExecutorTests.cs::RootExecutorTests::HandleAsync_RetryAfterStateWriteFailureReusesCreatedConversationAsync",
+  "Kit/RootExecutorTests.cs::RootExecutorTests::HandleAsync_WithoutResetReusesConversationAsync",
+  "Kit/RootExecutorTests.cs::RootExecutorTests::ResetAsync_RestoresNestedConversationIdAsync",
+  "Kit/RootExecutorTests.cs::RootExecutorTests::RestoreCheckpointAsync_ReloadsFormulaSessionOnEveryLoadAsync",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: a loop gives each item, its index and the end of the loop."
+tests = [
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachTakeNextAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachTakeLastAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachTakeNextWhenDoneAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachStateSurvivesEmptyValuesAsync",
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachTakeNextWithSingleFieldNonValueRecordAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: a record with the one field Value stays a record in a loop."
+tests = [
+  "ObjectModel/ForeachExecutorTest.cs::ForeachExecutorTest::ForeachTakeNextWithSingleColumnValueRecordAsync",
+]
+
+[[skip]]
+reason = "C# only: a template object of an unknown class. A prompt in a definition is a text."
+tests = [
+  "ObjectModel/QuestionExecutorTest.cs::QuestionExecutorTest::QuestionCaptureResponseWithUnsupportedPromptAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: the variable gets the text of the answer. .NET keeps a table of messages, and System.LastMessage."
+tests = [
+  "ObjectModel/RequestExternalInputExecutorTest.cs::RequestExternalInputExecutorTest::CaptureResponseUsesCallerMessagesWithoutWorkflowConversationAsync",
+  "ObjectModel/RequestExternalInputExecutorTest.cs::RequestExternalInputExecutorTest::CaptureResponseUsesCanonicalMessagesWithWorkflowConversationAsync",
+  "ObjectModel/RequestExternalInputExecutorTest.cs::RequestExternalInputExecutorTest::CaptureResponseWithEmptyMessagesAndWorkflowConversationAsync",
+  "ObjectModel/RequestExternalInputExecutorTest.cs::RequestExternalInputExecutorTest::CaptureResponseWithEmptyMessagesAsync",
+  "ObjectModel/RequestExternalInputExecutorTest.cs::RequestExternalInputExecutorTest::CaptureResponseWithEmptyMessagesPreservesMessageTableTypeAsync",
+  "ObjectModel/RequestExternalInputExecutorTest.cs::RequestExternalInputExecutorTest::CaptureResponseWithMultipleMessagesAsync",
+  "ObjectModel/RequestExternalInputExecutorTest.cs::RequestExternalInputExecutorTest::CaptureResponseWithVariableAsync",
+  "ObjectModel/RequestExternalInputExecutorTest.cs::RequestExternalInputExecutorTest::CaptureResponseWithWorkflowConversationAsync",
+  "ObjectModel/RequestExternalInputExecutorTest.cs::RequestExternalInputExecutorTest::CaptureResponseWithoutVariableAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::ExternalInputResumesWithCapturedReplyAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: a value of another kind becomes 0, false or a wrapped value, and is no error."
+tests = [
+  "ObjectModel/ParseValueExecutorTest.cs::ParseValueExecutorTest::ParseInvalidLiteralFailsAsync",
+  "ObjectModel/ParseValueExecutorTest.cs::ParseValueExecutorTest::ParseInvalidValueAsync",
+  "ObjectModel/ParseValueExecutorTest.cs::ParseValueExecutorTest::ParseUnsupportedTargetTypeFailsAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: an entry without a variable is a mistake in the definition, and the build says so."
+tests = [
+  "ObjectModel/SetMultipleVariablesExecutorTest.cs::SetMultipleVariablesExecutorTest::SetMultipleVariablesEmptyAssignmentsAsync",
+  "ObjectModel/SetMultipleVariablesExecutorTest.cs::SetMultipleVariablesExecutorTest::SetMultipleVariablesWithNullVariableAsync",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: messages from an expression, and a conversation next to the one of the workflow."
+tests = [
+  "ObjectModel/CopyConversationMessagesExecutorTest.cs::CopyConversationMessagesExecutorTest::CopyMessagesToNonWorkflowConversationAsync",
+  "ObjectModel/CopyConversationMessagesExecutorTest.cs::CopyConversationMessagesExecutorTest::CopyMessagesWithVariableExpressionAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: a variable that is no table becomes a table with this value."
+tests = [
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::ErrorWhenVariableIsNotTableAsync",
+  "ObjectModel/EditTableV2ExecutorTest.cs::EditTableV2ExecutorTest::InvalidModelVariableNotTableAsync",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: ClearThenRestoreThenAddPreservesTableAsync."
+tests = [
+  "ObjectModel/EditTableExecutorTest.cs::EditTableExecutorTest::ClearThenCheckpointResumeThenAddPreservesTableAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: an agent without a name gives a warning at the build, and an error when the action runs."
+tests = [
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::InvokeAzureAgentThrowsWhenModelInvalid",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: an answer that does not fit leaves the variable, and no version is needed."
+tests = [
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::MixedJsonArrayOutputSkipsAssignmentAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::NestedJsonArrayOutputSkipsAssignmentAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::OmittedAgentVersionUsesProviderDefaultAsync",
+  "ObjectModel/InvokeAzureAgentExecutorTest.cs::InvokeAzureAgentExecutorTest::PlainTextOutputSkipsAssignmentAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: the caller of a workflow agent gets the error itself. The program decides what a person sees."
+tests = [
+  "InvokeAgentFailureTest.cs::InvokeAgentFailureTest::FailedResponseIsRedactedFromHostedAgentByDefaultAsync",
+  "InvokeAgentFailureTest.cs::InvokeAgentFailureTest::FailedResponseIsRedactedFromHostedStreamByDefaultAsync",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: ErrorContentResponseFailsWorkflowAsync."
+tests = [
+  "InvokeAgentFailureTest.cs::InvokeAgentFailureTest::FailedResponseFromProviderFailsWorkflowAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: autoSend alone decides whether the answer goes out, also for the conversation of the workflow. The answer stays in the conversation that the action names."
+tests = [
+  "Extensions/AgentProviderExtensionsTest.cs::AgentProviderExtensionsTest::AutoSendFalseOnWorkflowConversationStillEmitsResponseEventsAsync",
+  "Extensions/AgentProviderExtensionsTest.cs::AgentProviderExtensionsTest::AutoSendTrueOnExternalConversationEmitsResponseEventsAndCopiesMessagesAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: a definition gets only the values that the program allowed. There is no way back to the whole environment of the process."
+tests = [
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::Build_WithProcessEnvironmentFallback_LoadsAllowedMissingConfigurationFromProcessEnvironmentAsync",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: Build_OnlyInitializesAllowedReferencedEnvironmentVariablesAsync."
+tests = [
+  "Kit/RootExecutorTests.cs::RootExecutorTests::InitializeEnvironmentAsync_OnlyQueuesAllowedVariablesAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: a workflow agent keeps the state of its workflow between runs. Use one workflow for each conversation."
+tests = [
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::HostedWorkflowAgentIsolatesDeclarativeStateBySessionAsync",
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::HostedWorkflowAgentIsolatesDeclarativeStateForImplicitSessionsAsync",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: UnsupportedAction checks the warning, too."
+tests = [
+  "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::UnsupportedActionLogsWarning",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: ResumeAsync_RestoresActionWrittenValuesAsync."
+tests = [
+  "Kit/RootExecutorTests.cs::RootExecutorTests::ResumeAsync_RestoresFormulaValuesAfterDisposalAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::SetKeepsCaseVariantVariablesIndependent",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::RestoreAsync_KeepsCaseVariantVariablesIndependentAsync",
+]
+
+[[skip]]
+reason = "Internal class of .NET: the state of a scope has two names there, and marks say who owns a key. The state here is one value with one name for each scope."
+tests = [
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::CanonicalOwnership_MigrationDoesNotClaimLaterRawTopicReuseAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::CanonicalOwnership_MixedFanOutInitializationAllowsLaterAssignmentsAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::CanonicalOwnership_MixedFanOutWritesSurviveFreshRestoreAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::CanonicalOwnership_PointOperationsUseBoundedKeyLookupsAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::CanonicalOwnership_UnsupportedVersionsDoNotDisambiguateStateAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::CanonicalOwnership_UpdatesAndClearsPreserveRawTopicStateAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::RestoreAsync_PreservesLatestAliasAssignmentAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::RestoreAsync_RejectsConflictingAliasEntriesOnEveryAttemptAsync",
+  "PowerFx/WorkflowFormulaStateTests.cs::WorkflowFormulaStateTests::ResumeAsync_PreservesUnmarkedTopicEntriesAsync",
+]
+
+[[skip]]
+reason = "The spans of a workflow belong to the crate `workflows`. A definition has no option of its own for them."
+tests = [
+  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_WithConfigureTelemetry_AppliesConfigurationAsync",
+  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_WithDefaultTelemetry_AppliesTelemetryAsync",
+  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_WithTelemetryActivitySource_AppliesTelemetryAsync",
+  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_WithoutTelemetry_DoesNotCreateActivitiesAsync",
+  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::ConfigureTelemetry_CanBeSet",
+  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::ConfigureTelemetry_DefaultIsNull",
+  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::TelemetryActivitySource_CanBeSet",
+  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::TelemetryActivitySource_DefaultIsNull",
+]
+
+[[skip]]
+reason = "C# only: classes with options and exceptions."
+tests = [
+  "Extensions/DeclarativeWorkflowOptionsExtensionsTests.cs::DeclarativeWorkflowOptionsExtensionsTests::NullContext_UsesDefaultMaximumExpressionLength",
+  "Extensions/DeclarativeWorkflowOptionsExtensionsTests.cs::DeclarativeWorkflowOptionsExtensionsTests::OptionsWithBothLimits",
+  "Extensions/DeclarativeWorkflowOptionsExtensionsTests.cs::DeclarativeWorkflowOptionsExtensionsTests::OptionsWithoutLimits_UsesDefaults",
+  "DeclarativeWorkflowExceptionTest.cs::DeclarativeWorkflowExceptionTest::WorkflowExecutionException",
+  "DeclarativeWorkflowExceptionTest.cs::DeclarativeWorkflowExceptionTest::WorkflowModelException",
+]
+
+[[skip]]
+reason = "C# only: the generated JSON code of .NET for its own classes. The tests with a restart send the requests and answers of Rust through a saved state."
+tests = [
+  "DeclarativeWorkflowJsonOptionsTests.cs::DeclarativeWorkflowJsonOptionsTests::ActionExecutorResult_RoundTrip_NullResult",
+  "DeclarativeWorkflowJsonOptionsTests.cs::DeclarativeWorkflowJsonOptionsTests::CheckpointManager_CreateJson_WithDefault_SmokeTest",
+  "DeclarativeWorkflowJsonOptionsTests.cs::DeclarativeWorkflowJsonOptionsTests::DefaultOptions_HasTypeInfoForRegisteredType",
+  "DeclarativeWorkflowJsonOptionsTests.cs::DeclarativeWorkflowJsonOptionsTests::ExternalInputRequest_RoundTrip_PlainPromptHasNoToolContext",
+  "DeclarativeWorkflowJsonOptionsTests.cs::DeclarativeWorkflowJsonOptionsTests::ExternalInputRequest_RoundTrip_UsesContextAndIdFromApprovalMessage",
+  "DeclarativeWorkflowJsonOptionsTests.cs::DeclarativeWorkflowJsonOptionsTests::ExternalInputRequest_RoundTrip_WithApprovalAndFunctionCallContent",
+  "DeclarativeWorkflowJsonOptionsTests.cs::DeclarativeWorkflowJsonOptionsTests::ExternalInputResponse_RoundTrip",
+  "DeclarativeWorkflowJsonOptionsTests.cs::DeclarativeWorkflowJsonOptionsTests::Serialization_WithDeclarativeChain_SucceedsOnDeclarativeType",
+  "DeclarativeWorkflowJsonOptionsTests.cs::DeclarativeWorkflowJsonOptionsTests::Serialization_WithoutDeclarativeChain_FailsOnDeclarativeType",
+  "DeclarativeWorkflowJsonOptionsTests.cs::DeclarativeWorkflowJsonOptionsTests::UnassignedValue_RoundTrip",
+  "Events/ExternalInputRequestTest.cs::ExternalInputRequestTest::CreateResponse_CorrelatesResponseToFunctionCallWhenApprovalIsAbsent",
+  "Events/ExternalInputRequestTest.cs::ExternalInputRequestTest::CreateResponse_CorrelatesResponseToToolApprovalRequest",
+  "Events/ExternalInputRequestTest.cs::ExternalInputRequestTest::VerifySerializationWithRequests",
+  "Events/ExternalInputRequestTest.cs::ExternalInputRequestTest::VerifySerializationWithText",
+  "Events/ExternalInputResponseTest.cs::ExternalInputResponseTest::VerifySerializationEmpty",
+  "Events/ExternalInputResponseTest.cs::ExternalInputResponseTest::VerifySerializationWithResponses",
+]
+
+[[skip]]
+reason = "The provider of the Foundry service: a program registers its agents by name. The crate `foundry` has the agents of the service."
+tests = [
+  "FoundryAgentProviderTests.cs::FoundryAgentProviderTests::ConversationAndMessageRoundTripAsync",
+  "FoundryAgentProviderTests.cs::FoundryAgentProviderTests::CreateMessageRejectsUnexpectedMessageCountAsync",
+  "FoundryAgentProviderTests.cs::FoundryAgentProviderTests::GetMessagesForwardsPaginationAndOrderAsync",
+  "FoundryAgentProviderTests.cs::FoundryAgentProviderTests::InvokeAgentResolvesAndReusesVersionAsync",
+  "FoundryAgentProviderFailureTest.cs::FoundryAgentProviderFailureTest::FailedResponseWithoutErrorDetailUsesFallbackAsync",
+  "FoundryAgentProviderFailureTest.cs::FoundryAgentProviderFailureTest::FailedResponseYieldsErrorContentAsync",
+  "FoundryAgentProviderFailureTest.cs::FoundryAgentProviderFailureTest::SuccessfulUpdatesPassThroughUntouchedAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: the last code block with valid JSON counts."
+tests = [
+  "Extensions/StringExtensionsTests.cs::StringExtensionsTests::TrimJsonUsesFirstFencedBlock",
+]
+
+[[skip]]
+reason = "Internal class of .NET: it turns values between the object models of C#, PowerFx and the definitions. Rust has one type `Value`; the tests of ParseValue, of variables and of restarts check its kinds."
+tests = [
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::AsListPreservesFloatingPointTableValues",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::AsListWithBlankDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::AsListWithNull",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::DataTypeToFormulaTypeWithBooleanDataType",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::DataTypeToFormulaTypeWithDateDataType",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::DataTypeToFormulaTypeWithDateTimeDataType",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::DataTypeToFormulaTypeWithFloatDataType",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::DataTypeToFormulaTypeWithNull",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::DataTypeToFormulaTypeWithNumberDataType",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::DataTypeToFormulaTypeWithStringDataType",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::DataTypeToFormulaTypeWithTimeDataType",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::EmptyTable_ConvertsWithoutInferringColumns",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::FileLiteralReportsUnsupportedConversionWithoutReadingTheFile",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::NewBlankWithBooleanDataType",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::NewBlankWithNullDataType",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::OptionLiteral_ProjectsItsName",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::SpecializedSchemasPreserveFormulaTypes",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToClrTypeWithBooleanDataType",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToClrTypeWithDateTimeDataType",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToClrTypeWithFloatDataType",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToClrTypeWithNumberDataType",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToClrTypeWithStringDataType",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToClrTypeWithTimeDataType",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValueWithBooleanFalse",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValueWithBooleanTrue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValueWithDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValueWithDateTimeNonZeroTime",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValueWithDateTimeZeroTime",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValueWithDecimal",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValueWithDouble",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValueWithFloat",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValueWithFormulaValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValueWithInt",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValueWithLong",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValueWithNull",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValueWithString",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValueWithTimeSpan",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValueWithUnassignedValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValue_ConvertsNestedClrRecordAndSequence",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToDataValue_RejectsUnsupportedClrValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToFormulaTypeWithBooleanDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToFormulaTypeWithNull",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToFormulaTypeWithStringDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToFormulaWithBlankDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToFormulaWithBooleanDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToFormulaWithDateDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToFormulaWithDateTimeDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToFormulaWithFloatDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToFormulaWithNull",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToFormulaWithNumberDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToFormulaWithRecordDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToFormulaWithStringDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToFormulaWithTableDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToFormulaWithTimeDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToObjectWithBlankDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToObjectWithBooleanDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToObjectWithNull",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToObjectWithNumberDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToObjectWithStringDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToObject_ConvertsTableRecordsInOrder",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToObject_PreservesScalarValueColumn",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToObject_RestoresChatMessageRecordsAndTables",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToObject_RestoresTaggedDynamicRows",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToRecordTypeWithRecordDataType",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToRecordValueWithDictionary",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToRecordValueWithRecordDataValue",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToTableValueWithDictionaryEnumerable",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToTableValueWithEmptyEnumerable",
+  "Extensions/DataValueExtensionsTests.cs::DataValueExtensionsTests::ToTableValueWithPrimitiveEnumerable",
+  "Extensions/ExpandoObjectExtensionsTests.cs::ExpandoObjectExtensionsTests::ToRecordTypeAndToRecordAreConsistent",
+  "Extensions/ExpandoObjectExtensionsTests.cs::ExpandoObjectExtensionsTests::ToRecordTypeWithEmptyExpandoObject",
+  "Extensions/ExpandoObjectExtensionsTests.cs::ExpandoObjectExtensionsTests::ToRecordTypeWithMultipleProperties",
+  "Extensions/ExpandoObjectExtensionsTests.cs::ExpandoObjectExtensionsTests::ToRecordTypeWithNullProperty",
+  "Extensions/ExpandoObjectExtensionsTests.cs::ExpandoObjectExtensionsTests::ToRecordTypeWithStringProperty",
+  "Extensions/ExpandoObjectExtensionsTests.cs::ExpandoObjectExtensionsTests::ToRecordWithEmptyExpandoObject",
+  "Extensions/ExpandoObjectExtensionsTests.cs::ExpandoObjectExtensionsTests::ToRecordWithMultiplePropertiesOfDifferentTypes",
+  "Extensions/ExpandoObjectExtensionsTests.cs::ExpandoObjectExtensionsTests::ToRecordWithNestedExpandoObject",
+  "Extensions/ExpandoObjectExtensionsTests.cs::ExpandoObjectExtensionsTests::ToRecordWithNullProperty",
+  "Extensions/ExpandoObjectExtensionsTests.cs::ExpandoObjectExtensionsTests::ToRecordWithStringProperty",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::BlankCreationPreservesDeclaredTypeAndCanBePersisted",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::BlankValues",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::BooleanValue",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::ChatStateRoundTripRestoresMessageIdentifiersAndContent",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::DateTimeValues",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::DateValues",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::DecimalValues",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::DictionaryRowsRetainFieldNamesAndTypes",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::DurationTableRoundTripPreservesTimeSchemaAndOrder",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::DynamicTableInfersScalarFieldTypes",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::DynamicTableRoundTripPreservesFields",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::DynamicTableSchemaRejectsScalarRows",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::EmptyDynamicTableHasNoRowsOrSchemaFields",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::FormulaErrorFormatsDiagnosticAndCannotBeStoredAsData",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::GuidValueFormattingPreservesIdentity",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::NestedWorkflowStateRoundTripPreservesDatesAndDurations",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::NullOnlyUntypedSequenceHasNoInferredColumn",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::NumberValues",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::PrimitiveListsSerializeAsOrderedSingleColumnRows",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::RecordValues",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::ScalarFormulaTypesMapToDeclarativeSchemaTypes",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::SpecialFormulaValuesExposeSchemasAndRenderDiagnostics",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::StringValues",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::TableConversionDistinguishesEmptyListsFromUnsupportedElements",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::TableValues",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::TemporalRecordSerializesAsJsonStrings",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::TimeValues",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::TimestampTableRoundTripPreservesTimesAndOrder",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::TypedArraysSerializeAsOrderedSingleColumnRows",
+  "Extensions/FormulaValueExtensionsTests.cs::FormulaValueExtensionsTests::VoidValues",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::GetListTypeFromJson_ArrayOfPrimitives_ReturnsFallbackListType",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::GetListTypeFromJson_EmptyArray_ReturnsFallbackListType",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::GetListTypeFromJson_ObjectWithAllFieldTypes_InfersCorrectTypes",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::GetListTypeFromJson_ObjectWithBooleanFalseField_InfersBoolType",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::GetListTypeFromJson_ObjectWithBooleanTrueField_InfersBoolType",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::GetListTypeFromJson_ObjectWithNestedArrayField_InfersListType",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::GetListTypeFromJson_ObjectWithNestedObjectField_InfersRecordType",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::GetListTypeFromJson_ObjectWithNullField_InfersStringTypeDefault",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::GetListTypeFromJson_ObjectWithNumberField_InfersDecimalType",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::GetListTypeFromJson_ObjectWithStringField_InfersStringType",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::GetListTypeFromJson_SkipsNonObjectElements_InfersFromFirstObject",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseJsonValue_Array_ReturnsList",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseJsonValue_Boolean_ReturnsBoolean",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseJsonValue_EmptyArray_ReturnsEmptyList",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseJsonValue_Null_ReturnsNull",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseJsonValue_Number_ReturnsNumericValue",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseJsonValue_Object_ReturnsRecord",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseJsonValue_PreservesNestedListsAndExplicitNull",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseJsonValue_String_ReturnsString",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseList_AllNullEntriesRequireADeclaredElementType",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseList_ArrayOfObjects_NoSchema_PreservesProperties",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseList_Array_MixedTypes_Throws",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseList_Array_Primitives_Succeeds",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseList_Array_Records_Succeeds",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseList_InvalidTargetType_Throws",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseList_NullRoot_ReturnsEmpty",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseList_ObjectUsesRecordSchema",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseList_PrimitiveRoot_WrappedAsSingleElement_Succeeds",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseRecord_ArrayWithMultipleRecords_Throws",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseRecord_ArrayWithSingleRecord_Succeeds",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseRecord_InvalidRootKind_Throws",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseRecord_InvalidTargetType_Throws",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseRecord_MissingNullableProperty_Succeeds",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseRecord_MissingRequiredProperty_Throws",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseRecord_NullRoot_ReturnsEmpty",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseRecord_ObjectWithArrayOfObjects_NoSchema_PreservesNestedProperties",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseRecord_Object_NestedRecord_Succeeds",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseRecord_Object_NoSchema_Succeeds",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseRecord_Object_PrimitiveFields_Succeeds",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseRecord_PreservesAnExplicitlyEmptyNestedTable",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseRecord_PreservesNestedObjectWithoutSchema",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseRecord_RejectsIncompatibleRequiredNumericField",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseRecord_ReportsInvalidTypedField",
+  "Extensions/JsonDocumentExtensionsTests.cs::JsonDocumentExtensionsTests::ParseRecord_UnsupportedPropertyType_Throws",
+  "Extensions/ObjectExtensionsTests.cs::ObjectExtensionsTests::AsListWithEmptyInput",
+  "Extensions/ObjectExtensionsTests.cs::ObjectExtensionsTests::AsListWithMultipleInput",
+  "Extensions/ObjectExtensionsTests.cs::ObjectExtensionsTests::AsListWithNullInput",
+  "Extensions/ObjectExtensionsTests.cs::ObjectExtensionsTests::AsListWithSingleElement",
+  "Extensions/ObjectExtensionsTests.cs::ObjectExtensionsTests::AsList_MaterializesProjectedSequence",
+  "Extensions/ObjectExtensionsTests.cs::ObjectExtensionsTests::AsList_TreatsWorkflowAndFormulaBlanksAsAbsent",
+  "Extensions/ObjectExtensionsTests.cs::ObjectExtensionsTests::ConvertFailure",
+  "Extensions/ObjectExtensionsTests.cs::ObjectExtensionsTests::ConvertFencedJson",
+  "Extensions/ObjectExtensionsTests.cs::ObjectExtensionsTests::ConvertFromString",
+  "Extensions/ObjectExtensionsTests.cs::ObjectExtensionsTests::ConvertJson",
+  "Extensions/ObjectExtensionsTests.cs::ObjectExtensionsTests::ConvertNumberFromStringUsesInvariantCulture",
+  "Extensions/ObjectExtensionsTests.cs::ObjectExtensionsTests::ConvertSame",
+  "Extensions/ObjectExtensionsTests.cs::ObjectExtensionsTests::ConvertToString",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::BooleanType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::ChatMessageType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::DateTimeType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::DateType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::DecimalType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::DictionaryType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::DirectPortableChatMessageRestoresConversationFields",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::DoubleType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::FloatType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::IntType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::InvalidType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::LegacyDateTablePreservesFormulaType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::LegacyPrimitiveTableSupportsAppendAsync",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::LegacyRecordTableSupportsAppendAsync",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::ListComplexType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::ListEmptyType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::ListSimpleType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::LongType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::NestedRecordRoundTripPreservesFields",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::NormalizePortableValueDistinguishesUndefinedJsonFromNull",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::NormalizePortableValuesDistinguishesAbsentFromEmptyArguments",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::NormalizePortableValuesMaterializesNestedArguments",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::NormalizePortableValuesPreservesNumericTypes",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::NormalizeRejectsUnsupportedPortableType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::NullType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::ObjectType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::PortableTableWithBlankFirstRowReportsUnsupportedSchema",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::RecordAsPortableUsesLegacyDictionaryShape",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::StringType",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::TableAsPortableUsesLegacyArrayShape",
+  "Extensions/PortableValueExtensionsTests.cs::PortableValueExtensionsTests::TimeSpanType",
+  "Extensions/TypeExtensionsTests.cs::TypeExtensionsTests::ArrayType",
+  "Extensions/TypeExtensionsTests.cs::TypeExtensionsTests::ClassType",
+  "Extensions/TypeExtensionsTests.cs::TypeExtensionsTests::InterfaceType",
+  "Extensions/TypeExtensionsTests.cs::TypeExtensionsTests::NonNullableEnumType",
+  "Extensions/TypeExtensionsTests.cs::TypeExtensionsTests::NonNullableStructType",
+  "Extensions/TypeExtensionsTests.cs::TypeExtensionsTests::NonNullableValueType",
+  "Extensions/TypeExtensionsTests.cs::TypeExtensionsTests::NullableCustomStruct",
+  "Extensions/TypeExtensionsTests.cs::TypeExtensionsTests::NullableDateTime",
+  "Extensions/TypeExtensionsTests.cs::TypeExtensionsTests::NullableEnum",
+  "Extensions/TypeExtensionsTests.cs::TypeExtensionsTests::NullableInt",
+  "Extensions/TypeExtensionsTests.cs::TypeExtensionsTests::ReferenceType",
+  "Kit/VariableTypeTests.cs::VariableTypeTests::EqualsNullAndDifferentTypes",
+  "Kit/VariableTypeTests.cs::VariableTypeTests::EqualsPrimitiveTypeEquality",
+  "Kit/VariableTypeTests.cs::VariableTypeTests::EqualsRecordEqualityIgnoresOrder",
+  "Kit/VariableTypeTests.cs::VariableTypeTests::EqualsRecordInequalityDifferentSchema",
+  "Kit/VariableTypeTests.cs::VariableTypeTests::GetHashCodePrimitiveConsistency",
+  "Kit/VariableTypeTests.cs::VariableTypeTests::GetHashCodeRecordConsistency",
+  "Kit/VariableTypeTests.cs::VariableTypeTests::HasSchemaFalseForNonRecord",
+  "Kit/VariableTypeTests.cs::VariableTypeTests::ImplicitOperatorFromTypeWrapsCorrectly",
+  "Kit/VariableTypeTests.cs::VariableTypeTests::IsListForListTypeReturnTrue",
+  "Kit/VariableTypeTests.cs::VariableTypeTests::IsRecordForDictionaryInterfaceReturnTrue",
+  "Kit/VariableTypeTests.cs::VariableTypeTests::IsValidPrimitivesReturnTrue",
+  "Kit/VariableTypeTests.cs::VariableTypeTests::IsValidUnsupportedTypeReturnFalse",
+  "Kit/VariableTypeTests.cs::VariableTypeTests::RecordFactoryCreatesSchema",
+]
+
+[[skip]]
+reason = ".NET keeps a message at its service and merges both copies. Here the state holds the only copy."
+tests = [
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::MergeForLastMessageFallsBackToInputTextWhenInputHasNoTextContent",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::MergeForLastMessageHandlesEmptyInputContents",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::MergeForLastMessageMapsCanonicalizedMediaByProviderOrder",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::MergeForLastMessageMatchesReorderedCanonicalMediaByStableIdentity",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::MergeForLastMessageMatchesReorderedInlineAndUriAttachments",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::MergeForLastMessagePrefersOriginalTextOverRoundTrippedText",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::MergeForLastMessagePreservesOriginalMediaWhenCanonicalCountDiffers",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::MergeForLastMessagePreservesOriginalOrderWhenRoundTripHasNoTextSlot",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::MergeForLastMessagePreservesServerAuthoredProperties",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::MergeForLastMessageReplacesMultipleTextSlotsInOrder",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::MergeForLastMessageReplacesTextInPlaceAndKeepsServerMedia",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::MergeForLastMessageReturnsInputWhenInputMessageIsNull",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::MergeForLastMessageReturnsSameInstanceAsRoundTripped",
+]
+
+[[skip]]
+reason = "Python behaves differently: a message that an action cannot read is an error. .NET leaves the part out without a word."
+tests = [
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessageWithUnsupportedContent",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessagesWithUnsupportedValue",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: a message goes into the state and back with role, text and parts."
+tests = [
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::AgentMessageContentTypeToContentMissing",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::AgentMessageContentTypeToContentText",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessageFromBlankDataValue",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessageFromDataValueRecord",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessageFromDataValueString",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessageFromFunctionResultContents",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessageFromRecordDataValue",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessageFromStringDataValue",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessageWithEmptyContent",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessageWithImageUrlContentType",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessageWithWithImageDataContentType",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessageWithWithImageFileContentType",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessagesFromTableDataValueWithRecords",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessagesWithNull",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessagesWithTableDataValue",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatMessagesWithTableOfDataValue",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToChatRoleFromAgentMessageRole",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToContentWithImageFileContentType",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToContentWithImageUrlContentType",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToContentWithImageUrlContentTypeDataUri",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToMetadataWithNull",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToMetadataWithProperties",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToRecordIncludesAllStandardFields",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToRecordWithAssistantMessage",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToRecordWithMessageContainingMetadata",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToRecordWithMessageContainingMultipleContentItems",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToRecordWithMessageContainingUriContent",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToRecordWithSimpleTextMessage",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToTableWithEmptyMessages",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToTableWithMultipleMessages",
+]
+
+[[skip]]
+reason = "Internal class of .NET: it makes the engine of PowerFx. Set is no function here, and the tests of long formulas check the length."
+tests = [
+  "PowerFx/RecalcEngineFactoryTests.cs::RecalcEngineFactoryTests::DefaultNotNull",
+  "PowerFx/RecalcEngineFactoryTests.cs::RecalcEngineFactoryTests::HasCorrectMaximumExpressionLength",
+  "PowerFx/RecalcEngineFactoryTests.cs::RecalcEngineFactoryTests::NewInstanceEachTime",
+  "PowerFx/RecalcEngineFactoryTests.cs::RecalcEngineFactoryTests::SetFunctionDisabledByDefault",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: a text with formulas, line by line."
+tests = [
+  "PowerFx/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatExpressionSegmentUndefined",
+  "PowerFx/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatExpressionSegmentUsesInvariantCulture",
+  "Extensions/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatExpressionSegmentWithFormulaUsesInvariantCulture",
+  "Extensions/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatSingleTemplateLineWithNullValue",
+  "Extensions/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatSingleTemplateLineWithTextSegment",
+  "PowerFx/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatTemplateLine",
+  "PowerFx/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatTemplateLineNull",
+  "PowerFx/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatTemplateLines",
+  "PowerFx/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatTemplateLinesEmpty",
+  "Extensions/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatTemplateWithMultipleLines",
+  "Extensions/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatTemplateWithTextSegments",
+  "PowerFx/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatTextSegment",
+  "Extensions/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatTextSegmentWithEmptyValue",
+  "Extensions/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatTextSegmentWithNullValue",
+  "Extensions/TemplateExtensionsTests.cs::TemplateExtensionsTests::FormatTextSegmentWithValue",
+]
+
+[[skip]]
+reason = "C# only: an argument that is null."
+tests = [
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ArrayExpressionGetValueForNull",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ArrayExpressionOnlyGetValueForNull",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::BoolExpressionGetValueForNull",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::DataValueExpressionGetValueForNull",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::EnumExpressionGetValueForNull",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::IntExpressionGetValueForNull",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::NumberExpressionGetValueForNull",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ObjectExpressionGetValueForNull",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::StringExpressionGetValueForNull",
+]
+
+[[skip]]
+reason = "Python behaves differently: a value of another type becomes the wanted one."
+tests = [
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ArrayExpressionGetValueForInvalid",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ArrayExpressionOnlyGetValueForInvalid",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::BoolExpressionGetValueForInvalid",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::EnumExpressionGetValueForInvalid",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::IntExpressionGetValueForInvalid",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::NumberExpressionGetValueForInvalid",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ObjectExpressionGetValueForInvalid",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::StringExpressionGetValueForInvalid",
+]
+
+[[skip]]
+reason = "Python behaves differently: a long chain of operators has no depth. The length of the formula limits it."
+tests = [
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ValueExpressionGetValueForExpressionOverMaximumDepthThrows",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ValueExpressionGetValueForExpressionAtMaximumDepthEvaluates",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: a field is a value, a variable or a formula, and an empty one is blank."
+tests = [
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ArrayExpressionGetValueForBlank",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ArrayExpressionGetValueForLiteral",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ArrayExpressionOnlyGetValueForBlank",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ArrayExpressionOnlyGetValueForFormula",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ArrayExpressionOnlyGetValueForVariable",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::BoolExpressionGetValueForBlank",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::BoolExpressionGetValueForLiteral",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::BoolExpressionGetValueForVariable",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::DataValueExpressionGetValueForFormula",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::DataValueExpressionGetValueForLiteral",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::EnumExpressionGetValueForBlank",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::EnumExpressionGetValueForLiteral",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::EnumExpressionGetValueForNumericVariable",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::EnumExpressionGetValueForVariable",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::IntExpressionGetValueForFormula",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::IntExpressionGetValueForIntExpressionBlank",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::IntExpressionGetValueForLiteral",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::NumberExpressionGetValueForBlank",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::NumberExpressionGetValueForLiteral",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::NumberExpressionGetValueForVariable",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::NumberExpressionGetValueFormulaUsesInvariantCulture",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ObjectExpressionGetValueForBlank",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ObjectExpressionGetValueForLiteral",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::StringExpressionGetValueForLiteral",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::StringExpressionGetValueForStringExpressionBlank",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::StringExpressionGetValueForVariable",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::TemplateFormatForExpressionOverMaximumLengthThrows",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::TemplateFormatReportsExpressionSegmentWithoutExpression",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::TemplateFormatTreatsMissingTextAsEmpty",
+  "PowerFx/WorkflowExpressionEngineTests.cs::WorkflowExpressionEngineTests::ValidateForVariableReferenceOverMaximumLengthThrows",
+]

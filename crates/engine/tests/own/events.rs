@@ -185,8 +185,7 @@ async fn it_learns_the_times_of_an_answer_and_a_broken_one_keeps_its_text() {
 }
 
 #[tokio::test]
-#[ignore = "finding 2"]
-async fn review_observer_failure_does_not_resubmit_accepted_results() {
+async fn a_failure_after_an_accepted_request_sends_no_result_twice() {
     let client = FakeClient::new([
         with_conversation(answer(vec![call("1", "work")]), "first"),
         with_conversation(say("done"), "accepted"),
@@ -217,8 +216,7 @@ async fn review_observer_failure_does_not_resubmit_accepted_results() {
 }
 
 #[tokio::test]
-#[ignore = "finding 3"]
-async fn review_session_observer_stop_preserves_unstarted_calls() {
+async fn a_stop_at_the_save_of_an_answer_leaves_a_result_for_its_calls() {
     let client = FakeClient::new([with_conversation(answer(vec![call("1", "work")]), "first")]);
     let observer = Events::new()
         .stop_when(|event| matches!(event, RunEvent::SessionChanged).then(|| Error::other("stop")));
@@ -244,8 +242,7 @@ async fn review_session_observer_stop_preserves_unstarted_calls() {
 }
 
 #[tokio::test]
-#[ignore = "finding 9"]
-async fn review_vetoed_tool_start_has_an_end() {
+async fn a_tool_start_that_the_observer_stopped_has_an_end() {
     let client = FakeClient::new([answer(vec![call("1", "work")])]);
     let observer = Events::new().stop_when(|event| {
         matches!(event, RunEvent::ToolStarted { .. }).then(|| Error::other("stop"))

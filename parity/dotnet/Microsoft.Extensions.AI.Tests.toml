@@ -314,6 +314,9 @@ new = [
   # A span for each speech, whole or in parts. The sound is never in it.
   "TextToSpeech/OpenTelemetryTextToSpeechClientTests.cs::OpenTelemetryTextToSpeechClientTests::ExceptionLogged_Async",
   "TextToSpeech/OpenTelemetryTextToSpeechClientTests.cs::OpenTelemetryTextToSpeechClientTests::ExpectedInformationLogged_Async",
+  # A message that was not sent has its reason in the log: a stop, or the kind of the error.
+  "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::SendAsync_LogsCancellation",
+  "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::SendAsync_LogsErrors",
 ]
 
 # The Python test with the same behavior.

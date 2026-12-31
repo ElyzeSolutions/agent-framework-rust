@@ -8,6 +8,17 @@ This file lists what this version does in another way on purpose.
 - An approval request that uses the call id of a finished call again belongs to its own result. In Python a compaction can separate them.
 - `Debug` shows no text of an exception, no header value, no query of an address and no value of an open field.
 
+## Tools and options
+
+- An `Option` in the type of the arguments is a value that the model can leave out. Python and .NET ask for each argument without a
+  default, also for an optional type. `#[schemars(required)]` does the same: then the name must be there, also with `null`.
+- The limits of a Rust type (`#[schemars(range(...))]`, `#[schemars(length(...))]`) are in the schema, and a call outside of them is
+  refused, as with Pydantic. A pattern is only in the schema. A schema that the program writes itself is checked as in Python: its
+  names, types and fixed values, but not its limits.
+- A tool whose schema is not a JSON object is an error when a run takes the tool. In Python it is an error when the tool is made.
+- `ChatOptions::to_json` and `from_json` save the options, as in .NET. The tools are not in the JSON. A name that is not known is an
+  error, so that a mistake in a file is seen. In Python the options are a plain dictionary.
+
 ## Calls at the end of an answer
 
 A model writes a call of a tool before its provider knows how the answer ends. So each chat client confirms the calls at the end.
@@ -538,6 +549,7 @@ These layers come from Microsoft.Extensions.AI for .NET. Python does not have th
 **Several clients**
 
 - A request that the caller stopped does not start at the next client.
+- Each client that is asked gets the values of the run too, also extra headers, as in .NET.
 - A choice by meaning looks only at the last message of the person, as in .NET. So does the choice of tools: .NET embeds the whole
   conversation again for each request.
 - The tools that the program names, and the ones that run at the service, stay in the request.
@@ -549,6 +561,8 @@ These layers come from Microsoft.Extensions.AI for .NET. Python does not have th
   gets no answer. The program can choose.
 - The name of an image comes from its bytes, so it stays the same in each request. .NET makes a new name for each request.
 - One request makes at most ten image calls. The program can change this.
+- When the service keeps the conversation and the run has other tools, the model makes one call at a time. The service wants the results of
+  all calls of an answer at once, but the image functions run here and the other tools run in the run.
 - When an image fails, the model reads that it failed, and the log has only the kind of the error.
 - The values of the run, for example headers, do not go to the image service.
 
@@ -576,6 +590,11 @@ These clients come from Microsoft.Extensions.AI for .NET. Python has only the im
 - An answer that says that a file was not deleted gives `false`.
 - The name of a downloaded file comes from the service, so only its last part counts, and a download never replaces a file.
 - A download into memory has a limit that the program names.
+
+**Files of this computer**
+
+- `FileData::read` and `FileData::save` load and save a file, as `DataContent` does in .NET. A name from somebody else never leads out of
+  the folder, and a save that is stopped leaves no file behind.
 
 ## Live sessions
 

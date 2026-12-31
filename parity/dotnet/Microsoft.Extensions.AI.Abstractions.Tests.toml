@@ -315,6 +315,51 @@ new = [
   "Realtime/RealtimeSessionOptionsTests.cs::RealtimeSessionOptionsTests::VoiceActivityDetectionOptions_DefaultValues",
   "Realtime/RealtimeSessionOptionsTests.cs::RealtimeSessionOptionsTests::VoiceActivityDetectionOptions_Properties_Roundtrip",
   "Realtime/RealtimeSessionOptionsTests.cs::RealtimeSessionOptionsTests::VoiceActivityDetection_Roundtrip",
+  # files: a program loads a file as a part of a message, with its name and its media type, and saves such a part again. A save never changes a file that is there and leaves nothing behind when it is stopped.
+  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Path_InfersMediaTypeAndName",
+  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Path_UsesProvidedMediaType",
+  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Path_FallsBackToOctetStream",
+  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Stream_InfersFromFileStream",
+  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Stream_UsesProvidedMediaType",
+  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Stream_FallsBackToOctetStream",
+  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Path_ThrowsOnEmpty",
+  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_ExtractsFilenameFromPath",
+  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_LargeFile_LoadsCorrectly",
+  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_WritesDataToFile",
+  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_InfersExtension_WhenPathHasNoExtension",
+  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_UsesDirectoryAndInfersNameFromNameProperty",
+  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_UsesRandomNameWhenDirectoryProvidedAndNoName",
+  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_DoesNotInferExtension_WhenPathAlreadyHasExtension",
+  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_WithJustFilename_SavesInCurrentDirectory",
+  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_WithRelativeDirectory_UsesNameFromContent",
+  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_WithEmptyPath_UsesCurrentDirectoryAndContentName",
+  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_DirectoryPath_WithoutName_GeneratesRandomName",
+  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_WithCancellationToken_PropagatesToken",
+  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_ExistingDirectory_WithName_UsesNameAsFilename",
+  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_NonExistentPath_TreatedAsFilePath",
+  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_LargeContent_SavesCorrectly",
+  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_ExistingFile_ThrowsAndPreservesOriginalContent",
+  # files: what the provider knows about a file keeps its size, time, purpose and scope in JSON.
+  "Contents/HostedFileContentTests.cs::HostedFileContentTests::SizeInBytes_Roundtrips",
+  "Contents/HostedFileContentTests.cs::HostedFileContentTests::CreatedAt_Roundtrips",
+  "Contents/HostedFileContentTests.cs::HostedFileContentTests::Purpose_Roundtrips",
+  "Contents/HostedFileContentTests.cs::HostedFileContentTests::Scope_Roundtrips",
+  "Contents/HostedFileContentTests.cs::HostedFileContentTests::Serialization_IncludesExperimentalProperties",
+  # tools: a tool around another tool shows the same facts to the model, also the mode of its approval. It can hand the call on, or answer without the inner tool.
+  "Functions/DelegatingAIFunctionTests.cs::DelegatingAIFunctionTests::DefaultOverrides_DelegateToInnerFunction",
+  "Functions/DelegatingAIFunctionTests.cs::DelegatingAIFunctionTests::OverriddenInvocation_SuccessfullyInvoked",
+  # options: a program saves the options of a request as JSON and reads them again. The tools are not in it. A name that is not known is an error.
+  "ChatCompletion/ChatOptionsTests.cs::ChatOptionsTests::JsonDeserialization_KnownPayload",
+  "ChatCompletion/ChatOptionsTests.cs::ChatOptionsTests::JsonSerialization_Roundtrips",
+  "ChatCompletion/ChatOptionsTests.cs::ChatOptionsTests::JsonSerialization_Roundtrips_DefaultOptions",
+  # cache: the same request has the same key, whatever the order of the names in its JSON is, and another request has another key.
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::HashData_Idempotent",
+  # Two answers with different call ids stay two contents, also when they come in parts.
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_ImageGenerationToolResultContentWithDistinctCallIds_DoesNotCoalesce",
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_WebSearchToolCallContentWithDistinctCallIds_DoesNotCoalesce",
+  # Python has no general call and no general result. A call or a result of the provider can have only its id and its properties.
+  "Contents/ToolCallContentTests.cs::ToolCallContentTests::JsonDeserialization_KnownPayload",
+  "Contents/ToolResultContentTests.cs::ToolResultContentTests::JsonDeserialization_KnownPayload",
 ]
 
 # The Python test with the same behavior.
@@ -1321,4 +1366,57 @@ tests = [
   "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::Namespace_DefaultsToNull",
   "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::NamespaceDescription_Roundtrips",
   "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::NamespaceDescription_DefaultsToNull",
+]
+
+[[skip]]
+reason = "C# only: a check for null. A Rust path and Rust bytes are always there."
+tests = [
+  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Path_ThrowsOnNull",
+  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Stream_ThrowsOnNull",
+  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_ThrowsOnNull",
+]
+
+[[skip]]
+reason = "A caller stops a load when it drops the future: this is a rule of the language, and a load leaves nothing behind. SaveToAsync_WithCancellationToken_PropagatesToken is written, because a save must leave no file."
+tests = [
+  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_WithCancellationToken_PropagatesToken",
+  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Stream_WithCancellationToken_PropagatesToken",
+]
+
+[[skip]]
+reason = "The key of a cached answer comes from the JSON values, never from a text, so it has no line ends and no spaces that could change it."
+tests = [
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::HashData_IndentationInvariant",
+]
+
+[[skip]]
+reason = "Python differs: a schema goes to the service with its defaults and with `null` in its list of types. A program that needs another form for a service writes the schema itself."
+tests = [
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::TransformJsonSchema_MoveDefaultKeywordToDescription",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::TransformJsonSchema_UseNullableKeyword",
+]
+
+[[skip]]
+reason = "It looks with reflection if a C# class overrides each member of its base class. The Rust compiler asks for each method without a body."
+tests = [
+  "Functions/DelegatingAIFunctionTests.cs::DelegatingAIFunctionTests::Virtuals_AllOverridden",
+]
+
+[[skip]]
+reason = "A name or a description without a schema is not possible in Rust: they are fields of the type with the schema."
+tests = [
+  "ChatCompletion/ChatResponseFormatTests.cs::ChatResponseFormatTests::Constructor_InvalidArgs_Throws",
+]
+
+[[skip]]
+reason = "Python has no time in a message. The time of an answer is in the response and in its updates."
+tests = [
+  "ChatCompletion/ChatMessageTests.cs::ChatMessageTests::CreatedAt_Roundtrips",
+]
+
+[[skip]]
+reason = "Python does this in another form: with a session, a call that needs no person waits without a request, so no request needs the mark. The tests of the approvals show it, also for an unknown tool."
+tests = [
+  "Contents/ToolApprovalRequestContentTests.cs::ToolApprovalRequestContentTests::RequiresConfirmation_DefaultsToTrue",
+  "Contents/ToolApprovalRequestContentTests.cs::ToolApprovalRequestContentTests::RequiresConfirmation_RoundtripsThroughJson",
 ]

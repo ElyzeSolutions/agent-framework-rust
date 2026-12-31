@@ -12,6 +12,8 @@
 - Policies of Microsoft Purview as a middleware for an agent and for model calls. A forbidden prompt does not reach the model, and a forbidden answer does not reach the reader.
 - Clients for images, speech to text, text to speech, files and vector stores, also at OpenAI and at Azure.
 - Live sessions with sound and text over one web socket, at OpenAI and at Azure. A transport of your own can open the web socket. A layer runs the tools that the model calls, while the person and the model go on.
+- Tools check the limits of a Rust type, for example `#[schemars(range(min = 1))]`, before they run.
+- `ChatOptions` can be saved as JSON and read again. `FileData` can be saved to a file.
 - Spans and measurements for images, speech, files and live sessions (`ObservedMedia`), one span for each answer in a live session.
 - Layers around a model client: a cache of answers whose scope says who shares them, a choice between several clients by a rule or by meaning, a second client when the first one fails, smaller requests, only the tools that fit the question, and images as a tool of every model.
 - Documents, images, sound and videos for every model, read by Azure Content Understanding: as a text with fields and pages in the context, or in a store for search.

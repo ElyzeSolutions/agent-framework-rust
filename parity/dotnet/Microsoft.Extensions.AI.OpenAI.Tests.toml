@@ -183,6 +183,8 @@ new = [
   "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::SendAsync_NotConnected_ThrowsInvalidOperationException",
   # live sessions of OpenAI: a stopped run opens no connection.
   "OpenAIRealtimeClientTests.cs::OpenAIRealtimeClientTests::CreateSessionAsync_Cancelled_Throws",
+  # openai: a call of the tool `apply_patch` and its result keep their data and their place, and go back to the service as they came.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ApplyPatchTool_NonStreaming",
 ]
 
 # The Python test with the same behavior.

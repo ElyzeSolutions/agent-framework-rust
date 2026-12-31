@@ -10,6 +10,8 @@ use agent_framework_core::types::{
 use agent_framework_core::{
     BoxFuture, ChatContext, Middleware, MiddlewareFuture, Next, Session, StreamWatch, Turn, keys,
 };
+use agent_framework_engine::STOPPED_ANSWER;
+use serde_json::Value;
 
 use crate::memory::{News, all_hashes, hashes, of_conversation, of_token};
 use crate::provider::Labeler;
@@ -86,7 +88,7 @@ impl<'a> Round<'a> {
             // The loop has it already, so the start of the run read it.
             Origin::Input if self.turn.is_none() => self.reader.cover([message]),
             Origin::History(id) if **id == *keys::SETTLEMENT && is_restored => {
-                own(&mut self.reader, message)
+                left(&mut self.reader, message)
             }
             Origin::Input => {
                 self.strangers.push(message);
@@ -277,6 +279,47 @@ pub(crate) fn own(reader: &mut Reader<'_>, message: &Message) -> Result<()> {
     reader.cover([message])
 }
 
+/// Reads a message that the last run left when it ended too early. Most of them are messages of this conversation. But a run can end before
+/// anybody read its input, and then the message is still the one of a client.
+fn left(reader: &mut Reader<'_>, message: &Message) -> Result<()> {
+    // Only the framework sets the mark: the start of an answer. Nobody noted it, because the reply had no end.
+    let is_half = message.additional_properties.get(STOPPED_ANSWER) == Some(&Value::Bool(true));
+    if !is_half {
+        let mut unread = message.clone();
+        unread.contents.clear();
+        for content in &message.contents {
+            let is_seen = message.role == Role::TOOL && is_result(content);
+            if !is_seen && !is_noted(reader, message, content)? {
+                unread.contents.push(content.clone());
+            }
+        }
+        if !unread.contents.is_empty() {
+            let label = reader.labels_of(&[&unread])?;
+            reader.news.labels.push(label);
+        }
+    }
+    own(reader, message)
+}
+
+/// True when the label covers a content, also when the run gave it the name of the agent, an id or the mark of a request since then.
+fn is_noted(reader: &Reader<'_>, message: &Message, content: &Content) -> Result<bool> {
+    let mut plain = content.clone();
+    plain.user_input_request = false;
+    if let Some(call) = plain.as_function_call_mut() {
+        call.id = None;
+    }
+    for author in [message.author_name.clone(), None] {
+        for content in [content, &plain] {
+            let mut one = Message::new(message.role.clone(), vec![content.clone()]);
+            one.author_name.clone_from(&author);
+            if reader.is_known(&one)? {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 impl ReplyWatch {
     /// Reads a part before anybody gets it. A reader can stop here, and then the session keeps the part.
     fn see(&mut self, update: &ChatResponseUpdate) -> Result<()> {
@@ -320,16 +363,18 @@ impl StreamWatch<ChatResponseUpdate, ChatResponse> for ReplyWatch {
     }
 }
 
-/// The same for a message. The results of the tools of this conversation are messages of a tool.
+/// The result of a tool of this conversation, when the message is one of a tool.
+const fn is_result(content: &Content) -> bool {
+    matches!(
+        content.kind,
+        ContentKind::FunctionResult(_)
+            | ContentKind::ShellResult(_)
+            | ContentKind::ComputerResult(_)
+    )
+}
+
+/// True when a message has work of the service. The results of the tools of this conversation are messages of a tool.
 fn has_work_of_service(message: &Message) -> bool {
-    let is_result = |content: &Content| {
-        matches!(
-            content.kind,
-            ContentKind::FunctionResult(_)
-                | ContentKind::ShellResult(_)
-                | ContentKind::ComputerResult(_)
-        )
-    };
     let is_of_tool = message.role == Role::TOOL;
     let mut contents = message.contents.iter();
     contents.any(|content| is_hosted(content) && !(is_of_tool && is_result(content)))

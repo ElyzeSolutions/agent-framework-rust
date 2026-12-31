@@ -1,11 +1,15 @@
 //! Tests of the list of messages and of its marks.
 #![cfg(test)]
 
+use std::sync::Arc;
+
 use agent_framework_transcript::{
     Change, Entry, GroupKind, GroupMark, Marks, MessageList, Origin, Transcript,
 };
 use agent_framework_types::Message;
 use serde_json::{Value, json};
+
+mod kept_marks;
 
 fn run(texts: &[&str]) -> Transcript {
     let mut run = Transcript::new();
@@ -56,6 +60,43 @@ fn a_message_that_takes_the_place_of_another_one_says_so() {
     assert_eq!(
         (old.key(), old.stands_for()),
         (run.entries()[1].key(), [].as_slice())
+    );
+}
+
+#[test]
+fn messages_can_take_the_place_of_a_range() {
+    let run = run(&["a", "b", "c"]);
+    let keys: Vec<_> = run
+        .entries()
+        .iter()
+        .map(|entry| entry.key().unwrap())
+        .collect();
+    let mut call = run.for_call();
+    // One becomes two, and one of these joins with the next message.
+    call.replace_range(0..1, [Message::user("a1"), Message::user("a2")]);
+    call.replace_range(1..3, [Message::user("a2 and b")]);
+    assert_eq!(texts(call.visible()), ["a1", "a2 and b", "c"]);
+    assert_eq!(call.entries()[0].stands_for(), [keys[0]]);
+    assert_eq!(call.entries()[1].stands_for(), [keys[0], keys[1]]);
+    assert_eq!(call.entries()[2].key(), Some(keys[2]));
+    call.replace_range(1..99, [] as [Message; 0]);
+    call.replace_range(9..10, [Message::user("end")]);
+    assert_eq!(texts(call.visible()), ["a1", "end"]);
+    assert_eq!(call.entries()[1].stands_for(), []);
+}
+
+#[test]
+fn a_new_message_is_hidden_only_when_all_old_ones_were() {
+    let mut call = run(&["a", "b"]).for_call();
+    call.entries_mut()[0].marks.exclude("old");
+    let mut both = call.clone();
+    both.replace_range(0..2, [Message::user("x")]);
+    assert_eq!(texts(both.visible()), ["x"]);
+    call.replace_range(0..1, [Message::user("x"), Message::user("y")]);
+    assert_eq!(texts(call.visible()), ["b"]);
+    assert_eq!(
+        call.entries()[1].marks.exclude_reason.as_deref(),
+        Some("old")
     );
 }
 
@@ -172,4 +213,62 @@ fn a_list_without_a_run_has_no_keys() {
     let mut run = Transcript::new();
     run.extend(list);
     assert!(run.entries()[0].key().is_some());
+}
+
+#[test]
+fn a_changed_message_loses_its_count_and_a_new_one_its_group() {
+    let mut run = run(&["a", "b", "c"]);
+    for (index, entry) in run.entries_mut().iter_mut().enumerate() {
+        let mut group = GroupMark::new(format!("group_{index}"), GroupKind::User, index, false);
+        group.token_count = Some(7);
+        entry.marks.group = Some(group);
+    }
+    run.entries_mut()[1].marks.exclude("truncation");
+    let mut call = run.for_call();
+    call.change(0, |message| *message = Message::user("a much longer text"));
+    call.replace(1, Message::user("other"));
+    let [changed, replaced, same] = call.entries() else {
+        panic!("three entries")
+    };
+    assert!(changed.is_changed());
+    let group = changed.marks.group.as_ref().unwrap();
+    assert_eq!((group.id.as_str(), group.token_count), ("group_0", None));
+    assert_eq!(replaced.marks.group, None);
+    assert!(replaced.is_excluded(), "a hidden message stays hidden");
+    assert!(!same.is_changed());
+    assert_eq!(same.marks.group.as_ref().unwrap().token_count, Some(7));
+    assert!(!run.for_call().entries()[0].is_changed());
+}
+
+#[test]
+fn an_id_of_compaction_goes_back_to_the_run() {
+    let mut run = run(&["a", "b"]);
+    let key = run.entries()[1].key().unwrap();
+    let message = Arc::new(Message::user("b").with_id("msg_1"));
+    run.apply(vec![Change::Message { key, message }]);
+    assert_eq!(run.entries()[0].message.message_id, None);
+    assert_eq!(
+        run.entries()[1].message.message_id.as_deref(),
+        Some("msg_1")
+    );
+}
+
+#[test]
+fn many_summaries_keep_their_places() {
+    let texts: Vec<_> = (0..2_000).map(|index| index.to_string()).collect();
+    let mut run = run(&texts.iter().map(String::as_str).collect::<Vec<_>>());
+    let changes = run.entries().iter().rev().map(|entry| Change::Summary {
+        before: entry.key().unwrap(),
+        message: Message::assistant(format!("before {}", entry.message.text())).into(),
+        marks: Marks::default(),
+    });
+    let changes = changes.collect();
+    run.apply(changes);
+    assert_eq!(run.entries().len(), 4_000);
+    for (index, pair) in run.entries().chunks(2).enumerate() {
+        assert_eq!(
+            texts_of(pair),
+            [format!("before {index}"), index.to_string()]
+        );
+    }
 }

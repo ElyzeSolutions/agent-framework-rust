@@ -78,3 +78,34 @@ fn two_runs_never_share_a_session_at_the_same_time() {
     drop(lease);
     assert!(session.begin_run().is_ok());
 }
+
+#[test]
+fn a_number_that_json_cannot_hold_is_an_error_with_its_place() {
+    #[derive(Default, Serialize, Deserialize)]
+    struct Deep {
+        by_name: std::collections::BTreeMap<String, Vec<Option<f32>>>,
+    }
+    let session = Session::new();
+    let mut deep = Deep::default();
+    deep.by_name
+        .insert("a".to_owned(), vec![None, Some(1.5), Some(f32::NAN)]);
+    session.set("fine", json!([1.5, null]));
+    session.set("deep", deep);
+    let error = session.state().unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Storage);
+    assert!(
+        error
+            .message()
+            .contains("state.deep.by_name.a[2] must be a finite float."),
+        "{error}"
+    );
+    assert!(serde_json::to_string(&session).is_err());
+    session.set("deep", Some(f64::MAX));
+    assert_eq!(session.state().unwrap()["deep"], json!(f64::MAX));
+}
+
+/// The Python version reads the same session, so the names of the values are a contract.
+#[test]
+fn waiting_messages_have_the_name_of_python() {
+    assert_eq!(keys::LATE_MESSAGES, "message_injection.pending_messages");
+}

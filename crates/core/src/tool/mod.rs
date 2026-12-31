@@ -2,37 +2,72 @@
 
 mod arguments;
 mod build;
+mod compare;
 mod context;
+mod convert;
+mod describe;
 mod error;
+mod function;
+mod json;
 mod list;
 mod output;
+mod parts;
+mod problem;
+mod properties;
+mod saved;
 mod schema;
+mod spec;
 
 use std::fmt;
+use std::num::NonZeroU32;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use agent_framework_types::{Content, JsonMap};
 use serde_json::Value;
 
+pub use compare::same_arguments;
 pub use context::ToolContext;
+pub use describe::{DescriptionFormat, ParameterFormat, describe_parameters};
 pub use error::{ArgumentError, ToolError};
-pub use list::{LiveTools, join_tools};
+pub use list::{IntoTools, LiveTools, join_tools};
 pub use output::{IntoToolOutput, Json};
+pub use properties::ResultProperties;
 pub use schema::canonical_schema;
 #[cfg(feature = "schema")]
 pub use schema::schema_of;
+pub use spec::{ToolEffect, ToolGroup, ToolVisibility};
 
 use crate::BoxFuture;
 
 /// The code of a tool. Most tools are async functions, see [`Tool::new`]. Implement the trait for a tool with a type of its own.
 pub trait ToolBody: Send + Sync {
-    /// Runs the tool. The arguments passed the check of the schema.
+    /// Checks the arguments before the tool runs, and gives them back as the tool wants them. Without its own version it is
+    /// [`ToolSpec::check`]. It can run more than one time for a call, so it must not have an effect.
+    ///
+    /// # Errors
+    ///
+    /// The arguments do not fit.
+    fn check(&self, spec: &ToolSpec, arguments: JsonMap) -> Result<JsonMap, ArgumentError> {
+        spec.check(arguments)
+    }
+
+    /// Runs the tool. The arguments passed the check.
     fn call(
         &self,
         arguments: JsonMap,
         context: ToolContext,
     ) -> BoxFuture<'_, Result<Vec<Content>, ToolError>>;
+
+    /// Runs the tool and gives its value as plain JSON. Without its own version it is made from the contents of `call`.
+    fn call_raw(
+        &self,
+        arguments: JsonMap,
+        context: ToolContext,
+    ) -> BoxFuture<'_, Result<Value, ToolError>> {
+        let call = self.call(arguments, context);
+        Box::pin(async move { Ok(output::contents_as_value(&call.await?)) })
+    }
 }
 
 /// Whether a tool can run beside other tools of the same answer.
@@ -45,8 +80,9 @@ pub enum Execution {
     Exclusive,
 }
 
-/// Facts about a tool.
+/// Facts about a tool. [`ToolSpec::new`] makes them with the usual values.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct ToolSpec {
     /// The name for the model.
     pub name: String,
@@ -66,6 +102,14 @@ pub struct ToolSpec {
     pub max_calls: Option<u32>,
     /// The most failed calls in the life of the tool.
     pub max_failures: Option<u32>,
+    /// The tools that this one belongs to.
+    pub group: Option<ToolGroup>,
+    /// When the model sees the tool.
+    pub visibility: ToolVisibility,
+    /// What the tool does to the world.
+    pub effect: ToolEffect,
+    /// The most tokens of one result for the model. `None` is no limit.
+    pub result_limit: Option<NonZeroU32>,
     /// JSON of the program. The model never sees it.
     pub additional_properties: JsonMap,
 }
@@ -101,7 +145,8 @@ pub struct Tool(Arc<Inner>);
 impl Tool {
     /// A tool of these parts.
     #[must_use]
-    pub fn from_parts(spec: ToolSpec, runner: ToolRunner) -> Self {
+    pub fn from_parts(mut spec: ToolSpec, runner: ToolRunner) -> Self {
+        spec.sort_parameters();
         Self(Arc::new(Inner {
             spec,
             runner,
@@ -145,7 +190,7 @@ impl Tool {
         self.0.counters.failures.load(Ordering::Acquire)
     }
 
-    /// Sets both counters to 0.
+    /// Sets both counters to 0. Nothing else does it: they count for all runs and all sessions that use the tool.
     pub fn reset_counts(&self) {
         self.0.counters.calls.store(0, Ordering::Release);
         self.0.counters.failures.store(0, Ordering::Release);
@@ -155,43 +200,76 @@ impl Tool {
     ///
     /// # Errors
     ///
-    /// The arguments are wrong, a limit is reached, or the tool failed.
+    /// The tool has no code here, the arguments are wrong, a limit is reached, or the tool failed.
     pub async fn invoke(
         &self,
         arguments: JsonMap,
         context: ToolContext,
     ) -> Result<Vec<Content>, ToolError> {
+        self.body()?;
         let arguments = self.check_arguments(arguments)?;
         self.run(arguments, context).await
     }
 
-    /// Checks the arguments and converts them to the types of the schema. Wrong arguments change no counter.
+    /// The same as [`Tool::invoke`], and the answer is the plain value of the tool. A parser of the tool does not see it.
     ///
     /// # Errors
     ///
-    /// The arguments do not fit the schema.
+    /// See [`Tool::invoke`].
+    pub async fn invoke_raw(
+        &self,
+        arguments: JsonMap,
+        context: ToolContext,
+    ) -> Result<Value, ToolError> {
+        let body = self.body()?;
+        let arguments = self.check_arguments(arguments)?;
+        self.reserve()?;
+        self.count_failure(body.call_raw(arguments, context).await)
+    }
+
+    /// Checks the arguments and gives them back as the tool wants them. Wrong arguments change no counter.
+    ///
+    /// A tool with the schema of a Rust type converts values: `"3"` and `3.0` become `3` for a whole number. A tool with a schema of
+    /// the program converts only `3.0`, see [`Tool::with_schema`].
+    ///
+    /// # Errors
+    ///
+    /// The arguments do not fit.
     pub fn check_arguments(&self, arguments: JsonMap) -> Result<JsonMap, ToolError> {
-        arguments::check(&self.0.spec, arguments)
+        let spec = &self.0.spec;
+        Ok(match &self.0.runner {
+            ToolRunner::Local(body) => body.check(spec, arguments)?,
+            ToolRunner::Host | ToolRunner::Service(_) => spec.check(arguments)?,
+        })
     }
 
     /// Runs the tool with arguments that are checked already.
     ///
     /// # Errors
     ///
-    /// A limit is reached, or the tool failed.
+    /// The tool has no code here, a limit is reached, or the tool failed.
     pub async fn run(
         &self,
         arguments: JsonMap,
         context: ToolContext,
     ) -> Result<Vec<Content>, ToolError> {
-        let ToolRunner::Local(body) = &self.0.runner else {
-            return Err(ToolError::Refused(format!(
-                "Function '{}' is declaration only and cannot be invoked.",
-                self.name()
-            )));
-        };
+        let body = self.body()?;
         self.reserve()?;
-        let output = body.call(arguments, context).await;
+        self.count_failure(body.call(arguments, context).await)
+    }
+
+    fn body(&self) -> Result<&dyn ToolBody, ToolError> {
+        if let ToolRunner::Local(body) = &self.0.runner {
+            return Ok(body.as_ref());
+        }
+        let text = format!(
+            "Function '{}' is declaration only and cannot be invoked.",
+            self.name()
+        );
+        Err(ToolError::Refused(text))
+    }
+
+    fn count_failure<T>(&self, output: Result<T, ToolError>) -> Result<T, ToolError> {
         if matches!(output, Err(ToolError::Failed(_))) {
             self.0.counters.failures.fetch_add(1, Ordering::AcqRel);
         }

@@ -7,6 +7,8 @@
 //! - [`Middleware`]: code around a run, a model call or a tool call.
 //! - [`ContextProvider`]: adds messages, instructions and tools to a run, and learns from its answer.
 //! - [`Agent`]: something that can run.
+//! - [`embedding`]: texts and images as vectors.
+//! - [`Settings`]: what a client reads from a file and from the environment.
 //!
 //! Each border is a small trait. So a part can change without the others, and a test can replace each part.
 
@@ -14,12 +16,15 @@ mod agent;
 mod client;
 mod clock;
 mod compaction;
+pub mod embedding;
 mod middleware;
 mod observer;
 mod options;
+mod progress;
 mod provider;
 mod run;
 mod session;
+mod settings;
 mod stop;
 mod stream;
 mod tool;
@@ -33,28 +38,35 @@ pub use agent::{
 };
 pub use client::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
 pub use clock::{Clock, SystemClock};
-pub use compaction::CompactionStrategy;
+pub use compaction::{CompactionContext, CompactionStrategy, PreparedCompaction};
 pub use middleware::{
     AgentContext, ChatContext, Endpoint, Halt, Middleware, MiddlewareFuture, MiddlewareSet, Next,
     Stage, ToolCall, from_fn,
 };
-pub use observer::{RunEvent, RunObserver, ToolStatus, Verdict};
+pub use observer::{PrefixPart, RunEvent, RunObserver, ToolStatus, Verdict};
 pub use options::{
     ChatOptions, Instructions, JsonSchemaFormat, ResponseFormat, ToolChoice, ToolMode,
 };
-pub use provider::{ContextProvider, FinishedTurn, History, HistoryStore, SaveContext, Turn};
+pub use progress::{Progress, ProgressReader};
+pub use provider::{
+    Checkpoint, ContextProvider, FinishedTurn, History, HistoryBudget, HistoryStore, LoadedHistory,
+    SaveContext, Turn,
+};
 pub use run::{
     CallPurpose, FinalReason, MessageSource, ModelCallInfo, PartialRun, RunControl, RunLimits,
 };
 pub use session::{RunLease, Session, StateValue, keys};
+pub use settings::{Environment, Secret, SettingValue, Settings, exactly_one};
 pub use stop::{StopReason, StopToken};
 pub use stream::{Emitter, ResponseStream, StreamWatch};
 #[cfg(feature = "schema")]
 pub use tool::schema_of;
 pub use tool::{
-    ArgumentError, Execution, IntoToolOutput, Json, LiveTools, Tool, ToolBody, ToolContext,
-    ToolError, ToolRunner, ToolSpec, canonical_schema, join_tools,
+    ArgumentError, DescriptionFormat, Execution, IntoToolOutput, IntoTools, Json, LiveTools,
+    ParameterFormat, ResultProperties, Tool, ToolBody, ToolContext, ToolError, ToolRunner,
+    ToolSpec, canonical_schema, describe_parameters, join_tools, same_arguments,
 };
+pub use tool::{ToolEffect, ToolGroup, ToolVisibility};
 pub use values::Values;
 
 use std::future::Future;

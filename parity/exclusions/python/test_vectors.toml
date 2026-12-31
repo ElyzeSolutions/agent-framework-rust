@@ -1,0 +1,52 @@
+[[exclude]]
+reason = "Python marks new classes as experimental at run time. Rust has no such mark."
+tests = ["core/tests/core/test_vectors.py::test_vector_apis_are_marked_experimental"]
+
+[[exclude]]
+reason = "The compiler checks these types, so a wrong one cannot reach the program."
+tests = [
+  "core/tests/core/test_vectors.py::test_auto_generated_flag_requires_a_boolean",
+  "core/tests/core/test_vectors.py::test_collection_crud_rejects_singular_ordinary_inputs",
+  "core/tests/core/test_vectors.py::test_collection_satisfies_vector_protocols",
+  "core/tests/core/test_vectors.py::test_deserialization_rejects_non_mapping_store_records",
+  "core/tests/core/test_vectors.py::test_upsert_rejects_invalid_dimensions_even_if_equal",
+]
+
+[[exclude]]
+reason = "Python finds the fields of a record from its annotations and keeps a list of converters. In Rust the definition is written in code, and each type that serde can read and write is a record."
+tests = [
+  "core/tests/core/test_vectors.py::test_default_codecs_cover_pydantic_plain_and_unsupported_models",
+  "core/tests/core/test_vectors.py::test_record_handler_requires_registered_models_or_explicit_dict_definitions",
+  "core/tests/core/test_vectors.py::test_record_handler_supports_msgspec_structs",
+  "core/tests/core/test_vectors.py::test_register_vectorstoremodel_supports_independent_encoder_override",
+  "core/tests/core/test_vectors.py::test_registration_is_idempotent_and_rejects_changed_codecs",
+  "core/tests/core/test_vectors.py::test_vectorstoremodel_detects_factory_and_required_slotted_defaults",
+  "core/tests/core/test_vectors.py::test_vectorstoremodel_rejects_unresolvable_or_missing_annotations",
+  "core/tests/core/test_vectors.py::test_vectorstoremodel_supports_plain_classes",
+  "core/tests/core/test_vectors.py::test_vectorstoremodel_supports_pydantic_models",
+]
+
+[[exclude]]
+reason = "A type in Rust does not tell its default values, so the tool cannot see that a key has none. A key that the store makes is never required in the tool."
+tests = ["core/tests/core/test_vectors.py::test_vector_upsert_tool_requires_auto_key_when_typed_model_has_no_default"]
+
+[[exclude]]
+reason = "In Python a store can bring its own function that converts a whole batch. In Rust the framework converts each record, so none can get lost."
+tests = ["core/tests/core/test_vectors.py::test_batch_serializer_preserves_cardinality"]
+
+[[exclude]]
+reason = "Python takes any object with the function `tolist` as a vector. In Rust a vector is a type with numbers."
+tests = [
+  "core/tests/core/test_vectors.py::test_array_like_generated_embeddings_are_normalized",
+  "core/tests/core/test_vectors.py::test_array_like_vectors_round_trip_without_array_dependency",
+  "core/tests/core/test_vectors.py::test_custom_encoder_normalizes_array_like_vectors",
+  "core/tests/core/test_vectors.py::test_search_dimension_check_does_not_iterate_or_copy_vectors",
+]
+
+[[exclude]]
+reason = "In Python the caller can change a filter or a list while a search runs, so Python copies it. In Rust the search owns its values."
+tests = [
+  "core/tests/core/test_vectors.py::test_search_operations_snapshot_mutable_filters",
+  "core/tests/core/test_vectors.py::test_search_tool_copies_mutable_param_values_per_invocation",
+  "core/tests/core/test_vectors.py::test_search_tool_deep_copies_mapping_values",
+]

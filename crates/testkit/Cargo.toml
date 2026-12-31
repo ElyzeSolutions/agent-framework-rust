@@ -1,0 +1,25 @@
+[package]
+name = "agent-framework-rust-testkit"
+description = "Fakes for the tests of Agent Framework for Rust"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_testkit"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-engine.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["time"] }
+tracing.workspace = true
+
+[lints]
+workspace = true

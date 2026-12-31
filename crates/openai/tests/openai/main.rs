@@ -1,0 +1,18 @@
+//! The tests of the Python package `openai`.
+#![cfg(test)]
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "helpers take the result of `json!`, and a reference at each call says nothing"
+)]
+
+#[path = "../common/answers.rs"]
+mod answers;
+#[path = "../../../types/tests/core/logs.rs"]
+mod logs;
+#[path = "../common/requests.rs"]
+mod requests;
+mod test_exceptions;
+mod test_injected_client_model;
+mod test_openai_chat_client;
+mod test_openai_chat_client_azure;
+mod test_openai_shared;

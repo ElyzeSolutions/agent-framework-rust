@@ -26,9 +26,8 @@ new = [
   "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::ReduceAsync_HandlesTargetCountOfOne",
   # compaction: TruncationStrategy: a limit of zero is an error (`max_n` and `compact_to`).
   "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::Constructor_ThrowsOnInvalidTargetCount",
-  # compaction: SummarizationStrategy: `target_count` = 0 and (if the type allows it) a negative `threshold` are errors.
+  # compaction: SummarizationStrategy: `target_count` = 0 is an error.
   "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::Constructor_ThrowsOnInvalidTargetCount",
-  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::Constructor_ThrowsOnInvalidThresholdCount",
   # compaction: SummarizationStrategy: it calls the model only above `target_count + threshold`, then exactly the newest `target_count` messages stay.
   "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::ReduceAsync_RespectsTargetAndThresholdCounts",
   # compaction: SummarizationStrategy: a tool call at the border stays whole with its result, also when more than `target_count` messages stay.
@@ -106,6 +105,32 @@ new = [
   "ChatCompletion/ChatClientStructuredOutputExtensionsTests.cs::ChatClientStructuredOutputExtensionsTests::FailureUsage_NullJson",
   # openai: the schema name of a generic Rust type has only letters, digits, `_` and `-`, because the service refuses other characters.
   "ChatCompletion/ChatClientStructuredOutputExtensionsTests.cs::ChatClientStructuredOutputExtensionsTests::CanUseNativeStructuredOutputWithSanitizedTypeName",
+  # layers around an embedding client: configure options, returned instance passed to next client
+  "Embeddings/ConfigureOptionsEmbeddingGeneratorTests.cs::ConfigureOptionsEmbeddingGeneratorTests::ConfigureOptions_ReturnedInstancePassedToNextClient",
+  # cache of embeddings: caches success results
+  "Embeddings/DistributedCachingEmbeddingGeneratorTest.cs::DistributedCachingEmbeddingGeneratorTest::CachesSuccessResultsAsync",
+  # cache of embeddings: supports partially cached batches
+  "Embeddings/DistributedCachingEmbeddingGeneratorTest.cs::DistributedCachingEmbeddingGeneratorTest::SupportsPartiallyCachedBatchesAsync",
+  # cache of embeddings: allows concurrent calls
+  "Embeddings/DistributedCachingEmbeddingGeneratorTest.cs::DistributedCachingEmbeddingGeneratorTest::AllowsConcurrentCallsAsync",
+  # cache of embeddings: does not cache exception results
+  "Embeddings/DistributedCachingEmbeddingGeneratorTest.cs::DistributedCachingEmbeddingGeneratorTest::DoesNotCacheExceptionResultsAsync",
+  # cache of embeddings: does not cache canceled results
+  "Embeddings/DistributedCachingEmbeddingGeneratorTest.cs::DistributedCachingEmbeddingGeneratorTest::DoesNotCacheCanceledResultsAsync",
+  # cache of embeddings: cache key varies by embedding options
+  "Embeddings/DistributedCachingEmbeddingGeneratorTest.cs::DistributedCachingEmbeddingGeneratorTest::CacheKeyVariesByEmbeddingOptionsAsync",
+  # cache of embeddings: cache key varies by additional key values
+  "Embeddings/DistributedCachingEmbeddingGeneratorTest.cs::DistributedCachingEmbeddingGeneratorTest::CacheKeyVariesByAdditionalKeyValuesAsync",
+  # layers around an embedding client: builds pipeline in order added
+  "Embeddings/EmbeddingGeneratorBuilderTests.cs::EmbeddingGeneratorBuilderTests::BuildsPipelineInOrderAdded",
+  # log of embeddings: get response, logs response invocation and completion
+  "Embeddings/LoggingEmbeddingGeneratorTests.cs::LoggingEmbeddingGeneratorTests::GetResponseAsync_LogsResponseInvocationAndCompletion",
+  # trace of embeddings: expected information logged
+  "Embeddings/OpenTelemetryEmbeddingGeneratorTests.cs::OpenTelemetryEmbeddingGeneratorTests::ExpectedInformationLogged_Async",
+  # trace of embeddings: exception logged
+  "Embeddings/OpenTelemetryEmbeddingGeneratorTests.cs::OpenTelemetryEmbeddingGeneratorTests::ExceptionLogged_Async",
+  # layers around an embedding client: generate func, context propagated
+  "Embeddings/UseDelegateEmbeddingGeneratorTests.cs::UseDelegateEmbeddingGeneratorTests::GenerateFunc_ContextPropagated",
 ]
 
 # The Python test with the same behavior.
@@ -236,6 +261,12 @@ tests = [
   "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::ReduceAsync_ThrowsOnNullMessages",
   "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::Constructor_ThrowsOnNullChatClient",
   "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::ReduceAsync_ThrowsOnNullMessages",
+]
+
+[[skip]]
+reason = "The test uses only negative numbers. The Rust type of the threshold has none, so the compiler refuses them."
+tests = [
+  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::Constructor_ThrowsOnInvalidThresholdCount",
 ]
 
 [[skip]]
@@ -617,4 +648,36 @@ tests = [
 reason = "The same statements as GetResponseFunc_ContextPropagated (whole answer) and GetStreamingResponseFunc_ContextPropagated (stream), which are written in Rust. Rust has one middleware function for both modes, as Python."
 tests = [
   "ChatCompletion/UseDelegateChatClientTests.cs::UseDelegateChatClientTests::BothGetResponseAndGetStreamingResponseFuncs_ContextPropagated",
+]
+
+[[skip]]
+reason = "C# only: the test passes null, or a function gives null back. A Rust value is never null."
+tests = [
+  "Embeddings/ConfigureOptionsEmbeddingGeneratorTests.cs::ConfigureOptionsEmbeddingGeneratorTests::ConfigureOptionsEmbeddingGenerator_InvalidArgs_Throws",
+  "Embeddings/ConfigureOptionsEmbeddingGeneratorTests.cs::ConfigureOptionsEmbeddingGeneratorTests::ConfigureOptions_InvalidArgs_Throws",
+  "Embeddings/EmbeddingGeneratorBuilderTests.cs::EmbeddingGeneratorBuilderTests::DoesNotAcceptNullInnerService",
+  "Embeddings/EmbeddingGeneratorBuilderTests.cs::EmbeddingGeneratorBuilderTests::DoesNotAcceptNullFactories",
+  "Embeddings/EmbeddingGeneratorBuilderTests.cs::EmbeddingGeneratorBuilderTests::DoesNotAllowFactoriesToReturnNull",
+  "Embeddings/LoggingEmbeddingGeneratorTests.cs::LoggingEmbeddingGeneratorTests::LoggingEmbeddingGenerator_InvalidArgs_Throws",
+  "Embeddings/UseDelegateEmbeddingGeneratorTests.cs::UseDelegateEmbeddingGeneratorTests::InvalidArgs_Throws",
+]
+
+[[skip]]
+reason = "The test only reads values back that the constructor or a setter got. There is no behavior to prove."
+tests = [
+  "Embeddings/DistributedCachingEmbeddingGeneratorTest.cs::DistributedCachingEmbeddingGeneratorTest::Properties_Roundtrip",
+]
+
+[[skip]]
+reason = "C# only: a subclass replaces the function for the key. In Rust the options are always a part of the key, and `cached_with` adds more values."
+tests = [
+  "Embeddings/DistributedCachingEmbeddingGeneratorTest.cs::DistributedCachingEmbeddingGeneratorTest::SubclassCanOverrideCacheKeyToVaryByOptionsAsync",
+]
+
+[[skip]]
+reason = "Rust has no dependency injection container."
+tests = [
+  "Embeddings/DistributedCachingEmbeddingGeneratorTest.cs::DistributedCachingEmbeddingGeneratorTest::CanResolveIDistributedCacheFromDI",
+  "Embeddings/EmbeddingGeneratorBuilderTests.cs::EmbeddingGeneratorBuilderTests::PassesServiceProviderToFactories",
+  "Embeddings/LoggingEmbeddingGeneratorTests.cs::LoggingEmbeddingGeneratorTests::UseLogging_AvoidsInjectingNopClient",
 ]

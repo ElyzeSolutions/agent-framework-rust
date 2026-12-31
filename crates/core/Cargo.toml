@@ -19,17 +19,19 @@ schema = ["dep:schemars"]
 [dependencies]
 agent-framework-rust-transcript.workspace = true
 agent-framework-rust-types.workspace = true
+base64.workspace = true
 futures-core.workspace = true
 futures-util.workspace = true
 http.workspace = true
 schemars = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["rt"] }
+tokio = { workspace = true, features = ["rt", "sync"] }
+tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
 
 [lints]
 workspace = true

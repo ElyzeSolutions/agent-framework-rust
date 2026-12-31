@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::content::{Content, ContentKind, MergeMode};
-use crate::{Message, Result, Role, UsageDetails};
+use crate::{Message, Phase, Result, Role, UsageDetails};
 
 use super::add::differ;
 use super::calls::Calls;
@@ -14,6 +14,7 @@ pub(super) struct MessagePart {
     pub(super) role: Option<Role>,
     pub(super) author_name: Option<String>,
     pub(super) message_id: Option<String>,
+    pub(super) phase: Option<Phase>,
     pub(super) merge_mode: Option<MergeMode>,
 }
 
@@ -29,8 +30,10 @@ impl MessagePart {
     /// Adds this part to the last message, or starts a new one. An update without message data changes no message.
     pub(super) fn apply(self, target: &mut Target<'_>) -> Result<()> {
         let replaces = self.merge_mode == Some(MergeMode::Replace);
-        let has_header =
-            self.role.is_some() || self.author_name.is_some() || self.message_id.is_some();
+        let has_header = self.role.is_some()
+            || self.author_name.is_some()
+            || self.message_id.is_some()
+            || self.phase.is_some();
         if self.contents.is_empty() && !has_header && !replaces {
             return Ok(());
         }
@@ -59,6 +62,9 @@ impl MessagePart {
         }
         if let Some(id) = self.message_id.filter(|id| !id.is_empty()) {
             message.message_id = Some(id);
+        }
+        if let Some(phase) = &self.phase {
+            message.set_phase(phase);
         }
         for content in self.contents {
             match content.kind {

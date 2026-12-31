@@ -1,0 +1,25 @@
+[[exclude]]
+reason = "The test asks at run time whether an object is a client. In Rust the compiler knows it."
+tests = [
+    "core/tests/core/test_clients.py::test_chat_client_type",
+    "core/tests/core/test_clients.py::test_base_client",
+]
+
+[[exclude]]
+reason = "In Python the function that closes a client can be a plain or an async function. In Rust it has one form."
+tests = [
+    "core/tests/core/test_clients.py::test_base_client_context_accepts_sync_close",
+]
+
+[[exclude]]
+reason = "The test gives an argument with an unknown name. In Rust the compiler refuses it."
+tests = [
+    "core/tests/core/test_clients.py::test_base_client_rejects_direct_additional_properties",
+    "core/tests/core/test_clients.py::test_base_client_as_agent_rejects_function_invocation_configuration",
+]
+
+[[exclude]]
+reason = "In Python a client can write its own settings as a dictionary. In Rust a client has no such form, and a program keeps its settings itself."
+tests = [
+    "core/tests/core/test_clients.py::test_base_chat_client_to_dict_respects_exclude_and_exclude_none",
+]

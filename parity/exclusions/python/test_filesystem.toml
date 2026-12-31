@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "Python opens a temporary file with a name that the test knows. Rust makes a new random name each time, and never opens a path that exists."
+tests = [
+  "core/tests/core/test_filesystem.py::test_atomic_write_text_rejects_preexisting_symbolic_link",
+]

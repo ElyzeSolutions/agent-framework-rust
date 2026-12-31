@@ -1,0 +1,72 @@
+//! Fakes for the tests of this workspace: a model that gives prepared answers, an observer that remembers, an inbox and a clock.
+//!
+//! Nothing here calls a network. The package is not published.
+
+mod client;
+mod faults;
+mod logs;
+mod play;
+mod run;
+mod session;
+mod small_agent;
+mod tools;
+
+use agent_framework_core::PartialRun;
+use agent_framework_core::types::{
+    ChatResponse, ChatResponseUpdate, Content, Error, Message, Role,
+};
+
+pub use client::{BROKE_OUT, FakeClient, Reply};
+pub use faults::{Fault, Requests, StrictPairs, broken_pair};
+pub use logs::Logs;
+pub use play::{Play, Played, in_time, options};
+pub use run::{Events, Inbox, ManualClock};
+pub use session::{SessionLog, describe, recorded, recorded_results, reloaded, saved_history};
+pub use small_agent::TestAgent;
+pub use tools::{failing_tool, tool};
+
+/// An answer of the model with these parts in one message.
+#[must_use]
+pub fn answer(contents: Vec<Content>) -> ChatResponse {
+    ChatResponse::new(vec![Message::new(Role::ASSISTANT, contents)])
+}
+
+/// An answer of the model with one text.
+pub fn say(text: impl Into<String>) -> ChatResponse {
+    answer(vec![Content::text(text)])
+}
+
+/// One update of the model.
+#[must_use]
+pub fn update(contents: Vec<Content>) -> ChatResponseUpdate {
+    let mut update = ChatResponseUpdate::new(contents);
+    update.role = Some(Role::ASSISTANT);
+    update
+}
+
+/// What a failed run had made. It is empty when the error has no such detail.
+#[must_use]
+pub fn partial(error: &Error) -> PartialRun {
+    error.detail::<PartialRun>().cloned().unwrap_or_default()
+}
+
+/// All parts of all messages.
+pub fn contents<'a>(messages: impl IntoIterator<Item = &'a Message>) -> Vec<&'a Content> {
+    let messages = messages.into_iter();
+    messages.flat_map(|message| &message.contents).collect()
+}
+
+/// The type names of all parts of all messages.
+pub fn kinds<'a>(messages: impl IntoIterator<Item = &'a Message>) -> Vec<&'a str> {
+    let contents = contents(messages).into_iter();
+    contents.map(Content::type_name).collect()
+}
+
+/// Each result with its `call_id` and its text.
+pub fn results<'a>(messages: impl IntoIterator<Item = &'a Message>) -> Vec<(&'a str, &'a str)> {
+    let contents = contents(messages).into_iter();
+    contents
+        .filter_map(Content::as_function_result)
+        .map(|result| (result.call_id.as_str(), result.text()))
+        .collect()
+}

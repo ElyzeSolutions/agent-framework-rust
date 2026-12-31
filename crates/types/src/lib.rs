@@ -11,6 +11,8 @@ mod json_text;
 mod media_type;
 mod message;
 mod open;
+mod place;
+mod progress;
 mod props;
 mod raw;
 mod response;
@@ -25,7 +27,7 @@ pub use content::{
     FunctionResult, HostedFile, HostedVectorStore, ImageGenerationCall, ImageGenerationResult,
     McpCall, McpResult, MediaContent, MergeMode, OtherContent, ReasoningContent, SafetyCheck,
     SearchCall, SearchResult, ShellCall, ShellOutput, ShellResult, TextContent, ToolOutput,
-    UsageContent,
+    UsageContent, without_additional_properties,
 };
 pub use data_uri::DataUri;
 pub use error::{Error, ErrorKind, Result};
@@ -37,7 +39,9 @@ pub use media_type::{
     detect_media_type, detect_media_type_of_base64, detect_media_type_of_data_uri,
 };
 pub use message::Message;
-pub use open::{FinishReason, Role};
+pub use open::{FinishReason, Phase, Role};
+pub use place::{TextPlace, TextState};
+pub use progress::ToolProgress;
 pub use props::{JsonMap, get_property, merge_properties, with_property};
 pub use raw::Raw;
 pub use response::{AgentResponse, ChatResponse, ContinuationToken, OperationState};

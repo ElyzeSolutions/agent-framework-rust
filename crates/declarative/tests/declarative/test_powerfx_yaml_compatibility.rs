@@ -286,14 +286,18 @@ mod test_string_interpolation {
     #[test]
     fn test_interpolate_local_variable() {
         let state = state(json!({"Local.TicketParameters": {"TicketId": "TKT-999"}}));
-        let text = state.interpolate("Created ticket #{Local.TicketParameters.TicketId}");
+        let text = state
+            .interpolate("Created ticket #{Local.TicketParameters.TicketId}")
+            .unwrap();
         assert_eq!(text, "Created ticket #TKT-999");
     }
 
     #[test]
     fn test_interpolate_routing_team() {
         let state = state(json!({"Local.RoutingParameters": {"TeamName": "Linux Support"}}));
-        let text = state.interpolate("Routing to {Local.RoutingParameters.TeamName}");
+        let text = state
+            .interpolate("Routing to {Local.RoutingParameters.TeamName}")
+            .unwrap();
         assert_eq!(text, "Routing to Linux Support");
     }
 }

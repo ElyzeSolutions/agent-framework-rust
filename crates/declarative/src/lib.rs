@@ -3,13 +3,20 @@
 //! A definition is input from outside. It names a client, a tool or a value, and the program decides what stands behind the name. So a
 //! definition never starts a program, never reads a file, and never sees a variable of the environment that the program did not allow.
 
+mod action;
 mod definition;
 mod factory;
 mod formula;
+mod message;
 mod state;
 mod value;
+mod workflow;
 mod yaml;
 
+pub use action::{
+    AgentExternalInputRequest, AgentExternalInputResponse, ExternalInputRequest,
+    ExternalInputResponse,
+};
 pub use definition::{
     AgentDefinition, AgentManifest, AllowedValues, ApprovalMode, Binding, ConnectionDefinition,
     ConnectionKind, Definition, EnvironmentVariable, FileSearch, Format, McpServer,
@@ -20,4 +27,5 @@ pub use factory::{AgentFactory, ClientRequest};
 pub use formula::{Formula, FormulaError, FormulaErrorKind};
 pub use state::{StateLimits, WorkflowState};
 pub use value::{Number, Record, Value};
+pub use workflow::{WorkflowDefinition, WorkflowFactory};
 pub use yaml::from_yaml;

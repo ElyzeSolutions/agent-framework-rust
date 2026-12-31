@@ -1,0 +1,173 @@
+//! Runs a workflow from a definition and shows what it left.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "a test writes `json!` in place"
+)]
+
+use std::sync::Arc;
+
+use agent_framework_core::types::Error;
+use agent_framework_declarative::{
+    ExternalInputRequest, ExternalInputResponse, WorkflowDefinition, WorkflowFactory,
+};
+use agent_framework_testkit::in_time;
+use agent_framework_workflows::{
+    CheckpointStorage as _, EdgeGroup, Executor, InMemoryCheckpointStorage, Workflow, WorkflowData,
+    WorkflowEvent, WorkflowResult,
+};
+use serde_json::{Value, json};
+
+/// The key of the state of a workflow in a checkpoint.
+pub const STATE: &str = "_declarative_workflow_state";
+
+/// A workflow with its checkpoints.
+pub struct Flow {
+    pub workflow: Workflow,
+    pub storage: Arc<InMemoryCheckpointStorage>,
+}
+
+/// What one run left.
+pub struct Ran {
+    pub result: WorkflowResult,
+    pub state: Value,
+}
+
+impl Flow {
+    /// A workflow of these actions, without anything that a definition can name.
+    #[track_caller]
+    pub fn of(actions: Value) -> Self {
+        Self::with(
+            WorkflowFactory::new(),
+            json!({"name": "test", "actions": actions}),
+        )
+    }
+
+    /// A workflow of a whole definition.
+    #[track_caller]
+    pub fn with(factory: WorkflowFactory, definition: Value) -> Self {
+        let workflow = factory.workflow_from_value(&definition.into());
+        Self::from(workflow.unwrap())
+    }
+
+    pub fn from(workflow: Workflow) -> Self {
+        Self {
+            workflow,
+            storage: Arc::new(InMemoryCheckpointStorage::new()),
+        }
+    }
+
+    /// Runs the workflow.
+    pub async fn run(&self, input: impl WorkflowData) -> Ran {
+        self.try_run(input).await.unwrap()
+    }
+
+    /// The same with the error.
+    pub async fn try_run(&self, input: impl WorkflowData) -> Result<Ran, Error> {
+        let run = self
+            .workflow
+            .run(input)
+            .storage(Arc::<InMemoryCheckpointStorage>::clone(&self.storage));
+        let result = in_time(run.into_future()).await?;
+        Ok(self.ran(result).await)
+    }
+
+    /// Goes on with an answer.
+    pub async fn answer(&self, id: &str, answer: impl WorkflowData) -> Ran {
+        self.try_answer(id, answer).await.unwrap()
+    }
+
+    /// The same with the error.
+    pub async fn try_answer(&self, id: &str, answer: impl WorkflowData) -> Result<Ran, Error> {
+        let run = self
+            .workflow
+            .resume()
+            .answer(id, answer)
+            .storage(Arc::<InMemoryCheckpointStorage>::clone(&self.storage));
+        let result = in_time(run.into_future()).await?;
+        Ok(self.ran(result).await)
+    }
+
+    async fn ran(&self, result: WorkflowResult) -> Ran {
+        let last = self.storage.latest(self.workflow.name()).await.unwrap();
+        let state = last.and_then(|last| last.state.get(STATE).cloned());
+        Ran {
+            result,
+            state: state.unwrap_or_default(),
+        }
+    }
+
+    /// The ids of the nodes in their order.
+    pub fn ids(&self) -> Vec<&str> {
+        let nodes = self.workflow.graph().executors();
+        nodes.iter().map(Executor::id).collect()
+    }
+
+    /// The edges of the nodes: source and target.
+    pub fn edges(&self) -> Vec<(&str, &str)> {
+        let groups = self.workflow.graph().groups().iter();
+        let edges = groups.flat_map(EdgeGroup::edges);
+        let edges = edges.map(|edge| (edge.source_id(), edge.target_id()));
+        edges
+            .filter(|(source, _)| !source.starts_with("internal"))
+            .collect()
+    }
+}
+
+impl Ran {
+    /// The texts that the workflow gave.
+    pub fn outputs(&self) -> Vec<String> {
+        self.result.outputs()
+    }
+
+    /// A value of the state, for example `Local.name`. Nothing is `null`.
+    pub fn get(&self, path: &str) -> &Value {
+        path.split('.')
+            .fold(&self.state, |value, name| &value[name])
+    }
+
+    /// The questions of the run.
+    pub fn questions(&self) -> Vec<ExternalInputRequest> {
+        self.requests()
+    }
+
+    /// The questions of one type.
+    pub fn requests<T: WorkflowData>(&self) -> Vec<T> {
+        let requests = self.result.requests();
+        requests.iter().filter_map(|one| one.data.get()).collect()
+    }
+
+    pub fn warnings(&self) -> Vec<String> {
+        let events = self.result.events().iter();
+        events
+            .filter_map(|event| match event {
+                WorkflowEvent::Warning { message, .. } => Some(message.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+/// Runs actions with an empty input.
+pub async fn run(actions: Value) -> Ran {
+    Flow::of(actions).run(json!({})).await
+}
+
+/// The error of a definition that gives no workflow.
+#[track_caller]
+pub fn refused(definition: &Value) -> Error {
+    let workflow = WorkflowFactory::new().workflow_from_value(&definition.into());
+    workflow.expect_err("the definition must be refused")
+}
+
+/// The error of a YAML text that gives no workflow.
+#[track_caller]
+pub fn refused_yaml(yaml: &str) -> Error {
+    let workflow = WorkflowDefinition::from_yaml(yaml);
+    let workflow = workflow.and_then(|one| WorkflowFactory::new().workflow(&one));
+    workflow.expect_err("the definition must be refused")
+}
+
+/// An answer with a text.
+pub fn say(text: &str) -> ExternalInputResponse {
+    ExternalInputResponse::text(text)
+}

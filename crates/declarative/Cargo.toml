@@ -14,6 +14,7 @@ name = "agent_framework_declarative"
 [dependencies]
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
+agent-framework-rust-workflows.workspace = true
 # The order of the author is a part of a definition: tools, properties, lines of arguments.
 indexmap = "2"
 # The numbers of a formula: 0.1 + 0.2 is 0.3, as in PowerFx.
@@ -29,7 +30,9 @@ uuid.workspace = true
 
 [dev-dependencies]
 agent-framework-rust-openai = { path = "../openai", default-features = false }
+agent-framework-rust-core = { workspace = true, features = ["testkit"] }
 agent-framework-rust-testkit.workspace = true
+tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt", "time"] }
 
 [lints]

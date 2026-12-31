@@ -17,7 +17,6 @@ use std::fmt;
 use std::sync::Arc;
 
 pub use error::{FormulaError, FormulaErrorKind};
-#[expect(unused_imports, reason = "the actions of a workflow will use it")]
 pub(crate) use functions::text_of_message;
 
 use crate::value::{Record, Value};

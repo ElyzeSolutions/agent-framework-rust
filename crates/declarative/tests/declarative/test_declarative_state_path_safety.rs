@@ -219,40 +219,53 @@ mod test_interpolate_string {
     #[test]
     fn test_ignores_dunder_payload() {
         let state = state(json!({"Local.obj": {"text": "hi"}}));
-        let text = state.interpolate("X={Local.obj.__class__.__init__.__globals__.os.environ}");
+        let text = state
+            .interpolate("X={Local.obj.__class__.__init__.__globals__.os.environ}")
+            .unwrap();
         assert_eq!(text, "X=");
     }
 
     #[test]
     fn test_unknown_path_reduces_to_empty() {
-        assert_eq!(state(json!({})).interpolate("v={Local._private}"), "v=");
+        assert_eq!(
+            state(json!({})).interpolate("v={Local._private}").unwrap(),
+            "v="
+        );
     }
 
     #[test]
     fn test_non_state_braced_tokens_left_literal() {
         for literal in ["{foo-bar}", "{Ctrl+C}", "{not:a:path}", "{Local.}", "{}"] {
             let text = format!("v={literal}");
-            assert_eq!(state(json!({})).interpolate(&text), text);
+            assert_eq!(state(json!({})).interpolate(&text).unwrap(), text);
         }
     }
 
     #[test]
     fn test_allows_underscore_inside_identifier() {
         let state = state(json!({"Local.user_input": "hello"}));
-        assert_eq!(state.interpolate("v={Local.user_input}"), "v=hello");
+        assert_eq!(
+            state.interpolate("v={Local.user_input}").unwrap(),
+            "v=hello"
+        );
     }
 
     #[test]
     fn test_resolves_nested_dict_path() {
         let state = state(json!({"Local.params": {"team": "alpha"}}));
-        assert_eq!(state.interpolate("team={Local.params.team}"), "team=alpha");
+        assert_eq!(
+            state.interpolate("team={Local.params.team}").unwrap(),
+            "team=alpha"
+        );
     }
 
     #[test]
     fn test_resolves_dict_keyed_segments() {
         for (key, value) in [("_id", "abc123"), ("1", "one"), ("2025", "year-bucket")] {
             let state = state(json!({"Local.bag": {key: value}}));
-            let text = state.interpolate(&format!("v={{Local.bag.{key}}}"));
+            let text = state
+                .interpolate(&format!("v={{Local.bag.{key}}}"))
+                .unwrap();
             assert_eq!(text, format!("v={value}"));
         }
     }
@@ -261,7 +274,7 @@ mod test_interpolate_string {
     fn test_resolves_uuid_conversation_key() {
         let path = "System.conversations.eb815014-06f1-4db6-b7c1-304ea135424f.messages";
         let state = state(json!({path: ["hello"]}));
-        let text = state.interpolate(&format!("m={{{path}}}"));
+        let text = state.interpolate(&format!("m={{{path}}}")).unwrap();
         // A list in a text is JSON here, and the form of a Python list there.
         assert_eq!(text, "m=[\"hello\"]");
     }
@@ -271,7 +284,7 @@ mod test_interpolate_string {
         let state = state(json!({"Local.toolResult": {"text": "hi"}}));
         let payload = "{Local.toolResult.__class__.__init__.__globals__.os.environ}";
         let text = state.eval(payload).unwrap();
-        assert_eq!(state.interpolate(text.as_text().unwrap()), "");
+        assert_eq!(state.interpolate(text.as_text().unwrap()).unwrap(), "");
     }
 }
 

@@ -1,5 +1,8 @@
 //! What the tests of this crate share.
 
+pub mod agents;
+pub mod flow;
+
 use agent_framework_declarative::{Formula, FormulaError, Record, Value, WorkflowState};
 
 /// Reads a part of a definition from JSON, without any allowed value.

@@ -16,8 +16,8 @@ pub use memory::MemorySessionStore;
 
 /// Keeps sessions between runs.
 ///
-/// Save the session after each run, also after one that failed: it can hold the results of tools that ran. A store does not stop two
-/// processes that save the same session: the last one wins.
+/// Save the session after each run, also after one that failed: it can hold the results of tools that ran. The stores of this
+/// crate do not stop two processes that save the same session: the last one wins. A store can refuse the second save as an error.
 pub trait SessionStore: Send + Sync {
     /// Reads a session. It is a copy: a change of it does not change the store.
     fn load<'a>(&'a self, key: &'a SessionKey) -> BoxFuture<'a, Result<Option<Session>>>;

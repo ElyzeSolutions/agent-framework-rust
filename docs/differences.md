@@ -1228,6 +1228,43 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A second handoff between the same two agents replaces the first one with a warning, a target without a description gets a usual text, and
   a limit of 0 prompts asks the person at once. All three are as in Python, and .NET refuses them.
 
+## Agents behind a server
+
+**Owner and session**
+
+- Each request has an owner, and the program gives it. There is no default that shares sessions. Python leaves this to the program.
+- The id of a new session comes from the owner and from the id that the caller sent. So a store or a service that knows only the id of
+  the session keeps two owners apart. Python uses the id of the caller.
+- `AgentState` takes an agent or a function that makes one. Python also takes an awaitable, because its types cannot tell them apart.
+- Runs in one session wait for each other, so no run deletes the messages of the other one.
+- The session is also saved after a run that failed or that nobody reads any more. Python saves it only after a good run.
+- The store without a setting keeps the 1000 sessions that were used last. In Python it grows without end.
+
+**Connections and errors**
+
+- A run stops when its caller goes away. The reader sets the pace: at most 16 events wait for a slow one.
+- The caller gets a general text for a failure of the agent, and the log has the reason.
+- A stream that is silent for 15 seconds sends a comment, so that no proxy closes it. Clients skip comments.
+
+## Sessions in Azure Blob Storage
+
+Python has no such store. The names of the containers and blobs are the ones of .NET, but the JSON of a session is the one of this
+framework, so a .NET program cannot read it.
+
+- A save replaces only the version that the session was loaded from. .NET always writes, so the last process wins and the work of the
+  other one is lost. Here the second save is an error with the source `SessionChanged`, and it changes nothing.
+- So a new session cannot take the place of one that is there, and a session that somebody removed does not come back. To start again
+  with the same key, delete it first.
+- A save whose answer was lost is no change of somebody else: each blob has the id of its last save.
+- The container is made by the first save that finds none, and not before the first read. A store that only reads needs no right to make
+  one.
+- An answer 404 without the code of the service is an error. It can come from a gateway, and "no session" would start a new conversation.
+- A session of more than 100 MiB is not saved.
+- The prefix of the names cannot have an empty part, `.` or `..`, because the address would lead to another place.
+- The line in the log about a session that was not there names no session and no agent.
+- A token goes only to an address with `https`.
+- There is no login with a shared access signature. A program can give its own transport to `BlobSessionStore::over`.
+
 ## Microsoft Foundry
 
 **Connection**

@@ -66,11 +66,20 @@ impl Scope {
     /// The same in the middle of a run. Then the conversation has a label. When it is lost, nobody knows what the model saw.
     pub(crate) fn learn_more(&self, news: News) -> Result<Label> {
         self.change(|state| {
-            if !state.contains_key(CONTEXT_LABEL) {
-                let text = "The security label of the conversation is lost during a run.";
-                return Err(Error::new(ErrorKind::MiddlewareFailure, text));
-            }
+            check_not_lost(state)?;
             join(state, news)
+        })
+    }
+
+    /// Remembers that the label covers these hashes too. The label stays as it is, so nobody reads its list of persons here: a host
+    /// can call this for each answer of a long conversation.
+    pub(crate) fn cover(&self, hashes: BTreeSet<String>) -> Result<()> {
+        if hashes.is_empty() {
+            return Ok(());
+        }
+        self.change(|state| {
+            check_not_lost(state)?;
+            add_covered(state, hashes)
         })
     }
 
@@ -122,6 +131,20 @@ impl Scope {
     }
 }
 
+fn check_not_lost(state: &JsonMap) -> Result<()> {
+    if state.contains_key(CONTEXT_LABEL) {
+        return Ok(());
+    }
+    let text = "The security label of the conversation is lost during a run.";
+    Err(Error::new(ErrorKind::MiddlewareFailure, text))
+}
+
+fn add_covered(state: &mut JsonMap, hashes: BTreeSet<String>) -> Result<()> {
+    let covered = section_mut(state, COVERED)?;
+    covered.extend(hashes.into_iter().map(|hash| (hash, true.into())));
+    Ok(())
+}
+
 /// Removes the notes of a label that is lost.
 fn forget(state: &mut JsonMap) {
     state.remove(COVERED);
@@ -131,8 +154,7 @@ fn forget(state: &mut JsonMap) {
 fn join(state: &mut JsonMap, news: News) -> Result<Label> {
     let old = label_of(state)?;
     let label = combine(std::iter::once(&old).chain(&news.labels));
-    let covered = section_mut(state, COVERED)?;
-    covered.extend(news.covered.into_iter().map(|hash| (hash, true.into())));
+    add_covered(state, news.covered)?;
     if !news.conversations.is_empty() {
         let mut known = conversations(state);
         known.retain(|one| !news.conversations.contains(one));

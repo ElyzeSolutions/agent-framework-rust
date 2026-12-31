@@ -181,3 +181,20 @@ fn a_value_goes_away_only_when_it_is_the_wanted_one() {
     assert!(!session.contains("owner"));
     assert!(session.revision() > revision);
 }
+
+#[test]
+fn a_note_of_a_store_stays_in_the_process_and_is_no_change() {
+    let session = Session::new();
+    let before = session.revision();
+    session.set_store_note("blob/1", "v1".to_owned());
+    // A copy is the same session.
+    let copy = session.clone();
+    assert_eq!(copy.store_note::<String>("blob/1").as_deref(), Some("v1"));
+    assert_eq!(copy.store_note::<String>("blob/2"), None);
+    assert_eq!(copy.store_note::<u8>("blob/1"), None);
+    assert_eq!(session.revision(), before);
+    let json = serde_json::to_value(&session).unwrap();
+    assert_eq!(json["state"], json!({}));
+    let loaded: Session = serde_json::from_value(json).unwrap();
+    assert_eq!(loaded.store_note::<String>("blob/1"), None);
+}

@@ -8,9 +8,10 @@ use std::time::Duration;
 use agent_framework_core::telemetry::features;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Environment, Secret, Settings};
-use agent_framework_openai::client::{CredentialError, TokenCredential};
 use agent_framework_openai::embeddings::OpenAiEmbeddingClient;
-use agent_framework_transport::{BoxFuture, Transport, TransportError};
+use agent_framework_transport::{
+    BoxFuture, CredentialError, TokenCredential, Transport, TransportError,
+};
 use http::HeaderMap;
 use http::header::USER_AGENT;
 

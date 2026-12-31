@@ -6,8 +6,7 @@ use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Environment, Settings};
-use agent_framework_openai::client::TokenCredential;
-use agent_framework_transport::{Transport, TransportError};
+use agent_framework_transport::{TokenCredential, Transport, TransportError};
 use http::HeaderMap;
 
 use super::connector::{Connector, Open};

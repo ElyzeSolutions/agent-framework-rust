@@ -2,11 +2,11 @@
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_openai::response::ServiceError;
+use agent_framework_transport::{ServiceError, encoded};
 use http::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::project::{FoundryProject, encoded};
+use crate::project::FoundryProject;
 
 /// The service offers memory stores as a preview.
 const PREVIEW: &[(&str, &str)] = &[("foundry-features", "MemoryStores=V1Preview")];

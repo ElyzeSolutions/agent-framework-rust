@@ -6,8 +6,7 @@ use agent_framework_core::types::{ChatResponse, Content, Message, Result};
 use agent_framework_core::{ChatClient, ChatOptions, ChatRequest, Delivery, Environment, Tool};
 use agent_framework_foundry::project::FoundryProjectBuilder;
 use agent_framework_foundry::{FoundryChatClient, FoundryProject};
-use agent_framework_openai::client::{CredentialError, TokenCredential};
-use agent_framework_transport::BoxFuture;
+use agent_framework_transport::{BoxFuture, CredentialError, TokenCredential};
 use futures_util::StreamExt as _;
 use serde_json::Value;
 

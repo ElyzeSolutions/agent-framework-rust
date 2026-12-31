@@ -1,11 +1,12 @@
 //! Requests to a project that are no model calls: JSON in, JSON out.
 
-use std::fmt::Write as _;
 use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_openai::response::{ServiceError, service_error};
-use agent_framework_transport::{Transport, TransportError, TransportErrorKind, TransportRequest};
+use agent_framework_openai::response::service_error;
+use agent_framework_transport::{
+    ServiceError, Transport, TransportError, TransportErrorKind, TransportRequest,
+};
 use http::header::{ACCEPT, CONTENT_TYPE};
 use http::{HeaderName, HeaderValue, Method};
 use serde_json::Value;
@@ -137,18 +138,4 @@ fn refused(error: &Error) -> Error {
     };
     let text = format!("The Foundry project refused the request: {cause}");
     Error::new(ErrorKind::Integration, text).with_source(cause.clone())
-}
-
-/// Writes a text so that it can be one part of a path.
-pub(crate) fn encoded(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
-            out.push(char::from(byte));
-        } else {
-            // Writing to a text never fails.
-            let _ = write!(out, "%{byte:02X}");
-        }
-    }
-    out
 }

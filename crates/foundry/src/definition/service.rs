@@ -3,12 +3,13 @@
 use std::collections::BTreeMap;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_transport::encoded;
 use http::Method;
 use serde_json::Value;
 
 use super::AgentDefinition;
 use crate::agent::{FoundryAgentClient, check_name};
-use crate::project::{FoundryProject, encoded};
+use crate::project::FoundryProject;
 
 /// The version of the API of the project.
 const API: &str = "api-version=v1";

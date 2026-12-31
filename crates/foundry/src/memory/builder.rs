@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Message, Result};
 use agent_framework_core::{Environment, Session};
-use agent_framework_openai::client::TokenCredential;
+use agent_framework_transport::TokenCredential;
 
 use super::store::Store;
 use super::{FoundryMemory, Inner};

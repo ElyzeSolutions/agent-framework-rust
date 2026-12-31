@@ -5,11 +5,10 @@ use std::sync::Arc;
 use agent_framework_core::Settings;
 use agent_framework_core::telemetry::UserAgent;
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_openai::client::TokenCredential;
-use agent_framework_transport::{Transport, TransportError};
+use agent_framework_transport::{Login, ScopedToken, TokenCredential, Transport, TransportError};
 use http::HeaderMap;
 
-use super::wire::Wire;
+use super::wire::Stamped;
 
 /// Only these hosts, and the hosts below them, see which features a process used.
 const HOSTS: [&str; 3] = [
@@ -55,12 +54,9 @@ impl Connector {
             let text = format!("The client cannot connect: {error}");
             Error::new(ErrorKind::InvalidValue, text).with_source(error)
         })?;
-        Ok(Arc::new(Wire {
-            inner,
-            headers: self.headers.clone(),
-            credential: Arc::clone(&self.credential),
-            scope: self.scope,
-            agent: self.agent.clone().for_service(address, &HOSTS),
-        }))
+        let agent = self.agent.clone().for_service(address, &HOSTS);
+        let token = ScopedToken::new(Arc::clone(&self.credential), self.scope);
+        let login = Login::new(Arc::new(Stamped { inner, agent }), self.headers.clone());
+        Ok(Arc::new(login.with_token(Arc::new(token))))
     }
 }

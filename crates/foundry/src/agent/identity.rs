@@ -4,7 +4,7 @@ use std::fmt;
 
 use agent_framework_core::types::{Error, Result};
 use agent_framework_core::{ChatContext, Session};
-use agent_framework_openai::client::ExtraHeaders;
+use agent_framework_transport::ExtraHeaders;
 use http::{HeaderName, HeaderValue};
 use serde_json::Value;
 

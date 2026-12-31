@@ -5,8 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use agent_framework_foundry::project::{AccessToken, CachedCredential, FOUNDRY_SCOPE, TokenSource};
-use agent_framework_openai::client::{CredentialError, TokenCredential as _};
-use agent_framework_transport::BoxFuture;
+use agent_framework_transport::{BoxFuture, CredentialError, TokenCredential as _};
 
 use crate::requests::run;
 

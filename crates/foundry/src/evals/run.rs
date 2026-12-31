@@ -5,13 +5,13 @@ use std::collections::HashSet;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{StopReason, StopToken};
 use agent_framework_evaluation::{EvalItemResult, EvalResults, RunStatus};
+use agent_framework_transport::encoded;
 use http::Method;
 use serde_json::{Value, json};
 use tokio::time::{Instant, sleep, timeout};
 
 use super::{Inner, PROVIDER, read};
 use crate::chat::FOLDER;
-use crate::project::encoded;
 
 /// What a run measures and the data for it.
 pub(super) struct Plan {

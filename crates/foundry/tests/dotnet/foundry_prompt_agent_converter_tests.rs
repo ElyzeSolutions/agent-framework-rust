@@ -6,7 +6,7 @@ use agent_framework_core::{ChatOptions, Tool};
 use agent_framework_foundry::definition::AgentDefinition;
 use agent_framework_foundry::to_prompt_agent;
 use agent_framework_foundry::tools::WebSearch;
-use agent_framework_openai::response::ServiceError;
+use agent_framework_transport::ServiceError;
 use http::{Method, StatusCode};
 use serde_json::{Value, json};
 

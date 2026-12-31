@@ -5,8 +5,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use agent_framework_openai::client::{CredentialError, TokenCredential};
-use agent_framework_transport::BoxFuture;
+use agent_framework_transport::{BoxFuture, CredentialError, TokenCredential};
 use tokio::sync::Mutex;
 
 /// A token with less time than this is replaced, when the service said nothing about it.

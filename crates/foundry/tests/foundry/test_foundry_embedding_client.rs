@@ -8,8 +8,7 @@ use agent_framework_core::{Environment, Secret};
 use agent_framework_foundry::embeddings::{FoundryEmbeddingSettings, MODELS_SCOPE};
 use agent_framework_foundry::project::{AccessToken, CachedCredential, TokenSource};
 use agent_framework_foundry::{FoundryEmbeddingClient, FoundryProject};
-use agent_framework_openai::client::CredentialError;
-use agent_framework_transport::BoxFuture;
+use agent_framework_transport::{BoxFuture, CredentialError};
 use http::StatusCode;
 use serde_json::json;
 

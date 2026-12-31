@@ -8,7 +8,7 @@ use std::time::Duration;
 use agent_framework_core::Environment;
 use agent_framework_core::types::Result;
 use agent_framework_evaluation::{ConversationSplit, ConversationSplitter};
-use agent_framework_openai::client::TokenCredential;
+use agent_framework_transport::TokenCredential;
 
 use super::{EvaluatorSpec, FoundryEvals, Inner};
 use crate::chat::FoundryChatClient;

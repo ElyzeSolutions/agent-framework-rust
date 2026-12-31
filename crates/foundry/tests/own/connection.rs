@@ -4,8 +4,7 @@ use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_core::{ChatClient as _, ChatOptions, Environment, Values};
 use agent_framework_foundry::FoundryChatClient;
-use agent_framework_openai::client::{ExtraHeaders, token_from};
-use agent_framework_openai::response::ServiceError;
+use agent_framework_transport::{ExtraHeaders, ServiceError, token_from};
 use http::{HeaderMap, HeaderValue, StatusCode};
 use serde_json::json;
 

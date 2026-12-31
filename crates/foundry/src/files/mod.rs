@@ -14,6 +14,7 @@ use std::path::Path;
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_transport::encoded;
 use http::Method;
 use serde::Deserialize;
 use serde_json::Value;
@@ -21,7 +22,7 @@ use serde_json::Value;
 pub use store::{FileCounts, VectorStore, VectorStoreOptions, VectorStoreStatus};
 
 use crate::chat::FOLDER;
-use crate::project::{FoundryProject, encoded, exchange, wrong};
+use crate::project::{FoundryProject, exchange, wrong};
 
 /// What a file is for. The service checks its content by it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]

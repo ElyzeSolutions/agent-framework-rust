@@ -10,14 +10,14 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Result, ShownUri};
-use agent_framework_transport::Transport;
+use agent_framework_transport::{Transport, encoded};
 use http::Method;
 use serde_json::Value;
 
 pub use builder::FoundryProjectBuilder;
 pub(crate) use builder::{setting, settings, wrong};
 pub(crate) use connector::Connector;
-pub(crate) use rest::{call, encoded, exchange};
+pub(crate) use rest::{call, exchange};
 pub use token::{AccessToken, CachedCredential, TokenSource};
 pub(crate) use wire::Route;
 

@@ -3,54 +3,29 @@
 use std::sync::Arc;
 
 use agent_framework_core::telemetry::UserAgent;
-use agent_framework_openai::client::TokenCredential;
 use agent_framework_transport::{
-    BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest, TransportResponse,
+    BoxFuture, Transport, TransportError, TransportRequest, TransportResponse,
 };
-use http::header::{AUTHORIZATION, USER_AGENT};
-use http::{HeaderMap, HeaderValue};
+use http::HeaderMap;
+use http::header::USER_AGENT;
 
-/// Adds the login and the headers of a project.
-pub(super) struct Wire {
+/// Says in each request what the framework is and which features the process used until now.
+pub(super) struct Stamped {
     pub(super) inner: Arc<dyn Transport>,
-    pub(super) headers: HeaderMap,
-    pub(super) credential: Arc<dyn TokenCredential>,
-    pub(super) scope: &'static str,
-    /// The `User-Agent` when nobody gave one, and the token of the used features.
     pub(super) agent: UserAgent,
 }
 
-impl Wire {
-    async fn login(&self) -> Result<HeaderValue, TransportError> {
-        let failed = |text: &str| TransportError::new(TransportErrorKind::Credential, text);
-        let token = self.credential.token(self.scope).await;
-        let token = token.map_err(|error| failed("there is no access token").with_source(error))?;
-        let value = HeaderValue::from_str(&format!("Bearer {token}"));
-        let mut value =
-            value.map_err(|_| failed("the token has a letter that a header cannot have"))?;
-        value.set_sensitive(true);
-        Ok(value)
-    }
-}
-
-impl Transport for Wire {
+impl Transport for Stamped {
     fn send(
         &self,
         mut request: TransportRequest,
     ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
-        Box::pin(async move {
-            let mut headers = self.headers.clone();
-            headers.extend(std::mem::take(&mut request.headers));
-            if !headers.contains_key(USER_AGENT) {
-                self.agent.add_to(&mut headers);
-            }
-            self.agent.stamp(&mut headers);
-            if !headers.contains_key(AUTHORIZATION) {
-                headers.insert(AUTHORIZATION, self.login().await?);
-            }
-            request.headers = headers;
-            self.inner.send(request).await
-        })
+        // A name that the program gave stays alone.
+        if !request.headers.contains_key(USER_AGENT) {
+            self.agent.add_to(&mut request.headers);
+        }
+        self.agent.stamp(&mut request.headers);
+        self.inner.send(request)
     }
 
     fn server_address(&self) -> Option<&str> {

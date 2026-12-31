@@ -6,8 +6,8 @@ use std::time::Duration;
 use agent_framework_core::Environment;
 use agent_framework_core::telemetry::features;
 use agent_framework_core::types::Result;
-use agent_framework_openai::client::{OpenAiChatClient, TokenCredential};
-use agent_framework_transport::{Transport, TransportError};
+use agent_framework_openai::client::OpenAiChatClient;
+use agent_framework_transport::{TokenCredential, Transport, TransportError};
 use http::HeaderMap;
 
 use super::dialect::Models;

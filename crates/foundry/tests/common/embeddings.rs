@@ -6,8 +6,7 @@ use agent_framework_core::Environment;
 use agent_framework_core::embedding::{EmbeddingClient as _, EmbeddingOptions, Embeddings};
 use agent_framework_core::types::{Content, Result};
 use agent_framework_foundry::{FoundryEmbeddingClient, FoundryEmbeddingClientBuilder};
-use agent_framework_openai::client::{CredentialError, TokenCredential};
-use agent_framework_transport::BoxFuture;
+use agent_framework_transport::{BoxFuture, CredentialError, TokenCredential};
 use http::{HeaderMap, HeaderValue, StatusCode};
 use serde_json::{Value, json};
 

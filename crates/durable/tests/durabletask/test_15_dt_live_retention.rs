@@ -372,6 +372,14 @@ async fn test_live_hard_stop_before_commit_repeats_effect_but_committed_duplicat
     in_time(entered.acquire()).await.unwrap().forget();
     let first = sent(&model);
     town.kill_worker();
+    // The dead step is on another thread. It must be gone, or it could take the permit of the next one. Then the test and the tool have
+    // the only two pointers.
+    in_time(async {
+        while Arc::strong_count(&released) > 2 {
+            tokio::time::sleep(Duration::from_millis(2)).await;
+        }
+    })
+    .await;
     assert_eq!(text(&town).await, before);
 
     town.start_worker();

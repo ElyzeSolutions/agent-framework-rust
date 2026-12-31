@@ -3,9 +3,10 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_agent::{ChatAgent, ChatAgentBuilder, SessionHistory};
+use agent_framework_compaction::{CompactionProvider, SlidingWindowStrategy};
 use agent_framework_core::types::{Content, Error, ErrorKind, FunctionCall, Message, Result};
 use agent_framework_core::{
-    AgentContext, AgentExt, BoxFuture, ChatOptions, History, HistoryStore, Middleware,
+    AgentContext, AgentExt, BoxFuture, ChatOptions, Compaction, History, HistoryStore, Middleware,
     MiddlewareSet, RunEvent, RunObserver, Session, Tool, ToolContext, Verdict, from_fn,
 };
 use agent_framework_engine::{SaveGate, enqueue_messages, pending_messages};
@@ -287,5 +288,40 @@ async fn a_session_that_is_saved_between_two_calls_can_go_on() {
         in_time(agent.run("a").session(&copy)).await.unwrap();
         let sent = client.requests().pop().unwrap();
         assert_eq!(broken_pair(sent.messages.visible()), None);
+    }
+}
+
+/// Compaction makes ids up for messages that have none. A call that waits for a person is in the history and not in the request, so the
+/// new question can get the made-up id of the call. The history must not take the question for a known message.
+#[tokio::test]
+async fn a_made_up_id_hides_no_question() {
+    for saves_each_call in [false, true] {
+        let session = Session::new();
+        let window = || SlidingWindowStrategy::new(10).unwrap();
+        let waits = FunctionCall::new("c1", "ask", "{}");
+        for (question, reply) in [
+            ("first", answer(vec![waits.into()])),
+            ("second", say("the answer")),
+        ] {
+            let agent = ChatAgent::builder(FakeClient::new([reply]))
+                .provider(History::new(SessionHistory::new()))
+                .provider(CompactionProvider::new().with_after(Arc::new(window())))
+                .compaction(Compaction::new(window()))
+                .tools(tool("ask", &[], |_| "asked".to_owned()).needs_approval())
+                .save_each_call(saves_each_call);
+            let agent = agent.build().unwrap();
+            let run = agent.run(question).session(&session);
+            in_time(run).await.unwrap();
+        }
+        let saved = SessionHistory::new().load(&session).await.unwrap();
+        let mut saved = describe(&saved);
+        saved.retain(|line| !line.contains("approval_request"));
+        let expected = [
+            "user:text:first",
+            "assistant:function_call:c1",
+            "user:text:second",
+            "assistant:text:the answer",
+        ];
+        assert_eq!(saved, expected, "each call: {saves_each_call}");
     }
 }

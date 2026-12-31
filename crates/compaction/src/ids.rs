@@ -23,7 +23,7 @@ pub(crate) fn ensure_ids(list: &mut MessageList) {
         .chain(list.removed_ids().map(str::to_owned))
         .collect();
     let mut next = list.len();
-    let mut changes = Vec::new();
+    let (mut changes, mut made_up) = (Vec::new(), Vec::new());
     for (place, entry) in list.entries_mut().iter_mut().enumerate() {
         if !is_missing(entry.message.message_id.as_deref()) {
             continue;
@@ -33,12 +33,16 @@ pub(crate) fn ensure_ids(list: &mut MessageList) {
             id = format!("msg_{next}");
             next += 1;
         }
-        Arc::make_mut(&mut entry.message).message_id = Some(id);
+        Arc::make_mut(&mut entry.message).message_id = Some(id.clone());
+        made_up.push(id);
         // The run must not learn a text that is for this call only.
         if let Some(key) = entry.key().filter(|_| !entry.is_changed()) {
             let message = Arc::clone(&entry.message);
             changes.push(Change::Message { key, message });
         }
+    }
+    for id in made_up {
+        list.add_made_up_id(id);
     }
     for change in changes {
         list.record(change);

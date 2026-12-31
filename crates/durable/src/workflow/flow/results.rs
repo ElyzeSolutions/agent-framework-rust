@@ -29,7 +29,7 @@ impl Flow<'_> {
                 }
             }
         } else {
-            let output = StepOutput::read(self.succeeded(&id, result)?.as_deref())?;
+            let mut output = StepOutput::read(self.succeeded(&id, result)?.as_deref())?;
             if output.is_admitted {
                 if let Some(request) = &job.delivery.message.request {
                     self.questions.close(&request.request_id);
@@ -37,9 +37,10 @@ impl Flow<'_> {
                 if let Some(memory) = &output.memory {
                     self.memories.insert(id, memory.clone());
                 }
-                for event in &output.events {
+                for event in &mut output.events {
                     if let WorkflowEvent::Request(request) = event {
-                        self.questions.ask(request.clone())?;
+                        // A reader of the events answers with this id.
+                        request.request_id = self.questions.ask(request.clone())?;
                     }
                 }
             }

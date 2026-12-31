@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use super::replay::{Replay, Step};
 use crate::invalid;
+use crate::names::public_request_id;
 
 /// The open requests of a run.
 #[derive(Default)]
@@ -58,12 +59,12 @@ impl Questions {
         shown.collect()
     }
 
-    /// Adds a request of an executor.
-    pub(super) fn ask(&mut self, request: RequestInfo) -> Result<()> {
+    /// Adds a request of an executor, and gives the id for its answer.
+    pub(super) fn ask(&mut self, request: RequestInfo) -> Result<String> {
         self.add(request, None)
     }
 
-    /// Adds the requests in the answer of an agent.
+    /// Adds the requests in the answer of an agent, and gives them as a client sees them.
     pub(super) fn ask_all(
         &mut self,
         agent: &str,
@@ -77,19 +78,19 @@ impl Questions {
                     "Agent executor '{agent}' returned a user input request without an id."
                 ))
             })?;
-            let request = RequestInfo::new(
+            let mut request = RequestInfo::new(
                 id,
                 agent,
                 DataValue::new(content.clone()),
                 Content::data_type(),
             );
-            requests.push(request.clone());
-            self.add(request, Some(content))?;
+            request.request_id = self.add(request.clone(), Some(content))?;
+            requests.push(request);
         }
         Ok(requests)
     }
 
-    fn add(&mut self, request: RequestInfo, content: Option<Content>) -> Result<()> {
+    fn add(&mut self, request: RequestInfo, content: Option<Content>) -> Result<String> {
         let id = &request.request_id;
         if id.is_empty() {
             return Err(invalid("A request needs an id, or nobody can answer it."));
@@ -103,6 +104,7 @@ impl Questions {
                 "User input request id collides with an outstanding workflow request.",
             ));
         }
+        let id = public_request_id(id);
         let mut name = id.clone();
         let mut number = 1_u32;
         // The scheduler compares the names of events without case.
@@ -112,12 +114,12 @@ impl Questions {
         }
         self.open.push(Question {
             number: self.used.len(),
-            name,
+            name: name.clone(),
             request,
             content,
             wait: None,
         });
-        Ok(())
+        Ok(name)
     }
 
     /// The events to wait for. A request keeps its wait until an answer comes.

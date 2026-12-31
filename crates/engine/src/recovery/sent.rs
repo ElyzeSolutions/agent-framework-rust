@@ -17,7 +17,14 @@ pub(super) fn is_left(entry: &Entry) -> bool {
 pub(super) fn sent(messages: &MessageList) -> SavedCall {
     let mut call = SavedCall::default();
     for entry in messages.entries() {
-        let message = || (*entry.message).clone();
+        let message = || {
+            let mut message = (*entry.message).clone();
+            // The history can have messages that this list does not know. One of them can have the same made-up id, and then the history
+            // would take this message for a known one.
+            let is_made_up = |id: &mut String| messages.is_made_up_id(id);
+            message.message_id.take_if(is_made_up);
+            message
+        };
         match &entry.origin {
             Origin::Context(id) => match call.context.iter_mut().find(|(known, _)| known == id) {
                 Some((_, messages)) => messages.push(message()),

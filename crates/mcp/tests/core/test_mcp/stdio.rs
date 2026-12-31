@@ -64,7 +64,7 @@ fn test_local_mcp_stdio_tool_init() {
     let server = server.unwrap();
     assert_eq!(server.name(), "test");
     assert_eq!(server.description(), Some("My tools"));
-    let command_line = "python -m server".to_owned();
+    let command_line = "python (2 arguments)".to_owned();
     let expected = Target::Process {
         command: command_line,
     };

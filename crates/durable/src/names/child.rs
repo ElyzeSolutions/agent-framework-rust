@@ -12,7 +12,11 @@ pub const REQUEST_SEPARATOR: char = '~';
 
 const DOMAIN: &str = "dafx/subworkflow-instance/v1";
 const ANSWER_DOMAIN: &str = "dafx/answer-event/v1/";
+const REQUEST_DOMAIN: &str = "dafx/request/v1/";
+/// Begins each name that is made from a hash.
+const MADE: &str = "dafxrq_v1_";
 const MAX_EVENT_NAME: usize = 100;
+const MAX_REQUEST_ID: usize = 512;
 
 /// The instance id of the workflow that `executor` started as number `ordinal`.
 ///
@@ -50,13 +54,33 @@ pub fn answer_event_name(request: &str) -> String {
     if is_event_name(request) {
         return request.to_owned();
     }
-    let mut hash = Sha256::new();
-    hash.update(ANSWER_DOMAIN);
-    hash.update(request.as_bytes());
-    format!("dafxrq_v1_{}", hex(&hash.finalize()))
+    made(ANSWER_DOMAIN, request)
 }
 
-/// Puts one step before the id of a request: `<executor>~<ordinal>~<request>`.
+fn made(domain: &str, text: &str) -> String {
+    let mut hash = Sha256::new();
+    hash.update(domain);
+    hash.update(text.as_bytes());
+    format!("{MADE}{}", hex(&hash.finalize()))
+}
+
+/// The id under which a client sees a request that a program asked with the id `request`.
+///
+/// It is the same id for almost each request. A `~` counts double, so no id of a program looks like a path to an inner workflow. An id
+/// with more than 512 bytes, or with the begin of a name that [`answer_event_name`] makes, becomes a hash. So two requests never have
+/// one address.
+#[must_use]
+pub fn public_request_id(request: &str) -> String {
+    let start = request.get(..MADE.len());
+    let is_reserved = start.is_some_and(|start| start.eq_ignore_ascii_case(MADE));
+    if is_reserved || request.len() > MAX_REQUEST_ID {
+        return made(REQUEST_DOMAIN, request);
+    }
+    request.replace(REQUEST_SEPARATOR, "~~")
+}
+
+/// Puts one step before the id of a request: `<executor>~<ordinal>~<request>`. The request is the one that a client of the inner workflow
+/// sees, see [`public_request_id`].
 #[must_use]
 pub fn qualify_request_id(executor: &str, ordinal: u64, request: &str) -> String {
     format!("{executor}{REQUEST_SEPARATOR}{ordinal}{REQUEST_SEPARATOR}{request}")
@@ -76,7 +100,7 @@ pub struct RequestHop<'a> {
 
 /// Takes the first step off a request path. `None` means that the request belongs to this workflow.
 ///
-/// The number must be in its normal form, so that only one path leads to a request.
+/// The number must be in its normal form, so that only one path leads to a request. An id of [`public_request_id`] is never a path.
 #[must_use]
 pub fn split_request_id(id: &str) -> Option<RequestHop<'_>> {
     let mut parts = id.splitn(3, REQUEST_SEPARATOR);

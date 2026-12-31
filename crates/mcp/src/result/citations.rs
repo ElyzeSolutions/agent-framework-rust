@@ -130,19 +130,21 @@ pub(super) fn on_structured(
     structured
 }
 
-/// The rule "structured content first": it takes the place of the contents, but not of a text with citations.
+/// The rule "structured content first": it takes the place of the contents, but not of a text with citations. `contents` are made only when
+/// they are needed.
 pub(super) fn structured_first(
     result: &JsonMap,
     blocks: &[Value],
-    mut contents: Vec<Content>,
+    contents: impl FnOnce() -> Vec<Content>,
     structured: Option<Content>,
 ) -> Vec<Content> {
     let of_blocks: Vec<Vec<Key>> = blocks.iter().map(of_block).collect();
     let whole = of_result(result);
     let is_cited = !whole.is_empty() || of_blocks.iter().any(|keys| !keys.is_empty());
     if super::is_failure(result) || !is_cited {
-        return structured.map_or(contents, |structured| vec![structured]);
+        return structured.map_or_else(contents, |structured| vec![structured]);
     }
+    let mut contents = contents();
     let has_text = contents
         .iter()
         .any(|content| content.as_text().is_some_and(|text| !text.is_empty()));

@@ -140,6 +140,14 @@ fn strategies() -> [(&'static str, Value); 7] {
     ]
 }
 
+/// Hides the old messages of the stored history after each run, so that no request has them again.
+fn hides_stored() -> Value {
+    json!({
+        "history_settings": {"skip_excluded": true},
+        "stored_history_compaction": {"after": {"strategy": "sliding_window", "keep_last_groups": 100}}
+    })
+}
+
 /// All measurements of the table.
 #[must_use]
 pub fn plans() -> Vec<Plan> {
@@ -168,6 +176,12 @@ pub fn plans() -> Vec<Plan> {
         let plan = Plan::new(format!("2,000 messages before, {name}"), vec![text(20)]);
         plans.push(plan.with(json!({"compaction": strategy})).after(2_000));
     }
+    let hidden = "2,000 messages before, old ones hidden in the store";
+    plans.push(
+        Plan::new(hidden, vec![text(20)])
+            .with(hides_stored())
+            .after(2_000),
+    );
     for threads in [1, 8] {
         plans.push(Plan {
             at_once: 200,
@@ -203,6 +217,11 @@ pub fn growth() -> Vec<Vec<Plan>> {
             "messages before, one tool call, saves each call, with context",
             with_context,
             1,
+        ),
+        (
+            "messages before, old ones hidden in the store",
+            hides_stored(),
+            0,
         ),
     ];
     let strategies = strategies().into_iter();

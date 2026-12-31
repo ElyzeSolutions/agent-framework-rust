@@ -1,5 +1,6 @@
 //! Loads and saves the history around each model call.
 
+use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -329,18 +330,23 @@ impl Shared {
         if progress.context.is_empty() {
             return;
         }
-        let known: Vec<String> = history.iter().map(|entry| mark(&entry.message)).collect();
+        // The run stands at the end. So a mark is made when somebody asks for it, and a long history costs nothing.
+        let marks: Vec<OnceCell<String>> = history.iter().map(|_| OnceCell::new()).collect();
+        let known = |place: usize| {
+            let (entry, slot) = (history.get(place)?, marks.get(place)?);
+            Some(slot.get_or_init(|| mark(&entry.message)))
+        };
         let place_of = |start: &String| {
             // The person or a late message can say the same words again.
             let copies = progress.saved.get(start).copied().unwrap_or(1);
-            let places = (0..known.len()).rev();
-            let places = places.filter(|place| known.get(*place) == Some(start));
+            let places = (0..history.len()).rev();
+            let places = places.filter(|place| known(*place) == Some(start));
             places.take(copies).last()
         };
         let place = progress.start.iter().find_map(place_of);
         let context = progress.context.iter();
         let mut saved: Counted = context.clone().map(|entry| mark(&entry.message)).collect();
-        let before = known.iter().take(place.unwrap_or(known.len())).rev();
+        let before = (0..place.unwrap_or(history.len())).rev().filter_map(known);
         let mut there: Counted = before
             .take_while(|mark| saved.take(mark))
             .cloned()

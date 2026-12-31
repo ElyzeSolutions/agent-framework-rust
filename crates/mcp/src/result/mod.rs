@@ -50,27 +50,22 @@ const MAX_META_BYTES: usize = 16 * 1024 * 1024;
 pub fn tool_contents(result: &JsonMap, mode: ResultContent) -> Vec<Content> {
     let all = blocks_of(result);
     let blocks = all.get(..MAX_BLOCKS).unwrap_or(all);
-    let mut contents: Vec<Content> = blocks.iter().map(blocks::result_content).collect();
-    if all.len() > blocks.len() {
-        let missing = all.len() - blocks.len();
-        contents.push(Content::text(format!(
-            "[The result has too many parts. The last {missing} parts are missing. Ask for a smaller part.]"
-        )));
-    }
-    let structured = match result.get("structuredContent") {
+    // Only what the mode needs: a file is large, and its check costs time.
+    let contents = || contents_of(all);
+    let structured = || match result.get("structuredContent") {
         None | Some(Value::Null) => None,
         Some(value) => Some(Content::text(value.to_string())),
     };
-    let mut selected = match (mode, structured) {
-        (ResultContent::StructuredOnly, Some(structured)) => {
-            vec![citations::on_structured(result, blocks, structured)]
-        }
-        (ResultContent::StructuredOnly, None) => Vec::new(),
-        (ResultContent::Both, structured) => contents.into_iter().chain(structured).collect(),
-        (ResultContent::ContentFirst, Some(structured)) if contents.is_empty() => vec![structured],
-        (ResultContent::ContentOnly | ResultContent::ContentFirst, _) => contents,
-        (ResultContent::StructuredFirst, structured) => {
-            citations::structured_first(result, blocks, contents, structured)
+    let mut selected = match mode {
+        ResultContent::StructuredOnly => structured()
+            .map(|structured| citations::on_structured(result, blocks, structured))
+            .into_iter()
+            .collect(),
+        ResultContent::Both => contents().into_iter().chain(structured()).collect(),
+        ResultContent::ContentFirst if blocks.is_empty() => structured().into_iter().collect(),
+        ResultContent::ContentOnly | ResultContent::ContentFirst => contents(),
+        ResultContent::StructuredFirst => {
+            citations::structured_first(result, blocks, contents, structured())
         }
     };
     if selected.is_empty() {
@@ -87,6 +82,19 @@ pub fn tool_contents(result: &JsonMap, mode: ResultContent) -> Vec<Content> {
         }
     }
     selected
+}
+
+/// One content for each block, and a note when there are too many.
+fn contents_of(all: &[Value]) -> Vec<Content> {
+    let blocks = all.get(..MAX_BLOCKS).unwrap_or(all);
+    let mut contents: Vec<Content> = blocks.iter().map(blocks::result_content).collect();
+    if all.len() > blocks.len() {
+        let missing = all.len() - blocks.len();
+        contents.push(Content::text(format!(
+            "[The result has too many parts. The last {missing} parts are missing. Ask for a smaller part.]"
+        )));
+    }
+    contents
 }
 
 fn blocks_of(result: &JsonMap) -> &[Value] {

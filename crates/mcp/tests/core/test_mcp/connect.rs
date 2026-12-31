@@ -162,12 +162,12 @@ async fn test_connect_cancelled_error_during_transport_creation_stdio_raises_too
 
 #[tokio::test]
 async fn test_connect_cancelled_error_during_initialize_stdio_raises_tool_exception() {
-    // There is no such program.
+    // There is no such program. Python shows the arguments too, and one can be a key.
     let command = ServerCommand::new("/no/such/my-server").args(["--port", "8080"]);
     let server = McpServer::stdio("test", command).build().unwrap();
     let error = connect(&server).await.unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Tool);
-    let expected = "Failed to create MCP session for server '/no/such/my-server --port 8080': ";
+    let expected = "Failed to create MCP session for server '/no/such/my-server (2 arguments)': ";
     assert!(error.message().starts_with(expected), "{error}");
 }
 

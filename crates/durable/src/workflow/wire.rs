@@ -254,7 +254,10 @@ const fn yes() -> bool {
 
 impl StepOutput {
     pub(super) fn read(result: Option<&str>) -> Result<Self> {
-        serde_json::from_str(result.unwrap_or("null")).map_err(|error| {
+        // A list would be read as the fields in their order, so an empty list would be a step that did nothing.
+        let fields: Result<JsonMap, _> = serde_json::from_str(result.unwrap_or("null"));
+        let output = fields.and_then(|fields| serde_json::from_value(Value::Object(fields)));
+        output.map_err(|error| {
             invalid("The result of a workflow step has a wrong form.").with_source(error)
         })
     }

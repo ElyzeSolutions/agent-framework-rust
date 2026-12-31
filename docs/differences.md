@@ -1647,6 +1647,20 @@ framework, so a .NET program cannot read it.
   text.
 - The code of a failed turn is the kind of the error in Rust, for example `ChatClient`, not the name of a Python class.
 
+**Workflows in the scheduler**
+
+- `WorkflowClient::launch` and `attach` give a `WorkflowHandle`, as in .NET. `watch` shows the events, each open request one time, also of
+  inner workflows, and at last the outputs or the error. Python has only the events.
+- The result of a run has its outputs and not all its events, as in Python. The status keeps the last events. When a reader comes too late,
+  it gets a warning with the number of lost events. .NET keeps all events in the result.
+- Open requests count in the 512 KiB of the status, so events make room for them. In Python they come on top.
+- An unknown instance is an error of the stream. .NET gives an empty stream, and Python waits.
+- `Context::halt` ends a durable run after its round, as in .NET, also from an inner workflow. The outputs of the round count, and an open
+  request closes. An inner run that still works goes on alone, because an orchestration cannot stop another one.
+- A selection that names a target two times gives it the message one time, as in a run in memory. The durable package of Python sends it two
+  times, and the core of Python does not.
+- The result of a step has one form. Another one, for example a plain text, is an error of the run. .NET takes it as the text of the step.
+
 ## Agents and workflows from YAML
 
 **What a definition can reach**

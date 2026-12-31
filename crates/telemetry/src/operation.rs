@@ -70,6 +70,7 @@ impl Start<'_> {
     pub(crate) fn span(&self, telemetry: &Telemetry) -> Span {
         let (host, port) = place(self.address);
         let (label, model) = (self.label(), self.model());
+        // Safe in a span: `label` is the name of the operation.
         let span = tracing::info_span!(
             "gen_ai.request",
             otel.name = format_args!("{label} {model}"),
@@ -188,8 +189,9 @@ impl Operation {
             self.span.record(names::RESPONSE_ID, id);
         }
         if let Some(reason) = finish_reason {
-            self.span
-                .record(names::FINISH_REASONS, json!([reason]).to_string());
+            let reasons = json!([reason]).to_string();
+            // Safe in a span: `reasons` are words of the protocol.
+            self.span.record(names::FINISH_REASONS, reasons);
         }
         if let Some(model) = model.filter(|model| !model.is_empty()) {
             self.span.record(names::RESPONSE_MODEL, model);

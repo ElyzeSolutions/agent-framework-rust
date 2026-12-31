@@ -176,6 +176,7 @@ impl FileCall {
     ) -> Self {
         let (host, port) = place(info.url.as_deref());
         let provider = info.provider.as_deref();
+        // Safe in a span: `purpose` and `scope` are words of the service.
         let span = tracing::info_span!(
             "files.request",
             otel.name = name,
@@ -199,6 +200,7 @@ impl FileCall {
         if telemetry.shows_content()
             && let Some(options) = open_options(&options.extra)
         {
+            // Safe in a span: `options` is here only when the switch for private data is on.
             span.record(REQUEST_OPTIONS, options);
         }
         let mut attributes: MetricAttributes = vec![(FILES_OPERATION, name.into())];

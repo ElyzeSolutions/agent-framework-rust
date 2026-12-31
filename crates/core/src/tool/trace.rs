@@ -45,6 +45,7 @@ impl Trace {
         }
         let name = spec.name.as_str();
         let call_id = context.call_id.as_str();
+        // Safe in a span: `else` is the id of the call.
         let span = tracing::info_span!(
             "execute_tool",
             otel.name = format_args!("execute_tool {name}"),
@@ -80,6 +81,7 @@ impl Trace {
         if let Some(arguments) = shown
             && telemetry.shows_content()
         {
+            // Safe in a span: `arguments` is here only when the switch for private data is on.
             span.record(names::TOOL_ARGUMENTS, arguments);
         }
         Some(Self {
@@ -112,6 +114,7 @@ impl Trace {
                 if let Some(text) = text
                     && self.telemetry.shows_content()
                 {
+                    // Safe in a span: `text` is here only when the switch for private data is on.
                     self.span.record(names::TOOL_RESULT, text);
                 }
             }
@@ -159,6 +162,7 @@ impl Drop for Trace {
 /// The facts that not each tool has.
 fn describe(span: &Span, spec: &ToolSpec) {
     if !spec.description.is_empty() {
+        // Safe in a span: `description` is a text of the program for the model.
         span.record(names::TOOL_DESCRIPTION, spec.description.as_str());
     }
     let property = |name| {
@@ -169,6 +173,7 @@ fn describe(span: &Span, spec: &ToolSpec) {
         span.record(names::TOOL_SERVER_NAME, server);
     }
     if let Some(origin) = property(SERVER_URL).and_then(Origin::of) {
+        // Safe in a span: `url` has no user, no password and no path.
         span.record(names::URL_FULL, origin.url);
         span.record(names::SERVER_ADDRESS, origin.host);
         // `OpenTelemetry` has only numbers with a sign. Another one becomes a text.

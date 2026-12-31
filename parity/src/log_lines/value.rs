@@ -1,4 +1,4 @@
-//! Which values of a log line are safe.
+//! Which values of a log line or a span are safe.
 
 use std::collections::BTreeSet;
 
@@ -44,6 +44,8 @@ const FACTS: &[&str] = &[
     "type",
     // Which one it is, in words of the program.
     "agent",
+    "host",
+    "model",
     "analyzer",
     "container",
     "evaluator",
@@ -111,6 +113,12 @@ fn read(line: TokenStream, words: &mut BTreeSet<String>) {
             // `target: "x"` and `parent: span` are no values.
             [TokenTree::Ident(_), colon, next, ..]
                 if is_sign(colon, ':') && !is_sign(next, ':') => {}
+            // A text that is put together of values.
+            [.., TokenTree::Ident(make), mark, TokenTree::Group(parts)]
+                if make == "format_args" && is_sign(mark, '!') =>
+            {
+                read(parts.stream(), words);
+            }
             [TokenTree::Literal(text)] => words.extend(captures(&text.to_string())),
             _ => words.extend(unsafe_word(value_of(part))),
         }
@@ -143,6 +151,12 @@ fn unsafe_word(value: &[TokenTree]) -> Option<String> {
     if let [] | [TokenTree::Literal(_)] = value {
         return None;
     }
+    // A field that gets its value later, and an answer yes or no.
+    if let [TokenTree::Ident(word)] = value
+        && (word == "Empty" || word == "true" || word == "false")
+    {
+        return None;
+    }
     if has_word(value, &ASKING) {
         return None;
     }
@@ -150,6 +164,9 @@ fn unsafe_word(value: &[TokenTree]) -> Option<String> {
         && cast == "as"
         && NUMBERS.contains(&number.to_string().as_str())
     {
+        return None;
+    }
+    if makes_number(value) {
         return None;
     }
     let mut rest = value;
@@ -163,6 +180,20 @@ fn unsafe_word(value: &[TokenTree]) -> Option<String> {
         if !PASSING.contains(&name.as_str()) || rest.is_empty() {
             return (!is_fact(&name)).then_some(name);
         }
+    }
+}
+
+/// `i64::from(size)` and `size.map(i64::from)`.
+fn makes_number(value: &[TokenTree]) -> bool {
+    match value {
+        [TokenTree::Ident(number), colon, ..] if is_sign(colon, ':') => {
+            NUMBERS.contains(&number.to_string().as_str())
+        }
+        [.., TokenTree::Ident(map), TokenTree::Group(change)] if map == "map" => {
+            let change: Vec<TokenTree> = change.stream().into_iter().collect();
+            makes_number(&change)
+        }
+        _ => false,
     }
 }
 

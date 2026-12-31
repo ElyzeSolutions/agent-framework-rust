@@ -34,6 +34,7 @@ impl Trace {
             Subject::Nothing => method.to_owned(),
             Subject::Tool(name) | Subject::Prompt(name) => format!("{method} {name}"),
         };
+        // Safe in a span: `method` is a word of the protocol.
         let span = tracing::info_span!(
             "mcp",
             otel.name = name,
@@ -82,6 +83,7 @@ impl Trace {
         span.record("error.type", kind);
         span.record("otel.status_code", "ERROR");
         if self.shows_text || telemetry.is_sensitive() {
+            // Safe in a span: `text` is here only when the switch for private data is on.
             span.record("otel.status_description", text);
             // The layer for `OpenTelemetry` makes the event `exception` of it.
             span.in_scope(

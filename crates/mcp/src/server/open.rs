@@ -134,6 +134,7 @@ impl Core {
                 .fail(telemetry, &span, cause.name(), &cause.to_string());
         })?;
         if let Some(version) = &link.facts().protocol_version {
+            // Safe in a span: `version` is the one of the protocol.
             span.record("mcp.protocol.version", version.as_str());
         }
         drop(span);

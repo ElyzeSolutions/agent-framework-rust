@@ -92,6 +92,7 @@ impl<'a> Spans<'a> {
         let conversation = values.get().map(TelemetryConversation::as_str);
         let conversation = conversation.filter(|id| !id.trim().is_empty());
         let work = self.open(WorkflowSpan::Run, || {
+            // Safe in a span: `map`, `conversation` and `filter` are the name, the id and the description that the program gave.
             tracing::info_span!(
                 "invoke_workflow",
                 otel.name = name.map(|name| format!("invoke_workflow {name}")),
@@ -113,6 +114,7 @@ impl<'a> Spans<'a> {
     /// The work of an executor on one message.
     pub(crate) fn executor(self, executor: &Executor, message: &WorkflowMessage) -> Work {
         let work = self.open(WorkflowSpan::Executor, || {
+            // Safe in a span: `display` is the name of a type.
             tracing::info_span!(
                 "executor.process",
                 otel.name = format_args!("executor.process {}", executor.id()),
@@ -158,6 +160,7 @@ impl<'a> Spans<'a> {
     /// Tells that an executor sends a message, and gives the place of the span for the message.
     pub(crate) fn send(self, data: &DataValue, target: Option<&str>) -> Vec<TraceContext> {
         let work = self.open(WorkflowSpan::Message, || {
+            // Safe in a span: `display` is the name of a type, and `target` is the id of an executor.
             tracing::info_span!(
                 "message.send",
                 otel.kind = "producer",
@@ -227,10 +230,12 @@ impl Work {
                 span.record(names::WORKFLOW_ID, workflow.id());
                 span.record(names::WORKFLOW_BUILDER_NAME, workflow.name());
                 if let Some(text) = workflow.description().filter(|text| !text.is_empty()) {
+                    // Safe in a span: `text` is a text of the program about its workflow.
                     span.record(names::WORKFLOW_BUILDER_DESCRIPTION, text);
                 }
                 if telemetry.sink().is_recording(span) {
                     let definition = workflow.to_json().to_string();
+                    // Safe in a span: `definition` is how the program built the workflow.
                     span.record(names::WORKFLOW_DEFINITION, definition);
                 }
                 self.event("build.completed");

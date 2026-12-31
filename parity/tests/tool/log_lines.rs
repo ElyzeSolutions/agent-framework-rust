@@ -1,4 +1,4 @@
-//! Log lines that can tell private data, and the ways to write them.
+//! Log lines and spans that can tell private data, and the ways to write them.
 
 use crate::compare::complete;
 
@@ -144,4 +144,30 @@ fn tests_can_log_what_they_want() {
     );
     let (_, output, errors) = ours.parity(&["check"]);
     assert!(!format!("{output}{errors}").contains("log line"));
+}
+
+#[test]
+fn a_value_on_a_span_counts_like_one_in_a_log_line() {
+    for text in [
+        "let span = tracing::info_span!(\"run\", input = question);",
+        "span.record(names::INPUT, question);",
+        "self.span.record(names::INPUT, question.as_str());",
+        "call.span().record(names::INPUT, question);",
+        "Span::current().record(\"input\", &question);",
+    ] {
+        let problems = problems(&line(text));
+        assert!(
+            problems.contains("part.rs:2: the span has `question`"),
+            "{text}\n{problems}"
+        );
+        assert_right(&format!(
+            "// Safe in a span: `question` is here only with the switch.\n    {text}"
+        ));
+    }
+    assert_right("let span = info_span!(\"run\", agent.id = &*agent.id, input = Empty);");
+    assert_right("span.record(names::MAX_TOKENS, i64::from(most));");
+    assert_right("let span = info_span!(\"run\", server.port = port.map(i64::from));");
+    assert_right("span.record(names::MODEL, \"small\");");
+    // This one is no span.
+    assert_right("list.record(question);");
 }

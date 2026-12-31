@@ -115,6 +115,7 @@ impl RunRecord {
         if continues {
             let name = agent_framework_core::telemetry::names::SYSTEM_INSTRUCTIONS;
             let json = crate::content::instructions(texts);
+            // Safe in a span: `json` is here only when the switch for private data is on.
             span.record(name, json);
             seen.instructions = Some(new);
         }

@@ -60,8 +60,10 @@ fn begin(telemetry: &Telemetry, info: &ServiceInfo, request: &ImageRequest) -> O
         let prompt = prompt.map(|prompt| Content::text(prompt.as_str()));
         let parts = prompt.into_iter().chain(request.originals.iter().cloned());
         let message = Message::new(Role::USER, parts.collect());
+        // Safe in a span: `messages` is here only when the switch for private data is on.
         span.record(names::INPUT_MESSAGES, content::messages([&message], None));
         if let Some(options) = open_options(&options.extra) {
+            // Safe in a span: `options` is here only when the switch for private data is on.
             span.record(REQUEST_OPTIONS, options);
         }
     }
@@ -75,6 +77,7 @@ fn answered(operation: &mut Operation, response: &ImageResponse) {
     if operation.shows_content() && !response.contents.is_empty() {
         let message = Message::new(Role::ASSISTANT, response.contents.clone());
         let messages = content::messages([&message], None);
+        // Safe in a span: `messages` is here only when the switch for private data is on.
         operation.span().record(names::OUTPUT_MESSAGES, messages);
     }
 }

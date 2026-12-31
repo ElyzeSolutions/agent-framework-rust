@@ -120,11 +120,11 @@ impl SecureAgent {
     /// The tracker and the policy, for calls outside of an agent. An agent gets them with the provider.
     #[must_use]
     pub fn middleware(&self) -> MiddlewareSet {
+        let gate = HostGate::new(self.tracker.clone(), self.policy.clone());
         let set = MiddlewareSet::default().with_tool(self.tracker.clone());
+        let set = set.with_gate(gate);
         match &self.policy {
-            Some(policy) => set
-                .with_tool(policy.clone())
-                .with_gate(HostGate::new(self.tracker.clone(), policy.clone())),
+            Some(policy) => set.with_tool(policy.clone()),
             None => set,
         }
     }
@@ -194,8 +194,8 @@ impl ContextProvider for SecureAgent {
         turn.add_tool_middleware(self.tracker.clone());
         if let Some(policy) = &self.policy {
             turn.add_tool_middleware(policy.clone());
-            turn.add_tool_gate(HostGate::new(self.tracker.clone(), policy.clone()));
         }
+        turn.add_tool_gate(HostGate::new(self.tracker.clone(), self.policy.clone()));
         Box::pin(std::future::ready(Ok(())))
     }
 

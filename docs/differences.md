@@ -328,6 +328,7 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
   workflow without the protection.
 - The policy decides about a tool that the caller runs before the caller gets the call: it blocks the call or asks a person, as for each other
   tool. Python gives such a call to the caller without a check.
+- An answer that a gate gives in the place of a tool gets the label of a result of this tool. Python has no gates.
 - A result with two trackers, or a tracker and a policy with two different states, is an error.
 - Only the model of the own tracker reads hidden contents. Python has one more for the whole process.
 

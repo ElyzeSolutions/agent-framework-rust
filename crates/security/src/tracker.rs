@@ -193,6 +193,26 @@ impl LabelTracker {
         Ok((preflight, usual))
     }
 
+    /// Labels an answer that somebody gave in the place of the tool, before all middleware.
+    pub(crate) fn label_answer(
+        &self,
+        call: &mut ToolCall,
+        contents: Vec<Content>,
+    ) -> Result<Vec<Content>, Error> {
+        let (preflight, usual) = self.prepare(call)?;
+        let labeler = Labeler {
+            scope: &preflight.security.scope,
+            tool: call.tool().name(),
+            usual: &usual,
+            arguments: &preflight.labels.arguments,
+            known: &preflight.security.labels,
+            guidance: &[],
+            hides: self.hides,
+            before: &preflight.labels.context,
+        };
+        Ok(labeler.label(contents)?.0)
+    }
+
     async fn track(&self, call: &mut ToolCall, next: Next<'_, ToolCall>) -> Result<(), ToolError> {
         if call.hidden.is_some() {
             return Err(unsafe_run(

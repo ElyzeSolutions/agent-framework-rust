@@ -1,4 +1,4 @@
-//! Looks at the calls that the caller runs. No middleware is around them, so the policy has to look before the caller gets them.
+//! Looks at what no middleware is around: the calls that the caller runs, and the answers of other gates.
 
 use agent_framework_core::types::Content;
 use agent_framework_core::{GateAnswer, ToolCall, ToolError, ToolGate};
@@ -10,22 +10,26 @@ use crate::{LabelTracker, PolicyEnforcer};
 const UNREADABLE: &str =
     "Error: The security state of this call cannot be read. The tool did not run.";
 
-/// Asks the policy about each call for the caller. A call that the loop runs has the tracker and the policy as its middleware.
+/// The model must not read an answer without a label.
+const NO_LABEL: &str = "Error: The answer to this call has no security label, so it is not shown.";
+
+/// Asks the policy about each call for the caller, and gives the answer of another gate the label that a result of the tool has. A call
+/// that the loop runs has the tracker and the policy as its middleware.
 pub(crate) struct HostGate {
     tracker: LabelTracker,
-    policy: PolicyEnforcer,
+    policy: Option<PolicyEnforcer>,
 }
 
 impl HostGate {
-    pub(crate) const fn new(tracker: LabelTracker, policy: PolicyEnforcer) -> Self {
+    pub(crate) const fn new(tracker: LabelTracker, policy: Option<PolicyEnforcer>) -> Self {
         Self { tracker, policy }
     }
 
     fn look(&self, call: &ToolCall) -> GateAnswer {
-        if !call.is_for_host() {
+        let Some(policy) = self.policy.as_ref().filter(|_| call.is_for_host()) else {
             return GateAnswer::Pass;
-        }
-        match self.ask(call) {
+        };
+        match self.ask(policy, call) {
             Ok(None) => GateAnswer::Pass,
             Ok(Some(question)) => GateAnswer::Ask(Box::new(question)),
             Err(ToolError::EndRun(Some(contents))) => GateAnswer::End(contents),
@@ -39,10 +43,10 @@ impl HostGate {
     }
 
     /// The question for a person. `None`: the caller may have the call.
-    fn ask(&self, call: &ToolCall) -> Result<Option<Content>, ToolError> {
+    fn ask(&self, policy: &PolicyEnforcer, call: &ToolCall) -> Result<Option<Content>, ToolError> {
         let mut call = copy(call);
         self.tracker.prepare(&mut call).map_err(end_of)?;
-        if self.policy.check(&mut call)? {
+        if policy.check(&mut call)? {
             return Ok(None);
         }
         let question = call.output.into_iter().flatten().next();
@@ -75,5 +79,18 @@ impl ToolGate for HostGate {
 
     fn check_released(&self, call: &ToolCall) -> GateAnswer {
         self.look(call)
+    }
+
+    fn see_answer(&self, call: &ToolCall, contents: &mut Vec<Content>) {
+        let given = std::mem::take(contents);
+        *contents = self
+            .tracker
+            .label_answer(&mut copy(call), given)
+            .unwrap_or_else(|_| {
+                tracing::error!(
+                    "The answer of a gate got no security label. The model does not get it."
+                );
+                vec![Content::text(NO_LABEL)]
+            });
     }
 }

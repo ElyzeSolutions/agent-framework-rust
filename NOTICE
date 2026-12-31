@@ -15,3 +15,11 @@ dotnet/extensions, Microsoft.Extensions.AI
   https://github.com/dotnet/extensions
   Tag v11.0.1, revision 1e8c914
   Copyright (c) .NET Foundation. MIT License, licenses/dotnet-extensions.txt
+
+This project also contains test inputs of another project.
+
+T3 Code
+  https://github.com/pingdotgg/t3code
+  Revision 1824970
+  Copyright (c) 2026 T3 Tools Inc. MIT License, licenses/t3code.txt
+  Input texts of its tests, in crates/blocks/tests/own/t3code.json

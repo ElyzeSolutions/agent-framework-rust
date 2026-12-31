@@ -7,8 +7,10 @@ mod error;
 mod list;
 mod output;
 mod schema;
+mod spec;
 
 use std::fmt;
+use std::num::NonZeroU32;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -22,6 +24,7 @@ pub use output::{IntoToolOutput, Json};
 pub use schema::canonical_schema;
 #[cfg(feature = "schema")]
 pub use schema::schema_of;
+pub use spec::{ToolEffect, ToolGroup, ToolVisibility};
 
 use crate::BoxFuture;
 
@@ -45,8 +48,9 @@ pub enum Execution {
     Exclusive,
 }
 
-/// Facts about a tool.
+/// Facts about a tool. [`ToolSpec::new`] makes them with the usual values.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct ToolSpec {
     /// The name for the model.
     pub name: String,
@@ -66,6 +70,14 @@ pub struct ToolSpec {
     pub max_calls: Option<u32>,
     /// The most failed calls in the life of the tool.
     pub max_failures: Option<u32>,
+    /// The tools that this one belongs to.
+    pub group: Option<ToolGroup>,
+    /// When the model sees the tool.
+    pub visibility: ToolVisibility,
+    /// What the tool does to the world.
+    pub effect: ToolEffect,
+    /// The most tokens of one result for the model. `None` is no limit.
+    pub result_limit: Option<NonZeroU32>,
     /// JSON of the program. The model never sees it.
     pub additional_properties: JsonMap,
 }

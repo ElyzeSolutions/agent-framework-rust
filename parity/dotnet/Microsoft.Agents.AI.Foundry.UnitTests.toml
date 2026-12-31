@@ -146,101 +146,9 @@ new = [
 "ServedModelPolicyTests.cs::ServedModelPolicyTests::ProcessAsync_HeaderPresent_SetsModelIdOnResponseAsync" = "openai/tests/openai/test_openai_chat_client.py::test_served_model_header_overrides_response_model"
 
 [[skip]]
-reason = "Evaluations are not in version 1."
-tests = [
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildItemSchema_Default_HasQueryResponseAndConversationFields",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildItemSchema_WithContext_IncludesContextProperty",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildItemSchema_WithGroundTruth_IncludesGroundTruthProperty",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildItemSchema_WithTools_IncludesToolDefinitionsProperty",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildItemSchema_WithoutGroundTruth_OmitsGroundTruthProperty",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_AgentEvaluator_UsesConversationArrayMapping",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_GroundednessEvaluator_IncludesContext",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_MixedSpecs_PreservesOrder",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_NonGroundTruthEvaluator_OmitsGroundTruth",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_QualityEvaluator_UsesStringDataMapping",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_RubricRefWithTools_IncludesToolDefinitions",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_SimilarityEvaluator_IncludesGroundTruth",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_ToolEvaluator_IncludesToolDefinitions",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_WithRubricRef_EmitsAzureAiEvaluatorWithVersion",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_WithVersionlessRubricRef_OmitsVersionField",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_WithoutDataMapping_OmitsMappingField",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertEvalItem_BasicItem_HasQueryAndResponse",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertEvalItem_WithContext_IncludesContextField",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertEvalItem_WithExpectedOutput_PopulatesGroundTruth",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertEvalItem_WithoutContext_OmitsContextField",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertEvalItem_WithoutExpectedOutput_OmitsGroundTruth",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_DataContent_ProducesInputImage",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_EmptyContent_ProducesEmptyTextFallback",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_FunctionCallWithoutArguments_OmitsArguments",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_FunctionCall_ProducesToolCallContent",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_FunctionResults_FanOutToSeparateMessages",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_ImageUri_ProducesInputImage",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_MixedContent_ProducesAllContentTypes",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_OmitsNonImageAttachmentsAndEmptyText",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_PlainText_ProducesTextContent",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_ToolResultsOverrideTextAndNormalizeEmptyResult",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::FindMissingGroundTruthEvaluators_HasGroundTruth_ReturnsEmpty",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::FindMissingGroundTruthEvaluators_IgnoresRubricRefs",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::FindMissingGroundTruthEvaluators_NoGroundTruthEvaluators_ReturnsEmpty",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::FindMissingGroundTruthEvaluators_NoGroundTruth_ReturnsSimilarity",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ResolveEvaluator_AgentEvaluators_ResolveCorrectly",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ResolveEvaluator_FullyQualifiedName_ReturnsSame",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ResolveEvaluator_QualityShortNames_ResolvesToBuiltin",
-  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ResolveEvaluator_UnknownName_ThrowsArgumentException",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::Constructor_NonPositivePollingOptions_Throws",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::EnsureAllSpecsValid_AllValid_DoesNotThrow",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::EnsureAllSpecsValid_DefaultEntry_ThrowsWithParamName",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateAsync_MissingExpectedOutputForOneItem_FailsBeforeSendingAsync",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateAsync_PartialPagedResults_PreservesDetailsAndPadsMissingItemAsync",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateAsync_PartialSampleFieldsPreserveAvailableDetailsAsync",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateAsync_SubmitsToolCriteriaAndDefinitionsAsync",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateAsync_UnsuccessfulRun_ReportsStatusAndSkipsOutputFetchAsync",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateFoundryTargetAsync_InvalidTargetOrQueries_FailsBeforeSendingAsync",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateFoundryTargetAsync_PollsUntilCompletedAndSendsQueriesInOrderAsync",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateTracesAsync_WithResponseOrTraceIds_SendsMatchingDataSourceAsync",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::FilterToolEvaluators_AllToolEvaluators_NoTools_ThrowsArgumentException",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::FilterToolEvaluators_HasTools_ReturnsAllEvaluators",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::FilterToolEvaluators_MixedEvaluators_NoTools_FiltersToolOnes",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::FilterToolEvaluators_PreservesRubricRefs_WhenNoTools",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_Default_IsNotValid",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_DescribesEvaluatorKindAndVersion",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_EnsureValid_BuiltinPasses",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_EnsureValid_DefaultThrows",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_EnsureValid_RubricPasses",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_CanonicalDimensionScoresKey_ParsesAllFields",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_LegacyRubricScoresKey_StillSupported",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_NoRubricKeys_ReturnsNull",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_NonApplicableDimension_KeepsNullScoreWhenMissing",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_SkipsMalformedEntries",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_TopLevelKey_FallsBack",
-  "FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_UnusableNestedScores_FallsBackToTopLevelScores",
-  "FoundryFeatureUsageActivationTests.cs::FoundryFeatureUsageActivationTests::FoundryEvals_FirstEvaluationMarksFeatureAsync",
-]
-
-[[skip]]
-reason = "The files and vector stores of a Foundry project are not in version 1. The Python client has no helper for them either."
-tests = [
-  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::CreateVectorStoreAsync_Forwards_ToInnerFoundryChatClient_Async",
-  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::CreateVectorStoreAsync_NullAgent_ThrowsArgumentNullExceptionAsync",
-  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::DeleteFileAsync_Forwards_ToInnerFoundryChatClient_Async",
-  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::DeleteFileAsync_NullAgent_ThrowsArgumentNullExceptionAsync",
-  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::DeleteVectorStoreAsync_Forwards_ToInnerFoundryChatClient_Async",
-  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::DeleteVectorStoreAsync_NullAgent_ThrowsArgumentNullExceptionAsync",
-  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::UploadFileAsync_Forwards_ToInnerFoundryChatClient_Async",
-  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::UploadFileAsync_NullAgent_ThrowsArgumentNullExceptionAsync",
-]
-
-[[skip]]
 reason = "The Azure AI Search tool in Python must have a connection and an index name, so a tool without an index cannot exist. The case with an index is covered by the Python test for this tool."
 tests = [
   "FoundryAIToolTests.cs::FoundryAIToolTests::CreateAzureAISearchTool_PreservesOptionalIndexConfiguration",
-]
-
-[[skip]]
-reason = "Python has only the preview form of the browser tool (`browser_automation_preview`). The newer form `browser_automation` exists only in .NET."
-tests = [
-  "FoundryAIToolTests.cs::FoundryAIToolTests::CreateBrowserAutomationTool_ReturnsGaBrowserAutomationTool",
-  "FoundryAIToolTests.cs::FoundryAIToolTests::CreateBrowserAutomationTool_SerializesAsGaBrowserAutomationTool",
 ]
 
 [[skip]]
@@ -343,28 +251,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python takes the address of the project and the name of the agent as two values. Only .NET takes one long agent address and splits it into the two."
-tests = [
-  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_EmptyAgentName_Throws",
-  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_MissingAgentsSegment_Throws",
-  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_QueryAndFragmentStripped",
-  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_SovereignCloudHostNoApiPrefix_Parses",
-  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_SpecialCharsInName_Parses",
-  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_StandardShape_Parses",
-  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_TrailingSlash_Parses",
-  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_UppercaseAgentsSegment_Parses",
-  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_WrongSuffix_Throws",
-  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_HappyPath_ReturnsAgentNameAndProjectRoot",
-  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_StripsQueryAndFragment",
-  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_ThrowsOnMissingAgentsSegment",
-  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_ThrowsOnWrongSuffix",
-  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_TolerantOfCaseDifferencesOnAgentsSegment",
-  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_TolerantOfTrailingSlash",
-  "FoundryChatClientTests.cs::FoundryChatClientTests::Mode3_AgentEndpoint_ParsesAgentNameFromUrl",
-  "FoundryChatClientTests.cs::FoundryChatClientTests::Mode3_AgentEndpoint_MaterializedAIProjectClient_TargetsParsedProjectRoot",
-]
-
-[[skip]]
 reason = "C# only: these tests are about fields of the options object of the .NET SDK (address, agent name, application id)."
 tests = [
   "FoundryAgentTests.cs::FoundryAgentTests::AgentEndpointConstructor_OverridesCallerEndpointAndAgentName",
@@ -393,26 +279,6 @@ tests = [
 reason = "The body of this test is a copy of the test `..._WhenNoDefaultConversationIdIsProvidedAsync`, which is in the list of new tests. It sets no default id. If the session has an id, Python also behaves differently from the name of the test: the id of the session wins over the id of the run."
 tests = [
   "FoundryChatClientTests.cs::FoundryChatClientTests::EndToEnd_AgentReference_UsesPerRequestConversationId_EvenWhenDefaultConversationIdIsProvidedAsync",
-]
-
-[[skip]]
-reason = "Python has no user identity on a session and does not send the .NET header for it. A Python program that needs such a header sets it itself as an extra header. The rule that a bad header value never leaves is in the list of new tests."
-tests = [
-  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::UserIdentityPolicy_ProcessAsync_ProhibitedUserIdentityCharacter_ThrowsAsync",
-  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::UserIdentityPolicy_Process_ProhibitedUserIdentityCharacter_Throws",
-  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::UserIdentity_OmittedAfterParent_ClearsAsyncLocalScopeAsync",
-  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::UserIdentity_RoundTripsWithSessionSerializationAsync",
-  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::UserIdentity_SessionValueIsUsedAcrossRunsAsync",
-  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::CreateFoundryHostedAgentSessionAsync_ProhibitedUserIdentityCharacter_ThrowsAsync",
-  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::CreateFoundryHostedAgentSessionAsync_WhitespaceUserIdentity_ThrowsAsync",
-]
-
-[[skip]]
-reason = "Only .NET has a function that creates a session with a hosted session id, a conversation id and a user identity together. In Python the hosted session id is a normal value in the state of the session."
-tests = [
-  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::CreateFoundryHostedAgentSessionAsync_PinsHostedConversationAndUserIdentityAsync",
-  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::CreateFoundryHostedAgentSessionAsync_WithoutBindings_LeavesAllEmptyAsync",
-  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::CreateFoundryHostedAgentSessionAsync_WhitespaceHostedId_ThrowsAsync",
 ]
 
 [[skip]]
@@ -527,14 +393,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no way to build an agent from the full address of an agent. It takes the address of the project and the name of the agent."
-tests = [
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentEndpoint_ForwardsToolsToInnerChatOptions",
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentEndpoint_PopulatesNameAndIdFromSlugAndReusesProjectClient",
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentEndpoint_WithNullTools_DoesNotThrow",
-]
-
-[[skip]]
 reason = "Python behaves differently: a Foundry agent gets a random id, or the id that the caller gives. .NET makes the id from the name and the version, with `latest` for an empty version. The name of the agent is the same in both, see `test_raw_foundry_agent_chat_client_as_agent_preserves_client_type`."
 tests = [
   "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentReference_CreatesValidAgent",
@@ -543,26 +401,6 @@ tests = [
   "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentRecordWhitespaceVersion_CreatesAgentWithGeneratedId",
   "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentVersionEmptyVersion_CreatesAgentWithGeneratedId",
   "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentVersionWhitespaceVersion_CreatesAgentWithGeneratedId",
-]
-
-[[skip]]
-reason = "Python never reads the definition of an existing Foundry agent. It connects with the name and the version only, so it cannot compare the local functions with the definition or take the model from it."
-tests = [
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentRecord_CreatesValidAgent",
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentVersion_CreatesValidAgent",
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentVersion_WithRequireInvocableToolsFalse_AllowsDeclarativeFunctions",
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentRecordAndAdditionalTools_WhenDefinitionHasNoTools_ShouldNotThrow",
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentRecordAndNullTools_WorksCorrectly",
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_AdditionalAITools_WhenNotInTheDefinitionAreIgnored",
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::CreateAIAgentAsync_WithResponseToolsInDefinition_CreatesAgentSuccessfullyAsync",
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithFunctionToolsInDefinition_AcceptsDeclarativeFunctionAsync",
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithPartialToolSet_ReportsAllMissingFunctionsAsync",
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithDeclarativeFunctionFromDefinition_AcceptsDeclarativeFunctionAsync",
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithDeclarativeFunctionInDefinition_AcceptsDeclarativeFunctionAsync",
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithServerHostedTools_AddsToolsToAgentOptions",
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::ChatClientMetadata_WithAgentRecord_IsPopulatedCorrectly",
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::ChatClientMetadata_WithAgentVersion_IsPopulatedCorrectly",
-  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::ChatClientMetadata_WithDeclarativeAgentDefinition_SetsDefaultModelIdFromModel",
 ]
 
 [[skip]]
@@ -600,12 +438,6 @@ tests = [
 reason = "Python behaves differently: it always puts the name of the framework in front of the given `User-Agent`, also when the name is already there. .NET then leaves the header as it is."
 tests = [
   "AgentFrameworkUserAgentPolicyTests.cs::AgentFrameworkUserAgentPolicyTests::AgentFrameworkUserAgentPolicy_IsIdempotent_DoesNotDoubleStampAsync",
-]
-
-[[skip]]
-reason = "The test only shows that extra headers cause no error with a client that sends no HTTP request. It checks no result, and version 1 has no such client."
-tests = [
-  "ClientHeadersExtensionsTests.cs::ClientHeadersExtensionsTests::UseClientHeaders_OnNonOpenAIClient_IsSilentNoOpAsync",
 ]
 
 [[skip]]
@@ -671,37 +503,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Helpers for files and vector stores on the model service are not in version 1. The Python client has none."
-tests = [
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_EmptyFilesList_CreatesEmptyStoreAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_HonorsCancellationAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_MidUploadFailure_CleanupSwallowsDeleteErrorsAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_MidUploadFailure_DeletesAlreadyUploadedFilesAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_NullFilePaths_ThrowsArgumentNullExceptionAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_NullName_ThrowsArgumentExceptionAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_PollingTimeout_ThrowsTimeoutExceptionAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_PollsUntilStoreLeavesInProgress_Async",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_UploadsThenCreates_WithFileIds_ReturnsVectorStoreAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_WithExpiresAfter_SerializesLastActiveAtAnchorAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_WithNullExpiresAfter_OmitsExpirationPolicyAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteFileAsync_EmptyId_ThrowsArgumentExceptionAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteFileAsync_HonorsCancellationAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteFileAsync_Mode1_CallsDeleteOnFileClientAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteFileAsync_Mode2_CallsDeleteOnFileClientAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteFileAsync_NullId_ThrowsArgumentExceptionAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteVectorStoreAsync_HonorsCancellationAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteVectorStoreAsync_Mode1_CallsDeleteAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteVectorStoreAsync_Mode2_CallsDeleteAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteVectorStoreAsync_NullId_ThrowsArgumentExceptionAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_FileNotFound_ThrowsFileNotFoundExceptionAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_HonorsCancellationAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_Mode1_UploadsViaProjectOpenAIClientAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_Mode2_UploadsViaProjectOpenAIClientAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_Mode3_UploadsViaMaterializedProjectClientAsync",
-  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_NullFilePath_ThrowsArgumentNullExceptionAsync",
-]
-
-[[skip]]
 reason = "Python starts the update of the memories and never waits for its end. It has no call for that."
 tests = [
   "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_HonorsCancellationBeforePollingAsync",
@@ -726,12 +527,4 @@ tests = [
 reason = "Python behaves differently: a memory that has only spaces is kept, so the model gets the heading with an empty line. .NET drops it. An empty result is covered by `test_empty_search_results_no_messages`."
 tests = [
   "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::InvokingAsync_WhenSearchReturnsNoUsableMemories_ReturnsOnlyInputMessagesAsync",
-]
-
-[[skip]]
-reason = "Python has no functions to create, read or empty a memory store. A program does this with the SDK or in the portal."
-tests = [
-  "Memory/TestableAIProjectClientTests.cs::TestableAIProjectClientTests::CreateMemoryStoreAsync_MatchesSdkRequestAsync",
-  "Memory/TestableAIProjectClientTests.cs::TestableAIProjectClientTests::DeleteScopeAsync_MatchesSdkRequestAsync",
-  "Memory/TestableAIProjectClientTests.cs::TestableAIProjectClientTests::GetMemoryStoreAsync_MatchesSdkRequestAsync",
 ]

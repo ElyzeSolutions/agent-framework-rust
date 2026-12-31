@@ -1,0 +1,176 @@
+//! Long, damaged and shared histories.
+
+use std::fs;
+use std::time::{Duration, Instant};
+
+use agent_framework_agent::{FileHistory, SessionHistory, new_messages, remove_finished_approvals};
+use agent_framework_core::types::{Content, ErrorKind, Message, Role};
+use agent_framework_core::{HistoryStore, Session};
+use tempfile::{TempDir, tempdir};
+
+use crate::support::texts;
+
+fn files() -> (TempDir, FileHistory, Session) {
+    let folder = tempdir().unwrap();
+    let history = FileHistory::new(&folder).unwrap();
+    (folder, history, Session::with_id("s"))
+}
+
+#[tokio::test]
+async fn a_damaged_line_is_an_error_and_the_file_stays() {
+    let (_folder, history, session) = files();
+    let path = history.path_of("s");
+    let good = serde_json::to_string(&Message::user("one")).unwrap();
+    let nan = good.replace(
+        "\"additional_properties\":{}",
+        "\"additional_properties\":{\"x\":NaN}",
+    );
+    let damaged = [
+        nan.as_str(),
+        "{\"type\":\"message\"",
+        "{\"type\":\"message\",\"role\":\"user\",\"contents\":[1]}",
+        "null",
+    ];
+    for line in damaged {
+        let file = format!("{good}\n{line}\n");
+        fs::write(&path, &file).unwrap();
+        let error = history.load(&session).await.unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Storage);
+        assert!(error.to_string().contains(" 2 "), "{error}");
+        let new = [Message::user("new")];
+        history.save(&session, &new).await.unwrap_err();
+        assert_eq!(fs::read_to_string(&path).unwrap(), file);
+    }
+}
+
+#[tokio::test]
+async fn a_file_without_its_last_line_break_does_not_mix_two_messages() {
+    let (_folder, history, session) = files();
+    let old = serde_json::to_string(&Message::user("old")).unwrap();
+    fs::write(history.path_of("s"), old).unwrap();
+    let new = [Message::assistant("new")];
+    history.save(&session, &new).await.unwrap();
+    let loaded = history.load(&session).await.unwrap();
+    assert_eq!(texts(&loaded), ["old", "new"]);
+}
+
+#[tokio::test]
+async fn messages_that_compaction_took_out_stay_in_the_session() {
+    let session = Session::new();
+    let messages = [
+        Message::user("keep"),
+        Message::assistant("skip").with_property("_excluded", true),
+        Message::assistant("again").with_property("_excluded", false),
+    ];
+    let history = SessionHistory::new().skip_excluded();
+    history.save(&session, &messages).await.unwrap();
+    let loaded = history.load(&session).await.unwrap();
+    assert_eq!(texts(&loaded), ["keep", "again"]);
+    let all = SessionHistory::new().load(&session).await.unwrap();
+    assert_eq!(all, messages);
+}
+
+#[tokio::test]
+async fn sessions_do_not_share_a_history() {
+    let (_folder, history, _) = files();
+    let sessions = ["a/b", "a\\b", "A/B", "a"].map(Session::with_id);
+    for session in &sessions {
+        let message = [Message::user(session.id())];
+        history.save(session, &message).await.unwrap();
+    }
+    for session in &sessions {
+        let loaded = history.load(session).await.unwrap();
+        assert_eq!(texts(&loaded), [session.id()]);
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_link_out_of_the_folder_is_refused() {
+    let (folder, history, session) = files();
+    let outside = tempdir().unwrap();
+    let target = outside.path().join("other.jsonl");
+    fs::write(&target, "").unwrap();
+    std::os::unix::fs::symlink(&target, history.path_of("s")).unwrap();
+    let new = [Message::user("new")];
+    for error in [
+        history.load(&session).await.err(),
+        history.save(&session, &new).await.err(),
+    ] {
+        let error = error.unwrap().to_string();
+        assert!(error.contains("escaped storage directory"), "{error}");
+    }
+    assert_eq!(fs::read_to_string(target).unwrap(), "");
+    drop(folder);
+}
+
+#[tokio::test]
+async fn a_save_that_nobody_waits_for_ends_in_one_piece() {
+    let (_folder, history, session) = files();
+    for number in 0..20 {
+        let new = [Message::user(format!("{number}")), Message::assistant("ok")];
+        let save = history.save(&session, &new);
+        // The caller goes away in the middle.
+        let _ = tokio::time::timeout(Duration::from_micros(number * 20), save).await;
+    }
+    let loaded = history.load(&session).await.unwrap();
+    assert_eq!(loaded.len() % 2, 0);
+    for pair in loaded.chunks(2) {
+        assert_eq!(pair[1].text(), "ok");
+    }
+}
+
+/// Runs the work, and checks that it does not take minutes. A quadratic way needs some billion steps here.
+fn quickly<T>(work: impl FnOnce() -> T) -> T {
+    let start = Instant::now();
+    let value = work();
+    assert!(start.elapsed() < Duration::from_secs(30));
+    value
+}
+
+#[test]
+fn equal_messages_in_a_long_history_take_linear_time() {
+    let stored = vec![Message::user("yes"); 50_000];
+    let mut incoming = stored.clone();
+    incoming[25_000] = Message::assistant("no");
+    // The end of the stored ones is the start of the new ones.
+    let new = quickly(|| new_messages(&stored, &incoming));
+    assert_eq!(new.len(), 25_000);
+    incoming[25_000] = Message::user("yes");
+    incoming.push(Message::assistant("new"));
+    assert_eq!(quickly(|| new_messages(&stored, &incoming)).len(), 1);
+}
+
+#[test]
+fn many_approvals_take_linear_time() {
+    let round = |number: usize| {
+        let call = Content::function_call("same", "f", "{}");
+        let request = Content::approval_request(format!("a{number}"), call.clone());
+        let decision = request.to_approval_response(true).unwrap();
+        [
+            Message::new(Role::ASSISTANT, vec![call, request]),
+            Message::new(Role::USER, vec![decision]),
+            Message::tool(vec![Content::function_result("same", "done")]),
+        ]
+    };
+    let messages: Vec<_> = (0..30_000).flat_map(round).collect();
+    let left = quickly(|| remove_finished_approvals(messages));
+    assert_eq!(left.len(), 60_000);
+}
+
+#[tokio::test]
+async fn a_long_session_does_not_make_a_save_slower() {
+    let session = Session::new();
+    let history = SessionHistory::new();
+    let long = "x".repeat(500);
+    let start = Instant::now();
+    for number in 0..10_000 {
+        let turn = [
+            Message::user(format!("{number} {long}")),
+            Message::assistant(long.as_str()),
+        ];
+        history.save(&session, &turn).await.unwrap();
+    }
+    assert!(start.elapsed() < Duration::from_secs(30));
+    assert_eq!(history.load(&session).await.unwrap().len(), 20_000);
+}

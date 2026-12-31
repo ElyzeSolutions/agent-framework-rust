@@ -209,328 +209,6 @@ new = [
 "UsageDetailsTests.cs::UsageDetailsTests::Serialization_Roundtrips" = "core/tests/core/test_types.py::test_content_roundtrip_serialization"
 
 [[skip]]
-reason = "Routing between several model clients exists only in .NET. It is not in version 1."
-tests = [
-  "ChatRouting/RoutingChatClientTests.cs::RoutingChatClientTests::Create_DoesNotDisposeSelectedClient",
-  "ChatRouting/RoutingChatClientTests.cs::RoutingChatClientTests::Create_DoesNotReselectAfterFailure",
-  "ChatRouting/RoutingChatClientTests.cs::RoutingChatClientTests::Create_NullSelectionThrowsForNonStreamingAndStreaming",
-  "ChatRouting/RoutingChatClientTests.cs::RoutingChatClientTests::Create_RejectsNullMessagesForNonStreamingAndStreaming",
-  "ChatRouting/RoutingChatClientTests.cs::RoutingChatClientTests::Create_RejectsNullSelector",
-  "ChatRouting/RoutingChatClientTests.cs::RoutingChatClientTests::Create_SelectsClientForRequest",
-  "ChatRouting/RoutingChatClientTests.cs::RoutingChatClientTests::GetService_ReturnsSelfAndNullForUnknownOrKeyed",
-  "ChatRouting/RoutingContextTests.cs::RoutingContextTests::RoutingContext_CarriesRequestInputs",
-]
-
-[[skip]]
-reason = "Vector stores and embeddings are not in version 1."
-tests = [
-  "Embeddings/BinaryEmbeddingTests.cs::BinaryEmbeddingTests::Ctor_Roundtrips",
-  "Embeddings/BinaryEmbeddingTests.cs::BinaryEmbeddingTests::Derialization_InvalidBinaryEmbedding_Throws",
-  "Embeddings/BinaryEmbeddingTests.cs::BinaryEmbeddingTests::Derialization_SupportsEncodedBits",
-  "Embeddings/BinaryEmbeddingTests.cs::BinaryEmbeddingTests::Properties_Roundtrips",
-  "Embeddings/BinaryEmbeddingTests.cs::BinaryEmbeddingTests::Serialization_Roundtrips",
-  "Embeddings/DelegatingEmbeddingGeneratorTests.cs::DelegatingEmbeddingGeneratorTests::GenerateEmbeddingsDefaultsToInnerServiceAsync",
-  "Embeddings/DelegatingEmbeddingGeneratorTests.cs::DelegatingEmbeddingGeneratorTests::GetServiceDelegatesToInnerIfKeyIsNotNull",
-  "Embeddings/DelegatingEmbeddingGeneratorTests.cs::DelegatingEmbeddingGeneratorTests::GetServiceDelegatesToInnerIfNotCompatibleWithRequest",
-  "Embeddings/DelegatingEmbeddingGeneratorTests.cs::DelegatingEmbeddingGeneratorTests::GetServiceReturnsSelfIfCompatibleWithRequestAndKeyIsNull",
-  "Embeddings/DelegatingEmbeddingGeneratorTests.cs::DelegatingEmbeddingGeneratorTests::GetServiceThrowsForNullType",
-  "Embeddings/DelegatingEmbeddingGeneratorTests.cs::DelegatingEmbeddingGeneratorTests::RequiresInnerService",
-  "Embeddings/EmbeddingGenerationOptionsTests.cs::EmbeddingGenerationOptionsTests::Constructor_Parameterless_PropsDefaulted",
-  "Embeddings/EmbeddingGenerationOptionsTests.cs::EmbeddingGenerationOptionsTests::CopyConstructor_Null_Valid",
-  "Embeddings/EmbeddingGenerationOptionsTests.cs::EmbeddingGenerationOptionsTests::CopyConstructors_EnableHierarchyCloning",
-  "Embeddings/EmbeddingGenerationOptionsTests.cs::EmbeddingGenerationOptionsTests::InvalidArgs_Throws",
-  "Embeddings/EmbeddingGenerationOptionsTests.cs::EmbeddingGenerationOptionsTests::JsonDeserialization_KnownPayload",
-  "Embeddings/EmbeddingGenerationOptionsTests.cs::EmbeddingGenerationOptionsTests::JsonSerialization_Roundtrips",
-  "Embeddings/EmbeddingGenerationOptionsTests.cs::EmbeddingGenerationOptionsTests::Properties_Roundtrip",
-  "Embeddings/EmbeddingGeneratorExtensionsTests.cs::EmbeddingGeneratorExtensionsTests::GenerateAndZipEmbeddingsAsync_ReturnsExpectedList",
-  "Embeddings/EmbeddingGeneratorExtensionsTests.cs::EmbeddingGeneratorExtensionsTests::GenerateAsync_InvalidArgs_ThrowsAsync",
-  "Embeddings/EmbeddingGeneratorExtensionsTests.cs::EmbeddingGeneratorExtensionsTests::GenerateAsync_ReturnsSingleEmbeddingAsync",
-  "Embeddings/EmbeddingGeneratorExtensionsTests.cs::EmbeddingGeneratorExtensionsTests::GetRequiredService_InvalidArgs_Throws",
-  "Embeddings/EmbeddingGeneratorExtensionsTests.cs::EmbeddingGeneratorExtensionsTests::GetService_InvalidArgs_Throws",
-  "Embeddings/EmbeddingGeneratorExtensionsTests.cs::EmbeddingGeneratorExtensionsTests::GetService_ValidService_Returned",
-  "Embeddings/EmbeddingGeneratorMetadataTests.cs::EmbeddingGeneratorMetadataTests::Constructor_NullValues_AllowedAndRoundtrip",
-  "Embeddings/EmbeddingGeneratorMetadataTests.cs::EmbeddingGeneratorMetadataTests::Constructor_Value_Roundtrips",
-  "Embeddings/EmbeddingTests.cs::EmbeddingTests::Embedding_Byte_SerializationRoundtrips",
-  "Embeddings/EmbeddingTests.cs::EmbeddingTests::Embedding_Ctor_Roundtrips",
-  "Embeddings/EmbeddingTests.cs::EmbeddingTests::Embedding_Double_SerializationRoundtrips",
-  "Embeddings/EmbeddingTests.cs::EmbeddingTests::Embedding_Half_SerializationRoundtrips",
-  "Embeddings/EmbeddingTests.cs::EmbeddingTests::Embedding_SByte_SerializationRoundtrips",
-  "Embeddings/EmbeddingTests.cs::EmbeddingTests::Embedding_Single_SerializationRoundtrips",
-  "Embeddings/EmbeddingTests.cs::EmbeddingTests::JsonDeserialization_KnownPayload",
-  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Add",
-  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::AddRange",
-  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Clear",
-  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Ctor_InvalidArgs_Throws",
-  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Ctor_RoundtripsEnumerable",
-  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Ctor_ValidArgs_NoExceptions",
-  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Generator_SupportsCovariantInput",
-  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Indexer",
-  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Indexer_InvalidIndex_Throws",
-  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Insert",
-  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Properties_Roundtrip",
-  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Remove",
-  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::RemoveAt",
-]
-
-[[skip]]
-reason = "The client for files on the model service is not in version 1."
-tests = [
-  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::DeleteAsyncDefaultsToInnerClientAsync",
-  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::DisposeDisposesInnerClient",
-  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::DownloadAsyncDefaultsToInnerClientAsync",
-  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::GetFileInfoAsyncDefaultsToInnerClientAsync",
-  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::GetServiceDelegatesToInnerForOtherTypes",
-  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::GetServiceDelegatesToInnerIfKeyIsNotNull",
-  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::GetServiceReturnsSelfForIHostedFileClientType",
-  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::GetServiceThrowsForNullType",
-  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::ListFilesAsyncDefaultsToInnerClientAsync",
-  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::RequiresInnerClient",
-  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::UploadAsyncDefaultsToInnerClientAsync",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsDataContentAsync_EmptyFileId_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsDataContentAsync_NullClient_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsDataContentAsync_NullFileId_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsDataContentAsync_ReturnsCorrectDataContent",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsDataContentAsync_WhitespaceFileId_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsync_HostedFileContent_ExplicitOptionsScopeWins",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsync_HostedFileContent_FlowsScope",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsync_HostedFileContent_NullClient_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsync_HostedFileContent_NullContent_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsync_HostedFileContent_PassesFileId",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_DirectoryPath_NoFileName_UsesFileId",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_DirectoryPath_UsesFileName",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_EmptyDestinationPath_UsesCurrentDirectory",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_EmptyFileId_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_FileAlreadyExists_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_NullClient_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_NullDestinationPath_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_NullFileId_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_SavesStreamToFilePath",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_WhitespaceFileId_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetMetadata_CallsGetServiceWithCorrectType",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetMetadata_NullClient_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetRequiredServiceNonGeneric_NotFound_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetRequiredServiceNonGeneric_NullClient_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetRequiredServiceNonGeneric_NullServiceType_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetRequiredServiceNonGeneric_ReturnsService",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetRequiredService_NotFound_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetRequiredService_NullClient_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetRequiredService_ReturnsService",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetRequiredService_WithKey_PassesKey",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetServiceGeneric_CallsGetServiceWithCorrectType",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetServiceGeneric_NullClient_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetServiceGeneric_WithKey_PassesKey",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::UploadAsync_DataContent_NullClient_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::UploadAsync_DataContent_NullContent_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::UploadAsync_DataContent_PassesCorrectArgs",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::UploadAsync_FilePath_CreatesStreamAndInfersMediaType",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::UploadAsync_FilePath_EmptyPath_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::UploadAsync_FilePath_NullClient_Throws",
-  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::UploadAsync_FilePath_NullPath_Throws",
-  "Files/HostedFileClientMetadataTests.cs::HostedFileClientMetadataTests::Constructor_WithBothValues_Roundtrips",
-  "Files/HostedFileClientMetadataTests.cs::HostedFileClientMetadataTests::Constructor_WithOnlyProviderName",
-  "Files/HostedFileClientMetadataTests.cs::HostedFileClientMetadataTests::Constructor_WithOnlyProviderUri",
-  "Files/HostedFileClientMetadataTests.cs::HostedFileClientMetadataTests::DefaultConstructor_PropertiesAreNull",
-  "Files/HostedFileClientOptionsTests.cs::HostedFileClientOptionsTests::CopyConstructor_Null_Valid",
-  "Files/HostedFileClientOptionsTests.cs::HostedFileClientOptionsTests::CopyConstructors_EnableHierarchyCloning",
-  "Files/HostedFileClientOptionsTests.cs::HostedFileClientOptionsTests::JsonSerialization_Roundtrips",
-  "Files/HostedFileClientOptionsTests.cs::HostedFileClientOptionsTests::PropsDefault",
-  "Files/HostedFileClientOptionsTests.cs::HostedFileClientOptionsTests::PropsRoundtrip",
-  "Files/HostedFileDownloadStreamTests.cs::HostedFileDownloadStreamTests::CanWrite_ReturnsFalse",
-  "Files/HostedFileDownloadStreamTests.cs::HostedFileDownloadStreamTests::Defaults_ReturnNull",
-  "Files/HostedFileDownloadStreamTests.cs::HostedFileDownloadStreamTests::ToDataContentAsync_BuffersStreamContent",
-  "Files/HostedFileDownloadStreamTests.cs::HostedFileDownloadStreamTests::ToDataContentAsync_EmptyStream_ReturnsEmptyData",
-  "Files/HostedFileDownloadStreamTests.cs::HostedFileDownloadStreamTests::ToDataContentAsync_NullMediaType_DefaultsToOctetStream",
-  "Files/HostedFileDownloadStreamTests.cs::HostedFileDownloadStreamTests::WriteApis_ThrowNotSupportedException",
-]
-
-[[skip]]
-reason = "Clients for image generation are not in version 1."
-tests = [
-  "Image/DelegatingImageGeneratorTests.cs::DelegatingImageGeneratorTests::Dispose_MultipleCallsSafe",
-  "Image/DelegatingImageGeneratorTests.cs::DelegatingImageGeneratorTests::Dispose_SetsFlag",
-  "Image/DelegatingImageGeneratorTests.cs::DelegatingImageGeneratorTests::GenerateImagesAsyncDefaultsToInnerGeneratorAsync",
-  "Image/DelegatingImageGeneratorTests.cs::DelegatingImageGeneratorTests::GetServiceDelegatesToInnerIfKeyIsNotNull",
-  "Image/DelegatingImageGeneratorTests.cs::DelegatingImageGeneratorTests::GetServiceDelegatesToInnerIfNotCompatibleWithRequest",
-  "Image/DelegatingImageGeneratorTests.cs::DelegatingImageGeneratorTests::GetServiceReturnsSelfIfCompatibleWithRequestAndKeyIsNull",
-  "Image/DelegatingImageGeneratorTests.cs::DelegatingImageGeneratorTests::GetServiceThrowsForNullType",
-  "Image/DelegatingImageGeneratorTests.cs::DelegatingImageGeneratorTests::RequiresInnerImageGenerator",
-  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::Clone_CreatesIndependentCopy",
-  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::Constructor_Parameterless_PropsDefaulted",
-  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::CopyConstructor_Null_Valid",
-  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::CopyConstructors_EnableHierarchyCloning",
-  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::ImageGenerationResponseFormat_JsonSerialization_Roundtrips",
-  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::ImageGenerationResponseFormat_Values_AreValid",
-  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::JsonDeserialization_KnownPayload",
-  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::JsonSerialization_Roundtrips",
-  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::Properties_Roundtrip",
-  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::Constructor_List_PropsRoundtrip",
-  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::Constructor_Parameterless_PropsDefaulted",
-  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::Contents_SetNull_ReturnsEmpty",
-  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::Contents_Set_Roundtrips",
-  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::JsonDeserialization_KnownPayload",
-  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::JsonSerialization_Empty_Roundtrips",
-  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::JsonSerialization_Roundtrips",
-  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::JsonSerialization_WithVariousContentTypes_Roundtrips",
-  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::RawRepresentation_Roundtrips",
-  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::EditImageAsync_AllMethods_PassDefaultOptionsAndCancellation",
-  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::EditImageAsync_ByteArray_CallsGenerateImagesAsync",
-  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::EditImageAsync_ByteArray_InfersCorrectMediaType",
-  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::EditImageAsync_ByteArray_NullFileName_Throws",
-  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::EditImageAsync_ByteArray_NullGenerator_Throws",
-  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::EditImageAsync_ByteArray_NullPrompt_Throws",
-  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::EditImageAsync_DataContent_CallsGenerateImagesAsync",
-  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::EditImageAsync_DataContent_NullArguments_Throws",
-  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::GetService_InvalidArgs_Throws",
-  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::GetService_ReturnsCorrectType",
-  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::GetService_ValidGenerator_CallsUnderlyingGetService",
-  "Image/ImageGeneratorMetadataTests.cs::ImageGeneratorMetadataTests::Constructor_NullValues_AllowedAndRoundtrip",
-  "Image/ImageGeneratorMetadataTests.cs::ImageGeneratorMetadataTests::Constructor_Value_Roundtrips",
-  "Image/ImageGeneratorTests.cs::ImageGeneratorTests::Dispose_MultipleCallsSafe",
-  "Image/ImageGeneratorTests.cs::ImageGeneratorTests::Dispose_SetsFlag",
-  "Image/ImageGeneratorTests.cs::ImageGeneratorTests::GenerateImagesAsync_CallsCallback",
-  "Image/ImageGeneratorTests.cs::ImageGeneratorTests::GenerateImagesAsync_NoCallback_ReturnsEmptyResponse",
-  "Image/ImageGeneratorTests.cs::ImageGeneratorTests::GenerateImagesAsync_WithEditRequest_PassesThroughCorrectly",
-  "Image/ImageGeneratorTests.cs::ImageGeneratorTests::GenerateImagesAsync_WithOptions_PassesThroughCorrectly",
-  "Image/ImageGeneratorTests.cs::ImageGeneratorTests::GetService_WithServiceKey_ReturnsNull",
-  "Image/ImageGeneratorTests.cs::ImageGeneratorTests::GetService_WithoutServiceKey_CallsCallback",
-]
-
-[[skip]]
-reason = "Clients for spoken conversations are not in version 1."
-tests = [
-  "Realtime/RealtimeAudioFormatTests.cs::RealtimeAudioFormatTests::Constructor_SetsProperties",
-  "Realtime/RealtimeAudioFormatTests.cs::RealtimeAudioFormatTests::Properties_Roundtrip",
-  "Realtime/RealtimeClientMessageTests.cs::RealtimeClientMessageTests::ConversationItemCreateMessage_Constructor_SetsProperties",
-  "Realtime/RealtimeClientMessageTests.cs::RealtimeClientMessageTests::ConversationItemCreateMessage_InheritsClientMessage",
-  "Realtime/RealtimeClientMessageTests.cs::RealtimeClientMessageTests::ConversationItemCreateMessage_Properties_Roundtrip",
-  "Realtime/RealtimeClientMessageTests.cs::RealtimeClientMessageTests::InputAudioBufferAppendMessage_Constructor_SetsContent",
-  "Realtime/RealtimeClientMessageTests.cs::RealtimeClientMessageTests::InputAudioBufferAppendMessage_InheritsClientMessage",
-  "Realtime/RealtimeClientMessageTests.cs::RealtimeClientMessageTests::InputAudioBufferAppendMessage_Properties_Roundtrip",
-  "Realtime/RealtimeClientMessageTests.cs::RealtimeClientMessageTests::InputAudioBufferCommitMessage_Constructor",
-  "Realtime/RealtimeClientMessageTests.cs::RealtimeClientMessageTests::RealtimeClientMessage_DefaultProperties",
-  "Realtime/RealtimeClientMessageTests.cs::RealtimeClientMessageTests::RealtimeClientMessage_Properties_Roundtrip",
-  "Realtime/RealtimeClientMessageTests.cs::RealtimeClientMessageTests::ResponseCreateMessage_DefaultProperties",
-  "Realtime/RealtimeClientMessageTests.cs::RealtimeClientMessageTests::ResponseCreateMessage_InheritsClientMessage",
-  "Realtime/RealtimeClientMessageTests.cs::RealtimeClientMessageTests::ResponseCreateMessage_Properties_Roundtrip",
-  "Realtime/RealtimeConversationItemTests.cs::RealtimeConversationItemTests::Constructor_WithAllArgs_PropsRoundtrip",
-  "Realtime/RealtimeConversationItemTests.cs::RealtimeConversationItemTests::Constructor_WithContentsOnly_PropsDefaulted",
-  "Realtime/RealtimeConversationItemTests.cs::RealtimeConversationItemTests::Constructor_WithFunctionContent_NoIdOrRole",
-  "Realtime/RealtimeConversationItemTests.cs::RealtimeConversationItemTests::Properties_Roundtrip",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::ErrorMessage_Constructor_SetsType",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::ErrorMessage_DefaultProperties",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::ErrorMessage_Properties_Roundtrip",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::InputAudioTranscriptionMessage_Constructor_SetsType",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::InputAudioTranscriptionMessage_DefaultProperties",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::InputAudioTranscriptionMessage_Properties_Roundtrip",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::OutputTextAudioMessage_Constructor_SetsType",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::OutputTextAudioMessage_DefaultProperties",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::OutputTextAudioMessage_Properties_Roundtrip",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::RealtimeServerMessage_DefaultProperties",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::RealtimeServerMessage_Properties_Roundtrip",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::ResponseCreatedMessage_Constructor_SetsType",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::ResponseCreatedMessage_DefaultProperties",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::ResponseCreatedMessage_Properties_Roundtrip",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::ResponseOutputItemMessage_Constructor_SetsType",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::ResponseOutputItemMessage_DefaultProperties",
-  "Realtime/RealtimeServerMessageTests.cs::RealtimeServerMessageTests::ResponseOutputItemMessage_Properties_Roundtrip",
-  "Realtime/RealtimeSessionOptionsTests.cs::RealtimeSessionOptionsTests::Constructor_Parameterless_PropsDefaulted",
-  "Realtime/RealtimeSessionOptionsTests.cs::RealtimeSessionOptionsTests::Properties_Roundtrip",
-  "Realtime/RealtimeSessionOptionsTests.cs::RealtimeSessionOptionsTests::TranscriptionOptions_PromptDefaultsToNull",
-  "Realtime/RealtimeSessionOptionsTests.cs::RealtimeSessionOptionsTests::TranscriptionOptions_Properties_Roundtrip",
-  "Realtime/RealtimeSessionOptionsTests.cs::RealtimeSessionOptionsTests::VoiceActivityDetectionOptions_DefaultValues",
-  "Realtime/RealtimeSessionOptionsTests.cs::RealtimeSessionOptionsTests::VoiceActivityDetectionOptions_Properties_Roundtrip",
-  "Realtime/RealtimeSessionOptionsTests.cs::RealtimeSessionOptionsTests::VoiceActivityDetection_DefaultsToNull",
-  "Realtime/RealtimeSessionOptionsTests.cs::RealtimeSessionOptionsTests::VoiceActivityDetection_Roundtrip",
-]
-
-[[skip]]
-reason = "Clients for speech are not in version 1."
-tests = [
-  "SpeechToText/DelegatingSpeechToTextClientTests.cs::DelegatingSpeechToTextClientTests::GetServiceDelegatesToInnerIfKeyIsNotNull",
-  "SpeechToText/DelegatingSpeechToTextClientTests.cs::DelegatingSpeechToTextClientTests::GetServiceDelegatesToInnerIfNotCompatibleWithRequest",
-  "SpeechToText/DelegatingSpeechToTextClientTests.cs::DelegatingSpeechToTextClientTests::GetServiceReturnsSelfIfCompatibleWithRequestAndKeyIsNull",
-  "SpeechToText/DelegatingSpeechToTextClientTests.cs::DelegatingSpeechToTextClientTests::GetServiceThrowsForNullType",
-  "SpeechToText/DelegatingSpeechToTextClientTests.cs::DelegatingSpeechToTextClientTests::GetStreamingTextAsyncDefaultsToInnerClientAsync",
-  "SpeechToText/DelegatingSpeechToTextClientTests.cs::DelegatingSpeechToTextClientTests::GetTextAsyncDefaultsToInnerClientAsync",
-  "SpeechToText/DelegatingSpeechToTextClientTests.cs::DelegatingSpeechToTextClientTests::RequiresInnerSpeechToTextClient",
-  "SpeechToText/SpeechToTextClientExtensionsTests.cs::SpeechToTextClientExtensionsTests::GetService_InvalidArgs_Throws",
-  "SpeechToText/SpeechToTextClientExtensionsTests.cs::SpeechToTextClientExtensionsTests::GetStreamingTextAsync_CreatesTextMessageAsync",
-  "SpeechToText/SpeechToTextClientExtensionsTests.cs::SpeechToTextClientExtensionsTests::GetStreamingTextAsync_InvalidArgs_Throws",
-  "SpeechToText/SpeechToTextClientExtensionsTests.cs::SpeechToTextClientExtensionsTests::GetTextAsync_InvalidArgs_Throws",
-  "SpeechToText/SpeechToTextClientMetadataTests.cs::SpeechToTextClientMetadataTests::Constructor_NullValues_AllowedAndRoundtrip",
-  "SpeechToText/SpeechToTextClientMetadataTests.cs::SpeechToTextClientMetadataTests::Constructor_Value_Roundtrips",
-  "SpeechToText/SpeechToTextClientTests.cs::SpeechToTextClientTests::GetStreamingTextAsync_CreatesStreamingUpdatesAsync",
-  "SpeechToText/SpeechToTextClientTests.cs::SpeechToTextClientTests::GetTextAsync_CreatesTextMessageAsync",
-  "SpeechToText/SpeechToTextOptionsTests.cs::SpeechToTextOptionsTests::Constructor_Parameterless_PropsDefaulted",
-  "SpeechToText/SpeechToTextOptionsTests.cs::SpeechToTextOptionsTests::CopyConstructor_Null_Valid",
-  "SpeechToText/SpeechToTextOptionsTests.cs::SpeechToTextOptionsTests::CopyConstructors_EnableHierarchyCloning",
-  "SpeechToText/SpeechToTextOptionsTests.cs::SpeechToTextOptionsTests::JsonDeserialization_KnownPayload",
-  "SpeechToText/SpeechToTextOptionsTests.cs::SpeechToTextOptionsTests::JsonSerialization_Roundtrips",
-  "SpeechToText/SpeechToTextOptionsTests.cs::SpeechToTextOptionsTests::Properties_Roundtrip",
-  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::Constructor_InvalidArgs_Throws",
-  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::Constructor_List_InvalidArgs_Throws",
-  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::Constructor_List_PropsRoundtrip",
-  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::Constructor_Parameterless_PropsDefaulted",
-  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::Constructor_String_PropsRoundtrip",
-  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::JsonDeserialization_KnownPayload",
-  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::JsonSerialization_Roundtrips",
-  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::Properties_Roundtrip",
-  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::ToSpeechToTextResponseUpdates_ReturnsExpectedUpdate",
-  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::ToString_OutputsText",
-  "SpeechToText/SpeechToTextResponseUpdateExtensionsTests.cs::SpeechToTextResponseUpdateExtensionsTests::InvalidArgs_Throws",
-  "SpeechToText/SpeechToTextResponseUpdateExtensionsTests.cs::SpeechToTextResponseUpdateExtensionsTests::ToSpeechToTextResponse_Coalescing_VariousSequenceAndGapLengths",
-  "SpeechToText/SpeechToTextResponseUpdateExtensionsTests.cs::SpeechToTextResponseUpdateExtensionsTests::ToSpeechToTextResponse_SuccessfullyCreatesResponse",
-  "SpeechToText/SpeechToTextResponseUpdateExtensionsTests.cs::SpeechToTextResponseUpdateExtensionsTests::ToSpeechToTextResponse_UsageContentExtractedFromContents",
-  "SpeechToText/SpeechToTextResponseUpdateKindTests.cs::SpeechToTextResponseUpdateKindTests::Constructor_NullOrWhiteSpace_Throws",
-  "SpeechToText/SpeechToTextResponseUpdateKindTests.cs::SpeechToTextResponseUpdateKindTests::Constructor_Value_Roundtrips",
-  "SpeechToText/SpeechToTextResponseUpdateKindTests.cs::SpeechToTextResponseUpdateKindTests::Equality_UsesOrdinalIgnoreCaseComparison",
-  "SpeechToText/SpeechToTextResponseUpdateKindTests.cs::SpeechToTextResponseUpdateKindTests::JsonSerialization_Roundtrips",
-  "SpeechToText/SpeechToTextResponseUpdateKindTests.cs::SpeechToTextResponseUpdateKindTests::Singletons_UseKnownValues",
-  "SpeechToText/SpeechToTextResponseUpdateTests.cs::SpeechToTextResponseUpdateTests::Constructor_PropsDefaulted",
-  "SpeechToText/SpeechToTextResponseUpdateTests.cs::SpeechToTextResponseUpdateTests::JsonDeserialization_KnownPayload",
-  "SpeechToText/SpeechToTextResponseUpdateTests.cs::SpeechToTextResponseUpdateTests::JsonSerialization_Roundtrips",
-  "SpeechToText/SpeechToTextResponseUpdateTests.cs::SpeechToTextResponseUpdateTests::Properties_Roundtrip",
-  "SpeechToText/SpeechToTextResponseUpdateTests.cs::SpeechToTextResponseUpdateTests::Text_Get_UsesFirstTextContent",
-  "TextToSpeech/DelegatingTextToSpeechClientTests.cs::DelegatingTextToSpeechClientTests::GetAudioAsyncDefaultsToInnerClientAsync",
-  "TextToSpeech/DelegatingTextToSpeechClientTests.cs::DelegatingTextToSpeechClientTests::GetServiceDelegatesToInnerIfKeyIsNotNull",
-  "TextToSpeech/DelegatingTextToSpeechClientTests.cs::DelegatingTextToSpeechClientTests::GetServiceDelegatesToInnerIfNotCompatibleWithRequest",
-  "TextToSpeech/DelegatingTextToSpeechClientTests.cs::DelegatingTextToSpeechClientTests::GetServiceReturnsSelfIfCompatibleWithRequestAndKeyIsNull",
-  "TextToSpeech/DelegatingTextToSpeechClientTests.cs::DelegatingTextToSpeechClientTests::GetServiceThrowsForNullType",
-  "TextToSpeech/DelegatingTextToSpeechClientTests.cs::DelegatingTextToSpeechClientTests::GetStreamingAudioAsyncDefaultsToInnerClientAsync",
-  "TextToSpeech/DelegatingTextToSpeechClientTests.cs::DelegatingTextToSpeechClientTests::RequiresInnerTextToSpeechClient",
-  "TextToSpeech/TextToSpeechClientExtensionsTests.cs::TextToSpeechClientExtensionsTests::GetService_InvalidArgs_Throws",
-  "TextToSpeech/TextToSpeechClientMetadataTests.cs::TextToSpeechClientMetadataTests::Constructor_NullValues_AllowedAndRoundtrip",
-  "TextToSpeech/TextToSpeechClientMetadataTests.cs::TextToSpeechClientMetadataTests::Constructor_Value_Roundtrips",
-  "TextToSpeech/TextToSpeechClientTests.cs::TextToSpeechClientTests::GetAudioAsync_CreatesAudioResponseAsync",
-  "TextToSpeech/TextToSpeechClientTests.cs::TextToSpeechClientTests::GetStreamingAudioAsync_CreatesStreamingUpdatesAsync",
-  "TextToSpeech/TextToSpeechOptionsTests.cs::TextToSpeechOptionsTests::Constructor_Parameterless_PropsDefaulted",
-  "TextToSpeech/TextToSpeechOptionsTests.cs::TextToSpeechOptionsTests::CopyConstructor_Null_Valid",
-  "TextToSpeech/TextToSpeechOptionsTests.cs::TextToSpeechOptionsTests::CopyConstructors_EnableHierarchyCloning",
-  "TextToSpeech/TextToSpeechOptionsTests.cs::TextToSpeechOptionsTests::JsonDeserialization_KnownPayload",
-  "TextToSpeech/TextToSpeechOptionsTests.cs::TextToSpeechOptionsTests::JsonSerialization_Roundtrips",
-  "TextToSpeech/TextToSpeechOptionsTests.cs::TextToSpeechOptionsTests::Properties_Roundtrip",
-  "TextToSpeech/TextToSpeechResponseTests.cs::TextToSpeechResponseTests::Constructor_InvalidArgs_Throws",
-  "TextToSpeech/TextToSpeechResponseTests.cs::TextToSpeechResponseTests::Constructor_List_PropsRoundtrip",
-  "TextToSpeech/TextToSpeechResponseTests.cs::TextToSpeechResponseTests::Constructor_Parameterless_PropsDefaulted",
-  "TextToSpeech/TextToSpeechResponseTests.cs::TextToSpeechResponseTests::JsonDeserialization_KnownPayload",
-  "TextToSpeech/TextToSpeechResponseTests.cs::TextToSpeechResponseTests::JsonSerialization_Roundtrips",
-  "TextToSpeech/TextToSpeechResponseTests.cs::TextToSpeechResponseTests::Properties_Roundtrip",
-  "TextToSpeech/TextToSpeechResponseTests.cs::TextToSpeechResponseTests::ToTextToSpeechResponseUpdates_ReturnsExpectedUpdate",
-  "TextToSpeech/TextToSpeechResponseUpdateExtensionsTests.cs::TextToSpeechResponseUpdateExtensionsTests::InvalidArgs_Throws",
-  "TextToSpeech/TextToSpeechResponseUpdateExtensionsTests.cs::TextToSpeechResponseUpdateExtensionsTests::ToTextToSpeechResponse_SuccessfullyCreatesResponse",
-  "TextToSpeech/TextToSpeechResponseUpdateExtensionsTests.cs::TextToSpeechResponseUpdateExtensionsTests::ToTextToSpeechResponse_UsageContentExtractedFromContents",
-  "TextToSpeech/TextToSpeechResponseUpdateKindTests.cs::TextToSpeechResponseUpdateKindTests::Constructor_NullOrWhiteSpace_Throws",
-  "TextToSpeech/TextToSpeechResponseUpdateKindTests.cs::TextToSpeechResponseUpdateKindTests::Constructor_Value_Roundtrips",
-  "TextToSpeech/TextToSpeechResponseUpdateKindTests.cs::TextToSpeechResponseUpdateKindTests::Equality_UsesOrdinalIgnoreCaseComparison",
-  "TextToSpeech/TextToSpeechResponseUpdateKindTests.cs::TextToSpeechResponseUpdateKindTests::JsonSerialization_Roundtrips",
-  "TextToSpeech/TextToSpeechResponseUpdateKindTests.cs::TextToSpeechResponseUpdateKindTests::Singletons_UseKnownValues",
-  "TextToSpeech/TextToSpeechResponseUpdateTests.cs::TextToSpeechResponseUpdateTests::Constructor_PropsDefaulted",
-  "TextToSpeech/TextToSpeechResponseUpdateTests.cs::TextToSpeechResponseUpdateTests::JsonDeserialization_KnownPayload",
-  "TextToSpeech/TextToSpeechResponseUpdateTests.cs::TextToSpeechResponseUpdateTests::JsonSerialization_Roundtrips",
-  "TextToSpeech/TextToSpeechResponseUpdateTests.cs::TextToSpeechResponseUpdateTests::Properties_Roundtrip",
-]
-
-[[skip]]
 reason = "Another .NET test in the `new` list of this file already proves the rule. This one repeats it for another C# type or another C# annotation."
 tests = [
   "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::ClassWithNullableMaxLengthProperty_ReturnsExpectedSchema",
@@ -605,14 +283,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no wrapper class around a tool. Function middleware does this work, and it has its own Python tests."
-tests = [
-  "Functions/DelegatingAIFunctionTests.cs::DelegatingAIFunctionTests::DefaultOverrides_DelegateToInnerFunction",
-  "Functions/DelegatingAIFunctionTests.cs::DelegatingAIFunctionTests::OverriddenInvocation_SuccessfullyInvoked",
-  "Functions/DelegatingAIFunctionTests.cs::DelegatingAIFunctionTests::Virtuals_AllOverridden",
-]
-
-[[skip]]
 reason = "The answer format \"any JSON\" has no schema, so there is nothing to change. Python sends only `{\"type\": \"json_object\"}` for it."
 tests = [
   "Utilities/AIJsonSchemaTransformCacheTests.cs::AIJsonSchemaTransformCacheTests::ChatResponseFormat_NullFormatReturnsNullSchema",
@@ -648,13 +318,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "A .NET helper that makes a hash of values, for example as the key of an answer cache. Python 1.29.0 has no public helper for this, and version 1 has no answer cache."
-tests = [
-  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::HashData_Idempotent",
-  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::HashData_IndentationInvariant",
-]
-
-[[skip]]
 reason = "C# callbacks and options that change a schema while it is built from a method. In Python the description is on the parameter, and a caller who wants another schema gives the finished schema."
 tests = [
   "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_InvokesIncludeParameterCallbackForEveryParameter",
@@ -665,13 +328,6 @@ tests = [
   "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_ParameterDescriptionProvider_ReturnsNull_UsesAttributeDescriptions",
   "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateJsonSchema_UserDefinedTransformer",
   "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateJsonSchema_OverriddenParameters_GeneratesExpectedJsonSchema",
-]
-
-[[skip]]
-reason = "Schema changes for providers that are not in version 1: the keyword `nullable` in place of the type null, and the default as a sentence in the description. Python does neither."
-tests = [
-  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::TransformJsonSchema_UseNullableKeyword",
-  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::TransformJsonSchema_MoveDefaultKeywordToDescription",
 ]
 
 [[skip]]
@@ -805,12 +461,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no date on a message, only on updates and responses."
-tests = [
-  "ChatCompletion/ChatMessageTests.cs::ChatMessageTests::CreatedAt_Roundtrips",
-]
-
-[[skip]]
 reason = "Python behaves differently: it accepts any text as a role or a finish reason, .NET refuses an empty or blank one."
 tests = [
   "ChatCompletion/ChatRoleTests.cs::ChatRoleTests::Constructor_NullOrWhiteSpace_Throws",
@@ -834,32 +484,6 @@ tests = [
 reason = "Python behaves differently: it keeps a blank author name as it is. .NET turns it into no name."
 tests = [
   "ChatCompletion/ChatMessageTests.cs::ChatMessageTests::AuthorName_InvalidArg_UsesNull",
-]
-
-[[skip]]
-reason = "Python has no saved form of the run options. They are a plain map that also holds tools and provider values, and it is never written to a session."
-tests = [
-  "ChatCompletion/ChatOptionsTests.cs::ChatOptionsTests::JsonSerialization_Roundtrips",
-  "ChatCompletion/ChatOptionsTests.cs::ChatOptionsTests::JsonSerialization_Roundtrips_DefaultOptions",
-  "ChatCompletion/ChatOptionsTests.cs::ChatOptionsTests::JsonDeserialization_KnownPayload",
-]
-
-[[skip]]
-reason = "Python has no neutral type for reasoning options. The settings go to the provider as the provider names them (for OpenAI: \"reasoning\" with \"effort\" and \"summary\"), so the .NET names and values do not exist."
-tests = [
-  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::JsonDeserialization_KnownPayload",
-  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::JsonSerialization_AllEffortValues_SerializeAsStrings",
-  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::JsonSerialization_AllOutputValues_SerializeAsStrings",
-  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::JsonSerialization_EffortOnly_Roundtrips",
-  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::JsonSerialization_NullProperties_Roundtrips",
-  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::JsonSerialization_OutputOnly_Roundtrips",
-  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::JsonSerialization_Roundtrips",
-]
-
-[[skip]]
-reason = "Python has no class for a response format, so no constructor can refuse a schema name without a schema. The OpenAI client refuses such a format, and the Python test test_response_format_json_schema_missing_schema covers it."
-tests = [
-  "ChatCompletion/ChatResponseFormatTests.cs::ChatResponseFormatTests::Constructor_InvalidArgs_Throws",
 ]
 
 [[skip]]
@@ -937,13 +561,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python never joins image results or search calls, so there is no rule about different ids to prove."
-tests = [
-  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_ImageGenerationToolResultContentWithDistinctCallIds_DoesNotCoalesce",
-  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_WebSearchToolCallContentWithDistinctCallIds_DoesNotCoalesce",
-]
-
-[[skip]]
 reason = "C# only: the tests prove that a clone and its original share one list and one map. A shallow copy in Python does the same, but a Rust clone has its own values, and no other behavior needs the sharing."
 tests = [
   "ChatCompletion/ChatResponseUpdateTests.cs::ChatResponseUpdateTests::Clone_CreatesShallowCopy",
@@ -983,39 +600,6 @@ reason = "Python behaves differently: it keeps a data URI without base64 as it i
 tests = [
   "Contents/DataContentTests.cs::DataContentTests::NonBase64Data_Normalized",
   "Contents/DataContentTests.cs::DataContentTests::NonBase64Data_PercentDecodedToOctets",
-]
-
-[[skip]]
-reason = "Python has no function that reads a file into a content or writes a content to a file. The program does this with the standard library."
-tests = [
-  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_ExtractsFilenameFromPath",
-  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_LargeFile_LoadsCorrectly",
-  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Path_FallsBackToOctetStream",
-  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Path_InfersMediaTypeAndName",
-  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Path_ThrowsOnEmpty",
-  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Path_ThrowsOnNull",
-  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Path_UsesProvidedMediaType",
-  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Stream_FallsBackToOctetStream",
-  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Stream_InfersFromFileStream",
-  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Stream_ThrowsOnNull",
-  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Stream_UsesProvidedMediaType",
-  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_Stream_WithCancellationToken_PropagatesToken",
-  "Contents/DataContentTests.cs::DataContentTests::LoadFromAsync_WithCancellationToken_PropagatesToken",
-  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_DirectoryPath_WithoutName_GeneratesRandomName",
-  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_DoesNotInferExtension_WhenPathAlreadyHasExtension",
-  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_ExistingDirectory_WithName_UsesNameAsFilename",
-  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_ExistingFile_ThrowsAndPreservesOriginalContent",
-  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_InfersExtension_WhenPathHasNoExtension",
-  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_LargeContent_SavesCorrectly",
-  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_NonExistentPath_TreatedAsFilePath",
-  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_ThrowsOnNull",
-  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_UsesDirectoryAndInfersNameFromNameProperty",
-  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_UsesRandomNameWhenDirectoryProvidedAndNoName",
-  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_WithCancellationToken_PropagatesToken",
-  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_WithEmptyPath_UsesCurrentDirectoryAndContentName",
-  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_WithJustFilename_SavesInCurrentDirectory",
-  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_WithRelativeDirectory_UsesNameFromContent",
-  "Contents/DataContentTests.cs::DataContentTests::SaveToAsync_WritesDataToFile",
 ]
 
 [[skip]]
@@ -1227,16 +811,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no fields for size, date, purpose and scope on a hosted file. A caller can put them into the additional properties."
-tests = [
-  "Contents/HostedFileContentTests.cs::HostedFileContentTests::SizeInBytes_Roundtrips",
-  "Contents/HostedFileContentTests.cs::HostedFileContentTests::CreatedAt_Roundtrips",
-  "Contents/HostedFileContentTests.cs::HostedFileContentTests::Purpose_Roundtrips",
-  "Contents/HostedFileContentTests.cs::HostedFileContentTests::Scope_Roundtrips",
-  "Contents/HostedFileContentTests.cs::HostedFileContentTests::Serialization_IncludesExperimentalProperties",
-]
-
-[[skip]]
 reason = "Python behaves differently: a text in the output of an MCP result becomes a content only if it is written in the full saved form. The short form of this test stays plain tool JSON, which a Python test requires."
 tests = [
   "Contents/McpServerToolResultContentTests.cs::McpServerToolResultContentTests::JsonDeserialization_KnownPayload",
@@ -1247,13 +821,6 @@ reason = "Python behaves differently: an approval answer has no reason field, an
 tests = [
   "Contents/ToolApprovalRequestContentTests.cs::ToolApprovalRequestContentTests::CreateResponse_WithReason_ReturnsExpectedResponse",
   "Contents/ToolApprovalResponseContentTests.cs::ToolApprovalResponseContentTests::Serialization_WithReason_Roundtrips",
-]
-
-[[skip]]
-reason = "The flag `RequiresConfirmation` exists only in .NET."
-tests = [
-  "Contents/ToolApprovalRequestContentTests.cs::ToolApprovalRequestContentTests::RequiresConfirmation_DefaultsToTrue",
-  "Contents/ToolApprovalRequestContentTests.cs::ToolApprovalRequestContentTests::RequiresConfirmation_RoundtripsThroughJson",
 ]
 
 [[skip]]
@@ -1309,22 +876,4 @@ tests = [
 reason = "Python behaves differently: its OpenAI builder for a hosted MCP tool does not check for an empty name or address. Its Foundry builder refuses only a tool with neither an address nor a project connection, which a Python test proves. .NET refuses an empty name and an empty address."
 tests = [
   "Tools/HostedMcpServerToolTests.cs::HostedMcpServerToolTests::Constructor_Throws",
-]
-
-[[skip]]
-reason = "Python has no general kind for a tool call or a tool result. Each call and each result has its own kind, and those are tested one by one."
-tests = [
-  "Contents/ToolCallContentTests.cs::ToolCallContentTests::JsonDeserialization_KnownPayload",
-  "Contents/ToolResultContentTests.cs::ToolResultContentTests::JsonDeserialization_KnownPayload",
-]
-
-[[skip]]
-reason = "Python has no builder for tool search, deferred loading and tool namespaces. It sends a tool that is given as a JSON object unchanged."
-tests = [
-  "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::Constructor_Roundtrips",
-  "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::DeferredTools_Roundtrips",
-  "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::Namespace_Roundtrips",
-  "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::Namespace_DefaultsToNull",
-  "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::NamespaceDescription_Roundtrips",
-  "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::NamespaceDescription_DefaultsToNull",
 ]

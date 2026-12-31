@@ -11,7 +11,9 @@ authors = ["Carvalh0XYZ <david@carvalh0.xyz>"]
 repository = "https://github.com/ElyzeSolutions/agent-framework-rust"
 
 [workspace.dependencies]
+agent-framework-rust-agent = { path = "crates/agent", version = "0.1.0" }
 agent-framework-rust-core = { path = "crates/core", version = "0.1.0" }
+agent-framework-rust-harness = { path = "crates/harness", version = "0.1.0" }
 agent-framework-rust-transcript = { path = "crates/transcript", version = "0.1.0" }
 agent-framework-rust-transport = { path = "crates/transport", version = "0.1.0" }
 agent-framework-rust-types = { path = "crates/types", version = "0.1.0" }
@@ -23,6 +25,7 @@ hmac = "0.13"
 http = "1"
 percent-encoding = "2"
 reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls", "stream"] }
+regex = "1"
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -57,3 +60,7 @@ unwrap_used = "deny"
 
 [profile.dev]
 debug = "line-tables-only"
+
+# Its tests cut megabytes of text.
+[profile.dev.package.agent-framework-rust-blocks]
+opt-level = 2

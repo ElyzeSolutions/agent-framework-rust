@@ -59,7 +59,7 @@ pub use provider::{
 pub use run::{
     CallPurpose, FinalReason, MessageSource, ModelCallInfo, PartialRun, RunControl, RunLimits,
 };
-pub use session::{RunLease, Session, StateValue, keys};
+pub use session::{InnerLease, RunLease, Session, StateValue, keys};
 pub use settings::{Environment, Secret, SettingValue, Settings, exactly_one};
 pub use stop::{StopReason, StopToken};
 pub use stream::{Emitter, ResponseStream, StreamWatch};

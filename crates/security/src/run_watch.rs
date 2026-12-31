@@ -264,16 +264,30 @@ impl StreamWatch<ChatResponseUpdate, ChatResponse> for ReplyWatch {
     }
 }
 
-/// Work that the service did itself. The model read its result, and nobody here could hide it.
+/// Work that the service did itself. The model read its result, and nobody here could hide it. A kind that is not known counts too.
 fn is_hosted(content: &Content) -> bool {
-    match &content.kind {
-        ContentKind::FunctionCall(call) => call.hosted,
-        ContentKind::McpResult(_)
-        | ContentKind::SearchCall(_)
-        | ContentKind::SearchResult(_)
-        | ContentKind::CodeInterpreterResult(_)
-        | ContentKind::ShellResult(_)
-        | ContentKind::ComputerResult(_) => true,
+    // A citation means that the text comes from a page or a file.
+    let has_source = content
+        .annotations
+        .as_ref()
+        .is_some_and(|one| !one.is_empty());
+    let is_own = match &content.kind {
+        ContentKind::FunctionCall(call) => !call.hosted,
+        ContentKind::Text(_)
+        | ContentKind::Reasoning(_)
+        | ContentKind::Data(_)
+        | ContentKind::Uri(_)
+        | ContentKind::Error(_)
+        | ContentKind::Usage(_)
+        | ContentKind::HostedFile(_)
+        | ContentKind::HostedVectorStore(_)
+        | ContentKind::ImageGenerationCall(_)
+        | ContentKind::ImageGenerationResult(_)
+        | ContentKind::ShellCall(_)
+        | ContentKind::ComputerCall(_)
+        | ContentKind::ApprovalRequest(_)
+        | ContentKind::ConsentRequest(_) => true,
         _ => false,
-    }
+    };
+    has_source || !is_own
 }

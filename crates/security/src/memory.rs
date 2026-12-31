@@ -172,7 +172,7 @@ fn needs_hash(message: &Message) -> bool {
     !is_person || message.contents.iter().any(is_foreign)
 }
 
-/// A content that nobody types: a result, or a question about a tool.
+/// A content that nobody types: a result, a question about a tool, or something that this version does not know.
 pub(crate) fn is_foreign(content: &Content) -> bool {
     matches!(
         content.kind,
@@ -186,6 +186,7 @@ pub(crate) fn is_foreign(content: &Content) -> bool {
             | ContentKind::ComputerResult(_)
             | ContentKind::ApprovalRequest(_)
             | ContentKind::ApprovalResponse(_)
+            | ContentKind::Other(_)
     )
 }
 

@@ -135,6 +135,9 @@ impl McpLabels {
     }
 
     /// Gives all tools, prompts and skills of a server these labels, also the ones that the server adds later.
+    ///
+    /// A program that asks for plain data gets no label with it: `get_prompt` gives a text, and `call_tool_raw` and `read_resource` give
+    /// the JSON of the server.
     pub fn protect(&self, server: McpServerBuilder) -> McpServerBuilder {
         server.guard(Arc::new(self.clone()))
     }

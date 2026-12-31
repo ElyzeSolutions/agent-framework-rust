@@ -3,7 +3,7 @@
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, OnceLock};
 
-use agent_framework_core::types::{Content, JsonMap, Result};
+use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{Session, Tool, Values};
 
 use super::catalog::{Catalog, Entry};
@@ -216,7 +216,8 @@ impl McpServer {
         Ok(self.core().open(&connection).await?.link.facts().clone())
     }
 
-    /// Calls a tool by the name that the server uses.
+    /// Calls a tool by the name that the server uses. With a [guard](McpServerBuilder::guard), the tool must be in the list of the
+    /// server.
     ///
     /// # Errors
     ///
@@ -228,19 +229,24 @@ impl McpServer {
         values: &Values,
     ) -> Result<Vec<Content>> {
         let core = self.core();
+        // The guard needs the definition. Nothing is sent when it is not there, and a finished call is never lost for it.
+        let has_guard = core.settings.guard.is_some() && core.settings.load_tools;
+        let remote = if has_guard {
+            let connection = core.connection(values).await?;
+            core.load_missing(&connection, &[RemoteKind::Tool]).await?;
+            let remote = connection.catalog().find(RemoteKind::Tool, name);
+            Some(remote.ok_or_else(|| not_listed(name))?)
+        } else {
+            None
+        };
         let called = core.call_tool(name, None, arguments, values).await?;
         let label = called.label();
-        let contents = called.into_plain_contents(&core.settings);
-        if core.settings.guard.is_none() {
-            return contents;
-        }
-        let catalog = core.connection(values).await?.catalog();
-        let remote = catalog.find(RemoteKind::Tool, name);
         let answer = ServerAnswer {
             context: None,
             remote: remote.as_deref(),
             label: label.as_ref(),
         };
+        let contents = called.into_plain_contents(&core.settings);
         core.settings.guarded(answer, contents)
     }
 
@@ -289,4 +295,10 @@ impl Core {
         let is_allowed = |entry: &&Entry| self.settings.is_allowed(&entry.remote());
         catalog.entries().filter(is_allowed).cloned().collect()
     }
+}
+
+fn not_listed(name: &str) -> Error {
+    let text =
+        format!("The MCP server lists no tool '{name}', so the guard knows nothing about it.");
+    Error::new(ErrorKind::ToolExecution, text)
 }

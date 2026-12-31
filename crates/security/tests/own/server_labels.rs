@@ -62,6 +62,17 @@ async fn a_parser_cannot_forge_the_label_of_a_server() {
     }
 }
 
+/// Nobody knows the labels of a tool that the server does not list, so the program cannot call it by accident.
+#[tokio::test]
+async fn a_tool_that_is_not_listed_is_not_called() {
+    let server = Server::new([result("data", Value::Null)]);
+    let mcp = server.protected(&trusted());
+    let values = Values::new();
+    let end = mcp.call_tool("other", map(json!({})), &values).await;
+    assert!(end.unwrap_err().to_string().contains("'other'"));
+    assert_eq!(server.count("tools/call"), 0);
+}
+
 /// Another middleware asks again and keeps the first text to itself. It saw the text, so the conversation is private.
 #[tokio::test]
 async fn a_retry_around_the_tracker_keeps_the_label_of_the_first_error() {

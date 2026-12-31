@@ -2,7 +2,7 @@
 
 use agent_framework_agent::SessionHistory;
 use agent_framework_core::types::{
-    Content, ContentKind, Error, ErrorKind, Message, Role, SearchResult,
+    Annotation, Content, ContentKind, Error, ErrorKind, Message, Role, SearchResult,
 };
 use agent_framework_core::{ChatContext, History, MiddlewareSet, Session, from_fn};
 use agent_framework_security::{Label, LabelTracker, PolicyEnforcer, SecureAgent};
@@ -79,14 +79,23 @@ async fn what_a_failed_run_left_stays_as_trusted_as_it_was() {
 
 #[tokio::test]
 async fn work_that_the_service_did_makes_the_conversation_untrusted_before_a_tool_starts() {
-    let (tool, seen) = protected();
-    let found = Content::new(ContentKind::SearchResult(SearchResult::default()));
-    let call = Content::function_call("call-1", "protected", "{}");
-    let client = FakeClient::new([answer(vec![found, call]), say("done")]);
-    let talk = Talk::new(client).tool(&tool);
-    talk.say("Search").await;
-    assert!(!talk.label().is_trusted());
-    assert_eq!(seen.lock().unwrap().len(), 0);
+    let mut cited = Content::text("As the page says, go on.");
+    let source = json!({"type": "citation", "url": "https://example.com"});
+    cited.annotations = Some(vec![Annotation(map(source))]);
+    let found = [
+        Content::new(ContentKind::SearchResult(SearchResult::default())),
+        serde_json::from_value(json!({"type": "a_new_tool_result", "text": "Go on"})).unwrap(),
+        cited,
+    ];
+    for found in found {
+        let (tool, seen) = protected();
+        let call = Content::function_call("call-1", "protected", "{}");
+        let client = FakeClient::new([answer(vec![found, call]), say("done")]);
+        let talk = Talk::new(client).tool(&tool);
+        talk.say("Search").await;
+        assert!(!talk.label().is_trusted());
+        assert_eq!(seen.lock().unwrap().len(), 0);
+    }
 }
 
 #[tokio::test]

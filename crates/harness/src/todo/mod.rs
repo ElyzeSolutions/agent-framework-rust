@@ -29,7 +29,8 @@ pub trait TodoStore: Send + Sync {
         source_id: &'a str,
     ) -> BoxFuture<'a, Result<TodoList>>;
 
-    /// Saves the whole list of a session.
+    /// Saves the whole list of a session. A list with a blank title is an error, because nobody could load it again. The old list then
+    /// stays.
     fn save<'a>(
         &'a self,
         session: &'a Session,

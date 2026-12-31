@@ -22,16 +22,21 @@ agent-framework-rust-contentunderstanding = { path = "crates/contentunderstandin
 agent-framework-rust-core = { path = "crates/core", version = "0.1.0" }
 agent-framework-rust-engine = { path = "crates/engine", version = "0.1.0" }
 agent-framework-rust-evaluation = { path = "crates/evaluation", version = "0.1.0" }
+agent-framework-rust-gemini = { path = "crates/gemini", version = "0.1.0" }
 agent-framework-rust-harness = { path = "crates/harness", version = "0.1.0" }
 agent-framework-rust-mcp = { path = "crates/mcp", version = "0.1.0" }
 agent-framework-rust-mem0 = { path = "crates/mem0", version = "0.1.0" }
+agent-framework-rust-mistral = { path = "crates/mistral", version = "0.1.0" }
+agent-framework-rust-ollama = { path = "crates/ollama", version = "0.1.0" }
 agent-framework-rust-nvidia = { path = "crates/nvidia", version = "0.1.0" }
 agent-framework-rust-openai = { path = "crates/openai", version = "0.1.0" }
 agent-framework-rust-orchestrations = { path = "crates/orchestrations", version = "0.1.0" }
 agent-framework-rust-telemetry = { path = "crates/telemetry", version = "0.1.0" }
 agent-framework-rust-purview = { path = "crates/purview", version = "0.1.0" }
 agent-framework-rust-skills = { path = "crates/skills", version = "0.1.0" }
+agent-framework-rust-sql = { path = "crates/sql", version = "0.1.0" }
 agent-framework-rust-testkit = { path = "crates/testkit" }
+agent-framework-rust-tools = { path = "crates/tools", version = "0.1.0" }
 agent-framework-rust-transcript = { path = "crates/transcript", version = "0.1.0" }
 agent-framework-rust-transport = { path = "crates/transport", version = "0.1.0" }
 agent-framework-rust-types = { path = "crates/types", version = "0.1.0" }
@@ -40,21 +45,30 @@ agent-framework-rust-workflows = { path = "crates/workflows", version = "0.1.0" 
 async-trait = "0.1"
 base64 = "0.22"
 bytes = "1.11"
+duckdb = { version = "1.20001", default-features = false }
 futures-core = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 hmac = "0.13"
 http = "1"
+# The driver of Oracle. It has no stable version yet, and a new one can change its names, so a program gets exactly this one.
+oracledb = "=26.0.0-beta.7"
 percent-encoding = "2"
 reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls", "stream"] }
 regex = "1"
 rmcp = { version = "3.17", default-features = false, features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 sse-stream = "0.2"
 thiserror = "2"
+tiberius = { version = "0.13", default-features = false, features = ["rustls", "sql-browser-tokio", "tds80"] }
 tokio = { version = "1", default-features = false }
+tokio-postgres = { version = "0.7.19", default-features = false, features = ["runtime"] }
+tokio-postgres-rustls = { version = "0.14", features = ["aws-lc-rs"] }
+tokio-util = { version = "0.7", default-features = false, features = ["compat"] }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 uuid = { version = "1", features = ["v4"] }
 

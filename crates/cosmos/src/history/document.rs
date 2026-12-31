@@ -134,6 +134,12 @@ impl Stored {
             message: read_message(document),
         }
     }
+
+    /// True when the document has this message. The JSON counts, because some parts of a message never go into it.
+    pub(super) fn has(&self, message: &Message) -> bool {
+        let stored = self.message.as_ref().map(serde_json::to_value);
+        matches!((stored, serde_json::to_value(message)), (Some(Ok(stored)), Ok(message)) if stored == message)
+    }
 }
 
 /// The service can write a large number as `1.7e18`.

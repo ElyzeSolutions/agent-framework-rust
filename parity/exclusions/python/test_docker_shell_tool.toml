@@ -1,0 +1,20 @@
+[[exclude]]
+reason = "Starts real containers. It needs a running Docker with an image."
+tests = [
+  "tools/tests/test_docker_shell_tool.py::test_docker_persistent_session_preserves_state",
+  "tools/tests/test_docker_shell_tool.py::test_docker_stateless_each_command_isolated",
+  "tools/tests/test_docker_shell_tool.py::test_docker_no_network_by_default",
+]
+
+[[exclude]]
+reason = "Gives a value of a wrong type. In Rust the compiler refuses it."
+tests = [
+  "tools/tests/test_docker_shell_tool.py::test_docker_shell_tool_validates_mode",
+  "tools/tests/test_docker_shell_tool.py::test_dockershell_rejects_non_string_unsafe_extra_run_args",
+]
+
+[[exclude]]
+reason = "Replaces a method so that the start gives no session. In Rust the start returns the session or an error, so this cannot happen."
+tests = [
+  "tools/tests/test_docker_shell_tool.py::test_run_raises_if_start_did_not_create_persistent_session",
+]

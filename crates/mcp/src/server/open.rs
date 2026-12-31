@@ -87,7 +87,8 @@ impl Core {
         })?;
         if connection.closes() != closes {
             // The program closed the connection while the new link opened. It must not find an open link after that.
-            open.link.close().await;
+            // A task of its own does it, so it also closes when the caller goes away.
+            let _ = tokio::spawn(async move { open.link.close().await }).await;
             return Err(interrupted(McpError::Closed));
         }
         *place = Some(open);
@@ -103,6 +104,7 @@ impl Core {
             connection: Arc::downgrade(connection),
             sampler: Sampler::new(&self.settings.name, self.settings.sampling.clone()),
             server: self.settings.name.clone(),
+            is_over: AtomicBool::new(false),
         });
         let shared: Arc<dyn McpHost> = Arc::<Host>::clone(&host);
         let setup = LinkSetup {

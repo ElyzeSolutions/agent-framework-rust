@@ -9,6 +9,7 @@ use agent_framework_core::{
     BoxFuture, Clock, ContextProvider, FinishedTurn, Session, SystemClock, Tool, ToolContext,
     ToolError, Turn,
 };
+use agent_framework_transport::iso_time;
 use agent_framework_types::{Error, ErrorKind, JsonMap, Message, Result};
 use serde::{Deserialize, Serialize};
 use tracing::{Level, enabled, error, info, trace};
@@ -20,7 +21,6 @@ use super::log_data::LogData;
 use super::messages::{MessageFilter, chosen, text_of};
 use super::ready::Ready;
 use super::text_search::{question_of, question_schema};
-use super::time::text_of_time;
 use crate::Vector;
 use crate::collection::{Collection, Search, UpsertOptions};
 use crate::definition::{Definition, Field, FieldType};
@@ -209,7 +209,7 @@ impl ChatMemory {
         let filter = settings.answer_filter.as_ref();
         let is_chosen = |message: &&Message| filter.is_none_or(|filter| filter(message));
         let answers = turn.answer.messages.iter().filter(is_chosen);
-        let created_at = text_of_time(settings.clock.wall());
+        let created_at = iso_time(settings.clock.wall(), 7);
         let record = |message: &Message| {
             // Without a text there is nothing to find, for example in a tool call.
             let content = text_of(message)?;

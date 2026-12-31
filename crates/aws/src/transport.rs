@@ -2,16 +2,19 @@
 
 use std::fmt;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::time::{Duration, SystemTime};
 
 use agent_framework_core::{Clock, Secret, SystemClock};
 use agent_framework_transport::{
     BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest, TransportResponse,
+    header_text, parse_http_date, secret_header,
 };
 use http::header::AUTHORIZATION;
-use http::{HeaderValue, Uri};
+use http::{StatusCode, Uri};
 
 use crate::CredentialSource;
-use crate::credentials::NoVariable;
+use crate::credentials::NoKeys;
 use crate::sign::{NotSigned, Parts, Signer};
 
 /// How a request shows who sends it.
@@ -36,6 +39,9 @@ impl fmt::Debug for Login {
 ///
 /// A signature is valid for a few minutes. So put retries around this transport and not into it: then each try has a new one.
 ///
+/// The service refuses a request when the clock of this machine is wrong by some minutes. Then the transport takes the time from the
+/// answer and sends the request one more time. It keeps the difference for the next requests.
+///
 /// When a request has an `Authorization` header already, that one stays and nothing is signed.
 pub struct SigningTransport {
     inner: Arc<dyn Transport>,
@@ -46,6 +52,8 @@ pub struct SigningTransport {
     folder: String,
     login: Login,
     clock: Arc<dyn Clock>,
+    /// So many seconds the clock of the service is before the one of this machine.
+    ahead: AtomicI64,
 }
 
 impl SigningTransport {
@@ -73,6 +81,7 @@ impl SigningTransport {
             folder,
             login,
             clock: Arc::new(SystemClock),
+            ahead: AtomicI64::new(0),
         })
     }
 
@@ -90,15 +99,17 @@ impl SigningTransport {
         self
     }
 
-    async fn add_login(&self, request: &mut TransportRequest) -> Result<(), TransportError> {
+    /// Adds the login. `ahead` is what the clock of this machine is wrong by.
+    async fn add_login(
+        &self,
+        request: &mut TransportRequest,
+        ahead: i64,
+    ) -> Result<(), TransportError> {
         let failed = |text: &str| TransportError::new(TransportErrorKind::Credential, text);
         let source = match &self.login {
             Login::Keys(source) => source,
             Login::Bearer(key) => {
-                let value = HeaderValue::from_str(&format!("Bearer {}", key.expose()));
-                let mut value =
-                    value.map_err(|_| failed("the key has a letter that a header cannot have"))?;
-                value.set_sensitive(true);
+                let value = secret_header(&format!("Bearer {}", key.expose()))?;
                 request.headers.insert(AUTHORIZATION, value);
                 return Ok(());
             }
@@ -106,7 +117,7 @@ impl SigningTransport {
         let found = source.credentials().await;
         let credentials = found.map_err(|error| {
             // The text of a source of the program can hold a secret. So it is only the cause.
-            let text = match error.downcast_ref::<NoVariable>() {
+            let text = match error.downcast_ref::<NoKeys>() {
                 Some(own) => format!("there are no AWS credentials: {own}"),
                 None => "there are no AWS credentials".to_owned(),
             };
@@ -117,7 +128,7 @@ impl SigningTransport {
             region: &self.region,
             service: &self.service,
             host: &self.host,
-            time: self.clock.wall(),
+            time: moved(self.clock.wall(), ahead),
         };
         let (path, query) = request.path.split_once('?').unwrap_or((&request.path, ""));
         let parts = Parts {
@@ -137,16 +148,73 @@ impl Transport for SigningTransport {
         mut request: TransportRequest,
     ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
         Box::pin(async move {
-            if !request.headers.contains_key(AUTHORIZATION) {
-                self.add_login(&mut request).await?;
+            if request.headers.contains_key(AUTHORIZATION) {
+                return self.inner.send(request).await;
             }
-            self.inner.send(request).await
+            let ahead = self.ahead.load(Ordering::Relaxed);
+            let again = matches!(self.login, Login::Keys(_)).then(|| request.clone());
+            self.add_login(&mut request, ahead).await?;
+            let answer = self.inner.send(request).await?;
+            let wrong = clock_error(&answer, moved(self.clock.wall(), ahead));
+            let (Some(mut request), Some(more)) = (again, wrong) else {
+                return Ok(answer);
+            };
+            // The service did nothing with the request, so it can go out again.
+            drop(answer);
+            let ahead = ahead.saturating_add(more);
+            self.add_login(&mut request, ahead).await?;
+            let answer = self.inner.send(request).await?;
+            if answer.status != StatusCode::FORBIDDEN {
+                self.ahead.store(ahead, Ordering::Relaxed);
+            }
+            Ok(answer)
         })
     }
 
     fn server_address(&self) -> Option<&str> {
         self.inner.server_address()
     }
+}
+
+/// By how many seconds the clock was wrong, when the service refused a request because of it.
+///
+/// A signature is good for 5 minutes. A smaller difference is no reason, and then the key is wrong.
+fn clock_error(answer: &TransportResponse, signed: SystemTime) -> Option<i64> {
+    const LEAST: i64 = 4 * 60;
+    let code = header_text(&answer.headers, "x-amzn-errortype");
+    let is_refused = match code {
+        Some(code) => [
+            "InvalidSignature",
+            "SignatureDoesNotMatch",
+            "RequestTimeTooSkewed",
+            "RequestExpired",
+            "RequestInTheFuture",
+        ]
+        .iter()
+        .any(|name| code.contains(name)),
+        // A gateway can drop the name.
+        None => answer.status == StatusCode::FORBIDDEN,
+    };
+    if !answer.status.is_client_error() || !is_refused {
+        return None;
+    }
+    let time = parse_http_date(header_text(&answer.headers, "date")?)?;
+    let seconds = |time: Duration| i64::try_from(time.as_secs()).ok();
+    let wrong = match time.duration_since(signed) {
+        Ok(ahead) => seconds(ahead)?,
+        Err(behind) => -seconds(behind.duration())?,
+    };
+    (wrong.abs() >= LEAST).then_some(wrong)
+}
+
+fn moved(time: SystemTime, seconds: i64) -> SystemTime {
+    let size = Duration::from_secs(seconds.unsigned_abs());
+    let moved = if seconds < 0 {
+        time.checked_sub(size)
+    } else {
+        time.checked_add(size)
+    };
+    moved.unwrap_or(time)
 }
 
 /// The host as an HTTP client writes it, and the path.

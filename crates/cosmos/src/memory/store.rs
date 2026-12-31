@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{BoxFuture, Clock, SystemClock};
+use agent_framework_transport::iso_time;
 use http::HeaderValue;
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -14,7 +15,6 @@ use super::containers::{self, COUNTERS, MEMORIES, SUMMARIES, TURNS};
 use super::embed::{Embedder, FoundryEmbedder};
 use super::procedures;
 use super::steps::{Cadence, Learning, MemoryProcessor};
-use crate::time::iso;
 use crate::{
     Container, CosmosClient, CosmosErrorKind, Credential, Environment, Operation, PartitionKey,
     Query, RestClient, Scope,
@@ -199,7 +199,7 @@ impl MemoryStore {
             "type": "turn",
             "content": turn.content,
             "metadata": {},
-            "created_at": iso(self.clock.wall()),
+            "created_at": iso_time(self.clock.wall(), 6),
             "tags": [],
             "ttl": containers::TURN_TTL,
         });

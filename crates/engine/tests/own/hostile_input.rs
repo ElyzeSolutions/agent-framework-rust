@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use agent_framework_core::Session;
 use agent_framework_core::types::{ApprovalRequest, Content, FunctionResult, Message, Role};
-use agent_framework_testkit::{FakeAgent, FakeClient, Logs, say};
+use agent_framework_testkit::{FakeAgent, FakeClient, Logs, describe, say};
 
 use super::{call, gives};
 
@@ -65,4 +65,28 @@ async fn an_id_of_the_caller_cannot_write_a_line_of_the_log_or_fill_it() {
         .find(|line| line.contains("Ignored an approval"));
     let ignored = ignored.unwrap();
     assert!(!ignored.contains('\n') && ignored.len() < 1_000);
+}
+
+/// Ids should be unique. When a provider uses one again after the result, each call still keeps its own result.
+#[tokio::test]
+async fn an_id_that_comes_again_after_its_result_is_a_new_call() {
+    let round = |text: &str| {
+        let call = with_id(call("same", "work"), "same".to_owned());
+        let mut result = FunctionResult::new("same", vec![Content::text(text)]);
+        result.id = Some("same".to_owned());
+        [
+            Message::new(Role::ASSISTANT, vec![call]),
+            Message::tool(vec![Content::from(result)]),
+        ]
+    };
+    let mut messages = vec![Message::user("go")];
+    messages.extend(round("one"));
+    messages.extend(round("two"));
+    let client = FakeClient::new([say("done")]);
+    let agent = FakeAgent::new(&client, &[gives("work", "never")]);
+    agent.play(messages, &Session::new(), false).await;
+    let sent = client.requests().pop().unwrap();
+    let round = ["assistant:function_call:same", "tool:function_result:same"];
+    let expected = [&["user:text:go"][..], &round, &round].concat();
+    assert_eq!(describe(sent.messages.visible()), expected);
 }

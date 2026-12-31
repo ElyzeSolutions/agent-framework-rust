@@ -23,6 +23,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   there for information (`informational_only`), also in the updates, and nobody runs them.
 - A call in an answer of the Responses API that still runs in the background is only there for information. The complete answer brings
   it again.
+- An AG-UI server confirms a call with the end of the run (`RUN_FINISHED`). When an answer has several runs, the run of the call counts.
+  Python refuses a call only after `RUN_ERROR`, and runs it when the stream was cut.
 
 ## OpenAI client
 

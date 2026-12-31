@@ -33,6 +33,9 @@
 //!
 //! The driver is the crate `oracledb` of Oracle. It is pure Rust and needs no client library. It blocks, so each connection has a thread of
 //! its own. A program that needs more of its options opens the connections itself with [`OracleStoreBuilder::opener`].
+//!
+//! The driver has a switch for its authors: with the variable `RSO_DEBUG_PACKETS` it prints all that goes to the server and back, with the
+//! values of the records. Do not set it in production.
 
 mod builder;
 mod connection;

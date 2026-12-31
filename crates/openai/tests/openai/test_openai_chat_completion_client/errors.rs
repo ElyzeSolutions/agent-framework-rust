@@ -40,7 +40,10 @@ fn test_content_filter_exception_handling() {
             let filter: &ContentFilterError = error.detail().unwrap();
             assert_eq!(filter.code.as_str(), expected);
             let cause: &ServiceError = error.downcast_ref().unwrap();
-            assert_eq!(cause.body, details);
+            assert_eq!(
+                serde_json::from_slice::<Value>(&cause.body).unwrap(),
+                details
+            );
         }
     }
 }

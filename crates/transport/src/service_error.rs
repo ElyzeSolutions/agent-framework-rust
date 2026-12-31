@@ -15,10 +15,15 @@ pub struct ServiceError {
     pub code: Option<String>,
     /// The text of the service.
     pub message: Option<String>,
+    /// The field of the request that the error is about.
+    pub param: Option<String>,
     /// The headers of the answer.
     pub headers: HeaderMap,
-    /// The body as the service sent it.
+    /// The body as the service sent it. When only a part of it is the error, a client can keep only this part.
     pub body: Bytes,
+    request_id: Option<String>,
+    /// How the text starts when there is no status.
+    start: Option<&'static str>,
 }
 
 /// A page of a gateway is too long for a message. [`ServiceError::body`] has all of it.
@@ -59,6 +64,27 @@ impl ServiceError {
         self
     }
 
+    /// Sets the field of the request that the error is about.
+    #[must_use]
+    pub fn with_param(mut self, param: Option<String>) -> Self {
+        self.param = param;
+        self
+    }
+
+    /// Sets the id of the request, when the service says it outside of the usual headers. It wins over them.
+    #[must_use]
+    pub fn with_request_id(mut self, id: Option<String>) -> Self {
+        self.request_id = id.filter(|id| !id.is_empty());
+        self
+    }
+
+    /// Says how the text of the error starts when there is no status, for example `OpenAI streaming error`.
+    #[must_use]
+    pub fn with_start(mut self, start: &'static str) -> Self {
+        self.start = Some(start);
+        self
+    }
+
     /// How long the service wants the caller to wait.
     #[must_use]
     pub fn retry_after(&self) -> Option<Duration> {
@@ -70,19 +96,36 @@ impl ServiceError {
     /// The id of the request in the logs of the service.
     #[must_use]
     pub fn request_id(&self) -> Option<&str> {
-        let names = [
-            "x-request-id",
-            "request-id",
-            "x-correlation-id",
-            "x-amzn-requestid",
-        ];
-        names.into_iter().find_map(|name| self.header(name))
+        let own = self.request_id.as_deref();
+        own.or_else(|| request_id(&self.headers))
     }
 
     fn header(&self, name: &str) -> Option<&str> {
-        let value = self.headers.get(name)?.to_str().ok()?.trim();
-        Some(value).filter(|value| !value.is_empty())
+        header_text(&self.headers, name)
     }
+}
+
+/// The id of a request in the logs of a service. Each service and each gateway has another header for it.
+#[must_use]
+pub fn request_id(headers: &HeaderMap) -> Option<&str> {
+    let names = [
+        "x-request-id",
+        "apim-request-id",
+        "x-ms-request-id",
+        "request-id",
+        "x-amzn-requestid",
+        "x-correlation-id",
+    ];
+    names
+        .into_iter()
+        .find_map(|name| header_text(headers, name))
+}
+
+/// The text of a header. An empty one counts as none.
+#[must_use]
+pub fn header_text<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    let value = headers.get(name)?.to_str().ok()?.trim();
+    Some(value).filter(|value| !value.is_empty())
 }
 
 fn shortened(text: &str) -> String {
@@ -96,13 +139,16 @@ impl fmt::Display for ServiceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.status {
             Some(status) => write!(f, "HTTP {}", status.as_u16())?,
-            None => f.write_str("the service sent an error")?,
+            None => f.write_str(self.start.unwrap_or("the service sent an error"))?,
         }
         if let Some(code) = &self.code {
             write!(f, ": {code}")?;
         }
         if let Some(message) = &self.message {
             write!(f, ": {message}")?;
+        }
+        if let Some(param) = &self.param {
+            write!(f, " (parameter: {param})")?;
         }
         Ok(())
     }
@@ -115,6 +161,7 @@ impl fmt::Debug for ServiceError {
             .field("status", &self.status)
             .field("code", &self.code)
             .field("message", &self.message)
+            .field("param", &self.param)
             .finish_non_exhaustive()
     }
 }

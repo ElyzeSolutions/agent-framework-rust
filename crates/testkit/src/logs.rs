@@ -49,6 +49,15 @@ impl Logs {
             warnings.map(|(_, text)| text.clone()).collect()
         })
     }
+
+    /// All texts so far, with their fields. For the check that something is not in the log.
+    #[must_use]
+    pub fn texts(&self) -> Vec<String> {
+        LINES.with_borrow(|lines| {
+            let lines = lines.iter().flatten();
+            lines.map(|(_, text)| text.clone()).collect()
+        })
+    }
 }
 
 impl Drop for Logs {

@@ -83,6 +83,45 @@ async fn a_missing_key_is_named_and_nothing_is_sent() {
     assert!(service.requests().is_empty());
 }
 
+/// Other programs for Amazon find these files too.
+#[tokio::test]
+async fn a_profile_has_the_keys_and_the_region() {
+    let folder = tempfile::tempdir().unwrap();
+    let write = |name: &str, text: &str| {
+        let file = folder.path().join(name);
+        std::fs::write(&file, text).unwrap();
+        file.to_str().unwrap().to_owned()
+    };
+    let keys = "[work]\naws_access_key_id=file\naws_secret_access_key=private\n";
+    let keys = write("keys", keys);
+    let config = write("config", "[profile work]\nregion=eu-west-3\n");
+    let files = Environment::empty()
+        .with("AWS_PROFILE", "work")
+        .with("AWS_SHARED_CREDENTIALS_FILE", keys)
+        .with("AWS_CONFIG_FILE", config);
+    let from = |environment: Environment| {
+        let builder = BedrockChatClient::builder().environment(environment);
+        builder.model("test-model")
+    };
+    let line = headers(from(files.clone())).await["authorization"].clone();
+    let line = line.to_str().unwrap();
+    assert!(
+        line.contains("Credential=file/") && line.contains("/eu-west-3/"),
+        "{line}"
+    );
+    // What the environment says wins.
+    let environment = files
+        .with("AWS_REGION", "eu-west-1")
+        .with("AWS_ACCESS_KEY_ID", "usual")
+        .with("AWS_SECRET_ACCESS_KEY", "private");
+    let line = headers(from(environment)).await["authorization"].clone();
+    let line = line.to_str().unwrap();
+    assert!(
+        line.contains("Credential=usual/") && line.contains("/eu-west-1/"),
+        "{line}"
+    );
+}
+
 /// Keys of a role end after some time, so the source gives new ones.
 #[tokio::test]
 async fn a_source_is_asked_for_each_request() {

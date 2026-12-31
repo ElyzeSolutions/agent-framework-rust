@@ -8,11 +8,11 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{BoxFuture, Clock};
+use agent_framework_transport::iso_time;
 use serde_json::Value;
 
 use super::client::MemoryTurn;
 use crate::Environment;
-use crate::time::iso;
 use crate::{Container, CosmosError, CosmosErrorKind, Operation, PartitionKey, Query, Scope};
 
 /// The thread of the counter of a person.
@@ -176,7 +176,7 @@ impl Learning {
     }
 
     async fn count(&self, id: &str, user_id: &str, thread_id: &str) -> Option<u64> {
-        let now = iso(self.clock.wall());
+        let now = iso_time(self.clock.wall(), 6);
         increment(&*self.counters, id, user_id, thread_id, &now)
             .await
             .inspect_err(|error| tracing::warn!(%error, "Failed to count conversation turns"))

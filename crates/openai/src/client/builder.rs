@@ -7,14 +7,13 @@ use std::time::Duration;
 use agent_framework_core::telemetry::features;
 use agent_framework_core::types::Result;
 use agent_framework_core::{Environment, Secret};
-use agent_framework_transport::{TokenCredential, Transport, TransportError};
+use agent_framework_transport::{TokenCredential, Transport, TransportError, fixed_token};
 use http::HeaderMap;
 
 use super::api::Api;
-use super::credential::Key;
 use super::send::Sender;
 use super::settings::{self, Connection};
-use super::wire;
+use super::wire::{Key, key_of};
 
 /// Opens the connection to an address.
 type Connector = Box<dyn FnOnce(&str) -> Result<Arc<dyn Transport>, TransportError> + Send>;
@@ -83,16 +82,17 @@ impl<A> ClientBuilder<A> {
     /// The key as a text.
     #[must_use]
     pub fn api_key(mut self, key: impl Into<Secret>) -> Self {
-        self.key = Some(key.into())
+        let key: Option<Secret> = Some(key.into());
+        self.key = key
             .filter(|key| !key.is_empty())
-            .map(Key::Text);
+            .map(|key| fixed_token(key.expose()));
         self
     }
 
     /// A key that can change. The client asks for it before each request.
     #[must_use]
     pub fn api_key_provider(mut self, provider: impl TokenCredential + 'static) -> Self {
-        self.key = Some(Key::Provider(Arc::new(provider)));
+        self.key = Some(key_of(Arc::new(provider)));
         self
     }
 
@@ -222,7 +222,7 @@ impl<A> ClientBuilder<A> {
             Connection::Given(transport) => transport,
             Connection::Open { address, login } => {
                 let connect = connector.unwrap_or_else(|| Box::new(open(timeout)));
-                Arc::new(wire::Wire::new(connect(&address).map_err(not_open)?, login))
+                login.over(connect(&address).map_err(not_open)?)
             }
         };
         let sender = Sender {

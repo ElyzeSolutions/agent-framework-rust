@@ -63,7 +63,8 @@ async fn agent_conversation_index_remove_conversation_uses_the_scoped_conversati
     let two = Two::new().await;
     let other = create(&two.ben).await;
     two.ana.delete(&two.path()).await.json();
-    assert!(listed(&two.ana).await.is_empty());
+    let rest = listed(&two.ana).await;
+    assert!(rest.is_empty(), "{rest:?}");
     assert_eq!(listed(&two.ben).await, [other]);
 }
 

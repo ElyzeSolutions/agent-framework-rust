@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use a2a::{SendMessageRequest, StreamResponse, TaskState};
-use agent_framework_agent::{HistoryMode, Providers, RunEnd};
+use agent_framework_agent::{HistoryMode, Providers, finish_run};
 use agent_framework_core::types::{
     AgentResponse, AgentResponseJoiner, AgentResponseUpdate, Error, ErrorKind, Result,
 };
@@ -25,6 +25,10 @@ pub(super) async fn run(
 ) -> Result<AgentResponse> {
     let background = request.options.extra.get("background") == Some(&Value::Bool(true));
     let is_streamed = request.delivery == Delivery::Streamed;
+    // Until the end of the run nobody else moves the place in the conversation. Else the end of an older run would write the old task
+    // over a question that waits.
+    let lease = request.session.as_ref().map(Session::begin_run);
+    let _lease = lease.transpose()?;
     let (call, occurrence) = prepare(agent, &request)?;
     let session = request.session.take();
     // Providers always get a session. Without one of the caller it is lost after the run.
@@ -59,11 +63,7 @@ pub(super) async fn run(
         }
     }
     let turn = turn.finish(joiner.finish()?);
-    let nothing = || Ok(());
-    providers
-        .after_run(&turn, HistoryMode::AtEnd, RunEnd::Run, &nothing)
-        .await?;
-    Ok(turn.answer)
+    finish_run(providers, turn).await
 }
 
 /// The call of a run, and what stands for the id of a question that has none.

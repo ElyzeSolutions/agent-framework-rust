@@ -1,4 +1,4 @@
-//! Checks arguments against the schema of a tool.
+//! The name of a tool, and the check of arguments against its schema.
 
 use std::fmt::Write as _;
 
@@ -45,4 +45,19 @@ fn path(place: &Location) -> String {
         };
     }
     text
+}
+
+/// A name without the signs that the name of a tool must not have. Without any good sign it is `other`.
+pub(crate) fn tool_name(from: &str, other: &str) -> String {
+    let mut name = String::with_capacity(from.len());
+    for sign in from.chars() {
+        if sign.is_ascii_alphanumeric() || "_.-".contains(sign) {
+            name.push(sign);
+        } else if !name.ends_with('\0') {
+            name.push('\0');
+        }
+    }
+    let name = name.replace('\0', "_");
+    let name = name.trim_matches('_');
+    if name.is_empty() { other } else { name }.to_owned()
 }

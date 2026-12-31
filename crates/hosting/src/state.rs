@@ -3,9 +3,11 @@
 use std::sync::Arc;
 
 use agent_framework_agent::{SessionKey, SessionStore};
-use agent_framework_core::telemetry::{features, mark_feature_used};
-use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{Agent, AgentStream, BoxFuture, RunRequest, Session, StopToken};
+use agent_framework_core::telemetry::{error_name, features, mark_feature_used};
+use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Error, ErrorKind, Result};
+use agent_framework_core::{
+    Agent, AgentStream, BoxFuture, RunRequest, Session, StopToken, StreamWatch,
+};
 use tokio::sync::OnceCell;
 
 use crate::owner::hash_of;
@@ -75,6 +77,9 @@ impl AgentState {
     }
 
     /// An agent that the first request makes. All requests use this one. When it fails, the next request tries again.
+    ///
+    /// An agent that keeps something itself, for example a workflow, is refused here and in [`new`](Self::new): it would give the state
+    /// of one person to the next one. Use [`from_factory_each_time`](Self::from_factory_each_time) or `WorkflowState`.
     pub fn from_factory<A, F>(
         name: impl Into<Arc<str>>,
         make: impl Fn() -> F + Send + Sync + 'static,
@@ -140,14 +145,23 @@ impl AgentState {
     ///
     /// # Errors
     ///
-    /// The factory of the program failed.
+    /// The factory of the program failed, or all requests would share an agent that keeps something itself.
     pub async fn agent(&self) -> Result<Arc<dyn Agent>> {
         mark_feature_used(features::HOSTING);
-        match &*self.0.source {
-            Source::Ready(agent) => Ok(Arc::clone(agent)),
-            Source::Once(make, made) => made.get_or_try_init(make).await.cloned(),
-            Source::EachTime(make) => make().await,
+        let agent = match &*self.0.source {
+            Source::Ready(agent) => Arc::clone(agent),
+            Source::Once(make, made) => Arc::clone(made.get_or_try_init(make).await?),
+            Source::EachTime(make) => return make().await,
+        };
+        if agent.keeps_state() {
+            let text = "This agent keeps the state of its conversation itself, so all requests would share it. Make a new one for each \
+                        request, or host a workflow with `WorkflowState`.";
+            // The caller learns nothing about it, so the author reads it here.
+            // Safe in a log: `text` is written above.
+            tracing::error!("{text}");
+            return Err(Error::new(ErrorKind::InvalidValue, text));
         }
+        Ok(agent)
     }
 
     /// The store of the sessions.
@@ -286,7 +300,10 @@ impl AgentState {
     }
 }
 
-async fn unless_stopped<T>(stop: &StopToken, work: impl Future<Output = Result<T>>) -> Result<T> {
+pub(crate) async fn unless_stopped<T>(
+    stop: &StopToken,
+    work: impl Future<Output = Result<T>>,
+) -> Result<T> {
     tokio::select! {
         biased;
         reason = stop.stopped() => Err(Error::new(ErrorKind::Cancelled, reason.as_str())),
@@ -308,11 +325,16 @@ where
 /// A new session. Its id depends on all parts of the key: a history outside of the agent finds its messages with it, and two people
 /// can have the same id for a conversation.
 fn new_session(key: &SessionKey) -> Result<Session> {
+    Ok(Session::with_id(id_of(key)?))
+}
+
+/// One text for all parts of a key.
+pub(crate) fn id_of(key: &SessionKey) -> Result<String> {
     let mut id = key.session_id().to_owned();
     for (name, value) in key.owners() {
         id = hash_of(&[name, value, &id])?;
     }
-    Ok(Session::with_id(id))
+    Ok(id)
 }
 
 /// The session of one run. Other runs with the same key wait until it is dropped.
@@ -375,16 +397,37 @@ impl OpenSession {
     ) -> Result<T> {
         request.session = Some(self.session.clone());
         request.stop = stop.clone();
+        let mut run = agent.respond(request).watch(ShareThread);
+        // An agent that does not look at its token stops too.
+        run.follow(stop);
         // The run ends with its stream, before the session is saved.
-        let end = read(agent.respond(request)).await;
+        let end = read(run).await;
         match (end, self.save().await) {
             (Ok(answer), saved) => saved.map(|()| answer),
             (Err(error), saved) => {
                 if let Err(second) = saved {
-                    tracing::warn!(error = %second, "the session of a failed run was not saved");
+                    tracing::warn!(kind = %error_name(&second), "the session of a failed run was not saved");
                 }
                 Err(error)
             }
         }
+    }
+}
+
+/// Lets other tasks work between the updates of a run.
+///
+/// An agent can have its next update always ready. Then its reader never waits, and in a runtime with one thread nobody else could work,
+/// also not the one who stops the run.
+struct ShareThread;
+
+impl StreamWatch<AgentResponseUpdate, AgentResponse> for ShareThread {
+    fn update(
+        &mut self,
+        update: AgentResponseUpdate,
+    ) -> BoxFuture<'_, Result<AgentResponseUpdate>> {
+        Box::pin(async {
+            tokio::task::coop::consume_budget().await;
+            Ok(update)
+        })
     }
 }

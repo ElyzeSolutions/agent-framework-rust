@@ -1,7 +1,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use agent_framework_core::{RunRequest, StopToken};
+use agent_framework_core::types::ErrorKind;
+use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest, StopToken};
 use agent_framework_hosting::{AgentState, Owner, Work};
 use agent_framework_testkit::{Act, ActingAgent, agent_update, in_time, text_updates};
 use futures_util::StreamExt as _;
@@ -66,7 +67,7 @@ async fn work_that_panics_ends_with_an_error() {
     let agent = ActingAgent::new(Act::Panic);
     let mut work = Work::start(StopToken::new(), |out| async move {
         out.send("first").await;
-        let stream = agent_framework_core::Agent::respond(&agent, RunRequest::new("hi"));
+        let stream = Agent::respond(&agent, RunRequest::new("hi"));
         let _ = stream.finish().await;
     });
 
@@ -75,4 +76,37 @@ async fn work_that_panics_ends_with_an_error() {
     assert!(work.next().await.is_none());
     // The fakes of this crate make updates of the assistant.
     assert_eq!(agent_update(None, Vec::new()).contents.len(), 0);
+}
+
+/// Its next update is always ready, and it does not look at the token of its run.
+struct Restless(AgentInfo);
+
+impl Agent for Restless {
+    fn info(&self) -> &AgentInfo {
+        &self.0
+    }
+
+    fn respond(&self, _: RunRequest) -> AgentStream {
+        AgentStream::generate(|out| async move {
+            loop {
+                out.send(agent_update(Some("m"), Vec::new())).await;
+            }
+        })
+    }
+}
+
+/// The test has one thread. Without a pause in the run it would never end.
+#[tokio::test]
+async fn a_restless_agent_leaves_room_for_others_and_can_be_stopped() {
+    let state = AgentState::new(Restless(ActingAgent::saying("").info().clone()));
+    let session = state.passing(&Owner::new("ana").unwrap()).unwrap();
+    let agent = state.agent().await.unwrap();
+    let stop = StopToken::new();
+    let run = session.run(&*agent, RunRequest::new("hi"), &stop, AgentStream::finish);
+    let other = async {
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        stop.stop("enough");
+    };
+    let (end, ()) = Box::pin(in_time(async { tokio::join!(run, other) })).await;
+    assert_eq!(end.unwrap_err().kind(), ErrorKind::Cancelled);
 }

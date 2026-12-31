@@ -1,5 +1,6 @@
 //! Finds the vector field of an index.
 
+use agent_framework_core::telemetry::log_text;
 use serde::Deserialize;
 use serde_json::Value;
 use tracing::{info, warn};
@@ -62,7 +63,7 @@ pub(super) fn choose(index: Value, has_embedder: bool) -> VectorField {
     let index: Index = match serde_json::from_value(index) {
         Ok(index) => index,
         Err(error) => {
-            warn!(%error, "The definition of the search index cannot be read. The search uses words only.");
+            warn!(error = %log_text(&error), "The definition of the search index cannot be read. The search uses words only.");
             return VectorField::None;
         }
     };
@@ -75,6 +76,7 @@ pub(super) fn choose(index: Value, has_embedder: bool) -> VectorField {
         .collect();
     let several = |fields: &[&Field]| {
         let fields: Vec<_> = fields.iter().map(|field| field.name.as_str()).collect();
+        // Safe in a log: `fields` has the names of fields of the index.
         warn!(
             ?fields,
             "The search index has several vector fields. Name one. The search uses words only."

@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{
     Arguments, ChatResponse, ChatResponseUpdate, Content, ContentKind, JsonMap, Message,
     ReasoningContent,
@@ -18,7 +19,7 @@ pub(super) fn usable(updates: Vec<ChatResponseUpdate>) -> Vec<Message> {
     let mut messages = match ChatResponse::from_updates(updates) {
         Ok(response) => response.messages,
         Err(error) => {
-            tracing::warn!(%error, "The parts of a stopped answer do not join. The session gets only the question.");
+            tracing::warn!(error = %log_text(&error), "The parts of a stopped answer do not join. The session gets only the question.");
             return Vec::new();
         }
     };

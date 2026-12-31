@@ -1,0 +1,13 @@
+[[exclude]]
+reason = "The scheduler saves the state and the answer of an operation together, so an operation here never writes the state itself and never waits for the confirmation of a write."
+tests = [
+  "durabletask/tests/test_migration_host_boundaries.py::test_agent_entity_migrate_failed_commit_rolls_back_empty_destination",
+  "durabletask/tests/test_migration_host_boundaries.py::test_agent_entity_migrate_unknown_acknowledgement_refreshes_same_provider_without_refreshing_grace",
+]
+
+[[exclude]]
+reason = "The Python entity keeps a copy of the state in memory between two operations, and the test damages that copy. Here each operation reads the saved state again."
+tests = [
+  "durabletask/tests/test_migration_host_boundaries.py::test_identical_migration_retry_rejects_warm_receipt_outcome_mismatch_without_repair",
+  "durabletask/tests/test_migration_host_boundaries.py::test_identical_migration_retry_rejects_warm_non_json_root_field_without_repair",
+]

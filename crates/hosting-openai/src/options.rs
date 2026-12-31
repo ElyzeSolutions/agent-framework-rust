@@ -225,12 +225,14 @@ impl AllowedOptions {
             };
             let mut warned = warned.lock().unwrap_or_else(PoisonError::into_inner);
             if warned.insert(known) {
+                // Safe in a log: `known` is one of the names in `KNOWN`.
                 tracing::warn!(
                     "dropped the request option '{known}'. Set the allowed options to forward it."
                 );
             }
         }
         if others > 0 {
+            // Safe in a log: `others` is a number.
             tracing::debug!("dropped {others} other request option(s)");
         }
     }

@@ -40,3 +40,17 @@ fn a_value_that_nobody_uses_gets_too_old() {
     assert_eq!(shelf.get(&"a"), Some(1));
     assert_eq!(shelf.len(), 1);
 }
+
+#[test]
+fn a_search_is_no_use() {
+    let (shelf, clock) = shelf(10, Some(60));
+    shelf.put("a", 1);
+    shelf.put("b", 2);
+    assert_eq!(shelf.find(|key| *key == "a"), [1]);
+    clock.advance(Duration::from_secs(40));
+    assert_eq!(shelf.find(|key| *key == "a"), [1]);
+    shelf.get(&"b");
+    clock.advance(Duration::from_secs(40));
+
+    assert_eq!(shelf.find(|_| true), [2]);
+}

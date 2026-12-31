@@ -190,3 +190,34 @@ async fn a_forgotten_session_is_not_saved() {
 
     assert!(state.open_known(&key, &stop).await.unwrap().is_none());
 }
+
+#[tokio::test]
+async fn a_session_for_one_run_never_reaches_the_store() {
+    let store = Arc::new(RecentSessions::default());
+    let agent = ActingAgent::saying("ok");
+    let state = AgentState::new(agent.clone()).sessions(Arc::<RecentSessions>::clone(&store) as _);
+    let stop = StopToken::new();
+
+    for name in ["ana", "ana", "ben"] {
+        let session = state.passing(&owner(name)).unwrap();
+        let request = RunRequest::new("hello");
+        let run = session.run(&agent, request, &stop, AgentStream::finish);
+        run.await.unwrap();
+    }
+
+    assert_eq!(store.len(), 0);
+    let requests = agent.requests();
+    let ids = requests
+        .iter()
+        .map(|run| run.session.as_ref().unwrap().id().to_owned());
+    let ids: std::collections::BTreeSet<_> = ids.collect();
+    assert_eq!(ids.len(), 3, "each run has a session of its own");
+}
+
+#[test]
+fn a_server_can_ask_whether_the_agent_has_a_name() {
+    let agent = ActingAgent::saying("ok").with_info(|info| info.name = None);
+    assert_eq!(AgentState::new(agent.clone()).given_name(), None);
+    let agent = agent.with_info(|info| info.name = Some("a".into()));
+    assert_eq!(AgentState::new(agent).given_name(), Some("a"));
+}

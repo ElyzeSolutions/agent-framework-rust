@@ -92,6 +92,7 @@ impl<'a> Source<'a> {
             Ok(value) => Some(value),
             Err(problem) => {
                 let (place, kind) = (self.place, problem.kind());
+                // Safe in a log: `place` is a place in the definition.
                 tracing::warn!("The formula at {place} has no value ({kind:?}); its text stays");
                 None
             }
@@ -311,6 +312,7 @@ impl<'a> Fields<'a> {
             .take(MAX_UNKNOWN)
             .collect();
         if !unknown.is_empty() {
+            // Safe in a log: `unknown` has places in the definition.
             tracing::warn!("Fields of the definition that are not known: {unknown:?}");
         }
     }

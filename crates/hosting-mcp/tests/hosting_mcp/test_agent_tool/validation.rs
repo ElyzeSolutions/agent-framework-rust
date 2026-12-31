@@ -12,7 +12,7 @@ use agent_framework_hosting_mcp::rmcp::model::{
 use agent_framework_hosting_mcp::rmcp::service::{
     ClientLifecycleMode, ClientServiceExt as _, RoleClient, RunningService, ServiceError,
 };
-use agent_framework_hosting_mcp::{AgentMcpServer, AgentMcpTool, McpOwnerRule};
+use agent_framework_hosting_mcp::{AgentMcpServer, AgentMcpTool, McpOwnerRule, McpTool};
 use agent_framework_testkit::in_time;
 use serde_json::{Value, json};
 
@@ -115,16 +115,16 @@ fn tool(state: AgentState, has_session: bool) -> AgentMcpTool {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Way {
+pub enum Way {
     Direct,
     /// The client asks which version the server has.
     Auto,
     Legacy,
 }
 
-type Client = RunningService<RoleClient, ()>;
+pub type Client = RunningService<RoleClient, ()>;
 
-async fn connect(tool: AgentMcpTool, way: Way) -> (Client, impl Drop + use<>) {
+pub async fn connect(tool: McpTool, way: Way) -> (Client, impl Drop + use<>) {
     let server = AgentMcpServer::new([tool], McpOwnerRule::new(|_| Some(ana()))).unwrap();
     let (here, there) = tokio::io::duplex(64 * 1024);
     let task = tokio::spawn(async move {
@@ -175,9 +175,7 @@ async fn check(way: Way, session: &str, given: &Value, is_valid: bool) {
     let key = state.key(&ana(), "session-1").unwrap();
     if session == "existing" {
         let known = Session::with_id("known");
-        known
-            .set("marker", json!({"values": ["unchanged"]}))
-            .unwrap();
+        known.set("marker", json!({"values": ["unchanged"]}));
         state.set_session(&key, &known).await.unwrap();
     }
     let saved = async || {
@@ -196,7 +194,7 @@ async fn check(way: Way, session: &str, given: &Value, is_valid: bool) {
         let stop = StopToken::new();
         in_time(tool.call_tool(&ana(), "agent", arguments(&given), &stop)).await
     } else {
-        let (server, _task) = connect(tool.clone(), way).await;
+        let (server, _task) = connect(tool.clone().into(), way).await;
         let version = &server.peer_info().unwrap().protocol_version;
         let expected = if way == Way::Auto {
             "2026-07-28"
@@ -223,7 +221,7 @@ async fn check(way: Way, session: &str, given: &Value, is_valid: bool) {
     }
     let result = result.unwrap_or_else(|error| panic!("{given}: {error}"));
     assert_eq!(result.is_error, Some(false));
-    assert!(!result.content.is_empty());
+    assert_ne!(result.content.len(), 0);
     let requests = client.requests();
     assert_eq!(requests.len(), 1);
     let options = &requests[0].options;

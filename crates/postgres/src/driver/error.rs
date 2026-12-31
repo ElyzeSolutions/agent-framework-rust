@@ -3,7 +3,7 @@
 use std::fmt;
 
 use agent_framework_sql::driver_error;
-use agent_framework_types::Error;
+use agent_framework_types::{Error, ServiceFacts};
 
 /// An error that the server gave.
 ///
@@ -51,4 +51,5 @@ pub(super) fn failed(error: tokio_postgres::Error) -> Error {
             constraint: server.constraint().map(str::to_owned),
         },
     )
+    .with_detail(ServiceFacts::default().with_code(Some(code)))
 }

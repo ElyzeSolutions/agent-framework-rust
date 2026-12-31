@@ -302,7 +302,8 @@ impl McpServer {
         arguments: JsonMap,
         values: &Values,
     ) -> Result<String> {
-        self.core().get_prompt(name, arguments, values).await?.0
+        let filled = self.core().get_prompt(name, None, arguments, values);
+        filled.await?.0
     }
 
     /// Reads a resource. The result is JSON of the protocol.

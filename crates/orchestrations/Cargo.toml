@@ -12,6 +12,7 @@ repository.workspace = true
 name = "agent_framework_orchestrations"
 
 [dependencies]
+agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
 agent-framework-rust-workflows.workspace = true
 serde.workspace = true
@@ -20,7 +21,6 @@ tokio = { workspace = true, features = ["time"] }
 tracing.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-agent.workspace = true
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }
 agent-framework-rust-testkit.workspace = true
 futures-util.workspace = true

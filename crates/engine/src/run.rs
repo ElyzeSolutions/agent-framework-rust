@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
+use agent_framework_core::telemetry::{LogText, Telemetry, log_text};
 use agent_framework_core::transcript::{Origin, Transcript};
 use agent_framework_core::types::{
     ChatResponse, Content, Error, ErrorKind, Message, Result, UsageDetails,
@@ -58,11 +59,29 @@ impl Setup {
         }
     }
 
+    /// What a log line of this run says about an error.
+    pub(crate) fn log_text<'a>(&self, error: &'a Error) -> LogText<'a> {
+        log_text(error).shown_when(self.config.logs_private_data)
+    }
+
     /// Fails when somebody stopped the run.
     pub(crate) fn check_stop(&self) -> Result<()> {
         self.stop
             .reason()
             .map_or(Ok(()), |reason| Err(stopped(&reason)))
+    }
+
+    /// Fails when the service has no streams and the run wants one.
+    pub(crate) fn check_delivery(&self) -> Result<()> {
+        let info = self.client.info();
+        if !info.has_no_streams || !self.has_updates() {
+            return Ok(());
+        }
+        let text = format!(
+            "The service '{}' does not support streaming responses.",
+            info.provider
+        );
+        Err(Error::new(ErrorKind::ChatClientInvalidRequest, text))
     }
 
     /// The reader gets updates only when the service sends its answers in parts.
@@ -121,6 +140,7 @@ impl Run {
         request: LoopRequest,
         stop: StopToken,
     ) -> Result<Self> {
+        let config = with_switches(config, &request.values);
         let limits = request.limits.unwrap_or_else(|| config.limits.clone());
         limits::validate(&limits)?;
         let mut middleware = config.middleware.clone();
@@ -254,4 +274,12 @@ impl Run {
             open_text: self.open_text,
         })
     }
+}
+
+/// The switch for private data also counts for the log lines of the loop.
+fn with_switches(mut config: Arc<LoopConfig>, values: &Values) -> Arc<LoopConfig> {
+    if !config.logs_private_data && Telemetry::of(values).is_sensitive() {
+        Arc::make_mut(&mut config).logs_private_data = true;
+    }
+    config
 }

@@ -87,6 +87,7 @@ impl<S, Y> Context<S, Y> {
             let text = format!(
                 "Executor '{id}' attempted to emit a '{name}' event, which is reserved for {purpose}. The event was ignored."
             );
+            // Safe in a log: `text` has only the names of the executor and of the event.
             tracing::warn!("{text}");
             self.warn(text);
             return;

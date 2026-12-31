@@ -12,8 +12,13 @@ use super::calls::{OpenCall, OpenReasoning};
 use super::hosted::OpenWork;
 use super::message::OpenMessage;
 use super::parts::{content_text, media_part};
+#[cfg(feature = "workflows")]
+use super::steps::Steps;
 use crate::contents::error_text;
 use crate::responses::event::Events;
+
+/// The type of the item for a step of a workflow.
+pub(super) const STEP: &str = "executor_action";
 
 /// The output items of one answer.
 ///
@@ -37,6 +42,10 @@ pub(in crate::responses) struct Writer {
     role: Option<Role>,
     author: Option<String>,
     pub(super) used_ids: HashSet<String>,
+    #[cfg(feature = "workflows")]
+    pub(in crate::responses) steps: Steps,
+    /// What the caller may know about a failure of the run.
+    pub(in crate::responses) reason: Option<String>,
 }
 
 impl Writer {
@@ -56,11 +65,16 @@ impl Writer {
             role: None,
             author: None,
             used_ids: HashSet::new(),
+            #[cfg(feature = "workflows")]
+            steps: Steps::default(),
+            reason: None,
         }
     }
 
+    /// Whether nothing of the answer itself is here. The steps of a workflow do not count.
     pub(in crate::responses) fn is_empty(&self) -> bool {
-        self.items.is_empty()
+        let is_step = |item: &Value| item.get("type").is_some_and(|kind| kind == STEP);
+        self.items.iter().all(is_step)
     }
 
     pub(in crate::responses) fn items(&self) -> &[Value] {
@@ -89,6 +103,10 @@ impl Writer {
 
     /// Adds the contents of one piece of a stream. Another id of the message, another role or another author begins a new message.
     pub(in crate::responses) fn add_piece(&mut self, update: &AgentResponseUpdate) -> Result<()> {
+        #[cfg(feature = "workflows")]
+        if self.step(update)? {
+            return Ok(());
+        }
         let filled = |text: &'_ Option<String>| text.clone().filter(|text| !text.is_empty());
         let (id, author) = (filled(&update.message_id), filled(&update.author_name));
         let differs = |old: Option<&str>, new: Option<&str>| matches!((old, new), (Some(old), Some(new)) if old != new);
@@ -116,6 +134,8 @@ impl Writer {
     pub(in crate::responses) fn end(&mut self, status: &str) {
         status.clone_into(&mut self.closing);
         self.close_all();
+        #[cfg(feature = "workflows")]
+        self.close_steps();
     }
 
     fn close_all(&mut self) {

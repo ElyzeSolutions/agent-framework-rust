@@ -1,4 +1,4 @@
-//! A server with agents as tools.
+//! A server with agents and workflows as tools.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -8,13 +8,15 @@ use agent_framework_core::StopToken;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_hosting::Owner;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, ErrorCode, ErrorData, Implementation, ListToolsResult,
-    PaginatedRequestParams, ServerCapabilities, ServerConfig,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ErrorCode, ErrorData, Implementation,
+    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
 };
 use rmcp::service::RequestContext;
 use rmcp::{RoleServer, ServerHandler};
 
 use crate::AgentMcpTool;
+#[cfg(feature = "workflows")]
+use crate::WorkflowMcpTool;
 
 type Rule = dyn Fn(&RequestContext<RoleServer>) -> Option<Owner> + Send + Sync;
 
@@ -40,28 +42,88 @@ impl McpOwnerRule {
     }
 }
 
-/// A server of the protocol with agents as tools. A clone is the same server.
+/// One tool of a server.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub enum McpTool {
+    /// An agent.
+    Agent(AgentMcpTool),
+    /// A workflow.
+    #[cfg(feature = "workflows")]
+    Workflow(WorkflowMcpTool),
+}
+
+impl From<AgentMcpTool> for McpTool {
+    fn from(tool: AgentMcpTool) -> Self {
+        Self::Agent(tool)
+    }
+}
+
+#[cfg(feature = "workflows")]
+impl From<WorkflowMcpTool> for McpTool {
+    fn from(tool: WorkflowMcpTool) -> Self {
+        Self::Workflow(tool)
+    }
+}
+
+impl McpTool {
+    /// The name of the tool.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Agent(tool) => tool.name(),
+            #[cfg(feature = "workflows")]
+            Self::Workflow(tool) => tool.name(),
+        }
+    }
+
+    async fn definition(&self) -> Result<Tool> {
+        match self {
+            Self::Agent(tool) => tool.definition().await,
+            #[cfg(feature = "workflows")]
+            Self::Workflow(tool) => tool.definition().await,
+        }
+    }
+
+    async fn call(
+        &self,
+        owner: &Owner,
+        request: CallToolRequestParams,
+    ) -> Result<CallToolResult, ErrorData> {
+        let (name, arguments) = (&request.name, request.arguments);
+        // Who drops the call stops the run.
+        let stop = StopToken::new();
+        match self {
+            Self::Agent(tool) => tool.call_tool(owner, name, arguments, &stop).await,
+            // It keeps nothing of a caller, so it needs no owner.
+            #[cfg(feature = "workflows")]
+            Self::Workflow(tool) => tool.call_tool(name, arguments, &stop).await,
+        }
+    }
+}
+
+/// A server of the protocol with agents and workflows as tools. A clone is the same server.
 ///
-/// It is a [`ServerHandler`], so it works with each transport of [`rmcp`]. When the caller takes back a call or goes away, the run of
-/// the agent stops.
+/// It is a [`ServerHandler`], so it works with each transport of [`rmcp`]. When the caller takes back a call or goes away, the run
+/// stops.
 #[derive(Debug, Clone)]
 pub struct AgentMcpServer {
-    tools: Arc<[AgentMcpTool]>,
+    tools: Arc<[McpTool]>,
     pub(crate) owners: McpOwnerRule,
     about: Implementation,
 }
 
 impl AgentMcpServer {
-    /// A server with these tools.
+    /// A server with these tools. For agents and workflows together, make an [`McpTool`] of each.
     ///
     /// # Errors
     ///
     /// Two tools have the same name.
     pub fn new(
-        tools: impl IntoIterator<Item = AgentMcpTool>,
+        tools: impl IntoIterator<Item: Into<McpTool>>,
         owners: McpOwnerRule,
     ) -> Result<Self> {
-        let tools: Arc<[AgentMcpTool]> = tools.into_iter().collect();
+        let tools: Arc<[McpTool]> = tools.into_iter().map(Into::into).collect();
         let mut names = BTreeSet::new();
         if let Some(tool) = tools.iter().find(|tool| !names.insert(tool.name())) {
             let text = format!("two MCP tools have the name '{}'", tool.name());
@@ -84,7 +146,7 @@ impl AgentMcpServer {
 
     /// The tools.
     #[must_use]
-    pub fn tools(&self) -> &[AgentMcpTool] {
+    pub fn tools(&self) -> &[McpTool] {
         &self.tools
     }
 
@@ -130,16 +192,14 @@ impl ServerHandler for AgentMcpServer {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let owner = self.owner(&context)?;
-        let named = |tool: &&AgentMcpTool| tool.name() == request.name;
+        let named = |tool: &&McpTool| tool.name() == request.name;
         let Some(tool) = self.tools.iter().find(named) else {
             let text = format!("Unknown MCP tool: {}", request.name);
             return Err(ErrorData::invalid_params(text, None));
         };
-        let stop = StopToken::new();
-        let end = tool.call_tool(&owner, &request.name, request.arguments, &stop);
         tokio::select! {
             biased;
-            end = end => end.map(Into::into),
+            end = tool.call(&owner, request) => end.map(Into::into),
             // Nobody reads this answer. The call is dropped, which stops the run.
             () = context.ct.cancelled() => {
                 Err(ErrorData::internal_error("The call was cancelled.", None))

@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "It exchanges the state behind a running Python provider object, or calls its hooks directly. This version has no such object."
+tests = [
+  "durabletask/tests/test_private_history_boundaries.py::test_full_owner_replacement_drops_only_stale_working_references",
+  "durabletask/tests/test_private_history_boundaries.py::test_inactive_custom_primary_hooks_are_silent_but_other_providers_run",
+  "durabletask/tests/test_private_history_boundaries.py::test_failure_finalization_keeps_unflushed_removal_evidence",
+]

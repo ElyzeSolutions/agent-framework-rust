@@ -37,6 +37,8 @@ pub fn messages_from_responses_input(input: &Value) -> HostResult<Vec<Message>> 
             Some("function_call") => function_call(item)?,
             Some("function_call_output") => function_result(item)?,
             Some("mcp_approval_response") => approval_response(item)?,
+            // A caller can send back a whole answer. The step of a workflow in it is a note for a person, not for the agent.
+            Some("executor_action") => continue,
             _ => {
                 loose.push(part(item)?);
                 continue;
@@ -46,6 +48,9 @@ pub fn messages_from_responses_input(input: &Value) -> HostResult<Vec<Message>> 
         messages.push(message);
     }
     flush(&mut loose, &mut messages);
+    if messages.is_empty() {
+        return Err(wrong(EMPTY));
+    }
     Ok(messages)
 }
 
@@ -116,17 +121,14 @@ fn part(item: &JsonMap) -> HostResult<Content> {
 fn image(item: &JsonMap) -> HostResult<Content> {
     let given = |key: &str| item.get(key).filter(|value| !value.is_null());
     let url = given("image_url").map(|url| url.get("url").unwrap_or(url));
-    let content = match given("file_id").filter(|_| url.is_none()) {
-        Some(id) => {
-            let text = || "input_image `file_id` must be a non-empty string".to_owned();
-            Content::hosted_file(filled(Some(id), text)?)
-        }
-        None => {
-            let text = || "input_image requires a non-empty string `image_url`".to_owned();
-            let url = filled(url, text)?;
-            let is_picture = url.starts_with("data:image/");
-            uri("image_url", url, (!is_picture).then_some("image/*"))?
-        }
+    let content = if let Some(id) = given("file_id").filter(|_| url.is_none()) {
+        let text = || "input_image `file_id` must be a non-empty string".to_owned();
+        Content::hosted_file(filled(Some(id), text)?)
+    } else {
+        let text = || "input_image requires a non-empty string `image_url`".to_owned();
+        let url = filled(url, text)?;
+        let is_picture = url.starts_with("data:image/");
+        uri("image_url", url, (!is_picture).then_some("image/*"))?
     };
     let detail = item.get("detail").and_then(Value::as_str);
     let own = match detail {

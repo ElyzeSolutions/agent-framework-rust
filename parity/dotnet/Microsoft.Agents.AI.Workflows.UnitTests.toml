@@ -177,6 +177,47 @@ new = [
   # a real workflow: without an output it is an error to score only the output, and each agent has results.
   "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::EvaluateAsync_WithIncludeOverallButNoFinalResponse_ThrowsAsync",
   "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::EvaluateAsync_WithSequentialWorkflow_ReturnsPerAgentSubResultsAsync",
+  # Handoffs
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::BuildHandoffs_WithNameAndDescription_SetsWorkflowMetadata",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_UseDelegatedInstructionsAndHonorResponseEventOptionsAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_NoTransfers_ResponseServedByOriginalAgentAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_OneTransfer_ResponseServedBySecondAgentAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_OneTransfer_HandoffTargetDoesNotReceiveHandoffFunctionMessagesAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_TwoTransfers_HandoffTargetsDoNotReceiveHandoffFunctionMessagesAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_MultipleTransfers_AsAgentPreservesCallResultOrderAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_ReturnToInitialAgent_AsAgentKeepsInvocationsSeparateAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_ReturnToInitialAgent_ContinuesWithoutRepeatingCompletedActionAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_ReturnAfterCheckpoint_ContinuesOnlyWithoutNewUserInputAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_FilteringNone_HandoffTargetReceivesAllMessagesIncludingToolCallsAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_FilteringAll_HandoffTargetDoesNotReceiveAnyToolCallsAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_FilteringHandoffOnly_PreservesNonHandoffToolCallsAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_TwoTransfers_SecondAgentUserApproval_ResponseServedByThirdAgentAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_TwoTransfers_SecondAgentToolCall_ResponseServedByThirdAgentAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_ReturnToPrevious_Enabled_AfterHandoffBackToCoordinator_NextTurnRoutesViaCoordinatorAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_MultiTurnWithHandoffAndReturn_AllFunctionCallsHaveMatchingResultsAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_DefaultHandoffs_AllAgentsCanHandOffToAllOthersAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_DefaultHandoffs_OnlyAppliesWhenNoExplicitHandoffsAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_AutonomousMode_IteratesUntilHandoffAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_AutonomousMode_UsesCustomContinuationPromptAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_AutonomousMode_AppliesOverridesOnlyToEnabledParticipantsAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_SyncTerminationCondition_EndsAutonomousLoopAsync",
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_AsyncTerminationCondition_EndsAutonomousLoopAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_EmitsStreamingUpdatesIFFConfiguredAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_EmitsResponseIFFConfiguredAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_PreservesExistingInstructionsAndToolsAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_CancellationDoesNotRetainHandoffCandidateAsync",
+  "HandoffMessageFilterTests.cs::HandoffMessageFilterTests::Test_HandoffMessageFilter_FiltersOnlyExpectedMessages",
+  "HandoffMessageFilterTests.cs::HandoffMessageFilterTests::Test_HandoffMessageFilter_DropsReasoningOnlyHandoffMessages",
+  "HandoffWorkflowBuilderTests.cs::HandoffWorkflowBuilderTests::Test_HandoffWorkflowBuilder_ExplicitDesignationsReplaceDefaults",
+  "HandoffWorkflowBuilderTests.cs::HandoffWorkflowBuilderTests::Test_HandoffWorkflowBuilder_DesignationForNonParticipantThrows",
+  "WorkflowBuilderTests.cs::WorkflowFeatureUsageTests::Build_MarksOnlyTheActivatedWorkflowFeature",
+  "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step6Async",
+  "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step7Async",
+  "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step10Async",
+  "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step11Async",
+  "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step12Async",
+  # Teams as agents
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_Handoffs_AsAgent_OutgoingMessagesInHistoryAsync",
 ]
 
 # The behavior of these tests is already covered by a Python test.
@@ -391,6 +432,16 @@ new = [
 "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::ExtractAgentData_MultipleAgents_SeparatedByExecutorId" = "foundry/tests/test_foundry_evals.py::TestExtractAgentEvalData::test_extracts_multiple_agents"
 "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::ExtractAgentData_SkipsInternalExecutors" = "foundry/tests/test_foundry_evals.py::TestExtractAgentEvalData::test_skips_internal_executors"
 "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::BuildOverallItem_WithFinalResponseAndExpectedOutput_StampsExpectedOutput" = "foundry/tests/test_foundry_evals.py::TestEvaluateWorkflow::test_expected_output_stamps_overall_items"
+# Handoffs
+"HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_TwoTransfers_ResponseServedByThirdAgentAsync" = "orchestrations/tests/test_handoff.py::test_handoff"
+"HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_ReturnToPrevious_DisabledByDefault_SecondTurnRoutesViaCoordinatorAsync" = "orchestrations/tests/test_handoff.py::test_handoff_user_response_routing"
+"HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_ReturnToPrevious_Enabled_SecondTurnRoutesDirectlyToSpecialistAsync" = "orchestrations/tests/test_handoff.py::test_handoff_user_response_routing"
+"HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_ReturnToPrevious_Enabled_BeforeAnyHandoff_RoutesViaInitialAgentAsync" = "orchestrations/tests/test_handoff.py::test_resume_keeps_prior_user_context_for_same_agent"
+"HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_ReentrantHandoff_FunctionResultSentToAgentOnSubsequentInvocationAsync" = "orchestrations/tests/test_handoff.py::test_textless_handoff_preserves_target_context_without_synthetic_user_turn"
+"HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_AutonomousMode_RespectsTurnLimitAsync" = "orchestrations/tests/test_handoff.py::test_autonomous_mode_resumes_user_input_on_turn_limit"
+"HandoffWorkflowBuilderTests.cs::HandoffWorkflowBuilderTests::Test_HandoffWorkflowBuilder_DefaultDesignationsMatchSpec" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_handoff_builder_designates_every_participant_as_output"
+"HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_DoesNotRouteCompletedHandoffNamedToolEventAsync" = "orchestrations/tests/test_handoff.py::test_handoff_requires_correlated_generated_function_call"
+"HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_AllowsReusedCallIdAfterCompletedOccurrenceAsync" = "orchestrations/tests/test_handoff.py::test_handoff_allows_sequentially_reused_function_call_id"
 
 [[skip]]
 reason = "In .NET a workflow has no spans until the program asks for them. In Python and in Rust they are there from the start, and the switch `ENABLE_INSTRUMENTATION` turns them off."
@@ -1009,4 +1060,89 @@ reason = "In the Python version, only an output of the workflow is the answer of
 tests = [
   "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::BuildOverallItem_NoAgentResponseEvent_FallsBackToLastExecutorCompleted",
   "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::BuildOverallItem_UsesLastEligibleCompletionAndLastUserMessage",
+]
+
+[[skip]]
+reason = "The Rust compiler refuses a null value. The other checks are in the tests of Python."
+tests = [
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::BuildHandoffs_InvalidArguments_Throws",
+]
+
+[[skip]]
+reason = "In .NET the agents share one message object. In Rust each agent has its own copy."
+tests = [
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_ReassignedMessagesDoNotMutateSharedConversationAsync",
+]
+
+[[skip]]
+reason = "Python looks at the condition also after a handoff, and so does Rust. See docs/differences.md."
+tests = [
+  "HandoffOrchestrationTests.cs::HandoffOrchestrationTests::Handoffs_TerminationCondition_NotInvokedOnHandoffAsync",
+]
+
+[[skip]]
+reason = "Python uses a default text, and so does Rust."
+tests = [
+  "HandoffWorkflowBuilderTests.cs::HandoffWorkflowBuilderTests::Handoffs_RejectTargetWithoutReason",
+]
+
+[[skip]]
+reason = "In Python the last call wins with a warning, and so it does in Rust."
+tests = [
+  "HandoffWorkflowBuilderTests.cs::HandoffWorkflowBuilderTests::Handoffs_RejectDuplicateRouteEvenWhenReasonDiffers",
+]
+
+[[skip]]
+reason = "In Python a limit of 0 asks the person at once, and so it does in Rust. The Rust compiler refuses a negative limit."
+tests = [
+  "HandoffWorkflowBuilderTests.cs::HandoffWorkflowBuilderTests::AutonomousMode_RejectsNonPositiveTurnLimit",
+]
+
+[[skip]]
+reason = "In Python only an agent with a chat client can take part, and so it is in Rust. So a workflow cannot be a member of the team."
+tests = [
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_ComposesWithHITLSubworkflowAsync",
+]
+
+[[skip]]
+reason = "In .NET each kind of agent can take part, so it reads a handoff out of the parts of a stream, and must guess who made them. In Rust only the tool that the builder gave to this agent moves the conversation, and it must have run."
+tests = [
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_RoutesUnresolvedDeclaredHandoffRequestAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_DoesNotCancelHandoffRequestForDifferentCompletedCallAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_DoesNotRouteIneligibleHandoffNamedContentAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_RoutesHandoffRequestWithoutAgentProvenanceAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_DoesNotRouteHandoffRequestFromDifferentAgentAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_InheritsRoleWithinMessageAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_InheritsForeignAgentWithinMessageAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_DoesNotInheritForeignAgentAcrossMessagesAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_DoesNotInheritRoleAcrossMessageOrResponseAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_DoesNotCancelHandoffForForeignProducerAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_DoesNotCancelHandoffForDifferentResponseAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_CancelsHandoffForSameProducerAndResponseAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_CancelsHandoffAcrossMessageWhenResultOmitsResponseIdAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_CancelsAnonymousHandoffAfterMetadataOnlyDeltaAsync",
+  "HandoffAgentExecutorTests.cs::HandoffAgentExecutorTests::Test_HandoffAgentExecutor_ScopesCompletionBeforeHandoffRequestAsync",
+]
+
+[[skip]]
+reason = "In Python the thoughts of an agent never go to another one, and so it is in Rust."
+tests = [
+  "HandoffMessageFilterTests.cs::HandoffMessageFilterTests::Test_HandoffMessageFilter_PreservesStandaloneReasoning",
+  "HandoffMessageFilterTests.cs::HandoffMessageFilterTests::Test_HandoffMessageFilter_PreservesTextAlongsideFilteredHandoffReasoning",
+  "HandoffMessageFilterTests.cs::HandoffMessageFilterTests::Test_HandoffMessageFilter_ReasoningFollowsToolFiltering",
+]
+
+[[skip]]
+reason = "Tests internal state of .NET. The restarts from a checkpoint in the tests of handoffs save and read the state of Rust."
+tests = [
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_HandoffSharedState_JsonRoundtrip_Empty",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_HandoffSharedState_JsonRoundtrip_WithConversation",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_HandoffAgentHostState_JsonRoundtrip_TakingTurn",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_HandoffAgentHostState_JsonRoundtrip_NotTakingTurn",
+]
+
+[[skip]]
+reason = "Two hooks of .NET around the messages of one round, for executors that collect messages. The executor of an agent does it itself in Rust."
+tests = [
+  "InProcessExecutorEventsTests.cs::InProcessExecutorEventsTests::Test_InProcessExecution_InvokesDeliveryEventsOnceAsync",
 ]

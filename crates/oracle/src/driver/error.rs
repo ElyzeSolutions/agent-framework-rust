@@ -3,7 +3,7 @@
 use std::fmt;
 
 use agent_framework_sql::driver_error;
-use agent_framework_types::Error;
+use agent_framework_types::{Error, ServiceFacts};
 use oracledb::ErrorKind;
 
 /// The numbers of the errors whose texts have names and limits, but never a value of a record.
@@ -116,7 +116,10 @@ impl From<oracledb::Error> for OracleError {
 
 /// The error for a caller.
 pub(super) fn failed(error: oracledb::Error) -> Error {
-    driver_error("Oracle", OracleError::from(error))
+    let error = OracleError::from(error);
+    let code = error.code.map(|code| format!("ORA-{code:05}"));
+    let facts = ServiceFacts::default().with_code(code.as_deref());
+    driver_error("Oracle", error).with_detail(facts)
 }
 
 #[cfg(test)]

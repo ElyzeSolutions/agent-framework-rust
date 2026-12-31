@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 use std::fmt;
 
+use agent_framework_core::telemetry::{Telemetry, error_name, log_text};
 use agent_framework_core::types::{Error, ErrorKind};
 use http::StatusCode;
 use serde_json::{Value, json};
@@ -108,13 +109,16 @@ impl HostError {
         self
     }
 
-    /// The error of a run or of a store. The log gets the reason, the caller does not: it can have an address or a part of a request.
+    /// The error of a run or of a store. The reason can have an address or a part of a request, so the caller does not get it, and the
+    /// log has it only when the program allows private data.
     #[must_use]
     pub fn from_run(error: &Error) -> Self {
         if error.kind() == ErrorKind::Cancelled {
-            tracing::debug!(%error, "a run was stopped");
+            tracing::debug!("a run was stopped");
+        } else if Telemetry::process().is_sensitive() {
+            tracing::error!(kind = %error_name(error), error = %log_text(error), "a run failed");
         } else {
-            tracing::error!(kind = ?error.kind(), %error, "a run failed");
+            tracing::error!(kind = %error_name(error), "a run failed");
         }
         Self::internal()
     }

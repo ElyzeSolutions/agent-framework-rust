@@ -74,13 +74,25 @@ async fn check(pause: &str, has_text: bool, has_session: bool) {
             _ => "oauth_consent_request",
         };
         assert_eq!(request.type_name(), expected);
-        let call_id = request.to_json().get("call_id").cloned();
-        assert_eq!(call_id, Some("call-1".into()));
+        // A consent has only the id of its service. The result next to it has the id of the call.
+        let has_call = |content: &&&Content| {
+            let result = content.as_function_result().map(|one| &one.call_id);
+            let call = content.as_function_call().map(|one| &one.call_id);
+            let wanted = if pause == "oauth" { result } else { call };
+            wanted.is_some_and(|id| id == "call-1")
+        };
+        let contents: Vec<_> = messages.iter().flat_map(|one| &one.contents).collect();
+        if pause == "oauth" {
+            assert_eq!(contents.iter().filter(has_call).count(), 1);
+        } else {
+            assert!(has_call(&&request));
+        }
         return;
     }
     let asked = request.as_approval_request().unwrap();
-    assert_eq!(asked.function_call.call_id, "call-1");
-    assert_eq!(asked.function_call.name, "gated");
+    let call = asked.function_call.as_function_call().unwrap();
+    assert_eq!(call.call_id, "call-1");
+    assert_eq!(call.name, "gated");
 
     let yes = request.to_approval_response(true).unwrap();
     let mut run = RunRequest::new(Message::new(Role::USER, vec![yes]));

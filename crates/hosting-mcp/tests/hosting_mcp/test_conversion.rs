@@ -58,7 +58,7 @@ fn test_mcp_to_run_converts_selected_argument() {
 #[test]
 fn test_mcp_to_run_rejects_missing_argument() {
     for arguments in [None, Some(&JsonMap::new())] {
-        let error = mcp_to_run(arguments, "task", []).unwrap_err();
+        let error = mcp_to_run(arguments, "task", []).err().unwrap();
         assert!(error.message.contains("'task' string"), "{error}");
     }
 }
@@ -66,7 +66,7 @@ fn test_mcp_to_run_rejects_missing_argument() {
 #[test]
 fn test_mcp_to_run_rejects_non_string_argument() {
     let arguments = json!({"task": 42});
-    let error = mcp_to_run(arguments.as_object(), "task", []).unwrap_err();
+    let error = mcp_to_run(arguments.as_object(), "task", []).err().unwrap();
     assert!(error.message.contains("'task' must be a string"), "{error}");
 }
 
@@ -148,7 +148,8 @@ fn test_mcp_from_run_omits_content_not_supported_in_tool_results() {
 #[test]
 fn test_mcp_from_run_omits_user_messages() {
     let answer = AgentResponse::new(vec![Message::user("omit me")]);
-    assert!(mcp_from_run(&answer).unwrap().is_empty());
+    let rest = mcp_from_run(&answer).unwrap();
+    assert!(rest.is_empty(), "{rest:?}");
 }
 
 #[test]

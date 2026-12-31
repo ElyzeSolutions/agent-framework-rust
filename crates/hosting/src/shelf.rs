@@ -117,6 +117,18 @@ impl<K: Clone + Eq + Hash, V: Clone> Shelf<K, V> {
         before
     }
 
+    /// All values whose key is wanted, in no order. It does not count as a use.
+    pub fn find(&self, is_wanted: impl Fn(&K) -> bool) -> Vec<V> {
+        let now = self.clock.now();
+        let mut rows = self.rows();
+        let old = rows.take_old(self.limits.idle, now);
+        let wanted = rows.values.iter().filter(|(key, _)| is_wanted(key));
+        let found = wanted.map(|(_, row)| row.value.clone()).collect();
+        drop(rows);
+        drop(old);
+        found
+    }
+
     /// Takes a value away.
     pub fn remove(&self, key: &K) -> Option<V> {
         self.rows().remove(key)

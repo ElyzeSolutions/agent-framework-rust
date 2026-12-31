@@ -62,6 +62,7 @@ impl<'f> Fields<'f> {
     fn check(&self, name: &str, term: &Term) {
         if let Some(error) = term.broken() {
             let error = self.about(name)(error.clone().into());
+            // Safe in a log: `error` is about a formula that the author of the program wrote. No run has begun.
             tracing::warn!("{error}. The workflow fails when it gets to this action.");
         }
     }

@@ -161,7 +161,9 @@ async fn another_error_takes_the_changes_back_at_once() {
 #[tokio::test]
 async fn a_big_write_goes_in_parts_and_is_kept_once() {
     let server = Server::default();
-    write(&server.open(), 1201).await.unwrap();
+    // It lives until the end of the test, so that its end is not in the words.
+    let notes = server.open();
+    write(&notes, 1201).await.unwrap();
     assert_eq!(server.take(), "ALTER MERGE MERGE MERGE commit");
     assert_eq!(*server.sizes.lock().unwrap(), [500, 500, 201]);
 }

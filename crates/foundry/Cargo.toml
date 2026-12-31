@@ -48,10 +48,13 @@ serde.workspace = true
 serde_json.workspace = true
 # Requests at the same time wait for one new token, and a program can wait for an update of memories or for an evaluation. The upload
 # reads a file, and deletes the files of a stopped call.
-tokio = { workspace = true, features = ["fs", "macros", "rt", "sync", "time"] }
+tokio = { workspace = true, features = ["fs", "macros", "rt", "time"] }
 tracing.workspace = true
+# The record of a session in the memory must not be mistaken for the one before it.
+uuid.workspace = true
 
 [dev-dependencies]
+agent-framework-rust-ag-ui = { path = "../ag-ui", default-features = false }
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }
 agent-framework-rust-testkit.workspace = true
 agent-framework-rust-workflows = { workspace = true, features = ["evaluation"] }

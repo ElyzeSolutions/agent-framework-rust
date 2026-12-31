@@ -156,6 +156,7 @@ impl Settings {
             let skill = match self.load_skill(&folder) {
                 Ok(skill) => skill,
                 Err(error) => {
+                    // Safe in a log: `message` names a file of the program and the rule that it breaks.
                     error!("Skipping a skill: {}", error.message());
                     continue;
                 }
@@ -165,6 +166,7 @@ impl Settings {
                 .iter()
                 .any(|known| known.frontmatter().name() == name)
             {
+                // Safe in a log: `folder` is a folder of the program.
                 warn!(
                     "Duplicate skill name '{name}': skill from '{}' skipped in favor of existing skill",
                     folder.path().display()
@@ -207,18 +209,34 @@ impl Settings {
     }
 
     fn members(&self, folder: &Folder, skill: &str) -> Result<SkillMembers> {
-        let is_wanted = |file: &str, endings: &[String], filter: &Option<Arc<Filter>>| {
-            ending_of(file).is_some_and(|ending| endings.contains(&ending))
-                && filter.as_ref().is_none_or(|keep| keep(skill, file))
+        let is_kept = |file: &str, filter: &Option<Arc<Filter>>| {
+            filter.as_ref().is_none_or(|keep| keep(skill, file))
         };
         let mut members = SkillMembers::new();
         for file in scan::files(folder, self.depth) {
             let path = folder.path().join(&file);
-            if is_wanted(&file, &self.script_endings, &self.script_filter) {
+            let ending = ending_of(&file);
+            let has_one_of = |endings: &[String]| {
+                ending
+                    .as_ref()
+                    .is_some_and(|ending| endings.contains(ending))
+            };
+            let is_script = has_one_of(&self.script_endings);
+            let is_resource = has_one_of(&self.resource_endings);
+            if !is_script && !is_resource {
+                // Safe in a log: `path` and `skill` are names of files that the program chose, and `unwrap_or` gives the end of the name.
+                debug!(
+                    "Skipping file '{}' in skill '{skill}': extension '{}' is not in the allowed list",
+                    path.display(),
+                    ending.as_deref().unwrap_or("(none)")
+                );
+                continue;
+            }
+            if is_script && is_kept(&file, &self.script_filter) {
                 let script = FileSkillScript::new(file.as_str(), path.as_path())?;
                 members.add_script(script.inside(folder.clone()).run_by(self.runner.clone()))?;
             }
-            if is_wanted(&file, &self.resource_endings, &self.resource_filter) {
+            if is_resource && is_kept(&file, &self.resource_filter) {
                 members.add_resource(FileSkillResource {
                     folder: folder.clone(),
                     path,

@@ -3,7 +3,7 @@
 mod errors;
 mod pauses;
 mod schema;
-mod validation;
+pub mod validation;
 
 use std::sync::Arc;
 
@@ -60,7 +60,8 @@ async fn test_agent_tool_unknown_tool_name() {
 
     assert_eq!(error.code, ErrorCode::INVALID_PARAMS);
     assert!(error.message.contains("Unknown MCP tool"), "{error}");
-    assert!(store.take_calls().is_empty());
+    let rest = store.take_calls();
+    assert!(rest.is_empty(), "{rest:?}");
     assert_eq!(client.calls(), 0);
 }
 
@@ -82,7 +83,8 @@ async fn test_agent_tool_rejects_invalid_runtime_session_id() {
         let error = call(&tool, "agent", &arguments).await.unwrap_err();
         assert_eq!(error.code, ErrorCode::INVALID_PARAMS);
     }
-    assert!(store.take_calls().is_empty());
+    let rest = store.take_calls();
+    assert!(rest.is_empty(), "{rest:?}");
     assert_eq!(client.calls(), 0);
 }
 

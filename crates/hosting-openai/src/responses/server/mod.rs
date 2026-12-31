@@ -10,8 +10,8 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
-use agent_framework_core::StopToken;
 use agent_framework_core::types::{Error, JsonMap};
+use agent_framework_core::{StopToken, Values};
 use agent_framework_hosting::{
     AgentState, Agents, HostError, HostResult, Owner, Shelf, ShelfLimits,
 };
@@ -24,6 +24,8 @@ use self::answer::{Answer, replay};
 use self::job::{Job, Place, Talk};
 use self::kept::Kept;
 use self::request::{Choice, Request};
+#[cfg(feature = "workflows")]
+use super::StepRule;
 use super::{
     Continuation, MediaRule, ResponseEvent, ResponseEvents, ResponseHead, create_response_id,
 };
@@ -44,16 +46,37 @@ pub struct ResponsesSettings {
     pub background: usize,
     /// The most bytes of the events of an answer in the background. The oldest events go away first.
     pub events: usize,
+    /// Whether an answer has items for the steps of a workflow.
+    #[cfg(feature = "workflows")]
+    pub steps: StepRule,
+}
+
+impl ResponsesSettings {
+    /// What each run gets.
+    #[cfg_attr(
+        not(feature = "workflows"),
+        expect(clippy::unused_self, reason = "only a feature has a setting for it")
+    )]
+    fn values(&self) -> Values {
+        let values = Values::default();
+        #[cfg(feature = "workflows")]
+        if self.steps != StepRule::Hide {
+            return values.with(agent_framework_workflows::ShowSteps);
+        }
+        values
+    }
 }
 
 impl Default for ResponsesSettings {
-    /// The options that tune the text, 1000 answers for one hour, 32 in the background, 1 MiB of events for each.
+    /// The options that tune the text, 1000 answers for one hour, 32 in the background, 1 MiB of events for each, and no steps of a workflow.
     fn default() -> Self {
         Self {
             allowed: AllowedOptions::default(),
             answers: ShelfLimits::default(),
             background: 32,
             events: 1024 * 1024,
+            #[cfg(feature = "workflows")]
+            steps: StepRule::Hide,
         }
     }
 }
@@ -204,6 +227,7 @@ impl ResponsesServer {
             agent: agent.clone(),
             messages: std::mem::take(&mut run.messages),
             options: run.options,
+            values: self.settings.values(),
             input: input.clone(),
             talk,
             stop: stop.clone(),
@@ -215,6 +239,8 @@ impl ResponsesServer {
             .with_progress()
             .full()
             .with_model(model.unwrap_or_else(|| agent.name().to_owned()));
+        #[cfg(feature = "workflows")]
+        let events = events.with_steps(self.settings.steps);
         let answer = Answer {
             server: self.clone(),
             owner: owner.clone(),

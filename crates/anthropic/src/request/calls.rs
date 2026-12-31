@@ -119,6 +119,7 @@ fn output(result: &FunctionResult) -> Result<Value> {
         };
         if part.is_none() {
             let (content, media_type) = (item.type_name(), item.media_type());
+            // Safe in a log: `content` is the name of a type.
             tracing::debug!(
                 content,
                 media_type,
@@ -190,6 +191,7 @@ fn text_list(blocks: Vec<Option<Value>>) -> Value {
     let blocks: Vec<_> = blocks.into_iter().flatten().collect();
     if blocks.len() < all {
         let left_out = all - blocks.len();
+        // Safe in a log: `left_out` is a number.
         tracing::debug!(left_out, "the service takes only texts of an MCP result");
     }
     if blocks.is_empty() {

@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use agent_framework_agent::SessionKey;
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
-use agent_framework_core::{Agent, AgentStream, ChatOptions, RunRequest, Session, StopToken};
+use agent_framework_core::{
+    Agent, AgentStream, ChatOptions, RunRequest, Session, StopToken, Values,
+};
 use agent_framework_hosting::{AgentState, OpenSession, Outlet, Owner, new_id};
 use futures_util::StreamExt as _;
 use serde_json::Value;
@@ -67,6 +69,8 @@ pub(super) struct Job {
     pub(super) keeps: bool,
     pub(super) messages: Vec<Message>,
     pub(super) options: ChatOptions,
+    /// What the server says to the agent.
+    pub(super) values: Values,
     pub(super) input: Vec<Value>,
     pub(super) talk: Option<Talk>,
     pub(super) stop: StopToken,
@@ -97,20 +101,27 @@ impl Job {
         messages.extend(self.messages);
         let request = RunRequest {
             options: self.options,
+            values: self.values,
             ..RunRequest::new(messages)
         };
         let agent = self.agent.agent().await?;
-        let (talk, input) = (self.talk, self.input);
+        let (talk, input) = (self.talk.as_ref(), self.input);
         let read = async |run: AgentStream| {
             let ending = follow(run, session.session(), events, reader).await?;
             if let Some(talk) = talk {
-                write(&talk, session.session(), input, &ending).await?;
+                write(talk, session.session(), input, &ending).await?;
             }
             Ok(ending)
         };
-        session
-            .run(&*agent as &dyn Agent, request, &self.stop, read)
-            .await
+        let end = session.run(&*agent as &dyn Agent, request, &self.stop, read);
+        let end = end.await;
+        if let Some(talk) = talk
+            && let Ok(None) = talk.store.get(&talk.owner, &talk.id).await
+        {
+            // The run saved its session after somebody deleted the conversation, and nobody could delete the session any more.
+            self.agent.session_store().delete(&self.key).await?;
+        }
+        end
     }
 
     /// The items that came into the conversation without this agent, as messages.

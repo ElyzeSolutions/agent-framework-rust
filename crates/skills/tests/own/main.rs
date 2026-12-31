@@ -7,6 +7,8 @@ mod file_access;
 mod files;
 mod gate;
 mod limit;
+#[path = "../core/logs.rs"]
+mod logs;
 mod marks;
 mod preload;
 mod prompt;

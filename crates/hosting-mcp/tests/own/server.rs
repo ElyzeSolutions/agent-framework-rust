@@ -16,7 +16,7 @@ fn tool(name: &str, agent: &ActingAgent) -> AgentMcpTool {
 }
 
 /// A client of a server for this owner.
-async fn connect(server: AgentMcpServer) -> RunningService<RoleClient, ()> {
+pub async fn connect(server: AgentMcpServer) -> RunningService<RoleClient, ()> {
     let (here, there) = tokio::io::duplex(64 * 1024);
     tokio::spawn(async move {
         let running = server.serve(there).await.unwrap();
@@ -25,7 +25,7 @@ async fn connect(server: AgentMcpServer) -> RunningService<RoleClient, ()> {
     in_time(().serve(here)).await.unwrap()
 }
 
-fn asking(name: &'static str) -> CallToolRequestParams {
+pub fn asking(name: &'static str) -> CallToolRequestParams {
     let mut call = CallToolRequestParams::new(name);
     let task = ("task".to_owned(), "hello".into());
     call.arguments = Some([task].into_iter().collect());

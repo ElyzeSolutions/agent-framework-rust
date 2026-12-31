@@ -8,6 +8,8 @@
 //! - [`options`]: reads the options of a run from JSON.
 //! - [`HostError`]: an error for the caller. It never has the reason of a failed run.
 //!
+//! The feature `workflows` adds `WorkflowState`: a workflow, and the checkpoints of its conversations.
+//!
 //! The feature `axum` adds [`web`]: the owner of a request, limits of bodies, and events as an answer.
 
 mod agents;
@@ -24,6 +26,8 @@ mod turns;
 #[cfg(feature = "axum")]
 pub mod web;
 mod work;
+#[cfg(feature = "workflows")]
+mod workflow;
 
 pub use agents::Agents;
 pub use error::{HostError, HostResult};
@@ -35,3 +39,5 @@ pub use shelf::{Shelf, ShelfLimits};
 pub use state::{AgentState, OpenSession};
 pub use turns::{TurnGuard, Turns};
 pub use work::{Outlet, StopAtDrop, Work};
+#[cfg(feature = "workflows")]
+pub use workflow::{OpenWorkflow, WorkflowState};

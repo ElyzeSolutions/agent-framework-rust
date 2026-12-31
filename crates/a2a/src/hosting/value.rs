@@ -137,18 +137,22 @@ impl From<Value> for A2AValue {
 }
 
 impl A2AValue {
+    /// The value as JSON. Bytes are a list of numbers.
+    pub(super) fn into_json(self) -> Value {
+        match self {
+            Self::Text(text) => Value::String(text),
+            Self::Bytes(bytes) => bytes.into(),
+            Self::Json(value) => value,
+        }
+    }
+
     /// Reads the value as a type of the program.
     ///
     /// # Errors
     ///
     /// The value does not fit. The message names the field.
     pub fn parse<T: DeserializeOwned>(self) -> Result<T> {
-        let value = match self {
-            Self::Text(text) => Value::String(text),
-            Self::Bytes(bytes) => bytes.into(),
-            Self::Json(value) => value,
-        };
-        serde_path_to_error::deserialize(value).map_err(|error| {
+        serde_path_to_error::deserialize(self.into_json()).map_err(|error| {
             invalid(format!("The A2A input is not valid: {error}")).with_source(error.into_inner())
         })
     }

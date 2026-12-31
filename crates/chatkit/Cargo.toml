@@ -1,0 +1,30 @@
+[package]
+name = "agent-framework-rust-chatkit"
+description = "Use agents of Agent Framework for Rust behind the chat window of OpenAI ChatKit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_chatkit"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-transport.workspace = true
+bytes.workspace = true
+futures-core.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-testkit.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

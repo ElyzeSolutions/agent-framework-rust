@@ -1,0 +1,22 @@
+[[exclude]]
+reason = "The test is about the converter of the Python package `azure-functions-durable`, which makes Python objects from JSON with special names. Here JSON is always only data."
+tests = [
+  "azurefunctions/tests/test_native_json_payload_af.py::test_every_durable_function_on_the_app_uses_the_framework_converter",
+  "azurefunctions/tests/test_native_json_payload_af.py::test_install_is_idempotent_and_an_unknown_layout_fails_closed",
+  "azurefunctions/tests/test_native_json_payload_af.py::test_blueprint_durable_trigger_without_the_sdk_handler_fails_closed",
+  "azurefunctions/tests/test_native_json_payload_af.py::test_generated_annotations_reach_the_handler_type_discovery",
+  "azurefunctions/tests/test_native_json_payload_af.py::test_event_wire_helper_matches_the_real_client",
+  "azurefunctions/tests/test_native_json_payload_af.py::test_native_cohost_keeps_functions_object_decoding",
+]
+
+[[exclude]]
+reason = "The Python package can put large payloads into a store of its own. Here the scheduler and the host do so, and the app does not see it."
+tests = [
+  "azurefunctions/tests/test_native_json_payload_af.py::test_large_payload_configuration_keeps_workers_and_is_process_wide",
+]
+
+[[exclude]]
+reason = "The test has counters with a decimal point and more digits than a 64-bit float has. JSON numbers are read as integers or floats here, and `docs/differences.md` says so."
+tests = [
+  "azurefunctions/tests/test_native_json_payload_af.py::test_entity_state_counter_tokens_decode_exactly",
+]

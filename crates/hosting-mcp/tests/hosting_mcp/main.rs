@@ -6,3 +6,4 @@ mod common;
 mod test_agent_tool;
 mod test_conversion;
 mod test_integration;
+mod test_workflow_tool;

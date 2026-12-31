@@ -24,6 +24,7 @@ pub struct FoundryProjectBuilder {
     pub(crate) credential: Option<Arc<dyn TokenCredential>>,
     pub(crate) headers: HeaderMap,
     open: Option<Open>,
+    allows_http_here: bool,
 }
 
 impl FoundryProjectBuilder {
@@ -75,6 +76,13 @@ impl FoundryProjectBuilder {
         self
     }
 
+    /// Allows an address with `http` when it is on this machine, for a test with a false service. Every other address needs `https`.
+    #[must_use]
+    pub const fn allow_http_on_this_machine(mut self, allow: bool) -> Self {
+        self.allows_http_here = allow;
+        self
+    }
+
     /// The longest silence of the service before a request fails. The default is 10 minutes.
     #[must_use]
     pub fn timeout(mut self, silence: Duration) -> Self {
@@ -86,7 +94,7 @@ impl FoundryProjectBuilder {
     ///
     /// # Errors
     ///
-    /// The address or the credential is missing, or the address has a password in it.
+    /// The address or the credential is missing, or the address has a password in it or does not use `https`.
     pub fn build(self) -> Result<FoundryProject> {
         let settings = settings(self.env_file.as_deref(), &self.environment)?;
         self.open(&settings)
@@ -136,7 +144,8 @@ impl FoundryProjectBuilder {
         let timeout = self.timeout;
         let ready = || -> Open { Arc::new(move |address: &str| open(address, timeout)) };
         let open = self.open.unwrap_or_else(ready);
-        Connector::new(settings, open, self.headers, (credential, scope))
+        let login = (credential, scope);
+        Connector::new(settings, open, self.headers, login, self.allows_http_here)
     }
 }
 

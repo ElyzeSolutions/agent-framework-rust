@@ -4,7 +4,7 @@
 //! credentials, headers of your program, retries, a limit for parallel requests, and accounting. [`HttpTransport`] is a ready one
 //! for simple programs. Write your own when you need more; no change of the client is necessary.
 //!
-//! For the author of a client there are also [`Login`], [`EventReader`], [`LineReader`] and [`ServiceError`].
+//! For the author of a client there are also [`Login`], [`EventReader`], [`LineReader`], [`ServiceError`] and [`utc`].
 
 mod credential;
 mod error;
@@ -13,6 +13,7 @@ mod login;
 mod request;
 mod response;
 mod service_error;
+mod time;
 
 #[cfg(feature = "reqwest")]
 mod reqwest_transport;
@@ -24,6 +25,7 @@ pub use login::{BearerToken, Login, PRODUCT, add_product, secret_header};
 pub use request::{CallInfo, HeaderNames, TransportRequest};
 pub use response::{Body, TransportResponse};
 pub use service_error::ServiceError;
+pub use time::utc;
 
 #[cfg(feature = "reqwest")]
 pub use reqwest_transport::HttpTransport;

@@ -1,0 +1,22 @@
+[[exclude]]
+reason = "The test reads the queue objects and the event loop of Python. In Rust a lock and the memory rules of the language do this work."
+tests = [
+    "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_destination_queue_registry_released",
+    "core/tests/workflow/test_checkpoint.py::test_release_write_tolerates_an_already_dropped_entry",
+    "core/tests/workflow/test_checkpoint.py::test_wait_for_signal_survives_its_loop_being_closed",
+    "core/tests/workflow/test_checkpoint.py::test_await_signal_through_cancellation_survives_its_loop_being_closed",
+    "core/tests/workflow/test_checkpoint.py::test_release_write_does_not_recurse_per_deferred_link",
+    "core/tests/workflow/test_checkpoint.py::test_await_signal_through_cancellation_returns_immediately_for_a_resolved_signal",
+]
+
+[[exclude]]
+reason = "A Rust program cannot replace the thread pool of a running async runtime."
+tests = [
+    "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_executor_shutdown_at_submission_releases",
+]
+
+[[exclude]]
+reason = "The time zone classes of Python need a list of allowed types. The standard library of Rust has no such type, and the JSON form of a value needs no list."
+tests = [
+    "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_roundtrip_allowlisted_zoneinfo_datetime",
+]

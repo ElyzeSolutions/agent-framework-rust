@@ -1,0 +1,173 @@
+//! One run of the agent.
+
+use std::collections::HashSet;
+
+use agent_framework_core::types::{
+    AgentResponse, AgentResponseUpdate, Content, ContentKind, Result,
+};
+use agent_framework_core::{AgentStream, Delivery, RunRequest, Session, keys};
+use futures_util::StreamExt as _;
+use tracing::{info, warn};
+
+use super::AgentExecutorResponse;
+use super::executor::{Place, Shared};
+use super::operations::{self, Operations};
+use crate::DataValue;
+
+impl Shared {
+    /// Runs the agent with the messages that wait, and gives its answer to the reader and to the next executors.
+    pub(super) async fn run(&self, ctx: &Place) -> Result<()> {
+        let input = self.input();
+        if input.is_empty() {
+            warn!(
+                "AgentExecutor {}: Running agent with empty message cache. This could lead to service error for some LLM providers.",
+                self.id
+            );
+        }
+        let session = self.memory().session.clone();
+        let mut request = RunRequest::new(input);
+        request.options.tools = ctx.tools().to_vec();
+        request.values = ctx.values()?;
+        request.delivery = if ctx.is_streaming() {
+            Delivery::Streamed
+        } else {
+            Delivery::Whole
+        };
+        request.session = Some(session.clone());
+        let answer = {
+            let _mark = Mark::set(&session);
+            let stream = self.agent.respond(request);
+            if ctx.is_streaming() {
+                show(stream, ctx).await?
+            } else {
+                stream.finish().await?
+            }
+        };
+        let questions: Vec<Content> = answer.user_input_requests().cloned().collect();
+        let is_done = questions.is_empty();
+        if is_done {
+            if !ctx.is_streaming() {
+                ctx.output(answer.clone());
+            }
+        } else {
+            let all = answer.messages.iter().map(|one| one.contents.len()).sum();
+            warn_if_mixed(answer.response_id.as_deref(), questions.len(), all);
+            self.register(&questions, &answer, ctx)?;
+        }
+        let mut memory = self.memory();
+        let mut conversation = memory.cache.clone();
+        if !is_done {
+            memory.conversation = conversation;
+            info!(
+                "AgentExecutor {}: Agent did not complete, awaiting user input",
+                self.id
+            );
+            return Ok(());
+        }
+        conversation.extend(answer.messages.iter().cloned());
+        memory.conversation.clone_from(&conversation);
+        memory.cache.clear();
+        drop(memory);
+        ctx.send(AgentExecutorResponse {
+            executor_id: self.id.to_string(),
+            agent_response: answer,
+            full_conversation: conversation,
+        });
+        Ok(())
+    }
+}
+
+/// Tells the history of the agent that this executor keeps the results of tools that wait next to a call for a computer. It gives them
+/// back together with the answer of the computer. The mark also goes away when the run is dropped.
+struct Mark(Session);
+
+impl Mark {
+    fn set(session: &Session) -> Self {
+        session.set(keys::DEFERRED_RESULTS, true);
+        Self(session.clone())
+    }
+}
+
+impl Drop for Mark {
+    fn drop(&mut self) {
+        self.0.remove(keys::DEFERRED_RESULTS);
+    }
+}
+
+/// Shows each update to the reader, and gives the whole answer.
+///
+/// A question to the outside is not an output: the workflow asks it. A service can say later in the same stream that it made a call for
+/// a computer itself. So from the first such call on, the updates wait for the whole answer.
+async fn show(mut stream: AgentStream, ctx: &Place) -> Result<AgentResponse> {
+    let mut known = Operations::default();
+    let mut held = Vec::new();
+    while let Some(update) = stream.next().await {
+        let update = update?;
+        let place = known.add(&update);
+        if !held.is_empty() || update.contents.iter().any(waits_for_computer) {
+            held.push((update, place));
+            continue;
+        }
+        let questions = update.user_input_requests().count();
+        if questions == 0 {
+            known.show(place, &update);
+            ctx.output(update);
+            ctx.flush().await;
+        } else {
+            let all = update.contents.len();
+            warn_if_mixed(update.response_id.as_deref(), questions, all);
+        }
+    }
+    let answer = stream.finish().await?;
+    show_held(held, &answer, &mut known, ctx);
+    if let Some(end) = known.hidden_end(&answer) {
+        ctx.show_progress(DataValue::new(end));
+    }
+    Ok(answer)
+}
+
+fn show_held(
+    held: Vec<(AgentResponseUpdate, operations::Place)>,
+    answer: &AgentResponse,
+    known: &mut Operations,
+    ctx: &Place,
+) {
+    let contents = answer.messages.iter().flat_map(|one| &one.contents);
+    let done: HashSet<(&str, &str)> = contents
+        .filter(|content| !content.user_input_request)
+        .filter_map(Content::as_computer_call)
+        .map(|call| (call.id.as_str(), call.call_id.as_str()))
+        .collect();
+    for (mut update, place) in held {
+        for content in &mut update.contents {
+            if let ContentKind::ComputerCall(call) = &mut content.kind
+                && done.contains(&(call.id.as_str(), call.call_id.as_str()))
+            {
+                call.informational_only = true;
+                content.user_input_request = false;
+            }
+        }
+        update
+            .contents
+            .retain(|content| !content.user_input_request);
+        if !update.contents.is_empty() {
+            known.show(place, &update);
+            ctx.output(update);
+        }
+    }
+}
+
+/// True for a call that the host must make on a computer.
+pub(super) fn waits_for_computer(content: &Content) -> bool {
+    content.user_input_request && content.as_computer_call().is_some()
+}
+
+fn warn_if_mixed(response_id: Option<&str>, questions: usize, all: usize) {
+    if questions != all {
+        warn!(
+            "Response {} contains {questions} user input requests but total message contents are {all}. The contents that are no user \
+             input requests will not be emitted.",
+            response_id.unwrap_or("without an id")
+        );
+    }
+}

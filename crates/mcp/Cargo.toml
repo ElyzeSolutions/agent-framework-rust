@@ -1,0 +1,63 @@
+[package]
+name = "agent-framework-rust-mcp"
+description = "Tools, prompts and skills of MCP servers for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_mcp"
+
+[[test]]
+name = "core"
+required-features = ["skills"]
+
+[[test]]
+name = "dotnet"
+required-features = ["skills"]
+
+[[test]]
+name = "own"
+required-features = ["skills"]
+
+[features]
+default = ["skills"]
+# Skills that a server has.
+skills = [
+  "dep:agent-framework-rust-skills",
+  "dep:flate2",
+  "dep:rawzip",
+  "dep:saphyr-parser",
+  "dep:sha2",
+]
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-skills = { workspace = true, optional = true }
+base64.workspace = true
+flate2 = { version = "1.2", default-features = false, features = ["rust_backend"], optional = true }
+futures-util.workspace = true
+http.workspace = true
+rawzip = { version = "0.5.3", optional = true }
+reqwest.workspace = true
+rmcp.workspace = true
+saphyr-parser = { version = "0.5", optional = true }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = { workspace = true, optional = true }
+sse-stream.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["process", "rt", "sync", "time"] }
+tracing.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-core = { workspace = true, features = ["testkit"] }
+agent-framework-rust-testkit.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "test-util"] }
+
+[lints]
+workspace = true

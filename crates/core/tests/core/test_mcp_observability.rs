@@ -66,7 +66,11 @@ async fn test_function_span_attributes_omit_malformed_server_url() {
 
 #[tokio::test]
 async fn test_function_span_attributes_default_port_for_server_url() {
-    let span = span(&[], json!({"_mcp_server_url": "https://mcp.example.com/mcp"})).await;
+    let span = span(
+        &[],
+        json!({"_mcp_server_url": "https://mcp.example.com/mcp"}),
+    )
+    .await;
     let get = |name| span.get(name).unwrap();
     assert_eq!(get(names::URL_FULL), "https://mcp.example.com");
     assert_eq!(get(names::SERVER_ADDRESS), "mcp.example.com");

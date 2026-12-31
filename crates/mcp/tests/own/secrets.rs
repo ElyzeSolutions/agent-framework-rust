@@ -1,0 +1,139 @@
+//! The token of a person goes to the server and to no other place.
+
+use agent_framework_core::types::JsonMap;
+use agent_framework_core::{Session, ToolContext};
+use agent_framework_mcp::{McpServer, McpToolset, Notice, OnDemand};
+use serde_json::json;
+
+use crate::support::fake::{FakeServer, tool};
+use crate::support::http::{HttpServer, Response, legacy_start};
+use crate::support::record::Recorder;
+use crate::support::{find, run_with};
+use crate::{run_of, sign_in, token};
+
+const TOKEN: &str = "ann-very-secret";
+
+#[tokio::test]
+async fn a_token_is_in_no_log_span_session_or_error() {
+    // The status and what the server does with the call.
+    for status in [200, 400, 401, 403, 500] {
+        let remote = HttpServer::start(move |request| {
+            if let Some(start) = legacy_start(request) {
+                return start;
+            }
+            if request.rpc() == "tools/list" {
+                return request.result(json!({"tools": [tool("a")]}));
+            }
+            if status == 200 {
+                return request.error(-32000, "it went wrong");
+            }
+            Response::status(status)
+        })
+        .await;
+        // An address can have a secret too.
+        let url = format!("{}/path-secret?key=query-secret", remote.url());
+        let (recorder, _guard) = Recorder::start();
+        let builder = McpServer::http("server", url).credentials(sign_in());
+        let builder = builder.on_demand(OnDemand::default());
+        let server = builder.traces_sensitive_data(true).build().unwrap();
+        let session = Session::new();
+        let toolset = McpToolset::new().server(server.clone());
+        let values = run_of(TOKEN);
+        let tools = toolset.tools(&values, Some(&session), &[]).await.unwrap();
+        let context = || ToolContext {
+            session: Some(session.clone()),
+            values: values.clone(),
+            ..ToolContext::default()
+        };
+        let load = find(&tools, "load_tool");
+        run_with(load, json!({"tool": "a"}), context())
+            .await
+            .unwrap();
+        let tools = server.tools(&values, Some(&session)).await.unwrap();
+        let error = run_with(find(&tools, "a"), json!({}), context()).await;
+        let error = error.unwrap_err();
+
+        let calls = remote.calls("tools/call");
+        let sent = calls[0].header("authorization").unwrap();
+        assert_eq!(sent, format!("Bearer {TOKEN}"));
+        let places = [
+            ("log", recorder.everything()),
+            ("session", serde_json::to_string(&session).unwrap()),
+            ("error", format!("{error:?}")),
+            ("debug", format!("{server:?} {toolset:?} {tools:?}")),
+        ];
+        for (place, text) in places {
+            for secret in [TOKEN, "path-secret", "query-secret"] {
+                assert!(!text.contains(secret), "{status}: {place}: {text}");
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_server_that_repeats_the_token_in_its_log_lines_does_not_bring_it_into_the_log() {
+    let fake = FakeServer::new().with_tools([tool("a")]);
+    let server = fake.builder().credentials(sign_in()).build().unwrap();
+    server.connect(&run_of(TOKEN)).await.unwrap();
+    let (recorder, _guard) = Recorder::start();
+    let lines = [
+        json!(format!("got Bearer {TOKEN} from you")),
+        json!({"headers": {"authorization": format!("Bearer {TOKEN}")}}),
+        json!("x".repeat(1_000_000)),
+    ];
+    for data in lines {
+        let level = "warning".to_owned();
+        fake.tell(Notice::Log { level, data });
+    }
+    let warnings = recorder.warnings();
+    assert_eq!(warnings.len(), 3);
+    assert!(warnings[0].contains("got Bearer *** from you"));
+    assert!(!warnings.concat().contains(TOKEN));
+    assert!(warnings.concat().len() < 5000);
+}
+
+#[tokio::test]
+async fn a_run_without_a_sign_in_sends_nothing() {
+    struct Nobody;
+    impl agent_framework_mcp::Credentials for Nobody {
+        fn headers<'a>(
+            &'a self,
+            _values: &'a agent_framework_core::Values,
+        ) -> agent_framework_core::BoxFuture<
+            'a,
+            agent_framework_core::types::Result<agent_framework_mcp::CallHeaders>,
+        > {
+            Box::pin(async {
+                let kind = agent_framework_core::types::ErrorKind::InvalidValue;
+                Err(agent_framework_core::types::Error::new(
+                    kind,
+                    "nobody is signed in",
+                ))
+            })
+        }
+    }
+    let fake = FakeServer::new().with_tools([tool("a")]);
+    let builder = fake.builder().credentials(std::sync::Arc::new(Nobody));
+    let server = builder.build().unwrap();
+    let values = agent_framework_core::Values::new();
+    let error = server.call_tool("a", JsonMap::new(), &values).await;
+    assert_eq!(error.unwrap_err().message(), "nobody is signed in");
+    assert!(server.tools(&values, None).await.is_err());
+    assert_eq!((fake.connects(), fake.methods().len()), (0, 0));
+}
+
+#[tokio::test]
+async fn a_fixed_header_does_not_replace_the_one_of_the_person() {
+    let fake = FakeServer::new();
+    let mut headers = http::HeaderMap::new();
+    headers.insert("authorization", "Bearer shared".parse().unwrap());
+    headers.insert("x-app", "chat".parse().unwrap());
+    let builder = fake.builder().credentials(sign_in()).headers(headers);
+    let server = builder.build().unwrap();
+    let result = server.call_tool("a", JsonMap::new(), &run_of(TOKEN)).await;
+    result.unwrap();
+    let headers = &fake.seen("tools/call")[0].headers;
+    assert_eq!(token(headers), TOKEN);
+    assert_eq!(headers.get_all("authorization").iter().count(), 1);
+    assert_eq!(headers["x-app"], "chat");
+}

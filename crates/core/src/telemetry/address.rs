@@ -73,7 +73,14 @@ mod tests {
         let origin = Origin::of("http://[::1]/mcp").unwrap();
         assert_eq!((origin.host.as_str(), origin.port), ("::1", 80));
         assert_eq!(Origin::of("https://a.b:/mcp").unwrap().port, 443);
-        for bad in ["", "ftp://a.b", "example.com", "https://a b", "stdio", "https://a.b:x"] {
+        for bad in [
+            "",
+            "ftp://a.b",
+            "example.com",
+            "https://a b",
+            "stdio",
+            "https://a.b:x",
+        ] {
             assert_eq!(Origin::of(bad), None, "{bad}");
         }
     }

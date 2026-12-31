@@ -14,6 +14,8 @@ macro_rules! features {
 features! {
     /// An agent of the framework ran.
     AGENT = 0, "core.agent";
+    /// A program used the tools or the prompts of an MCP server.
+    MCP = 3, "core.mcp";
     /// A provider for skills took part in a run.
     SKILLS_PROVIDER = 6, "core.skills_provider";
     /// A provider for file access took part in a run.
@@ -32,6 +34,8 @@ features! {
     FILE_SKILLS_SOURCE = 14, "core.file_skills_source";
     /// Skills came from the program.
     IN_MEMORY_SKILLS_SOURCE = 15, "core.in_memory_skills_source";
+    /// Skills came from an MCP server.
+    MCP_SKILLS_SOURCE = 16, "core.mcp_skills_source";
     /// A session store was used.
     SESSION_STORE = 17, "core.session_store";
     /// A collection of a vector store was used.
@@ -42,6 +46,8 @@ features! {
     VECTOR_COLLECTION_CONTEXT_PROVIDER = 21, "core.vector_collection_context_provider";
     /// A client of `OpenAI` or Azure `OpenAI` sent a request.
     OPENAI = 56, "openai";
+    /// A client of Anthropic sent a request.
+    ANTHROPIC = 57, "anthropic";
     /// A store in Azure Cosmos DB was used.
     AZURE_COSMOS = 66, "azure_cosmos";
     /// The memory in Azure Cosmos DB took part in a run.

@@ -76,7 +76,9 @@ struct Inner {
     held_agents: Vec<Arc<dyn Agent>>,
     held_state: Vec<StateId>,
     session: Option<build::FindSession>,
-    /// To whom the conversation of the agent belongs.
+    /// The author says that the handlers remember a caller.
+    remembers: bool,
+    /// To whom the conversation in the executor belongs.
     owner: Owner,
     lock: Mutex<()>,
     /// Names what the executor remembers between its runs.
@@ -207,10 +209,13 @@ impl Executor {
         all
     }
 
-    /// The marks of what an agent executor keeps: its own memory, and its session, which others can have too.
+    /// The marks of what the executor keeps of a caller: its own memory, and its session, which others can have too. An executor
+    /// without an agent and without a conversation has none.
     pub(crate) fn owners(&self) -> Vec<Owner> {
         let session = self.0.session.as_ref().map(|find| find().owner().clone());
-        let own = self.0.agent.is_some().then(|| self.0.owner.clone());
+        let remembers =
+            self.0.remembers || self.agents().next().is_some() || !self.0.forget.is_empty();
+        let own = remembers.then(|| self.0.owner.clone());
         own.into_iter().chain(session).collect()
     }
 

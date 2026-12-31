@@ -96,6 +96,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - When the client only cancels questions, the outputs and the new questions of the workflow are shown. Python drops them.
 - A workflow can also be served as an agent. When the client cancels its question, a question that comes up after that is taken back too,
   because nobody sees it. In Python it stays open, and the next message of the person fails.
+- A shared workflow also serves only the first scope when no executor is an agent executor, but one starts agents itself, keeps the
+  conversation of a team or comes from a definition. The same is true for a function as an agent. Python binds only agent executors, so
+  another person could go on with the state of the first one.
 - An executor cannot send `RUN_STARTED` or `RUN_FINISHED`.
 - The workflow of a thread is forgotten after 7 days without use, and the oldest goes when a scope has more than 1,000. Python keeps all.
 - The reason of an error is in the log only when the workflow has `sensitive_data(true)`. The client gets the code and a general text.

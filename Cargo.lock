@@ -18,6 +18,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-aws"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-core",
+ "agent-framework-rust-transport",
+ "bytes",
+ "hmac",
+ "http",
+ "serde_json",
+ "sha2",
+ "tokio",
+]
+
+[[package]]
 name = "agent-framework-rust-blocks"
 version = "0.1.0"
 dependencies = [

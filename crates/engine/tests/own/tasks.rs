@@ -4,7 +4,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap};
-use agent_framework_core::{Delivery, MiddlewareSet, Tool, ToolCall, ToolError, from_fn};
+use agent_framework_core::{
+    Delivery, MiddlewareSet, Tool, ToolCall, ToolContext, ToolError, from_fn,
+};
 use agent_framework_testkit::{
     FakeClient, Play, answer, contents, in_time, options, partial, results, say, tool,
 };
@@ -122,4 +124,35 @@ async fn a_finished_neighbor_keeps_its_result_when_the_run_stops() {
     let count = made.messages.iter().flat_map(|message| &message.contents);
     let calls = count.filter(|content| Content::as_function_call(content).is_some());
     assert_eq!(calls.count(), 2, "each call and each result is there");
+}
+
+/// Each call has its own marks, also when two calls of one tool run at the same time. A failed call leaves none.
+#[tokio::test]
+async fn a_tool_can_mark_its_result_for_the_program() {
+    let schema = json!({"type": "object"});
+    let load = Tool::with_schema(
+        "load",
+        "",
+        schema,
+        |arguments: JsonMap, context: ToolContext| {
+            let name = arguments["name"].as_str().unwrap().to_owned();
+            context.result_properties.set("loaded", name.as_str());
+            std::future::ready(if name == "broken" {
+                Err(Error::new(ErrorKind::Tool, "broken"))
+            } else {
+                Ok(name)
+            })
+        },
+    );
+    let calls = ["one", "two", "broken"]
+        .map(|name| Content::function_call(name, "load", json!({"name": name}).to_string()));
+    let client = FakeClient::new([answer(calls.to_vec()), say("done")]);
+    let play = Play::new(&client, options(std::slice::from_ref(&load)));
+    let response = play.whole().await.unwrap().response;
+    let contents = contents(&response.messages).into_iter();
+    let marks: Vec<_> = contents
+        .filter(|content| content.as_function_result().is_some())
+        .map(|content| content.additional_properties.get("loaded"))
+        .collect();
+    assert_eq!(marks, [Some(&json!("one")), Some(&json!("two")), None]);
 }

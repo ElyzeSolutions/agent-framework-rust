@@ -7,7 +7,7 @@ pub const SETTLEMENT: &str = "_pending_function_settlement";
 /// Counters and used time of a run that waits for a person.
 pub const BUDGET: &str = "_function_invocation_budget_state";
 /// Messages that wait for the next model call.
-pub const LATE_MESSAGES: &str = "message_injection";
+pub const LATE_MESSAGES: &str = "message_injection.pending_messages";
 /// The history in memory.
 pub const HISTORY: &str = "in_memory";
 /// The calls that run now. The Python version does not know it and keeps it.

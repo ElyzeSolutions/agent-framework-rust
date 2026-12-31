@@ -1,0 +1,43 @@
+[[exclude]]
+reason = "The test gives a text, a number or an iterator in the place of a list of middleware. In Rust the compiler refuses it."
+tests = [
+    "core/tests/core/test_middleware_with_agent.py::TestChatAgentClassBasedMiddleware::test_non_sequence_middleware_at_construction_is_rejected",
+    "core/tests/core/test_middleware_with_agent.py::TestChatAgentClassBasedMiddleware::test_iterable_middleware_assigned_to_attribute_is_rejected",
+    "core/tests/core/test_middleware_with_agent.py::TestChatAgentClassBasedMiddleware::test_generator_run_middleware_is_rejected",
+]
+
+[[exclude]]
+reason = "The test only builds an agent and checks nothing."
+tests = [
+    "core/tests/core/test_middleware_with_agent.py::TestChatAgentClassBasedMiddleware::test_class_based_function_middleware_with_chat_agent",
+    "core/tests/core/test_middleware_with_agent.py::TestChatAgentFunctionBasedMiddleware::test_function_middleware_with_pre_termination",
+    "core/tests/core/test_middleware_with_agent.py::TestChatAgentFunctionBasedMiddleware::test_function_middleware_with_post_termination",
+    "core/tests/core/test_middleware_with_agent.py::TestChatAgentFunctionBasedMiddleware::test_function_based_function_middleware_with_chat_agent",
+]
+
+[[exclude]]
+reason = "Python keeps a built chain in a private cache, and the test looks at the cached object. In Rust a chain is a list that costs nothing to build."
+tests = [
+    "core/tests/core/test_middleware_with_agent.py::TestChatAgentFunctionMiddlewareWithTools::test_agent_middleware_pipeline_cache_reuses_matching_middleware",
+]
+
+[[exclude]]
+reason = "Python finds the kind of a middleware with a decorator or with the annotation of its argument. In Rust the type of the middleware says its kind."
+tests = [
+    "core/tests/core/test_middleware_with_agent.py::TestMiddlewareDecoratorLogic::test_decorator_and_type_match",
+    "core/tests/core/test_middleware_with_agent.py::TestMiddlewareDecoratorLogic::test_decorator_and_type_mismatch",
+    "core/tests/core/test_middleware_with_agent.py::TestMiddlewareDecoratorLogic::test_only_decorator_specified",
+    "core/tests/core/test_middleware_with_agent.py::TestMiddlewareDecoratorLogic::test_only_type_specified",
+    "core/tests/core/test_middleware_with_agent.py::TestMiddlewareDecoratorLogic::test_neither_decorator_nor_type",
+    "core/tests/core/test_middleware_with_agent.py::TestMiddlewareDecoratorLogic::test_insufficient_parameters_error",
+    "core/tests/core/test_middleware_with_agent.py::TestMiddlewareDecoratorLogic::test_decorator_markers_preserved",
+    "core/tests/core/test_middleware_with_agent.py::TestCallableClassMiddlewareErrorHandling::test_callable_class_middleware_insufficient_params_raises_middleware_exception",
+    "core/tests/core/test_middleware_with_agent.py::TestCallableClassMiddlewareErrorHandling::test_callable_class_middleware_type_mismatch_raises_middleware_exception",
+    "core/tests/core/test_middleware_with_agent.py::TestCallableClassMiddlewareErrorHandling::test_callable_class_middleware_undetermined_type_raises_middleware_exception",
+]
+
+[[exclude]]
+reason = "The test gives the tools as an iterator that can be read only one time. In Rust the tools of a run are a list."
+tests = [
+    "core/tests/core/test_middleware_with_agent.py::test_losing_run_tool_route_is_never_iterated",
+]

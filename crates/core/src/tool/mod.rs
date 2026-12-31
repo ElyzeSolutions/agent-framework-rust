@@ -13,6 +13,7 @@ mod list;
 mod output;
 mod parts;
 mod problem;
+mod properties;
 mod saved;
 mod schema;
 mod spec;
@@ -31,6 +32,7 @@ pub use describe::{DescriptionFormat, ParameterFormat, describe_parameters};
 pub use error::{ArgumentError, ToolError};
 pub use list::{IntoTools, LiveTools, join_tools};
 pub use output::{IntoToolOutput, Json};
+pub use properties::ResultProperties;
 pub use schema::canonical_schema;
 #[cfg(feature = "schema")]
 pub use schema::schema_of;

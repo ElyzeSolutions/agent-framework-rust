@@ -1,5 +1,7 @@
 //! The messages of one model call.
 
+use std::collections::BTreeSet;
+use std::ops::Range;
 use std::sync::Arc;
 
 use agent_framework_types::Message;
@@ -113,6 +115,38 @@ impl MessageList {
             // The group and the tokens belong to the old message. A hidden message stays hidden.
             entry.marks.group = None;
         }
+    }
+
+    /// Replaces the messages of a range with other ones, for this call only. Each new message stands for all old ones together.
+    ///
+    /// So a middleware can cut one message into two, or join two into one, and a summary that compaction makes of the new messages
+    /// still goes back to the run. The new messages are hidden only when all old ones were.
+    pub fn replace_range<M: Into<Arc<Message>>>(
+        &mut self,
+        range: Range<usize>,
+        messages: impl IntoIterator<Item = M>,
+    ) {
+        let end = range.end.min(self.entries.len());
+        let range = range.start.min(end)..end;
+        let old = self.entries.get(range.clone()).unwrap_or_default();
+        let keys = old
+            .iter()
+            .flat_map(|entry| entry.stands_for.iter().chain(&entry.key));
+        let keys: BTreeSet<MessageKey> = keys.copied().collect();
+        let hidden = old.first().filter(|_| old.iter().all(Entry::is_excluded));
+        let reason = hidden.and_then(|entry| entry.marks.exclude_reason.clone());
+        let is_hidden = hidden.is_some();
+        let new = messages.into_iter().map(|message| {
+            let mut entry = Entry::new(message, Origin::ThisCall);
+            entry.stands_for.extend(&keys);
+            if is_hidden {
+                entry.marks.excluded = true;
+                entry.marks.exclude_reason.clone_from(&reason);
+            }
+            entry
+        });
+        let new: Vec<Entry> = new.collect();
+        self.entries.splice(range, new);
     }
 
     /// Changes the message at `index`, for this call only. The message of the run stays as it is.

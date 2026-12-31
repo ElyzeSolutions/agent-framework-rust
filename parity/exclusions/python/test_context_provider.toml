@@ -1,0 +1,15 @@
+[[exclude]]
+reason = "The Python packages count which parts of the framework a program loads. The Rust version counts nothing."
+tests = ["azure-cosmos-memory/tests/test_context_provider.py::test_before_run_marks_cosmos_memory_used_before_empty_return"]
+
+[[exclude]]
+reason = "The test runs with an older version of the Python toolkit that has fewer methods. In Rust each memory client has all methods of the trait."
+tests = [
+  "azure-cosmos-memory/tests/test_context_provider.py::TestBeforeRun::test_older_toolkit_preserves_generic_mixed_search",
+  "azure-cosmos-memory/tests/test_context_provider.py::TestAfterRun::test_falls_back_to_add_cosmos_on_older_toolkit",
+  "azure-cosmos-memory/tests/test_context_provider.py::TestFlush::test_flush_handles_missing_attribute",
+]
+
+[[exclude]]
+reason = "The test gives a cadence with a value of a wrong type. In Rust the cadence has typed fields, so there is nothing to parse."
+tests = ["azure-cosmos-memory/tests/test_context_provider.py::TestInit::test_supplied_client_does_not_parse_cadence"]

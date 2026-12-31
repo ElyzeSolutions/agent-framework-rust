@@ -399,6 +399,9 @@ impl Run {
         if !providers.iter().any(|provider| provider.once_per_turn()) {
             return Ok(());
         }
+        let mut values = self.rounds.request.values.clone();
+        // A provider can start an agent with these values, and that run has an end of its own.
+        values.typed_mut().remove::<RunEnd>();
         let turn = FinishedTurn {
             agent: self.round.agent.clone(),
             session: self
@@ -406,7 +409,7 @@ impl Run {
                 .session
                 .clone()
                 .unwrap_or_else(|| Session::with_id(uuid::Uuid::new_v4())),
-            values: self.rounds.request.values.clone(),
+            values,
             context: Vec::new(),
             input: self.round.original_input.clone(),
             answer: answer.clone(),

@@ -96,7 +96,15 @@ impl Rounds {
         let is_ended = match run_until_stopped(&next, &mut context, &self.stop).await {
             Ok(()) => false,
             Err(Halt::Stop) => true,
-            Err(Halt::Fail(error)) => return Err(error),
+            Err(Halt::Fail(error)) => {
+                // A middleware can fail, or hear of a stop, after the agent has begun. Then the agent ends in order.
+                if let Some(mut reply) = context.reply.take()
+                    && let Err(second) = reply.close().await
+                {
+                    tracing::warn!(error = %second, "a round did not end well after a middleware failed");
+                }
+                return Err(error);
+            }
         };
         let mut reply = context.reply;
         if let Some(reply) = &mut reply {

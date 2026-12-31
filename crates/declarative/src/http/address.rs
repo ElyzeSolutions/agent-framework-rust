@@ -58,7 +58,9 @@ impl Allowed {
                 && url.fragment().is_none()
                 && url.username().is_empty()
                 && url.password().is_none();
-            if !is_server {
+            // A name with `*` would never match, so it must not look like a rule.
+            let is_pattern = url.host_str().is_some_and(|host| host.contains('*'));
+            if !is_server || is_pattern || url.port() == Some(0) {
                 let text = "An allowed server has only a scheme, a host and a port";
                 return Err(invalid(text));
             }

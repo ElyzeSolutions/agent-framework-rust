@@ -9,7 +9,7 @@ use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_transport::{TransportError, TransportErrorKind};
 use bytes::Bytes;
-use http::header::{ACCEPT_ENCODING, CONTENT_TYPE};
+use http::header::{ACCEPT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, HOST, TRANSFER_ENCODING};
 use http::{HeaderMap, HeaderName, HeaderValue, Method, Request, Uri};
 use reqwest::Url;
 use reqwest::redirect::Policy;
@@ -117,6 +117,7 @@ impl DefaultHttpRequestHandler {
 
     /// The request as the server gets it.
     fn prepare(&self, mut info: HttpRequestInfo) -> Result<(HttpRequestInfo, Url)> {
+        info.method = info.method.trim().to_ascii_uppercase();
         if info.method.is_empty() {
             let text = "The method of a request must not be empty";
             return Err(Error::new(ErrorKind::InvalidValue, text));
@@ -228,6 +229,17 @@ fn request(info: &HttpRequestInfo, url: &Url) -> Result<Request<Bytes>> {
         let mut value = value.map_err(|_| wrong(format!("The header {name:?} is not valid")))?;
         value.set_sensitive(true);
         headers.insert(parsed, value);
+    }
+    let length = info.body.as_ref().map_or(0, String::len).to_string();
+    let is_wrong_length = |value: &HeaderValue| value.as_bytes() != length.as_bytes();
+    // `Host` would choose another server behind the same address, past the list of the program. The other two would let the server
+    // read the end of a request at another place than the client.
+    if headers.contains_key(HOST)
+        || headers.contains_key(TRANSFER_ENCODING)
+        || headers.get(CONTENT_LENGTH).is_some_and(is_wrong_length)
+    {
+        let text = "A definition cannot set the headers Host and Transfer-Encoding, or a wrong Content-Length";
+        return Err(wrong(text.to_owned()));
     }
     if info.body.is_some() && !headers.contains_key(CONTENT_TYPE) {
         let kind = info.body_content_type.as_deref().unwrap_or("text/plain");

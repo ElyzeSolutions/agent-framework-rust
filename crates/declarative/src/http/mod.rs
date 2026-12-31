@@ -21,11 +21,11 @@ pub(crate) use address::{Allowed, without_secrets};
 /// `Debug` shows no value of a header, of the query or of the body: each can hold a secret.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct HttpRequestInfo {
-    /// The method in capitals, for example `GET`.
+    /// The method, for example `GET`. The ready handler writes it in capitals.
     pub method: String,
     /// The address. It can have a query already.
     pub url: String,
-    /// The headers in the order of the definition.
+    /// The headers in the order of the definition. The ready handler refuses `Host`, because it could name another server.
     pub headers: Vec<(String, String)>,
     /// More parameters for the query, not encoded yet. The handler adds them after the query of `url`.
     pub query_parameters: Vec<(String, String)>,

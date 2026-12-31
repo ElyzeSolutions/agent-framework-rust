@@ -5,8 +5,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_agent::SessionKey;
-use agent_framework_core::StopToken;
 use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::{Session, StopToken};
 use agent_framework_hosting::{Outlet, Work};
 use futures_util::StreamExt as _;
 use serde_json::Value;
@@ -98,7 +98,10 @@ impl Reply {
         Ok(rule(command.normal(), self.origin.clone()).await?)
     }
 
-    /// Deletes the session. A run that still works in it ends first, else it would save the session again.
+    /// Puts an empty session in the place of the old one. A run that still works in it ends first, else it would save the old one again.
+    ///
+    /// The new one has an id of its own: a history outside of the agent finds its messages with the id, so the usual id of this person
+    /// would bring the old conversation back.
     async fn forget(&self) -> Result<()> {
         let stop = StopToken::new();
         let wait = self.site.state.open(&self.key, &stop);
@@ -106,7 +109,10 @@ impl Reply {
             opened = wait => opened?,
             why = self.halt() => return Err(Error::new(ErrorKind::Cancelled, why)),
         };
-        self.site.state.session_store().delete(&self.key).await?;
+        self.site
+            .state
+            .set_session(&self.key, &Session::new())
+            .await?;
         drop(opened);
         Ok(())
     }

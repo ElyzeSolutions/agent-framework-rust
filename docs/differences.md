@@ -1423,6 +1423,7 @@ framework, so a .NET program cannot read it.
 - When Telegram refuses the marks of a complete answer, the answer stays as plain text. When a photo does not arrive, the person reads
   that something failed.
 - After a text was cut at the longest length, no later letter is added to it.
+- A conversation that starts from new gets a new session id, so a history outside of the agent does not bring the old messages back.
 
 ## ChatKit
 

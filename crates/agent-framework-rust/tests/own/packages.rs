@@ -128,7 +128,7 @@ fn a_crate_only_for_a_test_has_no_version() {
 }
 
 /// The features of a part that the front package does not have, and why.
-const NOT_IN_FRONT: [(&str, &str); 7] = [
+const NOT_IN_FRONT: [(&str, &str); 8] = [
     ("cli", "It is a program, and `cargo install` brings it."),
     ("conformance", "The author of a store uses the part itself."),
     ("http", "The author of a store uses the part itself."),
@@ -138,6 +138,10 @@ const NOT_IN_FRONT: [(&str, &str); 7] = [
     ),
     ("testing", "The author of a store uses the part itself."),
     ("testkit", "Only the tests of this repository use it."),
+    (
+        "wasm",
+        "Its build needs more than usual, so nobody could turn on all features.",
+    ),
     ("websocket", "The feature `openai-realtime` brings it."),
 ];
 

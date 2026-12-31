@@ -24,7 +24,10 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_agent::Providers;
-use agent_framework_core::{Agent, AgentInfo, AgentStream, OwnState, RunRequest};
+use agent_framework_core::types::Result;
+use agent_framework_core::{
+    Agent, AgentInfo, AgentStream, HostNote, OwnState, RunRequest, Session,
+};
 
 pub use build::WorkflowAgentBuilder;
 use host::Hosted;
@@ -88,6 +91,18 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
 
     fn respond(&self, request: RunRequest) -> AgentStream {
         run::start(self.clone(), request)
+    }
+
+    fn provider_keys(&self) -> Vec<String> {
+        self.0.providers.keys()
+    }
+
+    fn history_keys(&self) -> Vec<String> {
+        self.0.providers.history_keys()
+    }
+
+    fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        self.0.providers.note(session, note)
     }
 
     fn own_state(&self) -> Option<&dyn OwnState> {

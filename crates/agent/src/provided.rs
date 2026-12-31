@@ -86,8 +86,7 @@ impl Agent for ProvidedAgent {
     }
 
     fn provider_keys(&self) -> Vec<String> {
-        let own = self.providers.iter().map(|one| one.id().to_owned());
-        self.next.provider_keys().into_iter().chain(own).collect()
+        [self.next.provider_keys(), self.providers.keys()].concat()
     }
 
     fn own_state(&self) -> Option<&dyn OwnState> {

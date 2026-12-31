@@ -6,7 +6,7 @@ use a2a::AgentCard;
 use a2a_client::{A2AClient, Transport};
 use agent_framework_agent::{Providers, with_middleware};
 use agent_framework_core::types::{AgentResponse, ContinuationToken, Raw, Result};
-use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest, Session};
+use agent_framework_core::{Agent, AgentInfo, AgentStream, HostNote, RunRequest, Session};
 
 use super::A2AAgentBuilder;
 use super::forward::Forwarded;
@@ -119,15 +119,15 @@ impl Agent for A2AAgent {
     // The conversation is in the service id of the session, and the agent has no middleware of its own. So there are no other keys.
 
     fn provider_keys(&self) -> Vec<String> {
-        let providers = self.0.providers.iter();
-        providers.map(|provider| provider.id().to_owned()).collect()
+        self.0.providers.keys()
     }
 
     fn history_keys(&self) -> Vec<String> {
-        let histories = self.0.providers.histories();
-        histories
-            .map(|history| history.store.id().to_owned())
-            .collect()
+        self.0.providers.history_keys()
+    }
+
+    fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        self.0.providers.note(session, note)
     }
 }
 

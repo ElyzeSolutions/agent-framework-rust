@@ -8,7 +8,8 @@ use agent_framework_agent::{Providers, with_middleware};
 use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::Result;
 use agent_framework_core::{
-    Agent, AgentContext, AgentInfo, AgentStream, ChatOptions, Middleware, RunRequest, Session, Tool,
+    Agent, AgentContext, AgentInfo, AgentStream, ChatOptions, HostNote, Middleware, RunRequest,
+    Session, Tool,
 };
 use agent_framework_telemetry::{RunFacts, RunSpan};
 use copilot_sdk::Client;
@@ -138,15 +139,15 @@ impl Agent for GitHubCopilotAgent {
     }
 
     fn provider_keys(&self) -> Vec<String> {
-        let providers = self.0.providers.iter();
-        providers.map(|provider| provider.id().to_owned()).collect()
+        self.0.providers.keys()
     }
 
     fn history_keys(&self) -> Vec<String> {
-        let histories = self.0.providers.histories();
-        histories
-            .map(|history| history.store.id().to_owned())
-            .collect()
+        self.0.providers.history_keys()
+    }
+
+    fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        self.0.providers.note(session, note)
     }
 
     fn session_keys(&self) -> Vec<String> {

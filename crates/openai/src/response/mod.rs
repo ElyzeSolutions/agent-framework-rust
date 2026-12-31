@@ -15,7 +15,7 @@ mod collector;
 mod computer;
 pub(crate) mod errors;
 mod hook;
-mod items;
+pub(crate) mod items;
 pub(crate) mod json;
 pub(crate) mod lifecycle;
 mod media_types;
@@ -24,7 +24,6 @@ mod reading;
 pub(crate) mod repair;
 mod results;
 mod shell;
-mod sse;
 pub(crate) mod stream;
 pub(crate) mod text;
 mod texts;
@@ -35,7 +34,7 @@ use std::sync::Arc;
 
 use agent_framework_core::ChatStream;
 use agent_framework_core::types::{ChatResponse, Content, Message, Result};
-use agent_framework_transport::{Body, HeaderNames};
+use agent_framework_transport::{Body, HeaderNames, header_text};
 use bytes::Bytes;
 use http::HeaderMap;
 
@@ -82,7 +81,7 @@ impl fmt::Debug for AnswerContext {
 impl AnswerContext {
     /// The model that really answered. Azure gives the name of the deployment in the body, and the model only here.
     fn served_model(&self) -> Option<String> {
-        errors::header(&self.headers, "x-ms-served-model").map(str::to_owned)
+        header_text(&self.headers, "x-ms-served-model").map(str::to_owned)
     }
 }
 

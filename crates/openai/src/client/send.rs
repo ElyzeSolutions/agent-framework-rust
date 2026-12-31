@@ -1,36 +1,24 @@
 //! Sends one request and turns a refusal into an error. All clients of this crate use it.
 
-use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_core::telemetry::mark_feature_used;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{ChatRequest, ClientInfo, Delivery};
-use agent_framework_transport::{HeaderNames, Transport, TransportRequest, TransportResponse};
+use agent_framework_transport::{
+    CallOptions, ExtraHeaders, Transport, TransportRequest, TransportResponse, encoded,
+};
 use bytes::Bytes;
 use http::Method;
-use http::header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
-use serde_json::Value;
+use http::header::{ACCEPT, CONTENT_TYPE, HeaderValue};
 
 use super::Service;
-use super::wire::encoded;
 use crate::response::{no_answer, service_error};
 
 /// An answer can hold images.
 const LONGEST_BODY: usize = 256 * 1024 * 1024;
 const LONGEST_ERROR: usize = 1024 * 1024;
-
-/// Headers for one call. Put them into the values of the run: `Values::new().with(ExtraHeaders(headers))`.
-#[derive(Clone, Default)]
-pub struct ExtraHeaders(pub HeaderMap);
-
-/// A value can be a credential, so only the names are shown.
-impl fmt::Debug for ExtraHeaders {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let names = HeaderNames(&self.0);
-        f.debug_tuple("ExtraHeaders").field(&names).finish()
-    }
-}
 
 /// The way to the service.
 pub(crate) struct Sender {
@@ -41,6 +29,8 @@ pub(crate) struct Sender {
     /// The path names the deployment.
     pub(super) by_deployment: bool,
     pub(super) idle_timeout: Option<Duration>,
+    /// The number of this client in the list of used features.
+    pub(super) feature: u8,
 }
 
 impl Sender {
@@ -84,10 +74,11 @@ impl Sender {
         body: Vec<u8>,
         extra: &JsonMap,
     ) -> Result<TransportRequest> {
-        query.extend(extra_query(extra)?);
+        let extra = CallOptions::read(extra).map_err(wrong)?;
+        query.extend(extra.query);
         let mut out = TransportRequest::new(method, self.path(path, &query), body);
-        add_headers(&mut out.headers, extra)?;
-        out.call.idle_timeout = timeout(extra)?.or(self.idle_timeout);
+        out.headers = extra.headers;
+        out.call.idle_timeout = extra.timeout.or(self.idle_timeout);
         Ok(out)
     }
 
@@ -109,6 +100,7 @@ impl Sender {
 
     /// Sends the request and waits for the head of the answer. Another status than success is an error.
     pub(crate) async fn send(&self, request: TransportRequest) -> Result<TransportResponse> {
+        mark_feature_used(self.feature);
         let answer = self.transport.send(request).await;
         let answer = answer.map_err(|error| self.explain(no_answer(error)))?;
         if answer.status.is_success() {
@@ -160,57 +152,6 @@ pub(crate) fn describe(out: &mut TransportRequest, request: &ChatRequest) {
     out.call.call_index = Some(call.index).filter(|index| *index > 0);
     out.call.deadline = call.deadline;
     out.call.context = call.values.typed().clone();
-}
-
-/// The open option `extra_query`: more parameters of the address, for example for a gateway.
-fn extra_query(options: &JsonMap) -> Result<Vec<(String, String)>> {
-    let refused = || wrong("extra_query must be a mapping with texts, numbers or booleans.");
-    let fields = match options.get("extra_query") {
-        None | Some(Value::Null) => return Ok(Vec::new()),
-        Some(Value::Object(fields)) => fields,
-        Some(_) => return Err(refused()),
-    };
-    let fields = fields.iter().filter(|(_, value)| !value.is_null());
-    let mut query = fields
-        .map(|(name, value)| match value {
-            Value::String(text) => Ok((name.clone(), text.clone())),
-            Value::Number(_) | Value::Bool(_) => Ok((name.clone(), value.to_string())),
-            _ => Err(refused()),
-        })
-        .collect::<Result<Vec<_>>>()?;
-    query.sort_unstable();
-    Ok(query)
-}
-
-/// The open option `extra_headers`: headers of this one call.
-fn add_headers(headers: &mut HeaderMap, options: &JsonMap) -> Result<()> {
-    if let Some(Value::Object(extra)) = options.get("extra_headers") {
-        for (name, value) in extra {
-            let value = value
-                .as_str()
-                .and_then(|value| HeaderValue::from_str(value).ok());
-            let name = HeaderName::try_from(name).ok();
-            let (Some(name), Some(value)) = (name, value) else {
-                return Err(wrong(
-                    "extra_headers has a name or a value that a header cannot have.",
-                ));
-            };
-            headers.insert(name, value);
-        }
-    }
-    Ok(())
-}
-
-/// The open option `timeout`, in seconds.
-fn timeout(options: &JsonMap) -> Result<Option<Duration>> {
-    match options.get("timeout") {
-        None | Some(Value::Null) => Ok(None),
-        Some(value) => value
-            .as_f64()
-            .and_then(|seconds| Duration::try_from_secs_f64(seconds).ok())
-            .map(Some)
-            .ok_or_else(|| wrong("timeout must be a number of seconds.")),
-    }
 }
 
 fn wrong(text: &str) -> Error {

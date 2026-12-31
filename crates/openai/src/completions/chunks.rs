@@ -12,9 +12,10 @@ use serde_json::Value;
 
 use super::answer::Body;
 use super::choice::{contents, finish_reason, properties};
+use super::unknown::UnknownCalls;
 use super::{CompletionDialect, usage};
 use crate::request::calls::json_text;
-use crate::response::errors::{ServiceError, body_value, failed};
+use crate::response::errors::{body_value, error_of, failed, read_error};
 use crate::response::json::{Fields, RawJson, is_said};
 use crate::response::stream::{End, ReadEvents};
 use crate::response::{AnswerFacts, Interrupted};
@@ -31,6 +32,7 @@ pub(super) struct Chunks {
     calls: HashMap<(i64, i64), KnownCall>,
     joiner: ChatResponseJoiner,
     details: Details,
+    unknown: UnknownCalls,
     events: usize,
     end: End,
 }
@@ -62,6 +64,7 @@ impl Chunks {
             calls: HashMap::new(),
             joiner: ChatResponseJoiner::new(),
             details: Details::default(),
+            unknown: UnknownCalls::default(),
             events: 0,
             end: End::Open,
         }
@@ -69,7 +72,7 @@ impl Chunks {
 
     fn update(&mut self, body: &Body, json: RawJson) -> Result<Option<ChatResponseUpdate>> {
         if let Some(error) = body.error.as_ref().filter(|error| is_said(error)) {
-            return Err(failed(ServiceError::of(error)));
+            return Err(failed(error_of(error)));
         }
         self.events += 1;
         // One answer has one id. Some services send another one in each piece, and each would start a new message.
@@ -104,21 +107,22 @@ impl Chunks {
         for choice in choices {
             // A piece without probabilities does not remove the last ones.
             logprobs = choice.field("logprobs").or(logprobs);
+            let number = choice.number("index").unwrap_or_default();
+            // Azure sends `null` here at the end, or nothing at all.
+            if let Some(delta) = choice.field("delta") {
+                self.details.add(delta);
+                self.unknown.add(number, delta);
+                let mut contents = contents(delta, Some(number), self.dialect.as_ref())?;
+                for content in &mut contents {
+                    self.name_call(content);
+                }
+                update.contents.append(&mut contents);
+            }
             if let Some(reason) = finish_reason(choice) {
                 update.finish_reason = Some(reason);
                 self.end = End::Known;
+                update.contents.append(&mut self.unknown.take(number));
             }
-            // Azure sends `null` here at the end, or nothing at all.
-            let Some(delta) = choice.field("delta") else {
-                continue;
-            };
-            let number = choice.number("index").unwrap_or_default();
-            self.details.add(delta);
-            let mut contents = contents(delta, Some(number), self.dialect.as_ref())?;
-            for content in &mut contents {
-                self.name_call(content);
-            }
-            update.contents.append(&mut contents);
         }
         let properties = properties(body.system_fingerprint.as_deref(), logprobs);
         update.additional_properties = Some(properties).filter(|all| !all.is_empty());
@@ -163,7 +167,7 @@ impl ReadEvents for Chunks {
     fn read(&mut self, json: &RawJson, name: &str) -> Result<Option<ChatResponseUpdate>> {
         if name == "error" {
             let body = body_value(json.as_bytes());
-            return Err(failed(ServiceError::read(&body)));
+            return Err(failed(read_error(&body)));
         }
         let read = |json: &RawJson| Ok((json.parse::<Body>()?, json.clone()));
         let (body, json) = json.tolerant(read)?;
@@ -185,7 +189,17 @@ impl ReadEvents for Chunks {
         }
     }
 
-    fn finish(self) -> Result<ChatResponse> {
+    fn finish(mut self) -> Result<ChatResponse> {
+        let late = self.unknown.take_all();
+        if !late.is_empty() {
+            self.joiner.push(ChatResponseUpdate {
+                role: Some(Role::ASSISTANT),
+                contents: late,
+                response_id: self.id.clone(),
+                message_id: self.id.clone(),
+                ..ChatResponseUpdate::default()
+            })?;
+        }
         let mut response = self.joiner.finish()?;
         let messages = response.messages.iter_mut();
         self.details.write(messages.flat_map(|it| &mut it.contents));

@@ -61,7 +61,7 @@ async fn a_text_becomes_a_vector() {
     let body: Value = serde_json::from_slice(&seen[0].body).unwrap();
     assert_eq!(
         body,
-        json!({ "model": "small", "input": ["Hello"], "dimensions": 2 })
+        json!({ "model": "small", "input": ["Hello"], "dimensions": 2, "encoding_format": "base64" })
     );
     let long: Value = serde_json::from_slice(&seen[1].body).unwrap();
     assert_eq!(long["input"][0].as_str().unwrap().len(), 8_000);

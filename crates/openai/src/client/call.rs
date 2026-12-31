@@ -1,13 +1,15 @@
 //! One call: from the request to the start of the answer.
 
+use agent_framework_core::telemetry::names;
 use agent_framework_core::types::{ContinuationToken, Error, ErrorKind, Result};
 use agent_framework_core::{ChatRequest, ChatStream, Delivery};
-use agent_framework_transport::TransportRequest;
+use agent_framework_transport::{TransportRequest, encoded};
 use http::Method;
 use serde_json::Value;
+use tracing::Span;
 
+use super::Inner;
 use super::send::describe;
-use super::{Inner, wire};
 use crate::request::local_shell_name;
 use crate::response::{AnswerContext, read_body, read_events};
 
@@ -15,6 +17,8 @@ impl Inner {
     /// Sends the request and waits for the head of the answer.
     pub(super) async fn open(&self, request: ChatRequest) -> Result<ChatStream> {
         let streamed = request.delivery == Delivery::Streamed;
+        // Only the span of a request to a model has this field. Any other span ignores it.
+        Span::current().record(names::OPENAI_API_TYPE, "responses");
         let (written, mut context) = self.write(&request)?;
         // The messages can be large, and the answer can take minutes.
         drop(request);
@@ -42,7 +46,7 @@ impl Inner {
             options.validate()?;
             let id = response_id(token.0.get("response_id"))?;
             context.continues = Some(id.to_owned());
-            let path = format!("responses/{}", wire::encoded(id));
+            let path = format!("responses/{}", encoded(id));
             let mut query = Vec::new();
             if request.delivery == Delivery::Streamed {
                 query.push(("stream".to_owned(), "true".to_owned()));

@@ -211,7 +211,10 @@ fn an_error_in_a_body_with_success_keeps_its_details() {
     assert!(error.to_string().contains("too many"), "{error}");
     let cause: &ServiceError = error.downcast_ref().unwrap();
     assert_eq!(cause.code.as_deref(), Some("429"));
-    assert_eq!(cause.body, details);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&cause.body).unwrap(),
+        details
+    );
 }
 
 /// The reasoning goes back in the field where it came from, on the message with the call.

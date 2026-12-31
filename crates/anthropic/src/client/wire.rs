@@ -1,39 +1,38 @@
 //! Adds the credentials and the headers of the client to each request.
 
-use std::fmt::Write as _;
 use std::sync::Arc;
 
-use agent_framework_core::Settings;
-use agent_framework_core::types::{Error, ErrorKind};
+use agent_framework_aws::SigningTransport;
+use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_transport::{
-    BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest, TransportResponse,
+    BearerToken, BoxFuture, Login as SignedIn, Transport, TransportError, TransportErrorKind,
+    TransportRequest, TransportResponse,
 };
-use http::header::{AUTHORIZATION, USER_AGENT};
-use http::{HeaderMap, HeaderValue, Uri};
+use http::header::{AUTHORIZATION, HeaderName};
+use http::{HeaderMap, Uri};
 
-use super::aws::Signer;
-use super::credential::Key;
-
-const PRODUCT: &str = concat!("agent-framework-rust/", env!("CARGO_PKG_VERSION"));
-const VERSION: &str = concat!("rust/", env!("CARGO_PKG_VERSION"));
+/// A key: a fixed text, or a function that gives it for each request.
+pub(super) type Key = Arc<dyn BearerToken>;
 
 /// How the client shows the service who it is.
 pub(super) enum Login {
     /// A key, in each of these headers.
     Key(Key, &'static [&'static str]),
-    /// `Authorization: Bearer ...`, with a token for this scope.
-    Bearer(Key, &'static str),
-    Aws(Signer),
+    /// `Authorization: Bearer ...`
+    Bearer(Key),
+    /// The login of Amazon for this region.
+    Aws(agent_framework_aws::Login, String),
     /// There are no credentials, and this is why.
     Missing(&'static str),
 }
 
 /// A connection with a login.
 pub(super) struct Wire {
-    inner: Arc<dyn Transport>,
     headers: HeaderMap,
-    login: Login,
-    address: Uri,
+    /// Sends a request as it is.
+    inner: Arc<dyn Transport>,
+    /// Adds the credentials and sends the request with `inner`. Without credentials, this is why.
+    signed_in: Result<Arc<dyn Transport>, &'static str>,
 }
 
 impl Wire {
@@ -42,54 +41,38 @@ impl Wire {
         headers: HeaderMap,
         login: Login,
         address: &str,
-    ) -> Result<Self, Error> {
-        let address = address.parse().map_err(|error| {
-            let text = "The address of the service is not a URL.";
-            Error::new(ErrorKind::InvalidValue, text).with_source(error)
-        });
+    ) -> Result<Self> {
+        address.parse::<Uri>().map_err(not_a_url)?;
+        let plain = || SignedIn::new(Arc::clone(&inner), HeaderMap::new());
+        let signed_in: Arc<dyn Transport> = match login {
+            Login::Key(key, names) => {
+                let names = names.iter().copied().map(HeaderName::from_static);
+                Arc::new(plain().with_key(names, key))
+            }
+            Login::Bearer(key) => Arc::new(plain().with_token(key)),
+            Login::Aws(login, region) => {
+                let signer = SigningTransport::new(Arc::clone(&inner), address, region, login);
+                Arc::new(signer.map_err(not_a_url)?)
+            }
+            Login::Missing(why) => {
+                return Ok(Self {
+                    headers,
+                    inner,
+                    signed_in: Err(why),
+                });
+            }
+        };
         Ok(Self {
-            inner,
             headers,
-            login,
-            address: address?,
+            inner,
+            signed_in: Ok(signed_in),
         })
     }
-
-    async fn sign_in(&self, request: &mut TransportRequest) -> Result<(), TransportError> {
-        let has = |name: &str| request.headers.contains_key(name);
-        // Credentials of the program for this service win.
-        if has(AUTHORIZATION.as_str()) || has("x-api-key") || has("api-key") {
-            return Ok(());
-        }
-        match &self.login {
-            Login::Key(key, names) => {
-                let key = secret(key, "", "").await?;
-                for name in *names {
-                    request.headers.insert(*name, key.clone());
-                }
-            }
-            Login::Bearer(key, scope) => {
-                let token = secret(key, scope, "Bearer ").await?;
-                request.headers.insert(AUTHORIZATION, token);
-            }
-            Login::Aws(signer) => signer.sign(request, &self.address).await?,
-            Login::Missing(why) => return Err(failed(why)),
-        }
-        Ok(())
-    }
 }
 
-async fn secret(key: &Key, scope: &str, before: &str) -> Result<HeaderValue, TransportError> {
-    let key = key.value(scope).await;
-    let key = key.map_err(|error| failed("there is no access token").with_source(error))?;
-    let value = HeaderValue::from_str(&format!("{before}{key}"));
-    let mut value = value.map_err(|_| failed("the key has a letter that a header cannot have"))?;
-    value.set_sensitive(true);
-    Ok(value)
-}
-
-fn failed(message: &str) -> TransportError {
-    TransportError::new(TransportErrorKind::Credential, message)
+fn not_a_url(error: impl std::error::Error + Send + Sync + 'static) -> Error {
+    let text = "The address of the service is not a URL.";
+    Error::new(ErrorKind::InvalidValue, text).with_source(error)
 }
 
 impl Transport for Wire {
@@ -101,44 +84,19 @@ impl Transport for Wire {
             let mut headers = self.headers.clone();
             headers.extend(std::mem::take(&mut request.headers));
             request.headers = headers;
-            self.sign_in(&mut request).await?;
-            self.inner.send(request).await
+            // Credentials of the program for this service win, in each of the headers that a platform reads.
+            let has = |name: &str| request.headers.contains_key(name);
+            if has(AUTHORIZATION.as_str()) || has("x-api-key") || has("api-key") {
+                return self.inner.send(request).await;
+            }
+            match &self.signed_in {
+                Ok(signed_in) => signed_in.send(request).await,
+                Err(why) => Err(TransportError::new(TransportErrorKind::Credential, *why)),
+            }
         })
     }
 
     fn server_address(&self) -> Option<&str> {
         self.inner.server_address()
     }
-}
-
-/// Says which framework sends the request. The variable `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns it off.
-pub(super) fn add_product(headers: &mut HeaderMap, sources: &Settings) {
-    let switch = sources.text("AGENT_FRAMEWORK_USER_AGENT_DISABLED");
-    if switch.is_some_and(|value| matches!(value.to_ascii_lowercase().as_str(), "true" | "1")) {
-        return;
-    }
-    let own = headers
-        .get(USER_AGENT)
-        .and_then(|value| value.to_str().ok());
-    let all = own.map(|own| HeaderValue::from_str(&format!("{PRODUCT} {own}")));
-    let value = all.and_then(Result::ok);
-    headers.insert(
-        USER_AGENT,
-        value.unwrap_or_else(|| HeaderValue::from_static(PRODUCT)),
-    );
-    headers.insert("agent-framework-version", HeaderValue::from_static(VERSION));
-}
-
-/// Writes a text so that it can be a part of a path or of a query.
-pub(super) fn encoded(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
-            out.push(char::from(byte));
-        } else {
-            // Writing to a text never fails.
-            let _ = write!(out, "%{byte:02X}");
-        }
-    }
-    out
 }

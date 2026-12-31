@@ -1,10 +1,12 @@
 //! The history in the session.
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{JsonMap, Message, Result};
-use agent_framework_core::{BoxFuture, HistoryStore, Session, keys};
+use agent_framework_core::{BoxFuture, HistoryStore, Session, keys, stored_json};
 use serde::{Deserialize, Serialize};
 
-use super::{is_excluded, new_messages};
+use super::is_excluded;
+use super::overlap::{new_messages, new_messages_of_visible};
 
 /// The Python version proves with it that the history has all messages of a conversation at the service. After a save of this version
 /// the proof is old.
@@ -55,10 +57,19 @@ impl SessionHistory {
             return Ok(());
         }
         session.update(&self.id, |saved: &mut Saved| {
-            let new = new_messages(&saved.messages, messages);
+            let new = if self.skip_excluded {
+                new_messages_of_visible(&saved.messages, messages)
+            } else {
+                new_messages(&saved.messages, messages)
+            };
+            // A program saves the session as JSON, and there one message could make all of it unreadable.
+            for message in new {
+                stored_json(message)?;
+            }
             saved.messages.extend_from_slice(new);
             saved.unknown.remove(COVERAGE);
-        })
+            Ok(())
+        })?
     }
 }
 
@@ -74,6 +85,7 @@ impl HistoryStore for SessionHistory {
     }
 
     fn load<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Result<Vec<Message>>> {
+        mark_feature_used(features::IN_MEMORY_HISTORY_PROVIDER);
         let loaded = session.read(&self.id, |saved: Option<&Saved>| {
             let messages = saved.iter().flat_map(|saved| &saved.messages);
             let is_hidden = |message: &&Message| self.skip_excluded && is_excluded(message);
@@ -90,6 +102,7 @@ impl HistoryStore for SessionHistory {
         session: &'a Session,
         messages: &'a [Message],
     ) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::IN_MEMORY_HISTORY_PROVIDER);
         Box::pin(std::future::ready(self.add(session, messages)))
     }
 }

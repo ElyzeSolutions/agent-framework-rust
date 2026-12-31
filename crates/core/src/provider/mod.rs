@@ -1,11 +1,13 @@
 //! Parts that add context to a run and learn from its answer.
 
 mod history;
+mod stored;
 mod turn;
 
 use agent_framework_types::Result;
 
 pub use history::{Checkpoint, History, HistoryBudget, HistoryStore, LoadedHistory, SaveContext};
+pub use stored::stored_json;
 pub use turn::{FinishedTurn, Turn};
 
 use crate::BoxFuture;

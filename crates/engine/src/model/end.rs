@@ -1,13 +1,15 @@
 //! The innermost part of a model call: compaction, and then the client. It sees what all middleware made of the request.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use agent_framework_core::transcript::{CharacterEstimate, MessageList, Tokenizer};
 use agent_framework_core::types::{Content, ContentKind, Error, ErrorKind, Result, UsageDetails};
 use agent_framework_core::{
-    ChatContext, ChatOptions, ClientInfo, CompactionContext, CompactionStrategy, Endpoint, Halt,
-    Instructions, MiddlewareFuture, RunEvent,
+    ChatClient as _, ChatContext, ChatOptions, ClientInfo, CompactionContext, CompactionStrategy,
+    Endpoint, Halt, Instructions, MiddlewareFuture, RunEvent,
 };
+use agent_framework_telemetry::ObservedClient;
 use serde::Serialize;
 
 use super::decisions::Decisions;
@@ -36,7 +38,9 @@ impl Endpoint<ChatContext> for ModelEnd<'_> {
                 .messages
                 .entries_mut()
                 .retain(|entry| !entry.is_excluded());
-            let mut reply = self.setup.client.respond(request);
+            // Compaction is done, so the telemetry shows what the service really gets.
+            let mut reply =
+                ObservedClient::from_shared(Arc::clone(&self.setup.client)).respond(request);
             if self.setup.config.is_enabled {
                 reply = with_identity(reply);
             }

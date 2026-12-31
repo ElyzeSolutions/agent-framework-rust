@@ -9,6 +9,7 @@
 //! - [`Agent`]: something that can run.
 //! - [`embedding`]: texts and images as vectors.
 //! - [`Settings`]: what a client reads from a file and from the environment.
+//! - [`telemetry`]: what the parts tell about their work.
 //!
 //! Each border is a small trait. So a part can change without the others, and a test can replace each part.
 
@@ -27,6 +28,7 @@ mod session;
 mod settings;
 mod stop;
 mod stream;
+pub mod telemetry;
 mod tool;
 mod values;
 
@@ -50,7 +52,7 @@ pub use options::{
 pub use progress::{Progress, ProgressReader};
 pub use provider::{
     Checkpoint, ContextProvider, FinishedTurn, History, HistoryBudget, HistoryStore, LoadedHistory,
-    SaveContext, Turn,
+    SaveContext, Turn, stored_json,
 };
 pub use run::{
     CallPurpose, FinalReason, MessageSource, ModelCallInfo, PartialRun, RunControl, RunLimits,

@@ -7,6 +7,8 @@ yanked = "deny"
 [licenses]
 allow = ["Apache-2.0", "BSD-3-Clause", "CDLA-Permissive-2.0", "ISC", "MIT", "Unicode-3.0", "Zlib"]
 confidence-threshold = 0.93
+# Only the optional DuckDB driver brings it. CC0-1.0 gives all rights away.
+exceptions = [{ crate = "tiny-keccak", allow = ["CC0-1.0"] }]
 private = { ignore = true }
 
 [bans]

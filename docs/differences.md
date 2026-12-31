@@ -316,6 +316,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - A server can name persons only on top of the ones of the program, also when a tool of the program asks it. When this tool makes a new content
   from the answer, it must give its own context to the inner call: Rust has no variable of the running task that could find it.
 - The descriptions of the skills of a server are in the instructions without a label, as in Python.
+- An agent that is a tool and shares the session never gets the labels of the outer agent, and cannot change them. With a `SecureAgent` of its
+  own it starts trusted, also in an untrusted conversation. The policy of the outer agent decides if the model may call it there.
 
 ## Approvals in the tool loop
 

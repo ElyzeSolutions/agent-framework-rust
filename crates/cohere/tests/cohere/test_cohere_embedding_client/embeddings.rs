@@ -1,5 +1,6 @@
 use agent_framework_cohere::ServiceError;
 use agent_framework_core::embedding::EmbeddingOptions;
+use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::JsonMap;
 use agent_framework_core::types::{Content, ErrorKind, UsageDetails};
 use serde_json::json;
@@ -23,8 +24,10 @@ async fn test_text_image_and_combined_inputs() {
         vec![Content::text("caption"), image()],
     ];
     let options = EmbeddingOptions::new();
+    let process = FreshProcess::start();
     let result = in_time(client.embed_combined(&inputs, &options)).await;
     let result = result.unwrap();
+    assert_eq!(process.token(), Some(format!("v1.{:x}", 1_u128 << 90)));
     assert_eq!(result.len(), 4);
     assert_eq!(result[1].vector.to_f32(), Some(vec![1.0, 0.2]));
     assert_eq!(result[0].dimensions(), Some(2));

@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test stops one of several tasks that pass the outputs of the inner workflow on. This crate passes them on in one step without a task, so no late task can exist."
+tests = [
+    "core/tests/workflow/test_sub_workflow.py::test_workflow_executor_orphaned_output_forward_cannot_repopulate_a_restored_message_queue",
+]

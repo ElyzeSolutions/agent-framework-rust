@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "The compiler refuses a context with a wrong form."
+tests = [
+    "core/tests/workflow/test_workflow_context.py::test_workflow_context_missing_annotation_error",
+    "core/tests/workflow/test_workflow_context.py::test_workflow_context_invalid_type_parameter_error",
+]

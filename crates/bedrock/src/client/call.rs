@@ -1,5 +1,6 @@
 //! One call: from the request to the start of the answer.
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{ChatRequest, ChatStream, Delivery};
 use agent_framework_transport::{
@@ -71,6 +72,7 @@ impl Connection {
         &self,
         request: TransportRequest,
     ) -> Result<Result<TransportResponse, ServiceError>, TransportError> {
+        mark_feature_used(features::BEDROCK);
         let answer = self.transport.send(request).await?;
         if answer.status.is_success() {
             return Ok(Ok(answer));

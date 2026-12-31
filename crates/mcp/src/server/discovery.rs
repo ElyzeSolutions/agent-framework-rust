@@ -3,6 +3,7 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use serde_json::Value;
 use tracing::Instrument as _;
@@ -73,6 +74,7 @@ impl Core {
         kinds: &[RemoteKind],
         is_forced: bool,
     ) -> Result<()> {
+        mark_feature_used(features::MCP);
         let closes = connection.closes();
         let _only_one = connection.loading.lock().await;
         let mut last_loss = None;

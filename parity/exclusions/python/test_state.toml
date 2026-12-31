@@ -9,3 +9,9 @@ reason = "A Python coroutine can be awaited only once, so it does not fit a new 
 tests = [
   "hosting/tests/hosting/test_state.py::TestAgentState::test_cache_target_false_rejects_bare_awaitable",
 ]
+
+[[exclude]]
+reason = "The state holds JSON, so a secret must not go into it."
+tests = [
+    "core/tests/workflow/test_state.py::TestStateBasicOperations::test_set_and_get_secret_string",
+]

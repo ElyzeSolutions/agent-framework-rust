@@ -4,7 +4,7 @@ use std::any::Any;
 use std::sync::Arc;
 
 use agent_framework_transcript::{MessageList, Tokenizer};
-use agent_framework_types::{Content, Result};
+use agent_framework_types::{Content, Error, Result};
 
 use crate::embedding::{EmbeddingClient, EmbeddingClientInfo, EmbeddingOptions, Embeddings};
 use crate::{
@@ -127,6 +127,14 @@ macro_rules! pass_on {
 
             fn after_run<'a>(&'a self, turn: &'a FinishedTurn) -> BoxFuture<'a, Result<()>> {
                 (**self).after_run(turn)
+            }
+
+            fn run_failed<'a>(
+                &'a self,
+                turn: &'a FinishedTurn,
+                error: &'a Error,
+            ) -> BoxFuture<'a, ()> {
+                (**self).run_failed(turn, error)
             }
 
             fn once_per_turn(&self) -> bool {

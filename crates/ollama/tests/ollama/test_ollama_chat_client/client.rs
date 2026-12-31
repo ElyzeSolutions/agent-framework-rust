@@ -1,9 +1,11 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{ErrorKind, Message};
 use agent_framework_core::{
-    ChatContext, ChatOptions, Environment, Middleware, MiddlewareFuture, MiddlewareSet, Next,
+    ChatClient, ChatContext, ChatOptions, Environment, Middleware, MiddlewareFuture, MiddlewareSet,
+    Next,
 };
 use agent_framework_engine::{LoopConfig, LoopRequest, ToolLoop};
 use agent_framework_ollama::OllamaChatClient;
@@ -41,6 +43,13 @@ fn test_ollama_client_context_ownership() {
     let server = Server::whole(test_answer());
     drop(client_of(&server));
     assert!(ask(&server, ChatOptions::default()).is_ok());
+}
+
+#[test]
+fn test_agent_accepts_ollama_chat_client() {
+    let client: Arc<dyn ChatClient> = Arc::new(client_of(&Server::default()));
+    let agent = ChatAgent::builder_with(Arc::clone(&client)).instructions("test agent");
+    assert!(Arc::ptr_eq(agent.build().unwrap().client(), &client));
 }
 
 #[test]

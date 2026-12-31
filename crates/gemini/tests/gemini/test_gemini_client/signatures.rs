@@ -262,6 +262,7 @@ fn test_server_side_tool_response_part_uses_content_values_on_replay() {
     let parts = parts(vec![content.clone()]);
     assert_eq!(parts, [found(Some("generated-search-id"), "content")]);
     let raw = content.raw.get::<GeminiPart>().unwrap();
+    assert_eq!(format!("{raw:?}"), "GeminiPart(..)");
     assert_eq!(
         Value::Object(map(found(None, "raw"))),
         Value::Object(raw.0.as_ref().clone())

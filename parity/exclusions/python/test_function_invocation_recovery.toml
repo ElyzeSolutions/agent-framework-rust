@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "Python can throw an error into a stream that somebody reads. A reader of a Rust stream can only drop it."
+tests = [
+  "core/tests/core/test_function_invocation_recovery.py::test_provider_stream_failure_hook_ignores_errors_thrown_in_by_the_consumer",
+]
+
+[[exclude]]
+reason = "A Python program can make its own error class that forgets to call the class above it. Rust has no error classes."
+tests = [
+  "core/tests/core/test_function_invocation_recovery.py::test_failure_subclass_that_skips_base_init_stays_fail_closed",
+]

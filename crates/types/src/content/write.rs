@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 use std::cell::Cell;
+use std::fmt;
 
 use serde::{Serialize, Serializer};
 use serde_json::Value;
@@ -85,6 +86,17 @@ pub(super) fn without_errors<S: Serializer>(
     let mut fields = fields.clone();
     hide_errors(&mut fields);
     fields.serialize(serializer)
+}
+
+/// Shows the same fields as JSON.
+pub(super) struct WithoutErrors<'a>(pub(super) &'a JsonMap);
+
+impl fmt::Debug for WithoutErrors<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut fields = self.0.clone();
+        hide_errors(&mut fields);
+        fields.fmt(f)
+    }
 }
 
 /// Hides the error of a content, and the errors in the fields that can hold only other contents.

@@ -247,6 +247,10 @@ fn no_secret_is_in_a_text_for_people() {
         assert!(service.request().headers["x-goog-api-key"].is_sensitive());
     });
     assert!(!logs.concat().contains(secret));
+
+    let request = ChatRequest::new(vec![Message::user(secret)], ChatOptions::default());
+    let body = client().prepare(&request).unwrap();
+    assert!(!format!("{body:?}").contains(secret));
 }
 
 #[test]

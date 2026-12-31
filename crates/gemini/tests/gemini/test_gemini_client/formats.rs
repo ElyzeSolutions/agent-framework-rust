@@ -1,12 +1,13 @@
 //! The form of the answer.
 
+use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{ChatResponse, Message};
-use agent_framework_core::{ChatOptions, ResponseFormat};
+use agent_framework_core::{AgentExt as _, ChatOptions, ResponseFormat};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::service::{
-    Service, answer, ask, body, body_of, client_of, config, dummy_tool, hello, map, send,
+    Service, answer, ask, body, body_of, client_of, config, dummy_tool, hello, map, run, send,
 };
 
 /// An answer with one text.
@@ -105,6 +106,17 @@ fn test_response_schema_added_to_config() {
 #[test]
 fn test_response_format_raw_json_schema_added_to_config() {
     assert_schema(mapped(schema()), schema());
+}
+
+/// Options of an agent are the way of an agent that a file describes.
+#[test]
+fn test_agent_default_options_response_format_raw_schema_added_to_config() {
+    let service = Service::whole(answer(json!([{"text": r#"{"answer": "hello"}"#}])));
+    let agent = ChatAgent::builder(client_of(&service)).options(&mapped(schema()));
+    let agent = agent.build().unwrap();
+    run(async { agent.run("Hi").await.unwrap() });
+    let expected = json!({"responseMimeType": "application/json", "responseJsonSchema": schema()});
+    assert_eq!(service.bodies()[0]["generationConfig"], expected);
 }
 
 #[test]

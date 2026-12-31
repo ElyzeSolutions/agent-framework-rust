@@ -5,6 +5,7 @@ mod continuation;
 mod parts;
 mod stream;
 
+use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap};
@@ -32,13 +33,27 @@ pub(crate) const CHAT: Words = Words {
 /// One part of an answer as Gemini sent it.
 ///
 /// It is in the raw value of a content. When the content goes back to Gemini, the fields that the framework does not know go with it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct GeminiPart(pub Arc<JsonMap>);
 
 /// An answer, or one event of a stream, as Gemini sent it. It has what the framework has no field for, for example the sources of a
 /// search in `groundingMetadata`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct GeminiAnswer(pub Arc<Value>);
+
+/// An answer holds the words of a conversation, so only its name is shown.
+impl fmt::Debug for GeminiAnswer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("GeminiAnswer(..)")
+    }
+}
+
+/// A part holds the words of a conversation, so only its name is shown.
+impl fmt::Debug for GeminiPart {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("GeminiPart(..)")
+    }
+}
 
 /// The service sent something that is not an answer.
 pub(crate) fn unreadable(cause: serde_json::Error) -> Error {

@@ -186,6 +186,7 @@ impl OpenAiChatClientBuilder {
             server_address: transport.server_address().map(str::to_owned),
             stores_by_default: true,
             continuation_options: &["previous_response_id", "conversation", "continuation_token"],
+            session_keys: &[],
         };
         Ok(OpenAiChatClient(Arc::new(Inner {
             service: found.service,

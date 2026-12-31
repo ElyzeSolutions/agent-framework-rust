@@ -4,6 +4,7 @@ use agent_framework_core::types::{Content, Error, ErrorKind, Result};
 use agent_framework_core::{Tool, ToolRunner};
 
 use super::{Executable, Step};
+use crate::approvals::{CallRef, Held};
 use crate::contents::name_of;
 use crate::run::Run;
 
@@ -20,12 +21,24 @@ enum Owner {
     Nobody,
 }
 
+/// The calls of one answer, with what happens to each.
+#[derive(Default)]
+pub(crate) struct Sorted {
+    pub(crate) steps: Vec<Step>,
+    /// The calls that wait in the session.
+    pub(crate) held: Held,
+}
+
 /// Sorts the calls of one answer.
+///
+/// With a session that holds approvals, a call that could run waits beside a call that must wait. Then all results come in the
+/// order of the model, and the caller sees no request for it. Without such a session nobody could release it later: it needs an
+/// approval of its own, or it runs now beside a call of the host.
 ///
 /// # Errors
 ///
 /// A call has an unknown name, and the settings say that this stops the run. It wins over all pauses.
-pub(crate) fn classify(calls: Vec<Content>, run: &Run) -> Result<Vec<Step>> {
+pub(crate) fn classify(calls: Vec<Content>, run: &Run) -> Result<Sorted> {
     let tools = run.tools.snapshot();
     let config = &run.setup.config;
     let owners: Vec<Owner> = calls
@@ -43,11 +56,22 @@ pub(crate) fn classify(calls: Vec<Content>, run: &Run) -> Result<Vec<Step>> {
     }
     let must_ask = owners.contains(&Owner::Person);
     let has_host = owners.contains(&Owner::Host);
-    let mut steps = Vec::with_capacity(calls.len());
-    // The approvals part changes this: with a session that holds approvals, the calls that could run wait with the others.
+    let can_wait = run.approval_session().is_some();
+    let mut sorted = Sorted::default();
+    if must_ask || has_host {
+        sorted.held.order = calls.iter().map(CallRef::of).collect();
+    }
     for (call, owner) in calls.into_iter().zip(owners) {
-        steps.push(match owner {
+        sorted.steps.push(match owner {
             Owner::Host => Step::Show(pause(call)),
+            Owner::Loop if must_ask && can_wait => {
+                sorted.held.hidden.push(approval_request(call.clone()));
+                Step::Wait(call)
+            }
+            Owner::Loop if has_host && can_wait && !must_ask => {
+                sorted.held.deferred.push(call.clone());
+                Step::Wait(call)
+            }
             _ if must_ask => Step::Show(approval_request(call)),
             Owner::Nobody if has_host => Step::Show(pause(call)),
             _ => Step::Run(Executable {
@@ -57,7 +81,7 @@ pub(crate) fn classify(calls: Vec<Content>, run: &Run) -> Result<Vec<Step>> {
             }),
         });
     }
-    Ok(steps)
+    Ok(sorted)
 }
 
 fn owner(call: &Content, tools: &[Tool], host_tools: &[Tool]) -> Owner {

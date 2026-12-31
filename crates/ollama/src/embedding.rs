@@ -7,7 +7,9 @@ use agent_framework_core::BoxFuture;
 use agent_framework_core::embedding::{
     Element, Embedding, EmbeddingClient, EmbeddingClientInfo, EmbeddingOptions, Embeddings, Vector,
 };
-use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result, UsageDetails};
+use agent_framework_core::types::{
+    Content, Error, ErrorKind, JsonMap, Result, ShownUri, UsageDetails,
+};
 use serde_json::Value;
 
 use crate::connection::{Connection, ConnectionOptions, PROVIDER, connection_methods};
@@ -194,7 +196,7 @@ impl fmt::Debug for OllamaEmbeddingClient {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("OllamaEmbeddingClient")
             .field("model", &self.0.model)
-            .field("service_url", &self.0.connection.service_url)
+            .field("service_url", &ShownUri(&self.0.connection.service_url))
             .finish_non_exhaustive()
     }
 }

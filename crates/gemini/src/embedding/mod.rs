@@ -11,7 +11,7 @@ use agent_framework_core::BoxFuture;
 use agent_framework_core::embedding::{
     EmbeddingClient, EmbeddingClientInfo, EmbeddingOptions, Embeddings,
 };
-use agent_framework_core::types::{Content, Error, ErrorKind, Result};
+use agent_framework_core::types::{Content, Error, ErrorKind, Result, ShownUri};
 use agent_framework_transport::TransportRequest;
 use http::Method;
 use http::header::{ACCEPT, CONTENT_TYPE, HeaderValue};
@@ -184,7 +184,7 @@ impl fmt::Debug for GeminiEmbeddingClient {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("GeminiEmbeddingClient")
             .field("model", &self.0.model)
-            .field("service_url", &self.0.connection.service_url)
+            .field("service_url", &ShownUri(&self.0.connection.service_url))
             .finish_non_exhaustive()
     }
 }

@@ -19,7 +19,7 @@ mod reqwest_transport;
 pub use error::{TransportError, TransportErrorKind};
 pub use lines::{Event, EventReader, LineReader};
 pub use login::{BearerToken, Login, PRODUCT, add_product, secret_header};
-pub use request::{CallInfo, TransportRequest};
+pub use request::{CallInfo, HeaderNames, TransportRequest};
 pub use response::{Body, TransportResponse};
 pub use service_error::ServiceError;
 

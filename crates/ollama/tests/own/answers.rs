@@ -45,6 +45,8 @@ fn the_answer_of_ollama_stays_in_the_update() {
     let (updates, _) = stream_of([last("x")]);
     let raw = updates[0].raw.get::<OllamaAnswer>().unwrap();
     assert_eq!(raw.0["load_duration"], 7);
+    // The words of a conversation do not belong into a log.
+    assert_eq!(format!("{raw:?}"), "OllamaAnswer(..)");
 }
 
 fn broken(lines: Vec<Value>) -> Server {

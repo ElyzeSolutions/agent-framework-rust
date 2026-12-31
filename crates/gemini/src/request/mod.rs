@@ -7,6 +7,8 @@ mod messages;
 mod schema;
 mod tools;
 
+use std::fmt;
+
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{ChatOptions, ChatRequest, Instructions};
 use serde_json::{Value, json};
@@ -14,7 +16,7 @@ use serde_json::{Value, json};
 use crate::signatures::Signatures;
 
 /// A request before it is sent.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 #[non_exhaustive]
 pub struct RequestBody {
     /// The model. It is a part of the path, not of the body.
@@ -22,6 +24,17 @@ pub struct RequestBody {
     /// The fields of the body.
     pub fields: JsonMap,
     pub(crate) may_go_on: bool,
+}
+
+/// The body can hold data of people, so only names are shown.
+impl fmt::Debug for RequestBody {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let fields: Vec<_> = self.fields.keys().collect();
+        f.debug_struct("RequestBody")
+            .field("model", &self.model)
+            .field("fields", &fields)
+            .finish_non_exhaustive()
+    }
 }
 
 impl RequestBody {

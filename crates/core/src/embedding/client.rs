@@ -1,8 +1,9 @@
 //! The contract of an embedding client.
 
+use std::fmt;
 use std::sync::Arc;
 
-use agent_framework_types::{Content, Error, ErrorKind, Result};
+use agent_framework_types::{Content, Error, ErrorKind, Result, ShownUri};
 
 use super::{Embedding, EmbeddingOptions, Embeddings, Vector};
 use crate::BoxFuture;
@@ -45,7 +46,7 @@ pub trait EmbeddingClient: Send + Sync {
 }
 
 /// What an embedding client is.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct EmbeddingClientInfo {
     /// The name of the provider, for example `openai`.
@@ -56,6 +57,18 @@ pub struct EmbeddingClientInfo {
     pub default_model: Option<String>,
     /// The number of dimensions for a request without one.
     pub default_dimensions: Option<usize>,
+}
+
+/// An address can have a user or a query, and these can be a secret.
+impl fmt::Debug for EmbeddingClientInfo {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("EmbeddingClientInfo")
+            .field("provider", &self.provider)
+            .field("url", &self.url.as_deref().map(ShownUri))
+            .field("default_model", &self.default_model)
+            .field("default_dimensions", &self.default_dimensions)
+            .finish()
+    }
 }
 
 impl EmbeddingClientInfo {

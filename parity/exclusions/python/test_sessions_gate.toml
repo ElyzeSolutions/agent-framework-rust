@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "The compiler refuses this: the value that holds the saves back is the only one that can release them, and that opens the gate."
+tests = [
+  "core/tests/core/test_sessions.py::TestRunPersistenceGate::test_flush_inside_the_scope_raises",
+]
+
+[[exclude]]
+reason = "Python must find out which run a gate belongs to. In Rust the program gives the gate to the run, so there is nothing to claim."
+tests = [
+  "core/tests/core/test_sessions.py::TestRunPersistenceGate::test_claim_handshake_is_keyed_to_the_agent_instance",
+]

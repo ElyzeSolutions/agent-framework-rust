@@ -1,5 +1,6 @@
 //! Turns the answers of Ollama into answers of the framework.
 
+use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::ChatStream;
@@ -16,8 +17,15 @@ use crate::errors::Failure;
 const LONGEST_BODY: usize = 64 * 1024 * 1024;
 
 /// An answer, or one line of a stream, as Ollama sent it. It has what the framework has no field for, for example `load_duration`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct OllamaAnswer(pub Arc<Value>);
+
+/// An answer holds the words of a conversation, so only its name is shown.
+impl fmt::Debug for OllamaAnswer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("OllamaAnswer(..)")
+    }
+}
 
 /// Reads an answer that comes in one piece.
 pub(crate) async fn read_whole(body: Body, failure: Failure) -> Result<ChatResponse> {

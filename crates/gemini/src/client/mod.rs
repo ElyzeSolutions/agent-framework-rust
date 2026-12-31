@@ -6,7 +6,7 @@ mod call;
 use std::fmt;
 use std::sync::Arc;
 
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Result, ShownUri};
 use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo};
 
 pub use builder::GeminiChatClientBuilder;
@@ -108,7 +108,7 @@ impl fmt::Debug for GeminiChatClient {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("GeminiChatClient")
             .field("model", &self.0.info.model)
-            .field("service_url", &self.0.connection.service_url)
+            .field("service_url", &ShownUri(&self.0.connection.service_url))
             .finish_non_exhaustive()
     }
 }

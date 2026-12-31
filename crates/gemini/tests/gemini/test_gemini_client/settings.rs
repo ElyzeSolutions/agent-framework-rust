@@ -1,7 +1,8 @@
 use std::sync::{Arc, Mutex};
 
+use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{ErrorKind, Message};
-use agent_framework_core::{ChatOptions, Environment, Secret};
+use agent_framework_core::{ChatClient, ChatOptions, Environment, Secret};
 use agent_framework_gemini::embedding::GeminiEmbeddingClient;
 use agent_framework_gemini::{GeminiChatClient, GeminiChatClientBuilder};
 use agent_framework_transport::{
@@ -9,11 +10,18 @@ use agent_framework_transport::{
 };
 use serde_json::json;
 
-use crate::service::{Service, answer, ask, builder, hello, open, send, whole};
+use crate::service::{Service, answer, ask, builder, client, hello, open, send, whole};
 
 fn environment(variables: &[(&str, &str)]) -> Environment {
     let add = |all: Environment, (name, value): &(&str, &str)| all.with(*name, *value);
     variables.iter().fold(Environment::empty(), add)
+}
+
+#[test]
+fn test_agent_accepts_gemini_chat_clients() {
+    let client: Arc<dyn ChatClient> = Arc::new(client());
+    let agent = ChatAgent::builder_with(Arc::clone(&client)).instructions("test agent");
+    assert!(Arc::ptr_eq(agent.build().unwrap().client(), &client));
 }
 
 /// Where a client connected, and the first request that it sent.

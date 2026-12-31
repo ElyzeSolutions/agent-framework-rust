@@ -43,6 +43,15 @@ pub type FindProof = dyn Fn(&JsonMap, &str) -> Result<OldProof> + Send + Sync;
 #[derive(Clone, Default)]
 pub(super) struct OldSessions(pub Option<Arc<FindProof>>);
 
+impl OldSessions {
+    pub(super) fn is_like(&self, other: &Self) -> bool {
+        match (&self.0, &other.0) {
+            (Some(one), Some(two)) => Arc::ptr_eq(one, two),
+            (one, two) => one.is_none() && two.is_none(),
+        }
+    }
+}
+
 impl fmt::Debug for OldSessions {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("OldSessions")

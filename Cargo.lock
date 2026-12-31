@@ -10,6 +10,7 @@ dependencies = [
  "agent-framework-rust-engine",
  "agent-framework-rust-testkit",
  "futures-util",
+ "schemars",
  "serde",
  "serde_json",
  "sha2",

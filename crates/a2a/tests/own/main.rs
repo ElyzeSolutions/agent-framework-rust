@@ -29,3 +29,4 @@ mod slow;
 mod stops;
 mod tasks;
 mod trust;
+mod workflows;

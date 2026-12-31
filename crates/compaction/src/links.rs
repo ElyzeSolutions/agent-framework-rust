@@ -302,6 +302,34 @@ pub fn approval_pairs(messages: &[Message]) -> Vec<(usize, usize)> {
     answers.map(|link| (link.earlier, link.later)).collect()
 }
 
+/// The messages with a request for an approval that nobody has answered, in order. A message with two such requests is there one time.
+///
+/// A store that removes old messages keeps them, because the answer of the person needs the request.
+#[must_use]
+pub fn open_approvals(messages: &[Message]) -> Vec<usize> {
+    let mut open: HashMap<&str, usize> = HashMap::new();
+    let mut answered = HashSet::new();
+    for (place, message) in messages.iter().enumerate() {
+        for content in &message.contents {
+            let Some(identity) = approval_identity(content) else {
+                continue;
+            };
+            if matches!(content.kind, ContentKind::ApprovalResponse(_)) {
+                if open.remove(identity).is_some() {
+                    answered.insert(identity);
+                }
+            } else if message.role == Role::ASSISTANT && !answered.contains(identity) {
+                // The same request can be there again, for example after a second run.
+                open.entry(identity).or_insert(place);
+            }
+        }
+    }
+    let mut places: Vec<_> = open.into_values().collect();
+    places.sort_unstable();
+    places.dedup();
+    places
+}
+
 /// True for a message of a tool that has only text. It names no call, so it answers the calls before it.
 pub(crate) fn is_text_result(message: &Message) -> bool {
     let is_text = |content: &Content| matches!(content.kind, ContentKind::Text(_));

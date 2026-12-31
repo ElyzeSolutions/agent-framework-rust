@@ -102,9 +102,11 @@ async fn dropped_at(at: Call) -> usize {
     });
     let query = FileQuery::new("", NEEDLE).recursive();
     in_time(async {
+        // The stop comes first, before the search takes its next step.
         tokio::select! {
-            _ = store.search(&query) => panic!("The search came to its end."),
+            biased;
             () = began.notified() => (),
+            _ = store.search(&query) => panic!("The search came to its end."),
         }
     })
     .await;

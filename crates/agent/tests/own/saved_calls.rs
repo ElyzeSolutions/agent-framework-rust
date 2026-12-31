@@ -5,11 +5,13 @@ use std::sync::{Arc, Mutex};
 use agent_framework_agent::{ChatAgent, ChatAgentBuilder, SessionHistory};
 use agent_framework_core::types::{Content, Error, ErrorKind, FunctionCall, Message};
 use agent_framework_core::{
-    AgentContext, AgentExt, ChatOptions, History, Middleware, MiddlewareSet, Session, Tool,
-    ToolContext, from_fn,
+    AgentContext, AgentExt, BoxFuture, ChatOptions, History, Middleware, MiddlewareSet, RunEvent,
+    RunObserver, Session, Tool, ToolContext, Verdict, from_fn,
 };
 use agent_framework_engine::{SaveGate, enqueue_messages, pending_messages};
-use agent_framework_testkit::{FakeClient, Reply, answer, describe, in_time, recorded, say, tool};
+use agent_framework_testkit::{
+    FakeClient, Reply, answer, broken_pair, describe, in_time, recorded, reloaded, say, tool,
+};
 use futures_util::StreamExt;
 use serde_json::json;
 
@@ -202,4 +204,42 @@ async fn a_message_in_the_session_goes_to_the_next_model_call() {
         .find(|one| one.text() == "and be quick");
     assert_eq!(from_person.unwrap().author_name, None);
     assert_eq!(pending_messages(&session).unwrap(), []);
+}
+
+/// Copies the session each time the run says that it changed.
+#[derive(Default)]
+struct Copies(Mutex<Vec<Session>>, Session);
+
+impl RunObserver for Copies {
+    fn event<'a>(&'a self, event: &'a RunEvent) -> BoxFuture<'a, Verdict> {
+        if matches!(event, RunEvent::SessionChanged) {
+            self.0.lock().unwrap().push(reloaded(&self.1));
+        }
+        Box::pin(std::future::ready(Verdict::Continue))
+    }
+}
+
+/// A program saves the session when the run says so, and then it dies. A saved call without a result must be an open call: else the next
+/// request has a call without a result, and services refuse it.
+#[tokio::test]
+async fn a_session_that_is_saved_between_two_calls_can_go_on() {
+    let log = Log::default();
+    let client = FakeClient::new([answer(vec![call()]), say("done")]);
+    let agent = in_session(&client, &log).save_each_call(true);
+    let agent = agent.build().unwrap();
+    let session = Session::new();
+    let copies = Arc::new(Copies(Mutex::default(), session.clone()));
+    let run = agent.run("a").session(&session);
+    let run = run.observer(Arc::<Copies>::clone(&copies));
+    assert_eq!(in_time(run).await.unwrap().text(), "done");
+    let copies = copies.0.lock().unwrap().clone();
+    assert!(copies.len() >= 2, "{}", copies.len());
+    for copy in copies {
+        let client = FakeClient::new([say("again")]);
+        let agent = in_session(&client, &log).save_each_call(true);
+        let agent = agent.build().unwrap();
+        in_time(agent.run("a").session(&copy)).await.unwrap();
+        let sent = client.requests().pop().unwrap();
+        assert_eq!(broken_pair(sent.messages.visible()), None);
+    }
 }

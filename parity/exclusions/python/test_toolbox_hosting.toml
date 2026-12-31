@@ -1,0 +1,51 @@
+[[exclude]]
+reason = "Python has one credential type for programs that wait and one for programs that do not, and an HTTP client for each. The Rust version has one credential, and the tests with it are here."
+tests = [
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_injects_bearer_token_async_credential",
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_sync_auth_flow_injects_foundry_features_header",
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_sync_auth_flow_injects_bearer_token",
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_sync_auth_flow_rejects_async_credential",
+]
+
+[[exclude]]
+reason = "The test checks that a private Python class for the token does not read the context of the platform. The Rust version has no such context: the id of the call comes with the values of a run."
+tests = [
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_does_not_resolve_platform_context",
+]
+
+[[exclude]]
+reason = "The test checks the Python task that owns the only connection of a toolbox, when somebody cancels a change to another caller. In Rust each caller has a connection, so nobody changes the one of somebody else."
+tests = [
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_cancelled_principal_drain_keeps_owner_context_for_recovery",
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_cancelled_reconnect_before_owner_acceptance_restores_context",
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_rebound_owner_catalog_tasks_keep_the_new_principal_context",
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_retained_skill_read_waits_for_replacement_initialization",
+]
+
+[[exclude]]
+reason = "A Python toolbox must be connected before its skills are read. The Rust version connects with the first use."
+tests = [
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_skills_source_requires_connection",
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_skills_source_requires_connection_via_provider",
+]
+
+[[exclude]]
+reason = "The test checks which private Python object the source of the skills gets."
+tests = [
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_skills_source_keeps_identity_adapter_when_high_level_client_changes",
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_as_skills_provider_forwards_only_set_archive_options",
+]
+
+[[exclude]]
+reason = "The types of Rust make it impossible: a rule for approvals gives true, false or an error, and a rule that is not set is not the value None."
+tests = [
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_explicit_none_approval_mode_selects_toolbox_metadata_policy",
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_callable_approval_requires_an_explicit_initial_decision",
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_callable_approval_rejects_invalid_results_atomically",
+]
+
+[[exclude]]
+reason = "The test checks a private hook between two Python classes: one of them changes the tools of the other. In Rust a wrapper asks the source of the tools for each run."
+tests = [
+  "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_principal_bound_functions_preserve_secure_proxy_discovery_hook",
+]

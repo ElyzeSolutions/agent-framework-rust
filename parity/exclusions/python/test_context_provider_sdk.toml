@@ -1,0 +1,3 @@
+[[exclude]]
+reason = "The program cannot give its own open client that this crate must not close. A connection closes when nobody uses it any more."
+tests = ["redis/tests/test_context_provider_sdk.py::test_context_manager_closes_owned_index_only"]

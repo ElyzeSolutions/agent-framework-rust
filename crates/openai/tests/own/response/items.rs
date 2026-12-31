@@ -284,7 +284,6 @@ fn unknown_items_parts_and_events_never_fail_an_answer() {
 
     let items = output.as_array().unwrap();
     let mut events: Vec<_> = items.iter().flat_map(|it| [added(it), done(it)]).collect();
-    events.push(delta("output_text", "msg_1", "Hello"));
     for kind in ["output_text", "function_call_arguments", "reasoning_text"] {
         events.push(json!({"type": format!("response.{kind}.delta"), "delta": null}));
     }
@@ -344,12 +343,14 @@ fn an_unknown_part_of_a_message_keeps_its_place() {
         let kind = format!("response.content_part.{step}");
         json!({"type": kind, "item_id": "m", "output_index": 0, "content_index": 1, "part": part})
     };
+    let mut after = delta("output_text", "m", "after");
+    after["content_index"] = json!(2);
     let streamed = stream(&[
         added(&item),
         delta("output_text", "m", "before"),
         event("added"),
         event("done"),
-        delta("output_text", "m", "after"),
+        after,
         done(&item),
     ]);
     for contents in [contents(json!([item])), streamed.contents()] {

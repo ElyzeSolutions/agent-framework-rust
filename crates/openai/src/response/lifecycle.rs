@@ -83,6 +83,8 @@ pub(super) struct Reply<I> {
     incomplete_details: Option<Value>,
     #[serde(default, deserialize_with = "or_absent")]
     store: Option<bool>,
+    #[serde(default, deserialize_with = "or_absent")]
+    pub(super) background: Option<bool>,
 }
 
 /// An output item of which only the type matters.
@@ -151,9 +153,7 @@ impl<I: Kind> Reply<I> {
 
     /// The token that continues this answer.
     pub(super) fn token(&self) -> Option<ContinuationToken> {
-        let id = Value::from(self.id.clone()?);
-        let token = JsonMap::from_iter([("response_id".to_owned(), id)]);
-        Some(ContinuationToken(token))
+        self.id.as_deref().map(token)
     }
 
     pub(super) fn created_at(&self) -> Option<String> {
@@ -223,6 +223,12 @@ impl<I: Kind> Reply<I> {
         }
         update.response_id = self.id;
     }
+}
+
+/// The token that continues the answer with this id.
+pub(super) fn token(id: &str) -> ContinuationToken {
+    let id = ("response_id".to_owned(), id.into());
+    ContinuationToken(JsonMap::from_iter([id]))
 }
 
 /// What an event says about the answer that it carries.

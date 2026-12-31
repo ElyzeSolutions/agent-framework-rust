@@ -35,7 +35,7 @@ pub use hosted::{
     computer, hosted_shell, local_shell, tool_search,
 };
 pub(crate) use options::stored_conversation;
-pub use raw_cache::RawJson;
+pub use raw_cache::JsonText;
 pub(crate) use tools::{ToolCache, local_shell as local_shell_name};
 
 use item::{Item, not_empty};
@@ -49,7 +49,7 @@ pub struct RequestBody {
     /// All fields besides the two lists.
     pub fields: JsonMap,
     /// The tools, already as JSON text. The field is left out without any tool.
-    pub tools: Vec<RawJson>,
+    pub tools: Vec<JsonText>,
     /// The messages and the items between them.
     pub input: Vec<Value>,
 }
@@ -184,10 +184,10 @@ fn add_extra_body(options: &ChatOptions, body: &mut RequestBody) -> Result<()> {
 }
 
 /// Tools that are in the form of the service already.
-fn tool_list(tools: Option<&Value>) -> Result<Vec<RawJson>> {
+fn tool_list(tools: Option<&Value>) -> Result<Vec<JsonText>> {
     match tools {
         None | Some(Value::Null) => Ok(Vec::new()),
-        Some(Value::Array(tools)) => tools.iter().map(RawJson::new).collect(),
+        Some(Value::Array(tools)) => tools.iter().map(JsonText::new).collect(),
         Some(_) => Err(search::wrong("tools must be a list.")),
     }
 }

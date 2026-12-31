@@ -11,3 +11,4 @@
 - Amazon Bedrock: a chat client of the Converse API with streams, tools, images, reasoning and structured answers, and an embedding client of the Titan models. Requests are signed with keys of the environment or of your own source, or use an API key.
 - Cohere: an embedding client for texts, images and both together, at Cohere or in Microsoft Foundry.
 - NVIDIA NIM: an embedding client that splits long lists of texts.
+- Tools, prompts, skills and sampling of MCP servers over HTTP and child processes, with a sign-in for each person, limits, long tasks and tools that the model loads when it needs them.

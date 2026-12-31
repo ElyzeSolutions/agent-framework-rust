@@ -12,6 +12,7 @@ use crate::annotate::{annotate, annotate_from};
 use crate::ids::TakenIds;
 use crate::links::has_open_call;
 use crate::origins::with_origins;
+use crate::tally::{Tally, Turns};
 use crate::token_text::token_text;
 
 /// The groups of a list in order. A strategy hides groups or puts a summary in their place; it can never cut one.
@@ -23,6 +24,7 @@ pub struct Groups<'a> {
     groups: Vec<Group>,
     visible_messages: usize,
     visible_tokens: u64,
+    tally: Tally,
     summaries: Vec<(usize, Entry)>,
     /// The ids of all messages, also of those that middleware took out. It is made with the first summary.
     message_ids: Option<TakenIds>,
@@ -82,12 +84,17 @@ impl<'a> Groups<'a> {
                     visible_tokens.saturating_add(mark.token_count.unwrap_or_default());
             }
         }
+        let mut tally = Tally::default();
+        for group in groups.iter().filter(|group| group.visible > 0) {
+            tally.show(group.kind, group.turn);
+        }
         Self {
             list,
             tokenizer,
             groups,
             visible_messages,
             visible_tokens,
+            tally,
             summaries: Vec::new(),
             message_ids: None,
             is_changed: false,
@@ -145,6 +152,24 @@ impl<'a> Groups<'a> {
         self.visible_tokens
     }
 
+    /// The number of groups that the model sees.
+    #[must_use]
+    pub fn visible_groups(&self) -> usize {
+        self.tally.groups
+    }
+
+    /// The number of turns of which the model sees a group. Instructions are in no turn.
+    #[must_use]
+    pub fn visible_turns(&self) -> usize {
+        self.tally.turns
+    }
+
+    /// The number of groups with calls of tools that the model sees.
+    #[must_use]
+    pub fn visible_tool_calls(&self) -> usize {
+        self.tally.tool_calls
+    }
+
     /// The group of the last message, also when it is hidden. A group with a late result can be older than others.
     #[must_use]
     pub fn newest(&self) -> Option<GroupRef<'_>> {
@@ -174,10 +199,17 @@ impl<'a> Groups<'a> {
         for place in group.places.clone() {
             self.hide(place, &reason);
         }
-        if let Some(group) = self.groups.get_mut(index) {
-            group.visible = 0;
-        }
+        self.hide_group(index);
         true
+    }
+
+    fn hide_group(&mut self, index: usize) {
+        if let Some(group) = self.groups.get_mut(index)
+            && group.visible > 0
+        {
+            group.visible = 0;
+            self.tally.hide(group.kind, group.turn);
+        }
     }
 
     fn hide(&mut self, place: usize, reason: &Reason) {
@@ -321,11 +353,12 @@ impl<'a> Groups<'a> {
                 }
             }
         }
+        let turn = groups.first().and_then(|index| self.groups.get(*index));
+        let turn = turn.map_or(0, |group| group.turn);
         for index in groups {
-            if let Some(group) = self.groups.get_mut(*index) {
-                group.visible = 0;
-            }
+            self.hide_group(*index);
         }
+        self.tally.show(GroupKind::AssistantText, turn);
         self.visible_messages += 1;
         self.visible_tokens = self.visible_tokens.saturating_add(tokens);
         self.is_changed = true;
@@ -428,31 +461,4 @@ pub(crate) fn insert_all(entries: &mut Vec<Entry>, mut new: Vec<(usize, Entry)>)
         entries.push(entry);
     }
     entries.extend(new.map(|(_, entry)| entry));
-}
-
-/// Counts turns. The marks of the messages decide. Without them, several messages of a person in a row are one turn.
-#[derive(Default)]
-struct Turns<'a> {
-    turn: usize,
-    last: usize,
-    is_in_question: bool,
-    known: HashMap<&'a str, usize>,
-}
-
-impl<'a> Turns<'a> {
-    fn next(&mut self, kind: GroupKind, id: Option<&'a str>) -> usize {
-        if let Some(id) = id {
-            self.turn = *self.known.entry(id).or_insert_with(|| {
-                self.last += 1;
-                self.last
-            });
-        } else if kind == GroupKind::User && !self.is_in_question {
-            self.last += 1;
-            self.turn = self.last;
-        }
-        if kind != GroupKind::System {
-            self.is_in_question = kind == GroupKind::User;
-        }
-        self.turn
-    }
 }

@@ -2,11 +2,13 @@
 
 use std::fs;
 
+use agent_framework_agent::files::safe_name;
 use agent_framework_agent::{
     FileSessionStore, MemorySessionStore, Providers, SessionHistory, SessionKey, SessionStore,
 };
 use agent_framework_core::types::{ErrorKind, Message};
 use agent_framework_core::{HistoryStore, Session};
+use agent_framework_testkit::Recorder;
 use serde_json::{Value, json};
 use tempfile::tempdir;
 
@@ -167,4 +169,19 @@ fn the_parts_can_go_to_other_threads() {
     check::<Providers>();
     check::<Box<dyn SessionStore>>();
     check::<FileSessionStore>();
+}
+
+/// The name of the file has the owner in Base32, and each reader of the log can read that.
+#[tokio::test]
+async fn the_line_about_a_corrupt_file_does_not_tell_its_owner() {
+    let folder = tempdir().unwrap();
+    let store = FileSessionStore::new(folder.path()).unwrap();
+    let key = key("chat", &[("user", "ana@example.com")]);
+    fs::write(store.path_of(&key).unwrap(), "{not-json").unwrap();
+    let log = Recorder::start();
+    store.load(&key).await.unwrap_err();
+    let lines = log.everything();
+    assert!(lines.contains("was corrupt"), "{lines}");
+    let code = safe_name(r#"["chat",{"user":"ana@example.com"}]"#, "~owned-");
+    assert!(!lines.contains(&code), "{lines}");
 }

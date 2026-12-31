@@ -1594,6 +1594,7 @@ framework, so a .NET program cannot read it.
 
 - `ResponsesHost::offer_toolboxes` comes from .NET. Each answer opens the toolboxes for its own caller and ends the connections when it is ready,
   also after a failure and when the server ends. Two answers for the same call have connections of their own.
+  With `ResponsesHost::toolboxes`, as in Python, the agent opens its toolboxes itself and the host only ends the connections.
 - The tools of a toolbox are functions of the run, so the caller gets `function_call` and `function_call_output`. .NET makes one
   `mcp_call` of them.
 - A toolbox that is down, or whose link for a consent is not safe, is left out, and the log says it. .NET fails the answer for such a link.

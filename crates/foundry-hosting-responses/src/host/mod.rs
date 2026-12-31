@@ -156,7 +156,7 @@ impl ResponsesHost {
     ///
     /// Each answer opens them for its own caller, before the agent runs, and ends the connections when it is ready. When a person must
     /// give a consent first, the answer asks for it and the agent does not run. A toolbox that is down is left out, with a line in the
-    /// log. Do not give the same toolboxes to the agent.
+    /// log. Do not give the same toolboxes to the agent. When the agent opens its toolboxes itself, use `toolboxes` and not this method.
     ///
     /// The tools go to the agent in the options of the run. An agent of your own must take them from there.
     pub fn offer_toolboxes(mut self, toolboxes: impl IntoIterator<Item = FoundryToolbox>) -> Self {

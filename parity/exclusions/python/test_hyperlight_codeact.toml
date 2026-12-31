@@ -1,0 +1,53 @@
+[[exclude]]
+reason = "A tool never changes in Rust, so no label can come after its registration. A replacement is a new registration, and it warns."
+tests = [
+    "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_run_snapshot_warns_for_fides_metadata_added_after_registration",
+    "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_run_snapshot_warns_when_fides_metadata_keys_change",
+    "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_run_snapshot_warns_when_fides_metadata_value_changes",
+    "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_fides_metadata_change_warns_once_across_run_snapshots",
+]
+
+[[exclude]]
+reason = "The compiler refuses other types: the option is a `bool`, and a mount and a rule for the network are types with their own functions."
+tests = [
+    "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_detailed_error_option_rejects_non_boolean_values",
+    "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_execute_code_tool_shape_guards_validate_pairs",
+]
+
+[[exclude]]
+reason = "The compiler checks it: a sandbox is not `Send`, so it cannot leave its thread, and the result of a run is only text without a way back to the sandbox."
+tests = [
+    "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_sandbox_entry_does_not_expose_unsendable_attributes",
+    "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_sandbox_run_result_is_finalized_on_owner_thread",
+]
+
+[[exclude]]
+reason = "Only Windows has junctions, and the test needs a real one. The code for them is the one of the crate `tools`: a junction counts as a link in each look at a folder."
+tests = [
+    "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_populate_input_dir_rejects_workspace_junction_outside_workspace",
+    "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_populate_input_dir_rejects_nested_workspace_junction",
+    "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_populate_input_dir_rejects_file_mount_junction",
+    "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_collect_output_relative_paths_skips_junctioned_directory",
+    "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_parse_output_files_rejects_intermediate_dir_junction",
+    "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_clear_directory_removes_junction_without_deleting_target",
+]
+
+[[exclude]]
+reason = "Python cannot open a file folder by folder on each system, so there it refuses files in folders. Rust can do it on each system."
+tests = ["hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_execute_code_tool_fails_closed_for_nested_output_without_secure_dir_fd"]
+
+[[exclude]]
+reason = "The trait of a sandbox has no list of files, so nobody can ask for one. The provider always looks at the folder itself."
+tests = ["hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_execute_code_tool_does_not_call_eager_backend_output_listing"]
+
+[[exclude]]
+reason = "A Rust program gets no error to catch when the memory is gone. The limits for files keep each read small before it starts."
+tests = ["hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_execute_code_tool_converts_output_allocation_error_to_content_error"]
+
+[[exclude]]
+reason = "Rust has no exceptions like `SystemExit` or `KeyboardInterrupt`. The end of a run by its caller has tests of its own."
+tests = ["hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_lifecycle_error_policy_preserves_system_signals"]
+
+[[exclude]]
+reason = "The test checks a helper of the Python tests that decides whether to skip the tests with a real sandbox."
+tests = ["hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_hyperlight_integration_runtime_skip_reason_reports_missing_hypervisor"]

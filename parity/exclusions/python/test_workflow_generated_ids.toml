@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "Python can switch off the check of a definition. Rust always checks."
+tests = [
+  "declarative/tests/test_workflow_generated_ids.py::test_id_allocation_does_not_require_schema_validation",
+]

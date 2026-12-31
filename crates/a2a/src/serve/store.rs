@@ -1,9 +1,11 @@
 //! Tasks of several callers in one store.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use a2a::{A2AError, ListTasksRequest, ListTasksResponse, Task, error_code};
 use a2a_server::TaskStore;
+use a2a_server::pagination::{MAX_PAGE_SIZE, resolve_page_offset, resolve_page_size};
 use a2a_server::task_store::TaskVersion;
 
 use super::isolation::{prefix, scoped};
@@ -50,6 +52,27 @@ impl IsolatedTaskStore {
         Some(task)
     }
 
+    /// All tasks of the caller that fit to a request, from all pages of the store.
+    async fn own(&self, mut request: ListTasksRequest) -> Result<Vec<Task>, A2AError> {
+        request.page_size = Some(number(MAX_PAGE_SIZE));
+        request.page_token = None;
+        let mut own = Vec::new();
+        // A new task can move another one to the next page while the pages are read.
+        let mut known = HashSet::new();
+        let mut marks = HashSet::new();
+        loop {
+            let page = self.store.list(&request).await?;
+            let tasks = page.tasks.into_iter();
+            let tasks = tasks.filter_map(|task| self.take_out(task));
+            own.extend(tasks.filter(|task| known.insert(task.id.clone())));
+            // A store that gives the same mark again would never come to an end.
+            if page.next_page_token.is_empty() || !marks.insert(page.next_page_token.clone()) {
+                return Ok(own);
+            }
+            request.page_token = Some(page.next_page_token);
+        }
+    }
+
     /// An error of the store can name the id that only the store knows.
     fn failed(&self, error: A2AError, id: &str) -> A2AError {
         match error.code {
@@ -81,28 +104,40 @@ impl TaskStore for IsolatedTaskStore {
         Ok(found.and_then(|task| self.take_out(task)))
     }
 
-    /// A page can have fewer tasks than it could, because the store does not know the callers.
+    /// Without a conversation, the pages of the store have the tasks of all callers. Its marks for the next page and its numbers would tell
+    /// that others have tasks. So all pages are read, and the pages for the caller are made of its own tasks.
     async fn list(&self, request: &ListTasksRequest) -> Result<ListTasksResponse, A2AError> {
         if self.caller.is_none() {
             return self.store.list(request).await;
         }
         let mut request = request.clone();
-        let context_id = request.context_id.filter(|id| !id.is_empty());
-        let is_one_context = context_id.is_some();
-        request.context_id = context_id.map(|id| self.scoped(&id));
-        let mut response = self.store.list(&request).await?;
-        let tasks = std::mem::take(&mut response.tasks);
-        response.tasks = tasks
-            .into_iter()
-            .filter_map(|task| self.take_out(task))
-            .collect();
-        let count = i32::try_from(response.tasks.len()).unwrap_or(i32::MAX);
-        response.page_size = count;
-        if !is_one_context {
-            // The number of the store counts the tasks of all callers, and that is a secret of the others.
-            response.total_size = count;
+        request.context_id = request.context_id.filter(|id| !id.is_empty());
+        if let Some(id) = &request.context_id {
+            // The store counts only this conversation, and it belongs to the caller.
+            request.context_id = Some(self.scoped(id));
+            let mut response = self.store.list(&request).await?;
+            let tasks = std::mem::take(&mut response.tasks).into_iter();
+            response.tasks = tasks.filter_map(|task| self.take_out(task)).collect();
+            response.page_size = number(response.tasks.len());
+            return Ok(response);
         }
-        Ok(response)
+        let start = resolve_page_offset(request.page_token.as_deref())?;
+        let size = resolve_page_size(request.page_size);
+        let own = self.own(request).await?;
+        let end = start.saturating_add(size);
+        let is_last = end >= own.len();
+        let total_size = number(own.len());
+        let tasks: Vec<Task> = own.into_iter().skip(start).take(size).collect();
+        Ok(ListTasksResponse {
+            page_size: number(tasks.len()),
+            tasks,
+            next_page_token: if is_last {
+                String::new()
+            } else {
+                end.to_string()
+            },
+            total_size,
+        })
     }
 
     async fn begin_cancel(&self, task_id: &str) -> Result<Task, A2AError> {
@@ -111,4 +146,9 @@ impl TaskStore for IsolatedTaskStore {
         self.take_out(task)
             .ok_or_else(|| A2AError::task_not_found(task_id))
     }
+}
+
+/// A number as the protocol has it.
+fn number(count: usize) -> i32 {
+    i32::try_from(count).unwrap_or(i32::MAX)
 }

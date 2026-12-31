@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "The test looks for a folder with files. The Rust tests contain the files when they are compiled."
+tests = [
+  "declarative/tests/test_workflow_samples_integration.py::TestWorkflowSampleParsing::test_samples_directory_exists",
+  "declarative/tests/test_workflow_samples_integration.py::TestWorkflowSampleParsing::test_samples_exist",
+]

@@ -784,7 +784,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   result that says it, so the model can call the tool again after the consent.
 - `ToolboxSet` opens several toolboxes for one request, as the host of .NET does. Its end gives an error when the credential fails.
 - A request is not sent again after a status such as 503. .NET sends it up to three times, but a call can have done its work.
-- The skills are kept for the last caller only, as in Python.
+- The skills are kept for the last caller only, as in Python. A skill always reads with the sign-in of the run that found it. In Python it
+  reads for the caller of now, and refuses another person.
+- A prompt of a toolbox runs with the sign-in of the person who uses it. A tool of another person does not run at all.
 
 **Memory**
 
@@ -809,7 +811,6 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When a page of the results cannot be read, the results have the items so far and an error text.
 - An evaluation without items, without questions or with a pause of zero is an error before something is sent.
 - A list of evaluators that the program gives is never extended. .NET adds one for tools.
-- The scores of a workflow are not ready yet.
 
 **Embeddings**
 

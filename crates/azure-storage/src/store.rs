@@ -8,7 +8,7 @@ use agent_framework_core::telemetry::{UserAgent, features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, Session, Settings};
 use agent_framework_hosting::Turns;
-use agent_framework_transport::{HttpTransport, Login, ScopedToken, Transport};
+use agent_framework_transport::{Login, ScopedToken, Transport, open};
 use http::HeaderMap;
 use http::header::{HeaderValue, USER_AGENT};
 
@@ -75,14 +75,14 @@ impl BlobSessionStore {
     /// The address or the name of the container is not possible. A token needs an address with `https`.
     pub fn connect(address: &str, container: &str, credential: BlobCredential) -> Result<Self> {
         let base = check_address(address, &credential)?;
-        let http = HttpTransport::new(address).map_err(|error| {
+        let http = open(address, None).map_err(|error| {
             let text = "The address of the storage account is not possible.";
             invalid(text).with_source(error)
         })?;
         match credential.0 {
             Kind::Token(credential) => {
                 let token = ScopedToken::new(credential, STORAGE_SCOPE);
-                let login = Login::new(Arc::new(http), HeaderMap::new());
+                let login = Login::new(http, HeaderMap::new());
                 Self::over(login.with_token(Arc::new(token)), container)
             }
             Kind::Key { account, key } => {

@@ -7,12 +7,19 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-hosting-telegram"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "telegram", "bot"]
+categories = ["artificial-intelligence", "web-programming::http-server"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_hosting_telegram"
 
 [features]
-default = ["axum"]
+default = ["axum", "reqwest"]
+# The ready transport that sends with reqwest. Without it, the program brings a transport.
+reqwest = ["agent-framework-rust-transport/reqwest"]
 # The route of the webhook for `axum`.
 axum = ["agent-framework-rust-hosting/axum", "dep:axum"]
 
@@ -20,7 +27,7 @@ axum = ["agent-framework-rust-hosting/axum", "dep:axum"]
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
 agent-framework-rust-hosting.workspace = true
-agent-framework-rust-transport.workspace = true
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
 axum = { version = "0.8", default-features = false, optional = true }
 bytes.workspace = true
 futures-core.workspace = true

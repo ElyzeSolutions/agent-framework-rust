@@ -4,7 +4,7 @@
 //! credentials, headers of your program, retries, a limit for parallel requests, and accounting. [`HttpTransport`] is a ready one
 //! for simple programs. Write your own when you need more; no change of the client is necessary.
 //!
-//! For the author of a client there are also [`Login`], [`EventReader`], [`LineReader`], [`Form`], [`CachedCredential`], [`ServiceError`] and [`utc`].
+//! For the author of a client there are also [`open`], [`Login`], [`EventReader`], [`LineReader`], [`Form`], [`CachedCredential`], [`ServiceError`] and [`utc`].
 
 mod cached;
 mod credential;
@@ -12,6 +12,7 @@ mod error;
 mod form;
 mod lines;
 mod login;
+mod open;
 mod options;
 mod request;
 mod response;
@@ -29,6 +30,7 @@ pub use error::{TransportError, TransportErrorKind};
 pub use form::Form;
 pub use lines::{Event, EventReader, LineReader};
 pub use login::{BearerToken, Login, fixed_token, secret_header};
+pub use open::open;
 pub use options::{CallOptions, ExtraHeaders, encoded};
 pub use request::{CallInfo, HeaderNames, TransportRequest};
 pub use response::{Body, TransportResponse};
@@ -80,3 +82,8 @@ impl<T: Transport + ?Sized> Transport for Arc<T> {
         (**self).server_address()
     }
 }
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

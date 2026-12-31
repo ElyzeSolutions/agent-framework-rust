@@ -371,7 +371,8 @@ impl Shared {
             let results = || progress.results.iter().cloned();
             settlement::is_covered(&self.session, results)?
         };
-        if is_covered {
+        // The first call of a run has all that earlier runs left, and each later call has the messages that came before it.
+        if is_covered || settlement::has_only_texts(&self.session)? {
             settlement::commit(&self.session)?;
             progress.results.clear();
         }

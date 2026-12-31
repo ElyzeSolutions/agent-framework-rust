@@ -25,9 +25,10 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+agent-framework-rust-compaction.workspace = true
 agent-framework-rust-core = { workspace = true, features = ["schema", "testkit"] }
+agent-framework-rust-skills.workspace = true
 agent-framework-rust-testkit.workspace = true
-futures-util.workspace = true
 schemars.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

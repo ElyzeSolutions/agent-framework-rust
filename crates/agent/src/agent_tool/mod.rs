@@ -19,8 +19,12 @@ type OnUpdate =
 /// The agent gets one text, and the tool gives the text of its answer. It also gets the values of the run and hears of its stop.
 ///
 /// **Sessions.** Each call has a new session of its own. With [`AgentTool::shares_session`] the agent works with a copy of the state of
-/// the outer session, and its changes go back at the end of the call, also after an error. Approvals, limits and handles of a model
-/// service never go from one agent to the other.
+/// the outer session, and its changes go back at the end of the call, also after an error. The agent gets the values of the program
+/// only: what the framework and the outer agent keep there stays with the outer agent. That is its conversation, results and messages
+/// of an interrupted run, approvals, limits and handles of a model service.
+///
+/// The copy has the id of the outer session. When both agents write to one store outside of the session, give each its own place there.
+/// An inner agent that must remember its calls gets a history with its own id.
 ///
 /// **Approvals.** Nobody can answer an approval that the inner agent asks for, so the call fails then. Let the inner agent decide
 /// with a rule, or put the approval on this tool with [`AgentTool::needs_approval`]. Another question for a person, for example for a

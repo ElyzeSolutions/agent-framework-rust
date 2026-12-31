@@ -6,10 +6,12 @@
 //! - `abort`: gives each call of a stopped batch a result.
 //! - `each_call`: chat middleware that loads and saves the history around each model call.
 //! - `gate`: holds saves back until a check allowed the output.
+//! - `stopped`: the question and the half answer of a run that a person stopped. `cut` takes the part that a service accepts.
 //! - `taken`: late messages that a run took, until an answer carries them.
 //! - `settle`: sends results to a conversation that the service keeps.
 
 mod abort;
+mod cut;
 mod digest;
 mod each_call;
 mod gate;
@@ -18,6 +20,7 @@ mod record;
 mod settle;
 mod settlement;
 mod start;
+mod stopped;
 mod taken;
 
 use std::sync::Arc;
@@ -35,6 +38,8 @@ pub use gate::{HeldSaves, SaveGate};
 pub(crate) use record::Kept;
 pub(crate) use settle::has_waiting;
 pub use start::{RunInput, run_saved};
+pub(crate) use stopped::Unfinished;
+pub use stopped::{STOPPED_ANSWER, StoppedRun, is_stopped_by_person, stopped_messages};
 pub(crate) use taken::left as left_messages;
 
 /// The conversation id that says: the history of the program has this answer. The loop then sends only new messages.

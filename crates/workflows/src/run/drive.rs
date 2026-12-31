@@ -11,7 +11,7 @@ use tracing::warn;
 use super::{Runs, SESSION, WorkflowResult, WorkflowRun, WorkflowStream};
 use crate::agent::RUN_VALUES;
 use crate::board::RunFacts;
-use crate::runner::{Progress, RunnerContext, restore_error};
+use crate::runner::{Progress, RunnerContext, restore_error, show_while};
 use crate::spans::Work;
 use crate::{
     CheckpointStorage, DataType, DataValue, ErrorDetails, RequestInfo, RunState, RunValues,
@@ -239,7 +239,12 @@ impl Drive {
             self.read_answers()?
         };
         if !self.run.cancelled.is_empty() {
-            self.cancel().await?;
+            let gone = self.cancelled();
+            // They close before the reader gets an event. A checkpoint can have brought them back, and nobody may see them now.
+            for request in &gone {
+                self.context.board.close_request(&request.request_id);
+            }
+            show_while(self.cancel(gone), &self.context, out).await?;
         }
         if !answers.is_empty() {
             for message in answers {
@@ -365,9 +370,9 @@ impl Drive {
         requests
     }
 
-    async fn cancel(&self) -> Result<()> {
-        for request in self.cancelled() {
-            self.context.board.close_request(&request.request_id);
+    /// Tells the executors which of their requests nobody will answer.
+    async fn cancel(&self, gone: Vec<RequestInfo>) -> Result<()> {
+        for request in gone {
             let graph = self.workflow().graph();
             if let Some(executor) = graph.executor(&request.source_executor_id) {
                 let context = &self.context;

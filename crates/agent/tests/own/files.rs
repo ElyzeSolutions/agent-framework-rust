@@ -77,8 +77,8 @@ async fn what_nobody_can_read_again_is_not_saved() {
         assert_eq!(is_same, is_saved, "{lists}");
         sessions += usize::from(is_saved);
     }
-    // The file of a session has two maps around the value, and a line of a history too.
-    assert_eq!((messages, sessions), (2 * 26, 26));
+    // The file of a session has two maps around the value, and a line of a history too. Each history has the same smaller limit.
+    assert_eq!((messages, sessions), (2 * 19, 26));
 }
 
 #[tokio::test]

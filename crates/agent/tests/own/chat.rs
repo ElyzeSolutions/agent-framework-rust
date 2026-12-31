@@ -245,3 +245,15 @@ async fn an_agent_is_shared_between_tasks() {
         assert_eq!(answer.unwrap(), format!("test response - {n}"));
     }
 }
+
+#[test]
+fn a_host_can_ask_for_the_keys_that_belong_to_the_agent() {
+    let builder = ChatAgent::builder(FakeClient::default());
+    let agent = builder
+        .provider(Noting::new("notes", &Log::default()))
+        .provider(History::new(SessionHistory::new()))
+        .build()
+        .unwrap();
+    assert_eq!(agent.provider_keys(), ["notes", "in_memory"]);
+    assert_eq!(agent.history_keys(), ["in_memory"]);
+}

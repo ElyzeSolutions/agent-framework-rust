@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_aws::{
-    CredentialSource, Credentials, EnvironmentCredentials, Login, SigningTransport,
+    CredentialSource, Credentials, Login, Profile, SigningTransport, UsualCredentials,
 };
 use agent_framework_core::telemetry::UserAgent;
 use agent_framework_core::types::{Error, ErrorKind, Result, ShownUri};
@@ -87,7 +87,15 @@ pub(super) fn open<C>(mut builder: Builder<C>, settings: &Settings) -> Result<Co
     }
     let region = given.or(builder.session.region.take());
     let region = region.or_else(of_settings);
+    let login = login(&mut builder, settings);
+    // The files are only read when something is missing.
+    let profile = (region.is_none() || login.is_none()).then(|| Profile::find(None, &plain));
+    let region = region.or_else(|| Some(profile.as_ref()?.region()?.to_owned()));
     let region = region.unwrap_or_else(|| DEFAULT_REGION.to_owned());
+    let login = login.unwrap_or_else(|| {
+        let profile = profile.unwrap_or_else(|| Profile::find(None, &plain));
+        Login::Keys(Arc::new(UsualCredentials::new(&plain, profile)))
+    });
     if !region
         .bytes()
         .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
@@ -101,7 +109,6 @@ pub(super) fn open<C>(mut builder: Builder<C>, settings: &Settings) -> Result<Co
         url.or_else(|| plain.first(&["AWS_ENDPOINT_URL_BEDROCK_RUNTIME", "AWS_ENDPOINT_URL"]));
     let url = url.unwrap_or_else(|| address_of(&region));
     let url = url.trim_end_matches('/').to_owned();
-    let login = login(&mut builder, settings);
     let timeout = builder.timeout;
     let inner = match builder.connector.take() {
         Some(connect) => connect(&url),
@@ -119,10 +126,10 @@ pub(super) fn open<C>(mut builder: Builder<C>, settings: &Settings) -> Result<Co
     })
 }
 
-/// A half key counts as none, as in Python.
-fn login<C>(builder: &mut Builder<C>, settings: &Settings) -> Login {
+/// A half key counts as none, as in Python. `None`: only the usual places can have keys.
+fn login<C>(builder: &mut Builder<C>, settings: &Settings) -> Option<Login> {
     if let Some(login) = builder.login.take() {
-        return login;
+        return Some(login);
     }
     let keys = |id: Option<Secret>, secret: Option<Secret>, token: Option<Secret>| {
         let keys = Credentials::new(id?.expose(), secret?);
@@ -145,7 +152,6 @@ fn login<C>(builder: &mut Builder<C>, settings: &Settings) -> Login {
             let key = settings.with_prefix("").text("AWS_BEARER_TOKEN_BEDROCK");
             key.map(|key| Login::Bearer(key.into()))
         })
-        .unwrap_or_else(|| Login::Keys(Arc::new(EnvironmentCredentials::new(settings))))
 }
 
 fn address_of(region: &str) -> String {

@@ -203,7 +203,7 @@ fn read(path: &Path) -> Result<TodoList> {
 }
 
 fn write(path: &Path, list: &TodoList, mover: &dyn MoveFile) -> Result<()> {
-    let (items, next_id) = list.to_json();
+    let (items, next_id) = list.to_json()?;
     let text = format!("{}\n", json!({"items": items, "next_id": next_id}));
     let folder = path.parent().map_or(Ok(()), fs::create_dir_all);
     let written = folder.and_then(|()| replace_file(path, text.as_bytes(), mover));

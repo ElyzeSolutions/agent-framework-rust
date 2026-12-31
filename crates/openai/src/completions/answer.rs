@@ -12,7 +12,7 @@ use serde_json::Value;
 use super::choice::{contents, finish_reason, properties};
 use super::{CompletionDialect, usage};
 use crate::response::AnswerFacts;
-use crate::response::errors::{ServiceError, failed, unreadable};
+use crate::response::errors::{error_of, failed, unreadable};
 use crate::response::json::{Fields, RawJson};
 use crate::response::repair::or_absent;
 
@@ -60,11 +60,12 @@ pub(super) fn read(
     let Some(choices) = &body.choices else {
         // A gateway can send an error with a status of success.
         return Err(match body.error.filter(|error| !error.is_null()) {
-            Some(error) => failed(ServiceError {
-                status: Some(StatusCode::OK),
-                headers,
-                ..ServiceError::of(&error)
-            }),
+            Some(error) => {
+                let mut cause = error_of(&error);
+                cause.status = Some(StatusCode::OK);
+                cause.headers = headers;
+                failed(cause)
+            }
             None => unreadable(NotAnAnswer),
         });
     };

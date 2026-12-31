@@ -1,0 +1,10 @@
+[[exclude]]
+reason = "Python collects the tools of an agent from its options and from its MCP servers. In Rust an agent has one list of its tools, and the tests of the agent and of MCP check it."
+tests = [
+    "ag-ui/tests/ag_ui/test_tooling.py::test_collect_server_tools_includes_mcp_tools_when_connected",
+    "ag-ui/tests/ag_ui/test_tooling.py::test_collect_server_tools_excludes_mcp_tools_when_not_connected",
+    "ag-ui/tests/ag_ui/test_tooling.py::test_collect_server_tools_works_with_no_mcp_tools",
+    "ag-ui/tests/ag_ui/test_tooling.py::test_collect_server_tools_with_mcp_tools_via_public_property",
+    "ag-ui/tests/ag_ui/test_tooling.py::test_collect_server_tools_raises_on_duplicate_agent_and_mcp_tool_names",
+    "ag-ui/tests/ag_ui/test_tooling.py::test_collect_server_tools_no_default_options",
+]

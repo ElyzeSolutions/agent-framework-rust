@@ -1,6 +1,8 @@
 //! What a client of another service with the same API can change.
 
-use agent_framework_core::types::{ChatResponseUpdate, Content, FunctionResult, Message, Result};
+use agent_framework_core::types::{
+    ChatResponseUpdate, Content, FunctionResult, JsonMap, Message, Result,
+};
 use agent_framework_core::{ChatClient as _, ChatOptions};
 use agent_framework_openai::request::Dialect;
 use agent_framework_openai::response::{AnswerHook, RawJson};
@@ -9,13 +11,18 @@ use http::StatusCode;
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use crate::requests::{Service, builder, hello, run};
+use crate::requests::{Service, builder, hello, open, run};
 
 struct TextOnly;
 
 impl Dialect for TextOnly {
     fn takes_rich_output(&self) -> bool {
         false
+    }
+
+    fn service_tool(&self, mut tool: JsonMap) -> Result<JsonMap> {
+        tool.insert("seen".to_owned(), true.into());
+        Ok(tool)
     }
 }
 
@@ -51,6 +58,19 @@ fn a_service_can_take_only_text_from_a_tool() {
     assert_eq!(output(result), "see the image");
     let [warning] = <[_; 1]>::try_from(logs.warnings()).unwrap();
     assert!(!warning.contains("x.test"), "{warning}");
+}
+
+#[test]
+fn a_service_sees_the_tools_of_the_open_options() {
+    let client = builder().model("m").api_key("k").dialect(TextOnly);
+    let client = client.build().unwrap();
+    let tools = json!([{"type": "web_search"}]);
+    let sent = |options| client.prepare(&hello(open(options))).unwrap().to_json();
+    let body = sent(json!({"tools": tools})).unwrap();
+    assert_eq!(body["tools"], json!([{"type": "web_search", "seen": true}]));
+    // The program wrote the rest of the body itself. It goes out as it is.
+    let body = sent(json!({"extra_body": {"tools": tools}})).unwrap();
+    assert_eq!(body["tools"], tools);
 }
 
 /// Counts the events of its own answer.

@@ -91,9 +91,12 @@ fn holds(condition: &str, document: &Value, parameter: &dyn Fn(&str) -> Value) -
         let list = parameter(list);
         return list.as_array().unwrap().contains(field_of(document, field));
     }
-    if let Some((field, name)) = condition.split_once(" >= ") {
-        let value = field_of(document, field).as_f64();
-        return value.is_some_and(|value| value >= parameter(name).as_f64().unwrap());
+    for (sign, order) in [(" >= ", Ordering::Greater), (" <= ", Ordering::Less)] {
+        if let Some((field, name)) = condition.split_once(sign) {
+            let value = field_of(document, field).as_f64();
+            let found = value.and_then(|value| value.partial_cmp(&parameter(name).as_f64()?));
+            return found.is_some_and(|found| found == order || found.is_eq());
+        }
     }
     let (field, name) = condition.split_once(" = ").unwrap();
     *field_of(document, field) == parameter(name)

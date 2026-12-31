@@ -2,13 +2,12 @@
 
 use agent_framework_core::ChatStream;
 use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Error, Result};
-use agent_framework_transport::Body;
+use agent_framework_transport::{Body, Event, EventReader};
 use futures_util::{FutureExt as _, StreamExt as _};
 use serde::de::IgnoredAny;
 
 use super::errors::{Interrupted, interrupted};
 use super::json::RawJson;
-use super::sse::{Event, EventReader};
 
 /// How far an answer is.
 #[derive(Clone, Copy, PartialEq, Eq)]

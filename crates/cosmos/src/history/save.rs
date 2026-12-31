@@ -5,18 +5,19 @@
 //! - After an unclear answer the writer looks for its own documents before it sends them again.
 //! - When it cannot look, it leaves a note in the session. The next save starts with the note.
 
+use std::iter::successors;
 use std::time::Duration;
 
 use agent_framework_agent::new_messages;
-use agent_framework_core::Session;
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
+use agent_framework_core::{Session, stored_json};
+use agent_framework_transport::unix_nanos;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::document::{Stored, Target, next_sort_key};
 use super::read::newest;
 use super::{CosmosHistory, MOST_TRIES, limits};
-use crate::time::nanos;
 use crate::{Container, CosmosError, CosmosErrorKind, ItemResult, Operation};
 
 /// Waits a little longer each time.
@@ -135,27 +136,47 @@ impl Writer<'_> {
         Ok(())
     }
 
-    /// True when a document exists and is the one that this writer sent.
-    async fn is_there(
+    /// True when all documents of a batch are there, and each one has the message that this writer sends.
+    ///
+    /// The first document is no proof for the others. Another writer can have the same start, and a caller can come back with another
+    /// answer to the same question.
+    async fn is_stored(
         &self,
         (id, sort_key): (&str, i64),
-        message: Option<&Message>,
+        messages: Option<&[Message]>,
     ) -> Result<bool, CosmosError> {
-        let query = self.target.query(Stored::FIELDS, " AND c.id = @id");
-        let found = self.container.query(&query.with("@id", id)).await?;
-        let found = found.first().map(Stored::read);
-        Ok(found.is_some_and(|found| {
-            found.sort_key == Some(sort_key) && found.message.as_ref() == message
-        }))
+        let Some(messages) = messages.filter(|messages| !messages.is_empty()) else {
+            return Ok(false);
+        };
+        // Each place of a batch follows directly from the one before it, and so does each id.
+        let places = successors(Some(sort_key), |place| Some(next_sort_key(0, Some(*place))));
+        let places: Vec<_> = places.take(messages.len()).collect();
+        let rest = " AND c.sort_key >= @first AND c.sort_key <= @last ORDER BY c.sort_key ASC";
+        let query = self.target.query(Stored::FIELDS, rest);
+        let query = query.with("@first", sort_key);
+        let query = query.with("@last", places.last().copied().unwrap_or(sort_key));
+        let found = self.container.query(&query).await?;
+        let mut found = found.iter().map(Stored::read);
+        let mut id = id.to_owned();
+        for (place, message) in places.into_iter().zip(messages) {
+            let is_same = found
+                .find(|stored| stored.id == id)
+                .is_some_and(|stored| stored.sort_key == Some(place) && stored.has(message));
+            if !is_same {
+                return Ok(false);
+            }
+            id = self.target.next_id(Some(&id), Some(place));
+        }
+        Ok(true)
     }
 
     /// Looks what became of a batch of an earlier save.
     async fn settle(&mut self, pending: &Pending) -> Result<(), CosmosError> {
-        let message = self.messages.get(pending.first);
+        let end = pending.first.saturating_add(pending.count);
+        let messages = self.messages.get(pending.first..end);
         let first = (pending.id.as_str(), pending.sort_key);
-        if message.is_some() && self.is_there(first, message).await? {
-            let stored = pending.first + pending.count;
-            self.done = self.done.max(stored.min(self.messages.len()));
+        if self.is_stored(first, messages).await? {
+            self.done = self.done.max(end);
         }
         Ok(())
     }
@@ -165,7 +186,7 @@ impl Writer<'_> {
         self.offset = self.done;
         let mut json = Vec::with_capacity(self.rest().len());
         for (index, message) in self.messages.iter().enumerate().skip(self.done) {
-            let value = serde_json::to_value(message)?;
+            let value = stored_json(message)?;
             let size = value.to_string().len();
             if size > limits::DOCUMENT_BYTES {
                 return Err(too_large(index, message));
@@ -191,7 +212,7 @@ impl Writer<'_> {
                 if_match: Some(etag.clone()),
             });
         }
-        let now = nanos(self.history.clock.wall());
+        let now = unix_nanos(self.history.clock.wall());
         let most = self.most.min(limits::OPERATIONS - operations.len());
         let mut bytes = 0;
         let mut first = None;
@@ -274,7 +295,10 @@ impl Writer<'_> {
             // Also a lost race can be a race with an own request whose answer was lost.
             let first = (batch.first.0.as_str(), batch.first.1);
             let looked = async {
-                if self.is_there(first, self.rest().first()).await? {
+                if self
+                    .is_stored(first, self.rest().get(..batch.count))
+                    .await?
+                {
                     self.done += batch.count;
                     self.look_only_for_the_end().await?;
                     return Ok(true);

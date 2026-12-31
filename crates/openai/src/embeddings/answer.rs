@@ -10,7 +10,7 @@ use serde::de::{Error as _, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
-use crate::response::ServiceError;
+use crate::response::errors::error_of;
 use crate::response::json::Fields;
 use crate::response::repair::or_absent;
 
@@ -76,7 +76,7 @@ pub(super) fn read(body: &[u8], texts: usize, asked: &str) -> Result<Embeddings>
         // A gateway can send an error with a status of success.
         return Err(match body.error.filter(|error| !error.is_null()) {
             Some(error) => {
-                let cause = ServiceError::of(&error);
+                let cause = error_of(&error);
                 let text = format!("The service failed to make the embeddings: {cause}");
                 Error::new(ErrorKind::Integration, text).with_source(cause)
             }

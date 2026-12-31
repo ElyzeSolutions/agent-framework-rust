@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_core::BoxFuture;
-use agent_framework_types::{JsonMap, Result};
+use agent_framework_types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_vectors::store::{
     Capabilities, ListRequest, RawCollection, RawSearch, StoredRecord, VectorStore,
 };
@@ -24,6 +24,8 @@ pub enum Fault {
     NoSkip,
     /// It forgets the order of a list.
     NoOrder,
+    /// It cannot order a list, and it says so. The contract allows that.
+    OrderRefused,
     /// It does not say that it does not know an option.
     OptionsIgnored,
     /// It loses the records after the first 1000.
@@ -173,6 +175,10 @@ impl RawCollection for Faulty {
         options: &'a JsonMap,
     ) -> BoxFuture<'a, Result<Vec<StoredRecord>>> {
         match self.fault {
+            Fault::OrderRefused if !request.order_by.is_empty() => {
+                let refused = Error::new(ErrorKind::Unsupported, "no order");
+                return Box::pin(std::future::ready(Err(refused)));
+            }
             Fault::NoFilter => request.filter = None,
             Fault::NoSkip => request.skip = 0,
             Fault::NoOrder => request.order_by.clear(),

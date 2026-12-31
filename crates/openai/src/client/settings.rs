@@ -5,14 +5,13 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Result, ShownUri};
 use agent_framework_core::{Settings, exactly_one};
-use agent_framework_transport::Transport;
+use agent_framework_transport::{Transport, encoded, fixed_token};
 use http::{HeaderMap, HeaderValue};
 use serde::Serialize;
 
 use super::api::Api;
 use super::builder::{ClientBuilder, Given};
-use super::credential::Key;
-use super::wire::{Login, Scheme};
+use super::wire::{Key, Login, Scheme, key_of};
 
 const OPENAI_URL: &str = "https://api.openai.com/v1/";
 const ORGANIZATION: &str = "openai-organization";
@@ -148,7 +147,7 @@ fn other(mut builder: Builder, sources: &Settings) -> Result<Found> {
     };
     let mut headers = builder.headers;
     add_missing(&mut headers, ORGANIZATION, builder.org_id.as_deref())?;
-    let token = builder.credential.take().map(Key::Provider);
+    let token = builder.credential.take().map(key_of);
     let key = builder.key.take().or(token);
     let login = Login::new(headers, key, Scheme::Bearer, &address, sources);
     Ok(Found::new(service, Connection::Open { address, login }))
@@ -156,7 +155,7 @@ fn other(mut builder: Builder, sources: &Settings) -> Result<Found> {
 
 fn key(builder: &mut Builder, sources: &Settings, name: &str) -> Option<Key> {
     let own = builder.key.take();
-    own.or_else(|| sources.text(name).map(|key| Key::Text(key.into())))
+    own.or_else(|| sources.text(name).map(|key| fixed_token(&key)))
 }
 
 fn openai_service(builder: &mut Builder, sources: &Settings, api: &Api) -> Service {
@@ -240,7 +239,7 @@ fn azure(mut builder: Builder, sources: &Settings, api: &Api, had_no_key: bool) 
         api_version: Some(version.clone()),
         ..Service::default()
     };
-    let query = format!("api-version={}", super::wire::encoded(&version));
+    let query = format!("api-version={}", encoded(&version));
     let mut found = if let Some(transport) = transport {
         let mut found = Found::new(service, Connection::Given(transport));
         // A transport can add the version itself, so only a version that the program gave here goes out.
@@ -293,7 +292,7 @@ fn azure_address(endpoint: Option<&str>, base_url: Option<&str>, api: &Api) -> A
 /// A variable for OpenAI never goes to Azure: neither the key nor the organization nor the project.
 fn azure_login(mut builder: Builder, sources: &Settings, place: &AzureAddress) -> Result<Login> {
     let (key, scheme) = if let Some(credential) = builder.credential.take() {
-        (Key::Provider(credential), Scheme::Bearer)
+        (key_of(credential), Scheme::Bearer)
     } else if let Some(key) = key(&mut builder, sources, "AZURE_OPENAI_API_KEY") {
         let scheme = if place.is_openai {
             Scheme::Bearer

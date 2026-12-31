@@ -19,6 +19,8 @@ conformance = ["dep:tokio"]
 agent-framework-rust-core.workspace = true
 agent-framework-rust-telemetry.workspace = true
 agent-framework-rust-transcript.workspace = true
+# Its texts for times.
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
 agent-framework-rust-types.workspace = true
 base64.workspace = true
 futures-core.workspace = true

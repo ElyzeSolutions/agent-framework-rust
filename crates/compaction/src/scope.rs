@@ -15,13 +15,14 @@ pub(crate) struct Scope<'a> {
     list: &'a mut MessageList,
     before: Vec<Entry>,
     earlier: Vec<Change>,
+    refused: usize,
     is_open: bool,
 }
 
 impl<'a> Scope<'a> {
     pub(crate) fn open(list: &'a mut MessageList) -> Self {
         ensure_ids(list);
-        let earlier = list.take_changes();
+        let (earlier, refused) = (list.take_changes(), list.take_refused());
         let before = list.entries().to_vec();
         show_lost_sources(list.entries_mut());
         show_pinned(list.entries_mut());
@@ -29,6 +30,7 @@ impl<'a> Scope<'a> {
             list,
             before,
             earlier,
+            refused,
             is_open: true,
         }
     }
@@ -37,8 +39,8 @@ impl<'a> Scope<'a> {
         self.list
     }
 
-    /// Writes down the decisions for the run. The answer is the number of summaries that the run cannot take.
-    pub(crate) fn close(mut self) -> usize {
+    /// Writes down the decisions for the run, and how many summaries the run cannot take.
+    pub(crate) fn close(mut self) {
         self.is_open = false;
         ensure_ids(self.list);
         show_pinned(self.list.entries_mut());
@@ -64,7 +66,9 @@ impl<'a> Scope<'a> {
         for change in earlier.into_iter().chain(notes).chain(decisions) {
             self.list.record(change);
         }
-        rejected
+        // The new decisions have the ones of a strategy inside of this one.
+        self.list.take_refused();
+        self.list.refuse(self.refused + rejected);
     }
 }
 
@@ -76,6 +80,8 @@ impl Drop for Scope<'_> {
             for change in std::mem::take(&mut self.earlier) {
                 self.list.record(change);
             }
+            self.list.take_refused();
+            self.list.refuse(self.refused);
         }
     }
 }

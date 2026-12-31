@@ -91,6 +91,7 @@ async fn a_stream_says_who_speaks() {
                     round_index,
                     participant_name,
                 } => format!("{round_index} heard {participant_name}"),
+                other => panic!("{other:?} is new"),
             })
         }
         _ => None,

@@ -9,7 +9,7 @@ use serde_json::Value;
 use tracing::{info, warn};
 
 use super::join::Waiting;
-use super::restore::{EDGE_STATE, EXECUTOR_STATE};
+use super::restore::{EDGE_STATE, EXECUTOR_STATE, SETTLED};
 use super::{EdgeRunner, RunnerContext};
 use crate::checkpoint::checkpoint_error;
 use crate::run::SESSION;
@@ -100,8 +100,13 @@ impl Engine {
                 executors.insert(executor.id().to_owned(), Value::Object(saved));
             }
         }
-        let mut edges = JsonMap::new();
+        let (mut edges, mut settled) = (JsonMap::new(), JsonMap::new());
         for edge in &self.edges {
+            // With no message in flight, a restore finds this out alone.
+            let is_under_way = context.board.has_messages();
+            if let Some(counts) = edge.join().settled().filter(|_| is_under_way) {
+                settled.insert(edge.key(), counts);
+            }
             if let Some(saved) = edge.save()? {
                 edges.insert(edge.key(), saved);
             }
@@ -117,6 +122,10 @@ impl Engine {
         let mut checkpoint = WorkflowCheckpoint::new(name, signature);
         checkpoint.state = state;
         checkpoint.put_messages(context.board.messages());
+        if !settled.is_empty() {
+            let settled = Value::Object(settled);
+            checkpoint.metadata.insert(SETTLED.to_owned(), settled);
+        }
         for request in context.requests() {
             let id = request.request_id.clone();
             checkpoint.pending_request_info_events.insert(id, request);
@@ -169,7 +178,7 @@ impl Engine {
     /// Forgets the messages that wait for others before they go on together.
     pub(crate) fn empty_joins(&self) {
         for edge in &self.edges {
-            edge.join().replace(Waiting::new());
+            edge.join().replace(Waiting::new(), Waiting::new());
         }
     }
 

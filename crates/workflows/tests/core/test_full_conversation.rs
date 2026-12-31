@@ -171,11 +171,11 @@ async fn test_with_text_preserves_full_conversation_through_custom_executor() {
 #[test]
 fn test_with_text_does_not_mutate_original() {
     let reply = Message::assistant("original reply");
-    let original = AgentExecutorResponse {
-        executor_id: "test_exec".to_owned(),
-        agent_response: reply.clone().into(),
-        full_conversation: vec![Message::user("prompt"), reply],
-    };
+    let original = AgentExecutorResponse::new(
+        "test_exec",
+        reply.clone().into(),
+        vec![Message::user("prompt"), reply],
+    );
     let new = original.with_text("transformed reply");
     assert_eq!(new.agent_response.text(), "transformed reply");
     let expected = said(&[("user", "prompt"), ("assistant", "transformed reply")]);
@@ -191,11 +191,11 @@ fn test_with_text_strips_multi_message_agent_turn() {
         Message::tool(vec!["<result>".into()]),
         Message::assistant("actual answer"),
     ];
-    let original = AgentExecutorResponse {
-        executor_id: "exec".to_owned(),
-        agent_response: AgentResponse::new(own.to_vec()),
-        full_conversation: [&[Message::user("question")], &own[..]].concat(),
-    };
+    let original = AgentExecutorResponse::new(
+        "exec",
+        AgentResponse::new(own.to_vec()),
+        [&[Message::user("question")], &own[..]].concat(),
+    );
     let new = original.with_text("summarised answer");
     let expected = said(&[("user", "question"), ("assistant", "summarised answer")]);
     assert_eq!(lines(&new.full_conversation), expected);

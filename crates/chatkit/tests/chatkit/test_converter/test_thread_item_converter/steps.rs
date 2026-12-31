@@ -11,13 +11,13 @@ fn steps_of(tasks: Vec<Task>) -> Vec<Message> {
         tasks,
         ..Workflow::default()
     };
-    let workflow = WorkflowItem { workflow };
+    let workflow = WorkflowItem::new(workflow);
     let item = item("wf_1", workflow.clone());
     ThreadItemConverter::new().workflow_to_input(&item, &workflow)
 }
 
 fn step_of(task: Task) -> Vec<Message> {
-    let task = TaskItem { task };
+    let task = TaskItem::new(task);
     let item = item("task_1", task.clone());
     ThreadItemConverter::new().task_to_input(&item, &task)
 }

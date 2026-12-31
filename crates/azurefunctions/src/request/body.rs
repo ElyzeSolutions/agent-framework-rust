@@ -12,6 +12,7 @@ const JSON: &str = "application/json";
 
 /// The form of an answer over HTTP.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum AnswerFormat {
     /// A JSON object with all fields.
     #[default]

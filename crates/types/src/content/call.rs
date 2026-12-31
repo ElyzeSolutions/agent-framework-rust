@@ -213,6 +213,7 @@ impl FunctionResult {
 
 /// A call that waits for the decision of a person.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[non_exhaustive]
 pub struct ApprovalRequest {
     /// For a local call the framework id of the call, for a hosted call the id of the provider.
     pub id: String,
@@ -221,6 +222,15 @@ pub struct ApprovalRequest {
 }
 
 impl ApprovalRequest {
+    /// A question about this call. The id comes back with the answer.
+    #[must_use]
+    pub fn new(id: impl Into<String>, function_call: Content) -> Self {
+        Self {
+            id: id.into(),
+            function_call: Box::new(function_call),
+        }
+    }
+
     /// The name of the tool that wants to run.
     #[must_use]
     pub fn tool_name(&self) -> &str {
@@ -256,6 +266,7 @@ impl ApprovalRequest {
 
 /// The decision of a person.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[non_exhaustive]
 pub struct ApprovalResponse {
     /// The id of the request.
     pub id: String,
@@ -264,6 +275,18 @@ pub struct ApprovalResponse {
     /// The call of the request. It can be absent: the recorded call counts, never this one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub function_call: Option<Box<Content>>,
+}
+
+impl ApprovalResponse {
+    /// The answer to the question with this id.
+    #[must_use]
+    pub fn new(id: impl Into<String>, approved: bool) -> Self {
+        Self {
+            id: id.into(),
+            approved,
+            function_call: None,
+        }
+    }
 }
 
 #[expect(

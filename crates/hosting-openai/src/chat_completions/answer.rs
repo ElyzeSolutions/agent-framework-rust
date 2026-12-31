@@ -10,6 +10,7 @@ use super::parts::{Parts, finish_reason, is_shown, open_calls};
 
 /// Who the answer is. All chunks of one answer have the same.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CompletionHead {
     /// The id of the answer.
     pub id: String,

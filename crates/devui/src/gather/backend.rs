@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_core::Secret;
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_transport::{HttpTransport, Transport};
+use agent_framework_transport::Transport;
 use percent_encoding::percent_decode_str;
 use serde_json::{Value, json};
 
@@ -95,7 +95,7 @@ impl Backend {
     ///
     /// # Errors
     ///
-    /// The address is not one of a server.
+    /// The address is not one of a server, or the feature `http` is off.
     pub fn new(name: impl Into<String>, address: &str) -> Result<Self> {
         let wrong = "The address of a backend must begin with http:// or https://.";
         let is_web = ["http://", "https://"].iter().any(|start| {
@@ -106,9 +106,7 @@ impl Backend {
         if !is_web || address.contains(['?', '#']) {
             return Err(Error::new(ErrorKind::InvalidValue, wrong));
         }
-        let transport = HttpTransport::new(address)
-            .map_err(|error| Error::new(ErrorKind::InvalidValue, wrong).with_source(error))?;
-        Self::with_transport(name, transport)
+        Self::with_transport(name, crate::way::open(address, wrong)?)
     }
 
     /// Uses this way to the server.

@@ -17,6 +17,13 @@ async fn ask() -> Result<String> {
 }
 ```
 
+## Crates of others
+
+Types of these crates are in the interface. Use them from here, then your program needs no second version. A new major version of one of
+them comes only with a new version of this package that can break your code.
+
+- `copilot-sdk` 2: `agent_framework_github_copilot::copilot_sdk`.
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

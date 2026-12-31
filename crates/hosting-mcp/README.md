@@ -21,6 +21,14 @@ fn server(agent: impl Agent + 'static) -> Result<AgentMcpServer> {
 - `axum`: a router for HTTP. On by default.
 - `workflows`: a workflow as a tool.
 
+## Crates of others
+
+Types of these crates are in the interface. Use them from here, then your program needs no second version. A new major version of one of
+them comes only with a new version of this package that can break your code.
+
+- `rmcp` 3: `agent_framework_hosting_mcp::rmcp`.
+- `axum` 0.8: `agent_framework_hosting_mcp::axum`, with the feature `axum`.
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

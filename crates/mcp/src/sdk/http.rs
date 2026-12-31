@@ -16,7 +16,7 @@ use rmcp::transport::streamable_http_client::{
 };
 use sse_stream::Sse;
 
-use super::errors::refusal;
+use super::http_errors::refusal;
 use crate::error::wrong_setting;
 use crate::link::{LinkSetup, McpConnector, McpHost, McpLink, SharedHeaders, Target};
 use crate::{McpError, Refusal, RefusalKind};

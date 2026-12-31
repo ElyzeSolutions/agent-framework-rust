@@ -80,10 +80,10 @@ async fn test_judge_supports_provider_response_format_and_async_verdict_parser()
         async move {
             tokio::task::yield_now().await;
             sees.add(answer.text());
-            Ok(JudgeVerdict {
-                answered: answer.text() == "complete",
-                reasoning: "Add the missing detail.".to_owned(),
-            })
+            Ok(JudgeVerdict::new(
+                answer.text() == "complete",
+                "Add the missing detail.",
+            ))
         }
     };
     let (judge, talk) = judged_with(&["incomplete", "complete"], |judge| {

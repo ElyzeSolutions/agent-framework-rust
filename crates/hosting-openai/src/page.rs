@@ -114,6 +114,7 @@ fn invalid(field: &'static str, text: &str) -> HostError {
 
 /// A page of a list.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Part<T> {
     /// The items in the wanted order.
     pub items: Vec<T>,

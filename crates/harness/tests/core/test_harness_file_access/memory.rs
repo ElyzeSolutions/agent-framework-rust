@@ -83,10 +83,7 @@ async fn test_in_memory_store_search_returns_matches_with_snippets() {
     let results = results.unwrap();
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].file_name, "a.md");
-    let line = FileMatch {
-        line_number: 2,
-        line: "This line has ERROR inside\n".to_owned(),
-    };
+    let line = FileMatch::new(2, "This line has ERROR inside\n");
     assert_eq!(results[0].matching_lines, [line]);
     assert!(results[0].snippet.contains("ERROR"));
     assert_eq!(found(&*store, query).await, ["a.md", "notes.txt"]);

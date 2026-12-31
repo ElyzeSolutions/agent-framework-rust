@@ -235,10 +235,6 @@ fn approval_response(item: &JsonMap) -> HostResult<Message> {
     let approved = item.get("approve").and_then(Value::as_bool);
     let approved =
         approved.ok_or_else(|| wrong("mcp_approval_response `approve` must be true or false"))?;
-    let response = ApprovalResponse {
-        id,
-        approved,
-        function_call: None,
-    };
+    let response = ApprovalResponse::new(id, approved);
     Ok(Message::new(Role::USER, vec![response.into()]))
 }

@@ -29,6 +29,6 @@ pub struct Used {
     pub cpu_seconds: f64,
     /// The mean time from the start of a run to its first text. Only with a stream.
     pub first_text_seconds: Option<f64>,
-    /// The most memory of the process at one time, in MB. Only Linux says it.
+    /// The most memory of the process at one time, in MB. Only Linux and macOS say it.
     pub peak_mb: Option<f64>,
 }

@@ -41,6 +41,10 @@ pub use value::{Number, Record, Value};
 pub use workflow::{WorkflowDefinition, WorkflowFactory};
 pub use yaml::from_yaml;
 
+// Crates of others, for their types in this interface. The README names the versions.
+#[cfg(feature = "http")]
+pub use reqwest;
+
 /// The example of the README compiles.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

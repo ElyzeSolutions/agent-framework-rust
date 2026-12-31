@@ -7,6 +7,7 @@ use crate::{EvalItemResult, EvalNotPassed, Gate, RunStatus};
 
 /// How many items or scores passed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub struct ResultCounts {
     /// They are good.
     pub passed: u64,
@@ -52,6 +53,7 @@ impl ResultCounts {
 /// # }
 /// ```
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct EvalResults {
     /// The name of the evaluator.
     pub provider: String,

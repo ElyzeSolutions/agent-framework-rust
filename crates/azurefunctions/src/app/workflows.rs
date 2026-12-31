@@ -19,7 +19,8 @@ use super::{AppSettings, invalid};
 #[derive(Clone, Default)]
 pub struct WorkflowOptions {
     /// The version of the workflow and of all workflows inside. Give a changed workflow a new one, and keep the old one in the app until
-    /// its runs ended.
+    /// its runs ended. The `host.json` then needs `"versionMatchStrategy": "None"` for `durableTask`, as [`host_json`](crate::host_json)
+    /// writes it: else the runs never begin.
     pub version: String,
     /// The workflow is a tool of the MCP server of the app. Default: no.
     pub mcp_tool: bool,
@@ -27,7 +28,8 @@ pub struct WorkflowOptions {
     /// [`AppSettings::workflow_agents`].
     pub configure: Option<Configure>,
     /// The app also goes on with the runs of an older program, whose names are of the first generation. This is for an app with
-    /// [`AddressVersion::V2`]. Without it, the older program must do the work until its runs ended.
+    /// [`AddressVersion::V2`]. Without it, the older program must do the work until its runs ended. Use it with the
+    /// [`version`](Self::version) that these runs have: it is empty for a program without versions.
     pub old_runs: bool,
     /// The names of the workflows that another workflow of the app has, too, and that come from the same function. See
     /// [`DurableWorkflow::sharing`].

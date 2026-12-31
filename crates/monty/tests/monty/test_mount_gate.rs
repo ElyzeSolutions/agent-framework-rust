@@ -112,7 +112,7 @@ async fn test_call_fails_when_its_turn_does_not_come_in_time() {
     assert!(error.to_string().contains("Timed out after 0.2 seconds"));
     drop(holder);
     // The failed call left the queue.
-    in_time(free_turn(&turns)).await;
+    drop(in_time(free_turn(&turns)).await);
 }
 
 /// A call that waits and then says that it ran.
@@ -185,7 +185,7 @@ async fn test_call_made_while_holding_the_gate_does_not_wait_for_it() {
     let values = inside(&outer);
     let nested = in_time(turns.wait(&values)).await.unwrap();
     // A call inside of the nested one knows the turn too.
-    in_time(turns.wait(&inside(&nested))).await.unwrap();
+    drop(in_time(turns.wait(&inside(&nested))).await.unwrap());
     let (one, other) = tokio::join!(turns.wait(&values), turns.wait(&values));
     assert!(one.is_ok() && other.is_ok());
     let turns = Arc::clone(&turns);
@@ -217,7 +217,7 @@ async fn test_call_started_by_a_running_call_after_the_turn_holder_ended_does_no
     let values = inside(&outer);
     let _background = turns.wait(&values).await.unwrap();
     drop(outer);
-    in_time(turns.wait(&values)).await.unwrap();
+    drop(in_time(turns.wait(&values)).await.unwrap());
 }
 
 #[tokio::test]

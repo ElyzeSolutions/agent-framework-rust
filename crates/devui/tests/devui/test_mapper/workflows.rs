@@ -152,13 +152,9 @@ fn test_workflow_intermediate_event_with_message_payload_renders_visible_text() 
 }
 
 fn details(kind: &str, message: &str) -> ErrorDetails {
-    ErrorDetails {
-        error_type: kind.to_owned(),
-        message: message.to_owned(),
-        traceback: None,
-        executor_id: Some("failing_executor".to_owned()),
-        extra: None,
-    }
+    let mut details = ErrorDetails::named(kind, message);
+    details.executor_id = Some("failing_executor".to_owned());
+    details
 }
 
 /// The text of the error of the only event.
@@ -207,12 +203,12 @@ fn test_workflow_warning_event() {
 #[test]
 fn test_request_info_event() {
     let data = json!({ "action": "approve", "details": "Please approve this action" });
-    let events = events_of(&WorkflowEvent::Request(RequestInfo {
-        request_id: "req_123".to_owned(),
-        source_executor_id: "approval_executor".to_owned(),
-        data: DataValue::json(data.clone()),
-        response_type: String::data_type(),
-    }));
+    let events = events_of(&WorkflowEvent::Request(RequestInfo::new(
+        "req_123",
+        "approval_executor",
+        DataValue::json(data.clone()),
+        String::data_type(),
+    )));
     assert_eq!(types(&events), ["response.request_info.requested"]);
     assert_eq!(events[0]["request_id"], "req_123");
     assert_eq!(events[0]["source_executor_id"], "approval_executor");

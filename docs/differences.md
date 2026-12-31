@@ -1303,6 +1303,8 @@ is not finished, and a new version can change it.
 - The id that compaction gives to a message has a random part. In Python the messages of two runs get the same ids.
 - A summary replaces its messages for good. In Python they come back when the summary also has the message of the person, and the next
   summary costs one more request.
+- The counter of tokens of a run goes before the counter of its strategy, as in Python. An agent that has a counter and no strategy counts
+  nothing, because nobody reads the numbers. `reduced` of the clients crate counts them for a client without an agent.
 - `ContextWindowCompactionStrategy` also counts the instructions and the tools of a request. Python counts only the messages, so the request
   can be larger than the window.
 - The conditions of .NET are a part of this version: a `Trigger` looks at the tokens, the messages, the turns, the groups or the tool calls that
@@ -1462,6 +1464,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A persistent shell counts as a memory of its agent, because its folder and its variables stay. So a server for several people refuses
   the agent.
 - The log does not show a folder that the model chose.
+- A pattern of a policy is a text. `Pattern::exact` keeps large and small letters apart, as a compiled pattern does in Python. Settings such as
+  `(?i)` stand in the text.
 - When the working directory of a persistent shell is gone, a command does not run and has the exit code 1. Python runs it in the
   directory where the shell is, with the exit code 0, so a command that deletes files can hit another folder.
 - `LocalShellOptions::inherit` names the variables that the local shell gets from the program. Without a list it gets all of them, as in
@@ -1547,6 +1551,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A checkpoint writes down the order in which the sources sent their messages (`_message_sources` in its facts), because the order decides
   what a join gets. Python trusts the order of the names in the JSON object, which a database or another program can change. An older
   checkpoint without this list gives the sources in the order of their names.
+- A checkpoint in the middle of a run says which messages at a join come from earlier runs that ended well (`_settled_messages`). When the
+  restored run fails, these messages stay and the others go, as without a restore. In Python all of them stay.
 - A restore that fails changes nothing: the state, the messages, the joins, the open requests and the states of the executors are as
   before. In Python the state, and the executors that came before the failure, are already new. To go back, a workflow that worked before
   calls `on_save` one more time before the restore. Two things cannot go back: an executor with `on_restore` that cannot save its state
@@ -2546,12 +2552,15 @@ framework, so a .NET program cannot read it.
 - The same `runId` a second time gives the status 409 and starts nothing. A `runId` cannot start with `dafxsw_`: a workflow inside of
   another one has such an id.
 - The input is JSON or a text. A text like `NaN` or `{"a": Infinity}` is refused, as in Python.
-- An answer to a question that the run did not ask yet waits for the question, as in Python. .NET refuses it. An answer after the end
-  has the status 409, as in Python. .NET has 400.
+- An answer to a question that the run did not ask yet waits for the question, as in Python. .NET refuses it. An answer
+  after the end has the status 409, as in Python. .NET has 400.
+- An answer to an id in the form of a random one has the status 404 until its question is open. In Python such an answer can take the
+  place of the answer of an agent, because the host tells the run both in the same way.
 - The status and the answer to a question are always JSON. Only the start gives a text to a caller that wants one.
 - A status shows no events, because the host ends a run whose status has more than 16 KiB in UTF-16. When the open questions are larger,
   the status keeps their ids and cuts their data (`CutData`), so a caller can still answer. In Python the run fails. An approval in the
   status says which arguments the program sets, and does not show what the model wrote there.
+- `host_json` has `"versionMatchStrategy": "None"`. Without it the host never gives the app a run that has a version.
 - The agents of a workflow have no route and no tool, and `health` does not name them. `AppSettings::workflow_agents` and
   `WorkflowOptions::configure` have their durable settings.
 - A workflow is a tool of the MCP server only with `WorkflowOptions::mcp_tool`. When the time is over, for example because a person must

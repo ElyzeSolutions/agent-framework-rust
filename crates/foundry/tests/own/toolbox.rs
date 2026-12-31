@@ -27,9 +27,11 @@ fn a_call_id_that_cannot_be_in_a_header_is_not_shown() {
 
 #[test]
 fn a_link_in_the_name_of_a_source_is_not_shown() {
-    let need = |source: &str| ConsentNeed {
-        source: source.to_owned(),
-        link: "https://a.consent.azure-apim.net/login?code=private".to_owned(),
+    let need = |source: &str| {
+        ConsentNeed::new(
+            source,
+            "https://a.consent.azure-apim.net/login?code=private",
+        )
     };
     let shown = format!("{:?}", need("https://b.example/?code=private"));
     assert!(!shown.contains("private"), "{shown}");

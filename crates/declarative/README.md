@@ -21,7 +21,16 @@ async fn ask(client: impl ChatClient + 'static) -> Result<String> {
 
 ## Features
 
-- `mcp`: the ready handler for the action `InvokeMcpTool`. On by default.
+- `http`: the ready clients for HTTP requests and for MCP servers behind an address, with TLS. On by default. Without it the program brings
+  its own.
+- `mcp`: `DefaultMcpToolHandler`, for the action `InvokeMcpTool`. On by default.
+
+## Crates of others
+
+Types of these crates are in the interface. Use them from here, then your program needs no second version. A new major version of one of
+them comes only with a new version of this package that can break your code.
+
+- `reqwest` 0.13: `agent_framework_declarative::reqwest`, with the feature `http`.
 
 ## More
 

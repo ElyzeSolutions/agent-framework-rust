@@ -106,11 +106,7 @@ pub(crate) fn approval_request(item: &Arc<Value>) -> Content {
         ..FunctionCall::default()
     };
     let props = Props::default().flat("server_label", server);
-    ApprovalRequest {
-        id: id.to_owned(),
-        function_call: Box::new(with(item, call, props.build())),
-    }
-    .into()
+    ApprovalRequest::new(id, with(item, call, props.build())).into()
 }
 
 pub(crate) fn mcp_call(item: &Arc<Value>) -> Content {

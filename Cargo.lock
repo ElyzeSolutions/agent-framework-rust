@@ -658,6 +658,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "tracing",
+ "url",
  "uuid",
 ]
 
@@ -1174,6 +1175,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "tracing",
+ "url",
  "uuid",
 ]
 
@@ -1588,7 +1590,6 @@ dependencies = [
  "agent-framework-rust-testkit",
  "base64 0.22.1",
  "fancy-regex 0.17.0",
- "regex",
  "rustix 1.1.7",
  "serde_json",
  "sysinfo",
@@ -9350,9 +9351,9 @@ dependencies = [
  "agent-framework-rust-testkit",
  "agent-framework-rust-workflows",
  "futures-util",
+ "nix 0.32.0",
  "opentelemetry",
  "opentelemetry_sdk",
- "rustix 1.1.7",
  "serde",
  "serde_json",
  "tempfile",

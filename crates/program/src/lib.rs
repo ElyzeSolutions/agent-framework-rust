@@ -78,6 +78,7 @@ pub trait Launcher: Send + Sync {
 }
 
 /// A program that runs.
+#[non_exhaustive]
 pub struct Program {
     /// What the program writes.
     pub output: Box<dyn AsyncRead + Send + Unpin>,
@@ -85,6 +86,22 @@ pub struct Program {
     pub input: Box<dyn AsyncWrite + Send + Unpin>,
     /// Its end. A drop must end the program too.
     pub running: Box<dyn RunningProgram>,
+}
+
+impl Program {
+    /// A program with its two streams.
+    #[must_use]
+    pub fn new(
+        output: Box<dyn AsyncRead + Send + Unpin>,
+        input: Box<dyn AsyncWrite + Send + Unpin>,
+        running: Box<dyn RunningProgram>,
+    ) -> Self {
+        Self {
+            output,
+            input,
+            running,
+        }
+    }
 }
 
 /// The way to end a program.

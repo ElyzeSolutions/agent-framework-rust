@@ -36,6 +36,14 @@ async fn show(agent: &dyn Agent) -> Result<()> {
 
 - `schema`: the schema of tool arguments and structured answers from a Rust type. On by default.
 
+## Crates of others
+
+Types of these crates are in the interface. Use them from here, then your program needs no second version. A new major version of one of
+them comes only with a new version of this package that can break your code.
+
+- `schemars` 1: `agent_framework_core::schemars`, with the feature `schema`.
+- `serde_json` 1: `agent_framework_core::serde_json`.
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

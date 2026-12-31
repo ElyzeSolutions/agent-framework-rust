@@ -54,7 +54,8 @@ impl std::fmt::Debug for McpServer {
 }
 
 impl McpServer {
-    /// A server over HTTP ("streamable HTTP").
+    /// A server over HTTP ("streamable HTTP"). It needs the feature `http`, which is on by default. Without it,
+    /// [`build`](McpServerBuilder::build) gives an error.
     pub fn http(name: impl Into<String>, url: impl Into<String>) -> McpServerBuilder {
         McpServerBuilder::http(name.into(), url.into())
     }

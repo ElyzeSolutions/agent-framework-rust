@@ -9,6 +9,7 @@ use crate::{DataType, DataValue};
 /// Whether a message is normal or carries an answer from outside.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum MessageKind {
     /// A message of an executor, or the input of the run.
     #[default]
@@ -19,6 +20,7 @@ pub enum MessageKind {
 
 /// A message that waits for its round.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct WorkflowMessage {
     /// The content.
     pub data: DataValue,
@@ -93,6 +95,7 @@ pub fn internal_source(executor_id: &str) -> String {
 /// A question of an executor to the outside, for example to a person.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename = "request_info")]
+#[non_exhaustive]
 pub struct RequestInfo {
     /// The id for the answer.
     pub request_id: String,
@@ -102,4 +105,22 @@ pub struct RequestInfo {
     pub data: DataValue,
     /// The type of the answer.
     pub response_type: DataType,
+}
+
+impl RequestInfo {
+    /// A question of this executor.
+    #[must_use]
+    pub fn new(
+        request_id: impl Into<String>,
+        source_executor_id: impl Into<String>,
+        data: DataValue,
+        response_type: DataType,
+    ) -> Self {
+        Self {
+            request_id: request_id.into(),
+            source_executor_id: source_executor_id.into(),
+            data,
+            response_type,
+        }
+    }
 }

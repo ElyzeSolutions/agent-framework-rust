@@ -157,14 +157,10 @@ impl ShellExecutor for Fixed {
 
 #[tokio::test]
 async fn test_as_function_preserves_structured_shell_result() {
-    let shell_result = ShellResult {
-        stdout: "partial output".to_owned(),
-        stderr: "command failed".to_owned(),
-        exit_code: 3,
-        duration: Duration::from_millis(12),
-        truncated: true,
-        timed_out: true,
-    };
+    let mut shell_result = ShellResult::new("partial output", "command failed", 3);
+    shell_result.duration = Duration::from_millis(12);
+    shell_result.truncated = true;
+    shell_result.timed_out = true;
     let function = shell_function(
         Arc::new(Fixed(shell_result.clone())),
         ShellFunction::default(),

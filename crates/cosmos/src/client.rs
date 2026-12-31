@@ -125,6 +125,7 @@ pub enum Scope {
 
 /// A query. Values of a caller are always parameters, never a part of the text.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Query {
     /// The text.
     pub text: String,
@@ -143,6 +144,7 @@ pub struct Query {
 /// The parameters `@skip` and `@top` are not in [`Query::parameters`]. The container adds them, because the numbers change when it asks
 /// each part of itself: then every part gives its first rows, and the container puts them together, leaves out some and cuts the rest.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Rows {
     /// So many rows are left out. `None`: the text has no `@skip`.
     pub skip: Option<u64>,
@@ -152,13 +154,33 @@ pub struct Rows {
     pub order: Option<RowOrder>,
 }
 
+impl Rows {
+    /// These rows of a query.
+    #[must_use]
+    pub fn new(skip: Option<u64>, top: u64, order: Option<RowOrder>) -> Self {
+        Self { skip, top, order }
+    }
+}
+
 /// How a container puts the rows of its parts together. It must be the order of the text.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RowOrder {
     /// The name of the value in a row.
     pub field: String,
     /// The biggest value comes first.
     pub is_descending: bool,
+}
+
+impl RowOrder {
+    /// The order of a field.
+    #[must_use]
+    pub fn new(field: impl Into<String>, is_descending: bool) -> Self {
+        Self {
+            field: field.into(),
+            is_descending,
+        }
+    }
 }
 
 /// The answer to a query.
@@ -207,6 +229,7 @@ impl Query {
 
 /// One operation of a batch.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum Operation {
     /// Adds a document. It fails when the partition has its id.
     Create(JsonMap),
@@ -237,6 +260,7 @@ pub enum Operation {
 
 /// What the service says about one operation.
 #[derive(Debug, Clone, PartialEq, Default)]
+#[non_exhaustive]
 pub struct ItemResult {
     /// The new `ETag` of the document.
     pub etag: Option<String>,
@@ -246,6 +270,7 @@ pub struct ItemResult {
 
 /// A container that can be created.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ContainerSpec {
     /// The name.
     pub name: String,

@@ -1,5 +1,6 @@
 //! Makes the conversation smaller.
 
+use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_transcript::{MessageList, Tokenizer};
@@ -9,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::{BoxFuture, ModelCallInfo, Tool};
 
 /// What a strategy can know about the request besides its messages.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 #[non_exhaustive]
 pub struct CompactionContext {
     /// The most tokens of a request, after the place for the answer is taken away. `None`: nobody set a limit.
@@ -20,6 +21,20 @@ pub struct CompactionContext {
     pub last_usage: Option<UsageDetails>,
     /// The place of the request in its run.
     pub call: ModelCallInfo,
+    /// The counter of the run. It goes before the one of the strategy, because all numbers of one list must come from the same counter.
+    pub tokenizer: Option<Arc<dyn Tokenizer>>,
+}
+
+impl fmt::Debug for CompactionContext {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CompactionContext")
+            .field("token_limit", &self.token_limit)
+            .field("fixed_tokens", &self.fixed_tokens)
+            .field("last_usage", &self.last_usage)
+            .field("call", &self.call)
+            .field("has_tokenizer", &self.tokenizer.is_some())
+            .finish()
+    }
 }
 
 impl CompactionContext {
@@ -30,6 +45,12 @@ impl CompactionContext {
             call,
             ..Self::default()
         }
+    }
+
+    /// The counter of the run, or else this one.
+    #[must_use]
+    pub fn counter<'a>(&'a self, own: Option<&'a dyn Tokenizer>) -> Option<&'a dyn Tokenizer> {
+        self.tokenizer.as_deref().or(own)
     }
 }
 

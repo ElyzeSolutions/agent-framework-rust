@@ -65,6 +65,7 @@ const BUSY: &str =
     "Workflow is already running; concurrent runs are not allowed on the same instance.";
 
 /// One agent works with the workflow. It looks at the state before its run and after it, so nobody else can run in between.
+#[must_use = "others can run the workflow when this value is dropped"]
 pub struct Hold(Workflow);
 
 impl Hold {
@@ -253,8 +254,7 @@ impl Drive {
             self.save().await;
         }
         if let Some(id) = &self.run.checkpoint_id {
-            // Few runs restore, so the others do not carry the room for it.
-            Box::pin(self.restore(id)).await?;
+            self.restore(id).await?;
             engine.settle_joins(&self.context);
         }
         if self.run.message.is_none() && self.run.run_values.is_some() {

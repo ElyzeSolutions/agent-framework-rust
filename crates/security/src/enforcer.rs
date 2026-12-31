@@ -313,10 +313,7 @@ fn question(
     }
     let reasons: Vec<&str> = violations.iter().map(|one| one.question.as_str()).collect();
     let kind = violations.first().map(|one| one.kind);
-    let mut request = Content::from(ApprovalRequest {
-        id: request_id.clone(),
-        function_call: Box::new(own),
-    });
+    let mut request = Content::from(ApprovalRequest::new(request_id.clone(), own));
     let label = json!(preflight.labels.context.without_metadata());
     request.additional_properties = JsonMap::from_iter([
         ("_approval_request_id".to_owned(), request_id.into()),

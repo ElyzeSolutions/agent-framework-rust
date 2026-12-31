@@ -160,11 +160,7 @@ async fn test_detailed_error_policy_is_snapshotted_and_not_a_code_parameter() {
 
 #[test]
 fn test_build_execution_contents_handles_truncation_and_non_json_output() {
-    let outcome = |printed: &str, value: Value| Outcome {
-        value,
-        printed: printed.to_owned(),
-        is_cut: true,
-    };
+    let outcome = |printed: &str, value: Value| Outcome::new(value, printed, true);
     // Here each value is JSON.
     let cut = contents(&outcome("hello", json!({"a": [1, "é"]})), 100);
     let expected = ["hello\n\n[stdout truncated]", r#"{"a": [1, "é"]}"#];

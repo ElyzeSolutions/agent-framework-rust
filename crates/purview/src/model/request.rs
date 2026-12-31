@@ -10,6 +10,7 @@ use super::{
 
 /// Asks whether a content is allowed.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[non_exhaustive]
 pub struct ProcessContentRequest {
     /// The content.
     #[serde(rename = "contentToProcess")]
@@ -49,6 +50,7 @@ impl ProcessContentRequest {
 
 /// Asks which policies are for a person and a place.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[non_exhaustive]
 pub struct ProtectionScopesRequest {
     /// The person.
     pub user_id: String,
@@ -96,6 +98,7 @@ impl ProtectionScopesRequest {
 /// Tells the service what happened with a content that no policy is for.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ContentActivitiesRequest {
     /// The id of this record.
     pub id: String,

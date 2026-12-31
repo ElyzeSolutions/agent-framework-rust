@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use agent_framework_harness::files::{
-    FileQuery, FileStore, MemoryFileStore, SearchPattern, WriteMode,
+    FileQuery, FileStore, MemoryFileStore, SearchLimits, SearchPattern, WriteMode,
 };
 use serde::Deserialize;
 
@@ -52,4 +52,17 @@ async fn many_stars_do_not_make_a_pattern_slow() {
 fn a_pattern_that_grows_too_much_is_refused() {
     let pattern = r"(((\w{50}){50}){50}){50}";
     assert!(SearchPattern::new(pattern, Duration::from_secs(1)).is_err());
+}
+
+#[tokio::test]
+async fn a_search_can_have_no_limit() {
+    let pattern = SearchPattern::new("x", Duration::MAX).unwrap();
+    assert!(pattern.scan("a.txt", "x").unwrap().is_some());
+    let store = MemoryFileStore::new();
+    store.write("a.txt", "x", WriteMode::Replace).await.unwrap();
+    let query = FileQuery::new("", "x").with_limits(SearchLimits {
+        time: Duration::MAX,
+        ..SearchLimits::default()
+    });
+    assert_eq!(store.search(&query).await.unwrap().len(), 1);
 }

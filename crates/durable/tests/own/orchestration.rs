@@ -85,6 +85,7 @@ fn code(
             DecidedEnd::Answered => "answered",
             DecidedEnd::Cancelled => "cancelled",
             DecidedEnd::Expired => "expired",
+            other => panic!("{other:?} is new"),
         };
         Ok(json!([end, run.answer.response.text()]))
     }

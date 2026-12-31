@@ -30,11 +30,11 @@ async fn load(path: &Path, bytes: &[u8]) -> (String, Option<String>) {
 /// A file that arrives in parts, without a name.
 fn arriving(media_type: Option<&str>) -> FileDownload {
     let parts = [&[1, 2][..], &[3]].map(|part| Ok(Bytes::from_static(part)));
-    FileDownload {
-        media_type: media_type.map(str::to_owned),
-        name: None,
-        body: stream::iter(parts).boxed(),
-    }
+    FileDownload::new(
+        media_type.map(str::to_owned),
+        None,
+        stream::iter(parts).boxed(),
+    )
 }
 
 fn json_file() -> FileData {

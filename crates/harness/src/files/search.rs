@@ -42,6 +42,7 @@ impl Default for SearchLimits {
 
 /// What to search, and where.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FileQuery {
     /// The directory. An empty text is the root of the store.
     pub directory: String,
@@ -96,12 +97,24 @@ impl FileQuery {
 
 /// A line that matches.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct FileMatch {
     /// The number of the line in [`split_lines`](super::split_lines). The first line is 1.
     #[serde(deserialize_with = "positive")]
     pub line_number: usize,
     /// The line with its line end, so it can go back into the file.
     pub line: String,
+}
+
+impl FileMatch {
+    /// A line that matches. The first line has the number 1.
+    #[must_use]
+    pub fn new(line_number: usize, line: impl Into<String>) -> Self {
+        Self {
+            line_number,
+            line: line.into(),
+        }
+    }
 }
 
 fn positive<'de, D: Deserializer<'de>>(deserializer: D) -> Result<usize, D::Error> {
@@ -115,6 +128,7 @@ fn positive<'de, D: Deserializer<'de>>(deserializer: D) -> Result<usize, D::Erro
 
 /// The matches in one file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct FileSearchResult {
     /// The path of the file.
     #[serde(default)]
@@ -125,6 +139,22 @@ pub struct FileSearchResult {
     /// The lines that match.
     #[serde(default)]
     pub matching_lines: Vec<FileMatch>,
+}
+
+impl FileSearchResult {
+    /// The matches in this file.
+    #[must_use]
+    pub fn new(
+        file_name: impl Into<String>,
+        snippet: impl Into<String>,
+        matching_lines: Vec<FileMatch>,
+    ) -> Self {
+        Self {
+            file_name: file_name.into(),
+            snippet: snippet.into(),
+            matching_lines,
+        }
+    }
 }
 
 /// A pattern of a model, with a time limit.
@@ -138,7 +168,8 @@ pub struct FileSearchResult {
 pub struct SearchPattern {
     regex: Regex,
     limit: Duration,
-    end: Instant,
+    /// None: no clock can show the end, so there is none.
+    end: Option<Instant>,
 }
 
 impl SearchPattern {
@@ -155,11 +186,10 @@ impl SearchPattern {
             )));
         }
         let regex = RegexBuilder::new(pattern).case_insensitive(true).build();
-        let now = Instant::now();
         Ok(Self {
             regex: regex.map_err(|error| FileError::InvalidPattern(error.to_string()))?,
             limit,
-            end: now.checked_add(limit).unwrap_or(now),
+            end: Instant::now().checked_add(limit),
         })
     }
 
@@ -173,7 +203,7 @@ impl SearchPattern {
         let mut matching_lines = Vec::new();
         let mut start = 0;
         for (place, line) in split_lines(text).enumerate() {
-            if Instant::now() >= self.end {
+            if self.end.is_some_and(|end| Instant::now() >= end) {
                 return Err(timed_out(self.limit));
             }
             if let Some(found) = self.regex.find(without_end(line)) {

@@ -157,11 +157,9 @@ impl FileClient for Fake<FileInfo> {
         _id: &'a str,
         _options: FileOptions,
     ) -> BoxFuture<'a, Result<FileDownload>> {
-        let answer = self.next().map(|info| FileDownload {
-            media_type: info.media_type,
-            name: info.name,
-            body: stream::empty().boxed(),
-        });
+        let answer = self
+            .next()
+            .map(|info| FileDownload::new(info.media_type, info.name, stream::empty().boxed()));
         Box::pin(std::future::ready(answer))
     }
 

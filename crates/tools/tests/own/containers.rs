@@ -227,3 +227,19 @@ async fn a_close_refuses_the_commands_that_wait() {
         1
     );
 }
+
+/// The times around a cleanup are a multiple of its own time, and that can be the longest one.
+#[tokio::test]
+async fn a_cleanup_can_have_no_limit() {
+    let docker = Docker::new();
+    let tool = tool(DockerShellOptions {
+        cleanup_time: Duration::MAX,
+        ..docker.persistent()
+    });
+    tool.start().await.unwrap();
+    tool.close().await.unwrap();
+    assert_eq!(docker.containers(), 0);
+    tool.start().await.unwrap();
+    drop(tool);
+    until("end", || docker.containers() == 0).await;
+}

@@ -23,11 +23,7 @@ impl Index {
 
     async fn add(&self, agent: &str, id: &str) -> bool {
         let metadata = json!({"agent_id": agent});
-        let new = Conversation {
-            id: id.to_owned(),
-            created_at: 1,
-            metadata: metadata.as_object().unwrap().clone(),
-        };
+        let new = Conversation::new(id, 1, metadata.as_object().unwrap().clone());
         self.store.create(&self.owner, &new).await.unwrap()
     }
 

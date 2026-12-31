@@ -218,10 +218,7 @@ mod test_telegram_media_file_id {
     use super::*;
 
     fn is_file(update: &Value, file_id: &str, media_type: &str) {
-        let expected = TelegramFile {
-            file_id: file_id.to_owned(),
-            media_type: media_type.to_owned(),
-        };
+        let expected = TelegramFile::new(file_id, media_type);
         assert_eq!(telegram_media_file(update), Some(expected));
     }
 

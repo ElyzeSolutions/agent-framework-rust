@@ -12,29 +12,27 @@ pub fn content(text: &str) -> ContentToProcess {
         version: "1.0".to_owned(),
     };
     let AppMetadata { name, version } = app("Protected");
-    ContentToProcess {
-        content_entries: vec![ContentEntry::conversation(
+    ContentToProcess::new(
+        vec![ContentEntry::conversation(
             "msg-1",
             PurviewContent::text(text),
             "Test",
         )],
-        activity_metadata: ActivityMetadata {
-            activity: Activity::UPLOAD_TEXT,
-        },
-        device_metadata: DeviceMetadata {
+        ActivityMetadata::new(Activity::UPLOAD_TEXT),
+        DeviceMetadata {
             ip_address: None,
             operating_system_specifications: Some(OperatingSystem {
                 platform: "Windows".to_owned(),
                 version: "10".to_owned(),
             }),
         },
-        integrated_app_metadata: app("App"),
-        protected_app_metadata: ProtectedAppMetadata {
+        app("App"),
+        ProtectedAppMetadata::new(
             name,
             version,
-            application_location: PolicyLocation::new(PolicyLocation::APPLICATION, "app-id"),
-        },
-    }
+            PolicyLocation::new(PolicyLocation::APPLICATION, "app-id"),
+        ),
+    )
 }
 
 mod test_flag_operations {

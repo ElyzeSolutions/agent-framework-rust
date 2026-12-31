@@ -189,6 +189,7 @@ impl Turn {
 
 /// A run that ended.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct FinishedTurn {
     /// Who ran.
     pub agent: AgentInfo,
@@ -205,6 +206,26 @@ pub struct FinishedTurn {
 }
 
 impl FinishedTurn {
+    /// The facts about a run that ended.
+    #[must_use]
+    pub fn new(
+        agent: AgentInfo,
+        session: Session,
+        values: Values,
+        context: Vec<(Arc<str>, Vec<Message>)>,
+        input: Vec<Message>,
+        answer: AgentResponse,
+    ) -> Self {
+        Self {
+            agent,
+            session,
+            values,
+            context,
+            input,
+            answer,
+        }
+    }
+
     /// Says that the stored history has a new summary, and which messages it takes the place of. A provider that compacts the history
     /// after a run calls it.
     ///

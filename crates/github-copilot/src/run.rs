@@ -135,9 +135,9 @@ impl Settings {
 fn schema(format: ResponseFormat) -> Option<Value> {
     match format {
         ResponseFormat::Text => None,
-        ResponseFormat::JsonObject => Some(json!({ "type": "object" })),
         ResponseFormat::JsonSchema(format) => Some(format.schema.as_ref().clone()),
         ResponseFormat::Other(schema) => Some(schema.into()),
+        _ => Some(json!({ "type": "object" })),
     }
 }
 

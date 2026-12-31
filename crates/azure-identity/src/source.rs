@@ -95,11 +95,10 @@ impl Source {
         if token.token.secret().is_empty() {
             return Err(Failure::broken(self.name, "the token is empty"));
         }
-        Ok(AccessToken {
-            token: token.token.secret().to_owned(),
-            expires_on: SystemTime::from(token.expires_on),
-            refresh_on: None,
-        })
+        Ok(AccessToken::new(
+            token.token.secret(),
+            SystemTime::from(token.expires_on),
+        ))
     }
 }
 

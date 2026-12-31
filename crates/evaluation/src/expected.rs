@@ -4,6 +4,7 @@ use agent_framework_core::types::JsonMap;
 
 /// A tool call that an agent should make. The evaluator decides what must fit: the order, more calls, the arguments.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ExpectedToolCall {
     /// The name of the tool.
     pub name: String,

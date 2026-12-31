@@ -174,5 +174,6 @@ fn attribute(value: &AttributeValue) -> Value {
         AttributeValue::Text(text) => Value::from(text.clone()),
         AttributeValue::Number(number) => Value::I64(*number),
         AttributeValue::Flag(flag) => Value::Bool(*flag),
+        _ => Value::from(""),
     }
 }

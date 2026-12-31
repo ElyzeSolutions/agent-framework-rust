@@ -11,6 +11,7 @@ use crate::{Label, combine};
 /// A message with its label.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(from = "Saved")]
+#[non_exhaustive]
 pub struct LabeledMessage {
     /// Who speaks.
     pub role: String,

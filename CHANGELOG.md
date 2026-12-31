@@ -2,9 +2,15 @@
 
 ## Unreleased
 
-- First version, in development.
+- First version.
 - The package `agent-framework-rust` has all parts behind features, so a program needs one dependency. Without a feature it has agents, tools and sessions, and no HTTP client.
 - `azure-ai-search`, `azure-storage`, `cosmos`, `qdrant` and `hosting-telegram` have the feature `reqwest`, which is on. Without it, the program brings the transport, and no TLS library is there.
+- `mcp`, `declarative` and `devui` have the feature `http`, which is on. Without it they have no HTTP client: MCP servers run as child processes or over a connection of the program, and definitions and DevUI take a client from the program.
+- Each crate gives on the crates of others that are in its interface, for example `agent_framework_mcp::http`, so a program needs no second version. The README of the crate names the major version of each.
+- A new field in a struct with a default is not a breaking change: write `..Default::default()` at the end. A struct that a program only receives, and one without a default, is `#[non_exhaustive]` and has a constructor where a program needs one. An enum that can grow is `#[non_exhaustive]` too.
+- `ErrorDetails::named` and `TraceContext::from_header` make these values from texts.
+- A pattern in a policy of a shell is a text (`Pattern::exact`, or from a `&str`), and no type of the crate `regex`.
+- Parts that are only for our own crates are not in the documentation and have no promise, for example the runners of edges in `workflows`.
 - The feature `mcp` of the crate `security` is off. A program that uses MCP servers with labels switches it on.
 - A call of a tool runs only when the provider confirmed the end of the answer: not after a filter, a guardrail, a limit, a failure or a cut stream. `confirm_answer` and `confirm_end` give the same rule to your own chat client.
 - Durable workflows: a workflow on the Durable Task Scheduler goes on after a restart of the program. Each executor is a step, each agent has a conversation of its own, and an inner workflow is a run of its own. A client starts runs, reads events and outputs, and answers questions, also those of inner workflows.

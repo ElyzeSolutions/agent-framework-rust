@@ -118,6 +118,7 @@ impl ToolApprovalRule {
 
 /// For which later calls a yes is valid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ApprovalScope {
     /// All calls of the tool.
     Tool,

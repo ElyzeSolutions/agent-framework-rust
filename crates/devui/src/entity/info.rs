@@ -7,6 +7,7 @@ use serde_json::Value;
 /// Agent or workflow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum EntityKind {
     /// An agent.
     Agent,
@@ -31,6 +32,7 @@ impl EntityKind {
 /// Where an entity comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum EntitySource {
     /// The code of the program.
     InMemory,
@@ -40,6 +42,7 @@ pub enum EntitySource {
 
 /// A variable of the environment that an entity needs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub struct Variable {
     /// The name.
     pub name: String,

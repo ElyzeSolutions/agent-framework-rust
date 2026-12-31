@@ -23,6 +23,8 @@ use crate::{
 
 /// How long a stopped run can take to end in order.
 const GRACE: Duration = Duration::from_secs(10);
+/// Telegram can name any pause, and a clock cannot show each time. No answer needs a day, so a longer pause is the same.
+const LONGEST_PAUSE: Duration = Duration::from_hours(24);
 
 impl Site {
     pub(super) fn key(&self, origin: &TelegramOrigin) -> Result<SessionKey> {
@@ -57,7 +59,7 @@ impl Reply {
     pub(super) async fn answer(self, update: Value) {
         if let Some(id) = telegram_callback_query_id(&update) {
             let fields = [("callback_query_id", id.into())];
-            let seen = TelegramOperation::new("answerCallbackQuery", fields);
+            let seen = TelegramOperation::of("answerCallbackQuery", fields);
             log(self.site.bot.call_once(&seen).await, "answer a button");
         }
         match self.command(&update).await {
@@ -183,7 +185,7 @@ impl Run {
         message.initial_text = Some(site.texts.placeholder.clone());
         message.parse_mode.clone_from(&site.parse_mode);
         let times = if self.origin.is_private() { 1 } else { 3 };
-        message.interval = Some(site.limits.interval * times);
+        message.interval = Some(site.limits.interval.saturating_mul(times));
         let read = |stream| async move {
             let mut calls = pin!(telegram_from_streaming_run(stream, message));
             while let Some(call) = calls.next().await {
@@ -261,7 +263,8 @@ impl<'a> Chat<'a> {
                 self.has_text = true;
             }
             Err(error) => {
-                self.quiet = pause_of(&error).map(|pause| Instant::now() + pause);
+                self.quiet =
+                    pause_of(&error).map(|pause| Instant::now() + pause.min(LONGEST_PAUSE));
                 tracing::debug!(kind = ?error.kind(), "a change of a message did not work");
             }
         }

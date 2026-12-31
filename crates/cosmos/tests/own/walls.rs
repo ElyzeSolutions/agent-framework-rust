@@ -76,10 +76,7 @@ async fn two_stores_share_a_session_and_do_not_see_each_other() {
 }
 
 fn owner(user: &str) -> Owner {
-    Owner {
-        tenant_id: "t".into(),
-        user_id: user.into(),
-    }
+    Owner::new("t", user)
 }
 
 #[tokio::test]

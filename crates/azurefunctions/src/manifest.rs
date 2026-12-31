@@ -230,6 +230,9 @@ pub fn host_json(program: &str) -> Value {
         "extensions": {
             "durableTask": {
                 "hubName": "%TASKHUB_NAME%",
+                // The app has each version of a workflow that it knows. The host knows no version, and without this word it never gives a
+                // run with one to the app.
+                "versionMatchStrategy": "None",
                 "storageProvider": {
                     "type": "AzureManaged",
                     "connectionStringName": "DURABLE_TASK_SCHEDULER_CONNECTION_STRING",

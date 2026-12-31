@@ -10,6 +10,7 @@ use crate::protocol::{Interrupt, ResumeEntry, ResumeStatus, read_answer_list, re
 /// One request to a server. All fields that the protocol wants are always sent.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct RunCall {
     /// The id of the conversation.
     pub thread_id: String,

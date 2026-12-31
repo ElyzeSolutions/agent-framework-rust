@@ -4,6 +4,8 @@ mod address;
 mod client;
 mod decode;
 mod handler;
+#[cfg(feature = "http")]
+mod ready;
 
 use std::fmt;
 use std::time::Duration;

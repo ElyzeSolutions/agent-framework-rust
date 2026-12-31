@@ -54,27 +54,55 @@ impl ThreadStreamEvent {
 
 /// A new thread.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ThreadCreatedEvent {
     /// The thread.
     pub thread: Thread,
 }
 
+impl ThreadCreatedEvent {
+    /// A new thread.
+    #[must_use]
+    pub fn new(thread: Thread) -> Self {
+        Self { thread }
+    }
+}
+
 /// A thread has a new title or another status.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ThreadUpdatedEvent {
     /// The thread as it is now.
     pub thread: Thread,
 }
 
+impl ThreadUpdatedEvent {
+    /// A thread that changed.
+    #[must_use]
+    pub fn new(thread: Thread) -> Self {
+        Self { thread }
+    }
+}
+
 /// A new item.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ThreadItemAddedEvent {
     /// The item.
     pub item: ThreadItem,
 }
 
+impl ThreadItemAddedEvent {
+    /// A new item.
+    #[must_use]
+    pub fn new(item: ThreadItem) -> Self {
+        Self { item }
+    }
+}
+
 /// An item has more.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ThreadItemUpdatedEvent {
     /// The item.
     pub item_id: String,
@@ -82,25 +110,65 @@ pub struct ThreadItemUpdatedEvent {
     pub update: ThreadItemUpdate,
 }
 
+impl ThreadItemUpdatedEvent {
+    /// An item has more.
+    #[must_use]
+    pub fn new(item_id: impl Into<String>, update: ThreadItemUpdate) -> Self {
+        Self {
+            item_id: item_id.into(),
+            update,
+        }
+    }
+}
+
 /// An item is complete.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ThreadItemDoneEvent {
     /// The item.
     pub item: ThreadItem,
 }
 
+impl ThreadItemDoneEvent {
+    /// A complete item.
+    #[must_use]
+    pub fn new(item: ThreadItem) -> Self {
+        Self { item }
+    }
+}
+
 /// An item is gone.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ThreadItemRemovedEvent {
     /// The item.
     pub item_id: String,
 }
 
+impl ThreadItemRemovedEvent {
+    /// An item that is gone.
+    #[must_use]
+    pub fn new(item_id: impl Into<String>) -> Self {
+        Self {
+            item_id: item_id.into(),
+        }
+    }
+}
+
 /// Another item is at the place of the one with the same id.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ThreadItemReplacedEvent {
     /// The new item.
     pub item: ThreadItem,
+}
+
+impl ThreadItemReplacedEvent {
+    /// An item in place of the one with the same id.
+    #[must_use]
+    pub fn new(item: ThreadItem) -> Self {
+        Self { item }
+    }
 }
 
 /// The work failed. The person reads the message, so never put the text of an error into it.
@@ -141,9 +209,21 @@ open_enum! {
 
 /// The next piece of a text of the assistant.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct AssistantMessageTextDelta {
     /// The place of the text in the content of the message.
     pub content_index: usize,
     /// The new piece.
     pub delta: String,
+}
+
+impl AssistantMessageTextDelta {
+    /// The next piece of the content at this place.
+    #[must_use]
+    pub fn new(content_index: usize, delta: impl Into<String>) -> Self {
+        Self {
+            content_index,
+            delta: delta.into(),
+        }
+    }
 }

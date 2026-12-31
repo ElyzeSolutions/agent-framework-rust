@@ -27,9 +27,11 @@ pub fn run_when<S: CompactionStrategy>(trigger: Trigger, strategy: S) -> Conditi
 }
 
 impl<S: CompactionStrategy> ConditionalStrategy<S> {
-    fn fires(&self, list: &mut MessageList) -> bool {
-        let tokenizer = self.strategy.tokenizer();
-        let tokenizer = tokenizer.as_deref().unwrap_or(&CharacterEstimate);
+    fn fires(&self, list: &mut MessageList, context: &CompactionContext) -> bool {
+        let own = self.strategy.tokenizer();
+        let tokenizer = context
+            .counter(own.as_deref())
+            .unwrap_or(&CharacterEstimate);
         self.trigger.fires(&Groups::of(list, Some(tokenizer)))
     }
 }
@@ -41,10 +43,8 @@ impl<S: CompactionStrategy> CompactionStrategy for ConditionalStrategy<S> {
 
     fn compact<'a>(&'a self, messages: &'a mut MessageList) -> BoxFuture<'a, Result<bool>> {
         Box::pin(async move {
-            let mut scope = Scope::open(messages);
-            let changed = self.fires(scope.list()) && self.strategy.compact(scope.list()).await?;
-            scope.close();
-            Ok(changed)
+            self.compact_with(messages, &CompactionContext::default())
+                .await
         })
     }
 
@@ -55,7 +55,7 @@ impl<S: CompactionStrategy> CompactionStrategy for ConditionalStrategy<S> {
     ) -> BoxFuture<'a, Result<bool>> {
         Box::pin(async move {
             let mut scope = Scope::open(messages);
-            let changed = self.fires(scope.list())
+            let changed = self.fires(scope.list(), context)
                 && self.strategy.compact_with(scope.list(), context).await?;
             scope.close();
             Ok(changed)
@@ -68,7 +68,7 @@ impl<S: CompactionStrategy> CompactionStrategy for ConditionalStrategy<S> {
         context: &'a CompactionContext,
     ) -> BoxFuture<'a, Result<Option<PreparedCompaction>>> {
         Box::pin(async move {
-            if self.fires(&mut messages) {
+            if self.fires(&mut messages, context) {
                 self.strategy.prepare(messages, context).await
             } else {
                 Ok(None)

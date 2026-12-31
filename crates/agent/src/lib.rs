@@ -8,6 +8,8 @@
 //! - [`FilteredProvider`] decides which messages a context provider sees.
 //! - [`SessionRoutes`] gives each session its own choice between several models.
 //! - [`ProvidedAgent`] gives context providers to an agent that takes none itself.
+//! - [`enqueue_messages`] gives a run a message while it works, and [`pending_approvals`] names what waits for a person.
+//! - [`SaveGate`] holds the saves of a run back until a check allowed its answer.
 //! - [`with_middleware`] and [`finish_run`]: help for an agent whose work happens in another program.
 //!
 //! The rules for a store of your own are in [`HistoryStore`](agent_framework_core::HistoryStore). [`new_messages`] finds what such a
@@ -25,7 +27,10 @@ mod session_routes;
 mod store;
 
 pub use agent_client::AgentClient;
-pub use agent_framework_engine::STOPPED_ANSWER;
+pub use agent_framework_engine::{
+    HeldSaves, STOPPED_ANSWER, SaveGate, SessionInbox, answer_to, enqueue_messages,
+    pending_approval_ids, pending_approvals, pending_messages,
+};
 pub use agent_tool::{AgentTool, child_values};
 pub use chat::{
     ChatAgent, ChatAgentBuilder, KeptQuestion, OwnKeys, RunClient, RunHistory, RunToolSources,

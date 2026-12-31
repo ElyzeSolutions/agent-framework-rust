@@ -15,6 +15,7 @@ pub struct AssistantMessageItem {
 /// A text of the assistant with its sources.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename = "output_text")]
+#[non_exhaustive]
 pub struct AssistantMessageContent {
     /// The sources of the text.
     #[serde(default)]
@@ -36,6 +37,7 @@ impl AssistantMessageContent {
 /// A source at a place in a text.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename = "annotation")]
+#[non_exhaustive]
 pub struct Annotation {
     /// The source.
     pub source: Source,

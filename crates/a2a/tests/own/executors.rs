@@ -19,10 +19,7 @@ struct Quick;
 
 impl AgentExecutor for Quick {
     fn execute(&self, context: ExecutorContext) -> Events {
-        let place = TaskPlace {
-            task_id: context.task_id,
-            context_id: context.context_id,
-        };
+        let place = TaskPlace::new(context.task_id, context.context_id);
         stream::iter([Ok(place.status(TaskState::Completed, None))]).boxed()
     }
 

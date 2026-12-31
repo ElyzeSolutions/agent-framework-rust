@@ -9,6 +9,7 @@ use super::ThreadItem;
 ///
 /// It does not say whose it is, because `ChatKit` does not know people. Keep the owner beside it, and read a thread only with both.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Thread {
     /// The id.
     pub id: String,
@@ -31,6 +32,20 @@ pub struct Thread {
 }
 
 impl Thread {
+    /// An open thread without a title and without items.
+    #[must_use]
+    pub fn new(id: impl Into<String>, created_at: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            title: None,
+            created_at: created_at.into(),
+            status: ThreadStatus::Active,
+            allowed_image_domains: None,
+            metadata: JsonMap::new(),
+            items: Page::default(),
+        }
+    }
+
     /// The thread for the browser, without hidden items and without the values that are only for the program.
     #[must_use]
     pub fn for_browser(mut self) -> Self {
@@ -43,6 +58,7 @@ impl Thread {
 /// Whether a person can write into a thread.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ThreadStatus {
     /// Yes.
     #[default]

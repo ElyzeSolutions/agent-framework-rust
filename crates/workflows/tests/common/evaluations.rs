@@ -90,11 +90,11 @@ pub fn done(id: &str, answer: Vec<Message>, asked: &[&str]) -> Vec<DataValue> {
     if !asked.is_empty() {
         full_conversation.extend(answer.iter().cloned());
     }
-    vec![DataValue::new(AgentExecutorResponse {
-        executor_id: id.to_owned(),
-        agent_response: AgentResponse::new(answer),
+    vec![DataValue::new(AgentExecutorResponse::new(
+        id,
+        AgentResponse::new(answer),
         full_conversation,
-    })]
+    ))]
 }
 
 /// Lets each item pass, and remembers the names of the runs and their items.

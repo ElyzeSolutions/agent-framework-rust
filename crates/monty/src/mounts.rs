@@ -11,6 +11,7 @@ pub const WORKSPACE_PATH: &str = "/input";
 
 /// What the code can do with a mount.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum MountMode {
     /// The code can write, but only in memory. The folder does not change, and the files are lost after the run.
     #[default]

@@ -46,6 +46,10 @@ fn scope_of(name: &'static str) -> InstrumentationScope {
         .build()
 }
 
+// Crates of others, for their types in this interface. The README names the versions.
+pub use opentelemetry;
+pub use tracing_subscriber;
+
 /// The example of the README compiles.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

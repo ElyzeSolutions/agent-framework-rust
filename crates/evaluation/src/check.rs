@@ -14,6 +14,7 @@ const THRESHOLD: f64 = 0.5;
 
 /// What a check says about one item.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct CheckResult {
     /// The item is good.
     pub passed: bool,

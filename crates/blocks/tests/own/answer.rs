@@ -69,11 +69,7 @@ fn a_slow_reader_gets_one_event() {
     ];
     assert_eq!(
         answer.changes_since(0),
-        Since::Changes(Changes {
-            first: 1,
-            last: 5,
-            ops
-        })
+        Since::Changes(Changes::new(1, 5, ops))
     );
     assert_eq!(answer.changes_since(5), Since::Nothing);
 }

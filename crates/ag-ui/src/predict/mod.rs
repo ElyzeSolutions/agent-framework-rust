@@ -14,6 +14,7 @@ use reader::ArgumentReader;
 
 /// Says which argument of which tool is a field of the state.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct PredictState {
     /// The field of the state.
     pub state_key: String,

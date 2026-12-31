@@ -56,6 +56,10 @@ fn invalid(text: impl Into<String>) -> Error {
     Error::new(ErrorKind::InvalidValue, text)
 }
 
+// Crates of others, for their types in this interface. The README names the versions.
+pub use anyhow;
+pub use chrono;
+
 /// The example of the README compiles.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

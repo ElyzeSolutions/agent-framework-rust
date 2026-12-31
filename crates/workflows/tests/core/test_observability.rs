@@ -136,8 +136,7 @@ async fn test_create_edge_group_processing_span() {
 async fn test_create_edge_group_processing_span_invalid_link() {
     let recorder = Recorder::start();
     over_edge(&recorder, None, |message| {
-        let traceparent = "invalid-format".to_owned();
-        let wrong = agent_framework_core::telemetry::TraceContext { traceparent };
+        let wrong = agent_framework_core::telemetry::TraceContext::from_header("invalid-format");
         message.trace_contexts = vec![wrong];
     })
     .await;

@@ -88,6 +88,7 @@ pub fn qualify_request_id(executor: &str, ordinal: u64, request: &str) -> String
 
 /// The first step of a request path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RequestHop<'a> {
     /// The executor that started the inner workflow.
     pub executor: &'a str,

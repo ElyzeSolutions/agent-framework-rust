@@ -43,6 +43,7 @@ pub struct Pipes {
 /// To drop it ends the whole tree at once, also in the middle of [`Self::kill`]. Call [`Self::release`] when the work ended well and
 /// the programs in the background can go on.
 #[derive(Debug)]
+#[must_use = "the program ends when this value is dropped"]
 pub struct Process {
     tree: Tree,
     exit: watch::Receiver<Option<i32>>,

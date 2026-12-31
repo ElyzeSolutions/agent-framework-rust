@@ -22,6 +22,17 @@ async fn ask() -> Result<String> {
 - `hosting`: the conversions for a server of your own. On by default.
 - `workflows`: the same for a workflow.
 
+## Crates of others
+
+Types of these crates are in the interface. Use them from here, then your program needs no second version. A new major version of one of
+them comes only with a new version of this package that can break your code.
+
+- `a2a-lf` 0.4: `agent_framework_a2a::protocol`.
+- `a2a-client-lf` 0.3: `agent_framework_a2a::transport`, with the feature `client`.
+- `a2a-server-lf` 0.6: `agent_framework_a2a::server`, with the feature `server`.
+- `axum` 0.8: `agent_framework_a2a::axum`, with the feature `server`.
+- `reqwest` 0.13: `agent_framework_a2a::reqwest`, with the feature `client`.
+
 ## Logs
 
 The library `a2a-client-lf` writes whole messages at the level `debug`, with the address of the agent and its query. Keep its targets

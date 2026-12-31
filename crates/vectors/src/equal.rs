@@ -45,7 +45,7 @@ pub(crate) fn compare_numbers(left: &Number, right: &Number) -> Ordering {
     clippy::cast_possible_truncation,
     reason = "the float is inside of the range, and its part after the point is compared on its own"
 )]
-fn compare_whole(whole: i128, float: f64) -> Ordering {
+pub(crate) fn compare_whole(whole: i128, float: f64) -> Ordering {
     // All integers of JSON are far inside of this range.
     if float.abs() >= 1e30 {
         return 0.0_f64.total_cmp(&float);

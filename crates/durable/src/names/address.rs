@@ -12,6 +12,7 @@ pub const PREFIX: &str = "dafx-";
 
 /// The generation of an address. A new generation keeps new sessions apart from the workers of an older program.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[non_exhaustive]
 pub enum AddressVersion {
     /// `dafx-<name>`.
     #[default]
@@ -68,6 +69,7 @@ impl TryFrom<u64> for AddressVersion {
 ///
 /// The key is visible in the scheduler, in its dashboard and in logs. Use a random one, not the name or the address of a person.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct AgentSessionId {
     /// The name of the agent.
     pub name: String,

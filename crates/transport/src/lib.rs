@@ -109,6 +109,12 @@ impl<T: Transport + ?Sized> Transport for Arc<T> {
     }
 }
 
+// Crates of others, for their types in this interface. The README names the versions.
+pub use bytes;
+pub use http;
+#[cfg(feature = "reqwest")]
+pub use reqwest;
+
 /// The example of the README compiles.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

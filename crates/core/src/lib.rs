@@ -12,6 +12,19 @@
 //! - [`Settings`]: what a client reads from a file and from the environment.
 //! - [`telemetry`]: what the parts tell about their work.
 //!
+//! A new field in a struct with a default is not a breaking change. So write `..Default::default()` at the end, also when you set all
+//! fields.
+//!
+//! ```
+//! use agent_framework_core::ChatOptions;
+//!
+//! let options = ChatOptions {
+//!     temperature: Some(0.2),
+//!     ..Default::default()
+//! };
+//! # assert!(options.model.is_none());
+//! ```
+//!
 //! Each border is a small trait. So a part can change without the others, and a test can replace each part.
 
 mod agent;
@@ -89,6 +102,11 @@ use std::pin::Pin;
 
 /// A future that a trait object can return.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+// Crates of others, for their types in this interface. The README names the versions.
+#[cfg(feature = "schema")]
+pub use schemars;
+pub use serde_json;
 
 /// The example of the README compiles.
 #[cfg(doctest)]

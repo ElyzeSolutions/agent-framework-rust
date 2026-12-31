@@ -249,3 +249,27 @@ async fn a_failed_run_of_a_checkpoint_leaves_no_message_in_a_join() {
     assert!(parts.run("b1").await);
     assert_eq!(taken(&parts.batches), Vec::<Vec<String>>::new());
 }
+
+/// The checkpoint has a message of an earlier good run and one of the run that then fails. In another process the failure brings back
+/// the same as without the restore.
+#[tokio::test]
+async fn a_failed_run_of_a_checkpoint_keeps_what_a_good_run_left_in_a_join() {
+    let first = parts();
+    let storage = Arc::new(InMemoryCheckpointStorage::new());
+    let store = || Arc::<InMemoryCheckpointStorage>::clone(&storage);
+    assert!(first.run("a1").await);
+    let run = first.workflow.run("late".to_owned()).storage(store());
+    run.await.unwrap_err();
+    let name = first.workflow.name().to_owned();
+    let all = storage.list(&name).await.unwrap();
+    assert!(all.len() > 1, "{all:?}");
+    for checkpoint in all {
+        let other = parts();
+        let run = other.workflow.resume().checkpoint(checkpoint.checkpoint_id);
+        run.storage(store()).await.unwrap_err();
+        assert!(other.run("b1").await);
+        assert_eq!(taken(&other.batches), [["a1", "b1"]]);
+    }
+    assert!(first.run("b1").await);
+    assert_eq!(taken(&first.batches), [["a1", "b1"]]);
+}

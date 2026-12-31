@@ -21,6 +21,7 @@ pub struct UriPolicy(Option<BTreeSet<String>>);
 
 /// What happens with an address that is not allowed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Disallowed {
     /// The request is refused.
     Refuse,

@@ -223,7 +223,7 @@ async fn many_conversations_of_one_person_keep_the_one_of_another() {
     let ana = Owner::new("ana").unwrap();
     for number in 0..1000 {
         let key = state.key(&ana, &number.to_string()).unwrap();
-        state.open(&key, &StopToken::new()).await.unwrap();
+        drop(state.open(&key, &StopToken::new()).await.unwrap());
     }
     assert_eq!(ask().await, ["count:2"]);
 }
@@ -231,7 +231,7 @@ async fn many_conversations_of_one_person_keep_the_one_of_another() {
 /// Opens a turn and drops it at once.
 async fn visit(state: &WorkflowState, id: &str) {
     let key = key(state, id);
-    state.open(&key, &StopToken::new()).await.unwrap();
+    drop(state.open(&key, &StopToken::new()).await.unwrap());
 }
 
 async fn count(state: &WorkflowState, id: &str) -> Vec<String> {

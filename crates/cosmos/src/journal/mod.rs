@@ -77,11 +77,9 @@ impl CosmosJournal {
         let text = found.as_ref().and_then(|found| found.document.as_ref());
         let text = text
             .and_then(document::text)
-            .ok_or_else(document::unreadable)?;
-        Ok(Some(SavedNote {
-            text: text.to_owned(),
-            revision: revision(found)?,
-        }))
+            .ok_or_else(document::unreadable)?
+            .to_owned();
+        Ok(Some(SavedNote::new(text, revision(found)?)))
     }
 
     async fn write_one(

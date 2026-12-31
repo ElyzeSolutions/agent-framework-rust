@@ -103,10 +103,7 @@ fn test_approval_decision_survives_snapshot_and_request_id_reuse() {
     let answer = "response-with-staged-decision";
     let session = Session::new();
     issued(&session, "first-occurrence");
-    let decided = Decided {
-        response_id: answer,
-        user: Some("approver-1"),
-    };
+    let decided = Decided::new(answer, Some("approver-1"));
     let ids = [("mcpr_caller_facing_id", "reused-native-id")];
     decided.stage(&session, &ids, true).unwrap();
 

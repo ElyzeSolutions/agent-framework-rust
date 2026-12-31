@@ -78,10 +78,9 @@ impl ShellExecutor for Slow {
                 return Ok(said("VERSION=5.0\nCWD=/r\n", ""));
             }
             tokio::time::sleep(timeout.unwrap()).await;
-            Ok(ShellResult {
-                timed_out: true,
-                ..said("half a version", "")
-            })
+            let mut result = said("half a version", "");
+            result.timed_out = true;
+            Ok(result)
         })
     }
 }
@@ -222,16 +221,16 @@ async fn test_before_run_extends_instructions() {
 
 #[test]
 fn test_default_formatter_powershell_block_uses_pwsh_idioms() {
-    let text = default_instructions(&ShellEnvironment {
-        family: ShellFamily::PowerShell,
-        os_description: "Windows 11".to_owned(),
-        shell_version: Some("7.4.0".to_owned()),
-        working_directory: r"C:\repo".to_owned(),
-        tool_versions: vec![
+    let text = default_instructions(&ShellEnvironment::new(
+        ShellFamily::PowerShell,
+        "Windows 11",
+        Some("7.4.0".to_owned()),
+        r"C:\repo",
+        vec![
             ("git".to_owned(), Some("2.40".to_owned())),
             ("rust".to_owned(), None),
         ],
-    });
+    ));
     let expected = r"## Shell environment
 You are operating a PowerShell 7.4.0 session on Windows 11.
 Use PowerShell idioms, NOT bash:

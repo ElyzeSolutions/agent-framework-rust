@@ -100,19 +100,14 @@ impl BedrockEmbeddingClient {
             .and_then(|vector| vector.iter().map(Value::as_f64).collect());
         let vector = vector
             .ok_or_else(|| unreadable("Bedrock embedding response has no list of numbers."))?;
+        // The models work with 32 bit. The service sends the numbers with more digits than they have.
+        let vector = Vector::F64(vector).to_f32().ok_or_else(|| {
+            unreadable("Bedrock embedding response has a number that is too large for a vector.")
+        })?;
         let tokens = answer.get("inputTextTokenCount").and_then(Value::as_i64);
-        let embedding = Embedding::new(Vector::F32(shortened(&vector))).model(model);
+        let embedding = Embedding::new(Vector::F32(vector)).model(model);
         Ok((embedding, tokens.unwrap_or_default()))
     }
-}
-
-/// The models work with 32 bit.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "the service sends 32 bit numbers with more digits than they have"
-)]
-fn shortened(vector: &[f64]) -> Vec<f32> {
-    vector.iter().map(|number| *number as f32).collect()
 }
 
 fn body(input: &Content, options: &EmbeddingOptions) -> Result<Vec<u8>> {

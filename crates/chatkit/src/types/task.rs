@@ -7,16 +7,34 @@ use super::open::open_enum;
 
 /// One step in a thread.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct TaskItem {
     /// The step.
     pub task: Task,
 }
 
+impl TaskItem {
+    /// One step.
+    #[must_use]
+    pub fn new(task: Task) -> Self {
+        Self { task }
+    }
+}
+
 /// Some steps in a thread.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct WorkflowItem {
     /// The steps.
     pub workflow: Workflow,
+}
+
+impl WorkflowItem {
+    /// Some steps.
+    #[must_use]
+    pub fn new(workflow: Workflow) -> Self {
+        Self { workflow }
+    }
 }
 
 /// Some steps with one title.
@@ -38,6 +56,7 @@ pub struct Workflow {
 /// The title of some steps.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
+#[non_exhaustive]
 pub enum WorkflowSummary {
     /// A text.
     Custom {

@@ -16,6 +16,14 @@ fn measure(metrics: &dyn MeterProvider) {
 }
 ```
 
+## Crates of others
+
+Types of these crates are in the interface. Use them from here, then your program needs no second version. A new major version of one of
+them comes only with a new version of this package that can break your code.
+
+- `opentelemetry` 0.33: `agent_framework_opentelemetry::opentelemetry`.
+- `tracing-subscriber` 0.3: `agent_framework_opentelemetry::tracing_subscriber`.
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

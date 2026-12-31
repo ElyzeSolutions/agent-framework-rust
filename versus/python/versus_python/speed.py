@@ -7,6 +7,7 @@ work with the other framework.
 import asyncio
 import json
 import logging
+import resource
 import sys
 import time
 import warnings
@@ -98,7 +99,9 @@ async def work(plan: dict[str, Any], url: str) -> dict[str, Any]:
 
 
 def peak_mb() -> float | None:
-    """The same file as the one that the Rust program reads. Only Linux has it."""
+    """The same source as in the Rust program: a file on Linux, and the system on macOS, which counts in bytes."""
+    if sys.platform == "darwin":
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 / 1024
     status = Path("/proc/self/status")
     if not status.exists():
         return None

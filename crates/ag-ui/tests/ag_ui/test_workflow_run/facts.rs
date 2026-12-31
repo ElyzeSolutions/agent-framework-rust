@@ -7,12 +7,7 @@ use crate::support::workflow::{say, written};
 use crate::support::*;
 
 fn asked(request_id: &str, data: DataValue) -> RequestInfo {
-    RequestInfo {
-        request_id: request_id.to_owned(),
-        source_executor_id: "asker".to_owned(),
-        data,
-        response_type: DataType::Any,
-    }
+    RequestInfo::new(request_id, "asker", data, DataType::Any)
 }
 
 fn cards(data: Value) -> Value {
@@ -23,13 +18,7 @@ fn cards(data: Value) -> Value {
 }
 
 fn failed(error_type: &str, message: &str) -> WorkflowEvent {
-    let details = ErrorDetails {
-        error_type: error_type.to_owned(),
-        message: message.to_owned(),
-        traceback: None,
-        executor_id: None,
-        extra: None,
-    };
+    let details = ErrorDetails::named(error_type, message);
     WorkflowEvent::Failed { details }
 }
 

@@ -30,7 +30,8 @@ pub(crate) async fn vectors(
     }
     let vectors = answer.iter().map(|embedding| embedding.vector.to_f32());
     let vectors: Option<Vec<_>> = vectors.collect();
-    let vectors = vectors.ok_or_else(|| unusable("The embeddings are not lists of numbers."))?;
+    let vectors =
+        vectors.ok_or_else(|| unusable("The embeddings are not lists of 32 bit numbers."))?;
     let length = vectors.first().map_or(0, Vec::len);
     if !vectors.is_empty() && length == 0 {
         return Err(unusable("An embedding must not be empty."));

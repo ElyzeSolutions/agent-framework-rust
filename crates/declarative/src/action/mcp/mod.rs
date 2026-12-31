@@ -27,6 +27,7 @@ use output::Output;
 /// [`shown_arguments`](Self::shown_arguments). The headers are not a part of the question, because they can hold a secret.
 /// When their values change until the answer, the workflow asks again.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct McpToolApprovalRequest {
     /// The id of the question. The run of the workflow uses the same one.
     pub request_id: String,

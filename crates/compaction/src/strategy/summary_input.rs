@@ -7,6 +7,7 @@ use crate::summary_text::message_lines;
 
 /// The messages for one summary.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SummaryInput {
     /// The places of the chosen groups.
     pub groups: Vec<usize>,

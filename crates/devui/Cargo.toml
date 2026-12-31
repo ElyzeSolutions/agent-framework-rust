@@ -23,22 +23,29 @@ path = "src/bin/devui.rs"
 required-features = ["cli"]
 
 [features]
-default = ["cli", "declarative", "ui"]
+default = ["cli", "declarative", "http", "ui"]
 # The program `devui`. It uses the models of the settings of `OpenAI` and shows the definitions of a folder.
-cli = ["declarative", "dep:agent-framework-rust-openai", "tokio/signal", "tracing-subscriber/fmt"]
+cli = ["declarative", "http", "dep:agent-framework-rust-openai", "tokio/signal", "tracing-subscriber/fmt"]
 # Reads agents and workflows from YAML files.
-declarative = ["dep:agent-framework-rust-declarative"]
+declarative = ["dep:agent-framework-rust-declarative", "agent-framework-rust-declarative/mcp"]
+# The ready way to other servers, with TLS: another screen, a dashboard and the service of OpenAI. Without it the program brings a
+# transport for each one.
+http = [
+  "agent-framework-rust-declarative?/http",
+  "agent-framework-rust-openai?/reqwest",
+  "agent-framework-rust-transport/reqwest",
+]
 # The web files of the screen, made by Microsoft (MIT licence, see `ui/LICENSE`).
 ui = ["dep:flate2"]
 
 [dependencies]
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
-agent-framework-rust-declarative = { workspace = true, optional = true }
+agent-framework-rust-declarative = { path = "../declarative", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-hosting = { workspace = true, features = ["axum"] }
-agent-framework-rust-openai = { workspace = true, optional = true }
+agent-framework-rust-openai = { path = "../openai", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-program.workspace = true
-agent-framework-rust-transport.workspace = true
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
 agent-framework-rust-workflows.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 base64.workspace = true

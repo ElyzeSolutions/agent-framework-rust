@@ -42,12 +42,12 @@ fn supports<Q: WorkflowData, A: WorkflowData>(executor: &Executor) -> bool {
 }
 
 fn reply<Q: WorkflowData, A: WorkflowData>(question: Q, answer: A) -> WorkflowMessage {
-    let request = RequestInfo {
-        request_id: "request".into(),
-        source_executor_id: "test_executor".into(),
-        data: DataValue::new(question),
-        response_type: A::data_type(),
-    };
+    let request = RequestInfo::new(
+        "request",
+        "test_executor",
+        DataValue::new(question),
+        A::data_type(),
+    );
     WorkflowMessage::answer(request, DataValue::new(answer))
 }
 

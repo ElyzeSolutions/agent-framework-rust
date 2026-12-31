@@ -4,11 +4,12 @@ This page takes you from an empty folder to an agent that answers, and then thro
 
 ## Your first agent
 
-1. Make a program and add the dependencies. There is no release yet, so the framework comes from the repository.
+1. Make a program and add the dependencies. Each part, for example a client for another model, is a
+   [feature](../crates/agent-framework-rust/README.md#features) of the one package.
 
    ```toml
    [dependencies]
-   agent-framework-rust = { git = "https://github.com/ElyzeSolutions/agent-framework-rust", features = ["openai"] }
+   agent-framework-rust = { version = "0.1", features = ["openai"] }
    schemars = "1"
    serde = { version = "1", features = ["derive"] }
    tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

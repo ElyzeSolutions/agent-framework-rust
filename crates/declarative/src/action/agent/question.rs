@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// `messages` can have the question whether a tool of the agent can run. Then a message with the answer to it is necessary.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct AgentExternalInputRequest {
     /// The id of the question. The run of the workflow uses the same one.
     pub request_id: String,

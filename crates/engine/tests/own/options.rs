@@ -8,7 +8,8 @@ use agent_framework_core::{
 use agent_framework_testkit::{FakeClient, Play, TestAgent, answer, options, say};
 use serde_json::json;
 
-use super::{call, gives};
+use super::recovery::storing;
+use super::{call, gives, with_conversation};
 
 /// Changes the options of the first request.
 fn first(change: impl Fn(&mut ChatOptions) + Send + Sync + 'static) -> MiddlewareSet {
@@ -126,4 +127,26 @@ async fn the_mark_of_a_saved_answer_stays_with_the_loop() {
             .iter()
             .all(|one| one.options.conversation_id.is_none())
     );
+}
+
+/// The service accepted the request before the change turns out to be wrong. So its results do not go there again.
+#[tokio::test]
+async fn a_wrong_change_sends_no_result_twice() {
+    let client = FakeClient::new([
+        with_conversation(answer(vec![call("1", "work")]), "resp_1"),
+        with_conversation(say("done"), "resp_2"),
+        with_conversation(say("too much"), "resp_3"),
+    ]);
+    let change = from_fn(|context: &mut ChatContext, next| {
+        if context.request.call.index == 2 {
+            context.request.options.tools.push(gives("work", "other"));
+        }
+        Box::pin(async move { next.run(context).await })
+    });
+    let mut agent = TestAgent::new(&storing(client.clone()), &[gives("work", "ok")]);
+    agent.middleware = MiddlewareSet::new().with_chat(change);
+    let end = agent.run(&Session::new(), ["go"], false).await.end;
+    let error = end.unwrap_err().to_string();
+    assert!(error.contains("work"), "{error}");
+    assert_eq!(client.requests().len(), 2);
 }

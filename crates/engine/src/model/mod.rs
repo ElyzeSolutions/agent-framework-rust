@@ -32,9 +32,15 @@ use progress::{Progress, Tries};
 /// A complete answer of the service.
 pub(crate) struct Answer {
     pub(crate) response: ChatResponse,
-    /// The observer gets it after the run took the answer over. When the observer stops the run then, nothing goes to the service a
-    /// second time.
-    pub(crate) ended: RunEvent,
+    pub(crate) ended: Ended,
+}
+
+/// The end of a call that the service accepted. The run takes the answer over first and gives this to [`Run::end_call`] then. So an
+/// error here never sends anything to the service a second time.
+pub(crate) struct Ended {
+    event: RunEvent,
+    /// Whether the run could keep what middleware changed in the options.
+    changes: Result<()>,
 }
 
 /// One request of the run.
@@ -71,7 +77,7 @@ impl Run {
                 self.follow_service(&response);
                 self.follow_late(before, &response);
                 let kept = cleared.and_then(|()| self.keep_unstarted(&response));
-                let verdict = self.setup.observe(ended).await;
+                let verdict = self.end_call(ended).await;
                 match kept.and(verdict) {
                     Ok(()) => Ok(response),
                     Err(error) => {
@@ -108,12 +114,18 @@ impl Run {
             out: self.setup.has_updates().then_some(out),
         };
         let answer = self.call_model(ask).await?;
-        let verdict = self.setup.observe(answer.ended).await;
+        let verdict = self.end_call(answer.ended).await;
         verdict.map(|()| answer.response)
     }
 
+    /// Tells the observer the end of a call. The error is of the observer, or of a change that middleware made.
+    pub(crate) async fn end_call(&self, ended: Ended) -> Result<()> {
+        let verdict = self.setup.observe(ended.event).await;
+        ended.changes.and(verdict)
+    }
+
     /// Sends one request through the complete chain and reads its answer. The observer gets one start and one end, for each way it
-    /// can end. The caller must give it the end that comes with an answer.
+    /// can end. The caller must give the end that comes with an answer to [`Run::end_call`].
     pub(crate) async fn call_model(&mut self, ask: Ask<'_>) -> Result<Answer> {
         self.setup.check_stop()?;
         self.calls += 1;
@@ -130,12 +142,12 @@ impl Run {
         // On the heap, so the state of a run that waits for a tool stays small.
         let result = Box::pin(self.send_and_read(ask, tries.clone(), &mut progress)).await;
         let tries = tries.map_or(1, |tries| tries.count());
-        let mut ended = progress.end(index, tries);
-        let response = match result {
-            Ok(response) => response,
+        let mut event = progress.end(index, tries);
+        let (response, changes) = match result {
+            Ok(done) => done,
             Err(error) => {
                 // The first error wins.
-                let _ = self.setup.observe(ended).await;
+                let _ = self.setup.observe(event).await;
                 self.open_text = progress.into_text();
                 return Err(error);
             }
@@ -145,7 +157,7 @@ impl Run {
             usage,
             calls,
             ..
-        } = &mut ended
+        } = &mut event
         {
             finish_reason.clone_from(&response.finish_reason);
             usage.clone_from(&response.usage_details);
@@ -158,15 +170,17 @@ impl Run {
         if response.usage_details.is_some() {
             self.last_usage.clone_from(&response.usage_details);
         }
+        let ended = Ended { event, changes };
         Ok(Answer { response, ended })
     }
 
+    /// The answer, and whether the run could keep the changes of the options.
     async fn send_and_read(
         &mut self,
         ask: Ask<'_>,
         tries: Option<Arc<Tries>>,
         progress: &mut Progress,
-    ) -> Result<ChatResponse> {
+    ) -> Result<(ChatResponse, Result<()>)> {
         let mut values = self.setup.values.clone();
         if let Some(tries) = tries {
             // The client tells this observer when it waits for its next try.
@@ -193,9 +207,9 @@ impl Run {
         let reply = self.run_chain(&mut context).await;
         // Also after an error: a settlement can come next.
         let now = std::mem::take(&mut context.request.options);
-        options::keep_changes(&mut self.options, &self.tools, given, now)?;
-        let reply = reply?;
-        self.read(reply, ask.purpose, ask.out, progress).await
+        let changes = options::keep_changes(&mut self.options, &self.tools, given, now);
+        let read = self.read(reply?, ask.purpose, ask.out, progress);
+        Ok((read.await?, changes))
     }
 
     /// Runs the chat middleware and opens the request. It ends when the service accepted or refused the request. A stop ends the

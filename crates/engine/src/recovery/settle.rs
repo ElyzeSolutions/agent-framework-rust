@@ -51,8 +51,10 @@ impl Run {
             Ok(Answer { response, ended }) => {
                 self.close_record(true);
                 self.follow_service(&response);
-                if self.setup.observe(ended).await.is_err() {
-                    tracing::warn!("The observer stopped a run that has another error already.");
+                if self.end_call(ended).await.is_err() {
+                    tracing::warn!(
+                        "A run that has another error already has an error at the end of its settlement too."
+                    );
                 }
             }
             Err(error) if self.keep_accepted(&error) => {
@@ -139,7 +141,7 @@ impl Run {
         };
         self.close_record(true);
         let taken = self.take_settlement(&settled, response);
-        let verdict = self.setup.observe(ended).await;
+        let verdict = self.end_call(ended).await;
         if let Err(error) = taken.and(verdict) {
             self.keep_answer(response);
             return Err(error);

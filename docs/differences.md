@@ -541,8 +541,19 @@ This file lists what this version does in another way on purpose.
 - A run that its caller left saves no history: no half text, and no call without a result, which the service would refuse in each later
   turn. Finished results, and a note for each tool that was stopped, wait in the session. The next run sends them, and the same
   question again is not doubled. In Python the history has the half text or nothing, depending on the moment.
-- When no tool had started, the session has nothing of this run, also not the question. A program that wants to keep the half text has to
-  save it itself.
+- When no tool had started, the session has nothing of this run, also not the question.
+- `ChatAgentBuilder::save_stopped_runs`, or the value `SaveStoppedRuns` for one run, keeps the question and the half answer. Python does
+  not have it. It is off, unless the program asks for it. .NET has it as `PersistPartialMessagesOnCancellation`, and the mark on the
+  messages has the same name. These points differ from .NET:
+  - It also works when the reader drops the stream, and for a run without a stream (then only the question and the finished rounds
+    exist). After a drop, the session has the messages, and the next run writes them to the history.
+  - An open call stays, and gets a result that says if its tool had started. .NET removes the call, so the model does not know that a
+    tool can have had an effect.
+  - A call without the end of its arguments, a reasoning without its signature, and an empty message go away. A service refuses them.
+  - When the save fails, the next run saves the messages.
+  - When a middleware refused the answer or tried again, nothing of that answer stays. With a closed `SaveGate`, only the question
+    stays. Without a gate, the session gets the text of the model as it came, also when a middleware had not shown it yet.
+  - A stop while an agent middleware works before the run keeps nothing, because nobody has allowed the question yet.
 - What a failed run left goes to the service as history does: without the item ids of the older answer.
 
 **History**
@@ -554,10 +565,20 @@ This file lists what this version does in another way on purpose.
   answer to a question that is not in the history.
 - The counters of a run wait in the session also when a batch has an approval and a call of the host. Python loses them.
 
+**An agent as a tool that shares the session**
+
+- The inner agent gets the values of the program, and nothing that the framework or the outer agent keeps in the session. A key that
+  starts with `_` belongs to the framework. Python shares each key that is not in its list, for example late messages.
+- The conversation of the outer agent is private too. With Python, both agents use the key `in_memory`: the inner agent reads the outer
+  conversation, and writes its own one into it. With one save for each model call, its messages come between a call and its result, and
+  the service refuses the next request. An inner agent with a history under its own id still remembers its earlier calls.
+
 **Compaction**
 
-- The answer and the history have only what the model and the tools said. The marks, the ids and the short texts of compaction stay inside
-  of the framework. In Python they are visible without a stream, but not with one.
+- The answer has only what the model and the tools said. The history also has the marks, the ids and the summaries of compaction, with a
+  stream and without one, so the next run leaves out the same messages. Python writes them into the answer and into the history, but
+  only without a stream. A group or a summary that also has messages from before the run stays out of the history.
+- The id that compaction gives to a message has a random part. In Python the messages of two runs get the same ids.
 - A summary replaces its messages for good. In Python they come back when the summary also has the message of the person, and the next
   summary costs one more request.
 - `ContextWindowCompactionStrategy` also counts the instructions and the tools of a request. Python counts only the messages, so the request

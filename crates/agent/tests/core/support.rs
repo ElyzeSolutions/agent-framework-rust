@@ -5,9 +5,10 @@ use std::sync::{Arc, Mutex};
 use agent_framework_agent::{ChatAgent, HistoryMode, Providers, RunEnd};
 use agent_framework_core::types::{AgentResponse, Content, JsonMap, Message, Result, Role};
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, BoxFuture, ContextProvider, History, HistoryStore, RunRequest,
-    Session, Turn,
+    Agent, AgentInfo, AgentStream, BoxFuture, ContextProvider, History, HistoryStore, Run,
+    RunRequest, Session, Turn,
 };
+use agent_framework_testkit::{contents, in_time};
 use serde_json::Value;
 
 /// A store with fixed messages. It remembers what an agent saves.
@@ -94,6 +95,24 @@ pub async fn run(
     )
     .await;
     loaded
+}
+
+/// One run, read as updates or as one answer.
+pub async fn play<A: Agent + ?Sized>(run: Run<'_, A>, is_streamed: bool) -> Result<AgentResponse> {
+    if is_streamed {
+        in_time(run.stream().finish()).await
+    } else {
+        in_time(run).await
+    }
+}
+
+/// The answers of a person to all requests for an approval.
+pub fn approvals(answer: &AgentResponse, is_yes: bool) -> Vec<Content> {
+    let contents = contents(&answer.messages).into_iter();
+    let answers = contents.filter_map(|content| content.to_approval_response(is_yes).ok());
+    let answers: Vec<_> = answers.collect();
+    assert_ne!(answers.len(), 0);
+    answers
 }
 
 /// An agent that shows each request to the test before the real agent gets it.

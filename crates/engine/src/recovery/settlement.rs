@@ -35,6 +35,9 @@ struct Segment {
     request_keys: Vec<String>,
     /// The calls and the results.
     messages: Vec<Message>,
+    /// Somebody stopped the run, and the program keeps such runs. The Python version does not know the field.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    is_stopped: bool,
     #[serde(flatten)]
     other: JsonMap,
 }
@@ -55,6 +58,8 @@ struct SavedSegment {
     input_messages: Vec<Value>,
     request_keys: Vec<String>,
     messages: Vec<Value>,
+    #[serde(default)]
+    is_stopped: bool,
     #[serde(flatten)]
     other: JsonMap,
 }
@@ -76,6 +81,7 @@ impl TryFrom<SavedSettlement> for Settlement {
                 input_messages: read(run.input_messages)?,
                 request_keys: run.request_keys,
                 messages: read(run.messages)?,
+                is_stopped: run.is_stopped,
                 other: run.other,
             });
         }
@@ -147,6 +153,7 @@ impl Settlement {
             request_keys: keys.unwrap_or_else(|| keys_of(&input.messages)),
             input_messages: input.messages,
             messages: made,
+            is_stopped: false,
             other: JsonMap::new(),
         });
         self.run_inputs_added = true;
@@ -193,6 +200,46 @@ pub(super) fn add(session: &Session, input: Input, made: Vec<Message>) -> Result
             record.add(input, made);
         })
         .map_err(damaged)
+}
+
+/// Writes what a stopped run made. A text can be all that it has. The caller does not send the same input again: a text that comes a
+/// second time is a new one. `is_complete`: the messages are all that the session knows.
+pub(super) fn add_stopped(
+    session: &Session,
+    input: Vec<Message>,
+    made: Vec<Message>,
+    is_complete: bool,
+    mark: impl FnMut(&mut Message),
+) -> Result<()> {
+    if input.is_empty() && made.is_empty() && !has_input(session)? {
+        return Ok(());
+    }
+    session
+        .update(keys::SETTLEMENT, |record: &mut Settlement| {
+            if is_complete {
+                *record = Settlement::default();
+            }
+            let input = Input {
+                messages: input,
+                keys: Some(Vec::new()),
+            };
+            record.add(input, made);
+            if let Some(run) = record.runs.last_mut() {
+                run.request_keys.clear();
+                run.is_stopped = true;
+                run.messages.iter_mut().for_each(mark);
+            }
+        })
+        .map_err(damaged)
+}
+
+/// The messages of the last run, when somebody stopped it.
+pub(super) fn stopped_messages(session: &Session) -> Result<Option<Vec<Message>>> {
+    look(session, |record| {
+        let record = record.filter(|record| record.run_inputs_added)?;
+        let run = record.runs.last().filter(|run| run.is_stopped)?;
+        Some(run.messages.clone())
+    })
 }
 
 /// Adds messages to the segment of this run, when it has one.
@@ -244,6 +291,13 @@ pub(super) fn forget<'a>(
     Ok(())
 }
 
+/// True when the record has only texts. They come from an earlier run that somebody stopped, or from the person in this run.
+pub(super) fn has_only_texts(session: &Session) -> Result<bool> {
+    look(session, |record| {
+        record.is_some_and(|record| record.results().next().is_none())
+    })
+}
+
 /// The results do not exist as messages any more, only as texts.
 pub(super) fn is_covered<I: IntoIterator<Item = String>>(
     session: &Session,
@@ -265,6 +319,7 @@ pub(super) fn commit(session: &Session) -> Result<()> {
                 input_messages: Vec::new(),
                 request_keys: request_keys.unwrap_or_default(),
                 messages: Vec::new(),
+                is_stopped: false,
                 other: JsonMap::new(),
             }];
             record.run_inputs_added = true;
@@ -274,10 +329,7 @@ pub(super) fn commit(session: &Session) -> Result<()> {
 
 /// Removes a record without a result. The run ended, and a history has everything.
 pub(super) fn drop_empty(session: &Session) -> Result<()> {
-    let is_empty = look(session, |record| {
-        record.is_some_and(|record| record.results().next().is_none())
-    })?;
-    if is_empty {
+    if has_only_texts(session)? {
         session.remove(keys::SETTLEMENT);
     }
     Ok(())

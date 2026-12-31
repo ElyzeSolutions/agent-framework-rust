@@ -8,6 +8,7 @@ use agent_framework_aws::Frame;
 use agent_framework_bedrock::response::{AnswerContext, Interrupted, ServiceError, read_events};
 use agent_framework_core::types::{ChatResponse, ErrorKind, FinishReason, Result, UsageDetails};
 use agent_framework_core::{ChatClient as _, ChatStream, Delivery};
+use agent_framework_testkit::check_no_local_call;
 use agent_framework_transport::{Body, TransportError, TransportErrorKind};
 use bytes::Bytes;
 use futures_util::{StreamExt as _, stream};
@@ -232,7 +233,6 @@ async fn a_very_long_stream_is_read_fast() {
 }
 
 #[tokio::test]
-#[ignore = "finding 12"]
 async fn guardrail_stops_local_calls() {
     let mut input = events();
     input[6] = json!({"messageStop":{"stopReason":"guardrail_intervened"}});
@@ -244,4 +244,39 @@ async fn guardrail_stops_local_calls() {
             }
         }
     }
+}
+
+/// The reasons that say that the answer is not what the model wanted to say, and a reason that nobody knows.
+const NOT_CONFIRMED: [&str; 6] = [
+    "guardrail_intervened",
+    "content_filtered",
+    "max_tokens",
+    "model_context_window_exceeded",
+    "malformed_tool_use",
+    "something_new",
+];
+
+#[tokio::test]
+async fn only_a_reason_that_fits_confirms_a_call() {
+    for reason in NOT_CONFIRMED {
+        let mut input = events();
+        input[6] = json!({"messageStop": {"stopReason": reason}});
+        let stream = read(pieces(&body_of(&input), 64));
+        in_time(check_no_local_call(stream)).await.unwrap_err();
+        let content = json!([{"toolUse": {"toolUseId": "c1", "name": "a", "input": {}}}]);
+        let message = json!({"role": "assistant", "content": content});
+        let whole = json!({"output": {"message": message}, "stopReason": reason});
+        let client = client_of(&Service::json(whole), "test-model");
+        let request = hello().with_delivery(Delivery::Whole);
+        in_time(check_no_local_call(client.respond(request)))
+            .await
+            .unwrap_err();
+    }
+    // Without a call, the text of the answer is worth something.
+    let mut input = events();
+    input.drain(3..6);
+    input[3] = json!({"messageStop": {"stopReason": "guardrail_intervened"}});
+    let response = finish(pieces(&body_of(&input), 64)).await.unwrap();
+    assert_eq!(response.finish_reason, Some(FinishReason::CONTENT_FILTER));
+    assert_eq!(response.text(), "Grüezi");
 }

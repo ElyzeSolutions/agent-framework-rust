@@ -146,6 +146,7 @@ impl Writer<'_> {
             input,
         };
         add_extra_body(options, &mut body)?;
+        options::check_conversation(&body.fields)?;
         // The client reads the answer in this form, so nothing else can choose it.
         let streamed = request.delivery == Delivery::Streamed;
         body.fields.insert("stream".to_owned(), streamed.into());

@@ -322,7 +322,7 @@ impl ShellExecutor for DockerShellTool {
             }
             self.remove_container().await;
             // A run that was dropped before removes its container too. A start can still load a large image, so this wait has a limit.
-            let limit = self.options.cleanup_time * 4;
+            let limit = self.options.cleanup_time.saturating_mul(4);
             if timeout(limit, self.removal.end()).await.is_err() {
                 tracing::warn!(
                     "a dropped start of a container still runs; it is removed after its start"

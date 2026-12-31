@@ -13,8 +13,8 @@ use serde_json::json;
 use tokio::time::{Instant, timeout};
 
 use crate::support::{
-    accepted, before, has_note, listed, message, notes, pdf, provider, restored, result,
-    service_with, started, state, status, succeeded, waiting_session,
+    FakeStore, accepted, before, file_search, has_note, listed, message, notes, pdf, pdf_service,
+    provider, restored, result, service_with, started, state, status, succeeded, waiting_session,
 };
 
 /// A service that has the results only when the test says so.
@@ -152,7 +152,7 @@ async fn without_a_limit_the_run_waits_to_the_end() {
 /// One provider serves many sessions at the same time.
 #[tokio::test]
 async fn two_sessions_at_once_do_not_mix() {
-    let service = crate::support::pdf_service();
+    let service = pdf_service();
     let provider = provider(&service);
     let (one, two) = (Session::new(), Session::new());
     let (first, second) = in_time(async {
@@ -193,4 +193,17 @@ async fn two_runs_of_one_session_at_once_keep_all_files() {
     );
     let waiting = &state(&session)["_pending_tokens"];
     assert!(waiting["three.pdf"].is_object() && waiting["four.pdf"].is_object());
+}
+
+/// A time that no clock can show is no limit, for a new file and for one of an earlier run.
+#[tokio::test]
+async fn the_longest_wait_is_no_limit() {
+    let store = FakeStore::default();
+    let provider = provider(&pdf_service())
+        .with_file_search(file_search(&store))
+        .with_max_wait(Duration::MAX);
+    let session = Session::new();
+    before(&provider, &session, message("Read", [pdf("a.pdf")])).await;
+    assert_eq!(status(&provider, &session, "a.pdf"), DocumentStatus::Ready);
+    assert_eq!(store.uploads().len(), 1);
 }

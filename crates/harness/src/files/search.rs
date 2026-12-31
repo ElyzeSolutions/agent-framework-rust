@@ -138,7 +138,8 @@ pub struct FileSearchResult {
 pub struct SearchPattern {
     regex: Regex,
     limit: Duration,
-    end: Instant,
+    /// None: no clock can show the end, so there is none.
+    end: Option<Instant>,
 }
 
 impl SearchPattern {
@@ -155,11 +156,10 @@ impl SearchPattern {
             )));
         }
         let regex = RegexBuilder::new(pattern).case_insensitive(true).build();
-        let now = Instant::now();
         Ok(Self {
             regex: regex.map_err(|error| FileError::InvalidPattern(error.to_string()))?,
             limit,
-            end: now.checked_add(limit).unwrap_or(now),
+            end: Instant::now().checked_add(limit),
         })
     }
 
@@ -173,7 +173,7 @@ impl SearchPattern {
         let mut matching_lines = Vec::new();
         let mut start = 0;
         for (place, line) in split_lines(text).enumerate() {
-            if Instant::now() >= self.end {
+            if self.end.is_some_and(|end| Instant::now() >= end) {
                 return Err(timed_out(self.limit));
             }
             if let Some(found) = self.regex.find(without_end(line)) {

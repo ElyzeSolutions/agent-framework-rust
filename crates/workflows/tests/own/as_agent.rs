@@ -382,9 +382,9 @@ impl ContextProvider for Memory {
     }
 }
 
-/// `AG-UI` writes the state of a screen into each key that the agent does not name. The agents inside can share the session.
+/// `AG-UI` writes the state of a screen into each key that the agent does not name. The agents inside have sessions of their own.
 #[test]
-fn an_agent_of_a_workflow_names_the_keys_of_all_providers() {
+fn an_agent_of_a_workflow_names_the_keys_of_its_own_providers() {
     let writer = ChatAgent::builder(FakeClient::default()).name("writer");
     let writer = writer.provider(Memory("inner memory"));
     let writer = writer.provider(History::new(SessionHistory::with_id("inner notes")));
@@ -393,11 +393,10 @@ fn an_agent_of_a_workflow_names_the_keys_of_all_providers() {
     let agent = workflow.as_agent().provider(Memory("memory"));
     let agent = agent.provider(History::new(SessionHistory::with_id("notes")));
     let agent = agent.build().unwrap();
-    for key in ["memory", "inner memory"] {
-        let keys = agent.provider_keys();
-        assert!(keys.contains(&key.to_owned()), "{keys:?}");
-    }
-    assert_eq!(agent.history_keys(), ["inner notes", "notes"]);
+    let keys = agent.provider_keys();
+    assert!(keys.contains(&"memory".to_owned()), "{keys:?}");
+    assert!(!keys.contains(&"inner memory".to_owned()), "{keys:?}");
+    assert_eq!(agent.history_keys(), ["notes"]);
 }
 
 /// An agent with approvals and the handle of a service in the session.
@@ -420,22 +419,6 @@ impl Agent for Holds {
     fn approval_keys(&self) -> Vec<String> {
         vec!["approvals".to_owned()]
     }
-}
-
-/// With them, a screen could write an approval of a person, or choose the conversation of the service. Also from an inner workflow.
-#[test]
-fn an_agent_of_a_workflow_names_the_approvals_and_handles_inside() {
-    let holds: Arc<dyn Agent> = Arc::new(Holds::default());
-    let agent = WorkflowBuilder::new(&holds).build().unwrap().as_agent();
-    let agent = agent.build().unwrap();
-    assert_eq!(agent.approval_keys(), ["approvals"]);
-    assert_eq!(agent.session_keys(), ["service handle"]);
-
-    let inner: Arc<dyn Agent> = Arc::new(agent);
-    let outer = WorkflowBuilder::new(&inner).build().unwrap().as_agent();
-    let outer = outer.build().unwrap();
-    assert_eq!(outer.approval_keys(), ["approvals"]);
-    assert_eq!(outer.session_keys(), ["service handle"]);
 }
 
 /// Most agents have the same key for their approvals. The agent inside has a session of its own, so the two never meet.

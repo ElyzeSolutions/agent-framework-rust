@@ -12,10 +12,9 @@ fn outer(times: usize, is_direct: bool) -> Workflow {
         sub = sub.direct_output();
     }
     let (sub, sink) = (sub.build().unwrap(), sink("sink"));
+    let output = if is_direct { &sub } else { &sink };
     let build = WorkflowBuilder::new(&source).name("outer_wf");
-    let build = build
-        .output_from([&sub, &sink])
-        .chain([&source, &sub, &sink]);
+    let build = build.output_from([output]).chain([&source, &sub, &sink]);
     build.build().unwrap()
 }
 

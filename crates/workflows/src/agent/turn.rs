@@ -26,7 +26,8 @@ impl Shared {
         }
         let session = self.memory().session.clone();
         let mut request = RunRequest::new(input);
-        request.options.tools = ctx.tools().to_vec();
+        request.options = ctx.agent_options(&*self.agent);
+        request.options.tools.extend(ctx.tools().iter().cloned());
         request.values = ctx.values()?;
         request.delivery = if ctx.is_streaming() {
             Delivery::Streamed

@@ -7,11 +7,14 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{BoxFuture, ResponseStream, StopToken, Tool, Values};
+use agent_framework_core::{
+    Agent, BoxFuture, ChatOptions, ResponseStream, StopToken, Tool, Values,
+};
 
-pub(crate) use drive::fit_answer;
+pub(crate) use drive::{Turn, fit_answer};
 pub use result::WorkflowResult;
 
+use crate::board::ChooseOptions;
 use crate::{CheckpointStorage, DataValue, RunValues, Workflow, WorkflowData, WorkflowEvent};
 
 /// The events of a run while it runs, and its result at the end.
@@ -43,6 +46,7 @@ pub struct WorkflowRun<W = Workflow> {
     tools: Vec<Tool>,
     run_values: Option<RunValues>,
     values: Values,
+    options: Option<ChooseOptions>,
     pub(crate) stop: Option<StopToken>,
 }
 
@@ -83,6 +87,24 @@ impl WorkflowRun {
         self
     }
 
+    /// Gives options to the agents of the workflow for this run. They go over the ones of each agent.
+    ///
+    /// The function gets the id of the executor and its agent, also for the workflows inside of this one. No checkpoint keeps the
+    /// options.
+    pub fn options<F>(mut self, choose: F) -> Self
+    where
+        F: Fn(&str, &dyn Agent) -> ChatOptions + Send + Sync + 'static,
+    {
+        self.options = Some(Arc::new(choose));
+        self
+    }
+
+    /// Gives the options of another run.
+    pub(crate) fn choose_options(mut self, choose: Option<ChooseOptions>) -> Self {
+        self.options = choose;
+        self
+    }
+
     /// Gives all Rust values of another run.
     pub(crate) fn typed_values(mut self, values: Values) -> Self {
         self.values = values;
@@ -102,6 +124,7 @@ impl<W: Runs> WorkflowRun<W> {
             tools: Vec::new(),
             run_values: None,
             values: Values::new(),
+            options: None,
             stop: None,
         }
     }

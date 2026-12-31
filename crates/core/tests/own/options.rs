@@ -1,7 +1,9 @@
 //! Limits of the options that no test of Python covers.
 
 use agent_framework_core::types::JsonMap;
-use agent_framework_core::{ChatOptions, Instructions, ToolChoice};
+use agent_framework_core::{
+    ArgumentError, ChatOptions, Instructions, ToolChoice, ToolError, Values,
+};
 use serde_json::json;
 
 /// Python reads all of these in the same way.
@@ -67,5 +69,32 @@ fn a_number_that_is_no_number_is_refused() {
     }
     for wrong in [f64::NAN, f64::INFINITY, -0.1, 2.1] {
         options(wrong).validate().unwrap_err();
+    }
+}
+
+/// A program writes `Debug` into its log.
+#[test]
+fn debug_shows_the_names_of_open_values_and_not_the_values() {
+    let secret = "private-value";
+    let open = || {
+        let json = json!({"extra_headers": {"authorization": secret}});
+        json.as_object().unwrap().clone()
+    };
+    let options = ChatOptions {
+        model: Some("model-1".to_owned()),
+        extra: open(),
+        additional_properties: open(),
+        ..ChatOptions::default()
+    };
+    let values = Values::new().with_json("token", secret).with(5_u8);
+    let wrong = ArgumentError::new("city", "is required", format!("'{secret}' is wrong"));
+    for (text, name) in [
+        (format!("{options:?}"), "extra_headers"),
+        (format!("{options:?}"), "model-1"),
+        (format!("{values:?}"), "token"),
+        (format!("{:?}", ToolError::from(wrong)), "is required"),
+    ] {
+        assert!(text.contains(name), "{text}");
+        assert!(!text.contains(secret), "{text}");
     }
 }

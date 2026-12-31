@@ -8,11 +8,7 @@ use agent_framework_testkit::{FakeClient, TestAgent, answer, recorded, recorded_
 use serde_json::json;
 use tokio::sync::Notify;
 
-use super::{ABORT_RESULT, IN_JSON, assert_failed, call, failure, gives};
-
-fn real(call_id: &str, text: &str) -> (String, String, Option<String>) {
-    (call_id.to_owned(), text.to_owned(), None)
-}
+use super::{aborted, assert_failed, call, failure, gives, real};
 
 #[tokio::test]
 async fn test_failed_batch_keeps_completed_sibling_result() {
@@ -44,12 +40,7 @@ async fn test_failed_batch_keeps_completed_sibling_result() {
         let recorded = recorded(&session);
         let roles: Vec<_> = recorded.iter().map(|one| one.role.as_str()).collect();
         assert_eq!(roles, ["assistant", "tool"]);
-        let aborted = (
-            "c_boom".to_owned(),
-            ABORT_RESULT.to_owned(),
-            Some(IN_JSON.to_owned()),
-        );
-        let expected = [real("c_fast", "fast-real"), aborted];
+        let expected = [real("c_fast", "fast-real"), aborted("c_boom")];
         assert_eq!(recorded_results(&session), expected);
     }
 }

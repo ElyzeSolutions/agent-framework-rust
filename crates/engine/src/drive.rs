@@ -3,8 +3,8 @@
 use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Content, Result};
 use agent_framework_core::{CallPurpose, Emitter, FinalReason, ToolMode};
 
-use crate::approvals::Start;
-use crate::batch::classify::classify;
+use crate::approvals::{Held, Start};
+use crate::batch::classify::{Sorted, classify};
 use crate::contents::open_calls;
 use crate::run::Run;
 use crate::{LoopAnswer, RunEnd};
@@ -45,10 +45,10 @@ async fn rounds(run: &mut Run, out: &Out) -> Result<RunEnd> {
     run.setup.check_stop()?;
     // A limit that is reached already must also stop a call that a person approved.
     run.check_limits();
-    if let Start::End(end) = run.resolve_input(out).await? {
+    // On the heap: the state of approvals is large, and most runs have none.
+    if let Start::End(end) = Box::pin(run.resolve_input(out)).await? {
         return Ok(end);
     }
-    run.record_resumed()?;
     if !run.has_no_tool_choice() {
         run.check_limits();
     }
@@ -84,7 +84,7 @@ async fn last_answer(
         .flat_map(|message| &message.contents);
     let is_waiting = has_open_calls || contents.clone().any(|content| content.user_input_request);
     if is_waiting {
-        run.store_requests(&response)?;
+        run.store_requests(&response, &Held::default())?;
         run.accept_last(response);
         return Ok(Some(RunEnd::Paused));
     }
@@ -108,12 +108,12 @@ async fn run_calls(
     calls: Vec<Content>,
     out: &Out,
 ) -> Result<Option<RunEnd>> {
-    let batch = match classify(calls.clone(), run) {
-        Ok(batch) => batch,
+    let Sorted { steps, held } = match classify(calls.clone(), run) {
+        Ok(sorted) => sorted,
         Err(error) => return Err(run.abort_unknown(response, calls, error).await),
     };
     run.keep_answer_of_batch(&response);
-    let done = run.execute(batch).await;
+    let done = run.execute(steps).await;
     if let Some(error) = done.failure {
         return Err(run.abort(response, done.calls, error).await);
     }
@@ -123,7 +123,7 @@ async fn run_calls(
     let folded = crate::fold::fold(&mut response, done.into_groups());
     run.record_batch(&response)?;
     if folded.is_pause || is_ended || crate::fold::has_waiting_computer_call(&response) {
-        run.store_requests(&response)?;
+        run.store_requests(&response, &held)?;
         let settled = run.settle_end(&mut response, None, is_ended).await?;
         run.accept_last(response);
         run.announce_session().await?;

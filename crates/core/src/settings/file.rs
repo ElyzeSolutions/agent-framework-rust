@@ -1,10 +1,29 @@
 //! Reads a `.env` file in the same way as python-dotenv.
 
 use std::collections::BTreeMap;
+use std::io;
 
 use tracing::warn;
 
 use super::Environment;
+
+/// The text of a file. Programs on Windows write UTF-16, with a mark at the start.
+pub(super) fn decode(bytes: Vec<u8>) -> io::Result<String> {
+    let wrong = |error| io::Error::new(io::ErrorKind::InvalidData, error);
+    let (rest, read): (_, fn([u8; 2]) -> u16) = match bytes.as_slice() {
+        [0xff, 0xfe, rest @ ..] => (rest, u16::from_le_bytes),
+        [0xfe, 0xff, rest @ ..] => (rest, u16::from_be_bytes),
+        // This error holds the bytes, and `io::Error` would show them: they can be a secret.
+        _ => return String::from_utf8(bytes).map_err(|_| wrong("the text is not UTF-8")),
+    };
+    let (pairs, rest) = rest.as_chunks::<2>();
+    let units = pairs.iter().map(|pair| read(*pair));
+    let text: Result<String, _> = char::decode_utf16(units).collect();
+    match text {
+        Ok(text) if rest.is_empty() => Ok(text),
+        _ => Err(wrong("the text is not UTF-16")),
+    }
+}
 
 /// The values of a file. A line that nobody can read is left out, and the log has its number.
 pub(super) fn read(text: &str, environment: &Environment) -> BTreeMap<String, String> {
@@ -247,5 +266,34 @@ mod tests {
         }
         let values = read("A=1\nB=${A}2", &Environment::empty());
         assert_eq!(values.get("B").map(String::as_str), Some("12"));
+    }
+
+    #[test]
+    fn a_file_can_be_utf_16() {
+        let text = "KEY=ü𝄞\n";
+        let units: Vec<u16> = "\u{feff}"
+            .encode_utf16()
+            .chain(text.encode_utf16())
+            .collect();
+        let little = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
+        let big = units.iter().flat_map(|unit| unit.to_be_bytes()).collect();
+        assert_eq!(decode(little).unwrap(), text);
+        assert_eq!(decode(big).unwrap(), text);
+        assert_eq!(decode(text.into()).unwrap(), text);
+    }
+
+    #[test]
+    fn an_error_does_not_show_the_bytes() {
+        for bytes in [
+            b"KEY=secret\xff".to_vec(),
+            b"\xff\xfes\0e".to_vec(),
+            b"\xff\xfe\0\xd8".to_vec(),
+        ] {
+            let error = format!("{:?}", decode(bytes).unwrap_err());
+            assert!(
+                !error.contains("secret") && !error.contains("115"),
+                "{error}"
+            );
+        }
     }
 }

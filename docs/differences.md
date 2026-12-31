@@ -1023,7 +1023,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **Connections and errors**
 
 - A run stops when its caller goes away. The reader sets the pace: at most 16 events wait for a slow one.
-- The caller gets a general text for a failure of the agent, and the log has the reason.
+- The caller gets a general text for a failure of the agent. The log has its kind, and the reason only when the program allows private data.
 - A stream that is silent for 15 seconds sends a comment, so that no proxy closes it. Clients skip comments.
 
 **Responses API: what the caller sends**
@@ -1094,6 +1094,21 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   the web pages that the program lists, and it keeps no session of the protocol.
 - A caller that takes its call back stops the run.
 - A whole number can come as `3.0`, as in Python. The option of the run is the number 3.
+
+**Workflows**
+
+- `WorkflowState` keeps the checkpoints of each conversation, as in .NET. Python leaves them to the program.
+- Each turn gets a new workflow. Python and .NET can share one, and Python warns about it. An executor keeps values between its runs, so
+  a workflow with an executor of an earlier one is refused, also when it is in a workflow inside of it.
+- `AgentState` refuses a workflow as an agent, as in Python, because it keeps the state of its conversation. Python also refuses a function
+  that makes a new one for each request. Here this is allowed, because nothing is shared.
+- A workflow of a server needs a name, because its checkpoints belong to the name.
+- Only the newest checkpoint of a conversation stays.
+- After a failed turn the conversation is as before it. A stopped turn is finished at the next turn. A tool of the lost round can run again.
+- An input that the workflow cannot take is an error. .NET goes on without it and writes a warning.
+- `WorkflowMcpTool` gets the type of the input from the program and compares it with the workflow. Python reads it from the workflow.
+- Messages in a list are texts in the result of the tool. Python writes their JSON.
+- The answers of the server have no item for a step of a workflow. .NET adds `executor_action`, which official clients do not know.
 
 ## Orchestrations
 

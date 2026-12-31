@@ -75,6 +75,9 @@ impl AgentState {
     }
 
     /// An agent that the first request makes. All requests use this one. When it fails, the next request tries again.
+    ///
+    /// An agent that keeps something itself, for example a workflow, is refused here and in [`new`](Self::new): it would give the state
+    /// of one person to the next one. Use [`from_factory_each_time`](Self::from_factory_each_time) or `WorkflowState`.
     pub fn from_factory<A, F>(
         name: impl Into<Arc<str>>,
         make: impl Fn() -> F + Send + Sync + 'static,
@@ -140,14 +143,22 @@ impl AgentState {
     ///
     /// # Errors
     ///
-    /// The factory of the program failed.
+    /// The factory of the program failed, or all requests would share an agent that keeps something itself.
     pub async fn agent(&self) -> Result<Arc<dyn Agent>> {
         mark_feature_used(features::HOSTING);
-        match &*self.0.source {
-            Source::Ready(agent) => Ok(Arc::clone(agent)),
-            Source::Once(make, made) => made.get_or_try_init(make).await.cloned(),
-            Source::EachTime(make) => make().await,
+        let agent = match &*self.0.source {
+            Source::Ready(agent) => Arc::clone(agent),
+            Source::Once(make, made) => Arc::clone(made.get_or_try_init(make).await?),
+            Source::EachTime(make) => return make().await,
+        };
+        if agent.keeps_state() {
+            let text = "This agent keeps the state of its conversation itself, so all requests would share it. Make a new one for each \
+                        request, or host a workflow with `WorkflowState`.";
+            // The caller learns nothing about it, so the author reads it here.
+            tracing::error!("{text}");
+            return Err(Error::new(ErrorKind::InvalidValue, text));
         }
+        Ok(agent)
     }
 
     /// The store of the sessions.
@@ -286,7 +297,10 @@ impl AgentState {
     }
 }
 
-async fn unless_stopped<T>(stop: &StopToken, work: impl Future<Output = Result<T>>) -> Result<T> {
+pub(crate) async fn unless_stopped<T>(
+    stop: &StopToken,
+    work: impl Future<Output = Result<T>>,
+) -> Result<T> {
     tokio::select! {
         biased;
         reason = stop.stopped() => Err(Error::new(ErrorKind::Cancelled, reason.as_str())),
@@ -308,11 +322,16 @@ where
 /// A new session. Its id depends on all parts of the key: a history outside of the agent finds its messages with it, and two people
 /// can have the same id for a conversation.
 fn new_session(key: &SessionKey) -> Result<Session> {
+    Ok(Session::with_id(id_of(key)?))
+}
+
+/// One text for all parts of a key.
+pub(crate) fn id_of(key: &SessionKey) -> Result<String> {
     let mut id = key.session_id().to_owned();
     for (name, value) in key.owners() {
         id = hash_of(&[name, value, &id])?;
     }
-    Ok(Session::with_id(id))
+    Ok(id)
 }
 
 /// The session of one run. Other runs with the same key wait until it is dropped.

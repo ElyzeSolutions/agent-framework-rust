@@ -1,5 +1,4 @@
 # Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet` of the crate `hosting`.
-# Open, because workflows as agents do not exist yet: `HostedWorkflowStateTests` and `HostApplicationBuilderWorkflowExtensionsTests`.
 new = [
   "AgentHostBuilderExtensionsTests.cs::AgentHostBuilderExtensionsTests::WithSessionStore_RegistersConfiguredStoreAndIsolationAsync",
   "AgentHostBuilderExtensionsTests.cs::AgentHostBuilderExtensionsTests::WithInMemorySessionStore_RestoresSessionAcrossScopesAsync",
@@ -13,6 +12,33 @@ new = [
   "IsolationKeyProviderTests.cs::IsolationKeyProviderTests::GetIsolationKeyAsyncReturnsNullWhenNoKeyAvailableAsync",
   "IsolationKeyScopedAgentSessionStoreFactoryTests.cs::IsolationKeyScopedAgentSessionStoreFactoryTests::CreateStore_WithKey_DoesNotAskProviderAsync",
   "IsolationKeyScopedAgentSessionStoreFactoryTests.cs::IsolationKeyScopedAgentSessionStoreFactoryTests::CreateStoreAsync_ReplacesIsolationKeySuppliedByCallerAsync",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_EmptyName_ThrowsArgumentException",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_ValidSpecialCharactersInName_Succeeds",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_WithoutName_UsesWorkflowName",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_IncludesWorkflowOutputInResponseAsync",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_WithName_UsesProvidedName",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_WithDifferentName_RetrievesWorkflowCorrectly",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_MultipleAgents_FromSameWorkflow",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_WithEmptyName_ThrowsArgumentException",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_CapturesOptionsAtRegistrationAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::TryGetCheckpoint_UnknownSession_ReturnsFalse",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_InvalidSessionId_ThrowsAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_FirstTurn_RunsAndRecordsCheckpointAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_SecondTurn_ResumesWithNewInputAndCompletesAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_ResumeWithPendingRequest_DoesNotBlockAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_ResumeMakesNoProgress_LogsWarningAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_CursorMiss_ResumesFromManagerLatestCheckpointAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_Factory_ConcurrentDifferentSessions_RunInParallelAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_Factory_FirstTurnThenResume_AdvancesCheckpointAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_CachedFactory_RetriesAfterFaultedBuildAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_UncachedFactory_BuildsPerRunAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_NonChatWorkflow_ResumesWithNewInputAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_ThirdTurn_KeepsAdvancingCheckpointAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeStreamingAsync_StreamsEventsAndResumesAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_AdaptsResponsesInputToTypedStartExecutorAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_ResumeWithRejectedInput_DoesNotHangAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_ResumeSuperstepWithRequestAndDownstream_DoesNotTruncateAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeStreamingAsync_AbandonedAfterCheckpoint_AdvancesCursorAsync",
 ]
 
 [same]
@@ -46,6 +72,10 @@ tests = [
   "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddAIAgentWithFactory_NullBuilder_ThrowsArgumentNullException",
   "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddAIAgentWithFactory_NullName_ThrowsArgumentNullException",
   "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddAIAgentWithFactory_NullFactory_ThrowsArgumentNullException",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_NullBuilder_ThrowsArgumentNullException",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_NullName_ThrowsArgumentNullException",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_NullFactory_ThrowsArgumentNullException",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::Constructor_NullFactory_Throws",
 ]
 
 [[skip]]
@@ -84,6 +114,10 @@ tests = [
   "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddChatClientAgent_WithoutKey_CallsOverloadWithNullKey",
   "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddAIAgent_WithScopedLifetime_RegistersKeyedScoped",
   "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddChatClientAgent_InstructionsOverload_RespectsLifetime",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_ValidParameters_ReturnsBuilder",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_WithScopedLifetime_RegistersKeyedScoped",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_WithTransientLifetime_RegistersKeyedTransient",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_RespectsLifetime",
 ]
 
 [[skip]]
@@ -118,4 +152,34 @@ tests = [
 reason = "The store that keeps nothing is a value for a missing setting in .NET. In Rust a program that wants no sessions does not open one."
 tests = [
   "NoopAgentSessionStoreTests.cs::NoopAgentSessionStoreTests::DeleteSessionAsync_NoopStore_CompletesAsync",
+]
+
+[[skip]]
+reason = "Null checks of workflows: Rust has no null. An option that nobody sets is the test without a name."
+tests = [
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_WithNullName_UsesWorkflowName",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::Constructor_NullWorkflow_Throws",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_NullInput_ThrowsAsync",
+]
+
+[[skip]]
+reason = "Workflows as services of the .NET container, with their lifetimes and builders. In Rust the program makes a `WorkflowState` from a function, and `hosted_workflow_state_tests` has the tests that each turn gets a new workflow."
+tests = [
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_RegistersKeyedSingleton",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_MultipleCalls_RegistersMultipleWorkflows",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_HandoffWorkflowWithName_ResolvesWorkflow",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_ReturnsAgentHostBuilder",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_WithoutName_ReturnsAgentHostBuilderWithWorkflowName",
+]
+
+[[skip]]
+reason = "As in Python, the answer of a workflow agent always has the outputs of the workflow. There is no switch that hides them."
+tests = [
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_DefaultExcludesWorkflowOutputFromResponseAsync",
+]
+
+[[skip]]
+reason = "Each turn gets a new workflow, because an executor keeps values between its runs. One workflow for all conversations would show them to other people."
+tests = [
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_CachedFactory_BuildsOnceAndReusesAsync",
 ]

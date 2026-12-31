@@ -37,5 +37,6 @@ mod test_workflow_agent_intermediate;
 mod test_workflow_builder;
 mod test_workflow_context;
 mod test_workflow_event_factories;
+mod test_workflow_kwargs;
 mod test_workflow_states;
 mod test_workflow_status;

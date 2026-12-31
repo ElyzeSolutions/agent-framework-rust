@@ -137,6 +137,7 @@ impl Agent for LoopAgent {
     fn respond(&self, request: RunRequest) -> AgentStream {
         let mut agent = self.agent.clone();
         agent.options.tools.extend(request.options.tools);
+        agent.values = request.values;
         ResponseStream::generate(move |out| async move {
             let session = request.session.unwrap_or_default();
             let streamed = request.delivery == Delivery::Streamed;

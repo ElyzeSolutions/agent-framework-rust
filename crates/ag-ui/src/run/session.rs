@@ -39,7 +39,8 @@ pub(super) struct RunSession {
 }
 
 impl RunSession {
-    /// Makes the session: first what the server knows, then the state of the client under the keys that are free.
+    /// Makes the session: first what the server knows, then the state of the client. The client can replace an open value of the
+    /// last run, but no protected one.
     pub(super) async fn open(
         agent: &dyn Agent,
         options: &AgUiOptions,
@@ -73,6 +74,8 @@ impl RunSession {
             session.set_service_id(known_id);
         }
         let handles = service_handles(agent);
+        let records = known.iter().filter(|(_, value)| is_record(value));
+        let records: Vec<String> = records.map(|(key, _)| key.clone()).collect();
         for (key, value) in known {
             if has_service || !handles.contains(&key) {
                 session.set(&key, value);
@@ -83,7 +86,9 @@ impl RunSession {
         if !has_service {
             left_out.extend(handles.iter().cloned());
         }
-        let shared = share(&session, state, &protected_keys(agent, options, handles));
+        let mut protected = protected_keys(agent, options, handles);
+        protected.extend(records);
+        let shared = share(&session, state, &protected);
         Ok(Self {
             session,
             shared,
@@ -152,13 +157,18 @@ fn share(session: &Session, state: &JsonMap, protected: &BTreeSet<String>) -> BT
         }
         if carries_authority(value) {
             refused.push(key);
-        } else if !session.contains(key) {
+        } else {
             session.set(key, value.clone());
             shared.insert(key.clone());
         }
     }
     warn_refused(refused);
     shared
+}
+
+/// Does this value of the server hold approvals, also when there are none now?
+fn is_record(value: &Value) -> bool {
+    AUTHORITY.iter().any(|name| value.get(*name).is_some())
 }
 
 /// Would this value give an approval that the server does not know?

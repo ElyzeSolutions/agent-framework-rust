@@ -1,6 +1,8 @@
 //! The store of conversations.
 
-use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, RunContext, MemorySnapshots, SnapshotStore, ThreadKey, session_id};
+use agent_framework_ag_ui::{
+    AgUiAgent, AgUiOptions, MemorySnapshots, RunContext, SnapshotStore, ThreadKey, session_id,
+};
 use agent_framework_core::types::ErrorKind;
 
 use crate::support::*;
@@ -169,9 +171,16 @@ async fn test_in_memory_snapshot_store_rejects_invalid_keys() {
 async fn test_internal_session_id_supports_deprecated_legacy_mapping() {
     let stub = Stub::new(&json!([]));
     let store = MemorySnapshots::new();
-    let options = AgUiOptions::new().snapshots(store).thread_id_as_session_id(true);
+    let options = AgUiOptions::new()
+        .snapshots(store)
+        .thread_id_as_session_id(true);
     let agent = AgUiAgent::with_options(stub.clone(), options);
-    play_as(&agent, &user_in("shared-thread", "Hi"), RunContext::scoped("tenant-a")).await;
+    play_as(
+        &agent,
+        &user_in("shared-thread", "Hi"),
+        RunContext::scoped("tenant-a"),
+    )
+    .await;
     let requests = stub.requests();
     assert_eq!(requests[0].session.as_ref().unwrap().id(), "shared-thread");
 }

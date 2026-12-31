@@ -8,8 +8,10 @@ use agent_framework_core::types::{
     JsonMap, Message, Result,
 };
 use agent_framework_core::{
-    ChatContext, ChatOptions, Halt, MiddlewareSet, RunRequest, StopToken, Tool, from_fn, keys,
+    ChatContext, ChatOptions, Halt, MiddlewareSet, RunRequest, StopToken, Tool, Values, from_fn,
+    keys,
 };
+use agent_framework_telemetry::TelemetryConversation;
 use futures_util::StreamExt;
 use serde_json::Value;
 
@@ -156,7 +158,7 @@ pub(super) async fn run(work: Work, task: Task) -> Result<()> {
             tools: task.tools,
             ..ChatOptions::default()
         },
-        values: task.context.values.with(facts),
+        values: named(task.context.values.with(facts), &live.work),
         middleware,
         stop: task.stop,
         ..RunRequest::default()
@@ -178,6 +180,14 @@ pub(super) async fn run(work: Work, task: Task) -> Result<()> {
         }
         Err(error) => Err(error),
     }
+}
+
+/// The spans of the run get the id of the thread when the client gave one. The id of the service changes with each answer.
+fn named(values: Values, work: &Work) -> Values {
+    if !work.has_thread_id || values.get::<TelemetryConversation>().is_some() {
+        return values;
+    }
+    values.with(TelemetryConversation::new(work.thread_id.clone()))
 }
 
 impl Live {

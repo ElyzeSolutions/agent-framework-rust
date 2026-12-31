@@ -37,6 +37,8 @@ pub struct Line {
 struct Notes {
     spans: Vec<SpanRecord>,
     lines: Vec<Line>,
+    /// Also what the libraries write.
+    has_libraries: bool,
 }
 
 /// What this thread wrote since [`Recorder::start`].
@@ -52,6 +54,15 @@ impl Recorder {
         OTHER.get_or_init(|| Dispatch::new(Self::default()));
         let recorder = Self::default();
         let guard = tracing::subscriber::set_default(recorder.clone());
+        (recorder, guard)
+    }
+
+    /// The same, with the log lines of the libraries.
+    pub fn start_with_libraries() -> (Self, DefaultGuard) {
+        let (recorder, guard) = Self::start();
+        recorder.0.lock().unwrap().has_libraries = true;
+        // What is off or on was decided before.
+        tracing::callsite::rebuild_interest_cache();
         (recorder, guard)
     }
 
@@ -102,7 +113,7 @@ impl Visit for Fields<'_> {
 
 impl Subscriber for Recorder {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-        metadata.target().starts_with("agent_framework")
+        self.0.lock().unwrap().has_libraries || metadata.target().starts_with("agent_framework")
     }
 
     fn new_span(&self, attributes: &Attributes<'_>) -> Id {

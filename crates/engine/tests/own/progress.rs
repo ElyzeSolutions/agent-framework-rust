@@ -8,7 +8,6 @@ use agent_framework_engine::{HistoryOwner, LoopStream};
 use agent_framework_testkit::{
     FakeAgent, FakeClient, Play, answer, contents, in_time, options, restored, results, say,
 };
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 

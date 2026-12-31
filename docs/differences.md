@@ -255,6 +255,14 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   credentials, leave the tenant out without a word, so the token can be of another tenant. `OneTenant` names the tenant of such a
   credential.
 
+## Sign-in to Azure
+
+- Python programs give a client a credential of `azure-identity`. `AzureCredential` does the same work with the official library for Rust.
+- `AzureCredential::default_chain` knows an app with a secret, a workload identity, a managed identity, the Azure CLI and the Azure
+  Developer CLI. The chain of Python knows more, for example Visual Studio Code and PowerShell. The library for Rust does not have them.
+- An app with a certificate is an error with a reason. The other ways of the library work with `AzureCredential::from_library`.
+- `AZURE_TOKEN_CREDENTIALS` with a value that nobody knows is an error, and the chain does not start.
+
 ## Azure Content Understanding
 
 **Requests**
@@ -1393,7 +1401,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **All parts**
 
 - A program gives a `RedisConnection` to each part. It closes when nobody uses it any more. Unknown options in the address are an error.
-- An error has the code of the server. The words of the server are only in its source, because they can repeat a part of the command.
+- An error has the code of the server. The words of the server are only in its source, because they can repeat a part of the command. When
+  the connection does not open, the words are in no place: that command has the password.
 - Redis Search needs database 0 and the protocol RESP2. Another connection is refused at the start.
 
 **History**
@@ -1491,6 +1500,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A wrong protocol, compression, time, address or certificate is an error at the start.
 - The extension of VS Code gets no headers. Python sends it the ones of the environment.
 - No request follows a redirect, so a header with a key stays with its service.
+- With HTTP, the log lines of the OpenTelemetry library have only the scheme, the host and the port of the address. The rest can hold a key.
 - The program can also give own certificates as texts (`otlp_certificate`, `otlp_identity`). The files of `OTEL_EXPORTER_OTLP_CERTIFICATE`,
   `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` and `OTEL_EXPORTER_OTLP_CLIENT_KEY` are read one time, at the start.
 - What the program says about headers and compression wins over the variables of the process, also when it says "none".

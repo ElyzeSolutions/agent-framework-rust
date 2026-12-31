@@ -4,7 +4,6 @@ use agent_framework_core::types::{
     ChatResponse, ChatResponseUpdate, ContinuationToken, FinishReason, MergeMode, Message,
 };
 use agent_framework_core::{ChatClient as _, ChatOptions, ChatRequest, Delivery};
-use futures_util::StreamExt as _;
 use http::{Method, StatusCode};
 use serde_json::{Value, json};
 

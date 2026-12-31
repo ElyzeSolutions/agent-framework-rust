@@ -5,7 +5,6 @@ use agent_framework_core::AgentExt as _;
 use agent_framework_core::telemetry::names;
 use agent_framework_core::types::{ChatResponse, UsageDetails};
 use agent_framework_testkit::{FakeClient, Recorder, in_time, say};
-use futures_util::StreamExt as _;
 
 async fn has_only_the_run(is_streamed: bool) {
     let recording = Recorder::start();

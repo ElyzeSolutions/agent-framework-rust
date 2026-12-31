@@ -8,7 +8,6 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{BoxFuture, CacheStore, ChatClient as _, ChatOptions, Delivery};
 use agent_framework_testkit::{FakeClient, Reply, answer, in_time, say, update};
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 use crate::support::{failure, part, read, request};

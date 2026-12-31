@@ -18,7 +18,6 @@ use agent_framework_core::{
 };
 use agent_framework_engine::LoopStream;
 use agent_framework_testkit::{FakeClient, StrictPairs, in_time};
-use futures_util::StreamExt as _;
 use serde_json::json;
 use tokio::sync::Notify;
 

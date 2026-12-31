@@ -23,7 +23,6 @@ use emitter::{Live, Part};
 ///
 /// ```no_run
 /// # use agent_framework_core::{ChatStream, types::Result};
-/// # use futures_util::StreamExt;
 /// # async fn show(mut stream: ChatStream) -> Result<()> {
 /// while let Some(update) = stream.next().await {
 ///     print!("{}", update?.text());
@@ -197,6 +196,13 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
             self.first = Some(update?);
         }
         Ok(())
+    }
+
+    /// The next update; `None` after the last one. A dropped call loses nothing, so it can stand in a `select`.
+    ///
+    /// A `ResponseStream` is also a `futures_core::Stream`, for the combinators of `futures_util::StreamExt`.
+    pub async fn next(&mut self) -> Option<Result<U>> {
+        std::future::poll_fn(|context| Pin::new(&mut *self).poll_next(context)).await
     }
 
     /// Reads the rest and gives the final answer.

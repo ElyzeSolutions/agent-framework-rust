@@ -6,7 +6,6 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{AgentResponse, Content, Result as Outcome};
 use agent_framework_core::{Agent, AgentExt as _, Session};
-use futures_util::StreamExt as _;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;

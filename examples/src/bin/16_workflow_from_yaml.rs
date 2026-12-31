@@ -2,10 +2,8 @@
 
 use std::sync::Arc;
 
-use agent_framework_agent::ChatAgent;
-use agent_framework_core::ChatClient;
-use agent_framework_core::types::Result;
-use agent_framework_declarative::WorkflowFactory;
+use agent_framework::declarative::WorkflowFactory;
+use agent_framework::{ChatAgent, ChatClient, Result};
 use serde_json::json;
 
 const DEFINITION: &str = include_str!("../../definitions/greeting_workflow.yaml");

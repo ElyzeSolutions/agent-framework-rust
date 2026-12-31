@@ -4,7 +4,6 @@ use agent_framework_core::types::{
     ChatResponse, ChatResponseUpdate, Content, FinishReason, Result, Role,
 };
 use agent_framework_core::{CallPurpose, ChatStream};
-use futures_util::StreamExt as _;
 
 use super::clean;
 use super::progress::Progress;

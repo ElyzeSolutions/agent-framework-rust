@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind, Message, Result, Role};
-use agent_framework_core::{Agent, BoxFuture, Session};
+use agent_framework_core::{Agent, BoxFuture, Session, share};
 use agent_framework_workflows::{BoxError, Context};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -43,9 +43,9 @@ pub struct StandardMagenticManager {
 impl StandardMagenticManager {
     /// Starts with the agent.
     #[must_use]
-    pub fn new(agent: Arc<dyn Agent>) -> Self {
+    pub fn new(agent: impl Agent + 'static) -> Self {
         Self {
-            agent,
+            agent: share(agent, |it| it),
             prompts: MagenticPrompts::default(),
             language: None,
             attempts: 3,

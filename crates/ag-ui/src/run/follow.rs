@@ -12,7 +12,6 @@ use agent_framework_core::{
     Agent, ChatContext, ChatOptions, Halt, MiddlewareSet, RunRequest, StopToken, Tool, from_fn,
     keys,
 };
-use futures_util::StreamExt;
 use serde_json::Value;
 
 use super::context::{RunContext, run_values};

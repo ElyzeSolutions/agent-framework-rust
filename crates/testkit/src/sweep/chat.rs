@@ -12,7 +12,6 @@ use agent_framework_core::{
     AgentExt, BoxFuture, History, RunEvent, RunObserver, Session, StopToken, Tool, Verdict,
 };
 use agent_framework_engine::pending_approvals;
-use futures_util::StreamExt;
 
 use super::{Change, End, SweptPlace, WriteTrouble};
 use crate::{FakeClient, Reply, answer, broken_pair, describe, reloaded, say, tool};

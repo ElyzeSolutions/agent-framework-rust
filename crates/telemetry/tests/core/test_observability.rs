@@ -24,7 +24,6 @@ use agent_framework_core::{
 };
 use agent_framework_telemetry::ObservedClient;
 use agent_framework_testkit::{FakeClient, Recorder, Recording, Reply, SpanRecord};
-use futures_util::StreamExt as _;
 
 /// The program allows private data.
 const SENSITIVE: &[(&str, &str)] = &[("ENABLE_SENSITIVE_DATA", "true")];

@@ -10,7 +10,6 @@ use agent_framework_core::{
     AgentContext, AgentExt, ChatContext, ChatOptions, MiddlewareSet, ResponseFormat, from_fn,
 };
 use agent_framework_testkit::{FakeClient, Reply, in_time, say, update};
-use futures_util::StreamExt;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

@@ -4,15 +4,16 @@
 
 use std::sync::Arc;
 
-use agent_framework_anthropic::client::AnthropicClient;
-use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{ChatClient, Settings};
-use agent_framework_ollama::OllamaChatClient;
-use agent_framework_openai::client::OpenAiChatClient;
+use agent_framework::anthropic::client::AnthropicClient;
+use agent_framework::azure_identity::AzureCredential;
+use agent_framework::core::Settings;
+use agent_framework::ollama::OllamaChatClient;
+use agent_framework::openai::client::OpenAiChatClient;
+use agent_framework::{ChatClient, Error, ErrorKind, Result};
 
 /// The model that the environment names.
 ///
-/// `AGENT_PROVIDER` is `openai` (also for Azure `OpenAI`), `anthropic` or `ollama`. Without it, it is `openai`. Each client reads its
+/// `AGENT_PROVIDER` is `openai`, `azure`, `anthropic` or `ollama`. Without it, it is `openai`. Each client reads its
 /// own variables. The page `docs/getting-started.md` lists them.
 ///
 /// # Errors
@@ -26,10 +27,16 @@ fn client_of(settings: &Settings) -> Result<Arc<dyn ChatClient>> {
     let provider = settings.text("provider");
     match provider.as_deref().unwrap_or("openai") {
         "openai" => Ok(Arc::new(OpenAiChatClient::from_environment()?)),
+        // No key: on your computer `az login` is enough, and in Azure the program has an identity.
+        "azure" => {
+            let client = OpenAiChatClient::builder().credential(AzureCredential::default_chain()?);
+            Ok(Arc::new(client.build()?))
+        }
         "anthropic" => Ok(Arc::new(AnthropicClient::from_environment()?)),
         "ollama" => Ok(Arc::new(OllamaChatClient::from_environment()?)),
         other => {
-            let text = format!("AGENT_PROVIDER is '{other}'. Use openai, anthropic or ollama.");
+            let text =
+                format!("AGENT_PROVIDER is '{other}'. Use openai, azure, anthropic or ollama.");
             Err(Error::new(ErrorKind::InvalidValue, text))
         }
     }
@@ -42,7 +49,7 @@ struct GettingStarted;
 
 #[cfg(test)]
 mod tests {
-    use agent_framework_core::Environment;
+    use agent_framework::core::Environment;
 
     use super::*;
 

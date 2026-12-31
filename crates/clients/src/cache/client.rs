@@ -6,7 +6,6 @@ use std::sync::Arc;
 use agent_framework_core::{
     CacheStore, CallPurpose, ChatClient, ChatRequest, ChatStream, StopToken,
 };
-use futures_util::StreamExt as _;
 use serde_json::Value;
 use tracing::{debug, warn};
 

@@ -6,7 +6,6 @@ use agent_framework_core::types::{
     Content, Error, ErrorKind, Message as OwnMessage, Role as OwnRole,
 };
 use agent_framework_core::{Agent as _, IntoMessages, RunRequest, Session};
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 use tracing::Level;
 

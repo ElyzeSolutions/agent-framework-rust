@@ -8,7 +8,6 @@ use agent_framework_workflows::{
     Executor, FileCheckpointStorage, GraphProblem, RunState, RunnerContext, Workflow, WorkflowData,
     WorkflowEvent, WorkflowGraph, WorkflowMessage, WorkflowResult, WorkflowRun, WorkflowStream,
 };
-use futures_util::StreamExt as _;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

@@ -141,10 +141,8 @@ mod test_collect_hosted_workflows {
                 let inner = single("shared", &pass("leaf"));
                 Ok(single(name, &inside("sub", &inner)))
             };
-            DurableWorkflow::new(make)
-                .unwrap()
-                .register(&mut tasks)
-                .unwrap();
+            let form = DurableWorkflow::new(make).unwrap();
+            form.sharing("shared").register(&mut tasks).unwrap();
         }
         assert_eq!(
             all(&tasks),

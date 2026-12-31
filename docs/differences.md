@@ -2273,8 +2273,10 @@ framework, so a .NET program cannot read it.
   replay, so they must always give the same result and must not wait.
 - The program gives a function that builds the workflow, and each step gets a new one. A step refuses a workflow that another step had,
   because an executor can keep values of another person. Python shares one workflow between all runs of a worker.
-- All names of a workflow are checked before the first one goes to the worker. Two workflows can share an inner workflow or two names of
-  one agent only when the settings of the agents are the same.
+- All names of a workflow are checked before the first one goes to the worker. One inner workflow can stand at several places. Two
+  different ones with the same name are an error, also when their graphs are equal, as in Python: the scheduler finds the code by the
+  name. A function that builds a workflow makes a different one each time. So when two outer workflows on one worker have the same one
+  inside, the second one says it with `DurableWorkflow::sharing`. In Python both have the same object.
 - `WorkflowClient` always has the name of its workflow, and refuses a wrong name when it is made. In Python the name can be missing, or
   each call can give another one. An unknown run is an error for `outputs` and `stream`.
 - The rules for the id of a run count for each scheduler. Python checks them only for the Durable Task Scheduler.

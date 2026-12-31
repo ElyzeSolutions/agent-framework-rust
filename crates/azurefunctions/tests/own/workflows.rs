@@ -424,3 +424,26 @@ async fn many_inner_runs_have_room_in_the_status_of_the_host() {
     }
     assert_eq!(host.outputs("root").len(), COUNT);
 }
+
+/// Only the author knows that both functions make the same inner workflow.
+#[test]
+fn two_workflows_share_an_inner_one_only_when_the_app_says_it() {
+    let outer = |name: &'static str| {
+        move || {
+            let inner = asking("approval", &DataType::Any, &Notes::default());
+            Ok(single(name, &inside("sub", &inner)))
+        }
+    };
+    let mut app = FunctionApp::new(AppSettings::default());
+    app.add_workflow(outer("orders")).unwrap();
+    let before = app.functions().unwrap().len();
+    let error = app.add_workflow(outer("returns")).unwrap_err();
+    assert!(error.message().contains("'approval'"), "{error}");
+    assert_eq!(app.functions().unwrap().len(), before);
+    let options = WorkflowOptions {
+        shared: vec!["approval".to_owned()],
+        ..WorkflowOptions::default()
+    };
+    app.add_workflow_with(outer("returns"), options).unwrap();
+    assert!(app.functions().unwrap().len() > before);
+}

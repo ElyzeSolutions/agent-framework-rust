@@ -29,6 +29,9 @@ pub struct WorkflowOptions {
     /// The app also goes on with the runs of an older program, whose names are of the first generation. This is for an app with
     /// [`AddressVersion::V2`]. Without it, the older program must do the work until its runs ended.
     pub old_runs: bool,
+    /// The names of the workflows that another workflow of the app has, too, and that come from the same function. See
+    /// [`DurableWorkflow::sharing`].
+    pub shared: Vec<String>,
 }
 
 impl fmt::Debug for WorkflowOptions {
@@ -38,6 +41,7 @@ impl fmt::Debug for WorkflowOptions {
             .field("mcp_tool", &self.mcp_tool)
             .field("configure", &self.configure.is_some())
             .field("old_runs", &self.old_runs)
+            .field("shared", &self.shared)
             .finish()
     }
 }
@@ -141,6 +145,10 @@ pub(super) fn durable(
         .with_version(options.version.as_str())
         .without_events()
         .with_status_limit(HOST_STATUS);
+    let durable = options
+        .shared
+        .iter()
+        .fold(durable, DurableWorkflow::sharing);
     let configure = options.configure.as_ref();
     let configure = configure
         .or(app.workflow_agents.as_ref())

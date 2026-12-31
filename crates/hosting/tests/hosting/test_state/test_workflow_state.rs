@@ -100,5 +100,5 @@ async fn test_does_not_warn_without_shared_agent_executors() {
         state.workflow().await.unwrap();
         state.workflow().await.unwrap();
     }
-    assert!(logs.warnings().is_empty());
+    assert_eq!(logs.warnings(), Vec::<String>::new());
 }

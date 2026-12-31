@@ -101,6 +101,22 @@ async fn the_log_has_no_query_and_no_user() {
 }
 
 #[tokio::test]
+async fn the_log_hides_the_text_of_an_error_of_the_program() {
+    let logs = Logs::start();
+    let server = FoundryServer::from(HostConfig::default()).on_shutdown(|| async {
+        let text = "the secret of a person";
+        Err(Error::new(ErrorKind::Storage, text))
+    });
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let stop = StopToken::new();
+    stop.stop("the container ends");
+    in_time(server.serve(listener, &stop)).await.unwrap();
+    let lines = logs.texts().join("\n");
+    assert!(lines.contains("A shutdown handler failed."), "{lines}");
+    assert!(!lines.contains("secret"), "{lines}");
+}
+
+#[tokio::test]
 async fn a_panic_becomes_a_general_error() {
     async fn broken() -> &'static str {
         panic!("private")

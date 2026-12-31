@@ -147,6 +147,7 @@ impl UriPolicy {
             kept.push(item);
         }
         if parts > 0 {
+            // Safe in a log: `messages` and `parts` are numbers.
             tracing::warn!(
                 "Responses input URI filtering removed messages={messages}, content_items={parts}."
             );

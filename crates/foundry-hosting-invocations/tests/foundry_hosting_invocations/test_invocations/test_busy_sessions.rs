@@ -9,7 +9,8 @@ use serde_json::json;
 
 use super::slow::Slow;
 use super::{factory, host};
-use crate::support::{Caller, Reader, Sessions, delta, done, events, until};
+use crate::support::sessions::Sessions;
+use crate::support::{Caller, Reader, delta, done, events, until};
 
 fn slow_host(agent: &Slow, sessions: &Sessions) -> InvocationsHost {
     let source = AgentSource::new(agent.clone()).unwrap();

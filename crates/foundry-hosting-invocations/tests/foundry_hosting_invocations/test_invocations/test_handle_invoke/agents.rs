@@ -10,7 +10,8 @@ use serde_json::{Value, json};
 
 use super::super::factory;
 use super::session;
-use crate::support::{Caller, Reader, Sessions, delta, events, until};
+use crate::support::sessions::Sessions;
+use crate::support::{Caller, Reader, delta, events, until};
 
 type Made = Arc<Mutex<Vec<ActingAgent>>>;
 

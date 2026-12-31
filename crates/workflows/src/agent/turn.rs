@@ -179,6 +179,7 @@ pub(super) fn waits_for_computer(content: &Content) -> bool {
 
 fn warn_if_mixed(response_id: Option<&str>, questions: usize, all: usize) {
     if questions != all {
+        // Safe in a log: `all` is a number, and `unwrap_or` gives the id of the answer.
         warn!(
             "Response {} contains {questions} user input requests but total message contents are {all}. The contents that are no user \
              input requests will not be emitted.",

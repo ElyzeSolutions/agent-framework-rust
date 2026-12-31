@@ -8,6 +8,7 @@
 mod catalog;
 mod compare;
 mod conditions;
+mod log_lines;
 
 use std::fs;
 use std::path::Path;

@@ -9,7 +9,8 @@ use agent_framework_testkit::{ActingAgent, Logs, tool};
 use serde_json::{Value, json};
 
 use super::{host, parse};
-use crate::support::{Caller, Sessions};
+use crate::support::Caller;
+use crate::support::sessions::Sessions;
 
 fn agent() -> ActingAgent {
     ActingAgent::streaming(&["ok"])

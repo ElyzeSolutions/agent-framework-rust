@@ -4,12 +4,12 @@ use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 
 use agent_framework_a2a::protocol::{A2AError, Part, TaskState};
+use agent_framework_a2a::{ValueKind, a2a_to_workflow};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_foundry_hosting::{InvalidHostedRequest, WorkflowSource};
 use agent_framework_workflows::{DataValue, Workflow, WorkflowResult};
 use futures_util::FutureExt as _;
 
-use super::input::{Refusal, input};
 use super::output::parts;
 use crate::FAILED;
 use crate::emit::Events;
@@ -61,6 +61,14 @@ pub(crate) async fn work(
     }
 }
 
+/// Whether a part can be the input at all. If not, only the program can change it.
+fn takes_parts(workflow: &Workflow) -> bool {
+    match workflow.input_types().as_slice() {
+        [kind] => !ValueKind::of_data_type(kind).is_empty(),
+        _ => false,
+    }
+}
+
 struct Turn<'a> {
     shared: &'a Shared,
     request: Arc<HostedA2ARequest>,
@@ -77,10 +85,14 @@ impl Turn<'_> {
             Some(refusal) => Stop::Refused(A2AError::invalid_request(refusal.message())),
             None => self.refused("The A2A workflow factory failed", &error),
         })?;
-        let input = input(&workflow, &self.request.message, &self.shared.input_modes);
-        let input = input.map_err(|refusal| match refusal {
-            Refusal::Program(error) => self.refused("The A2A workflow has no usable input", &error),
-            Refusal::Caller(error) => Stop::Refused(A2AError::invalid_params(error.message())),
+        let modes = &self.shared.input_modes;
+        let input = a2a_to_workflow(&self.request.message, &workflow, Some(modes));
+        let input = input.map_err(|error| {
+            if takes_parts(&workflow) {
+                Stop::Refused(A2AError::invalid_params(error.message()))
+            } else {
+                self.refused("The A2A workflow has no usable input", &error)
+            }
         })?;
         self.events.status(TaskState::Working, Vec::new()).await;
         // Nothing runs for a task that is not in the store.

@@ -310,6 +310,7 @@ impl<'a> Turn<'a> {
         if error.kind() != ErrorKind::AgentInvalidResponse {
             return self.failed(error);
         }
+        // Safe in a log: `message` is one of the fixed texts of this crate about a wrong question of an agent.
         tracing::error!("A2A agent turn failed: {}", error.message());
         Stop::failed()
     }

@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test starts a Python sample in a Functions host with a key for a real model."
+tests = [
+  "azurefunctions/tests/integration_tests/test_16_live_media_retention.py::test_live_functions_media_pressure_cold_json_and_exact_next_model",
+]

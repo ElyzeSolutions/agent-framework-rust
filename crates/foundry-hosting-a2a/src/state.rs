@@ -8,6 +8,7 @@ use agent_framework_a2a::protocol::{
 use agent_framework_a2a::server::TaskStore;
 use agent_framework_a2a::server::pagination::resolve_page_size;
 use agent_framework_a2a::server::task_store::TaskVersion;
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::JsonMap;
 use agent_framework_foundry_hosting::{CallId, StateStore, StateStores, StoreError, WriteRule};
 use base64::Engine as _;
@@ -38,7 +39,8 @@ pub(crate) struct StateTasks {
 
 /// A caller learns only that the store failed.
 fn failed(what: &str, error: &StoreError) -> A2AError {
-    tracing::error!(%error, "the task store could not {what} a task");
+    // Safe in a log: `what` is a word of this file.
+    tracing::error!(error = %log_text(error), "the task store could not {what} a task");
     A2AError::internal("The task store failed.")
 }
 

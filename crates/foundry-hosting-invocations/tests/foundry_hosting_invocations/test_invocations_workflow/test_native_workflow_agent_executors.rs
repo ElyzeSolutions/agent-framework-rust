@@ -20,16 +20,16 @@ use crate::support::flows::{flow, host, text_turn};
 use crate::support::states::States;
 use crate::support::{Caller, hosted};
 
-fn token() -> Option<ContinuationToken> {
+fn token() -> ContinuationToken {
     let token = ("resume".to_owned(), json!("token"));
-    Some(ContinuationToken(JsonMap::from_iter([token])))
+    ContinuationToken(JsonMap::from_iter([token]))
 }
 
 /// The model says something, and goes on.
 fn progress(response: Option<&str>) -> AgentResponseUpdate {
     AgentResponseUpdate {
         response_id: response.map(str::to_owned),
-        continuation_token: token(),
+        continuation_token: Some(token()),
         operation_state: Some(OperationState::InProgress),
         ..AgentResponseUpdate::text_part("working")
     }
@@ -89,7 +89,7 @@ fn agent_flow(client: &FakeClient) -> Workflow {
 fn of_model(contents: Vec<Content>) -> ChatResponseUpdate {
     ChatResponseUpdate {
         role: Some(Role::ASSISTANT),
-        continuation_token: token(),
+        continuation_token: Some(token()),
         operation_state: Some(OperationState::InProgress),
         ..ChatResponseUpdate::new(contents)
     }

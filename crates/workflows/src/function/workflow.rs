@@ -380,6 +380,7 @@ async fn begin(
         } else {
             "a checkpoint restore"
         };
+        // Safe in a log: `what` is a text of this function.
         warn!(
             "Workflow {} received {what} while {} request_info event(s) are still pending from an unfinished request/response cycle. \
              Deliver responses to complete the pending cycle before starting new input.",

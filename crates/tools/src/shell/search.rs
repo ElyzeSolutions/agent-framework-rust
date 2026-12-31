@@ -85,7 +85,9 @@ pub fn find_executable(name: &str, host: &dyn Host) -> Option<String> {
 /// The path is relative or short, or it has no ending on Windows. `source` says in the text where the value came from.
 pub fn require_full_path(value: &str, source: &str, host: &dyn Host) -> Result<(), ShellError> {
     if host.is_windows() {
-        if is_full_windows_path(value) && !extension(file_name(value, true)).is_empty() {
+        // Windows drops a dot at the end, so `tool.` has no ending.
+        let has_ending = extension(file_name(value, true)).len() > 1;
+        if is_full_windows_path(value) && has_ending {
             return Ok(());
         }
         return Err(ShellError::Options(format!(

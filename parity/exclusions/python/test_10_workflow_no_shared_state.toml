@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "The test starts a Python sample in a Functions host with a key for a real model."
+tests = [
+  "azurefunctions/tests/integration_tests/test_10_workflow_no_shared_state.py::TestWorkflowNoSharedState::test_workflow_with_spam_email",
+  "azurefunctions/tests/integration_tests/test_10_workflow_no_shared_state.py::TestWorkflowNoSharedState::test_workflow_with_legitimate_email",
+  "azurefunctions/tests/integration_tests/test_10_workflow_no_shared_state.py::TestWorkflowNoSharedState::test_workflow_status_endpoint",
+]

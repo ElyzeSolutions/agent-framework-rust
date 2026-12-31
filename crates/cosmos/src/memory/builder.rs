@@ -227,6 +227,7 @@ impl CosmosMemoryBuilder {
             return;
         }
         let verb = if ignored.len() == 1 { "is" } else { "are" };
+        // Safe in a log: `join` gives the names of settings, and `verb` is a word of this function.
         tracing::warn!(
             "{} {verb} ignored when memory_client is supplied; configure the client instead.",
             ignored.join(", ")

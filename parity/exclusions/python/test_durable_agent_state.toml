@@ -1,0 +1,37 @@
+[[exclude]]
+reason = "The test sets a field of a Python object and reads the same field."
+tests = [
+  "durabletask/tests/test_durable_agent_state.py::TestDurableAgentStateRequestOrchestrationId::test_request_with_orchestration_id",
+  "durabletask/tests/test_durable_agent_state.py::TestDurableAgentStateUsage::test_usage_init_with_defaults",
+  "durabletask/tests/test_durable_agent_state.py::TestDurableAgentStateUsage::test_usage_init_with_values",
+]
+
+[[exclude]]
+reason = "Python has a second class that writes version 1.1. This version only reads version 1, and the tests of `test_shared_write_admission` check a new state of version 2."
+tests = [
+  "durabletask/tests/test_durable_agent_state.py::TestDurableAgentState::test_schema_version",
+  "durabletask/tests/test_durable_agent_state.py::TestDurableAgentState::test_to_dict_serialization",
+]
+
+[[exclude]]
+reason = "The test repeats a step of another test of this file, which is here with the same values."
+tests = [
+  "durabletask/tests/test_durable_agent_state.py::TestDurableAgentStateUsage::test_usage_to_dict_with_extension_data",
+  "durabletask/tests/test_durable_agent_state.py::TestDurableAgentStateUsage::test_usage_from_usage_details",
+  "durabletask/tests/test_durable_agent_state.py::TestDurableAgentStateUsage::test_usage_to_usage_details",
+  "durabletask/tests/test_durable_agent_state.py::TestDurableAgentStateUsage::test_usage_to_usage_details_with_extension_data",
+]
+
+[[exclude]]
+reason = "The test checks that Python can write an object as JSON. Here the state is JSON from the start."
+tests = [
+  "durabletask/tests/test_durable_agent_state.py::TestDurableAgentStateUnknownContent::test_unknown_content_to_dict_is_json_serializable",
+  "durabletask/tests/test_durable_agent_state.py::TestDurableAgentStateUnknownContent::test_from_ai_content_unknown_type_produces_serializable_state",
+  "durabletask/tests/test_durable_agent_state.py::TestDurableAgentStateUnknownContent::test_state_with_mcp_content_is_json_serializable",
+]
+
+[[exclude]]
+reason = "In Python any value can go into a content of an unknown kind. Here a content always has the form of the framework."
+tests = [
+  "durabletask/tests/test_durable_agent_state.py::TestDurableAgentStateUnknownContent::test_unknown_content_from_plain_dict_unchanged",
+]

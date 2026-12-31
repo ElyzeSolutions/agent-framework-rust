@@ -7,7 +7,8 @@ use serde_json::json;
 
 use super::super::host;
 use super::session;
-use crate::support::{Caller, Sessions, delta, done, hosted, read};
+use crate::support::sessions::Sessions;
+use crate::support::{Caller, delta, done, hosted, read};
 
 fn agent() -> ActingAgent {
     ActingAgent::streaming(&["ok"])

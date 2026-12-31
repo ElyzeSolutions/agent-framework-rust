@@ -19,6 +19,8 @@ client = ["dep:a2a-client", "dep:agent-framework-rust-agent", "dep:reqwest"]
 server = ["dep:a2a-server", "dep:agent-framework-rust-agent", "dep:async-trait", "dep:axum", "dep:tokio"]
 # Turn messages and answers into parts by hand, and make a card of an agent.
 hosting = ["dep:agent-framework-rust-skills", "dep:schemars", "dep:serde_path_to_error"]
+# The same for a workflow.
+workflows = ["hosting", "dep:agent-framework-rust-workflows"]
 
 [dependencies]
 a2a = { package = "a2a-lf", version = "0.4.4" }
@@ -27,6 +29,7 @@ a2a-server = { package = "a2a-server-lf", version = "0.6.1", default-features = 
 agent-framework-rust-agent = { workspace = true, optional = true }
 agent-framework-rust-core.workspace = true
 agent-framework-rust-skills = { path = "../skills", version = "0.1.0", default-features = false, optional = true }
+agent-framework-rust-workflows = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
 axum = { version = "0.8", default-features = false, optional = true }
 base64.workspace = true
@@ -41,12 +44,18 @@ tracing.workspace = true
 uuid = { workspace = true, features = ["v5"] }
 
 [dev-dependencies]
+# The tests always need the feature.
+agent-framework-rust-a2a = { path = ".", features = ["workflows"] }
+agent-framework-rust-orchestrations.workspace = true
+agent-framework-rust-security.workspace = true
 agent-framework-rust-testkit.workspace = true
+agent-framework-rust-workflows.workspace = true
 async-trait.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 reqwest.workspace = true
 schemars.workspace = true
 serde.workspace = true
+tempfile = "3"
 tokio = { workspace = true, features = ["macros", "net", "io-util", "rt-multi-thread", "sync", "time"] }
 
 [lints]

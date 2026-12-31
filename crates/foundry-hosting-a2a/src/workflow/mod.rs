@@ -1,6 +1,5 @@
 //! The host for a workflow.
 
-mod input;
 mod output;
 mod turn;
 
@@ -44,8 +43,8 @@ pub(crate) use turn::work;
 /// ```
 ///
 /// Each message starts a new workflow, and each task runs one time to its end. The first executor takes one type, and exactly one part
-/// of the message must fit it: a text for a `String`, bytes for a `Vec<u8>`, and a `data` part for each other type. The outputs become
-/// one artifact.
+/// of the message must fit it: a text for a `String`, bytes for a `Vec<u8>`, and a `data` part for each other type. Plain JSON of any form
+/// and the messages of the framework are no input for a caller from outside. The outputs become one artifact.
 ///
 /// A workflow that asks the outside for something fails its task, because nobody can answer. Several tasks of one conversation can run
 /// at the same time, and they share nothing.

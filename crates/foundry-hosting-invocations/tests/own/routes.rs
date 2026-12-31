@@ -146,7 +146,7 @@ async fn a_parser_sees_the_request() {
 fn the_service_needs_a_store() {
     let new = || InvocationsHost::new(AgentSource::new(agent()).unwrap());
     let error = FoundryServer::from(hosted("")).with(new()).unwrap_err();
-    assert!(error.message().contains("InvocationsHost::state"));
+    assert!(error.message().contains("Give it with `state`."));
     let host = new().state(Arc::new(MemoryStateStores::new()));
     assert!(FoundryServer::from(hosted("")).with(host).is_ok());
 }

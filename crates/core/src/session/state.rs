@@ -166,6 +166,14 @@ impl State {
         was_there
     }
 
+    pub(super) fn remove_if<T: StateValue>(
+        &mut self,
+        key: &str,
+        is_wanted: impl FnOnce(&T) -> bool,
+    ) -> Result<bool> {
+        Ok(self.read(key)?.is_some_and(is_wanted) && self.remove(key))
+    }
+
     pub(super) fn contains(&self, key: &str) -> bool {
         self.slots.contains_key(key)
     }

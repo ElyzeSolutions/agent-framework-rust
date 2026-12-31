@@ -1,4 +1,5 @@
 //! Values that are no chat messages. In Python they are the input and the outputs of a workflow. Here the type of the input is enough.
+//! `workflows` has the same with a workflow.
 
 use agent_framework_a2a::{
     A2AValue, RunOutput, ValueKind, a2a_from_run, a2a_from_values, a2a_to_input, a2a_to_value,

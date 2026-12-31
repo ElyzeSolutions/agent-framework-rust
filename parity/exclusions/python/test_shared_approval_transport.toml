@@ -1,0 +1,29 @@
+[[exclude]]
+reason = "A marker beside the answer tells Python that an open approval is no wrong answer. Here the open approval in the answer is enough, and nobody reads a marker."
+tests = [
+  "durabletask/tests/test_shared_approval_transport.py::test_malformed_approval_policy_fails_without_mutating_input",
+  "durabletask/tests/test_shared_approval_transport.py::test_policy_requires_actual_pending_function_approval_content",
+  "durabletask/tests/test_shared_approval_transport.py::test_explicit_approval_policy_cannot_hide_any_completed_value",
+  "durabletask/tests/test_shared_approval_transport.py::test_initial_core_approval_and_value_policy_only_remain_legacy",
+  "durabletask/tests/test_shared_approval_transport.py::test_approval_marker_in_business_data_cannot_bypass_legacy_format",
+  "durabletask/tests/test_shared_approval_transport.py::test_ordinary_completed_value_never_gets_approval_marker",
+  "durabletask/tests/test_shared_approval_transport.py::test_malformed_policy_in_shared_core_profile_fails_only_when_projected",
+  "durabletask/tests/test_shared_approval_transport.py::test_raw_private_flags_and_legacy_version_do_not_establish_shared_approval",
+  "durabletask/tests/test_shared_approval_transport.py::test_approval_classification_is_rechecked_after_consumer_mutation",
+  "durabletask/tests/test_shared_approval_transport.py::test_explicit_profile_is_untrusted_classification_not_tool_authorization",
+  "durabletask/tests/test_shared_approval_transport.py::test_explicit_shared_conversion_preserves_approval_semantics",
+]
+
+[[exclude]]
+reason = "Python turns the structured value of an answer into an object of a Pydantic class. Here the value stays the JSON that the agent gave."
+tests = [
+  "durabletask/tests/test_shared_approval_transport.py::test_legacy_approval_with_valid_value_still_uses_requested_format",
+]
+
+[[exclude]]
+reason = "A Python answer can hold the format that somebody asked for, and it parses its text later with it. Here only the caller has the format."
+tests = [
+  "durabletask/tests/test_shared_approval_transport.py::test_approval_policy_rejects_an_embedded_response_format_before_lazy_parsing",
+  "durabletask/tests/test_shared_approval_transport.py::test_plain_legacy_approval_retains_its_json_response_format_constructor_contract",
+  "durabletask/tests/test_shared_approval_transport.py::test_approval_policy_without_embedded_format_keeps_json_text_a_non_result",
+]

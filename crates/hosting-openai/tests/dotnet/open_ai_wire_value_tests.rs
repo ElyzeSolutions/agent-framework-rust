@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::server::hosting;
 
-fn read(part: Value) -> Content {
+fn read(part: &Value) -> Content {
     let input = json!([{"role": "user", "content": [part]}]);
     messages_from_responses_input(&input).unwrap()[0].contents[0].clone()
 }
@@ -23,7 +23,7 @@ async fn write(content: Content) -> Value {
 
 /// The part goes to a content and back without a change.
 async fn check_round_trip(part: Value) {
-    let again = write(read(part.clone())).await;
+    let again = write(read(&part)).await;
     assert_eq!(again["content"][0], part);
 }
 
@@ -38,7 +38,7 @@ async fn response_image_preserves_source_and_detail() {
         if let Some(detail) = detail {
             part["detail"] = json!(detail);
         }
-        let content = read(part);
+        let content = read(&part);
         let again = write(content).await;
         assert_eq!(again["content"][0]["image_url"], uri);
         assert_eq!(again["content"][0]["detail"], detail.unwrap_or("auto"));
@@ -47,9 +47,9 @@ async fn response_image_preserves_source_and_detail() {
 
 #[test]
 fn response_attachments_round_trip_hosted_image_and_inline_file() {
-    let image = read(json!({"type": "input_image", "file_id": "file_example", "detail": "high"}));
+    let image = read(&json!({"type": "input_image", "file_id": "file_example", "detail": "high"}));
     assert_eq!(image.to_json()["file_id"], "file_example");
-    let file = read(json!({"type": "input_file", "file_data": "AQI=", "filename": "report.bin"}));
+    let file = read(&json!({"type": "input_file", "file_data": "AQI=", "filename": "report.bin"}));
     assert_eq!(
         file.to_json()["uri"],
         "data:application/octet-stream;base64,AQI="
@@ -113,7 +113,7 @@ async fn response_content_maps_inline_data_without_losing_wire_metadata() {
 #[test]
 fn response_content_preserves_hosted_image_identity_and_detail() {
     let hosted =
-        read(json!({"type": "input_image", "file_id": "file_menu", "detail": "high"})).to_json();
+        read(&json!({"type": "input_image", "file_id": "file_menu", "detail": "high"})).to_json();
     assert_eq!(hosted["file_id"], "file_menu");
     assert_eq!(hosted["additional_properties"]["detail"], "high");
 }
@@ -121,7 +121,7 @@ fn response_content_preserves_hosted_image_identity_and_detail() {
 #[tokio::test]
 async fn response_content_round_trips_hosted_document() {
     let content =
-        read(json!({"type": "input_file", "file_id": "file_menu", "filename": "menu.pdf"}));
+        read(&json!({"type": "input_file", "file_id": "file_menu", "filename": "menu.pdf"}));
     let again = write(content).await;
     assert_eq!(
         (
@@ -139,7 +139,7 @@ async fn response_content_does_not_treat_function_calls_as_message_parts() {
     assert_eq!(item.get("content"), None);
 }
 
-fn chat_contents(content: Value) -> Option<Vec<Value>> {
+fn chat_contents(content: &Value) -> Option<Vec<Value>> {
     let messages = json!([{"role": "user", "content": content}]);
     let messages = messages_from_chat_completions(&messages).ok()?;
     let contents = messages[0].contents.iter();
@@ -152,7 +152,7 @@ fn chat_contents(content: Value) -> Option<Vec<Value>> {
 
 #[test]
 fn message_content_normalizes_empty_multipart_input() {
-    let contents = chat_contents(json!([])).unwrap();
+    let contents = chat_contents(&json!([])).unwrap();
     assert_eq!(contents.len(), 1);
     assert_eq!(contents[0]["text"], "");
 }
@@ -160,13 +160,13 @@ fn message_content_normalizes_empty_multipart_input() {
 #[test]
 fn message_content_rejects_unsupported_json_shape() {
     for content in [json!(17), json!({"text": "Unexpected object"})] {
-        assert_eq!(chat_contents(content), None);
+        assert_eq!(chat_contents(&content), None);
     }
 }
 
 #[test]
 fn message_content_round_trips_ordered_parts() {
-    let contents = chat_contents(json!([
+    let contents = chat_contents(&json!([
         {"type": "text", "text": "Describe this"},
         {"type": "image_url", "image_url": {"url": "https://example.test/cloud.png", "detail": "low"}},
     ]))

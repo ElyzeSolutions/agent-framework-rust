@@ -17,7 +17,7 @@ default = ["reqwest"]
 reqwest = ["agent-framework-rust-foundry-hosting/reqwest"]
 
 [dependencies]
-agent-framework-rust-a2a = { path = "../a2a", version = "0.1.0", default-features = false, features = ["hosting", "server"] }
+agent-framework-rust-a2a = { path = "../a2a", version = "0.1.0", default-features = false, features = ["hosting", "server", "workflows"] }
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
 # Knows which pages for a consent a person can see, and tells a toolbox for whom a run is.

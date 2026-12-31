@@ -1,3 +1,7 @@
+mod bytes;
+mod summaries;
+mod turns;
+
 use agent_framework_compaction::{Groups, annotate, extend, visible_tokens};
 use agent_framework_core::transcript::{GroupKind, MessageList};
 use agent_framework_core::types::{Content, Message, Role};

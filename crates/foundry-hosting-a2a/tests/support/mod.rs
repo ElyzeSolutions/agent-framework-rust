@@ -224,7 +224,9 @@ pub(crate) fn error(answer: &Value) -> (i64, String) {
 
 pub(crate) fn message(part: Value) -> Value {
     let id = uuid::Uuid::new_v4().to_string();
-    json!({"messageId": id, "role": "ROLE_USER", "parts": [part]})
+    let mut message = json!({"messageId": id, "role": "ROLE_USER"});
+    message["parts"] = Value::Array(vec![part]);
+    message
 }
 
 pub(crate) fn text(text: &str) -> Value {

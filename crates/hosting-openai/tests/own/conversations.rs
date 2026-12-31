@@ -87,6 +87,8 @@ async fn the_list_of_an_agent_follows_the_limit_of_the_store() {
     let found = store.of_agent(&ana, "helper").await.unwrap();
     let ids: Vec<_> = found.iter().map(|talk| talk.id.as_str()).collect();
     assert_eq!(ids, ["conv_9", "conv_8", "conv_7"]);
-    assert!(store.of_agent(&ana, "other").await.unwrap().is_empty());
-    assert!(store.of_agent(&ben, "helper").await.unwrap().is_empty());
+    let rest = store.of_agent(&ana, "other").await.unwrap();
+    assert!(rest.is_empty(), "{rest:?}");
+    let rest = store.of_agent(&ben, "helper").await.unwrap();
+    assert!(rest.is_empty(), "{rest:?}");
 }

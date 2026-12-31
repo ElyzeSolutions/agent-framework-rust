@@ -28,6 +28,7 @@ mod foundry;
 #[path = "../common/memories.rs"]
 mod memories;
 mod memory;
+mod one_run;
 mod reasoning;
 #[path = "../../../openai/tests/common/requests.rs"]
 #[expect(dead_code, reason = "the tests of the crate openai use more of it")]
@@ -39,3 +40,4 @@ mod runs;
 mod stores;
 mod toolbox;
 mod tools;
+mod trust;

@@ -18,7 +18,8 @@ use agent_framework_testkit::{
 use serde_json::json;
 
 use super::host;
-use crate::support::{Caller, Reader, Sessions, delta, events, local, until};
+use crate::support::sessions::Sessions;
+use crate::support::{Caller, Reader, delta, events, local, until};
 
 /// Writes down the names of the opened stores.
 #[derive(Clone, Default)]

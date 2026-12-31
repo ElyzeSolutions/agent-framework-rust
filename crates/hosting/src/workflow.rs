@@ -19,6 +19,9 @@ use crate::{Owner, Shelf, ShelfLimits, TurnGuard, Turns};
 
 type Factory = Box<dyn Fn() -> BoxFuture<'static, Result<Workflow>> + Send + Sync>;
 
+/// Gives the storage with this id.
+type Place = dyn Fn(&str) -> Arc<dyn CheckpointStorage> + Send + Sync;
+
 /// A workflow of a server, and the checkpoints of its conversations. A clone is the same state.
 ///
 /// Each turn gets a new workflow and the last checkpoint of its conversation, so no turn sees anything of another person. Like
@@ -51,7 +54,7 @@ struct Inner {
 /// Where the checkpoints of a conversation are.
 enum Places {
     Memory(Shelf<String, Arc<InMemoryCheckpointStorage>>),
-    Own(Box<dyn Fn(&str) -> Arc<dyn CheckpointStorage> + Send + Sync>),
+    Own(Box<Place>),
 }
 
 impl fmt::Debug for WorkflowState {
@@ -139,6 +142,7 @@ impl WorkflowState {
             return Ok(new);
         };
         // The caller learns nothing about it, so the author reads it here.
+        // Safe in a log: `problem` is one of the texts above.
         tracing::error!("{problem}");
         Err(Error::new(ErrorKind::InvalidValue, problem))
     }
@@ -192,7 +196,7 @@ impl WorkflowState {
                 let run = workflow.resume().checkpoint(head.checkpoint_id);
                 let end = run.storage(Arc::clone(&storage)).stop(stop).await;
                 match end {
-                    Ok(result) => earlier = Some(result).filter(|_| is_unfinished),
+                    Ok(result) => earlier = is_unfinished.then_some(result),
                     Err(error)
                         if is_unfinished
                             && !has_failed

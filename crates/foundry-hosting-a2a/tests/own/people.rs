@@ -2,11 +2,11 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_core::types::{AgentResponse, Content};
+use agent_framework_core::types::{AgentResponse, Content, Error, ErrorKind};
 use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
 use agent_framework_foundry::toolbox::HostedRequest;
 use agent_framework_foundry_hosting::{MemoryStateStores, RequestContext};
-use agent_framework_testkit::{ActingAgent, Logs};
+use agent_framework_testkit::{ActingAgent, FakeClient, Logs, Reply, answer};
 use serde_json::json;
 
 use super::container;
@@ -127,7 +127,11 @@ async fn the_log_has_nothing_of_a_person() {
     let logs = Logs::start();
     let (executed, state) = (Executed::default(), MemoryStateStores::new());
     let first = vec![call("delete_file", "call-1", "/secret/path")];
-    let client = script([first, vec![Content::text("secret answer")]]);
+    let client = FakeClient::new([
+        Reply::from(answer(first)),
+        answer(vec![Content::text("secret answer")]).into(),
+        Error::new(ErrorKind::Integration, "a secret of the provider").into(),
+    ]);
     let agent = agent(&client, vec![careful("delete_file", &executed)]);
     let caller = container(agent, &state).as_user("secret-user", "secret-call");
     let task = caller.send(text("secret question")).await;
@@ -136,11 +140,10 @@ async fn the_log_has_nothing_of_a_person() {
     caller.send(on(&task, decide(&["secret-id"], true))).await;
     caller.send(on(&task, decide(&ids, true))).await;
     caller.refused(on(&task, decide(&ids, true))).await;
-    // The last answer of the fake is gone, so this run fails.
     let failed = caller.send(beside(&task, text("secret again"))).await;
     assert_eq!(crate::support::state(&failed), "TASK_STATE_FAILED");
     let texts = logs.texts();
-    assert!(!texts.is_empty());
+    assert_ne!(texts, [] as [String; 0]);
     assert!(
         texts.iter().all(|line| !line.contains("secret")),
         "{texts:?}"

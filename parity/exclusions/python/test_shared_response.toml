@@ -1,0 +1,43 @@
+[[exclude]]
+reason = "A match over all kinds of content does not compile when one of them is missing."
+tests = [
+  "durabletask/tests/test_shared_response.py::test_content_case_list_covers_every_shared_discriminator",
+  "durabletask/tests/test_shared_response.py::test_core_categories_cover_every_public_kind_and_constructor_field",
+]
+
+[[exclude]]
+reason = "The types of the interface make this impossible: every value in an answer is JSON, an object has no fields that the type does not name, and a time in an answer is text."
+tests = [
+  "durabletask/tests/test_shared_response.py::test_non_json_content_extras_fail_even_when_core_would_skip_them",
+  "durabletask/tests/test_shared_response.py::test_runtime_envelope_audit_rejects_non_json_extras_before_core_can_skip_them",
+  "durabletask/tests/test_shared_response.py::test_cyclic_json_is_rejected_without_stringification",
+  "durabletask/tests/test_shared_response.py::test_unattached_public_extras_follow_canonical_core_presence",
+  "durabletask/tests/test_shared_response.py::test_datetime_instance_uses_core_serialization_not_an_audit_override",
+]
+
+[[exclude]]
+reason = "A value that comes out of a saved answer is a copy, so nobody can change the saved one."
+tests = [
+  "durabletask/tests/test_shared_response.py::test_unchanged_shadows_are_detached_and_changed_projections_fail_closed",
+]
+
+[[exclude]]
+reason = "The marker says that Python wrote a value of a class with the names of its fields. There are no such classes here. A saved answer with the marker keeps it, as each field that this version does not know."
+tests = [
+  "durabletask/tests/test_shared_response.py::test_value_by_name_model_uses_the_same_canonical_value_and_profile",
+  "durabletask/tests/test_shared_response.py::test_loaded_value_by_name_presence_matches_canonical_snapshot",
+  "durabletask/tests/test_shared_response.py::test_value_by_name_marker_does_not_collide_with_extension_data",
+]
+
+[[exclude]]
+reason = "An answer has no value that appears when somebody reads it, and nobody can replace the functions that write it."
+tests = [
+  "durabletask/tests/test_shared_response.py::test_instance_never_calls_a_lazy_subclass_value_getter_or_serializer",
+  "durabletask/tests/test_shared_response.py::test_parent_snapshot_resolves_lazy_value_before_shared_conversion",
+]
+
+[[exclude]]
+reason = "The test replaces the JSON reader of Python to see that a foreign token does not reach it. Another test of this file checks that such a token stays as it is."
+tests = [
+  "durabletask/tests/test_shared_response.py::test_foreign_continuation_never_calls_the_json_decoder",
+]

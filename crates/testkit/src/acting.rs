@@ -217,6 +217,8 @@ impl Agent for ActingAgent {
                 }
                 Act::Endless(update) => loop {
                     send(&state, &out, std::slice::from_ref(&*update)).await;
+                    // Else a test with one thread could never stop it.
+                    tokio::task::yield_now().await;
                 },
                 Act::Panic => panic!("the test agent panics"),
                 Act::Decide(_) | Act::Gate(..) => Ok(AgentResponse::default()),

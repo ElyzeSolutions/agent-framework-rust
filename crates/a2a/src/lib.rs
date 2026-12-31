@@ -5,6 +5,7 @@
 //! - [`A2AServer`]: offers an agent to others over HTTP. [`A2AExecutor`] is the part that runs the agent, for a server of your own.
 //!
 //! - [`a2a_to_run`], [`a2a_from_run`] and [`CardBuilder`]: the same conversions for a server that the program writes itself.
+//!   With the feature `workflows` also for a workflow: `a2a_to_workflow`, `a2a_from_workflow` and `CardBuilder::of_workflow`.
 //!
 //! The types of the protocol and the connections come from the SDK of the A2A project, in version 1.0 of the protocol. They are here
 //! again as [`protocol`], [`transport`] and [`server`].
@@ -35,10 +36,12 @@ pub use hosting::{
     A2AValue, CardBuilder, Modes, RunOutput, ValueKind, a2a_from_run, a2a_from_values,
     a2a_to_input, a2a_to_run, a2a_to_value,
 };
+#[cfg(feature = "workflows")]
+pub use hosting::{a2a_from_workflow, a2a_to_workflow};
 #[cfg(feature = "server")]
 pub use serve::{
     A2AExecutor, A2AExecutorBuilder, A2ARequest, A2AServer, A2AServerBuilder, AnswerItem, Answers,
-    ArtifactWriter, EventWriter, IsolatedTaskStore, TaskPlace,
+    ArtifactWriter, EventWriter, IsolatedTaskStore, MemoryTaskStore, OwnedTaskStore, TaskPlace,
 };
 
 /// The key in the metadata of a request that has the forwarded values.

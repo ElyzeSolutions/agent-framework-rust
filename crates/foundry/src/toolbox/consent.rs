@@ -131,6 +131,7 @@ pub(super) fn explain(toolbox: &str, origins: &ConsentOrigins, error: &McpError)
     let shown = needs.filter(|needs| {
         let is_allowed = needs.iter().all(|need| origins.allows(&need.link));
         if !is_allowed {
+            // Safe in a log: `toolbox` is a name of the program.
             tracing::warn!(
                 toolbox,
                 "a consent is left out, because the place of its link is not allowed"
@@ -141,6 +142,7 @@ pub(super) fn explain(toolbox: &str, origins: &ConsentOrigins, error: &McpError)
     let Some(needs) = shown else {
         let sources = failures.as_deref().map(describe);
         let sources = sources.unwrap_or_else(|| "unreadable".to_owned());
+        // Safe in a log: `toolbox` is a name of the program, and `sources` has only names and codes in plain letters.
         tracing::warn!(
             toolbox,
             sources,

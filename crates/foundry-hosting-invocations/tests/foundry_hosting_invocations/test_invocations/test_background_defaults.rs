@@ -7,7 +7,8 @@ use agent_framework_foundry_hosting::AgentSource;
 use agent_framework_foundry_hosting_invocations::{InvocationRequest, InvocationsHost};
 
 use super::test_init::background_agent;
-use crate::support::{Caller, Sessions};
+use crate::support::Caller;
+use crate::support::sessions::Sessions;
 
 #[tokio::test]
 async fn test_rejects_factory_agent_background_default_before_dispatch() {

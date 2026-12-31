@@ -158,7 +158,7 @@ impl InvocationsWorkflowHost {
 impl Protocol for InvocationsWorkflowHost {
     fn install(self, server: FoundryServer) -> Result<FoundryServer> {
         if self.stored_output == 0 {
-            return Err(wrong("The limit of the stored output must be more than 0."));
+            return Err(wrong("The limit `stored_output` must be more than 0."));
         }
         let config = server.config().clone();
         let mut states = WorkflowStates::new(default_state(self.state, &config)?);

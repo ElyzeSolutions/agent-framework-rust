@@ -108,9 +108,10 @@ async fn create_chat_completion_streaming_verify_chunk_sequence_contains_expecte
     let chunks = check_streamed("Test response with multiple words").await;
     let delta = |index: usize| &chunks[index]["choices"][0]["delta"];
     assert_eq!(*delta(0), json!({"role": "assistant", "content": ""}));
-    for index in 1..chunks.len() - 1 {
-        assert_eq!(chunks[index]["choices"][0]["finish_reason"], Value::Null);
-        assert_eq!(delta(index).get("role"), None);
+    for chunk in &chunks[1..chunks.len() - 1] {
+        let choice = &chunk["choices"][0];
+        assert_eq!(choice["finish_reason"], Value::Null);
+        assert_eq!(choice["delta"].get("role"), None);
     }
     assert_eq!(*delta(chunks.len() - 1), json!({}));
 }

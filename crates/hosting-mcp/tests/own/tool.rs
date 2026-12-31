@@ -45,7 +45,9 @@ fn a_mistake_in_the_definition_is_found_at_the_start() {
             .session_parameter("user"),
         // Nobody could read this schema without a request to another server.
         builder("a").parameter("other", json!({"$ref": "https://example.com/schema.json"})),
-        AgentMcpTool::builder(AgentState::new(ActingAgent::saying("ok"))),
+        AgentMcpTool::builder(AgentState::new(
+            ActingAgent::saying("ok").with_info(|info| info.name = None),
+        )),
     ];
     for (index, tool) in wrong.into_iter().enumerate() {
         let error = tool.build().unwrap_err();

@@ -155,6 +155,7 @@ impl Failure {
 
     /// Writes a failure into the log that has no other error behind it. Its text is for the caller, so it has no secret.
     pub(crate) fn log(&self) {
+        // Safe in a log: `message` is a fixed text of the hosts for the caller.
         tracing::error!(error_type = %self.code, "{}", self.message);
     }
 

@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "Python links an error to the one that was handled when it was raised. An error in Rust has only the cause that the program gives it."
+tests = [
+  "durabletask/tests/test_runtime_invocation_progress.py::test_stale_implicit_context_from_the_original_missing_response_error_does_not_continue_retrying",
+]

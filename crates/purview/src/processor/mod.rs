@@ -7,6 +7,7 @@ mod scopes;
 use std::fmt;
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Error, Message, Result};
 use agent_framework_core::{BoxFuture, Clock, SystemClock};
 use serde::de::DeserializeOwned;
@@ -155,7 +156,7 @@ impl PurviewProcessor {
             let refresh = self.clone().refresh(ask, key.clone(), request.clone());
             if let Err(error) = self.jobs.start(refresh) {
                 // This content waits for its own decision, so it does not need the scopes.
-                warn!(%error, "the scopes of Purview are not refreshed");
+                warn!(error = %log_text(&error), "the scopes of Purview are not refreshed");
             }
             return self.asks_to_block(&request, &key).await;
         };
@@ -198,7 +199,9 @@ impl PurviewProcessor {
             Ok(scopes) => {
                 match serde_json::to_value(&scopes) {
                     Ok(value) => self.keep(&key, value).await,
-                    Err(error) => warn!(%error, "the scopes of Purview have no JSON form"),
+                    Err(error) => {
+                        warn!(error = %log_text(&error), "the scopes of Purview have no JSON form");
+                    }
                 }
                 if !applies(&request, &scopes).applies {
                     self.record(request.into()).await;
@@ -209,7 +212,7 @@ impl PurviewProcessor {
                     let key = payment_key(&ask.tenant_id);
                     self.keep(&key, json!(error.to_string())).await;
                 }
-                warn!(%error, "the scopes of Purview are not refreshed");
+                warn!(error = %log_text(&error), "the scopes of Purview are not refreshed");
             }
         }
     }
@@ -224,7 +227,7 @@ impl PurviewProcessor {
             result = self.client.process_content(&request).await;
         }
         if let Err(error) = result {
-            warn!(%error, "Purview did not process a content in the background");
+            warn!(error = %log_text(&error), "Purview did not process a content in the background");
         }
     }
 
@@ -237,7 +240,7 @@ impl PurviewProcessor {
                     warn!(code, "Purview did not write a record");
                 }
             }
-            Err(error) => warn!(%error, "Purview did not write a record"),
+            Err(error) => warn!(error = %log_text(&error), "Purview did not write a record"),
         }
     }
 
@@ -246,7 +249,7 @@ impl PurviewProcessor {
         let value = match self.cache.get(key).await {
             Ok(value) => value?,
             Err(error) => {
-                warn!(%error, "the cache of Purview cannot be read");
+                warn!(error = %log_text(&error), "the cache of Purview cannot be read");
                 return None;
             }
         };
@@ -268,7 +271,7 @@ impl PurviewProcessor {
 
 fn log_cache(result: Result<(), Error>) {
     if let Err(error) = result {
-        warn!(%error, "the cache of Purview cannot be changed");
+        warn!(error = %log_text(&error), "the cache of Purview cannot be changed");
     }
 }
 

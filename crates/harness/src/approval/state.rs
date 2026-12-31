@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Content, JsonMap, Result};
 use agent_framework_core::{Session, keys};
 use agent_framework_engine::{bind_approval, pending_approval_ids};
@@ -205,7 +206,7 @@ impl Drop for Taken {
             })
         });
         if let Err(error) = kept {
-            tracing::warn!(%error, "the answers of a person are lost; the requests still wait");
+            tracing::warn!(error = %log_text(&error), "the answers of a person are lost; the requests still wait");
         }
     }
 }

@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use agent_framework_core::BoxFuture;
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::Result;
 use agent_framework_hosting::web::{WebLimits, json, read_body};
 use axum::Router;
@@ -108,7 +109,7 @@ async fn before(State(life): State<Arc<Lifecycle>>, request: Request) -> Respons
         && let Some(hook) = &life.hooks.before
         && let Err(error) = hook().await
     {
-        tracing::error!(%error, "the before-snapshot function of the program failed");
+        tracing::error!(error = %log_text(&error), "the before-snapshot function of the program failed");
         return failed("before_snapshot_failed", "The before-snapshot hook failed.");
     }
     state.is_ready = true;
@@ -146,7 +147,7 @@ async fn after(State(life): State<Arc<Lifecycle>>, request: Request) -> Response
         return done();
     }
     if let Err(error) = life.restore(&restored).await {
-        tracing::error!(%error, "the after-restore function of the program failed");
+        tracing::error!(error = %log_text(&error), "the after-restore function of the program failed");
         return failed("after_restore_failed", "The after-restore hook failed.");
     }
     state.restored.insert(restored.restore_id);

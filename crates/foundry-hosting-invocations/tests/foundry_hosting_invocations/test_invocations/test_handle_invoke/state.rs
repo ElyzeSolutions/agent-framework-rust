@@ -10,7 +10,8 @@ use serde_json::json;
 use super::super::host;
 use super::super::slow::Slow;
 use super::session;
-use crate::support::{Caller, Sessions, delta, hosted, until};
+use crate::support::sessions::Sessions;
+use crate::support::{Caller, delta, hosted, until};
 
 #[tokio::test]
 async fn test_overlapping_hosted_invocations_do_not_overwrite_state() {

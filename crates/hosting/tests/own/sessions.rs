@@ -148,3 +148,45 @@ async fn a_factory_that_failed_is_asked_again() {
     assert!(state.agent().await.is_err());
     assert!(state.agent().await.is_ok());
 }
+
+#[tokio::test]
+async fn a_branch_is_a_copy_and_many_can_begin_at_the_same_time() {
+    let state = AgentState::new(ScriptedAgent::saying("ok"));
+    let ana = owner("ana");
+    let key = |id: &str| state.key(&ana, id).unwrap();
+    let stop = StopToken::new();
+    let nothing = state.open_branch(&key("root"), &key("one"), &stop).await;
+    assert!(nothing.unwrap().is_none());
+    assert_eq!(run(&state, "ana", "root").await.unwrap(), 1);
+
+    // The first session is busy, and both branches still open.
+    let _busy = state.open(&key("root"), &stop).await.unwrap();
+    let (root, one, two) = (key("root"), key("one"), key("two"));
+    let first = in_time(state.open_branch(&root, &one, &stop)).await;
+    let second = in_time(state.open_branch(&root, &two, &stop)).await;
+    let (first, second) = (first.unwrap().unwrap(), second.unwrap().unwrap());
+    first.session().set("runs", 10_u64);
+    first.save().await.unwrap();
+    second.save().await.unwrap();
+    drop((first, second));
+
+    assert_eq!(run(&state, "ana", "one").await.unwrap(), 11);
+    assert_eq!(run(&state, "ana", "two").await.unwrap(), 2);
+}
+
+#[tokio::test]
+async fn a_forgotten_session_is_not_saved() {
+    let state = AgentState::new(ScriptedAgent::saying("ok"));
+    let key = state.key(&owner("ana"), "chat").unwrap();
+    let stop = StopToken::new();
+
+    let mut session = state.open(&key, &stop).await.unwrap();
+    session.forget();
+    let agent = state.agent().await.unwrap();
+    let request = RunRequest::new("hello");
+    let run = session.run(&*agent, request, &stop, AgentStream::finish);
+    run.await.unwrap();
+    drop(session);
+
+    assert!(state.open_known(&key, &stop).await.unwrap().is_none());
+}

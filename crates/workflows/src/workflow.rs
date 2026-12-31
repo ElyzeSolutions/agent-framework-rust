@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::board::Board;
+use crate::checkpoint::checkpoint_error;
 use crate::graph::Settings;
 use crate::run::fit_answer;
 use crate::runner::{Engine, RunnerContext};
@@ -152,11 +153,30 @@ impl Workflow {
         engine.capture(name, graph, signature, &context).await
     }
 
-    /// Takes back what [`Workflow::capture`] gave.
-    pub(crate) async fn apply(&self, checkpoint: WorkflowCheckpoint) -> Result<()> {
+    /// Takes back what [`Workflow::capture`] gave, for a workflow inside of another one.
+    pub(crate) async fn take_back(&self, checkpoint: WorkflowCheckpoint) -> Result<()> {
+        self.apply(checkpoint, &self.context()).await
+    }
+
+    /// Replaces everything that the workflow holds with a checkpoint.
+    pub(crate) async fn apply(
+        &self,
+        checkpoint: WorkflowCheckpoint,
+        context: &RunnerContext,
+    ) -> Result<()> {
         let Inner { graph, engine, .. } = &*self.0;
-        let (signature, context) = (&self.0.signature_hash, self.context());
-        engine.restore(checkpoint, graph, signature, &context).await
+        // Two workflows can have equal graphs and mean different things. A workflow without a name of its author cannot tell.
+        let (own, saved) = (self.0.settings.name.as_ref(), &checkpoint.workflow_name);
+        let is_equal = checkpoint.graph_signature_hash == self.0.signature_hash;
+        if is_equal && own.is_some_and(|own| own != saved) {
+            return Err(checkpoint_error(format!(
+                "The checkpoint belongs to the workflow '{saved}', not to '{}'.",
+                self.name()
+            )));
+        }
+        engine
+            .restore(checkpoint, graph, &self.0.signature_hash, context)
+            .await
     }
 
     /// The id of this instance. Another process that builds the same workflow gets another id.

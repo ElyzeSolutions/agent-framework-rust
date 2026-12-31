@@ -10,7 +10,7 @@ use agent_framework_core::types::{Error, Result};
 use tokio::sync::{Mutex as Turn, OwnedMutexGuard};
 use tracing::{debug, warn};
 
-use super::memory::{cannot_encode, not_found};
+use super::memory::{encode, not_found};
 use super::{CheckpointStorage, WorkflowCheckpoint, checkpoint_error};
 
 /// Saves each checkpoint as `<id>.json` in one folder.
@@ -99,22 +99,41 @@ fn failed(what: &str, error: std::io::Error) -> Error {
     checkpoint_error(format!("{what}: {error}")).with_source(error)
 }
 
-/// Runs work with files beside the async code. The work goes on when its caller goes away, and then a failure goes to the log.
+/// What the work gave. A failure that nobody takes goes to the log.
+struct Outcome<T> {
+    result: Option<Result<T>>,
+    log: tracing::Dispatch,
+}
+
+impl<T> Drop for Outcome<T> {
+    fn drop(&mut self) {
+        if let Some(Err(error)) = &self.result {
+            tracing::dispatcher::with_default(&self.log, || {
+                warn!("The work with a checkpoint file failed after its caller went away: {error}");
+            });
+        }
+    }
+}
+
+/// Runs work with files beside the async code. The work goes on when its caller goes away. The next work with the same file gets its
+/// turn when this one is done and a failure is in the log.
 async fn blocking<T: Send + 'static>(
+    turn: Option<OwnedMutexGuard<()>>,
     work: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<T> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
     let log = tracing::dispatcher::get_default(Clone::clone);
     tokio::task::spawn_blocking(move || {
-        if let Err(Err(error)) = sender.send(work()) {
-            tracing::dispatcher::with_default(&log, || {
-                warn!("The work with a checkpoint file failed after its caller went away: {error}");
-            });
-        }
+        let result = Some(work());
+        // Without a caller the outcome comes back and is dropped here.
+        drop(sender.send(Outcome { result, log }));
+        drop(turn);
     });
-    receiver.await.unwrap_or_else(|error| {
-        Err(checkpoint_error("The work with a checkpoint file stopped").with_source(error))
-    })
+    let stopped = || checkpoint_error("The work with a checkpoint file stopped");
+    let mut outcome = receiver
+        .await
+        .map_err(|error| stopped().with_source(error))?;
+    outcome.result.take().unwrap_or_else(|| Err(stopped()))
 }
 
 fn write(path: &Path, json: &[u8]) -> std::io::Result<()> {
@@ -178,13 +197,12 @@ impl CheckpointStorage for FileCheckpointStorage {
         Box::pin(async move {
             let id = checkpoint.checkpoint_id.clone();
             let path = self.path(&id)?;
-            let json = serde_json::to_vec_pretty(checkpoint).map_err(cannot_encode)?;
+            let json = encode(checkpoint)?;
             let turn: OwnedMutexGuard<()> = line(&path).lock_owned().await;
             // The turn goes into the work. So when the caller goes away, the next save still waits until this file is written.
-            blocking(move || {
-                let result = write(&path, &json);
-                drop(turn);
-                result.map_err(|error| failed("A checkpoint cannot be saved", error))
+            blocking(Some(turn), move || {
+                write(&path, json.as_bytes())
+                    .map_err(|error| failed("A checkpoint cannot be saved", error))
             })
             .await?;
             Ok(id)
@@ -195,7 +213,7 @@ impl CheckpointStorage for FileCheckpointStorage {
         Box::pin(async move {
             let path = self.path(checkpoint_id)?;
             let id = checkpoint_id.to_owned();
-            blocking(move || read(&path, &id)).await
+            blocking(None, move || read(&path, &id)).await
         })
     }
 
@@ -204,7 +222,7 @@ impl CheckpointStorage for FileCheckpointStorage {
         workflow_name: &'a str,
     ) -> BoxFuture<'a, Result<Vec<WorkflowCheckpoint>>> {
         let (folder, name) = (self.folder.clone(), workflow_name.to_owned());
-        Box::pin(blocking(move || {
+        Box::pin(blocking(None, move || {
             let files = std::fs::read_dir(&folder)
                 .map_err(|error| failed("The folder of the checkpoints cannot be read", error))?;
             let mut found = Vec::new();
@@ -230,14 +248,10 @@ impl CheckpointStorage for FileCheckpointStorage {
             let path = self.path(checkpoint_id)?;
             // On macOS two deletes at the same moment can both succeed, so they wait for each other.
             let turn = line(&path).lock_owned().await;
-            blocking(move || {
-                let result = std::fs::remove_file(&path);
-                drop(turn);
-                match result {
-                    Ok(()) => Ok(true),
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
-                    Err(error) => Err(failed("A checkpoint cannot be deleted", error)),
-                }
+            blocking(Some(turn), move || match std::fs::remove_file(&path) {
+                Ok(()) => Ok(true),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+                Err(error) => Err(failed("A checkpoint cannot be deleted", error)),
             })
             .await
         })

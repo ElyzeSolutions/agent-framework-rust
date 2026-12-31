@@ -158,13 +158,10 @@ impl DataValue {
     }
 }
 
+/// The value can be the words of a person or a secret, so only its type is shown.
 impl fmt::Debug for DataValue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: ", self.kind)?;
-        match self.to_json() {
-            Ok(json) => write!(f, "{json}"),
-            Err(error) => write!(f, "<{error}>"),
-        }
+        write!(f, "DataValue({})", self.kind)
     }
 }
 

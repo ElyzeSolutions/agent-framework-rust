@@ -20,6 +20,10 @@ name = "foundry"
 required-features = ["toolbox"]
 
 [[test]]
+name = "foundry_hosting_responses"
+required-features = ["toolbox"]
+
+[[test]]
 name = "own"
 required-features = ["toolbox"]
 
@@ -46,7 +50,6 @@ serde_json.workspace = true
 # reads a file, and deletes the files of a stopped call.
 tokio = { workspace = true, features = ["fs", "macros", "rt", "sync", "time"] }
 tracing.workspace = true
-# Separates the parts of an upload.
 
 [dev-dependencies]
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }

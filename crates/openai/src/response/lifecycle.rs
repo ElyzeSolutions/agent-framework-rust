@@ -190,6 +190,17 @@ impl<I: Kind> Reply<I> {
         })
     }
 
+    /// The reason for the end, for the question if a call may run. `event` is the state in the name of the event, when there is one.
+    ///
+    /// A caller sees no reason for some states. Here each state is a reason, so a failed answer never confirms a call.
+    pub(super) fn end_reason(&self, event: Option<&str>) -> Option<FinishReason> {
+        self.finish_reason()
+            .or_else(|| match self.status.as_deref().or(event)? {
+                "completed" => Some(FinishReason::STOP),
+                state => Some(state.to_owned().into()),
+            })
+    }
+
     pub(super) fn usage(&self) -> Option<UsageDetails> {
         read_usage(self.usage.as_ref()?)
     }

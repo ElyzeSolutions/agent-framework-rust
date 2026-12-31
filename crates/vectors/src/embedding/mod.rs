@@ -4,7 +4,6 @@
 
 mod builder;
 mod cache;
-mod telemetry;
 
 pub use agent_framework_core::embedding::{
     Embedding, EmbeddingClient, EmbeddingClientExt, EmbeddingClientInfo, EmbeddingOptions,
@@ -12,4 +11,3 @@ pub use agent_framework_core::embedding::{
 };
 pub use builder::{EmbeddingClientBuilder, EmbeddingLayers};
 pub use cache::{EmbeddingCache, MemoryCache};
-pub use telemetry::TelemetryContent;

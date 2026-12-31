@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use agent_framework_core::telemetry::{
     Amount, AttributeValue, MessageEvent, Metric, MetricAttributes, Telemetry, TelemetrySink,
+    TraceContext,
 };
 use agent_framework_core::types::Result;
 use agent_framework_core::{Environment, Settings};
@@ -33,8 +34,8 @@ pub struct SpanRecord {
     pub is_closed: bool,
     /// Its place in the order in which the spans ended.
     pub end: Option<usize>,
-    /// The spans that it points to.
-    pub links: Vec<String>,
+    /// The earlier spans that it points to, also spans of another process.
+    pub links: Vec<TraceContext>,
 }
 
 impl SpanRecord {
@@ -65,11 +66,28 @@ impl SpanRecord {
         self.parent == Some(parent.place)
     }
 
+    /// Where the span is. All spans of a recorder are in one trace.
+    #[must_use]
+    pub fn trace_context(&self) -> TraceContext {
+        place_in_trace(self.place)
+    }
+
+    /// It points to the other span.
+    #[must_use]
+    pub fn is_linked_to(&self, earlier: &Self) -> bool {
+        self.links.contains(&earlier.trace_context())
+    }
+
     /// No span is around it.
     #[must_use]
     pub const fn is_first(&self) -> bool {
         self.parent.is_none()
     }
+}
+
+fn place_in_trace(place: usize) -> TraceContext {
+    let number = u64::try_from(place).unwrap_or(u64::MAX);
+    TraceContext::new(1, number.saturating_add(1), true)
 }
 
 /// One log line.
@@ -356,12 +374,6 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Recorder {
         });
     }
 
-    fn on_follows_from(&self, id: &Id, follows: &Id, _context: Context<'_, S>) {
-        let mut name = String::new();
-        self.change(follows, |span| name.clone_from(&span.name));
-        self.change(id, |span| span.links.push(name));
-    }
-
     fn on_event(&self, event: &Event<'_>, context: Context<'_, S>) {
         let mut fields = Fields::new();
         event.record(&mut Reader(&mut fields));
@@ -407,6 +419,18 @@ impl TelemetrySink for Recorder {
     fn send(&self, event: MessageEvent) {
         let span = self.current();
         self.notes().messages.push((event, span));
+    }
+
+    fn trace_context(&self, span: &Span) -> Option<TraceContext> {
+        self.place(&span.id()?).map(place_in_trace)
+    }
+
+    fn link(&self, span: &Span, earlier: &TraceContext) {
+        if let Some(id) = span.id()
+            && earlier.ids().is_some()
+        {
+            self.change(&id, |span| span.links.push(earlier.clone()));
+        }
     }
 }
 

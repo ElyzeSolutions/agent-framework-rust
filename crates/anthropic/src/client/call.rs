@@ -15,8 +15,8 @@ use http::Method;
 use http::header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderValue};
 
 use super::Inner;
-use crate::request::{RequestBody, shell_name, wrong};
-use crate::response::{AnswerContext, no_answer, read_body, read_turn, service_error};
+use crate::request::{RequestBody, has_tool, shell_name, wrong};
+use crate::response::{AnswerContext, CODE_TOOL, no_answer, read_body, read_turn, service_error};
 
 const LONGEST_BODY: usize = 256 * 1024 * 1024;
 const LONGEST_ERROR: usize = 1024 * 1024;
@@ -89,6 +89,7 @@ impl Inner {
         info.context = request.call.values.typed().clone();
         let context = AnswerContext {
             local_shell: shell_name(&options.tools).map(str::to_owned),
+            has_code_tool: has_tool(&options.tools, CODE_TOOL),
             framing: self.route.framing(),
             ..AnswerContext::default()
         };

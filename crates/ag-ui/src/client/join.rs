@@ -1,19 +1,25 @@
 //! From the updates of the client to the whole answer.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use agent_framework_core::types::{
-    Annotation, ChatResponse, ChatResponseJoiner, ChatResponseUpdate, Content, MergeMode, Message,
-    Result, Role,
+    Annotation, ChatResponse, ChatResponseJoiner, ChatResponseUpdate, Content, ContentKind,
+    MergeMode, Message, Result, Role,
 };
 use serde_json::Value;
 
 use super::converter::{ANNOTATIONS, CUSTOM_EVENT};
 
+/// What the end of a run says about it.
+const OUTCOME: [&str; 4] = ["interrupt", "interrupts", "outcome", "result"];
+
 /// Joins updates of an [`AgUiChatClient`](crate::AgUiChatClient) into the whole answer.
 ///
 /// A server can send notes for a message, for example citations, when it writes the next one already. They go to the message that they
 /// name. A plain join would make a second message with the same id of them.
+///
+/// With more than one run in the answer, each run has its own messages, and the questions, the result and the finish reason are those of
+/// the last run.
 ///
 /// # Errors
 ///
@@ -32,20 +38,43 @@ pub fn join_updates(updates: impl IntoIterator<Item = ChatResponseUpdate>) -> Re
 #[derive(Default)]
 pub(super) struct AnswerJoiner {
     joiner: ChatResponseJoiner,
-    run_id: Option<String>,
     /// How many runs came before this one.
     run: usize,
+    /// What is known of the run that is open.
+    now: Run,
     numbers: HashMap<(usize, String), usize>,
-    /// The id of each number.
-    ids: Vec<String>,
+    /// The id of each number. A message can come without one.
+    ids: Vec<Option<String>>,
     notes: Vec<(usize, Vec<Annotation>)>,
+}
+
+#[derive(Default)]
+struct Run {
+    id: Option<String>,
+    is_ended: bool,
+    has_reason: bool,
+    outcome: BTreeSet<&'static str>,
+    has_message: bool,
+    /// The first message of this run, while it has no id. The next id is for it.
+    nameless: Option<usize>,
 }
 
 impl AnswerJoiner {
     pub(super) fn push(&mut self, mut update: ChatResponseUpdate) -> Result<()> {
         self.follow_run(&update);
         let notes = notes_of(&mut update);
-        let number = update.message_id.take().map(|id| self.number(id));
+        if update
+            .role
+            .as_ref()
+            .is_some_and(|role| *role != Role::ASSISTANT)
+        {
+            self.now.nameless = None;
+        }
+        let number = match update.message_id.take() {
+            Some(id) => Some(self.number(id)),
+            None if update.contents.is_empty() => None,
+            None => self.nameless(),
+        };
         if let (Some(number), Some(notes)) = (number, notes) {
             self.notes.push((number, notes));
             // What belongs to the whole answer stays. No message changes.
@@ -53,36 +82,87 @@ impl AnswerJoiner {
             update.role = None;
             update.author_name = None;
         } else {
+            self.now.has_message |= number.is_some();
             update.message_id = number.map(|number| number.to_string());
         }
         self.joiner.push(update)
     }
 
     /// The first id that comes names the run that is open, also when a text came before it.
+    ///
+    /// After the end of a run, a start is always another run, also without an id or with the same one.
     fn follow_run(&mut self, update: &ChatResponseUpdate) {
-        let properties = update.additional_properties.as_ref();
-        let id = properties.and_then(|properties| properties.get("run_id")?.as_str());
-        if let Some(id) = id
-            && self.run_id.as_deref() != Some(id)
-        {
-            if self.run_id.is_some() {
+        self.now.has_reason |= update.finish_reason.is_some();
+        let Some(properties) = &update.additional_properties else {
+            return;
+        };
+        if let Some(id) = properties.get("run_id") {
+            let id = id.as_str();
+            let is_other = id.is_some() && self.now.id.is_some() && self.now.id.as_deref() != id;
+            if is_other || (self.now.is_ended && is_start(update)) {
                 self.run += 1;
+                self.now = Run {
+                    has_reason: update.finish_reason.is_some(),
+                    ..Run::default()
+                };
             }
-            self.run_id = Some(id.to_owned());
+            if let Some(id) = id {
+                self.now.id = Some(id.to_owned());
+            }
+            let is_error = |content: &Content| matches!(content.kind, ContentKind::Error(_));
+            self.now.is_ended |=
+                update.finish_reason.is_some() || update.contents.iter().any(is_error);
         }
+        let said = OUTCOME.into_iter();
+        let said = said.filter(|name| properties.contains_key(*name));
+        self.now.outcome.extend(said);
     }
 
     fn number(&mut self, id: String) -> usize {
-        let next = self.ids.len();
-        let number = *self.numbers.entry((self.run, id.clone())).or_insert(next);
-        if number == next {
-            self.ids.push(id);
+        let key = (self.run, id);
+        if let Some(number) = self.numbers.get(&key) {
+            return *number;
         }
+        let id = Some(key.1.clone());
+        let nameless = self.now.nameless.take();
+        let number = if let Some(number) = nameless
+            && let Some(place) = self.ids.get_mut(number)
+        {
+            *place = id;
+            number
+        } else {
+            self.add(id)
+        };
+        self.numbers.insert(key, number);
         number
+    }
+
+    /// Something without an id goes to the last message. But the first one of a later run must not go to a message of the run before.
+    fn nameless(&mut self) -> Option<usize> {
+        if self.run == 0 || self.now.has_message {
+            return None;
+        }
+        let number = self.add(None);
+        self.now.nameless = Some(number);
+        Some(number)
+    }
+
+    fn add(&mut self, id: Option<String>) -> usize {
+        self.ids.push(id);
+        self.ids.len() - 1
     }
 
     pub(super) fn finish(self) -> Result<ChatResponse> {
         let mut response = self.joiner.finish()?;
+        // A question of an earlier run is not open any more.
+        for name in OUTCOME {
+            if !self.now.outcome.contains(name) {
+                response.additional_properties.remove(name);
+            }
+        }
+        if !self.now.has_reason {
+            response.finish_reason = None;
+        }
         let mut places = HashMap::new();
         for (place, message) in response.messages.iter().enumerate() {
             if let Some(number) = message.message_id.as_deref().and_then(|id| id.parse().ok()) {
@@ -106,10 +186,19 @@ impl AnswerJoiner {
         for message in &mut response.messages {
             let number = message.message_id.as_deref().and_then(|id| id.parse().ok());
             let id = number.and_then(|number: usize| self.ids.get(number));
-            message.message_id = id.cloned();
+            message.message_id = id.cloned().flatten();
         }
         Ok(response)
     }
+}
+
+/// An update of `RUN_STARTED` has nothing but the ids of its run.
+fn is_start(update: &ChatResponseUpdate) -> bool {
+    let properties = update.additional_properties.as_ref();
+    update.contents.is_empty()
+        && update.finish_reason.is_none()
+        && update.message_id.is_none()
+        && properties.is_none_or(|properties| !properties.contains_key(CUSTOM_EVENT))
 }
 
 fn add_notes(message: &mut Message, notes: Vec<Annotation>) {

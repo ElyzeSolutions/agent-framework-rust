@@ -12,7 +12,7 @@ pub(super) const CUSTOM_EVENT: &str = "ag_ui_custom_event";
 /// The name of a `CUSTOM` event with notes for a message.
 pub(super) const ANNOTATIONS: &str = "annotations";
 
-/// Turns the events of one run into updates, one after the other.
+/// Turns the events of an answer into updates, one after the other. An answer can have more than one run.
 ///
 /// It takes the JSON as it came, because servers use old names too: the type can be in small letters, and the name of a tool can be
 /// in `toolName`, `toolCallName` or `tool_call_name`.
@@ -42,10 +42,16 @@ impl EventConverter {
     /// The update for one event. Many events say nothing for a conversation.
     pub fn convert(&mut self, event: &JsonMap) -> Option<ChatResponseUpdate> {
         let name = type_of(event);
-        match name.to_ascii_uppercase().as_str() {
+        let kind = name.to_ascii_uppercase();
+        if matches!(kind.as_str(), "RUN_STARTED" | "RUN_FINISHED" | "RUN_ERROR") {
+            // A call without an end must not get the arguments of a later run.
+            self.tool_call_id = None;
+            self.tool_name = None;
+        }
+        match kind.as_str() {
             "RUN_STARTED" => {
                 self.thread_id = text(event, "threadId");
-                self.run_id = text(event, "runId");
+                self.run_id = run_id_of(event);
                 Some(self.about_run(Vec::new()))
             }
             "TEXT_MESSAGE_START" => Some(ChatResponseUpdate {
@@ -189,6 +195,10 @@ pub(super) fn type_of(event: &JsonMap) -> &str {
         .get("type")
         .and_then(Value::as_str)
         .unwrap_or_default()
+}
+
+pub(super) fn run_id_of(event: &JsonMap) -> Option<String> {
+    text(event, "runId")
 }
 
 fn of_model(contents: Vec<Content>) -> ChatResponseUpdate {

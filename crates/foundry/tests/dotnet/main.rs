@@ -35,6 +35,9 @@ mod foundry_toolbox_approval_tests;
 mod foundry_toolbox_bearer_token_handler_tests;
 mod foundry_toolbox_response_limit_tests;
 mod foundry_toolbox_service_tests;
+#[path = "../../../mcp/tests/support/gate.rs"]
+#[expect(dead_code, reason = "the tests of the crate mcp use it")]
+mod gate;
 #[path = "../../../mcp/tests/support/http.rs"]
 #[expect(dead_code, reason = "the tests of the crate mcp use more of it")]
 mod mcp_http;
@@ -52,4 +55,5 @@ mod stores;
 mod testable_ai_project_client_tests;
 mod toolbox_consent_parser_tests;
 #[path = "../common/toolboxes.rs"]
+#[expect(dead_code, reason = "the tests of Python use more of it")]
 mod toolboxes;

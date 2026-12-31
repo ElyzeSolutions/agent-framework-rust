@@ -174,10 +174,17 @@ reason = "A summary replaces its messages for good. In Python they come back and
 
 [[scenario]]
 names = [
+  "basics/incomplete_answer_with_a_call",
+]
+group = "wanted"
+reason = "A call in an answer that ended at a limit does not run, because nobody knows whether the model wanted to say more. The run ends with an error."
+
+[[scenario]]
+names = [
   "errors/failed_answer",
 ]
 group = "wanted"
-reason = "An answer without token counts has no empty object for them."
+reason = "A call in a failed answer does not run, and the run ends with an error. An answer without token counts has no empty object for them."
 
 [[scenario]]
 names = [

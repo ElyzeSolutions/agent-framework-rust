@@ -17,7 +17,7 @@ use crate::{ForRun, HistoryMode, RunEnd};
 /// The keys of the session that belong to the agent that runs. A tool finds it in the values of the run.
 ///
 /// The agent makes it new for each run, so a value of the caller never counts. A program needs it only to call an
-/// tool of an agent that shares its session outside of a run.
+/// [`AgentTool`](crate::AgentTool) that shares its session outside of a run.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct OwnKeys {

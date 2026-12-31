@@ -1,6 +1,6 @@
 //! Agents, and where their conversations are kept.
 //!
-//! - [`ChatAgent`]: a model with instructions, tools, providers and middleware. [`ToolSource`] gives it tools that it learns in a run.
+//! - [`ChatAgent`]: a model with instructions, tools, providers and middleware. [`ToolSource`] gives it tools that it learns in a run, and [`AgentTool`] makes a tool of an agent.
 //! - [`Providers`]: loads the history, runs the context providers around a run, and saves the history.
 //! - [`SessionHistory`] keeps the messages in the session, [`FileHistory`] keeps them in files.
 //! - [`SessionStore`] keeps whole sessions between runs: [`MemorySessionStore`] and [`FileSessionStore`].
@@ -8,12 +8,14 @@
 //! The rules for a store of your own are in [`HistoryStore`](agent_framework_core::HistoryStore). [`new_messages`] finds what such a
 //! store has already.
 
+mod agent_tool;
 mod chat;
 pub mod files;
 mod history;
 mod providers;
 mod store;
 
+pub use agent_tool::AgentTool;
 pub use chat::{ChatAgent, ChatAgentBuilder, OwnKeys, ToolSource, run_end};
 pub use history::{FileHistory, SessionHistory, new_messages, remove_finished_approvals};
 pub use providers::{ForRun, HistoryMode, Providers, RunEnd, SavedPart};

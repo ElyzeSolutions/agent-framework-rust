@@ -4,8 +4,10 @@ mod test_mcp_skills_ifc {
     use std::sync::Arc;
 
     use agent_framework_core::types::Content;
-    use agent_framework_core::{ContextProvider as _, Tool, ToolContext, Turn};
-    use agent_framework_mcp::{McpServer, McpSkillsSource};
+    use agent_framework_core::{BoxFuture, ContextProvider as _, Tool, ToolContext, Turn};
+    use agent_framework_mcp::{
+        LinkSetup, McpConnector, McpError, McpLink, McpServer, McpSkillsSource, Target,
+    };
     use agent_framework_security::{LabelTracker, McpLabels, ServerLabels};
     use agent_framework_skills::{
         InMemorySkillsSource, InlineSkill, InlineSkillResource, Skill, SkillFrontmatter,
@@ -94,6 +96,32 @@ mod test_mcp_skills_ifc {
         let mut call = call(tool, arguments);
         run(&[Arc::clone(tracker) as _], &mut call).await.unwrap();
         output(&call)[0].clone()
+    }
+
+    /// Nobody is there.
+    struct Closed;
+
+    impl McpConnector for Closed {
+        fn target(&self) -> &Target {
+            &Target::Other
+        }
+
+        fn connect(&self, _: LinkSetup) -> BoxFuture<'_, Result<Arc<dyn McpLink>, McpError>> {
+            Box::pin(std::future::ready(Err(McpError::rpc(
+                -1,
+                "nobody is there",
+            ))))
+        }
+    }
+
+    /// A server connects when somebody needs it. Without a connection there are no skills, and not an empty list.
+    #[tokio::test]
+    async fn test_proxy_source_requires_an_active_connection() {
+        let server = McpServer::from_connector("skills", Arc::new(Closed));
+        let server = McpLabels::new().protect(server).build().unwrap();
+        let source = McpSkillsSource::new(server);
+        let skills = source.skills(&SkillsSourceContext::default()).await;
+        assert!(skills.is_err());
     }
 
     #[tokio::test]

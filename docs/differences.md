@@ -269,6 +269,34 @@ This file lists what this version does in another way on purpose.
 
 - `McpToolset` gives an agent the tools of many servers. One that is down, slow or without a sign-in does not stop the others.
 
+## Security labels
+
+The crate `security` is the FIDES feature of Python. .NET does not have it. Labels, hidden contents and entries of the log have the same JSON.
+
+**Stricter than Python**
+
+- A call that no tracker saw is refused. Python lets it pass with a warning.
+- Only the tool gets a hidden content. In Python the middleware between the policy and the tool can read it too.
+- The text of an error of an untrusted tool, or of a tool with hidden arguments, is replaced before the model can get it. The first error is
+  the cause of the new one. The text of a trusted error counts as read, also when a middleware around the tracker tries the call again.
+- A conversation that the service keeps goes on only while the session has its label. Python can make a lost label again from a local history.
+- Work that the service did with its own tools makes the conversation untrusted.
+- A result with two trackers, or a tracker and a policy with two different states, is an error.
+- Only the model of the own tracker reads hidden contents. Python has one more for the whole process.
+
+**Other ways to the same end**
+
+- The place of the provider in the list does not matter: it reads the messages when all providers are ready. In Python it must be the last one
+  when it has a labeler.
+- The session keeps a hash of each content that its label covers, about 80 bytes. Python marks the messages. So a history from another place
+  counts as untrusted, and a host that kept it itself calls `SecureAgent::remember`.
+- A reference as a whole object in an argument is plain JSON. The text forms count.
+- The labels of an MCP server are a setting, `McpLabels::protect`. They hold for tools, prompts and skills, and for calls of the program. Python
+  has an own class around the server.
+- A server can name persons only on top of the ones of the program, also when a tool of the program asks it. When this tool makes a new content
+  from the answer, it must give its own context to the inner call: Rust has no variable of the running task that could find it.
+- The descriptions of the skills of a server are in the instructions without a label, as in Python.
+
 ## Approvals in the tool loop
 
 - An answer always runs the call that the session recorded, and only after the framework id of the call fits. This check cannot be

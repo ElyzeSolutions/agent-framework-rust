@@ -1,0 +1,15 @@
+[[exclude]]
+reason = "The test calls the real service and needs a key. Our tests never do that. Other tests check the same requests without the service."
+tests = ["gemini/tests/gemini/test_gemini_embedding_client.py::test_gemini_embedding_integration"]
+
+[[exclude]]
+reason = "The test is about the settings of the Python tests that call the real service. It does not touch the client."
+tests = ["gemini/tests/gemini/test_gemini_embedding_client.py::test_integration_gate_uses_default_embedding_model"]
+
+[[exclude]]
+reason = "The test gives a text where a yes or a no belongs. In Rust such a program is not built."
+tests = ["gemini/tests/gemini/test_gemini_embedding_client.py::test_injected_sdk_client_rejects_non_bool_explicit_mode"]
+
+[[exclude]]
+reason = "The test looks for the client in a second Python module that only passes names on. In Rust each client has one path."
+tests = ["gemini/tests/gemini/test_gemini_embedding_client.py::test_embedding_clients_are_exported_from_provider_namespace"]

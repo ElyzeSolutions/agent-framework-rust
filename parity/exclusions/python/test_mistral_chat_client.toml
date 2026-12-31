@@ -1,0 +1,15 @@
+[[exclude]]
+reason = "The test calls the real service and needs a key. Our tests never do that. Other tests check the same requests without the service."
+tests = [
+    "mistral/tests/mistral/test_mistral_chat_client.py::test_mistral_chat_integration_agent_with_tool",
+    "mistral/tests/mistral/test_mistral_chat_client.py::test_mistral_chat_integration_basic",
+    "mistral/tests/mistral/test_mistral_chat_client.py::test_mistral_chat_integration_streaming",
+]
+
+[[exclude]]
+reason = "Python still takes a connection under an old name of the parameter and warns. This version is new and has only one name for it."
+tests = ["mistral/tests/mistral/test_mistral_chat_client.py::test_mistral_chat_deprecated_client_param_accepts_httpx"]
+
+[[exclude]]
+reason = "The library of Mistral for Python has a second connection for calls that block, and the test closes it after an error. In Rust a client has only one connection, and it closes when the last user drops it."
+tests = ["mistral/tests/mistral/test_mistral_chat_client.py::test_mistral_chat_closes_sync_transport_when_async_cleanup_fails"]

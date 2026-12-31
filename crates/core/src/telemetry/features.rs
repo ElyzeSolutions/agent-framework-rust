@@ -50,6 +50,12 @@ features! {
     ANTHROPIC = 57, "anthropic";
     /// A client of Amazon Bedrock sent a request.
     BEDROCK = 58, "bedrock";
+    /// A client of Gemini sent a request.
+    GEMINI = 59, "gemini";
+    /// A client of Mistral sent a request.
+    MISTRAL = 60, "mistral";
+    /// A client of Ollama sent a request.
+    OLLAMA = 61, "ollama";
     /// A store in Azure Cosmos DB was used.
     AZURE_COSMOS = 66, "azure_cosmos";
     /// The provider of Azure Content Understanding took part in a run.

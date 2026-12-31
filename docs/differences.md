@@ -393,6 +393,46 @@ This file lists what this version does in another way on purpose.
 - Options that the service does not have give a warning.
 - Without credentials for Amazon or Google, the first request fails. The client does not start the login of another program.
 
+## Gemini client
+
+- An option that Gemini does not have is an error of the client with the name of the option, for example `user` or `logit_bias`. In Python
+  the error comes from the library of Google.
+- An answer that Google cuts and that the client continues is joined without a space. Python can put a space into a word.
+- Images and files in an answer become contents of the framework. Python drops them.
+- The result of a tool that a program sends again goes as an object, as Google asks for it. Python sends a JSON text.
+- Calls and results without a name or an id belong together in their order.
+- A schema in `response_schema` that repeats itself without end, or that has more than 10,000 parts, is an error.
+- The sign-in at Google Cloud is a part of the crate. It knows a service account, the login of a person and the metadata server. For
+  each other kind it says so, and a program gives its own `BearerToken`.
+- `{"type": "text"}` as a response format asks for a text. Python asks for JSON.
+- `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
+- The same continuation token twice, without anything new, is an error, because the client would ask without end. A stream without an event
+  is an error too: it is the page of a gateway and no answer.
+
+## Ollama client
+
+- An option that Ollama does not have is an error of the client with the name of the option. An option of the model that the client does not
+  know goes into the map `options`.
+- A server that is silent for ten minutes ends the request. Python waits without an end. `timeout` changes it.
+- An address with a name and a password is an error. A program gives them as a header, so they are in no log.
+- A developer message goes as a system message. Python refuses it.
+- The log says which content of a user message Ollama does not get, for example the address of an image.
+- An embedding answer with another number of vectors than inputs is an error, because nobody knows which vector belongs to which text.
+
+## Mistral client
+
+- An option that Mistral does not have is an error with the name of the option.
+- Mistral cannot choose between some of the tools. When a program allows only some, the service gets only these. Python writes a line into the
+  log, and the model can call all tools.
+- With the option `n`, only the first answer is read, also when each event of the stream has another answer. Python mixes them.
+- A call without an id gets one. In Python two such calls have the same empty id, and also the same result.
+- An answer of the model with only a thought does not go back, because Mistral refuses a message without a text and without a call.
+- An error for a wrong field names the field, and not the value, because it can be a word of a person.
+- An error inside of a stream ends the call with this error. Python says that the answer has a wrong form.
+- `{"type": "text"}` as a response format asks for a text. Python sends it as a schema.
+- `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
+- A gateway can answer a streamed request with one JSON body. The client reads it. A stream without an event is an error, not an empty answer.
+
 ## Agent, session and stream
 
 `versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.

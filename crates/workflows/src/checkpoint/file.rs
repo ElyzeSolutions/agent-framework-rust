@@ -17,7 +17,8 @@ use super::{CheckpointStorage, WorkflowCheckpoint, checkpoint_error};
 /// Saves each checkpoint as `<id>.json` in one folder.
 ///
 /// A reader never sees a half file: a new file gets its name only when it is complete. Two saves with the same id happen in the
-/// order of their calls, also from two storages of one process.
+/// order of their calls, also from two storages of one process. When a save is done, the checkpoint is on the disk: a power failure
+/// does not take it away, and it never leaves an empty or half file under the name of a checkpoint.
 #[derive(Debug, Clone)]
 pub struct FileCheckpointStorage {
     folder: PathBuf,
@@ -145,7 +146,11 @@ fn write(path: &Path, json: &[u8]) -> std::io::Result<()> {
     std::fs::create_dir_all(folder)?;
     let draft = folder.join(format!(".maf-ckpt-{}.tmp", uuid::Uuid::new_v4().simple()));
     let result = std::fs::File::create_new(&draft)
-        .and_then(|mut file| file.write_all(json))
+        .and_then(|mut file| {
+            file.write_all(json)?;
+            // Before the name: else a power failure can leave the name with an empty file, and the old checkpoint is gone.
+            file.sync_all()
+        })
         .and_then(|()| replace(&draft, path));
     if result.is_err()
         && let Err(error) = std::fs::remove_file(&draft)
@@ -157,7 +162,20 @@ fn write(path: &Path, json: &[u8]) -> std::io::Result<()> {
             log_text(&error)
         );
     }
-    result
+    result?;
+    keep_name(folder);
+    Ok(())
+}
+
+/// Brings the new name to the disk too. The checkpoint is complete already, and some file systems cannot do this for a folder, so a
+/// failure does not make the save fail.
+fn keep_name(folder: &Path) {
+    // Windows opens no folder as a file, and it writes the name itself.
+    if cfg!(unix)
+        && let Err(error) = std::fs::File::open(folder).and_then(|folder| folder.sync_all())
+    {
+        debug!(kind = ?error.kind(), "The name of a checkpoint file is perhaps not on the disk yet.");
+    }
 }
 
 /// Gives the draft its name. On Windows a reader can hold the old file for a moment.

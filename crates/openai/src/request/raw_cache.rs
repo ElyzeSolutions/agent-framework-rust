@@ -1,6 +1,7 @@
 //! Keeps the JSON text of schemas, so each one is written once and not for every request.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use agent_framework_core::types::Result;
@@ -8,8 +9,15 @@ use serde::{Serialize, Serializer};
 use serde_json::value::{RawValue, to_raw_value};
 
 /// JSON that is text already. A clone shares the text.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct JsonText(Arc<RawValue>);
+
+/// The text can hold the credential of an MCP server.
+impl fmt::Debug for JsonText {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "JsonText({} bytes)", self.get().len())
+    }
+}
 
 impl JsonText {
     /// Writes a value.

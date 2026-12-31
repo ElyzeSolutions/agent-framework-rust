@@ -3,7 +3,7 @@
 use agent_framework_core::transcript::{Entry, Origin};
 use agent_framework_core::types::Message;
 use agent_framework_core::types::{
-    Content, FunctionCall, FunctionResult, OtherContent, Phase, Raw, Role,
+    Content, ErrorKind, FunctionCall, FunctionResult, OtherContent, Phase, Raw, Role,
 };
 use agent_framework_core::{ChatOptions, ChatRequest, Instructions};
 use serde_json::{Value, json};
@@ -54,14 +54,44 @@ fn instructions_with_parts_are_a_text_in_a_stored_conversation() {
     assert_eq!(sent["input"].as_array().unwrap().len(), 1);
 }
 
+/// The service refuses both, and only the program knows which one it wants.
 #[test]
-fn both_ids_of_a_conversation_go_out() {
-    let sent = body_of(ChatOptions {
-        conversation_id: Some("conv_1".into()),
-        ..open(json!({"previous_response_id": "resp_1"}))
-    });
-    assert_eq!(sent["conversation"], "conv_1");
-    assert_eq!(sent["previous_response_id"], "resp_1");
+fn a_request_continues_a_conversation_or_an_answer_and_never_both() {
+    let options = |id: Option<&str>, extra: Value| ChatOptions {
+        conversation_id: id.map(str::to_owned),
+        ..open(extra)
+    };
+    let previous = "resp_1";
+    for (id, extra) in [
+        (Some("conv_1"), json!({"previous_response_id": previous})),
+        (Some(previous), json!({"conversation": {"id": "conv_1"}})),
+        (
+            Some("conv_1"),
+            json!({"extra_body": {"previous_response_id": previous}}),
+        ),
+        (Some("conv_1"), json!({"conversation": "conv_2"})),
+        (
+            None,
+            json!({"conversation": "conv_1", "previous_response_id": previous}),
+        ),
+    ] {
+        let request = crate::requests::hello(options(id, extra.clone()));
+        let error = crate::requests::client().prepare(&request).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::ChatClientInvalidRequest, "{extra}");
+        assert!(error.message().contains("Set only one of"), "{error}");
+    }
+    // In a run, `conversation_id` names the newest answer or the same conversation again.
+    let sent = body_of(options(
+        Some("resp_2"),
+        json!({"previous_response_id": previous}),
+    ));
+    assert_eq!(sent["previous_response_id"], "resp_2");
+    for same in [json!("conv_1"), json!({"id": "conv_1"}), json!(null)] {
+        let extra = json!({"conversation": same, "previous_response_id": null});
+        let sent = body_of(options(Some("conv_1"), extra));
+        assert_eq!(sent["conversation"], "conv_1");
+        assert!(sent.get("previous_response_id").is_none());
+    }
 }
 
 /// The service made these items. It can only understand them in the same form.

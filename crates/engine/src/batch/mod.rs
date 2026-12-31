@@ -1,5 +1,6 @@
 //! The calls of one answer: sort them, run them, and make their results.
 
+mod changed;
 pub(crate) mod classify;
 mod one_call;
 pub(crate) mod result;
@@ -13,6 +14,10 @@ pub(crate) enum Step {
     Run(Executable),
     /// Shows this part to the caller. The call does not run.
     Show(Content),
+    /// A result that is there already: from the host, or from before a pause. It is only a part of the batch.
+    Known(Content),
+    /// The call waits for the others of its batch. The caller sees nothing of it.
+    Wait(Content),
 }
 
 /// A call that may run. Only [`classify`](classify::classify) and the approvals make one.
@@ -49,6 +54,8 @@ pub(crate) struct Slot {
     pub(crate) ended: Option<Ended>,
     /// The tool started and nobody knows its end.
     pub(crate) is_uncertain: bool,
+    /// The result was there before the batch.
+    pub(crate) is_known: bool,
 }
 
 impl Slot {
@@ -58,6 +65,28 @@ impl Slot {
             call,
             ended: None,
             is_uncertain: false,
+            is_known: false,
+        }
+    }
+
+    /// A call that needs no run.
+    pub(crate) fn finished(call: Content, contents: Vec<Content>) -> Self {
+        let ended = Ended {
+            contents,
+            after: After::Next,
+            counts: false,
+        };
+        Self {
+            ended: Some(ended),
+            ..Self::waiting(call)
+        }
+    }
+
+    /// A result that was there before the batch.
+    pub(crate) fn known(result: Content) -> Self {
+        Self {
+            is_known: true,
+            ..Self::finished(result.clone(), vec![result])
         }
     }
 }

@@ -3,10 +3,10 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_agent::ChatAgent;
-use agent_framework_core::types::{Content, FunctionCall, JsonMap, Message};
+use agent_framework_core::types::{Content, FunctionCall, JsonMap};
 use agent_framework_core::{
-    AgentExt, BoxFuture, ChatContext, ChatOptions, ClientInfo, ContextProvider, MiddlewareSet,
-    Session, Tool, ToolChoice, ToolContext, Turn, Values, from_fn, types::Result,
+    AgentExt, BoxFuture, ChatOptions, ClientInfo, ContextProvider, Session, Tool, ToolChoice,
+    ToolContext, Turn, Values, types::Result,
 };
 use agent_framework_testkit::{FakeClient, answer, in_time, say, tool};
 use serde_json::{Value, json};
@@ -191,43 +191,4 @@ async fn test_session_conversation_id_precedence_is_shared_by_providers_and_mode
         assert_eq!(*look.0.lock().unwrap(), std::slice::from_ref(&expected));
         assert_eq!(client.requests()[0].options.conversation_id, expected);
     }
-}
-
-#[tokio::test]
-async fn a_middleware_of_the_run_works_around_the_one_of_a_provider() {
-    struct Marks(Arc<Mutex<Vec<&'static str>>>);
-
-    fn mark(
-        name: &'static str,
-        list: &Arc<Mutex<Vec<&'static str>>>,
-    ) -> impl agent_framework_core::Middleware<ChatContext> + use<> {
-        let list = Arc::clone(list);
-        from_fn(move |context: &mut ChatContext, next| {
-            list.lock().unwrap().push(name);
-            Box::pin(async move { next.run(context).await })
-        })
-    }
-
-    impl ContextProvider for Marks {
-        fn id(&self) -> &'static str {
-            "marks"
-        }
-
-        fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
-            turn.add_chat_middleware(mark("provider", &self.0));
-            Box::pin(std::future::ready(Ok(())))
-        }
-    }
-
-    let list = Arc::default();
-    let mut of_agent = MiddlewareSet::default();
-    of_agent.chat.push(Arc::new(mark("agent", &list)));
-    let mut of_run = MiddlewareSet::default();
-    of_run.chat.push(Arc::new(mark("run", &list)));
-    let agent = ChatAgent::builder(FakeClient::default()).middleware(of_agent);
-    let agent = agent.provider(Marks(Arc::clone(&list))).build().unwrap();
-    in_time(agent.run(Message::user("Hello")).middleware(of_run))
-        .await
-        .unwrap();
-    assert_eq!(*list.lock().unwrap(), ["agent", "run", "provider"]);
 }

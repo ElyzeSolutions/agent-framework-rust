@@ -3,6 +3,7 @@
 //! All of them work without `await`, so the session is complete before the next request and before a reader sees an update. A dropped
 //! run needs no work at its end.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use agent_framework_core::Session;
@@ -13,9 +14,10 @@ use super::digest::RequestKeys;
 use super::each_call::AcceptedAnswer;
 use super::open_batch::{self, OpenBatch, OpenCall};
 use super::settlement::{self, Input};
+use crate::approvals::CallRef;
 use crate::batch::result::{self, NoResult};
 use crate::batch::{Ended, Slot};
-use crate::contents::open_calls;
+use crate::contents::{is_result, open_calls};
 use crate::run::{Run, Setup};
 use crate::{HistoryOwner, RunSession};
 
@@ -26,6 +28,10 @@ pub(crate) struct Kept {
     input: Vec<Arc<Message>>,
     /// The marks of the input of the caller.
     keys: RequestKeys,
+    /// Input of earlier runs that waited in the session, and that the service does not have.
+    waited: Vec<Message>,
+    /// Results that waited with it, in one message.
+    waited_results: Option<Message>,
     /// The answer whose calls run next. Without it, the calls are of an earlier run, and a history or the service has them.
     answer: Option<Vec<Message>>,
     /// Late messages that are nowhere else. With a history of the program they wait for the first segment of this run. Else they wait
@@ -51,9 +57,39 @@ impl Kept {
         }
     }
 
+    /// What waited in the session with a batch, and comes into this run with its last answer: messages of the caller, and results. No
+    /// request has carried them, so they are a part of the input now.
+    fn add_waited(&mut self, messages: Vec<Message>, results: Vec<Content>) {
+        if self.keys.get().is_none() {
+            // The marks are for what the caller sent to this run.
+            self.keys = RequestKeys::of(self.input.iter().map(|message| &**message));
+        }
+        let ids = |content: &Content| {
+            let ids = CallRef::of(content);
+            (ids.call_id, ids.id)
+        };
+        let sent: HashSet<_> = crate::contents::all(&self.input).map(ids).collect();
+        self.has_caller_results |= !results.is_empty();
+        let results = results.into_iter();
+        let results: Vec<Content> = results.filter(|one| !sent.contains(&ids(one))).collect();
+        self.waited_results = (!results.is_empty()).then(|| Message::tool(results));
+        self.waited = messages;
+    }
+
+    /// The results in the input, also the ones that waited.
+    pub(super) fn results(&self) -> impl Iterator<Item = &Content> {
+        let contents = self.messages().flat_map(|message| &message.contents);
+        contents.filter(|content| is_result(content))
+    }
+
+    fn messages(&self) -> impl Iterator<Item = &Message> {
+        let input = self.input.iter().map(|message| &**message);
+        self.waited.iter().chain(&self.waited_results).chain(input)
+    }
+
     fn input(&self) -> Input {
         Input {
-            messages: self.input.iter().map(|one| (**one).clone()).collect(),
+            messages: self.messages().cloned().collect(),
             keys: self.keys.get(),
         }
     }
@@ -112,7 +148,12 @@ impl Run {
             return Ok(());
         }
         open_batch::close(session)?;
-        let calls = calls.iter().filter_map(open_call).collect();
+        // A history of the program has the known results, or gets them with the input.
+        let calls = calls.iter().filter(|slot| !(is_recorded && slot.is_known));
+        let calls: Vec<OpenCall> = calls.filter_map(open_call).collect();
+        if calls.is_empty() {
+            return Ok(());
+        }
         let mut batch = OpenBatch {
             calls,
             ..OpenBatch::default()
@@ -125,6 +166,10 @@ impl Run {
                 batch.input_messages = input.messages;
                 batch.request_keys = input.keys;
             }
+        } else {
+            // The results that waited are calls of the batch.
+            batch.input_messages.clone_from(&self.kept.waited);
+            batch.request_keys = Some(Vec::new());
         }
         open_batch::open(session, batch);
         Ok(())
@@ -142,16 +187,6 @@ impl Run {
             return Ok(());
         }
         self.record(&[Message::tool(results.to_vec())])
-    }
-
-    /// After the answers of a person, and before the first model call.
-    pub(crate) fn record_resumed(&mut self) -> Result<()> {
-        let entries = self.conversation.entries().iter();
-        let made = entries.filter(|entry| entry.origin == Origin::Run);
-        let contents = made.flat_map(|entry| &entry.message.contents);
-        let results = contents.filter(|content| content.as_function_result().is_some());
-        let results: Vec<Content> = results.cloned().collect();
-        self.record_replay(&results)
     }
 
     /// After a batch that stopped. Each call has a result. The run fails with its own error, so a problem here only goes to the log.
@@ -225,6 +260,13 @@ impl Run {
         log_failure(written);
     }
 
+    /// The last answer of a batch is here, so what waited with it goes on with this run. A history of the program has it already.
+    pub(crate) fn keep_waited(&mut self, messages: Vec<Message>, results: Vec<Content>) {
+        if self.setup.record_session().is_none() {
+            self.kept.add_waited(messages, results);
+        }
+    }
+
     /// The input of the run and its marks, for [`record_unsent`](Self::record_unsent).
     pub(super) fn kept_input(&self) -> Input {
         self.kept.input()
@@ -269,6 +311,13 @@ impl Run {
         true
     }
 
+    /// The results of the batch are at another place of the session now.
+    pub(crate) fn forget_open_batch(&self) {
+        if let Some(session) = self.setup.caller_session() {
+            open_batch::remove(session);
+        }
+    }
+
     /// The run ended. After a good end, the caller or the service has all results. After an error, results that are nowhere else go
     /// into the record: the next run sends them first.
     pub(crate) fn close_record(&mut self, is_good: bool) {
@@ -290,7 +339,7 @@ fn open_call(slot: &Slot) -> Option<OpenCall> {
     };
     let mut contents = ended.contents.iter();
     contents
-        .any(|content| content.as_function_result().is_some())
+        .any(is_result)
         .then(|| OpenCall::new(&slot.call, ended.contents.iter().cloned()))
 }
 

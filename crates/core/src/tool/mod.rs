@@ -32,7 +32,7 @@ pub use compare::same_arguments;
 pub use context::ToolContext;
 pub use describe::{DescriptionFormat, ParameterFormat, describe_parameters};
 pub use error::{ArgumentError, ToolError};
-pub use exposed::ExposedTools;
+pub use exposed::{ExposedTools, RecordTools};
 pub use list::{IntoTools, LiveTools, join_tools};
 pub use output::{IntoToolOutput, Json};
 pub use properties::ResultProperties;

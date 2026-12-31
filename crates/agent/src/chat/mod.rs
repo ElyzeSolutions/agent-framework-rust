@@ -2,7 +2,10 @@
 
 mod builder;
 mod conversation;
+mod each_call;
 mod finish;
+mod input;
+mod record;
 mod run;
 mod setup;
 mod source;
@@ -10,9 +13,12 @@ mod source;
 use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use agent_framework_core::types::{JsonMap, Result};
-use agent_framework_core::{Agent, AgentInfo, AgentStream, ChatClient, ChatOptions, RunRequest};
+use agent_framework_core::{
+    Agent, AgentInfo, AgentStream, ChatClient, ChatOptions, RunRequest, Tool,
+};
 use agent_framework_engine::ToolLoop;
 
 pub use builder::ChatAgentBuilder;
@@ -51,6 +57,7 @@ struct Parts {
     info: AgentInfo,
     providers: Providers,
     tool_loop: ToolLoop,
+    is_open: AtomicBool,
 }
 
 impl ChatAgent {
@@ -101,26 +108,54 @@ impl ChatAgent {
     /// Opens all tool sources in their order, so that a program sees a failure at its start. Without it each source opens itself in
     /// the first run.
     ///
+    /// After it the agent also owns the client, and [`close`](Self::close) closes it. Do not call it when other agents still need the
+    /// same client after this one.
+    ///
     /// # Errors
     ///
-    /// A source failed. The ones that were open are closed again. A later call can work.
+    /// A source failed. The client and the sources that were open are closed again.
     pub async fn open(&self) -> Result<()> {
-        source::open_all(&self.0.settings.sources).await
+        self.0.is_open.store(true, Ordering::Release);
+        let opened = source::open_all(&self.0.settings.sources).await;
+        if opened.is_err()
+            && let Err(second) = self.close_client().await
+        {
+            tracing::warn!(error = %second, "the client did not close after a tool source failed");
+        }
+        opened
     }
 
-    /// Closes all tool sources in the reverse order. A second call does nothing.
+    /// Closes all tool sources in the reverse order, and after [`open`](Self::open) also the client. A second call does nothing.
     ///
     /// # Errors
     ///
-    /// The first error of a source. The others are closed too.
+    /// The first error. The other parts are closed too.
     pub async fn close(&self) -> Result<()> {
-        source::close_all(&self.0.settings.sources).await
+        let closed = source::close_all(&self.0.settings.sources).await;
+        closed.and(self.close_client().await)
+    }
+
+    async fn close_client(&self) -> Result<()> {
+        if self.0.is_open.swap(false, Ordering::AcqRel) {
+            self.client().close().await
+        } else {
+            Ok(())
+        }
     }
 }
 
 impl Agent for ChatAgent {
     fn info(&self) -> &AgentInfo {
         &self.0.info
+    }
+
+    fn tools(&self) -> Vec<Tool> {
+        let settings = &self.0.settings;
+        let mut tools = settings.options.tools.clone();
+        for source in &settings.sources {
+            tools.extend(source.known_tools());
+        }
+        tools
     }
 
     fn respond(&self, request: RunRequest) -> AgentStream {

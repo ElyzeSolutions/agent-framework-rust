@@ -1,9 +1,13 @@
 //! From the answer of the tool loop to the answer of the agent, and the save after a good run.
 
+use std::sync::Arc;
+
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Raw, Result, Role};
 use agent_framework_core::{AgentInfo, AgentStream, BoxFuture, RunLease, StreamWatch, Turn};
-use agent_framework_engine::{LoopAnswer, LoopStream};
+use agent_framework_engine::{LoopAnswer, LoopStream, SaveGate, run_saved};
 
+use super::each_call::Histories;
+use super::record::{ToolRecord, with_last_update};
 use crate::{HistoryMode, Providers, RunEnd};
 
 /// The author of a message when the agent has no name.
@@ -19,8 +23,13 @@ pub fn run_end(answer: &AgentResponse) -> Option<agent_framework_engine::RunEnd>
 
 /// What happens to the stream of the loop.
 pub(super) struct Finish {
-    agent: AgentInfo,
-    save: Save,
+    pub(super) agent: AgentInfo,
+    pub(super) save: Save,
+    /// The program saved each call, so no later run may continue from a response of the service.
+    pub(super) hides_response_id: bool,
+    pub(super) record: Option<ToolRecord>,
+    /// The service sends live updates.
+    pub(super) is_live: bool,
 }
 
 /// What a good run leaves behind.
@@ -28,29 +37,53 @@ pub(super) struct Save {
     pub(super) providers: Providers,
     pub(super) turn: Turn,
     pub(super) mode: HistoryMode,
+    /// What the loop saved after each call.
+    pub(super) calls: Option<Arc<Histories>>,
     pub(super) end: RunEnd,
+    /// A middleware holds the saves back until it allowed the answer.
+    pub(super) gate: Option<SaveGate>,
     /// The session is free again after the save.
     pub(super) lease: Option<RunLease>,
 }
 
 impl Finish {
-    pub(super) fn new(agent: AgentInfo, save: Save) -> Self {
-        Self { agent, save }
-    }
-
     /// Makes the stream of the agent. The history is saved before the reader hears of the end.
     pub(super) fn around(self, stream: LoopStream) -> AgentStream {
-        let Self { agent, save } = self;
+        let Self {
+            agent,
+            save,
+            hides_response_id,
+            record,
+            is_live,
+        } = self;
+        let is_recorded = record.is_some();
         let writer = agent.clone();
         let stream = stream.convert(
             move |update| {
                 let mut update = AgentResponseUpdate::from_chat(update, writer.name.as_deref());
                 update.agent_id = Some(writer.id.to_string());
+                if hides_response_id {
+                    update.response_id = None;
+                }
                 update
             },
-            move |answer| answer_of(&agent, answer),
+            move |answer| {
+                let mut answer = answer_of(&agent, answer);
+                if hides_response_id {
+                    answer.response_id = None;
+                }
+                if let Some(record) = record {
+                    record.write_to(&mut answer);
+                }
+                answer
+            },
         );
-        stream.watch(SaveAtEnd(Some(save)))
+        let stream = stream.watch(SaveAtEnd(Some(save)));
+        if is_recorded && is_live {
+            with_last_update(stream)
+        } else {
+            stream
+        }
     }
 }
 
@@ -87,11 +120,41 @@ impl StreamWatch<AgentResponseUpdate, AgentResponse> for SaveAtEnd {
 impl Save {
     /// Runs the providers and saves the history.
     async fn after_run(self, answer: AgentResponse) -> Result<AgentResponse> {
-        let turn = self.turn.finish(answer);
-        self.providers
-            .after_run(&turn, self.mode, self.end, &|| Ok(()))
-            .await?;
-        drop(self.lease);
-        Ok(turn.answer)
+        let Self {
+            providers,
+            turn,
+            mode,
+            calls,
+            end,
+            gate,
+            lease,
+        } = self;
+        let turn = Arc::new(turn.finish(answer));
+        let saved = Arc::clone(&turn);
+        let work = async move {
+            // A history has these messages now, so the session need not keep their results for a next try.
+            let input_saved = || {
+                let context = saved.context.iter().flat_map(|(_, messages)| messages);
+                let messages = context.chain(&saved.input).chain(&saved.answer.messages);
+                run_saved(&saved.session, messages)
+            };
+            // A run that still waits for other answers of a person did not call the model, so nobody saved its input.
+            let is_paused = run_end(&saved.answer) == Some(agent_framework_engine::RunEnd::Paused);
+            let is_unsaved = calls.is_some_and(|calls| !calls.has_saved());
+            let mode = if is_paused && is_unsaved {
+                HistoryMode::AtEnd
+            } else {
+                mode
+            };
+            providers.after_run(&saved, mode, end, &input_saved).await?;
+            run_saved(&saved.session, [])
+        };
+        match gate {
+            Some(gate) => gate.save(work).await?,
+            None => work.await?,
+        }
+        // Also when the saves still wait: the middleware that holds them can start the run again.
+        drop(lease);
+        Ok(Arc::try_unwrap(turn).map_or_else(|turn| turn.answer.clone(), |turn| turn.answer))
     }
 }

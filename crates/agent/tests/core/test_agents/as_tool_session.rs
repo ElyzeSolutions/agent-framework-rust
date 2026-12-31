@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use agent_framework_agent::{AgentTool, ChatAgent, OwnKeys};
 use agent_framework_core::types::{Content, Error, ErrorKind, FunctionCall, Result};
 use agent_framework_core::{
-    AgentExt, ClientInfo, RunRequest, Session, Tool, ToolContext, ToolError, Values,
+    AgentExt, ClientInfo, RunRequest, Session, Tool, ToolContext, ToolError, Values, keys,
 };
 use agent_framework_testkit::{FakeClient, Reply, answer, in_time, results, say};
 use serde_json::{Value, json};
@@ -261,7 +261,12 @@ async fn test_chat_agent_as_tool_isolates_distinct_parent_provider_state() {
             [("delegate", "Child completed.")]
         );
         assert_eq!(result.text(), "Parent completed.");
-        assert_eq!(*seen.lock().unwrap(), [map(json!({"counter": 0}))]);
+        let mut seen = seen.lock().unwrap().clone();
+        for state in &mut seen {
+            // The run of the child writes down its own calls.
+            assert!(state.remove(keys::OPEN_BATCH).is_some());
+        }
+        assert_eq!(seen, [map(json!({"counter": 0}))]);
         let mut state = outer.state().unwrap();
         state.retain(|key, _| expected.contains_key(key) || key == "child_provider");
         assert_eq!(state, expected);

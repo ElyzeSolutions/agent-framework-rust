@@ -16,6 +16,11 @@ pub trait ToolSource: Send + Sync {
         session: Option<&'a Session>,
     ) -> BoxFuture<'a, Result<Vec<Tool>>>;
 
+    /// The tools that the source has now, without a connection and without a wait. A closed source has none.
+    fn known_tools(&self) -> Vec<Tool> {
+        Vec::new()
+    }
+
     /// Opens the source before the first run.
     fn open(&self) -> BoxFuture<'_, Result<()>> {
         Box::pin(std::future::ready(Ok(())))

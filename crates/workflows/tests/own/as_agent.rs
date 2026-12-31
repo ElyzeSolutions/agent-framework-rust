@@ -422,7 +422,7 @@ impl Agent for Holds {
 #[tokio::test]
 async fn a_workflow_as_a_tool_shares_the_session_of_an_agent_with_the_same_approval_key() {
     let info = AgentInfo {
-        id: "holds".to_owned(),
+        id: "holds".into(),
         ..AgentInfo::default()
     };
     let holds: Arc<dyn Agent> = Arc::new(Holds(info));

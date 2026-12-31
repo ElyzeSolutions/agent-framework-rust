@@ -1,5 +1,9 @@
 //! A scheduler that a test drives by hand: a step runs when the test wants it, and the test sees each action.
-#![allow(dead_code, reason = "each test program uses a part of it")]
+#![allow(
+    dead_code,
+    unused_imports,
+    reason = "each test program uses a part of it"
+)]
 
 mod board;
 mod family;
@@ -29,11 +33,9 @@ use agent_framework_workflows::{DataValue, Workflow};
 use serde_json::{Value, json};
 
 pub use board::*;
-#[allow(unused_imports, reason = "each test program uses a part of it")]
 pub use family::Family;
 pub use parts::*;
-#[allow(unused_imports, reason = "each test program uses a part of it")]
-pub use shop::Shop;
+pub use shop::{Shop, question, tasks_of};
 
 /// An action that the scheduler must do now.
 #[derive(Debug, Clone, PartialEq)]

@@ -127,14 +127,80 @@ fn a_crate_only_for_a_test_has_no_version() {
     }
 }
 
-/// The features of a part that the front package does not have, and why.
+/// The version that a program must know: the first number, or the first two after a zero. A test version counts as a whole.
+fn major(version: &str) -> String {
+    let version = version.trim_start_matches('=');
+    let is_test_version = version.contains('-');
+    let length = if version.starts_with("0.") { 2 } else { 1 };
+    if is_test_version {
+        return version.to_owned();
+    }
+    version
+        .split('.')
+        .take(length)
+        .collect::<Vec<_>>()
+        .join(".")
+}
+
+/// The name of a crate in the registry, and its version, from the line of a manifest. `None`: another manifest has them.
+fn dependency(line: &str) -> Option<(String, String)> {
+    let (name, value) = line.split_once(" = ")?;
+    let text_after = |key: &str| {
+        let (_, rest) = value.split_once(key)?;
+        Some(rest.split('"').next()?.to_owned())
+    };
+    let version = value
+        .strip_prefix('"')
+        .and_then(|rest| Some(rest.split('"').next()?.to_owned()))
+        .or_else(|| text_after("version = \""))?;
+    let name = text_after("package = \"").unwrap_or_else(|| name.to_owned());
+    Some((name, version))
+}
+
+#[test]
+fn a_readme_names_each_foreign_crate_that_the_interface_gives_on() {
+    let workspace = include_str!("../../../../Cargo.toml");
+    let mut wrong = Vec::new();
+    let mut count = 0;
+    for package in packages() {
+        let source = fs::read_to_string(package.folder.join("src/lib.rs")).unwrap();
+        let readme = fs::read_to_string(package.folder.join("README.md")).unwrap();
+        let names = source
+            .lines()
+            .filter_map(|line| line.strip_prefix("pub use ")?.strip_suffix(';'))
+            .map(|name| name.split(" as ").next().unwrap_or(name));
+        for name in names.filter(|name| !name.contains([':', '{']) && !name.contains("framework")) {
+            // The only library with another name than its package.
+            let name = name.replace("agent_hooks", "agent_hooks_sdk");
+            let of_crate = |line: &&str| {
+                let key = line.split([' ', '.']).next().unwrap_or_default();
+                key.replace('-', "_") == name
+            };
+            let lines = package.manifest.lines().chain(workspace.lines());
+            let found = lines.filter(of_crate).find_map(dependency);
+            let (real, version) = found.expect(&name);
+            count += 1;
+            let text = format!("- `{real}` {}: ", major(&version));
+            if !readme.contains(&text) {
+                wrong.push(format!("{}: {text}", package.short_name));
+            }
+        }
+    }
+    assert!(count > 25, "found only {count}");
+    assert!(wrong.is_empty(), "not in the README: {wrong:#?}");
+}
+
+/// The features of a part that the front package does not have, and why. With a `/` it is the one of this part only.
 const NOT_IN_FRONT: [(&str, &str); 8] = [
     ("cli", "It is a program, and `cargo install` brings it."),
     ("conformance", "The author of a store uses the part itself."),
-    ("http", "The author of a store uses the part itself."),
     (
         "schema",
         "It is always on, or the feature of the part has it.",
+    ),
+    (
+        "vectors/http",
+        "The author of a store uses the part itself.",
     ),
     ("testing", "The author of a store uses the part itself."),
     ("testkit", "Only the tests of this repository use it."),
@@ -157,14 +223,17 @@ fn each_feature_of_a_part_has_a_way_in_the_front_package() {
         let features = features.split("\n[").next().unwrap_or_default();
         for name in features.lines().filter_map(|line| line.split_once(" = [")) {
             let name = name.0;
-            let is_known =
-                name == "default" || NOT_IN_FRONT.iter().any(|(known, _)| *known == name);
             let part = package.short_name.as_str();
+            let full = format!("{part}/{name}");
+            let is_known = name == "default"
+                || NOT_IN_FRONT
+                    .iter()
+                    .any(|(known, _)| *known == name || *known == full);
             let is_front = part == "agent-framework-rust";
             let has_way = front.contains(&format!("agent-framework-rust-{part}?/{name}\""))
                 || front.contains(&format!("agent-framework-rust-{part}/{name}\""));
             if !is_known && !is_front && !has_way && !INNER.contains(&part) {
-                missing.push(format!("{part}/{name}"));
+                missing.push(full);
             }
         }
     }

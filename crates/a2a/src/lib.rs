@@ -48,6 +48,12 @@ pub use serve::{
 #[cfg(any(feature = "client", feature = "server"))]
 const FORWARDED: &str = "agent_framework";
 
+// Crates of others, for their types in this interface. The README names the versions.
+#[cfg(feature = "server")]
+pub use axum;
+#[cfg(feature = "client")]
+pub use reqwest;
+
 /// The example of the README compiles.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

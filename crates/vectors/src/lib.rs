@@ -67,6 +67,9 @@ pub use key::Key;
 pub use memory::InMemoryStore;
 pub use store::{Order, SearchMode, SearchResult, SearchResults};
 
+// Crates of others, for their types in this interface. The README names the versions.
+pub use uuid;
+
 /// The example of the README compiles.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

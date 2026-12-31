@@ -34,6 +34,11 @@ pub use running::Exporters;
 pub use setup::Setup;
 pub use views::only_framework;
 
+// Crates of others, for their types in this interface. The README names the versions.
+pub use opentelemetry;
+pub use opentelemetry_sdk;
+pub use tracing_subscriber;
+
 /// The example of the README compiles.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

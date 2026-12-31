@@ -16,6 +16,13 @@ assert_eq!(telegram_command(&update, Some("my_bot")).as_deref(), Some("/echo hel
 - `axum`: the route of the webhook. On by default.
 - `reqwest`: the ready way to send requests. On by default.
 
+## Crates of others
+
+Types of these crates are in the interface. Use them from here, then your program needs no second version. A new major version of one of
+them comes only with a new version of this package that can break your code.
+
+- `axum` 0.8: `agent_framework_hosting_telegram::axum`, with the feature `axum`.
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

@@ -87,6 +87,11 @@ use std::pin::Pin;
 /// A future that a trait object can return.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
+// Crates of others, for their types in this interface. The README names the versions.
+#[cfg(feature = "schema")]
+pub use schemars;
+pub use serde_json;
+
 /// The example of the README compiles.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

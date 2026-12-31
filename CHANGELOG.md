@@ -5,6 +5,10 @@
 - First version, in development.
 - The package `agent-framework-rust` has all parts behind features, so a program needs one dependency. Without a feature it has agents, tools and sessions, and no HTTP client.
 - `azure-ai-search`, `azure-storage`, `cosmos`, `qdrant` and `hosting-telegram` have the feature `reqwest`, which is on. Without it, the program brings the transport, and no TLS library is there.
+- `mcp`, `declarative` and `devui` have the feature `http`, which is on. Without it they have no HTTP client: MCP servers run as child processes or over a connection of the program, and definitions and DevUI take a client from the program.
+- Each crate gives on the crates of others that are in its interface, for example `agent_framework_mcp::http`, so a program needs no second version. The README of the crate names the major version of each.
+- A pattern in a policy of a shell is a text (`Pattern::exact`, or from a `&str`), and no type of the crate `regex`.
+- Parts that are only for our own crates are not in the documentation and have no promise, for example the runners of edges in `workflows`.
 - The feature `mcp` of the crate `security` is off. A program that uses MCP servers with labels switches it on.
 - A call of a tool runs only when the provider confirmed the end of the answer: not after a filter, a guardrail, a limit, a failure or a cut stream. `confirm_answer` and `confirm_end` give the same rule to your own chat client.
 - Azure Functions: durable agents as an app with a custom handler, with routes for requests over HTTP, tools for MCP, and the files for the Functions host.

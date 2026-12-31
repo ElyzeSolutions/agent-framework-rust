@@ -4,6 +4,7 @@ mod test_copilot_studio_agent {
     use agent_framework_copilotstudio::{
         ConnectionSettings, CopilotStudioAgent, CopilotStudioAgentBuilder, StreamLimits,
     };
+    use agent_framework_core::telemetry::FreshProcess;
     use agent_framework_core::types::{
         AgentResponse, Content, Error, ErrorKind, MergeMode, Message, Role,
     };
@@ -202,7 +203,9 @@ mod test_copilot_studio_agent {
 
     #[tokio::test]
     async fn test_run_with_string_message() {
+        let process = FreshProcess::start();
         check(&one_answer().agent().run("test message").await.unwrap());
+        assert_eq!(process.token(), Some(format!("v1.{:x}", 1_u128 << 63)));
     }
 
     #[tokio::test]

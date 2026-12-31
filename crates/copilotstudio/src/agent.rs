@@ -4,6 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_agent::with_middleware;
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{
     AgentResponse, AgentResponseJoiner, AgentResponseUpdate, Error, ErrorKind, FinishReason,
     Message, Result,
@@ -47,7 +48,7 @@ impl Agent for CopilotStudioAgent {
 
     fn respond(&self, request: RunRequest) -> AgentStream {
         let agent = self.clone();
-        with_middleware(&self.0.info, request, move |request| {
+        with_middleware(self, request, move |request| {
             let parts = Arc::clone(&agent.0);
             AgentStream::generate(|out| async move { run(&parts, request, out).await })
         })
@@ -68,6 +69,7 @@ async fn run(
     request: RunRequest,
     out: Emitter<AgentResponseUpdate>,
 ) -> Result<AgentResponse> {
+    mark_feature_used(features::COPILOTSTUDIO);
     let session = request.session.unwrap_or_default();
     // Two runs of a new session would start two conversations.
     let _lease = session.begin_run()?;

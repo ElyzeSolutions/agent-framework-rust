@@ -253,6 +253,7 @@ dependencies = [
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
  "agent-framework-rust-program",
+ "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",
  "bytes",
  "futures-util",

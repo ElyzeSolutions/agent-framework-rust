@@ -50,6 +50,10 @@ features! {
     ANTHROPIC = 57, "anthropic";
     /// A client of Amazon Bedrock sent a request.
     BEDROCK = 58, "bedrock";
+    /// An agent of Claude Code ran.
+    CLAUDE = 62, "claude";
+    /// An agent of Copilot Studio ran.
+    COPILOTSTUDIO = 63, "copilotstudio";
     /// A store in Azure Cosmos DB was used.
     AZURE_COSMOS = 66, "azure_cosmos";
     /// The provider of Azure Content Understanding took part in a run.

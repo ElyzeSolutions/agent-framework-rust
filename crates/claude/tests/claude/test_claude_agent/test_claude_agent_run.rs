@@ -1,3 +1,4 @@
+use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::{FinishReason, UsageDetails};
 use agent_framework_core::{AgentExt, Session};
 use agent_framework_testkit::in_time;
@@ -7,8 +8,10 @@ use crate::fake::{FakeClaude, assistant, result, text_delta, turn};
 
 #[tokio::test]
 async fn test_run_with_string_message() {
+    let process = FreshProcess::start();
     let fake = FakeClaude::saying(turn("Hello!", "session-123"));
     let answer = in_time(fake.agent().run("Hello")).await.unwrap();
+    assert_eq!(process.token(), Some(format!("v1.{:x}", 1_u128 << 62)));
     assert_eq!(answer.text(), "Hello!");
     assert_eq!(fake.prompts(), ["Hello"]);
 }

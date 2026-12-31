@@ -11,6 +11,7 @@ mod test_claude_agent_run_stream;
 mod test_claude_agent_session_management;
 mod test_claude_agent_settings;
 mod test_claude_agent_structured_output;
+mod test_claude_agent_telemetry;
 mod test_claude_agent_tool_conversion;
 mod test_format_prompt;
 mod test_prepare_client_options;

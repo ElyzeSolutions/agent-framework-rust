@@ -4,11 +4,16 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_agent::with_middleware;
-use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest, Tool, keys};
+use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::{Agent, AgentInfo, AgentStream, ChatOptions, RunRequest, Session, Tool};
+use agent_framework_telemetry::{RunFacts, RunSpan};
 
 use crate::client::Setup;
 use crate::run::run;
-use crate::{ClaudeAgentBuilder, ClaudeClient, ClaudeOptions};
+use crate::{ClaudeAgentBuilder, ClaudeClient, ClaudeOptions, SystemPrompt};
+
+/// The name of the provider in the telemetry.
+const PROVIDER: &str = "anthropic.claude";
 
 /// An agent whose work happens in a Claude Code program.
 ///
@@ -46,6 +51,31 @@ impl ClaudeAgent {
     }
 }
 
+/// Opens the span of a run.
+fn span(agent: &Parts, request: &mut RunRequest) -> RunSpan {
+    RunSpan::open(&mut request.values, || {
+        let mut facts = RunFacts::new(&agent.info, &request.input);
+        facts.provider = PROVIDER;
+        let options = match &agent.client {
+            Some(client) => client.options(),
+            None => &agent.setup.options,
+        };
+        let mut own = ChatOptions {
+            model: options.model.clone(),
+            tools: agent.setup.tools.clone(),
+            ..ChatOptions::default()
+        };
+        if let Some(SystemPrompt::Text(text)) = &options.system_prompt {
+            own.instructions = Some(text.as_str().into());
+        }
+        facts.options = own.merge(&request.options);
+        let id = request.session.as_ref().and_then(Session::service_id);
+        facts.conversation = id.and_then(|id| id.as_str().map(str::to_owned));
+        facts.stop = request.stop.clone();
+        facts
+    })
+}
+
 impl Agent for ClaudeAgent {
     fn info(&self) -> &AgentInfo {
         &self.0.info
@@ -59,14 +89,15 @@ impl Agent for ClaudeAgent {
 
     fn respond(&self, request: RunRequest) -> AgentStream {
         let agent = self.clone();
-        with_middleware(&self.0.info, request, move |request| {
+        with_middleware(self, request, move |mut request| {
             let parts = Arc::clone(&agent.0);
-            AgentStream::generate(|out| async move { run(&parts, request, out).await })
+            AgentStream::from_future(async move {
+                mark_feature_used(features::CLAUDE);
+                let span = span(&parts, &mut request);
+                let work = |out| async move { run(&parts, request, out).await };
+                Ok(span.around(|| AgentStream::generate(work)))
+            })
         })
-    }
-
-    fn approval_keys(&self) -> Vec<String> {
-        vec![keys::APPROVALS.to_owned()]
     }
 }
 

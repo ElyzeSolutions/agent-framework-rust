@@ -2,26 +2,41 @@
 
 use agent_framework_core::types::AgentResponse;
 use agent_framework_core::{
-    AgentContext, AgentInfo, AgentStream, Endpoint, Halt, MiddlewareFuture, Next, RunRequest,
+    Agent, AgentContext, AgentInfo, AgentStream, Endpoint, Halt, MiddlewareFuture, Next, RunRequest,
 };
+
+use crate::OwnKeys;
 
 /// Runs the middleware of a request around `start`, which makes the stream of one run.
 ///
-/// An agent that is no [`ChatAgent`](crate::ChatAgent) calls it in its [`respond`](agent_framework_core::Agent::respond). A
+/// An agent that is no [`ChatAgent`](crate::ChatAgent) calls it with itself in its [`respond`](Agent::respond). A
 /// middleware can call `start` a second time, or answer without it. The stream follows the stop token of the request.
-pub fn with_middleware<S>(info: &AgentInfo, request: RunRequest, start: S) -> AgentStream
+///
+/// `start` finds in the values of the request who runs, and the [`OwnKeys`] of the agent and of the middleware. The tools of the run
+/// need these values.
+pub fn with_middleware<S>(agent: &impl Agent, request: RunRequest, start: S) -> AgentStream
 where
     S: Fn(RunRequest) -> AgentStream + Send + Sync + 'static,
 {
     let stop = request.stop.clone();
+    let info = agent.info().clone();
+    let approvals = request.middleware.agent.iter();
+    let approvals = approvals.flat_map(|middleware| middleware.session_keys());
+    let keys = OwnKeys::new(agent.session_keys())
+        .with_approvals(agent.approval_keys())
+        .with_approvals(approvals);
+    let start = Start {
+        info: info.clone(),
+        keys,
+        start,
+    };
     let mut stream = if request.middleware.agent.is_empty() {
-        start(request)
+        start.run(request)
     } else {
-        let info = info.clone();
         AgentStream::from_future(async move {
             let chain = request.middleware.agent.clone();
             let mut context = AgentContext::new(info, request);
-            match Next::new(&chain, &Start(start)).run(&mut context).await {
+            match Next::new(&chain, &start).run(&mut context).await {
                 Ok(()) | Err(Halt::Stop) => {}
                 Err(Halt::Fail(error)) => return Err(error),
             }
@@ -34,14 +49,26 @@ where
     stream
 }
 
-struct Start<S>(S);
+struct Start<S> {
+    info: AgentInfo,
+    keys: OwnKeys,
+    start: S,
+}
+
+impl<S: Fn(RunRequest) -> AgentStream> Start<S> {
+    fn run(&self, mut request: RunRequest) -> AgentStream {
+        let values = request.values.with(self.info.clone());
+        request.values = values.with(self.keys.clone());
+        (self.start)(request)
+    }
+}
 
 impl<S> Endpoint<AgentContext> for Start<S>
 where
     S: Fn(RunRequest) -> AgentStream + Send + Sync,
 {
     fn call<'a>(&'a self, context: &'a mut AgentContext) -> MiddlewareFuture<'a, AgentContext> {
-        context.reply = Some((self.0)(context.request.clone()));
+        context.reply = Some(self.run(context.request.clone()));
         Box::pin(std::future::ready(Ok(())))
     }
 }

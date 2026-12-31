@@ -43,3 +43,8 @@ pub use source::{
     InMemorySkillsSource, SkillsCacheLimits, SkillsSource, SkillsSourceContext,
 };
 pub use text::skill_text;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

@@ -25,3 +25,8 @@ pub use chat::ObservedClient;
 pub use embeddings::{LoggedEmbeddingClient, ObservedEmbeddingClient};
 pub use logged::{LoggedAgent, LoggedClient};
 pub use record::TelemetryConversation;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

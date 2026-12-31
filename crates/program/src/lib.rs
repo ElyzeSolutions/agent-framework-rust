@@ -102,3 +102,8 @@ pub async fn end(running: &mut dyn RunningProgram) {
         let _ = timeout(GRACE, running.wait()).await;
     }
 }
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

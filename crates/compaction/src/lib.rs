@@ -59,3 +59,8 @@ pub use strategy::{
 pub use summary_text::message_line;
 pub use token_text::token_text;
 pub use trigger::Trigger;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

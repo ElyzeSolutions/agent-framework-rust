@@ -32,3 +32,8 @@ pub(crate) fn object<const N: usize>(fields: [(&str, serde_json::Value); N]) -> 
         .collect::<agent_framework_core::types::JsonMap>()
         .into()
 }
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

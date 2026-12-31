@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-durable"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "durable", "workflow"]
+categories = ["artificial-intelligence", "asynchronous"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_durable"

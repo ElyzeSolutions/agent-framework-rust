@@ -41,3 +41,8 @@ pub use turns::{TurnGuard, Turns};
 pub use work::{Outlet, StopAtDrop, Work};
 #[cfg(feature = "workflows")]
 pub use workflow::{OpenWorkflow, WorkflowState};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

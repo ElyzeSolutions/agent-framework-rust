@@ -56,3 +56,8 @@ pub use state::{
     state_of_arguments, state_update,
 };
 pub use tools::{run_tools, tools_from_json, tools_to_json};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

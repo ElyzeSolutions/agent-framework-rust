@@ -28,3 +28,8 @@ pub use outside::{finish_run, with_middleware};
 pub use provided::ProvidedAgent;
 pub use providers::{FilteredProvider, ForRun, HistoryMode, Providers, RunEnd, SavedPart};
 pub use store::{FileSessionStore, MemorySessionStore, SessionKey, SessionStore};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

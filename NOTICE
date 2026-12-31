@@ -5,6 +5,9 @@ below. The authors of this project changed the original code: they translated
 it to Rust and altered its structure, names and error handling. Microsoft did
 not make, review or endorse this project.
 
+The paths below are paths in the repository:
+https://github.com/ElyzeSolutions/agent-framework-rust
+
 agent-framework
   https://github.com/microsoft/agent-framework
   Tag python-1.29.0, revision cfb601e

@@ -42,3 +42,8 @@ pub use score::{EvalItemResult, EvalScoreResult, GeneratedEvaluatorRef, RubricSc
 pub use split::{ConversationSplit, ConversationSplitter};
 pub use status::{ItemStatus, RunStatus};
 pub use tool_calls::{tool_call_args_match, tool_calls_present};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

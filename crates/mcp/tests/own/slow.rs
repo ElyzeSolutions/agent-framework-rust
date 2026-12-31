@@ -67,6 +67,8 @@ async fn all_pages_of_a_list_together_have_two_minutes() {
     let call = server.call_tool("tool-1", JsonMap::new(), &values);
     is_too_slow(&call.await.unwrap_err(), TWO_MINUTES);
     assert_eq!(fake.count("tools/call"), 0);
+    let definitions = server.list_tools(&values).await;
+    is_too_slow(&definitions.unwrap_err(), TWO_MINUTES);
     // The server is better now.
     fake.set_tools([tool("a")]);
     assert_eq!(count_tools(&server).await.unwrap(), 1);

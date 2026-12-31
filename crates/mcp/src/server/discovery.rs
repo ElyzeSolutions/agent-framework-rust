@@ -84,15 +84,18 @@ impl Core {
         connection: &Arc<Connection>,
     ) -> Result<Vec<JsonMap>> {
         let open = self.open(connection).await?;
-        let tools = self.list(&open, RemoteKind::Tool).await;
-        tools.map_err(|stop| match stop {
-            Stop::Failed(error) => error,
-            Stop::Lost { cause, .. } => {
-                let text = "Failed to load tools - connection lost.";
-                cause.into_error(ErrorKind::ToolExecution, text)
-            }
-            Stop::Replaced => failed("The connection changed while the tools loaded."),
-        })
+        let load = async {
+            let tools = self.list(&open, RemoteKind::Tool).await;
+            tools.map_err(|stop| match stop {
+                Stop::Failed(error) => error,
+                Stop::Lost { cause, .. } => {
+                    let text = "Failed to load tools - connection lost.";
+                    cause.into_error(ErrorKind::ToolExecution, text)
+                }
+                Stop::Replaced => failed("The connection changed while the tools loaded."),
+            })
+        };
+        self.in_discovery_time(load).await
     }
 
     async fn load(

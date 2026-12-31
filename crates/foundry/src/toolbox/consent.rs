@@ -2,7 +2,9 @@
 
 use std::fmt;
 
-use agent_framework_core::types::{ConsentRequest, Content, Error, ErrorKind, JsonMap};
+use agent_framework_core::types::{
+    ConsentRequest, Content, ContentKind, Error, ErrorKind, JsonMap,
+};
 use agent_framework_mcp::McpError;
 use serde::Deserialize;
 use serde_json::Value;
@@ -84,6 +86,22 @@ fn content(need: &ConsentNeed) -> Content {
     both.insert("openai".to_owned(), label.into());
     content.additional_properties = both;
     content
+}
+
+/// The requests for the person when an error is only about consents, for example of a toolbox or of a tool. `None`: the error is about
+/// something else.
+#[must_use]
+pub fn consent_requests(error: &Error) -> Option<Vec<Content>> {
+    if let Some(needed) = ConsentNeeded::of(error) {
+        return Some(needed.contents());
+    }
+    if error.kind() != ErrorKind::UserInputRequired {
+        return None;
+    }
+    let contents = error.detail::<Vec<Content>>()?;
+    let is_consent = |content: &Content| matches!(content.kind, ContentKind::ConsentRequest(_));
+    let is_only_consent = !contents.is_empty() && contents.iter().all(is_consent);
+    is_only_consent.then(|| contents.clone())
 }
 
 /// The error for a failure of the toolbox that is about a consent. Its text and its causes never have a link.

@@ -16,6 +16,7 @@ mod output;
 mod parts;
 mod problem;
 mod properties;
+mod question;
 mod saved;
 mod schema;
 mod source;
@@ -40,6 +41,7 @@ pub use exposed::{ExposedTools, RecordTools};
 pub use list::{IntoTools, LiveTools, join_tools};
 pub use output::{IntoToolOutput, Json};
 pub use properties::ResultProperties;
+pub use question::ApprovalQuestion;
 pub use schema::canonical_schema;
 #[cfg(feature = "schema")]
 pub use schema::schema_of;

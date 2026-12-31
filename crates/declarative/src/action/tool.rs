@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::future::ready;
 use std::sync::Arc;
 
-use agent_framework_core::types::{Content, JsonMap, Message, Result, Role, SET_BY_THE_PROGRAM};
+use agent_framework_core::types::{Content, JsonMap, Message, Result, Role, shown_arguments};
 use agent_framework_core::{Tool, ToolContext, ToolError, ToolRunner};
 use agent_framework_workflows::{DataType, WorkflowData};
 use serde::{Deserialize, Serialize};
@@ -37,14 +37,10 @@ pub struct ToolApprovalRequest {
 }
 
 impl ToolApprovalRequest {
-    /// The arguments for a screen. One that the program sets has the text [`SET_BY_THE_PROGRAM`] in place of its value.
+    /// The arguments for a screen. One that the program sets has the text [`SET_BY_THE_PROGRAM`](agent_framework_core::types::SET_BY_THE_PROGRAM) in place of its value.
     #[must_use]
     pub fn shown_arguments(&self) -> JsonMap {
-        let forced = self.forced_arguments.iter();
-        let forced = forced.map(|name| (name.clone(), SET_BY_THE_PROGRAM.into()));
-        let mut shown = self.arguments.clone();
-        shown.extend(forced);
-        shown
+        shown_arguments(self.arguments.clone(), &self.forced_arguments)
     }
 }
 

@@ -165,7 +165,7 @@ impl ClaudeClient {
     #[must_use]
     pub fn on_function_approval<F, B>(self, decide: F) -> Self
     where
-        F: Fn(agent_framework_core::types::FunctionCall) -> B + Send + Sync + 'static,
+        F: Fn(agent_framework_core::ApprovalQuestion) -> B + Send + Sync + 'static,
         B: Future<Output = Result<bool>> + Send + 'static,
     {
         self.change(|setup| setup.approve = Some(Arc::new(move |call| Box::pin(decide(call)))))

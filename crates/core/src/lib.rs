@@ -71,10 +71,10 @@ pub use stream::{Emitter, ResponseStream, StreamWatch};
 #[cfg(feature = "schema")]
 pub use tool::schema_of;
 pub use tool::{
-    ArgumentError, DescriptionFormat, Execution, ExposedTools, IntoToolOutput, IntoTools, Json,
-    LiveTools, ParameterFormat, RecordTools, ResultProperties, Tool, ToolBody, ToolContext,
-    ToolError, ToolRunner, ToolSpec, canonical_schema, describe_parameters, join_tools,
-    same_arguments,
+    ApprovalQuestion, ArgumentError, DescriptionFormat, Execution, ExposedTools, IntoToolOutput,
+    IntoTools, Json, LiveTools, ParameterFormat, RecordTools, ResultProperties, Tool, ToolBody,
+    ToolContext, ToolError, ToolRunner, ToolSpec, canonical_schema, describe_parameters,
+    join_tools, same_arguments,
 };
 pub use tool::{ToolEffect, ToolGroup, ToolSource, ToolVisibility};
 pub use values::Values;

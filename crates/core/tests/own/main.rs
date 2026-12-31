@@ -18,6 +18,7 @@ mod options;
 mod owner;
 mod progress;
 mod session;
+mod shared;
 mod stream;
 mod stream_end;
 mod tool;

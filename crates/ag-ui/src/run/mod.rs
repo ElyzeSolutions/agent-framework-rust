@@ -39,6 +39,7 @@ pub use context::{RunContext, RunFacts};
 #[cfg(feature = "workflows")]
 pub(crate) use input::without_decisions;
 pub use options::{AgUiOptions, Conversation};
+pub(crate) use watch::Watch;
 
 /// The events of one run. The stream has no other answer.
 pub type EventStream = ResponseStream<Event, ()>;

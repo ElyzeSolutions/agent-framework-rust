@@ -159,6 +159,10 @@ impl ChatAgent {
 }
 
 impl Agent for ChatAgent {
+    fn runs_middleware(&self) -> bool {
+        true
+    }
+
     fn info(&self) -> &AgentInfo {
         &self.0.info
     }

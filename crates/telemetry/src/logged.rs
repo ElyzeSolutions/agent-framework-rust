@@ -114,6 +114,10 @@ impl Agent for LoggedAgent {
         self.0.history_keys()
     }
 
+    fn runs_middleware(&self) -> bool {
+        self.0.runs_middleware()
+    }
+
     fn keeps_state(&self) -> bool {
         self.0.keeps_state()
     }

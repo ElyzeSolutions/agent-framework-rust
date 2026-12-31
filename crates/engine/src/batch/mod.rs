@@ -2,6 +2,7 @@
 
 mod changed;
 pub(crate) mod classify;
+mod gates;
 mod one_call;
 mod progress;
 pub(crate) mod result;
@@ -15,10 +16,19 @@ pub(crate) enum Step {
     Run(Executable),
     /// Shows this part to the caller. The call does not run.
     Show(Content),
+    /// A gate answered the call. It does not run, and it does not count.
+    Answered(Box<Answered>),
     /// A result that is there already: from the host, or from before a pause. It is only a part of the batch.
     Known(Content),
     /// The call waits for the others of its batch. The caller sees nothing of it.
     Wait(Content),
+}
+
+/// A call that a gate answered.
+pub(crate) struct Answered {
+    pub(crate) call: Content,
+    pub(crate) result: Content,
+    pub(crate) is_refused: bool,
 }
 
 /// A call that may run. Only [`classify`](classify::classify) and the approvals make one.

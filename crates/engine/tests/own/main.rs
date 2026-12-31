@@ -16,6 +16,7 @@ mod requests;
 mod rules;
 mod stop;
 mod tasks;
+mod tool_gate;
 
 use std::sync::Arc;
 

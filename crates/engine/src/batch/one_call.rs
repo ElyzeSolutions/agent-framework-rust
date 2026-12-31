@@ -144,7 +144,7 @@ async fn run_call(
         return (ended, ToolStatus::Refused);
     };
     let is_counted = counts(Some(&tool));
-    let mut state = prepare(scope, &call, tool, is_approved);
+    let mut state = prepare(&scope.context, &call, tool, is_approved);
     state.call.context.progress = progress.clone();
     let body = Body {
         checked: state.checked,
@@ -179,17 +179,22 @@ fn panic_text(panic: &(dyn Any + Send)) -> String {
     format!("The tool panicked: {}", text.unwrap_or("no text"))
 }
 
-struct Prepared {
-    call: ToolCall,
+pub(super) struct Prepared {
+    pub(super) call: ToolCall,
     checked: Option<JsonMap>,
 }
 
 /// Middleware sees checked arguments when they are right, and the raw ones when they are not. Then it can repair them.
-fn prepare(scope: &Scope, call: &Content, tool: Tool, is_approved: bool) -> Prepared {
+pub(super) fn prepare(
+    context: &ToolContext,
+    call: &Content,
+    tool: Tool,
+    is_approved: bool,
+) -> Prepared {
     let body = call.as_function_call();
     let raw = body.map_or_default(FunctionCall::arguments_map);
     let checked = tool.check_arguments(raw.clone()).ok();
-    let mut context = scope.context.clone();
+    let mut context = context.clone();
     context.result_properties = ResultProperties::default();
     if let Some(body) = body {
         context.id = body.id.clone().unwrap_or_default();

@@ -78,3 +78,15 @@ This file lists what this version does in another way on purpose.
 - A result that belongs to no call does not go to the model.
 - A call that was hidden from the caller and needs an approval asks again.
 - An id that the caller wrote is short and without line ends in the log.
+- A call that waits for the caller a second time, because its tool changed, is once in the request. Python sends it two times.
+
+## Late messages and progress
+
+- A late message stays in the session until an answer carries it, a history has it, or the run ends well. After a drop or an error the
+  next run sends it. Python loses it. When the service refuses the request as wrong or as not allowed, only the error has the message.
+
+**Only in this version**
+
+- `ToolContext::progress` shows the reader how far a tool is. The model and the session never get it.
+- A `ToolGate` looks at each new call before a person is asked, before the caller gets it and before it runs. It can refuse or answer the
+  call. It cannot approve one. `SkillsProvider::require_skill` uses it.

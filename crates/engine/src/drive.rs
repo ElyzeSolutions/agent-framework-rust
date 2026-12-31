@@ -4,7 +4,7 @@ use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Content, Res
 use agent_framework_core::{CallPurpose, Emitter, FinalReason, ToolMode};
 
 use crate::approvals::{Held, Start};
-use crate::batch::classify::{Sorted, classify};
+use crate::batch::classify::{Sorted, classify_new};
 use crate::contents::open_calls;
 use crate::run::Run;
 use crate::{LoopAnswer, RunEnd};
@@ -111,7 +111,7 @@ async fn run_calls(
     calls: Vec<Content>,
     out: &Out,
 ) -> Result<Option<RunEnd>> {
-    let Sorted { steps, held } = match classify(calls.clone(), run) {
+    let Sorted { steps, held } = match classify_new(calls.clone(), run) {
         Ok(sorted) => sorted,
         Err(error) => return Err(run.abort_unknown(response, calls, error).await),
     };

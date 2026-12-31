@@ -22,10 +22,20 @@ impl Run {
     pub(crate) async fn execute(&mut self, steps: Vec<Step>, out: &Out) -> Done {
         let mut calls = Vec::with_capacity(steps.len());
         let mut waiting: Vec<Placed> = Vec::new();
+        let mut answered = Vec::new();
         for (place, step) in steps.into_iter().enumerate() {
             calls.push(match step {
                 Step::Show(content) => shown(content),
                 Step::Known(result) => Slot::known(result),
+                Step::Answered(one) => {
+                    let status = if one.is_refused {
+                        ToolStatus::Refused
+                    } else {
+                        ToolStatus::Completed
+                    };
+                    answered.push((place, status));
+                    Slot::finished(one.call, vec![one.result])
+                }
                 Step::Wait(call) => Slot::finished(call, Vec::new()),
                 Step::Run(executable) => {
                     let call = executable.call.clone();
@@ -36,7 +46,7 @@ impl Run {
         }
         // It stands before the first `await`. The answers of a person are used up now, so a drop must not lose their calls.
         let opened = self.open_batch(&calls);
-        if waiting.is_empty() || opened.is_err() {
+        if (waiting.is_empty() && answered.is_empty()) || opened.is_err() {
             return Done {
                 calls,
                 failure: opened.err(),
@@ -47,9 +57,12 @@ impl Run {
             context: self.tool_context(),
         });
         let tracks: Vec<Arc<Track>> = calls.iter().map(|_| Arc::default()).collect();
-        let mut failure = self
-            .refuse_calls_without_place(&mut waiting, &mut calls)
-            .await;
+        let mut failure = self.announce_answered(&answered, &calls).await.err();
+        if failure.is_none() {
+            failure = self
+                .refuse_calls_without_place(&mut waiting, &mut calls)
+                .await;
+        }
         if failure.is_none() {
             let followers = self.followers(&waiting, &tracks);
             failure = run_and_show(run_waves(&scope, waiting, &tracks), followers, out).await;
@@ -83,7 +96,7 @@ impl Run {
         calls.collect()
     }
 
-    fn tool_context(&self) -> ToolContext {
+    pub(super) fn tool_context(&self) -> ToolContext {
         ToolContext {
             session: self.setup.session().cloned(),
             values: self.setup.values.clone(),
@@ -124,19 +137,32 @@ impl Run {
             };
             let refusal = vec![result::no_place(&slot.call)];
             *slot = Slot::finished(slot.call.clone(), refusal);
-            if let Err(error) = self.announce_refusal(&slot.call).await {
+            if let Err(error) = self.announce(&slot.call, ToolStatus::Refused).await {
                 return Some(error);
             }
         }
         None
     }
 
-    async fn announce_refusal(&self, call: &Content) -> Result<()> {
+    async fn announce_answered(
+        &self,
+        answered: &[(usize, ToolStatus)],
+        calls: &[Slot],
+    ) -> Result<()> {
+        for (place, status) in answered {
+            if let Some(slot) = calls.get(*place) {
+                self.announce(&slot.call, *status).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The start and the end of a call that did not run.
+    async fn announce(&self, call: &Content, status: ToolStatus) -> Result<()> {
         self.setup
             .observe(super::one_call::started_event(call))
             .await?;
-        let event = ended_event(call, ToolStatus::Refused);
-        self.setup.observe(event).await
+        self.setup.observe(ended_event(call, status)).await
     }
 }
 

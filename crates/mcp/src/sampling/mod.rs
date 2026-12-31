@@ -11,8 +11,7 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use agent_framework_core::types::JsonMap;
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{BoxFuture, ChatClient, ChatRequest};
 
 use crate::McpError;
@@ -21,6 +20,9 @@ use crate::McpError;
 const INVALID_REQUEST: i64 = -32600;
 /// The code of JSON-RPC for a failure in this program.
 const INTERNAL_ERROR: i64 = -32603;
+
+/// All that the server gets when the model call failed.
+const NO_CONTENT: &str = "Failed to get chat message content.";
 
 /// Says whether a request of a server may go to the model.
 pub trait SamplingApproval: Send + Sync {
@@ -34,11 +36,15 @@ impl<F: Fn(&JsonMap) -> bool + Send + Sync> SamplingApproval for F {
     }
 }
 
+/// Gets the cause of an answer that failed.
+type OnFailure = Arc<dyn Fn(&Error) + Send + Sync>;
+
 /// Lets a server ask for messages of a model.
 #[derive(Clone)]
 pub struct Sampling {
     client: Arc<dyn ChatClient>,
     approval: Option<Arc<dyn SamplingApproval>>,
+    on_failure: Option<OnFailure>,
     max_tokens: Option<NonZeroU32>,
     max_requests: Option<NonZeroU32>,
 }
@@ -50,6 +56,7 @@ impl Sampling {
         Self {
             client,
             approval: None,
+            on_failure: None,
             max_tokens: NonZeroU32::new(4096),
             max_requests: NonZeroU32::new(25),
         }
@@ -59,6 +66,17 @@ impl Sampling {
     #[must_use]
     pub fn approve_with(mut self, approval: impl SamplingApproval + 'static) -> Self {
         self.approval = Some(Arc::new(approval));
+        self
+    }
+
+    /// Gets the cause when an answer for the server fails: the error of the model client or of the approval, or why the request or the
+    /// answer of the model has no form in the protocol.
+    ///
+    /// The server gets only a fixed text, because an error of the model client can have an address, an account or a part of a message. The
+    /// log has only the kind of the error. The function runs before the server gets its answer, so it must be quick.
+    #[must_use]
+    pub fn on_failure(mut self, tell: impl Fn(&Error) + Send + Sync + 'static) -> Self {
+        self.on_failure = Some(Arc::new(tell));
         self
     }
 
@@ -120,15 +138,34 @@ impl Sampler {
             ));
         }
         self.approve(settings, &request).await?;
-        let (messages, options) = convert::request(&request, settings.max_tokens)
-            .map_err(|error| McpError::rpc(INTERNAL_ERROR, error.message()))?;
+        let (messages, options) =
+            convert::request(&request, settings.max_tokens).map_err(|error| {
+                self.tell(settings, &error);
+                McpError::rpc(INTERNAL_ERROR, "Failed to read the sampling request.")
+            })?;
         let answer = settings.client.respond(ChatRequest::new(messages, options));
-        let answer = answer.finish().await.map_err(|error| {
-            tracing::debug!(server = self.server, kind = ?error.kind(), "the model call for an MCP server failed");
-            let text = format!("Failed to get chat message content: {}", error.message());
-            McpError::rpc(INTERNAL_ERROR, text)
+        let answer = answer.finish().await;
+        let answer = answer.map_err(|error| {
+            self.tell(settings, &error);
+            McpError::rpc(INTERNAL_ERROR, NO_CONTENT)
         })?;
-        convert::answer(&answer).map_err(|text| McpError::rpc(INTERNAL_ERROR, text))
+        convert::answer(&answer).map_err(|text| {
+            let error = Error::new(ErrorKind::ChatClientInvalidResponse, text);
+            self.tell(settings, &error);
+            McpError::rpc(INTERNAL_ERROR, text)
+        })
+    }
+
+    /// Tells the program why there is no answer. The server never gets the text of the cause.
+    fn tell(&self, settings: &Sampling, cause: &Error) {
+        tracing::warn!(
+            server = self.server,
+            kind = ?cause.kind(),
+            "an MCP server got no message of the model"
+        );
+        if let Some(tell) = &settings.on_failure {
+            tell(cause);
+        }
     }
 
     /// Counts a request. `false`: the limit is reached.
@@ -147,7 +184,12 @@ impl Sampler {
                  'sampling_approval_callback' that approves the request to enable it.",
             ));
         };
-        if approval.approve(request).await.unwrap_or(false) {
+        let is_approved = approval.approve(request).await.unwrap_or_else(|error| {
+            // The answer for the server is the same as for a no.
+            self.tell(settings, &error);
+            false
+        });
+        if is_approved {
             return Ok(());
         }
         Err(refused(

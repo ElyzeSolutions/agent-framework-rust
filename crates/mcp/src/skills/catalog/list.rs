@@ -37,8 +37,13 @@ impl List {
         }
     }
 
-    /// The skills. When the server fails, the old list stays, and the next caller asks again.
+    /// The skills. When the server fails or is too slow, the old list stays, and the next caller asks again.
     pub(super) async fn skills(&self, values: &Values) -> Result<Vec<Arc<Shared>>> {
+        let server = self.setup.server.core();
+        server.in_discovery_time(self.fresh_skills(values)).await
+    }
+
+    async fn fresh_skills(&self, values: &Values) -> Result<Vec<Arc<Shared>>> {
         let mut loaded = self.loaded.lock().await;
         let now = self.setup.clock.now();
         let new = match loaded.as_ref().filter(|list| is_fresh(list.until, now)) {

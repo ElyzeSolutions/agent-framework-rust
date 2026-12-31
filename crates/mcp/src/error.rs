@@ -36,6 +36,9 @@ pub enum McpError {
     /// A long call did not end in [`TaskOptions::max_time`](crate::TaskOptions::max_time). The server got a request to cancel it.
     #[error("the long call did not end within {} seconds and was cancelled", .0.as_secs_f64())]
     TaskTimedOut(Duration),
+    /// The pages of a list did not all arrive in [`discovery_timeout`](crate::McpServerBuilder::discovery_timeout). The old list stays.
+    #[error("the lists of the MCP server did not load within {} seconds", .0.as_secs_f64())]
+    DiscoveryTimedOut(Duration),
     /// The server does not accept the credentials. The person must sign in again.
     #[error("the MCP server needs a new sign-in")]
     SignInNeeded {
@@ -107,6 +110,7 @@ impl McpError {
             Self::Rpc { .. } => "rpc_error",
             Self::TimedOut(_) => "timeout",
             Self::TaskTimedOut(_) => "task_timeout",
+            Self::DiscoveryTimedOut(_) => "discovery_timeout",
             Self::SignInNeeded { .. } => "sign_in_needed",
             Self::Forbidden { .. } => "forbidden",
             Self::Http { .. } => "http_error",

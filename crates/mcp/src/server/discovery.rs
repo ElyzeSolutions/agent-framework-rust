@@ -89,6 +89,34 @@ impl Core {
             self.distrust(connection, kinds);
         }
         let closes = connection.closes();
+        // The connection has a limit of its own. A process that starts slowly must not take the time of the lists.
+        self.open(connection).await?;
+        let load = self.load_linked(connection, kinds, is_forced, closes);
+        self.in_discovery_time(load).await
+    }
+
+    /// Ends the work on a list of the server when it takes too long. Each page alone can be in time, and all of them together not.
+    pub(crate) async fn in_discovery_time<T>(
+        &self,
+        work: impl Future<Output = Result<T>>,
+    ) -> Result<T> {
+        let Some(limit) = self.settings.discovery_timeout else {
+            return work.await;
+        };
+        tokio::time::timeout(limit, work).await.unwrap_or_else(|_| {
+            let cause = McpError::DiscoveryTimedOut(limit);
+            let text = format!("Failed to load MCP discovery: {cause}");
+            Err(self.explained(cause, ErrorKind::ToolExecution, text))
+        })
+    }
+
+    async fn load_linked(
+        self: &Arc<Self>,
+        connection: &Arc<Connection>,
+        kinds: &[RemoteKind],
+        is_forced: bool,
+        closes: u64,
+    ) -> Result<()> {
         let _only_one = connection.loading.lock().await;
         let mut last_loss = None;
         for _ in 0..2 {

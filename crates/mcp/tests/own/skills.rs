@@ -3,9 +3,6 @@
 #[path = "../core/test_mcp_skills/support.rs"]
 #[expect(dead_code, reason = "the other targets use these parts")]
 mod index;
-#[path = "../dotnet/kit.rs"]
-#[expect(dead_code, reason = "the other targets use these parts")]
-mod kit;
 
 use std::sync::Arc;
 
@@ -13,8 +10,8 @@ use agent_framework_core::types::{ErrorKind, JsonMap};
 use agent_framework_mcp::{McpError, McpSkillCatalog, McpSkillsSource};
 use agent_framework_skills::{Skill, SkillsSource, SkillsSourceContext};
 
+use crate::kit::{self, Shop, entry, entry_with, list, list_for, load, text};
 use crate::{Token, run_of, sign_in, token};
-use kit::{Shop, entry, entry_with, list, list_for, load, text};
 
 fn context(token: &'static str) -> SkillsSourceContext {
     SkillsSourceContext {

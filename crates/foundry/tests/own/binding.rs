@@ -1,12 +1,13 @@
 //! The own address of an agent, and the user of a session.
 
-use agent_framework_core::{AgentExt as _, Session};
+use agent_framework_agent::SessionHistory;
+use agent_framework_core::{Agent as _, AgentExt as _, History, Session};
 use agent_framework_foundry::agent::{AgentEndpoint, HostedSession, USER_IDENTITY_KEY};
 use agent_framework_foundry::tools::{OpenApi, OpenApiLogin};
 use agent_framework_testkit::Logs;
 use serde_json::{Value, json};
 
-use crate::agents::{Script, answered, builder, calls_function, function};
+use crate::agents::{Script, agent_client, answered, builder, calls_function, function};
 use crate::foundry::{ENDPOINT, own, sent_tool};
 use crate::requests::{Service, map, open, run};
 
@@ -153,4 +154,13 @@ fn an_api_can_have_each_login() {
         auth(OpenApiLogin::ManagedIdentity("api://a".to_owned())),
         json!({"type": "managed_identity", "security_scheme": {"audience": "api://a"}})
     );
+}
+
+#[test]
+fn a_host_sees_the_keys_of_the_agent_inside() {
+    let client = agent_client(&Service::new());
+    let agent = client.as_agent(|agent| agent.provider(History::new(SessionHistory::new())));
+    let agent = agent.unwrap();
+    assert_eq!(agent.provider_keys(), ["in_memory"]);
+    assert_eq!(agent.history_keys(), ["in_memory"]);
 }

@@ -5,6 +5,7 @@ mod continues;
 mod labeler;
 mod persons;
 mod replayed;
+mod screen;
 #[path = "../core/server.rs"]
 #[expect(dead_code, reason = "the tests of the other folder use the rest of it")]
 mod server;

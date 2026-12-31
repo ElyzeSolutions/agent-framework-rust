@@ -306,12 +306,13 @@ async fn test_read_request_native_options() {
     let seen = service.seen().remove(0);
     assert_eq!(seen.line(), "POST collections/test/points/query");
     assert_eq!(seen.param("timeout"), Some("10"));
+    // The server gives only what is better than its threshold, so it gets the number just below. Python loses the matches with -0.5.
     let expected = json!({
         "query": [1.0, 0.0, 0.0],
         "using": "dense_text",
         "limit": 7,
         "offset": 3,
-        "score_threshold": -0.5,
+        "score_threshold": (-0.5_f32).next_down(),
         "with_payload": true,
         "with_vector": true,
         "params": params,

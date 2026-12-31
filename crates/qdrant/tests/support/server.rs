@@ -279,17 +279,18 @@ impl Table {
             }
             let score = score(&distance, &query, &vector);
             let threshold = request.get("score_threshold").and_then(Value::as_f64);
-            // The server works with 32 bit floats.
+            // The server works with 32 bit floats, and a score that is only as good as the threshold is not enough.
             let is_good = threshold.is_none_or(|threshold| {
+                let (score, threshold) = (small(score), small(threshold));
                 if is_distance {
-                    score <= threshold + 1e-7
+                    score < threshold
                 } else {
-                    score >= threshold - 1e-7
+                    score > threshold
                 }
             });
             if is_good {
                 let mut shown = show(id, point, request);
-                shown["score"] = json!(score);
+                shown["score"] = json!(small(score));
                 found.push((if is_distance { score } else { -score }, shown));
             }
         }
@@ -298,6 +299,11 @@ impl Table {
         let found = found.into_iter().skip(page("offset")).take(page("limit"));
         json!({ "points": found.map(|(_, point)| point).collect::<Vec<_>>() })
     }
+}
+
+#[expect(clippy::cast_possible_truncation, reason = "the server does it")]
+fn small(number: f64) -> f32 {
+    number as f32
 }
 
 fn score(distance: &str, query: &[f64], vector: &[f64]) -> f64 {

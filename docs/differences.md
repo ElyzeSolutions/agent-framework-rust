@@ -1293,6 +1293,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - Only the HTTP interface is used. There is no store in a local folder.
 - Fields with a time or a UUID can have an index, and a list has the index of its items.
 - A list in the order of the keys is possible. Each other order is an error.
+- A match that is exactly as good as the threshold of a search counts, as in the other stores. Qdrant itself leaves it out, and in Python too.
 
 ## Azure AI Search
 

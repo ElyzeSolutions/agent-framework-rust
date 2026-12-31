@@ -24,6 +24,7 @@
 - Layers around a model client: a cache of answers whose scope says who shares them, a choice between several clients by a rule or by meaning, a second client when the first one fails, smaller requests, only the tools that fit the question, and images as a tool of every model.
 - Documents, images, sound and videos for every model, read by Azure Content Understanding: as a text with fields and pages in the context, or in a store for search.
 - Live texts of the Responses API say what they are for, where they belong and where they end. Texts and function calls that come only at the end of a stream arrive, and a stream in the background can go on after each event.
+- A search in Qdrant with a threshold also gives the match that is exactly as good as the threshold, as every other store.
 - Vector stores in PostgreSQL with `pgvector`, in SQL Server 2025, in Oracle AI Database 26ai, and in DuckDB behind a feature, on one shared crate for SQL databases.
 - Spans, measurements and log lines for agents, model calls and tools, with the names of the GenAI conventions of OpenTelemetry. Private texts are only there when the program allows it.
 - Spans for workflows: build, run, executors, edges and messages, with links from an executor to the senders of its messages, also after a restart from a checkpoint.

@@ -3,7 +3,7 @@
 use agent_framework_types::ErrorKind;
 use agent_framework_vectors::testing::{Answer, FakeService};
 use agent_framework_vectors::{
-    Definition, Field, FieldType, Filter, GetOptions, List, Order, Search, UpsertOptions,
+    Definition, Field, FieldType, Filter, GetOptions, List, Metric, Order, Search, UpsertOptions,
 };
 use serde_json::json;
 
@@ -161,4 +161,45 @@ fn a_name_cannot_change_the_path() {
     }
     let name = uuid::Uuid::new_v4().to_string();
     open(&FakeService::unused(), &name, definition()).unwrap();
+}
+
+/// The server gives only what is better than its threshold. A program that takes a score as the next threshold must not lose that match.
+#[tokio::test]
+async fn a_match_as_good_as_the_threshold_counts() {
+    for (metric, expected) in [
+        (Metric::Default, vec![1]),
+        (Metric::CosineSimilarity, vec![1]),
+        (Metric::DotProduct, vec![3, 2]),
+        (Metric::EuclideanDistance, vec![1, 2]),
+        (Metric::Manhattan, vec![1, 2]),
+    ] {
+        let server = Server::new();
+        let vector = Field::vector("v", 3).metric(metric.clone());
+        let fields = [Field::key("id", FieldType::Integer), vector];
+        let table = open(&server.service, "test", Definition::new(fields).unwrap()).unwrap();
+        table.ensure_exists().await.unwrap();
+        let values = [
+            json!({"id": 1, "v": [1.1, 0.0, 0.0]}),
+            json!({"id": 2, "v": [1.3, 0.1, 0.0]}),
+            json!({"id": 3, "v": [1.7, 0.9, 0.0]}),
+        ];
+        write(&table, &values.map(map)).await.unwrap();
+        let search = || Search::vector([1.0, 0.0, 0.0]);
+        let all = find(&table, search()).await.unwrap();
+        let last = all
+            .iter()
+            .position(|found| found.record["id"] == json!(expected.last().unwrap()));
+        let score = all[last.unwrap()].score.unwrap();
+        let found = find(&table, search().score_threshold(score)).await.unwrap();
+        let ids: Vec<_> = found
+            .iter()
+            .map(|found| found.record["id"].as_i64().unwrap())
+            .collect();
+        assert_eq!(ids, expected, "{metric:?}");
+    }
+    // No number of 32 bits is so big. An endless one would be no threshold at all.
+    let (service, table) = prepared(vec![result(json!({"points": []}))]);
+    let search = Search::vector([1.0, 0.0, 0.0]).score_threshold(1e300);
+    find(&table, search).await.unwrap();
+    assert_eq!(service.seen()[0].body["score_threshold"], json!(f32::MAX));
 }

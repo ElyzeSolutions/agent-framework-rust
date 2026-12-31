@@ -52,7 +52,9 @@ async fn the_store_follows_the_contract() {
 #[ignore = "needs a Qdrant server in QDRANT_TEST_URL"]
 async fn a_real_server_follows_the_contract() {
     let url = std::env::var("QDRANT_TEST_URL").unwrap();
-    let store = QdrantStore::connect(&QdrantSettings::new().url(url)).unwrap();
+    // The key is in `QDRANT_API_KEY`, if the server wants one.
+    let settings = QdrantSettings::from_environment().unwrap().url(url);
+    let store = QdrantStore::connect(&settings).unwrap();
     let report = suite().run(&store).await;
     println!("{report}");
     report.assert();

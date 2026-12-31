@@ -10,7 +10,7 @@ use agent_framework_vectors::store::{
     Capabilities, Condition, ListRequest, Order, RawCollection, RawSearch, SearchResult,
     SearchResults, StoredRecord, partly_written,
 };
-use agent_framework_vectors::{Definition, Key, read_options};
+use agent_framework_vectors::{Definition, Key, Metric, read_options};
 use http::Method;
 use serde_json::{Value, json};
 
@@ -165,7 +165,7 @@ impl QdrantCollection {
         let vector = request.vector.as_ref().ok_or_else(|| {
             wrong("Qdrant search requires a dense vector or a configured embedding generator.")
         })?;
-        let (field, _) = request
+        let (field, vector_field) = request
             .vector_field(&self.definition)
             .ok_or_else(|| wrong("Qdrant search requires a declared vector field."))?;
         let mut search = body([
@@ -178,7 +178,10 @@ impl QdrantCollection {
         ]);
         add_filter(&mut search, request.filter.as_ref())?;
         if let Some(threshold) = request.score_threshold {
-            search.insert("score_threshold".to_owned(), json!(threshold));
+            search.insert(
+                "score_threshold".to_owned(),
+                json!(limit(threshold, &vector_field.metric)),
+            );
         }
         let call = options.apply(search, self.points(Method::POST, "/query"));
         let mut answer = self.client.send(call).await?;
@@ -193,6 +196,27 @@ impl QdrantCollection {
         });
         Ok(SearchResults::new(results.collect::<Result<_>>()?))
     }
+}
+
+/// The threshold for the server. It gives only the matches that are better than its threshold, and a program also wants the ones that are as
+/// good. So the server gets the next worse number of 32 bits, because it counts with these.
+fn limit(threshold: f64, metric: &Metric) -> f32 {
+    #[expect(clippy::cast_possible_truncation, reason = "the server does the same")]
+    let near = threshold as f32;
+    let limit = match metric {
+        Metric::EuclideanDistance | Metric::Manhattan if f64::from(near) <= threshold => {
+            near.next_up()
+        }
+        Metric::Default | Metric::CosineSimilarity | Metric::DotProduct
+            if f64::from(near) >= threshold =>
+        {
+            near.next_down()
+        }
+        // The rounding made it worse already.
+        _ => near,
+    };
+    // JSON has no endless number.
+    limit.clamp(f32::MIN, f32::MAX)
 }
 
 fn points_of(answer: Value) -> Result<Vec<Value>> {

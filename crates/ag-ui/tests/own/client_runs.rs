@@ -21,7 +21,7 @@ fn note(text: &str) -> Vec<Value> {
 }
 
 /// How often the tool `note` ran, and how the run of the agent ended.
-async fn play(parts: &[Vec<Value>]) -> (usize, Option<ErrorKind>) {
+async fn play(parts: &[Vec<Value>]) -> (u32, Option<ErrorKind>) {
     let note = tool("note", &["text"], |_| "noted".to_owned());
     let transport = FakeTransport::new()
         .reply(sends(&parts.concat()))

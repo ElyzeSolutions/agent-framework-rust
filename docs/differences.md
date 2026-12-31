@@ -8,6 +8,26 @@ This file lists what this version does in another way on purpose.
 - An approval request that uses the call id of a finished call again belongs to its own result. In Python a compaction can separate them.
 - `Debug` shows no text of an exception, no header value, no query of an address and no value of an open field.
 
+## Calls at the end of an answer
+
+A model writes a call of a tool before its provider knows how the answer ends. So each chat client confirms the calls at the end.
+
+- A call for this program runs only when the finish reason is `tool_calls` or `stop`. After a limit, a filter, a guardrail, a refusal, a
+  failure or a reason that the client does not know, the answer is an error of the kind `ResponseInvalidated`. The tool loop then goes
+  back to the state before the request. Python has this rule only for Anthropic, and runs the call at the other providers.
+- A stream that stops without a reason and without the last mark of the service (`[DONE]`) was cut, and it is the same error. With the
+  mark and without a reason, the call runs. Tests of Python ask for this at Mistral and at Chat Completions.
+- When a service gives several choices, each one needs its own good end.
+- An answer without a call for this program stays an answer, whatever its reason is.
+- Ollama keeps an answer that reached a limit, because a test of Python asks for the answer and its reason. Its calls are then only
+  there for information (`informational_only`), also in the updates, and nobody runs them.
+- A call in an answer of the Responses API that still runs in the background is only there for information. The complete answer brings
+  it again.
+- An AG-UI server confirms a call with the end of the run (`RUN_FINISHED`). When an answer has several runs, the run of the call
+  counts, and each later run must end too. Python refuses a call only after `RUN_ERROR`, and runs it when the stream was cut.
+- When an answer of an AG-UI server has several runs, their messages and calls stay apart also when the server uses an id again. The open
+  questions, the result and the finish reason are those of the last run. Python keeps the old ones.
+
 ## OpenAI client
 
 - An output item or a part of a message with an unknown type stays in its place as an unknown content. The next request sends the item
@@ -178,6 +198,7 @@ This file lists what this version does in another way on purpose.
   tool choice `none` the calls and results go out as text. The service refuses both cases as Python sends them.
 - Neighboring messages of one role become one message, and results find all calls before them. In Python this is so only for results.
 - An id of a call that Bedrock refuses, for example of another provider, is replaced by a stable one in the call and in its result.
+  No other open call has the new id.
 - `additionalProperties: false` goes only into schemas, and not into a property or a default value that looks like one. The name of a schema
   has only letters that the service takes.
 - The response format "JSON without a schema" is an error, because the service has no such form.
@@ -374,6 +395,9 @@ This file lists what this version does in another way on purpose.
 **Contents and answers**
 
 - A block of an unknown type stays in its place as an unknown content, and the next request sends it back. Python leaves it out.
+- A tool of the program can have `code_execution` in its name, for example `audit_code_execution`. Python takes its call for code of the
+  sandbox, and nobody runs the tool. A `tool_use` with the name `code_execution_tool` still means the sandbox, as a test of Python asks,
+  but only when the program has no tool with this name.
 - The code that the sandbox of the service runs is also in a streamed answer. It comes when its block ends, and it is JSON. Python
   drops it from a stream, and writes it in the form of a Python dictionary in a whole answer.
 - The arguments of a tool of an MCP server are in the final answer of a stream. Python drops them.

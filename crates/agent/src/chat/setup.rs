@@ -146,10 +146,7 @@ pub(super) async fn prepare(
     providers.before_run(&mut turn, mode).await?;
     let (messages, left) = input::conversation(&providers, &mut turn, &mut start)?;
 
-    let mut options = with_additions(&settings.options, &mut turn).merge(&request.options);
-    options.conversation_id = merged.conversation_id;
-    options.extra = merged.extra;
-    options.model = merged.model;
+    let mut options = options_of_run(&settings.options, &mut turn, &request.options, merged);
     options.tools = all_tools(&options.tools, &sources, &turn.values, session.get()).await?;
 
     let mut middleware = settings.middleware.clone();
@@ -214,6 +211,20 @@ pub(super) async fn prepare(
         is_live: request.delivery == Delivery::Streamed,
     };
     Ok((tool_loop, loop_request, finish))
+}
+
+/// The options with the additions of the providers. `settled` has what the run decided before them.
+fn options_of_run(
+    own: &ChatOptions,
+    turn: &mut Turn,
+    of_run: &ChatOptions,
+    settled: ChatOptions,
+) -> ChatOptions {
+    let mut options = with_additions(own, turn).merge(of_run);
+    options.conversation_id = settled.conversation_id;
+    options.extra = settled.extra;
+    options.model = settled.model;
+    options
 }
 
 fn providers_of_run(

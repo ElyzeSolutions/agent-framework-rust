@@ -465,3 +465,77 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - Nested workflows with the same names stay apart.
 - Words of Mermaid, for example `end`, get another name inside of the drawing.
 - A picture needs a path and the program `dot`. There is no library for it.
+
+## Microsoft Foundry
+
+**Connection**
+
+- No request follows a redirect, so a token never goes to another host. Python follows it and takes away the mark of the features.
+- A token that still works stays in use when a new one cannot be fetched, with a warning.
+- An address with a name or a password in it is refused. An error about an address never repeats it.
+- A project can come with its own transport. A header of one call wins over one of the client, and that one over one of the project.
+
+**Requests for a consent**
+
+- A link needs `https` and a host that a person can see. A link with a name before the host, a space, a control character or a backslash
+  is left out, because it can hide the real host. Python looks only at `https` and at the host.
+- The same request comes one time in a stream, also when the service sends it in two events. One that comes only with the end of its
+  item is shown too.
+- The log has the id of the request and never its link, because the link can hold a code for one sign-in.
+
+**Tools of the service**
+
+- The code interpreter keeps all fields of its container.
+- The headers of an MCP server are not sent together with a connection of the project, as in Python. Here a warning says it.
+- `browser_automation` is the current tool. Python has only the preview, which is `browser_automation_preview` here.
+- `OpenApi` and `StructuredOutput` come from .NET.
+
+**Agents of the project**
+
+- A system or developer message of the program is not sent, because the instructions belong to the agent in the project. A warning says it.
+- `extra_body` of the agent and of the run are put together. In Python the one of the run replaces the other one.
+- The name of an agent is checked before a request.
+- The handle of a hosted agent comes from the options of the run, then from the program, then from the session.
+- When the client knows the definition of the agent and the program gives some of its functions but not all, the missing ones are an error
+  with their names.
+- `agent_endpoint`, `published` and the identity of a user (`HostedSession`) come from .NET. `Debug` says only that there is an identity.
+
+**Files and vector stores**
+
+- Python has none. As in .NET, a project can keep files and make a vector store with them.
+- When a file or the store is refused, or when nobody waits for the call any more, the files that it uploaded are deleted. .NET leaves
+  them there when the store is refused. A store that exists already stays, and the error has its id.
+- A short problem of the service during the wait is no error. The request goes out again, up to 3 times.
+
+**Memory**
+
+- The general memories stay in the prompt when the search with the input fails.
+- A memory without a text adds no message.
+- The state in the session starts again when the scope changes, so memories of one person never reach another one.
+- The text of an error of the service is not in the log, because it can repeat what a person wrote.
+
+**Definition of an agent (`to_prompt_agent`)**
+
+- A function is `strict` only when the service can follow its schema exactly.
+- A tool that the model finds only by a search, and a tool in a group, stay in the definition.
+- A local MCP server is an error, because the service cannot reach it.
+- Unknown fields of a definition from the service are kept. A definition can be published and read again, as in .NET.
+
+**Evaluations**
+
+- An unknown short name of an evaluator is an error when the evaluators are built. An unknown `builtin.` name is a warning.
+- An empty list of evaluators means the default ones.
+- A run that failed, was cancelled or took too long gives results with this status, and no error.
+- A score that is missing is `NaN`, and a check without a name is `unknown`. Neither looks like a good result.
+- When a page of the results cannot be read, the results have the items so far and an error text.
+- An evaluation without items, without questions or with a pause of zero is an error before something is sent.
+- A list of evaluators that the program gives is never extended. .NET adds one for tools.
+- The scores of a workflow are not ready yet.
+
+**Embeddings**
+
+- The models of a project are at the address of its resource and need the login of the project. A program can still use a key with the
+  address of the models.
+- `extra_parameters` cannot contain `input`.
+- Headers are not saved with the settings, because they can hold a secret. Python saves them.
+- Pictures go to `CohereEmbeddingClient::foundry()`.

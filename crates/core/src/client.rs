@@ -64,6 +64,9 @@ pub struct ClientInfo {
     pub stores_by_default: bool,
     /// Options besides `conversation_id` that continue a conversation of the service.
     pub continuation_options: &'static [&'static str],
+    /// The keys of a session in which the client keeps handles of its service. They belong to one agent: an agent inside of a tool
+    /// never sees them.
+    pub session_keys: &'static [&'static str],
 }
 
 /// Talks to a model.

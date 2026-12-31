@@ -8,7 +8,7 @@ use tracing::warn;
 
 use super::{WorkflowResult, WorkflowRun, WorkflowStream};
 use crate::board::RunFacts;
-use crate::runner::{Progress, RunnerContext};
+use crate::runner::{Progress, RunnerContext, restore_error};
 use crate::{
     CheckpointStorage, DataType, DataValue, ErrorDetails, RunState, Workflow, WorkflowEvent,
     WorkflowMessage, internal_source,
@@ -254,7 +254,8 @@ impl Drive {
                 "Cannot restore from checkpoint: either provide a storage for the run or build the workflow with one.",
             ));
         };
-        let checkpoint = storage.load(id).await?;
+        let loaded = storage.load(id).await;
+        let checkpoint = loaded.map_err(|error| restore_error(id, error))?;
         let inner = &self.workflow().0;
         let (graph, signature) = (&inner.graph, &inner.signature_hash);
         inner

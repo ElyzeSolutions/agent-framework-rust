@@ -96,6 +96,8 @@ impl Engine {
         }
         let mut state = context.state().export();
         for (key, values) in [(EXECUTOR_STATE, executors), (EDGE_STATE, edges)] {
+            // A value of a handler under such a name would break the restore.
+            state.remove(key);
             if !values.is_empty() {
                 state.insert(key.to_owned(), Value::Object(values));
             }
@@ -158,15 +160,8 @@ impl Engine {
             return Err(checkpoint_error(GRAPH_CHANGED));
         }
         let id = checkpoint.checkpoint_id.clone();
-        self.restore_parts(checkpoint, graph, context)
-            .await
-            .map_err(|error| {
-                if error.kind() == ErrorKind::WorkflowCheckpoint {
-                    return error;
-                }
-                let text = format!("Failed to restore from checkpoint {id}");
-                checkpoint_error(text).with_source(error)
-            })?;
+        let restored = self.restore_parts(checkpoint, graph, context).await;
+        restored.map_err(|error| restore_error(&id, error))?;
         info!("Successfully restored workflow from checkpoint: {id}");
         Ok(())
     }
@@ -205,6 +200,14 @@ impl Engine {
         progress.last_checkpoint = Some(checkpoint.checkpoint_id);
         Ok(())
     }
+}
+
+/// Every failure of a restore is an error of the kind `WorkflowCheckpoint`.
+pub(crate) fn restore_error(id: &str, error: Error) -> Error {
+    if error.kind() == ErrorKind::WorkflowCheckpoint {
+        return error;
+    }
+    checkpoint_error(format!("Failed to restore from checkpoint {id}")).with_source(error)
 }
 
 async fn restore_executors(saved: Option<Value>, graph: &WorkflowGraph) -> Result<()> {

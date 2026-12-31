@@ -1,10 +1,12 @@
 //! Executors and checks that many tests use.
 
+use std::sync::Arc;
+
 use agent_framework_core::types::{Error, Result};
 use agent_framework_workflows::{
-    Context, DataType, DeliveryStatus, Designation, EdgeGroup, EdgeRunner, Executor, GraphProblem,
-    RunState, RunnerContext, Workflow, WorkflowData, WorkflowEvent, WorkflowGraph, WorkflowMessage,
-    WorkflowStream,
+    CheckpointStorage, Context, DataType, DeliveryStatus, Designation, EdgeGroup, EdgeRunner,
+    Executor, FileCheckpointStorage, GraphProblem, RunState, RunnerContext, Workflow, WorkflowData,
+    WorkflowEvent, WorkflowGraph, WorkflowMessage, WorkflowStream,
 };
 use futures_util::StreamExt as _;
 use serde::{Deserialize, Serialize};
@@ -160,4 +162,38 @@ pub async fn execute(
     let message = WorkflowMessage::new(data.into_value(), "START");
     let runner = EdgeRunner::new(group, &graph).unwrap();
     runner.deliver(message, context).await
+}
+
+/// An empty folder that disappears at the end of the test.
+pub struct TempFolder(pub std::path::PathBuf);
+
+impl TempFolder {
+    pub fn new() -> Self {
+        let name = format!("workflows-{}", uuid::Uuid::new_v4());
+        let path = std::env::temp_dir().join(name);
+        std::fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+
+    /// A storage in this folder.
+    pub fn storage(&self) -> Arc<FileCheckpointStorage> {
+        Arc::new(FileCheckpointStorage::new(&self.0).unwrap())
+    }
+}
+
+impl Drop for TempFolder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A test that hangs must fail.
+pub async fn soon<F: Future>(work: F) -> F::Output {
+    let limit = std::time::Duration::from_secs(20);
+    tokio::time::timeout(limit, work).await.unwrap()
+}
+
+/// The same storage, as a workflow takes it.
+pub fn shared<T: CheckpointStorage + 'static>(storage: &Arc<T>) -> Arc<dyn CheckpointStorage> {
+    Arc::<T>::clone(storage)
 }

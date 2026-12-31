@@ -48,3 +48,12 @@ impl Visit for Line {
         write!(self.0, " {value:?}").unwrap();
     }
 }
+
+/// Like [`logs_of`], for a future.
+pub async fn logs_during<T>(work: impl Future<Output = T>) -> (T, Vec<String>) {
+    let lines = Arc::new(Mutex::new(Vec::new()));
+    let catch = Catch(Arc::clone(&lines));
+    let value = tracing::instrument::WithSubscriber::with_subscriber(work, catch).await;
+    let lines = lines.lock().unwrap().clone();
+    (value, lines)
+}

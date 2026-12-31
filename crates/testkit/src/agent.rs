@@ -214,6 +214,10 @@ impl Endpoint<AgentContext> for Inner {
             Ok(())
         })
     }
+
+    fn shared(&self) -> Option<Arc<dyn Endpoint<AgentContext>>> {
+        Some(Arc::new(self.clone()))
+    }
 }
 
 /// Writes the input and the answer of a good run into the history.

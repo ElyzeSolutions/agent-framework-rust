@@ -1,14 +1,14 @@
 //! One run: the agent middleware, and inside of it the setup and the tool loop.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::task::Poll;
 
-use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Result};
+use agent_framework_core::types::{AgentResponse, Result};
 use agent_framework_core::{
-    Agent as _, AgentContext, AgentStream, Endpoint, MiddlewareFuture, RunRequest, StopReason,
+    Agent as _, AgentContext, AgentStream, Endpoint, Halt, MiddlewareFuture, Next, RunRequest,
     StopToken,
 };
-use agent_framework_engine::run_middleware;
+use agent_framework_engine::run_until_stopped;
 use futures_util::StreamExt as _;
 
 use super::{ChatAgent, setup};
@@ -38,34 +38,22 @@ async fn open(agent: &ChatAgent, request: RunRequest, stop: &StopToken) -> Resul
     let mut chain = agent.0.settings.middleware.agent.clone();
     chain.extend(request.middleware.agent.iter().cloned());
     let end = RunStep {
-        agent,
-        is_running: AtomicBool::new(false),
+        agent: agent.clone(),
+        is_running: Arc::default(),
     };
     let mut context = AgentContext::new(agent.info().clone(), request);
-    let reply = {
-        let mut work = std::pin::pin!(run_middleware(&chain, &end, &mut context));
-        let mut stopped = std::pin::pin!(stop.stopped());
-        let mut reason = None;
-        std::future::poll_fn(|task| {
-            if let Poll::Ready(reply) = work.as_mut().poll(task) {
-                return Poll::Ready(reply);
-            }
-            if reason.is_none()
-                && let Poll::Ready(new) = stopped.as_mut().poll(task)
-            {
-                reason = Some(new);
-            }
-            match &reason {
-                Some(reason) if !end.is_running.load(Ordering::Acquire) => {
-                    Poll::Ready(Err(cancelled(reason)))
-                }
-                _ => Poll::Pending,
-            }
-        })
-        .await?
-    };
+    // A loop around the run needs them for its end.
+    context
+        .metadata
+        .typed_mut()
+        .insert(agent.providers().clone());
+    let next = Next::new(&chain, &end);
+    match run_until_stopped(&next, &mut context, stop).await {
+        Ok(()) | Err(Halt::Stop) => {}
+        Err(Halt::Fail(error)) => return Err(error),
+    }
     // A middleware may end the run without an answer. Then the answer is empty.
-    Ok(reply.unwrap_or_else(|| {
+    Ok(context.reply.unwrap_or_else(|| {
         AgentStream::from_response(AgentResponse {
             agent_id: Some(agent.info().id.to_string()),
             ..AgentResponse::default()
@@ -73,33 +61,51 @@ async fn open(agent: &ChatAgent, request: RunRequest, stop: &StopToken) -> Resul
     }))
 }
 
-/// The error of a stopped run. Its detail is the reason.
-fn cancelled(reason: &StopReason) -> Error {
-    let text = format!("The work was stopped: {}.", reason.as_str());
-    Error::new(ErrorKind::Cancelled, text).with_detail(reason.clone())
-}
-
 /// The innermost step. A middleware can call it again for another try.
-struct RunStep<'a> {
-    agent: &'a ChatAgent,
-    /// The tool loop works, and it hears of a stop itself.
-    is_running: AtomicBool,
+#[derive(Clone)]
+struct RunStep {
+    agent: ChatAgent,
+    /// The tool loop works, and it hears of a stop itself. A copy in the stream of a middleware says it for this one too.
+    is_running: Arc<AtomicBool>,
 }
 
-impl Endpoint<AgentContext> for RunStep<'_> {
+/// Says that the tool loop works, until it is dropped.
+struct Running<'a>(&'a AtomicBool);
+
+impl<'a> Running<'a> {
+    fn new(flag: &'a AtomicBool) -> Self {
+        flag.store(true, Ordering::Release);
+        Self(flag)
+    }
+}
+
+impl Drop for Running<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+impl Endpoint<AgentContext> for RunStep {
     fn call<'a>(&'a self, context: &'a mut AgentContext) -> MiddlewareFuture<'a, AgentContext> {
         Box::pin(async move {
             // The reply of an earlier try holds the session.
             context.reply = None;
-            let (request, finish) = setup::prepare(self.agent, context.request.clone()).await?;
+            let (request, finish) = setup::prepare(&self.agent, context.request.clone()).await?;
             let mut reply = finish.around(self.agent.0.tool_loop.run(request));
-            self.is_running.store(true, Ordering::Release);
+            let running = Running::new(&self.is_running);
             // A middleware can try again after a refused request, so it must hear of the refusal here.
-            let ready = reply.ready().await;
-            self.is_running.store(false, Ordering::Release);
-            ready?;
+            reply.ready().await?;
+            drop(running);
             context.reply = Some(reply);
             Ok(())
         })
+    }
+
+    fn shared(&self) -> Option<Arc<dyn Endpoint<AgentContext>>> {
+        Some(Arc::new(self.clone()))
+    }
+
+    fn hears_stop(&self) -> bool {
+        self.is_running.load(Ordering::Acquire)
     }
 }

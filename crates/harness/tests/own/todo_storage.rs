@@ -1,32 +1,54 @@
-//! A successful save must leave the list readable.
+//! A list that a store takes can be loaded again.
 
 use agent_framework_core::Session;
+use agent_framework_core::types::ErrorKind;
 use agent_framework_harness::todo::{
     TodoFileStore, TodoItem, TodoList, TodoSessionStore, TodoStore,
 };
 
+fn list(titles: &[&str]) -> TodoList {
+    let items = (1..).zip(titles);
+    TodoList::new(
+        items.map(|(id, title)| TodoItem::new(id, *title)).collect(),
+        1,
+    )
+}
+
 #[tokio::test]
-#[ignore = "finding 7"]
-async fn saving_an_unreadable_todo_cannot_destroy_the_previous_list() {
+async fn a_list_that_nobody_can_load_again_does_not_replace_the_old_one() {
     let folder = tempfile::tempdir().unwrap();
     let file = TodoFileStore::new(folder.path());
     let stores: [&dyn TodoStore; 2] = [&TodoSessionStore, &file];
     let session = Session::with_id("s");
-    let mut broken = Vec::new();
-    for (name, store) in ["session", "file"].into_iter().zip(stores) {
-        let good = TodoList::new(vec![TodoItem::new(1, "first")], 2);
-        store.save(&session, "todos", good).await.unwrap();
-        let mut list = store
-            .load(&session, "todos")
-            .await
-            .unwrap()
-            .items()
-            .to_vec();
-        list.push(TodoItem::new(2, "  "));
-        let saved = store.save(&session, "todos", TodoList::new(list, 3)).await;
-        if saved.is_ok() && store.load(&session, "todos").await.is_err() {
-            broken.push(name);
+    for store in stores {
+        let good = list(&["first"]);
+        store.save(&session, "todos", good.clone()).await.unwrap();
+        for blank in ["", "  ", "\n\t"] {
+            let bad = list(&["first", blank, "third"]);
+            let error = store.save(&session, "todos", bad).await.unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::InvalidValue);
+            assert!(error.to_string().contains("index 1"), "{error}");
+            assert_eq!(store.load(&session, "todos").await.unwrap(), good);
         }
     }
-    assert!(broken.is_empty(), "successful save broke {broken:?}");
+}
+
+#[tokio::test]
+async fn a_saved_list_comes_back_unchanged() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = TodoFileStore::new(folder.path());
+    let stores: [&dyn TodoStore; 2] = [&TodoSessionStore, &file];
+    let session = Session::with_id("s");
+    let mut done = TodoItem::new(-3, " spaces stay ").with_description("");
+    done.is_complete = true;
+    let items = vec![
+        TodoItem::new(7, "\u{0} \"x\"\r\n"),
+        done,
+        TodoItem::new(i64::MAX, "last"),
+    ];
+    let list = TodoList::new(items, 0);
+    for store in stores {
+        store.save(&session, "todos", list.clone()).await.unwrap();
+        assert_eq!(store.load(&session, "todos").await.unwrap(), list);
+    }
 }

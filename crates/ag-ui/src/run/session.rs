@@ -16,8 +16,6 @@ use crate::snapshots::ThreadSnapshot;
 const SERVICE_ID: &str = "__ag_ui_provider_service_session_id";
 /// Handles of a model service that nobody may write, also when a wrapper hides the agent that knows them.
 const SERVICE_HANDLES: &[&str] = &["foundry_hosted_agent_session_id"];
-/// What middleware for security keeps.
-const SECURITY: &str = "__agent_framework_fides_security__";
 /// The fields of a record of approvals. The program chooses the key of the record, so it is known by its form too.
 const AUTHORITY: &[&str] = &[
     "rules",
@@ -74,8 +72,6 @@ impl RunSession {
             session.set_service_id(known_id);
         }
         let handles = service_handles(agent);
-        let records = known.iter().filter(|(_, value)| is_record(value));
-        let records: Vec<String> = records.map(|(key, _)| key.clone()).collect();
         for (key, value) in known {
             if has_service || !handles.contains(&key) {
                 session.set(&key, value);
@@ -87,7 +83,10 @@ impl RunSession {
             left_out.extend(handles.iter().cloned());
         }
         let mut protected = protected_keys(agent, options, handles);
-        protected.extend(records);
+        // The program can write records too, when it starts the conversation.
+        let known = session.state()?;
+        let records = known.into_iter().filter(|(_, value)| is_record(value));
+        protected.extend(records.map(|(key, _)| key));
         let shared = share(&session, state, &protected);
         Ok(Self {
             session,
@@ -122,24 +121,13 @@ fn service_handles(agent: &dyn Agent) -> BTreeSet<String> {
     reserved.chain(agent.session_keys()).collect()
 }
 
+/// The keys that the client may not write. The names of the framework itself are not in it, see [`keys::is_of_program`].
 fn protected_keys(
     agent: &dyn Agent,
     options: &AgUiOptions,
     handles: BTreeSet<String>,
 ) -> BTreeSet<String> {
-    let own = [
-        keys::APPROVALS,
-        keys::SETTLEMENT,
-        keys::BUDGET,
-        keys::LATE_MESSAGES,
-        keys::HISTORY,
-        keys::OPEN_BATCH,
-        keys::TAKEN_MESSAGES,
-        SECURITY,
-        SERVICE_ID,
-    ];
     let mut protected = handles;
-    protected.extend(own.map(str::to_owned));
     protected.extend(agent.approval_keys());
     protected.extend(agent.provider_keys());
     protected.extend(agent.history_keys());
@@ -152,7 +140,7 @@ fn share(session: &Session, state: &JsonMap, protected: &BTreeSet<String>) -> BT
     let mut shared = BTreeSet::new();
     let mut refused = Vec::new();
     for (key, value) in state {
-        if protected.contains(key) {
+        if protected.contains(key) || !keys::is_of_program(key) {
             continue;
         }
         if carries_authority(value) {

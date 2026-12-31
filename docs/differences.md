@@ -24,7 +24,7 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A call in an answer of the Responses API that still runs in the background is only there for information. The complete answer brings
   it again.
 - An AG-UI server confirms a call with the end of the run (`RUN_FINISHED`). When an answer has several runs, the run of the call
-  counts, and each later run must end too. Python refuses a call only after `RUN_ERROR`, and runs it when the stream was cut.
+  counts, and each later run must end too. An end with the `runId` of another run is no end. Python refuses a call only after `RUN_ERROR`, and runs it when the stream was cut.
 - When an answer of an AG-UI server has several runs, their messages and calls stay apart also when the server uses an id again. The open
   questions, the result and the finish reason are those of the last run. Python keeps the old ones.
 

@@ -16,6 +16,7 @@ mod test_confirm_changes_snapshot;
 mod test_endpoint;
 mod test_event_converters;
 mod test_forwarded_props_in_metadata;
+mod test_http_round_trip;
 mod test_http_service;
 mod test_message_adapters;
 mod test_message_hygiene;

@@ -44,11 +44,13 @@ impl InvalidHostedRequest {
         Self::with_kind(RefusalKind::Input, message)
     }
 
-    pub(crate) fn turn(message: impl Into<String>) -> Self {
+    /// The input asks for something that this host cannot do.
+    pub fn turn(message: impl Into<String>) -> Self {
         Self::with_kind(RefusalKind::Turn, message)
     }
 
-    pub(crate) fn continuation(message: impl Into<String>) -> Self {
+    /// The input does not fit the saved state.
+    pub fn continuation(message: impl Into<String>) -> Self {
         Self::with_kind(RefusalKind::Continuation, message)
     }
 

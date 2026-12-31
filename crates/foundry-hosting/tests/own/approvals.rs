@@ -3,8 +3,8 @@
 use agent_framework_core::types::{Content, FunctionCall, JsonMap};
 use agent_framework_core::{Session, keys};
 use agent_framework_foundry_hosting::{
-    ApprovalReply, InvalidHostedRequest, RefusalKind, bind_approvals, issue_approvals,
-    prune_approvals, unanswered_approvals,
+    ApprovalReply, InvalidHostedRequest, RefusalKind, bind_approvals, close_approvals,
+    issue_approvals, prune_approvals, unanswered_approvals,
 };
 use serde_json::{Value, json};
 
@@ -159,4 +159,18 @@ fn only_the_open_questions_go_out() {
     assert!(texts(&changed).contains("without matching"));
     let state = Value::Object(session.state().unwrap()).to_string();
     assert!(!state.contains("_foundry"));
+}
+
+/// A process that ends in the middle of a run must not leave a question that takes the same answer again.
+#[test]
+fn a_closed_copy_takes_no_answer() {
+    let (session, questions) = asking(&["a"]);
+    let id = id_of(&issue_approvals(&session, &questions).unwrap()[0]);
+    let closed = stored(&close_approvals(&session).unwrap());
+    let (kind, text) = refusal(&closed, &[yes(&id)]);
+    assert_eq!(kind, RefusalKind::Continuation);
+    assert!(text.contains("does not match"));
+    assert_eq!(unanswered_approvals(&closed).unwrap(), []);
+    // The run itself goes on with the open session.
+    assert_eq!(bind_approvals(&session, &[yes(&id)]).unwrap().len(), 1);
 }

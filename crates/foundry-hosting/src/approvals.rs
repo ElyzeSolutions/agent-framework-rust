@@ -300,3 +300,17 @@ pub fn prune_approvals(session: &Session) -> Result<()> {
     }
     Ok(())
 }
+
+/// A copy of the session in which nobody can answer the open questions any more. Save it after [`bind_approvals`] and before the run.
+///
+/// The run can execute a tool for the answer. When the process ends before the save after the run, the saved session must not take the
+/// same answer again, because the tool would run a second time. The save also fails when another container used the answer first.
+///
+/// # Errors
+///
+/// The session cannot be copied.
+pub fn close_approvals(session: &Session) -> Result<Session> {
+    let copy: Session = serde_json::from_value(serde_json::to_value(session)?)?;
+    copy.set(ALIASES, Aliases::new());
+    Ok(copy)
+}

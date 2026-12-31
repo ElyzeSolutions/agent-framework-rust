@@ -10,12 +10,13 @@ publish = false
 autotests = false
 
 [dependencies]
-agent-framework-rust-a2a = { workspace = true, features = ["hosting", "server"] }
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-anthropic.workspace = true
 agent-framework-rust-core = { workspace = true, features = ["schema"] }
 agent-framework-rust-declarative.workspace = true
 agent-framework-rust-harness.workspace = true
+agent-framework-rust-hosting = { workspace = true, features = ["axum"] }
+agent-framework-rust-hosting-openai = { workspace = true, features = ["axum"] }
 agent-framework-rust-mcp.workspace = true
 agent-framework-rust-ollama.workspace = true
 agent-framework-rust-openai.workspace = true
@@ -29,7 +30,6 @@ serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread"] }
 
 [dev-dependencies]
-agent-framework-rust-a2a = { workspace = true, features = ["client"] }
 agent-framework-rust-testkit.workspace = true
 axum = { version = "0.8", default-features = false, features = ["json"] }
 tempfile = "3"

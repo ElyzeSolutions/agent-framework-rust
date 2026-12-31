@@ -2788,12 +2788,13 @@ dependencies = [
 name = "examples"
 version = "0.1.0"
 dependencies = [
- "agent-framework-rust-a2a",
  "agent-framework-rust-agent",
  "agent-framework-rust-anthropic",
  "agent-framework-rust-core",
  "agent-framework-rust-declarative",
  "agent-framework-rust-harness",
+ "agent-framework-rust-hosting",
+ "agent-framework-rust-hosting-openai",
  "agent-framework-rust-mcp",
  "agent-framework-rust-ollama",
  "agent-framework-rust-openai",

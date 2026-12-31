@@ -31,7 +31,7 @@ fn slogan_team(client: &Arc<dyn ChatClient>) -> Result<Workflow> {
     let writer = agent("writer", "You write one short slogan for the product.")?;
     let reviewer = agent("reviewer", "You review the slogan in one sentence.")?;
     SequentialBuilder::new([writer, reviewer])
-        .intermediate_from_others()
+        .intermediate_from(["writer"])
         .build()
 }
 

@@ -82,7 +82,7 @@ Read them in this order. Each one is complete, and most have fewer than 50 lines
 | [14_team](../examples/src/bin/14_team.rs) | A ready workflow for several agents. |
 | [15_question_to_person](../examples/src/bin/15_question_to_person.rs) | A workflow waits for a person, with a checkpoint in a file. |
 | [16_workflow_from_yaml](../examples/src/bin/16_workflow_from_yaml.rs) | A workflow from a YAML file, with a condition and formulas. |
-| [17_server](../examples/src/bin/17_server.rs) | Other programs ask your agent over HTTP. |
+| [17_server](../examples/src/bin/17_server.rs) | Other programs ask your agent with the Responses API. |
 
 Each program has a test in [`examples/tests`](../examples/tests). The test uses a model with prepared answers, so it needs no network
 and no key.
@@ -117,4 +117,5 @@ and no key.
 
 - A tool runs without a question unless it has `needs_approval()`. Use it for each tool that changes something.
 - Text from a tool, a page or an MCP server can hold instructions for the model. Give an agent only the tools that it needs.
-- The server of the last program checks no sign-in. Put your own layer in front of it.
+- The server of the last program is for one person on one computer. A server for several people needs a sign-in, and a rule that finds
+  the owner of each request in it.

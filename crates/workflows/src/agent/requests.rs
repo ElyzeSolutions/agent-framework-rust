@@ -20,8 +20,9 @@ fn invalid(text: impl Into<String>) -> Error {
     Error::new(ErrorKind::AgentInvalidResponse, text)
 }
 
-/// The id of a question. The answer comes back with it.
-fn id_of(question: &Content) -> Option<&str> {
+/// The id of a question of an agent to the outside. The answer comes back with it. `None`: nobody can answer it.
+#[must_use]
+pub fn agent_question_id(question: &Content) -> Option<&str> {
     let id = match &question.kind {
         ContentKind::ApprovalRequest(request) => Some(request.id.as_str()),
         ContentKind::ComputerCall(call) => Some(call.id.as_str()),
@@ -69,7 +70,7 @@ struct Batch {
 /// the order of the calls, so the results wait too.
 fn batch_with_computer(answer: &AgentResponse, ids: &HashSet<&str>) -> Result<Batch> {
     let asked = |content: &Content| {
-        let id = id_of(content).filter(|_| content.user_input_request);
+        let id = agent_question_id(content).filter(|_| content.user_input_request);
         id.is_some_and(|id| ids.contains(id))
     };
     let mut messages = answer.messages.iter().skip_while(|message| {
@@ -94,7 +95,7 @@ fn batch_with_computer(answer: &AgentResponse, ids: &HashSet<&str>) -> Result<Ba
         results: Vec::new(),
     };
     for content in contents {
-        let Some(id) = id_of(content) else {
+        let Some(id) = agent_question_id(content) else {
             continue;
         };
         if asked(content) {
@@ -153,7 +154,7 @@ impl AgentHost {
         let mut seen: HashSet<&str> = memory.order.iter().map(String::as_str).collect();
         let mut named = Vec::with_capacity(questions.len());
         for question in questions {
-            let id = id_of(question)
+            let id = agent_question_id(question)
                 .ok_or_else(|| invalid("User input requests must have non-empty IDs."))?;
             if !seen.insert(id) || ctx.is_open_request(id) {
                 return Err(invalid(format!("Duplicate user input request ID: {id}")));
@@ -186,7 +187,7 @@ impl AgentHost {
     ) -> Result<()> {
         let is_done = {
             let mut memory = self.0.memory();
-            let id = id_of(question).filter(|id| memory.requests.remove(*id).is_some());
+            let id = agent_question_id(question).filter(|id| memory.requests.remove(*id).is_some());
             let id =
                 id.ok_or_else(|| invalid("Response must match a pending user input request ID."))?;
             memory.queue(id, answer)?;
@@ -228,7 +229,7 @@ impl AgentHost {
             memory.order.clear();
             let answers = std::mem::take(&mut memory.answers);
             let is_cancelled = answers.iter().any(is_cancelled_computer_call);
-            let messages = messages(answers);
+            let messages = agent_answer_messages(answers);
             if is_cancelled {
                 memory.cache.clear();
                 memory.conversation.extend(messages.iter().cloned());
@@ -253,8 +254,10 @@ fn is_cancelled_computer_call(content: &Content) -> bool {
     content.as_error().is_some() && mark == Some(&true.into())
 }
 
-/// Joins answers that stand next to each other and have the same role.
-fn messages(answers: Vec<Content>) -> Vec<Message> {
+/// Makes the messages for an agent out of the answers to its questions. Answers that stand next to each other and have the same role
+/// are one message.
+#[must_use]
+pub fn agent_answer_messages(answers: Vec<Content>) -> Vec<Message> {
     let mut messages: Vec<Message> = Vec::new();
     for answer in answers {
         let role = match &answer.kind {

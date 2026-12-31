@@ -10,8 +10,8 @@ use tokio::sync::Mutex;
 
 use super::handler::{AnswerHandler, Handler};
 use super::memory::Keep;
-use super::{Context, Executor, HandlerResult, Inner, Memory};
-use crate::{Any, BoxError, DataTypes, DataValue, RequestInfo, Workflow, WorkflowData};
+use super::{Context, Executor, HandlerResult, Inner, Memory, SubWorkflow};
+use crate::{AgentView, Any, BoxError, DataTypes, DataValue, RequestInfo, WorkflowData};
 
 pub(super) type Save = Box<dyn Fn() -> BoxFuture<'static, Result<JsonMap, BoxError>> + Send + Sync>;
 pub(super) type Restore = Box<dyn Fn(JsonMap) -> BoxFuture<'static, HandlerResult> + Send + Sync>;
@@ -46,6 +46,7 @@ impl ExecutorBuilder {
                 check: None,
                 nested: None,
                 agent: None,
+                agent_view: None,
                 lock: Mutex::new(()),
             },
             error,
@@ -62,13 +63,19 @@ impl ExecutorBuilder {
     }
 
     /// Says that the executor runs this workflow inside.
-    pub(super) fn nest(&mut self, workflow: Workflow) {
+    pub(super) fn nest(&mut self, workflow: SubWorkflow) {
         self.inner.nested = Some(workflow);
     }
 
     /// Says that the executor runs this agent.
     pub(crate) fn agent(mut self, agent: Arc<dyn Agent>) -> Self {
         self.inner.agent = Some(agent);
+        self
+    }
+
+    /// Says that the executor does nothing else than to run its agent with what this view gives.
+    pub(crate) fn agent_view(mut self, view: AgentView) -> Self {
+        self.inner.agent_view = Some(view);
         self
     }
 

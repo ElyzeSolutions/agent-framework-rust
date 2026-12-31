@@ -4,6 +4,7 @@ mod aggregate;
 mod build;
 mod context;
 mod handler;
+mod host;
 mod memory;
 mod nested;
 mod scope;
@@ -19,13 +20,14 @@ use tracing::Span;
 
 use crate::board::{Board, RunFacts};
 use crate::{
-    DataType, DataTypes, DataValue, ErrorDetails, MessageKind, RequestInfo, Workflow, WorkflowData,
-    WorkflowEvent, WorkflowMessage,
+    AgentView, DataType, DataTypes, DataValue, ErrorDetails, MessageKind, RequestInfo, Workflow,
+    WorkflowData, WorkflowEvent, WorkflowMessage,
 };
 pub use build::ExecutorBuilder;
 pub use context::Context;
 use handler::{AnswerHandler, Handler};
 pub(crate) use handler::{to_error, to_result};
+pub use host::Delivery;
 pub use memory::Memory;
 pub use nested::{SubWorkflow, SubWorkflowRequest, SubWorkflowResponse};
 use scope::{Open, Scope};
@@ -67,15 +69,10 @@ struct Inner {
     restore: Option<build::Restore>,
     cancel: Option<build::Cancel>,
     check: Option<build::CheckAnswer>,
-    nested: Option<Workflow>,
+    nested: Option<SubWorkflow>,
     agent: Option<Arc<dyn Agent>>,
+    agent_view: Option<AgentView>,
     lock: Mutex<()>,
-}
-
-/// One message on its way into a handler.
-pub(crate) struct Delivery {
-    pub(crate) message: WorkflowMessage,
-    pub(crate) sources: Vec<String>,
 }
 
 impl Executor {
@@ -173,19 +170,13 @@ impl Executor {
     /// The workflow inside, when the executor is a [`SubWorkflow`].
     #[must_use]
     pub fn workflow(&self) -> Option<&Workflow> {
-        self.0.nested.as_ref()
+        self.0.nested.as_ref().map(SubWorkflow::workflow)
     }
 
     /// The agent inside, when the executor is an [`AgentExecutor`](crate::AgentExecutor).
     #[must_use]
     pub fn agent(&self) -> Option<&Arc<dyn Agent>> {
         self.0.agent.as_ref()
-    }
-
-    /// Asks the executor about an answer to one of its requests, see [`ExecutorBuilder::check_answers`].
-    pub(crate) fn check_answer(&self, request: &RequestInfo, answer: &DataValue) -> Result<()> {
-        let check = self.0.check.as_ref();
-        check.map_or(Ok(()), |check| check(request, answer))
     }
 
     fn has_answers(&self) -> bool {

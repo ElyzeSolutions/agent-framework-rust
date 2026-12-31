@@ -84,12 +84,8 @@ impl State {
             let message = format!("Key '{key}' not found in state");
             return Err(Error::new(ErrorKind::InvalidValue, message));
         }
-        let mut maps = self.lock();
-        if maps.committed.contains_key(key) {
-            maps.pending.insert(key.to_owned(), None);
-        } else {
-            maps.pending.remove(key);
-        }
+        // Also for a key that is new: another executor of the round can have written it.
+        self.lock().pending.insert(key.to_owned(), None);
         Ok(())
     }
 
@@ -111,6 +107,14 @@ impl State {
                 }
             }
         }
+    }
+
+    /// All changes since the last commit. `None` marks a deleted key.
+    ///
+    /// A host that runs an executor in another process sends them back. A value that was set again to the same value is there, too.
+    #[must_use]
+    pub fn changes(&self) -> BTreeMap<String, Option<Value>> {
+        self.lock().pending.clone()
     }
 
     /// Forgets all changes since the last commit.

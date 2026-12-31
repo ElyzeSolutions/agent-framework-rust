@@ -86,7 +86,7 @@ impl ErrorDetails {
 }
 
 /// An event of a run, in the order in which things happen.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum WorkflowEvent {

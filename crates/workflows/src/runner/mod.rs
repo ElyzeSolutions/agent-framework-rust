@@ -10,7 +10,7 @@ use futures_util::TryStreamExt as _;
 use futures_util::stream::FuturesUnordered;
 
 pub use context::RunnerContext;
-pub use edge::{DeliveryStatus, EdgeRunner};
+pub use edge::{DeliveryStatus, EdgeRunner, Route};
 pub(crate) use engine::{Engine, Progress, restore_error};
 
 /// Does all works at the same time. The first error drops the rest where it waits, also when the works before it never end.

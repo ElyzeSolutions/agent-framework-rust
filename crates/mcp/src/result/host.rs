@@ -38,7 +38,7 @@ impl io::Write for Counter {
 }
 
 /// The bytes of the value as JSON, when it has at most this many.
-fn size_within(value: &impl Serialize, limit: usize) -> Option<usize> {
+pub(crate) fn size_within(value: &impl Serialize, limit: usize) -> Option<usize> {
     let mut counter = Counter { size: 0, limit };
     serde_json::to_writer(&mut counter, value).ok()?;
     Some(counter.size)

@@ -42,15 +42,20 @@ impl ToolBody for RemoteBody {
         arguments: JsonMap,
         context: ToolContext,
     ) -> BoxFuture<'_, Result<Vec<Content>, ToolError>> {
-        Box::pin(async move {
-            // A stop drops the request, and the server gets a notice of it.
-            tokio::select! {
-                result = self.run(arguments, &context) => result.map_err(ToolError::Failed),
-                reason = context.stop.stopped() => {
-                    let text = format!("The run was stopped: {}", reason.as_str());
-                    Err(ToolError::Failed(Error::new(ErrorKind::Cancelled, text)))
-                }
-            }
-        })
+        Box::pin(async move { until_stopped(&context, self.run(arguments, &context)).await })
+    }
+}
+
+/// Works until somebody stops the run. A stop drops the request, and the server gets a notice of it.
+pub(crate) async fn until_stopped(
+    context: &ToolContext,
+    work: impl Future<Output = Result<Vec<Content>, Error>>,
+) -> Result<Vec<Content>, ToolError> {
+    tokio::select! {
+        result = work => result.map_err(ToolError::Failed),
+        reason = context.stop.stopped() => {
+            let text = format!("The run was stopped: {}", reason.as_str());
+            Err(ToolError::Failed(Error::new(ErrorKind::Cancelled, text)))
+        }
     }
 }

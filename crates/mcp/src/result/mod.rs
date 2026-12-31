@@ -12,8 +12,8 @@ use serde_json::Value;
 
 pub(crate) use blocks::message_contents;
 pub(crate) use budget::Budget;
-pub(crate) use host::take_host_properties;
 pub use host::{HOST_PAYLOAD, SECURITY_META};
+pub(crate) use host::{size_within, take_host_properties};
 pub(crate) use limit::limit_text;
 pub use prompt::prompt_text;
 

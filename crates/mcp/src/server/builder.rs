@@ -149,13 +149,15 @@ impl McpServerBuilder {
         self
     }
 
-    /// The most bytes of one answer of the server. A larger one is an error, and nobody reads it to its end. The default is 16 MiB.
+    /// The most bytes of one answer of the server, and of all pages of a list together. A larger one is an error, and nobody reads it to
+    /// its end. The default is 16 MiB.
     pub const fn max_response_bytes(mut self, limit: NonZeroUsize) -> Self {
         self.settings.max_response_bytes = limit;
         self
     }
 
-    /// The most characters of text of one result for the model. The rest is cut, with a note. The default is no limit.
+    /// The most characters of text of one result, one prompt or one error for the model. The rest is cut, with a note. The default is no
+    /// limit.
     pub fn max_result_chars(mut self, limit: impl Into<Option<NonZeroUsize>>) -> Self {
         self.settings.max_result_chars = limit.into();
         self

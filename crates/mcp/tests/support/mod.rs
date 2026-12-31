@@ -4,6 +4,7 @@ pub mod fake;
 pub mod gate;
 pub mod http;
 pub mod model;
+pub mod process;
 pub mod record;
 
 use agent_framework_core::types::{Content, JsonMap};

@@ -3,9 +3,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_core::Values;
-use agent_framework_core::types::JsonMap;
-use agent_framework_mcp::{McpError, McpServer};
+use agent_framework_core::types::{ErrorKind, JsonMap};
+use agent_framework_core::{StopToken, ToolContext, ToolError, Values};
+use agent_framework_mcp::{McpError, McpServer, OnDemand, TaskOptions};
 use agent_framework_testkit::in_time;
 use serde_json::json;
 
@@ -126,4 +126,60 @@ async fn a_tool_works_after_the_program_dropped_its_server() {
     let result = crate::support::run(&tools[0], json!({})).await.unwrap();
     assert_eq!(crate::support::text(&result), "ok");
     assert_eq!(fake.connects(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn work_that_the_server_began_never_starts_a_second_time() {
+    let task = json!({
+        "resultType": "task", "taskId": "task-1", "status": "working", "pollIntervalMs": 10,
+        "createdAt": "2026-01-01T00:00:00Z", "lastUpdatedAt": "2026-01-01T00:00:00Z",
+    });
+    let question = json!({
+        "resultType": "input_required",
+        "inputRequests": {"q": {"method": "roots/list"}},
+        "requestState": "state",
+    });
+    // The connection ends after the first answer. The next request finds out before it goes out.
+    for first in [task, question] {
+        let fake = FakeServer::new();
+        let ends = fake.clone();
+        let fake = fake.on("tools/call", move |_| {
+            ends.drop_links();
+            Ok(first.clone())
+        });
+        let server = fake.builder().tasks(TaskOptions::default());
+        let server = server.build().unwrap();
+        let values = Values::new();
+        let call = in_time(server.call_tool("a", JsonMap::new(), &values));
+        let error = call.await.unwrap_err();
+        assert_eq!(error.downcast_ref(), Some(&McpError::Lost));
+        // A second request is a poll or an answer over the same connection, never a new start over another one.
+        let calls = fake.seen("tools/call");
+        assert!(calls.iter().all(|seen| seen.link == 1));
+    }
+}
+
+#[tokio::test]
+async fn a_stop_ends_the_tools_that_load_others() {
+    let gate = Gate::new();
+    let fake = FakeServer::new().with_tools([tool("a")]);
+    let server = fake.builder().on_demand(OnDemand::default());
+    let server = server.build().unwrap();
+    let tools = server.tools(&Values::new(), None).await.unwrap();
+    fake.drop_links();
+    fake.stop_connects(&gate);
+    let stop = StopToken::new();
+    let context = ToolContext {
+        stop: stop.clone(),
+        ..ToolContext::default()
+    };
+    let list = crate::support::find(&tools, "list_mcp_tools").clone();
+    let run =
+        tokio::spawn(async move { crate::support::run_with(&list, json!({}), context).await });
+    gate.arrival().await;
+    stop.stop("enough");
+    let ToolError::Failed(error) = in_time(run).await.unwrap().unwrap_err() else {
+        panic!("another error");
+    };
+    assert_eq!(error.kind(), ErrorKind::Cancelled);
 }

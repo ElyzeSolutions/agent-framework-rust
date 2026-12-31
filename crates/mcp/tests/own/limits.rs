@@ -217,3 +217,47 @@ async fn a_hostile_answer_is_an_error_and_not_the_end_of_the_program() {
         assert_eq!(tools.await.unwrap().len(), 1);
     }
 }
+
+#[tokio::test]
+async fn a_long_error_and_a_long_prompt_have_the_limit_of_a_result() {
+    let long = "x".repeat(1000);
+    let error = McpError::rpc(-32000, long.clone());
+    let fake = FakeServer::new().on("tools/call", {
+        let error = error.clone();
+        move |_| Err(error.clone())
+    });
+    let fake = fake.on("prompts/get", move |_| {
+        let content = json!({"type": "text", "text": long});
+        Ok(json!({"messages": [{"role": "user", "content": content}]}))
+    });
+    let builder = fake.builder().max_result_chars(NonZeroUsize::new(10));
+    let server = builder.build().unwrap();
+    let values = Values::new();
+    let failure = server.call_tool("a", JsonMap::new(), &values).await;
+    let failure = failure.unwrap_err();
+    let prompt = server.get_prompt("p", JsonMap::new(), &values).await;
+    for text in [failure.message(), &prompt.unwrap()] {
+        assert!(text.starts_with("xxxxxxxxxx\n["), "{text}");
+        assert!(text.contains(" 990 characters"), "{text}");
+    }
+    // The program still gets everything.
+    assert_eq!(failure.downcast_ref(), Some(&error));
+}
+
+#[tokio::test]
+async fn all_pages_of_a_list_together_have_the_limit_of_one_answer() {
+    let page = |index: usize| vec![tool(&format!("tool-{index}-{}", "x".repeat(400)))];
+    for (pages, is_good) in [(3, true), (30, false)] {
+        let fake = FakeServer::new().with_pages("tools/list", (0..pages).map(page).collect());
+        let limit = NonZeroUsize::new(4096).unwrap();
+        let server = fake.builder().max_response_bytes(limit).build().unwrap();
+        let tools = server.tools(&Values::new(), None).await;
+        if is_good {
+            assert_eq!(tools.unwrap().len(), pages);
+        } else {
+            let expected = McpError::TooLarge { limit: 4096 };
+            assert_eq!(tools.unwrap_err().downcast_ref(), Some(&expected));
+            assert!(fake.count("tools/list") < pages);
+        }
+    }
+}

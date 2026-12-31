@@ -81,6 +81,14 @@ impl McpError {
         matches!(self, Self::Closed | Self::Lost)
     }
 
+    /// The same error for a later request of one piece of work. The server saw the first request, so a second try is not safe.
+    pub(crate) fn after_start(self) -> Self {
+        match self {
+            Self::Closed => Self::Lost,
+            other => other,
+        }
+    }
+
     /// True when the server does not know the method.
     #[must_use]
     pub const fn is_unknown_method(&self) -> bool {

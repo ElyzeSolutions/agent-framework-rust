@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::RemoteKind;
 use crate::names::prefixed_name;
-use crate::server::{Core, Entry, OnDemand, keys};
+use crate::server::{Core, Entry, OnDemand, keys, until_stopped};
 
 const LIST: &str = "list_mcp_tools";
 const LOAD: &str = "load_tool";
@@ -339,9 +339,11 @@ impl ToolBody for Loader {
         context: ToolContext,
     ) -> BoxFuture<'_, Result<Vec<Content>, ToolError>> {
         Box::pin(async move {
-            let text = self.run(&arguments, &context).await;
-            text.map(|text| vec![Content::text(text)])
-                .map_err(ToolError::Failed)
+            let work = async {
+                let text = self.run(&arguments, &context).await?;
+                Ok(vec![Content::text(text)])
+            };
+            until_stopped(&context, work).await
         })
     }
 }

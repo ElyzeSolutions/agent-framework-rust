@@ -11,6 +11,7 @@ use super::Core;
 use super::connection::{Connection, Open};
 use super::open::failed;
 use crate::link::{LinkFacts, McpRequest, in_time};
+use crate::result::size_within;
 use crate::trace::Subject;
 use crate::{McpError, RemoteKind};
 
@@ -186,10 +187,20 @@ impl Core {
         let mut all = Vec::new();
         let mut cursor = None;
         let mut pages = 0;
+        // Each answer has a limit, and all pages together have the same one. Else many large pages could fill the memory.
+        let limit = self.settings.max_response_bytes.get();
+        let mut bytes_left = limit;
         loop {
             let mut page = self.page(open, kind, cursor).await?;
             pages += 1;
             if let Some(Value::Array(items)) = page.remove(&format!("{noun}s")) {
+                let Some(bytes) = size_within(&items, bytes_left) else {
+                    let cause = McpError::TooLarge { limit };
+                    let text = format!("Failed to load {noun}s: {cause}");
+                    let error = cause.into_error(ErrorKind::ToolExecution, text);
+                    return Err(Stop::Failed(error));
+                };
+                bytes_left -= bytes;
                 all.extend(items.into_iter().filter_map(|item| match item {
                     Value::Object(item) => Some(item),
                     _ => None,

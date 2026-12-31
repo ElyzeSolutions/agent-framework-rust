@@ -9,45 +9,10 @@ use agent_framework_mcp::{McpServer, McpServerBuilder, Sampling, ServerCommand, 
 use serde_json::json;
 
 use crate::support::model::FakeModel;
+use crate::support::process::SCRIPT;
 use crate::support::{names, text};
 
 const LIMIT: Duration = Duration::from_secs(20);
-
-/// Answers one request for each line. `$1` is the protocol. Requests of this program have a number as id.
-const SCRIPT: &str = r#"
-answer() { printf '{"jsonrpc":"2.0","id":%s,%s}\n' "$id" "$1"; }
-unknown() { answer '"error":{"code":-32601,"message":"Method not found"}'; }
-capabilities='"capabilities":{"tools":{}}'
-hints='"resultType":"complete","ttlMs":0,"cacheScope":"private"'
-while read -r line; do
-  id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9][0-9]*\).*/\1/p')
-  case "$line" in
-    *'"method":"notifications/'*) ;;
-    *'"method":"server/discover"'*)
-      if [ "$1" = modern ]; then answer "\"result\":{\"supportedVersions\":[\"2026-07-28\"],$capabilities,$hints}"
-      else unknown; fi ;;
-    *'"method":"initialize"'*)
-      if [ "$1" = modern ]; then unknown
-      else answer "\"result\":{\"protocolVersion\":\"2025-11-25\",$capabilities,\"serverInfo\":{\"name\":\"old\",\"version\":\"1\"}}"; fi ;;
-    *'"method":"ping"'*) answer '"result":{}' ;;
-    *'"method":"tools/list"'*)
-      answer "\"result\":{$hints,\"tools\":[{\"name\":\"greet\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}}]}" ;;
-    *'"method":"tools/call"'*)
-      if [ "$2" = asks ]; then
-        call=$id
-        printf '%s\n' '{"jsonrpc":"2.0","id":"sampling-1","method":"sampling/createMessage","params":{"messages":[{"role":"user","content":{"type":"text","text":"What is the capital of France?"}}],"maxTokens":32}}'
-        read -r sample
-        id=$call
-        case "$sample" in
-          *'"id":"sampling-1"'*Paris*|*Paris*'"id":"sampling-1"'*) GREETING='The capital is Paris.' ;;
-          *) GREETING='no answer of a model' ;;
-        esac
-      fi
-      answer "\"result\":{\"resultType\":\"complete\",\"content\":[{\"type\":\"text\",\"text\":\"${GREETING:-Hello!}\"}],\"isError\":false}" ;;
-    *) [ -z "$id" ] || unknown ;;
-  esac
-done
-"#;
 
 fn command(protocol: &str) -> ServerCommand {
     ServerCommand::new("sh").args(["-c", SCRIPT, "server", protocol])

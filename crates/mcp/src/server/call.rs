@@ -149,10 +149,21 @@ impl Core {
             self.send_twice(&connection, &request, "prompt", name).await
         };
         let result = self.traced(&span, call).await?;
-        match &self.settings.parse_prompt {
-            Some(parse) => parse(&result),
-            None => Ok(prompt_text(&result)),
-        }
+        let text = match &self.settings.parse_prompt {
+            Some(parse) => parse(&result)?,
+            None => prompt_text(&result),
+        };
+        Ok(self.limited(text))
+    }
+
+    /// A text for the model, cut at the limit of the settings.
+    fn limited(&self, text: String) -> String {
+        let Some(limit) = self.settings.max_result_chars else {
+            return text;
+        };
+        let mut contents = vec![Content::text(text)];
+        limit_text(&mut contents, limit.get());
+        joined_text(&contents)
     }
 
     /// Reads a resource. The result is JSON of the protocol.
@@ -239,11 +250,11 @@ impl Core {
             McpError::Lost => Failure::Final(lost(noun, name, cause)),
             // The server wrote this text for the caller.
             McpError::Rpc { ref message, .. } => {
-                let message = message.clone();
+                let message = self.limited(message.clone());
                 Failure::Final(cause.into_error(ErrorKind::ToolExecution, message))
             }
             cause => {
-                let text = format!("Failed to call {noun} '{name}': {cause}.");
+                let text = self.limited(format!("Failed to call {noun} '{name}': {cause}."));
                 Failure::Final(cause.into_error(ErrorKind::ToolExecution, text))
             }
         })
@@ -262,7 +273,8 @@ impl Core {
             return Ok(result);
         };
         let limit = self.settings.request_timeout;
-        tasks::follow(&open.link, &*open.host, options, &result, id, limit).await
+        let end = tasks::follow(&open.link, &*open.host, options, &result, id, limit).await;
+        end.map_err(McpError::after_start)
     }
 }
 

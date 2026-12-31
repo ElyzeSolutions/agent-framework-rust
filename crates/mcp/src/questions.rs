@@ -18,8 +18,12 @@ pub(crate) async fn request(
     mut request: McpRequest,
 ) -> Result<JsonMap, McpError> {
     let mut empty_rounds = 0;
-    for _ in 0..MAX_ROUNDS {
-        let mut result = link.request(request.clone()).await?;
+    for round in 0..MAX_ROUNDS {
+        let result = link.request(request.clone()).await;
+        let mut result = result.map_err(|cause| match round {
+            0 => cause,
+            _ => cause.after_start(),
+        })?;
         if result.get("resultType").and_then(Value::as_str) != Some("input_required") {
             return Ok(result);
         }

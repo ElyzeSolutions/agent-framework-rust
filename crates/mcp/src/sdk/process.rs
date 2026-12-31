@@ -14,12 +14,33 @@ use tokio::process::Command;
 use crate::McpError;
 use crate::link::{LinkSetup, McpConnector, McpLink, Target};
 
+/// What a process gets of the environment of this program. It is the list of the SDK for Python.
+#[cfg(not(windows))]
+const USUAL_VARIABLES: [&str; 6] = ["HOME", "LOGNAME", "PATH", "SHELL", "TERM", "USER"];
+#[cfg(windows)]
+const USUAL_VARIABLES: [&str; 13] = [
+    "APPDATA",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "LOCALAPPDATA",
+    "PATH",
+    "PATHEXT",
+    "PROCESSOR_ARCHITECTURE",
+    "SYSTEMDRIVE",
+    "SYSTEMROOT",
+    "TEMP",
+    "USERNAME",
+    "USERPROFILE",
+    "WINDIR",
+];
+
 /// The command that starts an MCP server. `Debug` shows only the names of the environment.
 #[derive(Clone, Default)]
 pub struct ServerCommand {
     program: OsString,
     arguments: Vec<OsString>,
     environment: BTreeMap<String, String>,
+    inherits_all: bool,
     folder: Option<PathBuf>,
 }
 
@@ -33,7 +54,7 @@ impl ServerCommand {
         }
     }
 
-    /// Adds an argument.
+    /// Adds an argument. Errors show the arguments, so give a secret to the server with [`env`](Self::env).
     #[must_use]
     pub fn arg(mut self, argument: impl Into<OsString>) -> Self {
         self.arguments.push(argument.into());
@@ -47,10 +68,20 @@ impl ServerCommand {
         self
     }
 
-    /// Sets a variable of the environment. The process also gets the environment of this program.
+    /// Sets a variable of the environment.
+    ///
+    /// Of the environment of this program, the process gets only what most programs need, for example `PATH` and `HOME`. So a server
+    /// does not see the secrets of this program.
     #[must_use]
     pub fn env(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
         self.environment.insert(name.into(), value.into());
+        self
+    }
+
+    /// Gives the process all variables of this program, also its secrets. Use it only for a server that you trust.
+    #[must_use]
+    pub const fn inherit_environment(mut self) -> Self {
+        self.inherits_all = true;
         self
     }
 
@@ -63,7 +94,19 @@ impl ServerCommand {
 
     fn command(&self) -> Command {
         let mut command = Command::new(&self.program);
-        command.args(&self.arguments).envs(&self.environment);
+        command.args(&self.arguments);
+        if !self.inherits_all {
+            command.env_clear();
+            for name in USUAL_VARIABLES {
+                // A value that starts so is a function of a shell. An old shell runs it.
+                let value = std::env::var_os(name);
+                let value = value.filter(|value| !value.to_string_lossy().starts_with("()"));
+                if let Some(value) = value {
+                    command.env(name, value);
+                }
+            }
+        }
+        command.envs(&self.environment);
         if let Some(folder) = &self.folder {
             command.current_dir(folder);
         }
@@ -88,6 +131,7 @@ impl fmt::Debug for ServerCommand {
             .field("program", &self.program)
             .field("arguments", &self.arguments)
             .field("environment", &self.environment.keys().collect::<Vec<_>>())
+            .field("inherits_all", &self.inherits_all)
             .field("folder", &self.folder)
             .finish()
     }

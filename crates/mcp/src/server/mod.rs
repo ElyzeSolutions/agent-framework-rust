@@ -16,6 +16,7 @@ mod watch;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64};
 
+pub(crate) use body::until_stopped;
 pub use builder::McpServerBuilder;
 pub(crate) use catalog::{Entry, keys};
 pub use handle::McpServer;

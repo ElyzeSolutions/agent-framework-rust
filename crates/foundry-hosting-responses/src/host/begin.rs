@@ -74,7 +74,7 @@ impl Turn<'_> {
         if exchange.mode.stored && exchange.conversation.is_none() {
             self.check_previous()?;
         }
-        Ok(Session::new())
+        self.sessions.fresh()
     }
 
     /// Checks that the session can go on here. True when a lost process had finished the turn already.

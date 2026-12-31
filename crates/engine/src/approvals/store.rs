@@ -10,7 +10,7 @@ use agent_framework_core::{Session, keys};
 
 use super::correlate::Place;
 use super::mixed::is_copy;
-use super::state::{Approvals, CallRef, Group, Item, ItemKind, Pause, request_id};
+use super::state::{Approvals, CallRef, Group, Item, ItemKind, Pause, call_in, request_id};
 use crate::contents::{is_hosted_approval, is_result};
 use crate::recovery::Counted;
 use crate::run::Run;
@@ -83,6 +83,13 @@ impl Run {
             self.forget_open_batch();
             return Ok(());
         }
+        // A tool can ask several things at once. Its call has one answer all the same.
+        let mut asked = HashSet::new();
+        let is_first = |item: &Item| {
+            let call = item.request.as_ref();
+            let call = call.map(|content| CallRef::of(call_in(content).unwrap_or(content)));
+            call.is_none_or(|call| call.call_id.is_none() || asked.insert(call))
+        };
         let items: Vec<Item> = contents
             .iter()
             .filter_map(|content| match &content.kind {
@@ -90,6 +97,7 @@ impl Run {
                 ContentKind::ApprovalRequest(_) => Some(Item::waiting(ItemKind::Approval, content)),
                 _ => is_for_host(content).then(|| Item::waiting(ItemKind::Host, content)),
             })
+            .filter(is_first)
             .collect();
         // Beside a call of the service computer alone, the caller brings the results again: it has all of them.
         let is_ours = |item: &Item| {

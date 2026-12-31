@@ -6,10 +6,10 @@ use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use serde_json::{Value, json};
 
 use super::{RunnerContext, all};
-use crate::executor::Delivery;
 use crate::graph::list;
 use crate::{
-    DataValue, EdgeGroup, EdgeGroupKind, Executor, SwitchCase, WorkflowGraph, WorkflowMessage,
+    DataValue, Delivery, EdgeGroup, EdgeGroupKind, Executor, SwitchCase, WorkflowGraph,
+    WorkflowMessage,
 };
 
 /// What happened to a message at a group of edges.
@@ -75,12 +75,16 @@ pub struct EdgeRunner {
     buffer: Mutex<Buffer>,
 }
 
-struct Plan {
-    status: DeliveryStatus,
-    runs: Vec<(Executor, Delivery)>,
+/// The way of one message through a group of edges, see [`EdgeRunner::route`].
+#[derive(Debug, Clone)]
+pub struct Route {
+    /// What happened to the message.
+    pub status: DeliveryStatus,
+    /// The executors that must run now, each with its message.
+    pub runs: Vec<(Executor, Delivery)>,
 }
 
-impl From<DeliveryStatus> for Plan {
+impl From<DeliveryStatus> for Route {
     fn from(status: DeliveryStatus) -> Self {
         Self {
             status,
@@ -134,12 +138,12 @@ impl EdgeRunner {
         message: WorkflowMessage,
         context: &RunnerContext,
     ) -> Result<DeliveryStatus> {
-        let Plan { status, runs } = {
+        let Route { status, runs } = {
             let work = context.facts.spans().edge_group(&self.group, &message);
-            let plan = work.around(self.plan(message)).await;
-            let status = plan.as_ref().map(|plan| plan.status);
+            let route = work.around(self.route(message)).await;
+            let status = route.as_ref().map(|route| route.status);
             work.delivered(status.unwrap_or(DeliveryStatus::Exception));
-            plan?
+            route?
         };
         // All targets work at the same time. The first error drops the rest where it waits.
         let work = runs.into_iter().map(|(executor, delivery)| async move {
@@ -151,7 +155,14 @@ impl EdgeRunner {
         Ok(status)
     }
 
-    async fn plan(&self, message: WorkflowMessage) -> Result<Plan> {
+    /// Finds the executors that get a message, and runs none of them. A fan-in keeps the message until the others are there.
+    ///
+    /// It has no spans, so that a host can do it again for the same message, for example in a replay.
+    ///
+    /// # Errors
+    ///
+    /// A condition or a selection failed.
+    pub async fn route(&self, message: WorkflowMessage) -> Result<Route> {
         if let Some(target) = &message.target_id
             && !self.target_ids.contains(target)
         {
@@ -164,7 +175,7 @@ impl EdgeRunner {
         }
     }
 
-    async fn one(&self, message: WorkflowMessage) -> Result<Plan> {
+    async fn one(&self, message: WorkflowMessage) -> Result<Route> {
         let (Some(executor), [edge, ..]) = (self.targets.first(), self.group.edges()) else {
             return Ok(DeliveryStatus::TargetMismatch.into());
         };
@@ -177,7 +188,7 @@ impl EdgeRunner {
         Ok(Self::run(vec![executor.clone()], &message))
     }
 
-    async fn spread(&self, message: WorkflowMessage) -> Result<Plan> {
+    async fn spread(&self, message: WorkflowMessage) -> Result<Route> {
         if !self.targets.iter().any(|one| one.can_handle(&message)) {
             return Ok(DeliveryStatus::TypeMismatch.into());
         }
@@ -223,7 +234,7 @@ impl EdgeRunner {
         }
     }
 
-    fn run(executors: Vec<Executor>, message: &WorkflowMessage) -> Plan {
+    fn run(executors: Vec<Executor>, message: &WorkflowMessage) -> Route {
         let runs = executors
             .into_iter()
             .map(|executor| {
@@ -232,14 +243,14 @@ impl EdgeRunner {
                 (executor, Delivery { message, sources })
             })
             .collect();
-        Plan {
+        Route {
             status: DeliveryStatus::Delivered,
             runs,
         }
     }
 
     /// Keeps the message. When each source has sent one, all of them go to the target as one list.
-    fn collect(&self, message: WorkflowMessage) -> Plan {
+    fn collect(&self, message: WorkflowMessage) -> Route {
         let Some(executor) = self.targets.first() else {
             return DeliveryStatus::TargetMismatch.into();
         };
@@ -267,7 +278,7 @@ impl EdgeRunner {
         let places = messages.into_iter().flat_map(|one| one.trace_contexts);
         message.trace_contexts = places.collect();
         let sources = sources.into_iter().map(str::to_owned).collect();
-        Plan {
+        Route {
             status: DeliveryStatus::Delivered,
             runs: vec![(executor.clone(), Delivery { message, sources })],
         }

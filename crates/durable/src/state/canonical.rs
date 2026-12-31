@@ -71,7 +71,8 @@ fn write_float(text: &mut String, number: f64) {
     };
 }
 
-fn hex(bytes: &[u8]) -> String {
+/// Writes bytes as small hexadecimal digits.
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut text, byte| {
         let _ = write!(text, "{byte:02x}");
         text

@@ -126,3 +126,43 @@ fn a_crate_only_for_a_test_has_no_version() {
         }
     }
 }
+
+/// The features of a part that the front package does not have, and why.
+const NOT_IN_FRONT: [(&str, &str); 7] = [
+    ("cli", "It is a program, and `cargo install` brings it."),
+    ("conformance", "The author of a store uses the part itself."),
+    ("http", "The author of a store uses the part itself."),
+    (
+        "schema",
+        "It is always on, or the feature of the part has it.",
+    ),
+    ("testing", "The author of a store uses the part itself."),
+    ("testkit", "Only the tests of this repository use it."),
+    ("websocket", "The feature `openai-realtime` brings it."),
+];
+
+#[test]
+fn each_feature_of_a_part_has_a_way_in_the_front_package() {
+    let front = include_str!("../../Cargo.toml");
+    let mut missing = Vec::new();
+    for package in packages() {
+        let (_, features) = package
+            .manifest
+            .split_once("\n[features]\n")
+            .unwrap_or_default();
+        let features = features.split("\n[").next().unwrap_or_default();
+        for name in features.lines().filter_map(|line| line.split_once(" = [")) {
+            let name = name.0;
+            let is_known =
+                name == "default" || NOT_IN_FRONT.iter().any(|(known, _)| *known == name);
+            let part = package.short_name.as_str();
+            let is_front = part == "agent-framework-rust";
+            let has_way = front.contains(&format!("agent-framework-rust-{part}?/{name}\""))
+                || front.contains(&format!("agent-framework-rust-{part}/{name}\""));
+            if !is_known && !is_front && !has_way && !INNER.contains(&part) {
+                missing.push(format!("{part}/{name}"));
+            }
+        }
+    }
+    assert!(missing.is_empty(), "no way to {missing:?}");
+}

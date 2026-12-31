@@ -30,11 +30,15 @@
 //!    null, and the record would be lost.
 //! 6. Give the keys of an upsert in the order of the records, and the records of a get in the order of the keys.
 //! 7. Give every key and data field of the definition back, with null when it has no value.
-//! 8. Cut a big batch into the parts that the service takes. When a later part fails, say in the error how many records are written.
+//! 8. Cut a big batch into the parts that the service takes. When a later part fails, say in the error how many records are written:
+//!    [`partly_written`] does it.
 //! 9. Read the provider options with [`read_options`](crate::read_options), so that a wrong name is an error.
 //! 10. Run the [conformance tests](crate::conformance) (feature `conformance`).
 
+mod batch;
 mod capabilities;
+#[cfg(feature = "http")]
+pub mod http;
 mod record;
 mod request;
 mod results;
@@ -45,6 +49,7 @@ use agent_framework_core::BoxFuture;
 use agent_framework_types::{JsonMap, Result};
 
 pub use crate::filter::{Condition, FieldCondition, ProviderValue, Test};
+pub use batch::partly_written;
 pub use capabilities::Capabilities;
 pub use record::StoredRecord;
 pub use request::{ListRequest, Order, RawSearch, SearchMode};

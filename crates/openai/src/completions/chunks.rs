@@ -4,9 +4,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use agent_framework_core::types::{
-    ChatResponse, ChatResponseJoiner, ChatResponseUpdate, Content, ContentKind, Error, MergeMode,
-    Raw, Result, Role,
+    ChatResponse, ChatResponseJoiner, ChatResponseUpdate, Content, ContentKind, Error,
+    FinishReason, MergeMode, Raw, Result, Role,
 };
+use agent_framework_core::{confirm_end, is_local_call};
 use http::HeaderMap;
 use serde_json::Value;
 
@@ -30,11 +31,20 @@ pub(super) struct Chunks {
     id: Option<String>,
     /// The calls by the number of their choice and their own number.
     calls: HashMap<(i64, i64), KnownCall>,
+    /// How each choice ended, by its number.
+    ends: HashMap<i64, ChoiceEnd>,
     joiner: ChatResponseJoiner,
     details: Details,
     unknown: UnknownCalls,
     events: usize,
     end: End,
+}
+
+#[derive(Default)]
+struct ChoiceEnd {
+    /// The choice has a call for this program.
+    has_call: bool,
+    reason: Option<FinishReason>,
 }
 
 struct KnownCall {
@@ -62,6 +72,7 @@ impl Chunks {
             model,
             id: None,
             calls: HashMap::new(),
+            ends: HashMap::new(),
             joiner: ChatResponseJoiner::new(),
             details: Details::default(),
             unknown: UnknownCalls::default(),
@@ -108,17 +119,20 @@ impl Chunks {
             // A piece without probabilities does not remove the last ones.
             logprobs = choice.field("logprobs").or(logprobs);
             let number = choice.number("index").unwrap_or_default();
+            let end = self.ends.entry(number).or_default();
             // Azure sends `null` here at the end, or nothing at all.
             if let Some(delta) = choice.field("delta") {
                 self.details.add(delta);
                 self.unknown.add(number, delta);
                 let mut contents = contents(delta, Some(number), self.dialect.as_ref())?;
+                end.has_call |= contents.iter().any(is_local_call);
                 for content in &mut contents {
                     self.name_call(content);
                 }
                 update.contents.append(&mut contents);
             }
             if let Some(reason) = finish_reason(choice) {
+                self.ends.entry(number).or_default().reason = Some(reason.clone());
                 update.finish_reason = Some(reason);
                 self.end = End::Known;
                 update.contents.append(&mut self.unknown.take(number));
@@ -190,6 +204,11 @@ impl ReadEvents for Chunks {
     }
 
     fn finish(mut self) -> Result<ChatResponse> {
+        // Each choice has its own end. Without a reason for it, only the mark after the last event says that nothing is cut.
+        let is_complete = self.end == End::Reached;
+        for end in self.ends.values().filter(|end| end.has_call) {
+            confirm_end(end.reason.as_ref(), is_complete)?;
+        }
         let late = self.unknown.take_all();
         if !late.is_empty() {
             self.joiner.push(ChatResponseUpdate {

@@ -34,7 +34,7 @@ mod workflow;
 pub use agent::{AgentSource, ExtraFields, ParsedAgentRequest};
 pub use approvals::{
     ApprovalReply, IssuedApproval, OpenApprovals, bind_approvals, close_approvals, issue_approvals,
-    issue_approvals_as, prune_approvals, unanswered_approvals,
+    issue_approvals_as, prune_approvals, unanswered_approvals, waiting_approvals,
 };
 pub use config::{HostConfig, LiveConfig};
 pub use context::{CallId, RequestContext, RequestScope};

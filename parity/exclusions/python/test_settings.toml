@@ -46,3 +46,10 @@ tests = [
 [[exclude]]
 reason = "In Rust each setting is read alone, so one cannot change another one."
 tests = ["core/tests/core/test_settings.py::TestMutuallyExclusive::test_other_fields_unaffected"]
+
+[[exclude]]
+reason = "A Qdrant store over a transport of the program takes no address and no key, so there is nothing to ignore."
+tests = [
+  "qdrant/tests/qdrant/test_settings.py::test_injected_client_bypasses_environment_settings",
+  "qdrant/tests/qdrant/test_settings.py::test_injected_client_ignores_connection_settings",
+]

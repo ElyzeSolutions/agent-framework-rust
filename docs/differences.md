@@ -439,6 +439,78 @@ This file lists what this version does in another way on purpose.
 - `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
 - A gateway can answer a streamed request with one JSON body. The client reads it. A stream without an event is an error, not an empty answer.
 
+## Copilot Studio agent
+
+- The token comes from the program: a text, a function that gives it for each request, or a `SignIn` of the program. Python signs the
+  person in with the library MSAL one time, and an agent that lives longer than the token stops working. There is no such library of
+  Microsoft for Rust. The order is the same: first a saved sign-in, then the person.
+- The right that a sign-in asks for belongs to the chosen cloud. Python asks for the public cloud also when the agent is in another
+  one.
+- A line of an answer can have 2 MiB. Python gives the number 1 MiB to its HTTP library, and this library stops at two times the number.
+- The token goes only to an address with `https`, and each id is one part of the path. Python writes ids from a saved session into the
+  address as they are.
+- The client sends each request to the address of the settings. The newest client for Python first asks the service for the address.
+- An answer has the id of the agent, its time and the finish reason `stop`, as in .NET. In a stream the last part of the text has the
+  finish reason, so each part waits for the next one.
+- A second run of a session that is still busy is an error. In Python two first runs start two conversations.
+- The agent takes no context providers. Python takes them and never calls them. Middleware of a run works; Python does not call it.
+
+## Claude agent
+
+- There is no official library for Rust, so the crate has a small client for the messages between the library for Python and the Claude
+  Code program. It has no saved sessions of its own, no rewind of files and no own Claude Code program.
+- A call that a person must allow ends the run with an approval request when the caller has a session. The answer goes into the next
+  run, and only the call that waited runs, one time. Python can only decide at once with a function, and it refuses the call without
+  one. A question of Claude Code itself becomes an approval request in the same way. For it, Claude makes the call a second time.
+- When the caller sends a new message and no answer, the call that waited is over. Claude Code cannot go on before it.
+- Claude Code gets the usual variables, the ones for a proxy, and the ones that start with `ANTHROPIC_` or `CLAUDE_`. Python gives it
+  all variables, also the secrets of the program. `inherit_environment` does the same.
+- A stop, a dropped stream and an error end the program and the commands in its group. In Python the program can live on for a time.
+- After a run that stopped in the middle, a program of the caller starts again with the same conversation. In Python the next run reads
+  the rest of the old answer.
+- The tools of a run count, and Python ignores them. A tool with a name that has other signs than letters, numbers, `_` and `-` is an
+  error, because the name stands in a list of rules.
+- `session_id` and `continue_conversation` are not there: the session of the framework says which conversation goes on.
+- A sandbox does not go together with a file of settings. Python reads the file and changes the paths in it.
+- The value for the schema of an answer is in the additional properties. `structured_output` reads it.
+- A run of a session that is still busy is an error. The agent has no `start` and `stop`: each run has its own program.
+- An error without a text shows the list of errors of Claude Code. Python says "Unknown error".
+
+## GitHub Copilot agent
+
+- The crate uses version 2 of the official library, as .NET does. It works with the Copilot program from 1.0.113 on. The library that
+  Python uses is older and takes 1.0.85. A session approval for `extension-permission-access` does not exist any more. The kinds
+  `extension-launch` and `extension-env-access` took its place.
+- A question of Copilot ends the run with an approval request when the caller has a session and no function answers it. The answer goes
+  into the next run, and Copilot goes on with the same call. Python can only decide at once with a function, and it refuses without
+  one.
+- Without a function for permissions, a tool with `needs_approval` runs only after a yes for this call, also when Copilot does not ask,
+  and a tool without it runs at once. Python refuses both. With such a function, Copilot asks it, as in Python.
+- When the caller sends a new message and no answer, Copilot gets a no for the calls that waited.
+- A function for permissions that fails, or that panics, means no for this one question.
+- An answer "for the session" gets a scope only when Copilot named it completely. With a command or a tool that has no name, it is an
+  answer for one time.
+- The Copilot program gets the usual variables and the ones that start with `COPILOT_`, `GH_` or `GITHUB_`. Python gives it all
+  variables, also the secrets of the program. `inherit_environment` does the same.
+- A message of the program can have 64 MiB. A longer one ends the program. Python has no limit.
+- A stop, a dropped stream and an error stop the work of Copilot in this conversation, and then the conversation closes. The next run of
+  the session waits for that. In Python Copilot can work on. The program itself goes on for the other runs, and it ends with the last
+  copy of the agent.
+- After a crash the next run starts a new program and goes on with the conversation. In Python the agent keeps the client of the
+  program that ended.
+- All runs of one session go one after the other, also the ones of two agents, and also the first one. A run inside of a tool of the
+  same conversation is an error. In Python it waits until the time of the outer run is over, and a stream waits
+  for ever.
+- `CopilotOptions` is a value of the run. An unknown name in `options.extra` is an error. Python gives it to the library.
+- The end of the time for an answer is an error of the kind `TimedOut`, with the number of seconds.
+- `provider` also switches the models of GitHub off, because version 2 can have both.
+- A message that Copilot sends without its parts is also in the stream. Python leaves it out.
+- An update has its time. The token counts also have `cost` and `duration`. A tool that failed without a text says "Tool execution
+  failed". Arguments that are no object stand below the name `value`. All of this is as in .NET.
+- A tool of the service, for example the search of a chat service, is left out with a warning.
+- An error of a context provider after the answer ends a stream with this error. Python writes it into the log.
+- The span of a run has the instructions of the system message when sensitive data is on.
+
 ## Agent, session and stream
 
 `versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.

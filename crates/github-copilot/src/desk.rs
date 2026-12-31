@@ -1,0 +1,227 @@
+//! Decides about the questions and the tools of one run.
+
+use std::panic::AssertUnwindSafe;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use agent_framework_core::types::{Error, FunctionCall, JsonMap};
+use agent_framework_core::{StopToken, Tool, ToolContext};
+use async_trait::async_trait;
+use copilot_sdk::handler::{PermissionHandler, PermissionResult};
+use copilot_sdk::{PermissionRequestData, RequestId, SessionId};
+use futures_util::FutureExt;
+use serde_json::Value;
+use tokio::sync::mpsc;
+use tracing::{Instrument, Span};
+
+use crate::approvals::{call_of, is_same_call, tool_of};
+use crate::callbacks::{ApprovalCallback, PermissionCallback, PermissionQuestion};
+use crate::locks::Id;
+use crate::permissions::{complete, once};
+
+/// Something that the run must know.
+pub(crate) enum Signal {
+    /// This call waits for a person.
+    Question(Box<FunctionCall>),
+    /// A tool of the framework ended.
+    ToolDone,
+    /// A tool says that it is not safe to go on.
+    Abort(Error),
+}
+
+/// Who decides about the tools of the framework that need an approval.
+#[derive(Clone)]
+pub(crate) enum Guard {
+    /// A person, by an approval request. The tool itself checks that there was an answer.
+    Person,
+    /// A function that the tool asks.
+    Callback(ApprovalCallback),
+    /// The functions of the caller that Copilot asks before the tool.
+    Caller,
+}
+
+pub(crate) struct Desk {
+    /// The caller has a session, so a question can wait in it.
+    pub(crate) can_wait: bool,
+    pub(crate) permissions: Option<PermissionCallback>,
+    pub(crate) guard: Guard,
+    pub(crate) tools: Vec<Tool>,
+    /// What a tool can know about the run.
+    pub(crate) context: ToolContext,
+    /// Stops all tools of the run, also when nobody reads the run any more.
+    pub(crate) end: StopToken,
+    pub(crate) signals: mpsc::UnboundedSender<Signal>,
+    /// The span of the run. The SDK calls the tools from a task of its own.
+    pub(crate) span: Mutex<Span>,
+    pub(crate) state: Mutex<State>,
+}
+
+#[derive(Default)]
+pub(crate) struct State {
+    /// The calls that a person allowed. Each can run one time.
+    pub(crate) allowed: Vec<FunctionCall>,
+    /// The locks of the run.
+    pub(crate) locks: Vec<Id>,
+    /// How many tools of the framework run now.
+    running: usize,
+}
+
+/// A tool that runs. The drop says that it ended.
+pub(crate) struct Running(Arc<Desk>);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.0.state().running -= 1;
+        self.0.tell(Signal::ToolDone);
+    }
+}
+
+impl Desk {
+    pub(crate) fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn span(&self) -> Span {
+        let span = self.span.lock();
+        span.unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// Ends the tools. The span of the run can end too, also when the SDK keeps this desk for a moment.
+    pub(crate) fn close(&self) {
+        self.end.stop("The run ended.");
+        let mut span = self.span.lock().unwrap_or_else(PoisonError::into_inner);
+        *span = Span::none();
+    }
+
+    pub(crate) fn tell(&self, signal: Signal) {
+        // Nobody listens after the end of the run.
+        let _ = self.signals.send(signal);
+    }
+
+    pub(crate) fn start_tool(self: &Arc<Self>) -> Running {
+        self.state().running += 1;
+        Running(Arc::clone(self))
+    }
+
+    pub(crate) fn has_running_tools(&self) -> bool {
+        self.state().running > 0
+    }
+
+    fn own(&self, name: &str) -> Option<&Tool> {
+        self.tools.iter().find(|tool| tool.name() == name)
+    }
+
+    /// A person allowed this call of a tool of the framework.
+    pub(crate) fn allow(&self, call: FunctionCall) {
+        if !call.hosted {
+            self.state().allowed.push(call);
+        }
+    }
+
+    /// Whether a person allowed this call. It counts one time.
+    pub(crate) fn take_allowed(&self, name: &str, id: &str, arguments: &JsonMap) -> bool {
+        let allowed = &mut self.state().allowed;
+        let place = allowed
+            .iter()
+            .position(|call| is_same_call(call, name, id, arguments));
+        place.map(|place| allowed.swap_remove(place)).is_some()
+    }
+
+    /// The answer that needs no person. `None`: somebody must decide.
+    fn known(&self, id: &str, question: &Value, data: &PermissionRequestData) -> bool {
+        let Some((name, arguments)) = tool_of(question) else {
+            return false;
+        };
+        let Some(tool) = self.own(name) else {
+            return false;
+        };
+        if self.permissions.is_none() && data.host_auto_approval_allowed() {
+            // The developer said that nobody must decide, or the tool asks for itself.
+            let is_free = match &self.guard {
+                Guard::Person | Guard::Caller => !tool.spec().needs_approval,
+                Guard::Callback(_) => true,
+            };
+            if is_free {
+                return true;
+            }
+        }
+        // Copilot can have two questions about one call: one for the hook, and one for the tool.
+        let call = call_of(id, question, |_| true);
+        let allowed = &self.state().allowed;
+        allowed
+            .iter()
+            .any(|known| is_same_call(known, name, &call.call_id, &arguments))
+    }
+
+    async fn decide(
+        &self,
+        session: SessionId,
+        id: RequestId,
+        data: PermissionRequestData,
+    ) -> PermissionResult {
+        let question = Value::from(&data);
+        let request = id.to_string();
+        if self.known(&request, &question, &data) {
+            return PermissionResult::approve_once();
+        }
+        if let Some(callback) = &self.permissions {
+            let asked = PermissionQuestion {
+                session_id: session,
+                request_id: id,
+                data,
+            };
+            // A function that panics did not say yes.
+            let answer = AssertUnwindSafe(async { callback(asked).await })
+                .catch_unwind()
+                .await;
+            match answer {
+                Ok(Ok(Some(decision))) => {
+                    let decision = complete(decision, &question);
+                    return PermissionResult::Decision {
+                        decision,
+                        context: None,
+                    };
+                }
+                Ok(Ok(None)) => {}
+                Ok(Err(_)) | Err(_) => {
+                    tracing::error!("The permission handler failed; denying the request.");
+                    return PermissionResult::user_not_available();
+                }
+            }
+        }
+        if !self.can_wait {
+            return PermissionResult::user_not_available();
+        }
+        let call = call_of(&request, &question, |name| self.own(name).is_some());
+        self.tell(Signal::Question(Box::new(call)));
+        // Copilot waits now, also after the end of this run.
+        PermissionResult::NoResult
+    }
+}
+
+/// The desk as the SDK knows it.
+pub(crate) struct Permissions(pub(crate) Arc<Desk>);
+
+#[async_trait]
+impl PermissionHandler for Permissions {
+    async fn handle(
+        &self,
+        session_id: SessionId,
+        request_id: RequestId,
+        data: PermissionRequestData,
+    ) -> PermissionResult {
+        let decide = self.0.decide(session_id, request_id, data);
+        decide.instrument(self.0.span()).await
+    }
+}
+
+/// The answer of a person for the SDK.
+pub(crate) fn answer(approved: bool, refusal: &str) -> copilot_sdk::rpc::PermissionDecision {
+    use copilot_sdk::rpc::{PermissionDecision, PermissionDecisionReject};
+    if approved {
+        return once();
+    }
+    PermissionDecision::Reject(PermissionDecisionReject {
+        feedback: Some(refusal.to_owned()),
+        ..PermissionDecisionReject::default()
+    })
+}

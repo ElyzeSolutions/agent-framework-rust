@@ -74,3 +74,10 @@ fn a_wrapper_with_all_functions_is_right() {
 fn an_agent_of_its_own_keeps_the_defaults() {
     assert_right(&agent("struct Outer { client: Client }", OWN));
 }
+
+/// Each agent asks its tools and its providers for their memories. That is no agent inside.
+#[test]
+fn an_agent_that_asks_its_providers_is_no_wrapper() {
+    let functions = format!("{OWN}\nfn state_ids(&self) -> u8 {{ self.providers.state_ids() }}");
+    assert_right(&agent("struct Outer { providers: Providers }", &functions));
+}

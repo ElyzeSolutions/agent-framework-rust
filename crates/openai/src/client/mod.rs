@@ -15,9 +15,10 @@ use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo};
 use agent_framework_transport::Transport;
 
 pub use agent_framework_core::Environment;
+pub use agent_framework_transport::{CredentialError, TokenCredential, token_from};
 pub use builder::OpenAiChatClientBuilder;
 pub use call::ExtraHeaders;
-pub use credential::{AZURE_SCOPE, CredentialError, TokenCredential, token_from};
+pub use credential::AZURE_SCOPE;
 pub use settings::Service;
 
 use crate::request::{Dialect, RequestBody, ToolCache, Writer};

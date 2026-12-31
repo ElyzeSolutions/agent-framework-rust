@@ -6,10 +6,10 @@ use std::time::Duration;
 
 use agent_framework_core::types::Result;
 use agent_framework_core::{ClientInfo, Environment, Secret};
-use agent_framework_transport::{Transport, TransportError};
+use agent_framework_transport::{TokenCredential, Transport, TransportError};
 use http::HeaderMap;
 
-use super::credential::{Key, TokenCredential};
+use super::credential::Key;
 use super::settings::{self, Connection};
 use super::{Inner, OpenAiChatClient, wire};
 use crate::request::{Dialect, OpenAi, ToolCache};

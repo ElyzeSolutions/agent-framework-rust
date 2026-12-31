@@ -4,6 +4,7 @@
 mod agent_response_tests;
 mod agent_response_update_extensions_tests;
 mod agent_response_update_tests;
+mod usage_aggregator_tests;
 
 use agent_framework_types::{Content, ContinuationToken, JsonMap};
 use serde_json::{Value, json};

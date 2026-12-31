@@ -102,10 +102,14 @@ impl TaskOptions {
     }
 }
 
-/// The id of a task, when the result says that the server runs the call as one.
+/// True when the result says that the server runs the call as a task.
+pub(crate) fn is_task(result: &JsonMap) -> bool {
+    result.get("resultType").and_then(Value::as_str) == Some("task")
+}
+
+/// The id of the task that the server started.
 pub(crate) fn created(result: &JsonMap) -> Option<&str> {
-    let is_task = result.get("resultType").and_then(Value::as_str) == Some("task");
-    result.get("taskId").filter(|_| is_task)?.as_str()
+    result.get("taskId")?.as_str()
 }
 
 /// Cancels the task on the server when nobody waits for it any more.

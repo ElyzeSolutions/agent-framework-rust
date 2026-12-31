@@ -20,6 +20,10 @@ use crate::result::{
 use crate::trace::Subject;
 use crate::{Approval, McpError, RemoteKind, RemoteTool, arguments, questions, tasks};
 
+/// What a person must know about the error of [`may_need_old_task`].
+const OLD_TASK: &str = " (A server with protocol 2025-11-25 answers so when the tool runs only as a task of that protocol. This client \
+                        cannot start such a task.)";
+
 /// The result of a tool as the server gave it.
 pub(crate) struct Called(JsonMap);
 
@@ -131,7 +135,16 @@ impl Core {
                 answers: None,
             };
             let request = McpRequest::CallTool(request);
-            self.send_twice(&connection, &request, "tool", name).await
+            let result = self.send_twice(&connection, &request, "tool", name).await?;
+            // The newest list says what a result must be, also for a run that has the tool from an older one.
+            let now = connection.catalog().find(RemoteKind::Tool, name);
+            if let Some(remote) = now.as_deref().or(remote).filter(|_| !is_failure(&result)) {
+                let check = remote.output.check(name, &remote.definition, &result);
+                in_time(self.settings.request_timeout, check)
+                    .await
+                    .map_err(|cause| self.failed("tool", name, cause))?;
+            }
+            Ok(result)
         };
         let result = self.traced(&span, call).await?;
         if is_failure(&result) {
@@ -313,14 +326,19 @@ impl Core {
             McpError::Lost => Failure::Final(lost(noun, name, cause)),
             // The server wrote this text for the caller.
             McpError::Rpc { ref message, .. } => {
-                let message = self.limited(message.clone());
+                let mut message = self.limited(message.clone());
+                if matches!(request, McpRequest::CallTool(_)) && may_need_old_task(open, &cause) {
+                    message.push_str(OLD_TASK);
+                }
                 Failure::Final(self.explained(cause, ErrorKind::ToolExecution, message))
             }
-            cause => {
-                let text = self.limited(format!("Failed to call {noun} '{name}': {cause}."));
-                Failure::Final(cause.into_error(ErrorKind::ToolExecution, text))
-            }
+            cause => Failure::Final(self.failed(noun, name, cause)),
         })
+    }
+
+    fn failed(&self, noun: &str, name: &str, cause: McpError) -> Error {
+        let text = self.limited(format!("Failed to call {noun} '{name}': {cause}."));
+        cause.into_error(ErrorKind::ToolExecution, text)
     }
 
     /// Sends a request and waits for its end, also when the server runs it as a task.
@@ -330,15 +348,25 @@ impl Core {
         request: &McpRequest,
     ) -> Result<JsonMap, McpError> {
         let _in_use = open.in_use.read().await;
-        let first = questions::request(&*open.link, &*open.host, request.clone());
-        let result = in_time(self.settings.request_timeout, first).await?;
-        let (Some(id), Some(options)) = (tasks::created(&result), &self.settings.tasks) else {
-            return Ok(result);
-        };
         let limit = self.settings.request_timeout;
+        let result = questions::request(&*open.link, &*open.host, request.clone(), limit).await?;
+        if !tasks::is_task(&result) {
+            return Ok(result);
+        }
+        let (Some(id), Some(options)) = (tasks::created(&result), &self.settings.tasks) else {
+            let text = "The server started a task that this client did not offer or cannot follow";
+            return Err(McpError::Other(text.into()));
+        };
         let end = tasks::follow(&open.link, &*open.host, options, &result, id, limit).await;
         end.map_err(McpError::after_start)
     }
+}
+
+/// Protocol 2025-11-25 has tools that run only as a task of that protocol. Its servers refuse another call of such a tool with the code
+/// for an unknown method. The SDK does not tell from the list which tools these are.
+fn may_need_old_task(open: &Open, cause: &McpError) -> bool {
+    let version = open.link.facts().protocol_version.as_deref();
+    version == Some("2025-11-25") && cause.is_unknown_method()
 }
 
 fn lost(noun: &str, name: &str, cause: McpError) -> Error {

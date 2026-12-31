@@ -36,6 +36,7 @@ mod guard;
 mod link;
 mod names;
 mod on_demand;
+mod output_schema;
 mod questions;
 mod remote;
 mod result;

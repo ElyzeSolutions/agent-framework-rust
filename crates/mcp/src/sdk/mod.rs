@@ -2,6 +2,7 @@
 
 mod direct;
 mod errors;
+mod headers;
 mod host;
 mod http;
 mod process;
@@ -157,7 +158,8 @@ impl SdkLink {
             }
             McpRequest::CallTool(_) => {
                 let params: CallToolRequestParams = self.typed(&request)?;
-                match peer.call_tool_once(params).await.map_err(failed)? {
+                let called = headers::call_tool(peer, params, self.facts.is_legacy).await;
+                match called.map_err(failed)? {
                     CallToolResponse::Complete(result) => json(result),
                     CallToolResponse::Task(task) => json(task),
                     CallToolResponse::InputRequired(questions) => json(questions),

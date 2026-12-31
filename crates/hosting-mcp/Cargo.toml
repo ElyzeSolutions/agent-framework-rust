@@ -27,7 +27,7 @@ base64.workspace = true
 futures-util.workspace = true
 http.workspace = true
 # Checks the arguments of a caller against the schema of the program. Without its default features it reads no file and no address.
-jsonschema = { version = "0.68", default-features = false }
+jsonschema.workspace = true
 rmcp = { version = "3.17", default-features = false, features = ["server"] }
 schemars = { workspace = true, optional = true }
 serde_json.workspace = true
@@ -51,6 +51,9 @@ all-features = true
 
 [lints]
 workspace = true
+
+[[test]]
+name = "core"
 
 [[test]]
 name = "hosting_mcp"

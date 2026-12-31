@@ -7,6 +7,7 @@ use agent_framework_core::types::JsonMap;
 use serde_json::{Value, json};
 
 use crate::names::Names;
+use crate::output_schema::OutputSchema;
 
 /// Whether something of a server is a tool or a prompt. For the model both are tools.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -25,6 +26,7 @@ pub struct RemoteTool {
     pub(crate) description: String,
     pub(crate) schema: Value,
     pub(crate) definition: JsonMap,
+    pub(crate) output: OutputSchema,
 }
 
 impl RemoteTool {
@@ -61,6 +63,7 @@ impl RemoteTool {
             description: description.unwrap_or_default().to_owned(),
             schema: canonical_schema(schema),
             definition,
+            output: OutputSchema::default(),
         })
     }
 

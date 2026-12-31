@@ -3,29 +3,36 @@
 use std::time::Duration;
 
 use agent_framework_core::types::JsonMap;
+use futures_util::future::try_join_all;
 use serde_json::{Value, json};
 
 use crate::McpError;
-use crate::link::{Answers, McpHost, McpLink, McpRequest};
+use crate::link::{Answers, McpHost, McpLink, McpRequest, in_time};
 
-/// The most times that a server can ask before it gives a result.
+/// The most times that a server gets answers before it gives a result, as in Python.
 const MAX_ROUNDS: u32 = 10;
 
 /// Sends a request and answers the questions of the server until it gives a result.
+///
+/// Each request has the time limit `limit`. The time for the answers does not count: a model or a person can take long.
 pub(crate) async fn request(
     link: &dyn McpLink,
     host: &dyn McpHost,
     mut request: McpRequest,
+    limit: Option<Duration>,
 ) -> Result<JsonMap, McpError> {
     let mut empty_rounds = 0;
-    for round in 0..MAX_ROUNDS {
-        let result = link.request(request.clone()).await;
+    for round in 0..=MAX_ROUNDS {
+        let result = in_time(limit, link.request(request.clone())).await;
         let mut result = result.map_err(|cause| match round {
             0 => cause,
             _ => cause.after_start(),
         })?;
         if result.get("resultType").and_then(Value::as_str) != Some("input_required") {
             return Ok(result);
+        }
+        if round == MAX_ROUNDS {
+            break;
         }
         let questions = match result.remove("inputRequests") {
             Some(Value::Object(questions)) => questions,
@@ -64,10 +71,9 @@ fn set_answers(request: &mut McpRequest, new: Answers) {
     }
 }
 
-/// Answers questions, by their keys.
+/// Answers questions at the same time, by their keys.
 pub(crate) async fn answer(host: &dyn McpHost, questions: JsonMap) -> Result<JsonMap, McpError> {
-    let mut answers = JsonMap::new();
-    for (key, question) in questions {
+    let answers = questions.into_iter().map(async |(key, question)| {
         let answer = match question.get("method").and_then(Value::as_str) {
             Some("sampling/createMessage") => {
                 let params = match question.get("params") {
@@ -84,7 +90,8 @@ pub(crate) async fn answer(host: &dyn McpHost, questions: JsonMap) -> Result<Jso
                 return Err(McpError::Other(text.into()));
             }
         };
-        answers.insert(key, answer);
-    }
-    Ok(answers)
+        Ok((key, answer))
+    });
+    let answers = try_join_all(answers).await?;
+    Ok(answers.into_iter().collect())
 }

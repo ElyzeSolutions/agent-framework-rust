@@ -991,6 +991,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "http",
+ "jsonschema",
  "rawzip",
  "reqwest 0.13.6",
  "rmcp",
@@ -1212,6 +1213,7 @@ name = "agent-framework-rust-program"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
+ "process-wrap",
  "rustix",
  "tokio",
 ]

@@ -20,6 +20,7 @@ mod limits;
 mod persons;
 mod policy;
 mod process;
+mod protocol;
 mod sampling;
 mod secrets;
 mod skills;

@@ -6,6 +6,7 @@ mod approval;
 mod background;
 mod background_agents;
 mod border;
+mod checks;
 mod looping;
 mod names;
 mod outside;

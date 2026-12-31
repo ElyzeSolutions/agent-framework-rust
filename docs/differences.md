@@ -800,6 +800,36 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - An error of a context provider after the answer ends a stream with this error. Python writes it into the log.
 - The span of a run has the instructions of the system message when sensitive data is on.
 
+## Agent hooks
+
+The crate `agent-hooks` uses the library of the contract, version `0.1.0-beta.3`, and gives a program exactly this version. The contract
+is not finished, and a new version can change it.
+
+- The hooks must be the first middleware of an agent, and an agent has one set of them. A middleware before them can change what they
+  allowed. Python keeps the last word for the hooks in some of these cases.
+- A stop of the run does not wait for the hook that thinks at this moment. `agent_shutdown` says `cancelled`, and only the hooks of
+  this last event still have their time. A run that its caller drops
+  says it too, from a task of its own.
+- The time limit counts for the resolver of an approval too. When a person does not answer in time, it is a no,
+  and the run ends.
+- A change can add at most 1 MiB to a value, and a reason or a message of a hook goes to the model and into an error with at most 1024
+  bytes. Python has no limit. A larger change ends the run.
+- The error of a run that the hooks stopped has the token counts and nothing of the answer. Python gives the exception of the contract
+  itself. Here `blocked` finds it in the error of the run.
+- A tool that failed gives its hooks the name of the error, for example `ToolExecution`, `InvalidArguments` or `Panic`. Python gives the
+  name of the class.
+- The result of a tool is what the model reads: a text, or the parts of the result. Python shows the object of the program.
+- A tool that waits for a person has no events until the answer is there. Then the hooks see the call, also after a restart, and they
+  can still say no.
+- When the model uses the id of a call two times in one answer and a hook changes the calls, only one of them stays.
+- A document can name only what the program registered. As in Python, it never loads code.
+- When a hook changes the answer of a loop with several rounds, the last round saves all allowed messages, and the rounds before it save
+  only their questions. So no history has a text that the hook took away.
+- An agent whose work happens in another program or on another machine has only the events of the run, as in Python. Here its run writes
+  a warning, because the hooks for models and tools never see its calls.
+- What the hooks refused is in no history and in no context provider of the framework, also for these agents. A conversation that a
+  service or another program keeps can still have it.
+
 ## Agent, session and stream
 
 `versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.

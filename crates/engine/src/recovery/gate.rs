@@ -5,7 +5,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::BoxFuture;
-use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 
 /// Holds the saves of a run back until a check allowed its output. All copies are the same gate.
 ///
@@ -30,6 +30,9 @@ use agent_framework_core::types::{Error, ErrorKind, Result};
 ///
 /// Only a run that has the gate waits for it. A middleware that starts the run again gives each try the same gate, so all of them wait.
 /// A tool never gets the gate of its run: an agent inside of a tool saves its own history at once.
+///
+/// Agent middleware puts the gate into the values of its request. Chat middleware can put one into the metadata of its call: then the
+/// save of this one model call waits for it, and not for the gate of the run.
 #[derive(Clone, Default)]
 pub struct SaveGate(Arc<Mutex<State>>);
 
@@ -40,16 +43,113 @@ struct State {
     /// The one that holds the gate closed.
     holder: Option<u64>,
     waiting: Saves,
+    /// The gate of a check around this one.
+    outer: Option<SaveGate>,
 }
 
 /// Saves in their order.
-type Saves = VecDeque<BoxFuture<'static, Result<()>>>;
+type Saves = VecDeque<Save>;
+
+struct Save {
+    /// The answer that it saves.
+    answer: Option<HeldAnswer>,
+    work: BoxFuture<'static, Result<()>>,
+}
+
+/// The messages of an answer that waits behind a [`SaveGate`]. All copies are the same answer, so a save finds what the check made
+/// of it.
+#[derive(Clone)]
+pub struct HeldAnswer(Arc<Mutex<Answer>>);
+
+struct Answer {
+    messages: Vec<Message>,
+    is_changed: bool,
+    /// The answers of several runs together. Each of these runs has a save of its own.
+    is_sum: bool,
+}
+
+impl HeldAnswer {
+    /// An answer that nobody checked yet.
+    #[must_use]
+    pub fn new(messages: Vec<Message>) -> Self {
+        Self::make(messages, false)
+    }
+
+    /// The final answer of several runs, for a loop. The answers of the runs wait behind the gate too.
+    #[must_use]
+    pub fn sum(messages: Vec<Message>) -> Self {
+        Self::make(messages, true)
+    }
+
+    fn make(messages: Vec<Message>, is_sum: bool) -> Self {
+        Self(Arc::new(Mutex::new(Answer {
+            messages,
+            is_changed: false,
+            is_sum,
+        })))
+    }
+
+    /// The messages as they are now.
+    #[must_use]
+    pub fn messages(&self) -> Vec<Message> {
+        self.lock().messages.clone()
+    }
+
+    /// The messages that the check put in place of the first ones. `None`: the answer is as it was.
+    #[must_use]
+    pub fn changed(&self) -> Option<Vec<Message>> {
+        let answer = self.lock();
+        answer.is_changed.then(|| answer.messages.clone())
+    }
+
+    fn change(&self, messages: Vec<Message>) {
+        let mut answer = self.lock();
+        answer.messages = messages;
+        answer.is_changed = true;
+    }
+
+    fn is(&self, messages: &[Message]) -> bool {
+        self.lock().messages == messages
+    }
+
+    /// True when these messages have the answer in one piece.
+    fn is_part_of(&self, messages: &[Message]) -> bool {
+        let part = &self.lock().messages;
+        !part.is_empty() && messages.windows(part.len()).any(|piece| piece == part)
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Answer> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Without the messages: they wait because perhaps nobody may read them.
+impl fmt::Debug for HeldAnswer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let answer = self.lock();
+        f.debug_struct("HeldAnswer")
+            .field("messages", &answer.messages.len())
+            .field("is_changed", &answer.is_changed)
+            .finish()
+    }
+}
 
 impl SaveGate {
     /// An open gate: each save works at once.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// An open gate inside of another one: what it lets pass still waits for the outer check. For a check that finds the gate of
+    /// another check in its request.
+    #[must_use]
+    pub fn inside(outer: Self) -> Self {
+        let state = State {
+            outer: Some(outer),
+            ..State::default()
+        };
+        Self(Arc::new(Mutex::new(state)))
     }
 
     /// Closes the gate until the answer is released or dropped.
@@ -81,14 +181,48 @@ impl SaveGate {
         &self,
         save: impl Future<Output = Result<()>> + Send + 'static,
     ) -> Result<()> {
-        {
-            let mut state = self.lock();
-            if state.holder.is_some() {
-                state.waiting.push_back(Box::pin(save));
-                return Ok(());
+        self.pass(Save {
+            answer: None,
+            work: Box::pin(save),
+        })
+        .await
+    }
+
+    /// The same as [`save`](Self::save), for a save that writes this answer. It must read the messages from `answer` when it runs,
+    /// because the check can change them.
+    ///
+    /// # Errors
+    ///
+    /// The save failed. A save that waits gives its error to [`HeldSaves::release`].
+    pub async fn save_answer(
+        &self,
+        answer: HeldAnswer,
+        save: impl Future<Output = Result<()>> + Send + 'static,
+    ) -> Result<()> {
+        self.pass(Save {
+            answer: Some(answer),
+            work: Box::pin(save),
+        })
+        .await
+    }
+
+    /// Runs the save, or leaves it at the first closed gate on its way out.
+    async fn pass(&self, save: Save) -> Result<()> {
+        let mut gate = self.clone();
+        loop {
+            let outer = {
+                let mut state = gate.lock();
+                if state.holder.is_some() {
+                    state.waiting.push_back(save);
+                    return Ok(());
+                }
+                state.outer.clone()
+            };
+            match outer {
+                Some(outer) => gate = outer,
+                None => return save.work.await,
             }
         }
-        save.await
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -117,17 +251,41 @@ pub struct HeldSaves {
 }
 
 impl HeldSaves {
-    /// Opens the gate and saves everything, in order.
+    /// Opens the gate and saves everything, in order. With a gate around this one, the saves wait there.
     ///
     /// # Errors
     ///
     /// A save failed. The ones after it still wait; a second call goes on with them.
     pub async fn release(&mut self) -> Result<()> {
         self.open();
+        let outer = self.gate.lock().outer.clone();
         while let Some(save) = self.saves.pop_front() {
-            save.await?;
+            match &outer {
+                Some(outer) => outer.pass(save).await?,
+                None => save.work.await?,
+            }
         }
         Ok(())
+    }
+
+    /// The same as [`release`](Self::release), after a check that changed the answer: each save of the answer that the check has
+    /// `seen` writes the `allowed` messages. What was refused is never saved:
+    ///
+    /// - When the check saw the answers of several runs together, the last of these runs saves all allowed messages, and the ones before
+    ///   it save no answer. Nobody knows which run an allowed message belongs to.
+    /// - When no save has something of what the check saw, the last answer is the one.
+    ///
+    /// # Errors
+    ///
+    /// The same as for [`release`](Self::release).
+    pub async fn release_changed(&mut self, seen: &[Message], allowed: Vec<Message>) -> Result<()> {
+        self.open();
+        let answers = self.saves.iter().filter_map(|save| save.answer.as_ref());
+        let (sums, runs): (Vec<_>, Vec<_>) = answers.partition(|one| one.lock().is_sum);
+        for answers in [sums, runs] {
+            change_all(&answers, seen, &allowed);
+        }
+        self.release().await
     }
 
     /// Opens the gate, and takes its saves. When another value holds the gate already, nothing changes: its saves are not allowed.
@@ -137,6 +295,24 @@ impl HeldSaves {
             state.holder = None;
             self.saves.append(&mut state.waiting);
         }
+    }
+}
+
+/// Puts the allowed messages in place of the ones that the check has seen.
+fn change_all(answers: &[&HeldAnswer], seen: &[Message], allowed: &[Message]) {
+    let same: Vec<_> = answers.iter().filter(|one| one.is(seen)).collect();
+    if !same.is_empty() {
+        for answer in same {
+            answer.change(allowed.to_vec());
+        }
+        return;
+    }
+    let parts: Vec<_> = answers.iter().filter(|one| one.is_part_of(seen)).collect();
+    for part in &parts {
+        part.change(Vec::new());
+    }
+    if let Some(last) = parts.last().copied().or(answers.last()) {
+        last.change(allowed.to_vec());
     }
 }
 

@@ -125,7 +125,8 @@ impl AppHandler {
     /// Gives the answer of a person to a run: `workflow/{name}/respond/{instanceId}/{requestId}`. The body is the answer as JSON.
     ///
     /// The status 200 says that the run gets the answer. The run itself decides: the first answer that fits an open question counts, and
-    /// all others change nothing. An answer to a question that the run did not ask yet waits for the question, as in Python.
+    /// all others change nothing. An answer to a question that the run did not ask yet waits for the question, as in Python, but not when
+    /// its id is a random one.
     pub async fn answer_workflow(
         &self,
         workflow: &str,
@@ -154,11 +155,17 @@ impl AppHandler {
             ));
         }
         let answer = answer_of(request, self.0.settings.body_limit)?;
+        let gone = || RequestError::with_status("Pending request not found", StatusCode::NOT_FOUND);
+        if is_message_id(question) {
+            let open = client.requests(&state.id).await;
+            let open = open.map_err(|error| failed(&error))?;
+            if !open.iter().any(|one| one.request_id == question) {
+                return Err(gone());
+            }
+        }
         let sent = client.answer(&state.id, question, answer).await;
         sent.map_err(|error| match error.kind() {
-            ErrorKind::InvalidValue => {
-                RequestError::with_status("Pending request not found", StatusCode::NOT_FOUND)
-            }
+            ErrorKind::InvalidValue => gone(),
             _ => failed(&error),
         })?;
         Ok(delivered(id, question))
@@ -179,7 +186,8 @@ impl AppHandler {
     }
 
     /// A client of a workflow of the app, with the version for new runs. It does not know who asks: your program checks the right of a
-    /// person to a run before it uses this client.
+    /// person to a run before it uses this client. Give its `answer` only the id of a question from its `requests`: in this host, an id
+    /// from outside can be the one of a message between the run and an agent.
     ///
     /// # Errors
     ///
@@ -244,6 +252,19 @@ impl AppHandler {
             StatusCode::NOT_FOUND,
         ))
     }
+}
+
+/// The question has the form of an id that the scheduler gives to a message.
+///
+/// The answer of an agent comes to a run as an event with such an id as its name. So an event with this name from a caller would be the
+/// answer of the agent. The random id of a question has this form too, but nobody can know it before the question is open.
+fn is_message_id(question: &str) -> bool {
+    let id = question.rsplit('~').next().unwrap_or_default();
+    let parts = id.split('-').map(str::len);
+    parts.eq([8, 4, 4, 4, 12])
+        && id
+            .chars()
+            .all(|sign| sign == '-' || sign.is_ascii_hexdigit())
 }
 
 /// A value of the route that has a text.

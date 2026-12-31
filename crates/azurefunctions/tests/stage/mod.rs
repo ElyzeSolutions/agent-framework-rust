@@ -180,6 +180,9 @@ impl Stage {
         };
         let response = self.turn(id, &name, past, new.clone()).await;
         assert!(!response.requires_history);
+        // The real host ends a run with a larger status as failed.
+        let shown = response.custom_status.as_deref().unwrap_or_default();
+        assert!(shown.encode_utf16().count() <= 8_192);
         let mut end = None;
         {
             let mut desk = self.desk();

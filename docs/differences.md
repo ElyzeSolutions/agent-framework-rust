@@ -363,6 +363,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 
 - The result of a tool is always a message with the role `tool`. Python gives it the role of the message in which it came, and the service
   refuses that.
+- What the model says between a call and its result goes out in the message of the call: more calls, and texts. The service refuses a call
+  whose result does not follow directly, and Python sends several messages. A history with one message for each call gives such messages,
+  for example the one of the Responses host in Foundry.
 - A call without arguments has the arguments `{}`. Python sends null, and the service refuses it.
 - Reasoning is never on the result of a tool. It goes to a message of the model.
 - Reasoning of another service, which is no JSON, is not sent. In Python the request fails.
@@ -747,6 +750,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - Images and files in an answer become contents of the framework. Python drops them.
 - The result of a tool that a program sends again goes as an object, as Google asks for it. Python sends a JSON text.
 - Calls and results without a name or an id belong together in their order.
+- Calls in several messages of the model in a row go out as one turn, because Gemini wants the results of a turn directly behind it. Python
+  sends the messages as they are.
 - A schema in `response_schema` that repeats itself without end, or that has more than 10,000 parts, is an error.
 - The sign-in at Google Cloud is a part of the crate. It knows a service account, the login of a person and the metadata server. For
   each other kind it says so, and a program gives its own `BearerToken`.
@@ -771,6 +776,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - Mistral cannot choose between some of the tools. When a program allows only some, the service gets only these. Python writes a line into the
   log, and the model can call all tools.
 - With the option `n`, only the first answer is read, also when each event of the stream has another answer. Python mixes them.
+- Calls in several messages of the model in a row go out as one message, with the texts between them. Mistral refuses a call whose result does
+  not follow directly, and Python sends the messages as they are.
 - A call without an id gets one. In Python two such calls have the same empty id, and also the same result.
 - An answer of the model with only a thought does not go back, because Mistral refuses a message without a text and without a call.
 - An error for a wrong field names the field, and not the value, because it can be a word of a person.

@@ -114,7 +114,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   conversation of a team or comes from a definition. The same is true for a function as an agent. Python binds only agent executors, so
   another person could go on with the state of the first one.
 - An executor cannot send `RUN_STARTED` or `RUN_FINISHED`.
-- The workflow of a thread is forgotten after 7 days without use, and the oldest goes when a scope has more than 1,000. Python keeps all.
+- The workflow of a thread is forgotten after 7 days without use, and the oldest goes when a scope has more than 1,000. When
+  all 1,000 work at the same time, a new thread gets `WORKFLOW_BUSY`. Python keeps all.
 - The reason of an error is in the log only when the workflow has `sensitive_data(true)`. The client gets the code and a general text.
 - A client that brings an own checkpoint cannot throw away an open question of another thread in a shared workflow. It gets
   `WORKFLOW_RESUME_NOT_FOUND`.

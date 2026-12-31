@@ -2,11 +2,9 @@
 
 use std::sync::Arc;
 
-use agent_framework_agent::ChatAgent;
-use agent_framework_core::types::{AgentResponse, Result};
-use agent_framework_core::{Agent, ChatClient};
-use agent_framework_orchestrations::SequentialBuilder;
-use agent_framework_workflows::Workflow;
+use agent_framework::orchestrations::SequentialBuilder;
+use agent_framework::workflows::Workflow;
+use agent_framework::{AgentResponse, ChatAgent, ChatClient, Result};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -24,12 +22,14 @@ async fn main() -> Result<()> {
 }
 
 fn slogan_team(client: &Arc<dyn ChatClient>) -> Result<Workflow> {
-    let agent = |name: &str, instructions: &str| -> Result<Arc<dyn Agent>> {
-        let agent = ChatAgent::builder(Arc::clone(client)).name(name);
-        Ok(Arc::new(agent.instructions(instructions).build()?))
-    };
-    let writer = agent("writer", "You write one short slogan for the product.")?;
-    let reviewer = agent("reviewer", "You review the slogan in one sentence.")?;
+    let writer = ChatAgent::builder(Arc::clone(client))
+        .name("writer")
+        .instructions("You write one short slogan for the product.")
+        .build()?;
+    let reviewer = ChatAgent::builder(Arc::clone(client))
+        .name("reviewer")
+        .instructions("You review the slogan in one sentence.")
+        .build()?;
     SequentialBuilder::new([writer, reviewer])
         .intermediate_from(["writer"])
         .build()

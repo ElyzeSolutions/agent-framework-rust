@@ -7,7 +7,6 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{AgentExt as _, History, Instructions, Session, Tool};
 use agent_framework_testkit::{FakeClient, Reply, in_time, saved_history, say, tool, update};
-use futures_util::StreamExt as _;
 
 use crate::support::{Probe, Seen, last, play, sent, texts};
 

@@ -8,7 +8,6 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{AgentStream, ContextProvider, Delivery, FinishedTurn, StopToken};
 use agent_framework_engine::SaveGate;
-use futures_util::StreamExt as _;
 use tokio::time::{Instant, sleep_until};
 
 use super::meter::Meter;

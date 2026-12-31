@@ -109,10 +109,16 @@ pub trait JournalStore: Send + Sync {
     /// Removes the note. No note is no error.
     fn remove<'a>(&'a self, key: &'a TurnKey) -> BoxFuture<'a, Result<()>>;
 
-    /// Removes all notes of a session.
-    fn remove_session<'a>(&'a self, session: &'a str) -> BoxFuture<'a, Result<()>>;
+    /// Removes the notes of a session that expire at this time or before. A note with a later end belongs to a new conversation with the
+    /// same name, and it stays. The check and the removal of a note are one step. Ends differ by milliseconds.
+    fn remove_session<'a>(
+        &'a self,
+        session: &'a str,
+        expires: SystemTime,
+    ) -> BoxFuture<'a, Result<()>>;
 
-    /// Removes the notes whose time is over. A store that does it alone does nothing.
+    /// Removes the notes whose time is over. The check and the removal of a note are one step: a new note in the place of an old one
+    /// stays. A store that does it alone does nothing.
     fn purge(&self, now: SystemTime) -> BoxFuture<'_, Result<()>>;
 }
 
@@ -182,9 +188,17 @@ impl JournalStore for MemoryJournal {
         })
     }
 
-    fn remove_session<'a>(&'a self, session: &'a str) -> BoxFuture<'a, Result<()>> {
+    fn remove_session<'a>(
+        &'a self,
+        session: &'a str,
+        expires: SystemTime,
+    ) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            self.lock().notes.retain(|key, _| key.session != session);
+            let stays = |key: &TurnKey, note: &JournalNote| {
+                key.session != session || note.expires > expires
+            };
+            let mut all = self.lock();
+            all.notes.retain(|key, (_, note)| stays(key, note));
             Ok(())
         })
     }

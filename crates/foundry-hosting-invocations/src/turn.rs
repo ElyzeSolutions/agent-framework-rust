@@ -13,7 +13,7 @@ use agent_framework_foundry_hosting::{
     close_approvals, log_failure,
 };
 use agent_framework_hosting::{Outlet, TurnGuard, Work};
-use futures_util::{FutureExt as _, StreamExt as _};
+use futures_util::FutureExt as _;
 use serde_json::Value;
 
 use crate::failure::Failure;

@@ -6,7 +6,6 @@ use agent_framework_workflows::{
     Condition, DataValue, DeliveryStatus, EdgeGroup, EdgeRunner, Executor, Workflow,
     WorkflowBuilder, WorkflowMessage,
 };
-use futures_util::StreamExt as _;
 
 use crate::helpers::{done, graph, output_executor, silent_executor, text_executor};
 use crate::traces::{context, telemetry};

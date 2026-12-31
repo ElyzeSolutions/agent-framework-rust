@@ -12,7 +12,6 @@ use agent_framework_core::{ChatClient, ChatOptions, ChatRequest, Delivery, Envir
 use agent_framework_transport::{
     Body, BoxFuture, Transport, TransportError, TransportRequest, TransportResponse,
 };
-use futures_util::StreamExt as _;
 use http::{HeaderMap, StatusCode};
 use percent_encoding::percent_decode_str;
 use serde_json::{Value, json};

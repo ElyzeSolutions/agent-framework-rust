@@ -42,7 +42,7 @@ pub use orchestration::{Decision, Decisions, OrchestratedAgent};
 pub use request::RunRequest;
 pub use retention::{Retention, RetentionMode, StateBudget, StateCapacityError};
 pub use session::DurableSession;
-pub use state::{SavedState, SessionState};
+pub use state::{ProofLimit, SavedState, SessionState};
 pub use worker::{Runner, RunningWorker, Tasks, Worker};
 pub use workflow::{DurableWorkflow, RunNews, WorkflowClient, WorkflowHandle};
 

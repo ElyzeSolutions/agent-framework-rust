@@ -12,7 +12,6 @@ use agent_framework_core::{
 use agent_framework_testkit::{
     FakeClient, answer, describe, in_time, results, saved_history, say, tool,
 };
-use futures_util::StreamExt as _;
 
 #[tokio::test]
 async fn a_middleware_of_the_run_works_around_the_one_of_a_provider() {

@@ -3,8 +3,8 @@
 //! The JSON is the one that Python and .NET share, version `2.0.0`. [`SessionState`] keeps it as it is, so a field of a newer
 //! program is still there after a write. An older version is a [`LegacyState`]: it can be read and never written.
 //!
-//! A finished turn leaves two records. The *result* holds the answer for a limited time. The *receipt* stays for good, because it
-//! is the proof that the turn must not run again.
+//! A finished turn leaves two records. The *result* holds the answer for a limited time. The *receipt* is the proof that the turn must
+//! not run again, and it stays much longer, see [`ProofLimit`].
 
 mod canonical;
 mod check;
@@ -15,6 +15,7 @@ mod identity;
 mod json;
 mod legacy;
 mod migration;
+mod proofs;
 mod shared;
 mod stored;
 mod transcript;
@@ -34,6 +35,7 @@ pub use entry::{Entry, EntryKind};
 pub use identity::message_identity;
 pub use legacy::LegacyState;
 pub use migration::{Migration, OldTurns};
+pub use proofs::ProofLimit;
 pub use shared::StoredResponse;
 pub use stored::StoredMessage;
 pub use transcript::NewMessages;
@@ -184,7 +186,7 @@ impl SessionState {
     }
 
     /// Checks that this state can take the place of an older one: each finished turn is still there, and only an answer whose time
-    /// is over is gone.
+    /// is over is gone. A proof can be gone too when the state says so, see [`ProofLimit`].
     ///
     /// # Errors
     ///

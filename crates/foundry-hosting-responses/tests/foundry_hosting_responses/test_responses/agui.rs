@@ -14,7 +14,6 @@ use agent_framework_testkit::{ActingAgent, in_time};
 use agent_framework_transport::{
     Body, Transport, TransportError, TransportRequest, TransportResponse,
 };
-use futures_util::StreamExt;
 use serde_json::{Value, json};
 
 use crate::support::models::storing_option;

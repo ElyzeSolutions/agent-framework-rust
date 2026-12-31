@@ -3,7 +3,6 @@
 use agent_framework_core::telemetry::names;
 use agent_framework_core::{AgentExt as _, StopToken};
 use agent_framework_testkit::Recorder;
-use futures_util::StreamExt as _;
 
 use crate::small_agent::SmallAgent;
 

@@ -22,6 +22,7 @@ fn in_session() -> SweptPlace {
     SweptPlace::new(&troubles, move || {
         TroubledHistory::new(SessionHistory::new(), &own)
     })
+    .in_session()
 }
 
 /// The same, and it does not load what compaction hid.
@@ -31,6 +32,7 @@ fn without_hidden() -> SweptPlace {
     SweptPlace::new(&troubles, move || {
         TroubledHistory::new(SessionHistory::new().skip_excluded(), &own)
     })
+    .in_session()
 }
 
 #[tokio::test]
@@ -80,27 +82,45 @@ async fn sweep(strategy: impl Fn() -> Strategy + Clone + 'static) {
     }
 }
 
+// Each strategy has a test of its own, so that they run beside each other.
+
 #[tokio::test]
 async fn truncation_separates_no_pair() {
     sweep(|| Arc::new(TruncationStrategy::new(4, 2).unwrap())).await;
+}
+
+#[tokio::test]
+async fn truncation_by_turn_separates_no_pair() {
     sweep(|| Arc::new(TruncationStrategy::new(3, 3).unwrap().by_turn())).await;
 }
 
 #[tokio::test]
 async fn a_sliding_window_separates_no_pair() {
     sweep(|| Arc::new(SlidingWindowStrategy::new(2).unwrap())).await;
+}
+
+#[tokio::test]
+async fn a_sliding_window_of_turns_separates_no_pair() {
     sweep(|| Arc::new(SlidingWindowStrategy::turns(1).unwrap())).await;
 }
 
 #[tokio::test]
-async fn shorter_tool_results_separate_no_pair() {
+async fn only_short_tool_results_separate_no_pair() {
     sweep(|| Arc::new(ToolResultCompactionStrategy::new(0))).await;
+}
+
+#[tokio::test]
+async fn one_long_tool_result_separates_no_pair() {
     sweep(|| Arc::new(ToolResultCompactionStrategy::new(1))).await;
 }
 
 #[tokio::test]
-async fn fewer_tool_calls_separate_no_pair() {
+async fn no_tool_calls_separate_no_pair() {
     sweep(|| Arc::new(SelectiveToolCallCompactionStrategy::new(0))).await;
+}
+
+#[tokio::test]
+async fn one_tool_call_separates_no_pair() {
     sweep(|| Arc::new(SelectiveToolCallCompactionStrategy::new(1))).await;
 }
 
@@ -122,6 +142,10 @@ async fn a_token_budget_separates_no_pair() {
         Arc::new(TokenBudgetComposedStrategy::new(40, counter, inner))
     })
     .await;
+}
+
+#[tokio::test]
+async fn a_context_window_separates_no_pair() {
     sweep(|| Arc::new(ContextWindowCompactionStrategy::new(120, 20).unwrap())).await;
 }
 

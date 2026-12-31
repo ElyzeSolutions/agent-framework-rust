@@ -3,7 +3,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::Value;
 
-use super::Content;
+use super::{Content, ContentKind};
 use crate::JsonMap;
 
 /// The only text about an error of a tool that goes into JSON. The real one can hold data that must stay in the process.
@@ -229,6 +229,38 @@ impl ApprovalRequest {
             id: id.into(),
             function_call: Box::new(function_call),
         }
+    }
+
+    /// The name of the tool that wants to run.
+    #[must_use]
+    pub fn tool_name(&self) -> &str {
+        match &self.function_call.kind {
+            ContentKind::FunctionCall(call) => &call.name,
+            ContentKind::McpCall(call) => &call.tool_name,
+            // No other content is a call.
+            _ => "",
+        }
+    }
+
+    /// The name of the server that has the tool, when the call has it.
+    #[must_use]
+    pub fn server_name(&self) -> Option<&str> {
+        match &self.function_call.kind {
+            ContentKind::FunctionCall(call) => call.server_name.as_deref(),
+            ContentKind::McpCall(call) => call.server_name.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// The arguments that the tool gets; empty when there are none.
+    #[must_use]
+    pub fn arguments(&self) -> JsonMap {
+        let arguments = match &self.function_call.kind {
+            ContentKind::FunctionCall(call) => call.arguments.as_ref(),
+            ContentKind::McpCall(call) => call.arguments.as_ref(),
+            _ => None,
+        };
+        arguments.map_or_default(Arguments::to_map)
     }
 }
 

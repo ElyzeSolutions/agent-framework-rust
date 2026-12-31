@@ -3,7 +3,6 @@
 use agent_framework_core::types::{ChatResponseUpdate, Content, Message, Role};
 use agent_framework_core::{ChatClient as _, ChatOptions, ChatRequest, Values};
 use agent_framework_testkit::{FakeClient, Play, options, say, update};
-use futures_util::StreamExt as _;
 
 fn hello() -> ChatRequest {
     ChatRequest::new(vec![Message::user("Hello")], ChatOptions::default())

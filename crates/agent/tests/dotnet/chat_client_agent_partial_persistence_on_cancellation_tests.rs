@@ -15,7 +15,6 @@ use agent_framework_core::{
 use agent_framework_testkit::{
     FakeClient, Reply, answer, describe, in_time, saved_history, tool, update,
 };
-use futures_util::StreamExt;
 
 fn text(text: &str) -> ChatResponseUpdate {
     update(vec![Content::text(text)])

@@ -17,7 +17,6 @@ use agent_framework_skills::{
     InlineSkill, SkillFrontmatter, SkillsProvider, approve_all_skill_tools,
 };
 use agent_framework_testkit::{FakeClient, answer, in_time, say};
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 /// Runs with one tool, and says so in its answer.

@@ -6,7 +6,6 @@ use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, JsonMap, T
 use agent_framework_core::{
     AgentStream, ChatContext, ExposedTools, Middleware, MiddlewareFuture, Next,
 };
-use futures_util::StreamExt as _;
 
 /// The innermost chat middleware: it sees the tools after all other middleware changed them.
 #[derive(Clone, Default)]

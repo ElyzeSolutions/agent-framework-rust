@@ -65,8 +65,9 @@ pub use clock::{Clock, SystemClock};
 pub use compaction::{CompactionContext, CompactionStrategy, PreparedCompaction};
 pub use confirm::{confirm_answer, confirm_end, is_local_call};
 pub use middleware::{
-    AgentContext, ChatContext, DetachedNext, Endpoint, GateAnswer, Halt, HiddenArguments,
-    Middleware, MiddlewareFuture, MiddlewareSet, Next, Stage, ToolCall, ToolGate, from_fn,
+    AgentContext, AsyncMiddleware, ChatContext, DetachedNext, Endpoint, GateAnswer, Halt,
+    HiddenArguments, Middleware, MiddlewareFuture, MiddlewareSet, Next, Stage, ToolCall, ToolGate,
+    from_async_fn, from_fn,
 };
 pub use observer::{PrefixPart, RunEvent, RunObserver, ToolStatus, Verdict};
 pub use options::{

@@ -7,7 +7,6 @@ use agent_framework_core::{
     Agent, AgentExt, AgentInfo, AgentStream, BoxFuture, ChatOptions, Delivery, ResponseStream,
     RunRequest, Session, StateId, Tool, ToolBody, ToolContext, ToolError, Turn, share,
 };
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 /// Says what it got.

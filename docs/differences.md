@@ -1279,6 +1279,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When Telegram refuses the marks of a complete answer, the answer stays as plain text. When a photo does not arrive, the person reads
   that something failed.
 - After a text was cut at the longest length, no later letter is added to it.
+- A conversation that starts from new gets a new session id, so a history outside of the agent does not bring the old messages back.
 
 ## ChatKit
 

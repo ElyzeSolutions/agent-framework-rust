@@ -39,13 +39,14 @@ impl ThreadItem {
         }
     }
 
-    /// True for an item that only the program and the model can see.
+    /// True for an item that only the program and the model can see. An unknown type with `hidden` in its name counts too.
     #[must_use]
     pub fn is_hidden(&self) -> bool {
-        matches!(
-            self.kind,
-            ItemKind::HiddenContext(_) | ItemKind::SdkHiddenContext(_)
-        )
+        match &self.kind {
+            ItemKind::HiddenContext(_) | ItemKind::SdkHiddenContext(_) => true,
+            ItemKind::Unknown(_) => self.kind.type_name().contains("hidden"),
+            _ => false,
+        }
     }
 
     /// The item for the browser, without the values that are only for the program. A hidden item gives none.

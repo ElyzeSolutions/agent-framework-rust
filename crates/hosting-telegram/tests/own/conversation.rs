@@ -212,6 +212,8 @@ async fn commands_go_to_their_bot() {
     };
     let runs: Vec<_> = site.agent.requests().iter().map(runs).collect();
     assert_eq!(runs, [Some(1), Some(1)], "the second session is a new one");
+    let ids = sessions(&site);
+    assert_ne!(ids[0], ids[1], "a history outside of the agent uses the id");
 }
 
 fn with_file(size: u64) -> FakeTransport {

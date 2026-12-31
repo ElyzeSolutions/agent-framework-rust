@@ -465,3 +465,12 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - Nested workflows with the same names stay apart.
 - Words of Mermaid, for example `end`, get another name inside of the drawing.
 - A picture needs a path and the program `dot`. There is no library for it.
+
+**Evaluation of a workflow**
+
+- An answer without a question of a person is scored with an empty question. Python leaves it out.
+- When some runs have an output and others do not, the results are `partial` and say how many. In Python the missing ones are not seen.
+- A finished run can also have an expected output.
+- When a program scores only the agents, the results of the workflow have no counts. Python adds the numbers of the agents.
+- A streamed answer is joined before it is scored. Python scores only its last part.
+- `WorkflowEvaluation::new_for_each_run` keeps the questions apart. In Python a question can see the conversations of the ones before it.

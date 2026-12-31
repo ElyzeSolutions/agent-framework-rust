@@ -1644,6 +1644,10 @@ framework, so a .NET program cannot read it.
 **Decisions of a person in an orchestration**
 
 - The id of an open request has the id of its turn, `turn/content`. So a late decision cannot answer the question of another turn.
+- `register_decided_runs` gives a worker a run with decisions that is ready to use, and `RemoteAgent::start_decided` starts it. The program
+  that starts it can stop: another one finds the run again, sends the decision or a cancel, and reads the end. Python and .NET leave this
+  orchestration to the program. After 50 turns the run goes on in a new instance, so its history has a limit.
+- `ask_all` asks several agents at the same time and waits for all of them, as `when_all` of Python does. There is no `when_any` for agents.
 
 **Private data**
 

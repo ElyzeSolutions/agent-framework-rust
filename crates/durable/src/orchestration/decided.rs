@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use agent_framework_core::ChatOptions;
+use agent_framework_core::types::Message;
 use chrono::{DateTime, TimeDelta, Utc};
 use durabletask::task_registry::Orchestration;
 use serde::{Deserialize, Serialize};
@@ -49,7 +50,8 @@ pub enum AfterWait {
 }
 
 /// How a run with decisions ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum DecidedEnd {
     /// The agent gave an answer without an open request.
     Answered,
@@ -107,45 +109,71 @@ impl OrchestratedAgent {
         decisions: Decisions,
     ) -> anyhow::Result<DecidedRun> {
         let mut request = request.clone();
+        loop {
+            match self.round(context, &mut request, session, decisions)? {
+                Round::End(run) => return Ok(*run),
+                Round::Next(decided) => {
+                    let next = self.request(context, &[decided], ChatOptions::default())?;
+                    request = follow(request, next);
+                }
+            }
+        }
+    }
+
+    /// One turn, and the time until each of its open requests has a decision.
+    pub(super) fn round(
+        &self,
+        context: &mut Orchestration<'_, '_>,
+        request: &mut RunRequest,
+        session: &DurableSession,
+        decisions: Decisions,
+    ) -> anyhow::Result<Round> {
         request.wait_for_response = true;
         let address = session.address()?.map(|address| address.to_string());
         let address = address.unwrap_or_default();
-        loop {
-            let status = |phase: &str, requests, end: Option<DateTime<Utc>>| {
-                json!(RunStatus {
-                    phase: phase.to_owned(),
-                    session: address.clone(),
-                    turn: request.correlation_id.clone(),
-                    requests,
-                    expires_at: end.map(time::write),
-                })
-            };
-            context
-                .context
-                .set_status(status("running", Vec::new(), None));
-            let answer = self.ask(context, &request, session)?;
-            let mut waiting = Waiting::new(
-                &request.correlation_id,
-                answer.response.user_input_requests(),
-            )?;
-            let end = if waiting.open().next().is_none() {
-                Some(DecidedEnd::Answered)
-            } else {
-                wait(context, &mut waiting, decisions, status)?
-            };
-            if let Some(end) = end {
-                return Ok(DecidedRun { end, answer });
-            }
-            let next = self.request(context, &[waiting.into_message()], ChatOptions::default())?;
-            // The options of the caller are for the whole run.
-            request = RunRequest {
-                options: request.options,
-                response_format: request.response_format,
-                enable_tool_calls: request.enable_tool_calls,
-                answer_as: request.answer_as,
-                ..next
-            };
-        }
+        let status = |phase: &str, requests, end: Option<DateTime<Utc>>| {
+            json!(RunStatus {
+                phase: phase.to_owned(),
+                session: address.clone(),
+                turn: request.correlation_id.clone(),
+                requests,
+                expires_at: end.map(time::write),
+            })
+        };
+        context
+            .context
+            .set_status(status("running", Vec::new(), None));
+        let answer = self.ask(context, request, session)?;
+        let requests = answer.response.user_input_requests();
+        let mut waiting = Waiting::new(&request.correlation_id, requests)?;
+        let end = if waiting.open().next().is_none() {
+            Some(DecidedEnd::Answered)
+        } else {
+            wait(context, &mut waiting, decisions, status)?
+        };
+        Ok(match end {
+            Some(end) => Round::End(Box::new(DecidedRun { end, answer })),
+            None => Round::Next(waiting.into_message()),
+        })
+    }
+}
+
+/// What comes after one turn of a run with decisions.
+pub(super) enum Round {
+    /// The run ended.
+    End(Box<DecidedRun>),
+    /// The agent must go on with these decisions.
+    Next(Message),
+}
+
+/// The next request of a run. The options of the caller are for the whole run.
+pub(super) fn follow(last: RunRequest, next: RunRequest) -> RunRequest {
+    RunRequest {
+        options: last.options,
+        response_format: last.response_format,
+        enable_tool_calls: last.enable_tool_calls,
+        answer_as: last.answer_as,
+        ..next
     }
 }
 

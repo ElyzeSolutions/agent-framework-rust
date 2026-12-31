@@ -15,11 +15,13 @@
 mod agent;
 mod answer;
 mod answers;
+mod decided;
 mod handle;
 pub(crate) mod polling;
 
 pub use agent::RemoteAgent;
 pub use answer::RunAnswer;
+pub use decided::{DecidedHandle, DecidedState};
 pub use handle::RunHandle;
 pub use polling::Polling;
 

@@ -23,8 +23,8 @@ use crate::session::{DurableSession, PLACE};
 /// - A turn that fails gives an answer with an error, and not an `Err`, because it is a finished turn of the conversation.
 #[derive(Clone)]
 pub struct RemoteAgent {
-    client: DurableClient,
-    name: String,
+    pub(super) client: DurableClient,
+    pub(super) name: String,
     info: AgentInfo,
 }
 
@@ -73,7 +73,7 @@ impl RemoteAgent {
         AgentSessionId::random(self.name.as_str()).with_version(self.client.version)
     }
 
-    fn address(&self, session: Option<&DurableSession>) -> Result<AgentSessionId> {
+    pub(super) fn address(&self, session: Option<&DurableSession>) -> Result<AgentSessionId> {
         let new = self.new_address();
         let Some(session) = session else {
             return Ok(new);

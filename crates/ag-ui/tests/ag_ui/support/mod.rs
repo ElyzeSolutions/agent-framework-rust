@@ -3,6 +3,7 @@
 mod approvals;
 mod client;
 mod contents;
+mod endpoint;
 mod flow;
 mod messages;
 mod resume;
@@ -20,6 +21,7 @@ pub use base64::Engine;
 pub use base64::prelude::BASE64_STANDARD as BASE64;
 pub use client::*;
 pub use contents::*;
+pub use endpoint::*;
 pub use flow::*;
 pub use messages::*;
 pub use resume::*;

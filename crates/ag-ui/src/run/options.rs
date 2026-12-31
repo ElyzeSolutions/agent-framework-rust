@@ -163,6 +163,12 @@ impl AgUiOptions {
         self
     }
 
+    /// Are conversations kept?
+    #[must_use]
+    pub fn has_snapshots(&self) -> bool {
+        self.snapshots.is_some()
+    }
+
     /// Uses the id of the thread as the id of the session, as old versions did. Two scopes with the same thread then share the
     /// memory of the agent, so use it only when a thread id cannot be guessed or belongs to one scope.
     pub const fn thread_id_as_session_id(mut self, is_on: bool) -> Self {

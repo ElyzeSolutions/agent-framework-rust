@@ -161,10 +161,12 @@ dependencies = [
 name = "agent-framework-rust-ag-ui"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust-ag-ui",
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
+ "axum",
  "base64 0.22.1",
  "bytes",
  "futures-util",
@@ -174,6 +176,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tokio",
+ "tower-service",
  "tracing",
  "uuid",
 ]

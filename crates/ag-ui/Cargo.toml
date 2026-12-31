@@ -13,27 +13,35 @@ name = "agent_framework_ag_ui"
 
 [features]
 default = ["reqwest"]
+# A route of an endpoint for a router.
+axum = ["dep:axum"]
 # The client gets the ready transport from an address.
 reqwest = ["agent-framework-rust-transport/reqwest"]
 
 [dependencies]
 agent-framework-rust-core.workspace = true
 agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
+axum = { version = "0.8", default-features = false, optional = true }
 base64.workspace = true
+bytes.workspace = true
 futures-util.workspace = true
 http.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+# Turns the feature on for the tests of this crate, so a run of the whole workspace has them too.
+agent-framework-rust-ag-ui = { path = ".", features = ["axum"] }
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-testkit.workspace = true
-bytes.workspace = true
-tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "test-util", "time"] }
+tower-service = "0.3"
 
 [lints]
 workspace = true

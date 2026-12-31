@@ -4,6 +4,7 @@
 //! while the agent works.
 //!
 //! - [`AgUiAgent`]: runs an agent for one request and gives the events.
+//! - [`Endpoint`]: the address of such an agent. The feature `axum` makes a route of it.
 //! - [`AgUiChatClient`]: a server of AG-UI as the model of an agent.
 //! - [`Event`] and [`RunInput`]: the types of the protocol.
 //! - [`messages_from_json`] and [`messages_to_json`]: messages of the protocol and of the framework.
@@ -13,6 +14,7 @@
 mod approvals;
 mod client;
 mod emit;
+mod endpoint;
 mod ids;
 mod json;
 mod messages;
@@ -33,6 +35,7 @@ pub use client::{
     join_updates, read_interrupts, read_resume,
 };
 pub use emit::{EventWriter, canonical_interrupt, run_finished};
+pub use endpoint::{Caller, Endpoint, EndpointBuilder, EventSource, Frames, Refusal};
 pub use json::read_object;
 pub use messages::{
     HOST_PAYLOAD, HOST_PAYLOAD_OMITTED, MAX_HOST_HISTORY_BYTES, MCP_HOST_PAYLOAD, MCP_RESULT,

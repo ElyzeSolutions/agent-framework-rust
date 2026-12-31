@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "Python only: a value of a wrong type is an error at run time. The Rust compiler refuses it."
+tests = [
+  "orchestrations/tests/test_orchestration_request_info.py::TestResolveRequestInfoFilter::test_raises_on_unsupported_type",
+]

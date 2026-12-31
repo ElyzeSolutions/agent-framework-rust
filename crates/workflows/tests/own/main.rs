@@ -1,6 +1,7 @@
 //! Own tests: behavior that only this library has, or that Microsoft does not test.
 #![cfg(test)]
 
+mod agent_host;
 mod as_agent;
 mod drawing;
 mod evaluations;

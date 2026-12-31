@@ -1266,6 +1266,19 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The calls of the manager for the facts and for the plan give back only text to it, without its thoughts.
 - .NET asks a person about the plan by default. Python does not, and so does Rust.
 
+## ChatKit
+
+- There is no package of OpenAI for Rust. The crate has the JSON of threads, items and events from `openai-chatkit` 1.6.6, and its tests
+  read examples that the package wrote. A widget is JSON without a check. A type that the crate does not know stays as it is.
+- The items of one conversion must be of one thread. A file that belongs to another thread is left out. Python converts both.
+- The function that loads files gets the complete attachment, not only the id.
+- The media type of a file comes from the browser. A text that is no media type counts as `application/octet-stream`.
+- An answer that comes in one body, without updates, is shown too. In Python it gives no event.
+- The time of an item has its zone. Python writes the local time of the server without a zone, and a browser in another zone shows a wrong
+  time.
+- The id of a message has 32 random letters, in Python 8. With 8, two messages of a large program can get the same id.
+- `for_browser` removes hidden items and the metadata of files from an event. In Python the server of the ChatKit package does it.
+
 ## Microsoft Foundry
 
 **Connection**

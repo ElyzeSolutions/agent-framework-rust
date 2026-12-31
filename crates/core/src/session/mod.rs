@@ -4,6 +4,8 @@ mod finite;
 pub mod keys;
 mod state;
 
+use std::any::Any;
+use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -37,6 +39,7 @@ struct Inner {
 struct Data {
     service_id: Option<Value>,
     state: State,
+    notes: BTreeMap<String, Arc<dyn Any + Send + Sync>>,
 }
 
 /// The form in JSON.
@@ -168,6 +171,17 @@ impl Session {
         self.lock().state.revision()
     }
 
+    /// What a store wrote about its copy of this session, for example the version that it loaded. `place` names the copy.
+    #[must_use]
+    pub fn store_note<T: Clone + 'static>(&self, place: &str) -> Option<T> {
+        self.lock().notes.get(place)?.downcast_ref().cloned()
+    }
+
+    /// Keeps a note of a store. It belongs to this process: it is not in the JSON, and it is no change of the session.
+    pub fn set_store_note<T: Send + Sync + 'static>(&self, place: &str, note: T) {
+        self.lock().notes.insert(place.to_owned(), Arc::new(note));
+    }
+
     /// Takes the session for one run. The session is free again when the lease is dropped.
     ///
     /// # Errors
@@ -218,6 +232,7 @@ impl<'de> Deserialize<'de> for Session {
         let data = Data {
             service_id: saved.service_session_id,
             state: State::from_json(saved.state),
+            ..Data::default()
         };
         Ok(Self::from_parts(saved.session_id, data))
     }

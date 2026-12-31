@@ -4,7 +4,7 @@
 //! [`Error::detail`](agent_framework_core::types::Error::detail).
 
 use agent_framework_core::types::{Error, ErrorKind};
-use agent_framework_transport::{ServiceError, TransportError};
+use agent_framework_transport::{ServiceError, TransportError, header_text};
 use http::{HeaderMap, StatusCode};
 use serde_json::Value;
 
@@ -30,7 +30,7 @@ pub fn service_error(status: StatusCode, headers: &HeaderMap, body: &[u8], model
 pub(crate) fn read_error(status: StatusCode, headers: &HeaderMap, body: &[u8]) -> ServiceError {
     let json: Value = serde_json::from_slice(body).unwrap_or_default();
     let text = |key: &str| json.get(key).and_then(Value::as_str);
-    let code = header(headers, "x-amzn-errortype").or_else(|| text("__type"));
+    let code = header_text(headers, "x-amzn-errortype").or_else(|| text("__type"));
     let message = text("message").or_else(|| text("Message"));
     ServiceError::new(status, headers.clone(), body.to_vec())
         .with_code(code.map(short_name))
@@ -95,11 +95,6 @@ pub(super) fn interrupted(detail: Interrupted, cause: Option<TransportError>) ->
     .with_detail(detail)
 }
 
-fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
-    let value = headers.get(name)?.to_str().ok()?.trim();
-    Some(value).filter(|value| !value.is_empty())
-}
-
 pub(super) fn request_id(headers: &HeaderMap) -> Option<&str> {
-    header(headers, "x-amzn-requestid")
+    header_text(headers, "x-amzn-requestid")
 }

@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use super::citations::add_search_documents;
 use super::computer::close_computer_calls;
-use super::errors::{ServiceError, failed, unreadable};
+use super::errors::{error_of, failed, unreadable};
 use super::items::Items;
 use super::json::{Fields, RawJson};
 use super::lifecycle::Reply;
@@ -25,10 +25,11 @@ fn read_once(json: &RawJson, context: &AnswerContext) -> Result<ChatResponse> {
         // A gateway can send an error with a status of success.
         return Err(
             match reply.error.as_ref().filter(|error| !error.is_null()) {
-                Some(error) => failed(ServiceError {
-                    status: Some(StatusCode::OK),
-                    ..ServiceError::of(error)
-                }),
+                Some(error) => {
+                    let mut cause = error_of(error);
+                    cause.status = Some(StatusCode::OK);
+                    failed(cause)
+                }
                 None => unreadable(NotAnAnswer),
             },
         );

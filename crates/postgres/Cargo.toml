@@ -1,0 +1,38 @@
+[package]
+name = "agent-framework-rust-postgres"
+description = "A vector store in PostgreSQL with pgvector for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_postgres"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-sql.workspace = true
+agent-framework-rust-types.workspace = true
+agent-framework-rust-vectors.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+rustls.workspace = true
+# The certificates that the operating system trusts, as the HTTP client of the other crates does it.
+rustls-platform-verifier.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+tokio-postgres.workspace = true
+tokio-postgres-rustls.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-sql = { workspace = true, features = ["testing"] }
+agent-framework-rust-vectors = { workspace = true, features = ["conformance"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

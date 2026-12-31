@@ -5,7 +5,7 @@ use std::fmt;
 use agent_framework_core::types::{ChatResponse, Content, Message, Raw, Result, Role};
 use http::StatusCode;
 
-use super::errors::{ServiceError, failed, invalidated, unreadable};
+use super::errors::{failed, invalidated, read_error, unreadable};
 use super::events::finish_reason;
 use super::json::{Fields, RawJson};
 use super::{AnswerContext, blocks, usage};
@@ -17,11 +17,9 @@ pub(super) fn read(json: &RawJson, context: &AnswerContext) -> Result<ChatRespon
     {
         // A gateway can send an error with a status of success.
         return Err(if answer.field("error").is_some() {
-            failed(ServiceError {
-                status: Some(StatusCode::OK),
-                headers: context.headers.clone(),
-                ..ServiceError::read(&answer)
-            })
+            let mut cause = read_error(&answer, &context.headers);
+            cause.status = Some(StatusCode::OK);
+            failed(cause)
         } else {
             unreadable(NotAnAnswer)
         });

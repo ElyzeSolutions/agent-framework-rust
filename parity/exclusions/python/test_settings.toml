@@ -46,3 +46,19 @@ tests = [
 [[exclude]]
 reason = "In Rust each setting is read alone, so one cannot change another one."
 tests = ["core/tests/core/test_settings.py::TestMutuallyExclusive::test_other_fields_unaffected"]
+
+[[exclude]]
+reason = "The address is a text or a secret here, so the compiler refuses numbers, bytes and maps."
+tests = ["duckdb/tests/duckdb/test_settings.py::test_invalid_uri_rejected_without_echoing_value"]
+
+[[exclude]]
+reason = "Python takes a map with options for the pool of its driver. The builder has a method for each option, so the compiler refuses an unknown one, and `opener` gives a program all the options of the driver."
+tests = [
+  "oracle/tests/oracle/test_settings.py::test_pool_parameter_unsupported_by_installed_driver_fails",
+  "oracle/tests/oracle/test_settings.py::test_pool_parameters_forward_installed_driver_options_not_in_settings",
+  "oracle/tests/oracle/test_settings.py::test_unknown_explicit_pool_parameter_fails_without_connecting",
+]
+
+[[exclude]]
+reason = "The database of a program has a type here, so the compiler refuses another object."
+tests = ["oracle/tests/oracle/test_settings.py::test_invalid_client_type_is_rejected"]

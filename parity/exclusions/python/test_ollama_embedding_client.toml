@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "The test calls a real server with a real model. Our tests never do that. Other tests check the same requests without the server."
+tests = ["ollama/tests/ollama/test_ollama_embedding_client.py::test_ollama_embedding_integration"]
+
+[[exclude]]
+reason = "The test takes the model away from a finished client. In Rust a client without a model is not built, and nobody can change it later."
+tests = ["ollama/tests/ollama/test_ollama_embedding_client.py::test_ollama_embedding_get_embeddings_no_model_raises"]

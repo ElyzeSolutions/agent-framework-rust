@@ -1,0 +1,35 @@
+[package]
+name = "agent-framework-rust-duckdb"
+description = "A vector store in DuckDB for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_duckdb"
+
+[features]
+# The crate `duckdb`. It needs the library of DuckDB, which is a big C++ program, so it is not a default.
+driver = ["dep:duckdb"]
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-sql.workspace = true
+agent-framework-rust-types.workspace = true
+agent-framework-rust-vectors.workspace = true
+duckdb = { workspace = true, optional = true }
+tokio = { workspace = true, features = ["sync"] }
+uuid.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-sql = { workspace = true, features = ["testing"] }
+agent-framework-rust-vectors = { workspace = true, features = ["conformance"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

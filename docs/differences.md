@@ -2069,6 +2069,10 @@ framework, so a .NET program cannot read it.
   times without harm says so with its kind.
 - The entity does not compare the prepared request of a second delivery with the one of the first delivery. The id of the turn decides.
 - A program that uses a journal removes old notes itself, once in an hour and beside a turn.
+- The notes about a turn go away when the scheduler gives out the state that has the turn. A `delete` with a journal ends the
+  conversation first, and the entity then sends itself the signal `forget_notes`, which removes the notes from before the delete. It comes
+  again until the store has done it. Without a journal there is no signal.
+- An item that `Runner` runs keeps its place until its code ends, also when the caller drops the request. `stop` waits for it.
 - `CosmosJournal` (crate `agent-framework-rust-cosmos`, feature `journal`) is the journal for workers on more than one machine. The notes
   about one turn have at most 2 MB there. A turn with more fails with a clear error.
 - A turn that is running keeps one thread for its item, because the SDK calls the code of an entity directly. A worker runs 100 items at

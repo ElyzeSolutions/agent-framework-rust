@@ -26,6 +26,8 @@ pub(crate) struct Delivery {
     signals: Signals,
     /// A handler asked for a new delivery.
     is_given_back: Arc<AtomicBool>,
+    /// An operation changed the state of the entity. The scheduler saves it after the last one.
+    has_new_state: Arc<AtomicBool>,
 }
 
 impl Delivery {
@@ -34,12 +36,18 @@ impl Delivery {
             runtime,
             signals,
             is_given_back: Arc::default(),
+            has_new_state: Arc::default(),
         }
     }
 
     pub(crate) fn is_given_back(&self) -> bool {
         self.is_given_back.load(Ordering::Acquire)
     }
+}
+
+/// A mark of the delivery on this thread.
+fn mark(of: impl FnOnce(&Delivery) -> &Arc<AtomicBool>) -> Option<Arc<AtomicBool>> {
+    DELIVERY.with_borrow(|delivery| delivery.as_ref().map(|delivery| Arc::clone(of(delivery))))
 }
 
 thread_local! {
@@ -105,17 +113,24 @@ pub(crate) fn entity(handler: Arc<dyn EntityHandler>) -> Box<Entity> {
         let input = context.optional_input()?;
         let state = context.raw_state().map(str::to_owned);
         let is_signal = context.is_signal();
+        let has_new_state = mark(|delivery| &delivery.has_new_state);
+        let is_new = |mark: &Arc<AtomicBool>| mark.load(Ordering::Acquire);
+        let is_saved = !has_new_state.as_ref().is_some_and(is_new);
         let reply = wait(move |ending| {
             let call = EntityCall {
                 entity,
                 operation,
                 input,
                 state,
+                is_saved,
                 is_signal,
                 ending,
             };
             Box::pin(async move { handler.call(call).await })
         })?;
+        if let Some(mark) = has_new_state.filter(|_| reply.state != StateWrite::Keep) {
+            mark.store(true, Ordering::Release);
+        }
         commit(context, reply)
     })
 }

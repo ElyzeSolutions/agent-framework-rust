@@ -53,15 +53,15 @@ impl Settings {
     }
 
     /// Removes the conversation with all proofs. A state that this program cannot read stays.
-    pub(super) async fn delete(&self, call: &EntityCall) -> Result<EntityReply> {
+    pub(super) fn delete(&self, call: &EntityCall) -> Result<EntityReply> {
         self.open(call)?;
-        Ok(self.gone(call).await)
+        Ok(self.gone(call))
     }
 
-    pub(super) async fn gone(&self, call: &EntityCall) -> EntityReply {
-        self.forget_session(&call.entity.to_string()).await;
+    pub(super) fn gone(&self, call: &EntityCall) -> EntityReply {
         EntityReply {
             state: StateWrite::Delete,
+            signals: self.forget_later(call).into_iter().collect(),
             ..EntityReply::default()
         }
     }

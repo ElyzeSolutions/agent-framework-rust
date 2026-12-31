@@ -14,7 +14,7 @@ use super::failure::{WRONG_FORM, code, failed};
 use super::guard::Progress;
 use super::old::Opened;
 use super::run::{Work, heard};
-use super::{HistoryMode, Settings, cleanup, replace, session};
+use super::{HistoryMode, PAUSE, Settings, cleanup, replace, session};
 use crate::history::{fill, load, mark_inputs};
 use crate::invalid;
 use crate::journal::{Claim, JournalObserver, Left, TurnJournal, TurnKey};
@@ -26,8 +26,6 @@ use crate::worker::{EntityCall, EntityReply, Fault};
 
 /// A second delivery looks this often whether the first worker is done.
 const LOOK: Duration = Duration::from_millis(500);
-/// After an error of the store of the notes.
-const PAUSE: Duration = Duration::from_secs(1);
 
 /// A tool or a caller can give such a value, and the model can write one.
 const TOO_DEEP: &str = "A message of this turn has JSON that is nested too deep to be saved.";
@@ -60,7 +58,9 @@ impl Settings {
         let session_id = session::source_id(&old, &own)?;
         let request = read(call.input.clone().unwrap_or_default())?;
         let id = request.correlation_id.as_str();
-        self.forget_saved(&own, &old).await;
+        if call.is_saved {
+            self.forget_saved(&own, &old).await;
+        }
         self.tidy_notes();
         if let Some(answer) = old.response(id, self.now())? {
             let result = Some(reply(&old, id, &answer)?);

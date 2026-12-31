@@ -49,6 +49,9 @@ const MIGRATE: &str = "migrate";
 /// The name of .NET, so that each program understands a signal of the other one.
 const CHECK_END: &str = "CheckAndDeleteIfExpired";
 
+/// After an error of the store of the notes.
+const PAUSE: Duration = Duration::from_secs(1);
+
 /// How an agent gets the older messages of its conversation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -357,11 +360,13 @@ impl Settings {
         } else if is(cleanup::CHECK) {
             Ok(self.check_results(&call)?)
         } else if is(DELETE) {
-            Ok(self.delete(&call).await?)
+            Ok(self.delete(&call)?)
         } else if is(MIGRATE) {
             Ok(self.migrate(&call)?)
         } else if is(CHECK_END) {
-            Ok(self.check_end(&call).await?)
+            Ok(self.check_end(&call)?)
+        } else if is(notes::FORGET) {
+            self.forget_notes(&call).await
         } else {
             let text = format!(
                 "Agent entity operation '{}' is not supported.",

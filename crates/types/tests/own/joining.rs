@@ -233,6 +233,40 @@ fn a_signature_goes_to_its_reasoning() {
 }
 
 #[test]
+fn signatures_of_two_reasonings_in_turns_go_to_their_parts() {
+    let signature = |id: &str| reasoning(id, None, Some(&format!("signature-{id}")));
+    let part = |id: &str, number: u8, text: &str| {
+        in_part(reasoning(id, Some(text), None), &format!("{id}:{number}"))
+    };
+    let signed = |id: &str, text: &str| {
+        let data = format!("signature-{id}");
+        in_part(reasoning(id, Some(text), Some(&data)), &format!("{id}:0"))
+    };
+    let contents = joined(vec![
+        signature("a"),
+        signature("b"),
+        // One more update of the first item.
+        reasoning("a", None, None),
+        part("b", 0, "second"),
+        part("a", 0, "fir"),
+        part("a", 0, "st"),
+        part("a", 1, "third"),
+    ]);
+    // The place of an item is the one of its first update.
+    assert_eq!(
+        contents,
+        [
+            signed("a", "first"),
+            signed("b", "second"),
+            part("a", 1, "third")
+        ]
+    );
+    // An item without a part keeps its own signature.
+    let contents = joined(vec![signature("a"), signature("b"), part("b", 0, "second")]);
+    assert_eq!(contents, [signature("a"), signed("b", "second")]);
+}
+
+#[test]
 fn a_reasoning_between_two_texts_keeps_them_apart() {
     let stream = vec![
         Content::text("a"),
@@ -336,26 +370,6 @@ fn a_finished_answer_does_not_change_again() {
     assert_eq!(
         ChatResponse::from_updates(response.to_updates()).unwrap(),
         response
-    );
-}
-
-#[test]
-#[ignore = "finding 12"]
-fn review_interleaved_reasoning_signatures_follow_their_parts() {
-    let contents = joined(vec![
-        reasoning("a", None, Some("signature-a")),
-        reasoning("b", None, Some("signature-b")),
-        in_part(reasoning("a", Some("first"), None), "a:0"),
-        in_part(reasoning("b", Some("second"), None), "b:0"),
-    ]);
-    assert_eq!(contents.len(), 2);
-    assert_eq!(
-        serde_json::to_value(&contents[0]).unwrap()["protected_data"],
-        "signature-a"
-    );
-    assert_eq!(
-        serde_json::to_value(&contents[1]).unwrap()["protected_data"],
-        "signature-b"
     );
 }
 

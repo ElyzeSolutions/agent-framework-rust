@@ -74,6 +74,8 @@ features! {
     MEM0 = 69, "mem0";
     /// The client of Microsoft Purview was used.
     PURVIEW = 70, "purview";
+    /// An agent answered a screen through AG-UI.
+    AG_UI = 72, "ag_ui";
     /// A shell tool ran a command.
     TOOLS_SHELL = 79, "tools.shell";
     /// The memory in Azure Cosmos DB took part in a run.

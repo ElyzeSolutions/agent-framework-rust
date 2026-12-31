@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "A switch for servers that already have sessions of an older Python version. Two tenants can then share a session, and there is no older Rust version."
+tests = [
+    "ag-ui/tests/ag_ui/test_snapshots.py::test_internal_session_id_supports_deprecated_legacy_mapping",
+]
+
+[[exclude]]
+reason = "The test asks at run time whether an object is a store. In Rust the compiler knows it."
+tests = [
+    "ag-ui/tests/ag_ui/test_snapshots.py::test_in_memory_snapshot_store_satisfies_snapshot_store_protocol",
+]

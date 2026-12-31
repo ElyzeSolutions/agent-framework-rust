@@ -34,7 +34,7 @@ impl Run {
                         ToolStatus::Completed
                     };
                     answered.push((place, status));
-                    Slot::finished(one.call, vec![one.result])
+                    Slot::answered(*one)
                 }
                 Step::Wait(call) => Slot::finished(call, Vec::new()),
                 Step::Run(executable) => {

@@ -106,6 +106,15 @@ impl Open {
     }
 }
 
+/// All questions that a run left in the session, in the order of the agent. A question that nobody asked the caller yet is there too.
+///
+/// # Errors
+///
+/// The session is damaged.
+pub fn waiting_approvals(session: &Session) -> Result<Vec<Content>> {
+    Ok(Open::read(session)?.pending)
+}
+
 /// The questions of a session that a caller can answer now.
 #[derive(Debug, Default)]
 pub struct OpenApprovals {

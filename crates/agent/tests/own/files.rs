@@ -3,12 +3,8 @@
 use std::fs;
 use std::io;
 use std::path::Path;
-#[cfg(unix)]
-use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
-#[cfg(unix)]
-use std::time::Duration;
 
 use agent_framework_agent::files::MoveFile;
 use agent_framework_agent::{
@@ -252,12 +248,16 @@ async fn a_corrupt_session_stays_when_it_cannot_go_aside() {
     }
 }
 
-#[cfg(unix)]
-mod unix {
+mod links {
     use super::*;
 
+    /// Only Unix has a pipe with a name in a folder.
+    #[cfg(unix)]
     #[tokio::test(flavor = "multi_thread")]
     async fn a_corrupt_session_that_somebody_replaced_does_not_go_aside() {
+        use std::process::Command;
+        use std::time::Duration;
+
         let (_folder, _, store) = files();
         let path = store.path_of(&key()).unwrap();
         // Each read of a pipe gives something else.
@@ -283,7 +283,7 @@ mod unix {
         let target = folder.path().join("other.json");
         fs::write(&target, "mine").unwrap();
         let link = store.path_of(&key()).unwrap();
-        std::os::unix::fs::symlink(&target, &link).unwrap();
+        agent_framework_testkit::symlink(&target, &link).unwrap();
         for error in [
             store.load(&key()).await.err(),
             store.save(&key(), &Session::new()).await.err(),
@@ -305,7 +305,7 @@ mod unix {
             let session = Session::with_id(real.as_str());
             history.save(&session, &old).await.unwrap();
             let target = history.path_of(&real);
-            std::os::unix::fs::symlink(target, history.path_of(&link)).unwrap();
+            agent_framework_testkit::symlink(target, history.path_of(&link)).unwrap();
             // The same message two times. The second save finds it, when it waits for the first one.
             let saves = [real, link].map(|id| {
                 let history = history.clone();

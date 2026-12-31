@@ -1,14 +1,15 @@
-//! One server with two protocols has one agent.
+//! One server with several protocols has one agent.
 
 use std::sync::Arc;
 
-use agent_framework_core::Agent;
 use agent_framework_core::types::Result;
+use agent_framework_core::{Agent, AgentSetup};
 use agent_framework_foundry_hosting::{
     AgentSource, FoundryServer, HostConfig, MemoryStateStores, Protocol, WorkflowSource,
 };
 use agent_framework_foundry_hosting_a2a::{A2AHost, A2AWorkflowHost};
 use agent_framework_foundry_hosting_invocations::InvocationsHost;
+use agent_framework_foundry_hosting_responses::{MemoryResponses, ResponsesHost};
 use agent_framework_testkit::ActingAgent;
 use serde_json::{Value, json};
 
@@ -23,8 +24,9 @@ impl Protocol for Both {
 }
 
 fn agent(id: &str, says: &str) -> Arc<dyn Agent> {
-    let agent = ActingAgent::saying(says).with_info(|info| info.id = id.into());
-    Arc::new(agent)
+    let agent = ActingAgent::streaming(&[says]).with_info(|info| info.id = id.into());
+    // The Responses host asks for it.
+    Arc::new(agent.with_setup(AgentSetup::default()))
 }
 
 /// Both hosts keep their sessions in the same place.
@@ -35,16 +37,42 @@ fn both(first: Arc<dyn Agent>, second: Arc<dyn Agent>) -> Both {
     Both(a2a, invocations)
 }
 
+fn responses(agent: Arc<dyn Agent>) -> ResponsesHost {
+    ResponsesHost::new(AgentSource::from_shared(agent))
+        .responses(Arc::new(MemoryResponses::default()))
+        .state(Arc::new(MemoryStateStores::new()))
+}
+
+struct All(Both, ResponsesHost);
+
+impl Protocol for All {
+    fn install(self, server: FoundryServer) -> Result<FoundryServer> {
+        server.with(self.0)?.with(self.1)
+    }
+}
+
 #[tokio::test]
-async fn both_protocols_reach_the_same_agent() {
+async fn all_protocols_reach_the_same_agent() {
     let agent = agent("concierge", "ok");
-    let mut caller = Caller::local(both(Arc::clone(&agent), agent));
+    let two = both(Arc::clone(&agent), Arc::clone(&agent));
+    let mut caller = Caller::local(All(two, responses(agent)));
+    for (path, body, place) in [
+        // The Responses host reads the updates, and only the first run of the agent has some.
+        (
+            "/responses",
+            json!({"input": "hello"}),
+            "/output/0/content/0/text",
+        ),
+        ("/invocations", json!({"messages": "hello"}), "/response"),
+    ] {
+        caller.path = path.to_owned();
+        let (status, _, body) = caller.post(body.to_string()).await;
+        assert_eq!(status, 200, "{body}");
+        let body: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(body.pointer(place), Some(&json!("ok")), "{body}");
+    }
+    caller.path = "/a2a".to_owned();
     assert_eq!(answer(&caller.send(text("hello")).await), ["ok"]);
-    caller.path = "/invocations".to_owned();
-    let (status, _, body) = caller.post(json!({"messages": "hello"}).to_string()).await;
-    assert_eq!(status, 200, "{body}");
-    let body: Value = serde_json::from_str(&body).unwrap();
-    assert_eq!(body["response"], "ok");
 }
 
 #[test]
@@ -54,6 +82,12 @@ fn a_second_agent_or_a_second_time_is_refused() {
         .with(both(agent("one", ""), agent("two", "")))
         .unwrap_err();
     assert!(error.message().contains("A2A and Invocations"), "{error}");
+
+    let one = both(agent("one", ""), agent("one", ""));
+    let error = server()
+        .with(All(one, responses(agent("two", ""))))
+        .unwrap_err();
+    assert!(error.message().contains("A2A and Responses"), "{error}");
 
     let workflow = WorkflowSource::new(|_| async { unreachable!("no request comes") });
     let state = Arc::new(MemoryStateStores::new());

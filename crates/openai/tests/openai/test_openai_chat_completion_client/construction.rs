@@ -1,7 +1,8 @@
 //! Making a client.
 
-use agent_framework_core::ChatClient;
+use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::ErrorKind;
+use agent_framework_core::{Agent as _, ChatClient};
 use agent_framework_openai::client::Environment;
 use agent_framework_openai::completions::{
     OpenAiChatCompletionClient, OpenAiChatCompletionClientBuilder,
@@ -113,4 +114,13 @@ fn test_serialize_with_org_id() {
     assert_eq!(settings["model"], "test_model");
     assert_eq!(settings["org_id"], "test_org_id");
     assert!(settings.get("header_names").is_none());
+}
+
+#[test]
+fn test_agent_accepts_openai_chat_completion_clients() {
+    let client = from(environment()).build().unwrap();
+    let agent = ChatAgent::builder(client).instructions("test agent");
+    let agent = agent.build().unwrap();
+    assert_eq!(agent.client().info().model.as_deref(), Some("test_model"));
+    assert!(!agent.info().id.is_empty());
 }

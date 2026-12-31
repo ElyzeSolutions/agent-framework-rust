@@ -35,7 +35,6 @@ new = [
   "OAuthConsentLinkPolicyTests.cs::OAuthConsentLinkPolicyTests::IsAllowed_ConfiguredAllowlist_MatchesExactOrigins",
   "OAuthConsentLinkPolicyTests.cs::OAuthConsentLinkPolicyTests::Constructor_InvalidConfiguredOrigin_Throws",
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_SingleConsentError_ReturnsTrueWithUrlAndToolName",
-  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_IsSourceTypeAgnostic_ReturnsTrue",
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_MultipleConsentErrors_ReturnsAll",
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_MixedWithNonConsentError_ReturnsFalse",
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_NoJsonPayload_ReturnsFalse",
@@ -336,4 +335,10 @@ tests = [
 reason = "A Rust source has no lifetime to compare: it has one agent for all requests, or a function that makes one for each request. `RegisterHostedAgent_InstanceAndFactory_Throws` covers one of each."
 tests = [
   "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SameFactoryWithDifferentLifetime_Throws",
+]
+
+[[skip]]
+reason = "Python wins: only a source of the type `mcp` or `a2a_preview` can ask for a consent. See \"Toolboxes\" in `docs/differences.md`."
+tests = [
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_IsSourceTypeAgnostic_ReturnsTrue",
 ]

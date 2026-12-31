@@ -490,3 +490,15 @@ async fn answers_that_do_not_fit_change_nothing() {
     scene.run([yes.clone(), yes].concat()).await;
     assert_eq!(scene.runs(), 1);
 }
+
+#[tokio::test]
+async fn a_question_says_which_arguments_the_program_sets() {
+    let input = file("a.txt");
+    let mut scene = Scene::new([Script::new([vec![waits(DELETE, &input)]])]);
+    let tool = delete(&scene.runs);
+    let tool = tool.change(|spec| spec.forced_arguments = ["file".to_owned()].into());
+    scene.agent = scene.fake.builder().tools(tool).build().unwrap();
+    let answer = scene.run("Delete a.txt").await;
+    let question = answer.user_input_requests().next().unwrap();
+    assert!(question.forced_arguments().eq(["file"]));
+}

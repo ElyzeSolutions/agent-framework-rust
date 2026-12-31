@@ -10,7 +10,7 @@ use std::sync::Arc;
 use agent_framework_core::Agent;
 use agent_framework_core::telemetry::features;
 use agent_framework_core::types::{Error, Result};
-use agent_framework_workflows::{AgentExecutor, BoxError, Executor, Workflow};
+use agent_framework_workflows::{AgentExecutor, BoxError, Conversation, Executor, Workflow};
 
 pub use agent::AgentManager;
 pub use manager::{GroupChatDecision, GroupChatManager, GroupChatState, RoundRobinManager};
@@ -19,6 +19,7 @@ pub use output::AgentOrchestrationOutput;
 use crate::approval::{AgentApproval, Approvals, approval_settings};
 use crate::conversation::{Termination, termination_settings};
 use crate::invalid;
+use crate::leader::{Leader, MakeManager};
 use crate::participant::Participant;
 use crate::settings::{Settings, Usual, shared_settings};
 use crate::team::{Team, check_names, connect};
@@ -27,8 +28,6 @@ use orchestrator::Orchestrator;
 
 const DEFAULT_ID: &str = "group_chat_orchestrator";
 const DEFAULT_ROUNDS: usize = 40;
-
-type MakeManager = Arc<dyn Fn() -> Arc<dyn GroupChatManager> + Send + Sync>;
 
 /// Builds a workflow in which the participants talk with each other, one at a time. An orchestrator says who speaks next.
 ///
@@ -66,7 +65,7 @@ pub struct GroupChatBuilder {
     settings: Settings,
     approvals: Approvals,
     termination: Termination,
-    manager: Option<MakeManager>,
+    manager: Option<MakeManager<dyn GroupChatManager>>,
     id: Option<Arc<str>>,
     orchestrator_name: Option<String>,
     max_rounds: Option<usize>,
@@ -110,7 +109,8 @@ impl GroupChatBuilder {
         self.manager(move || AgentManager::new(Arc::clone(&agent)))
     }
 
-    /// Lets a manager of your own lead the chat. Each [`GroupChatBuilder::build`] calls the function one time.
+    /// Lets a manager of your own lead the chat. Each [`GroupChatBuilder::build`] calls the function one time. So does an agent of the
+    /// workflow when another session begins.
     pub fn manager<M: GroupChatManager + 'static>(
         mut self,
         make: impl Fn() -> M + Send + Sync + 'static,
@@ -171,8 +171,8 @@ impl GroupChatBuilder {
         self.approvals.check(&self.participants)?;
         let executors = self.participants.iter().map(|one| self.executor(one));
         let executors = executors.collect::<Result<Vec<_>>>()?;
-        let manager = make();
-        let id = self.id.clone().or_else(|| manager.id());
+        let manager = Leader::new(make);
+        let id = self.id.clone().or_else(|| manager.get().id());
         let id = id.unwrap_or_else(|| DEFAULT_ID.into());
         let name = self.orchestrator_name.as_deref();
         let name = name.filter(|name| !name.is_empty()).unwrap_or(&id);
@@ -189,7 +189,11 @@ impl GroupChatBuilder {
         settings.max_iterations.get_or_insert(rounds);
         let extra = std::slice::from_ref(&orchestrator);
         let builder = settings.start(
-            (features::ORCHESTRATION_GROUP_CHAT, "GroupChat"),
+            (
+                features::ORCHESTRATION_GROUP_CHAT,
+                "GroupChat",
+                Conversation::Kept,
+            ),
             &orchestrator,
             &executors,
             Usual::None,

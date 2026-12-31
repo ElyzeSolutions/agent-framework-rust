@@ -36,7 +36,7 @@ pub use journal::{Journal, JournalReader, Missed};
 pub use owner::{Owner, scoped_session_key};
 pub use sessions::RecentSessions;
 pub use shelf::{Shelf, ShelfLimits};
-pub use state::{AgentState, OpenSession};
+pub use state::{AgentState, OpenSession, unless_stopped};
 pub use turns::{TurnGuard, Turns};
 pub use work::{Outlet, StopAtDrop, Work};
 #[cfg(feature = "workflows")]

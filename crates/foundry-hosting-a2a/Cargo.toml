@@ -40,8 +40,9 @@ uuid.workspace = true
 
 [dev-dependencies]
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }
-# One server can have both protocols.
+# One server can have all protocols.
 agent-framework-rust-foundry-hosting-invocations = { path = "../foundry-hosting-invocations", default-features = false }
+agent-framework-rust-foundry-hosting-responses = { path = "../foundry-hosting-responses", default-features = false }
 agent-framework-rust-testkit.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "test-util", "time"] }
 # Sends requests to the router without a port.

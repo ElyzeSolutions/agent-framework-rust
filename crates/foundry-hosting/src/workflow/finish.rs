@@ -85,7 +85,10 @@ impl HostedWorkflowRun {
             return Ok(());
         }
         self.check_claim().await?;
-        if let Some(own) = self.record.as_ref().map(|own| own.value.clone()) {
+        if let Some(own) = self.last_record().await? {
+            if own.status == Status::Completed {
+                return Ok(());
+            }
             self.save(Record {
                 status: Status::Blocked,
                 ..own
@@ -101,5 +104,17 @@ impl HostedWorkflowRun {
         }
         self.is_claimed = false;
         Ok(())
+    }
+
+    /// The record of this turn as it is in the store. A save can be done there although the store said that it failed.
+    async fn last_record(&mut self) -> Result<Option<Record>> {
+        let Some(own) = &self.record else {
+            return Ok(None);
+        };
+        let id = &own.value.binding.response_id;
+        if let Some(now) = self.claim.bindings.response(id).await? {
+            self.record = Some(now);
+        }
+        Ok(self.record.as_ref().map(|own| own.value.clone()))
     }
 }

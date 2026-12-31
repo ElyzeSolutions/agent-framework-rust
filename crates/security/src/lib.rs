@@ -14,6 +14,7 @@ mod claim;
 mod digest;
 mod enforcer;
 mod facts;
+mod host_gate;
 mod instructions;
 mod label;
 #[cfg(feature = "mcp")]

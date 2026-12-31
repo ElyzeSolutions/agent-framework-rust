@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::{Content, ContentKind, Error};
+use agent_framework_core::types::{Content, Error};
 use agent_framework_core::{
     ArgumentError, ChatClient, Middleware, MiddlewareFuture, Next, Session, Tool, ToolCall,
     ToolContext, ToolError,
@@ -138,13 +138,8 @@ impl LabelTracker {
         self.tools.to_vec()
     }
 
-    /// The label of a content that nobody says anything about.
-    pub(crate) fn default_label(&self) -> Label {
-        Label::new(self.integrity, self.confidentiality)
-    }
-
     /// Looks at the call, and publishes what the policy and the tool need. The answer is the label of a result without a claim.
-    fn prepare(&self, call: &mut ToolCall) -> Result<(Arc<Preflight>, Label), Error> {
+    pub(crate) fn prepare(&self, call: &mut ToolCall) -> Result<(Arc<Preflight>, Label), Error> {
         let scope = self.scope_of(call);
         let tool = call.tool().clone();
         let policy = ToolPolicy::of(&tool, self.confidentiality);
@@ -196,6 +191,26 @@ impl LabelTracker {
         metadata.insert(published);
         metadata.insert(Arc::clone(&preflight));
         Ok((preflight, usual))
+    }
+
+    /// Labels an answer that somebody gave in the place of the tool, before all middleware.
+    pub(crate) fn label_answer(
+        &self,
+        call: &mut ToolCall,
+        contents: Vec<Content>,
+    ) -> Result<Vec<Content>, Error> {
+        let (preflight, usual) = self.prepare(call)?;
+        let labeler = Labeler {
+            scope: &preflight.security.scope,
+            tool: call.tool().name(),
+            usual: &usual,
+            arguments: &preflight.labels.arguments,
+            known: &preflight.security.labels,
+            guidance: &[],
+            hides: self.hides,
+            before: &preflight.labels.context,
+        };
+        Ok(labeler.label(contents)?.0)
     }
 
     async fn track(&self, call: &mut ToolCall, next: Next<'_, ToolCall>) -> Result<(), ToolError> {
@@ -273,14 +288,7 @@ fn settle(
         // The engine takes the output first, and then the contents of the signal.
         Err(ToolError::EndRun(own)) => (output.or(own), Err(ToolError::EndRun(None))),
         Err(ToolError::NeedsInput(contents)) => {
-            // Only a person sees a request. Everything else goes to the model too.
-            let is_seen = |content: &Content| {
-                let is_consent = matches!(content.kind, ContentKind::ConsentRequest(_));
-                !is_consent && content.as_approval_request().is_none()
-            };
-            if contents.iter().any(is_seen) {
-                labeler.restrict(labeler.usual).map_err(end_of)?;
-            }
+            let contents = labeler.beside_question(contents).map_err(end_of)?;
             return Ok((None, Err(ToolError::NeedsInput(contents))));
         }
         Err(error) => return Ok((None, Err(error))),

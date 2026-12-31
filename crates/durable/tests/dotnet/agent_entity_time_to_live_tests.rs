@@ -5,14 +5,15 @@ use std::time::{Duration, SystemTime};
 
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::Clock;
-use agent_framework_core::types::{Error, Result};
+use agent_framework_core::types::Result;
 use agent_framework_durable::backend::EntitySignal;
-use agent_framework_durable::durabletask::EntityId;
-use agent_framework_durable::worker::{EntityCall, EntityHandler, Fault, StateWrite};
+use agent_framework_durable::worker::StateWrite;
 use agent_framework_durable::{AddressVersion, DurableAgent, Retention, StateBudget};
-use agent_framework_testkit::{FakeClient, ManualClock, in_time, say};
+use agent_framework_testkit::{FakeClient, ManualClock, say};
 use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
+
+use crate::entity;
 
 const CHECK: &str = "CheckAndDeleteIfExpired";
 const MINUTE: Duration = Duration::from_mins(1);
@@ -78,14 +79,7 @@ impl Harness {
     }
 
     async fn call(&mut self, operation: &str, input: Option<Value>) -> Result<()> {
-        let entity = EntityId::new("dafx-agent", "session").unwrap();
-        let mut call = EntityCall::new(entity, operation, input);
-        call.state.clone_from(&self.state);
-        let reply = in_time(self.agent.call(call)).await;
-        let reply = reply.map_err(|fault| match fault {
-            Fault::Failed(error) => error,
-            Fault::Redeliver => Error::other("nobody stopped the worker"),
-        })?;
+        let reply = entity::call(&self.agent, self.state.clone(), operation, input).await?;
         match reply.state {
             StateWrite::Keep => {}
             StateWrite::Replace(state) => self.state = Some(state),

@@ -32,7 +32,8 @@ impl CallLabels {
 /// Labels that a tool of the framework gives its own contents.
 ///
 /// A tracker takes such a label as it is, but never looser than the arguments of the call. It is found by the content: when a
-/// middleware changes the content, the label is gone, and the content counts as one of a stranger.
+/// middleware changes the content, nobody knows which one it was. So a content that is not known gets all labels of the call together,
+/// and the usual one of the tool.
 #[derive(Clone, Default)]
 pub struct ResultLabels(Arc<Mutex<Notes>>);
 
@@ -41,7 +42,7 @@ struct Notes {
     contents: Vec<(Content, Known)>,
     /// Labels that count for all that the call gives.
     joined: Vec<Label>,
-    /// Labels that count for a content that is not known, because a middleware made it from a known one.
+    /// Labels that count for a content that is not known, because a middleware can have made it from a known one.
     changed: Vec<Label>,
     /// The label of the error of the tool, in the place of the usual one.
     failure: Option<Label>,
@@ -88,8 +89,13 @@ impl ResultLabels {
     }
 
     fn put(&self, content: &Content, label: Label, origin: Origin) {
-        let known = (content.clone(), Known { label, origin });
-        self.notes().contents.push(known);
+        let mut notes = self.notes();
+        if origin != Origin::Framework {
+            notes.changed.push(label.clone());
+        }
+        notes
+            .contents
+            .push((content.clone(), Known { label, origin }));
     }
 
     fn notes(&self) -> MutexGuard<'_, Notes> {
@@ -139,12 +145,6 @@ impl ResultLabels {
     /// Makes everything stricter that the call gives, also an error, and a text that the program made from the contents.
     pub(crate) fn restrict(&self, label: Label) {
         self.notes().joined.push(label);
-    }
-
-    /// Gives a content of a server its label, in the place of the one of the program.
-    pub(crate) fn set_foreign(&self, content: &Content, label: Label) {
-        self.notes().changed.push(label.clone());
-        self.set(content, label);
     }
 
     /// Gives the error of the tool its label.

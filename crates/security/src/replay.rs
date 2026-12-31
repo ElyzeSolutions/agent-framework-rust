@@ -67,9 +67,15 @@ impl<'a> Reader<'a> {
 
     /// Reads messages of a provider that the program trusts. Only what they say about themselves counts.
     pub(crate) fn provided(&mut self, message: &Message) -> Result<()> {
+        self.claimed(message)?;
+        self.cover([message])
+    }
+
+    /// Reads only what a message says about itself. The label does not cover the message then.
+    pub(crate) fn claimed(&mut self, message: &Message) -> Result<()> {
         let claims = Claims::of(self.scope, message)?;
         self.news.labels.extend(claims.labels);
-        self.cover([message])
+        Ok(())
     }
 
     /// The label of messages of strangers, without the ones that the session knows.

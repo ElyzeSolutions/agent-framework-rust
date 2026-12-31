@@ -79,6 +79,17 @@ impl Skill for FileSkill {
         Box::pin(std::future::ready(Ok(found)))
     }
 
+    fn held_bytes(&self) -> usize {
+        let Parts {
+            frontmatter,
+            path,
+            members,
+            content,
+        } = &*self.0;
+        let own = frontmatter.held_bytes() + path.as_os_str().len() + content.len();
+        own + members.held_bytes()
+    }
+
     fn as_file_skill(&self) -> Option<&FileSkill> {
         Some(self)
     }

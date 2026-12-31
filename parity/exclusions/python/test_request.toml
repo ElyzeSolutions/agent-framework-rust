@@ -1,0 +1,16 @@
+[[exclude]]
+reason = "The compiler checks the values of a rule and of a parsed request. A request without options has the default ones."
+tests = [
+  "foundry_hosting_responses/tests/test_request.py::test_input_message_filters_validate_policy_without_input",
+  "foundry_hosting_responses/tests/test_request.py::test_supported_extra_field_policies",
+  "foundry_hosting_responses/tests/test_request.py::test_unknown_extra_field_policy_fails_at_construction",
+  "foundry_hosting_responses/tests/test_request.py::test_parse_agent_turn_accepts_sync_and_async_parsers",
+  "foundry_hosting_responses/tests/test_request.py::test_parsed_hosted_agent_request_requires_options",
+  "foundry_hosting_responses/tests/test_request.py::test_parsed_hosted_agent_request_rejects_invalid_parser_values",
+]
+
+[[exclude]]
+reason = "The test checks that a URL with data does not fill the cache of the URL parser of Python. The Rust code has no cache."
+tests = [
+  "foundry_hosting_responses/tests/test_request.py::test_inline_data_uris_are_not_passed_to_cached_url_parser",
+]

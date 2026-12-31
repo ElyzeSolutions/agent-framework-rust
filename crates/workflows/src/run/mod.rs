@@ -12,7 +12,7 @@ use agent_framework_core::{
     Agent, BoxFuture, ChatOptions, ResponseStream, StopToken, Tool, Values,
 };
 
-pub(crate) use drive::{Turn, fit_answer};
+pub(crate) use drive::{Hold, Turn, fit_answer};
 pub use result::WorkflowResult;
 
 use crate::board::ChooseOptions;

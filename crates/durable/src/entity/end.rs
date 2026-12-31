@@ -42,9 +42,7 @@ impl Settings {
     ) -> Result<Option<EntitySignal>> {
         let old = end_of(state);
         // A time that no calendar has is no limit.
-        let end = self
-            .time_to_live
-            .and_then(|time| now.checked_add_signed(chrono::TimeDelta::from_std(time).ok()?));
+        let end = self.time_to_live.and_then(|time| time::after(now, time));
         set_end(state, end)?;
         let Some(end) = end.filter(|end| old.is_none_or(|old| *end < old)) else {
             return Ok(None);
@@ -53,8 +51,7 @@ impl Settings {
     }
 
     fn check_at(&self, call: &EntityCall, end: DateTime<Utc>, now: DateTime<Utc>) -> EntitySignal {
-        let pause = chrono::TimeDelta::from_std(self.check_pause).unwrap_or_default();
-        let first = now.checked_add_signed(pause).unwrap_or(end);
+        let first = time::after(now, self.check_pause).unwrap_or(end);
         let input = json!({EXPECTED: time::write(end)});
         EntitySignal::new(call.entity.clone(), CHECK_END, Some(input)).at(end.max(first).into())
     }

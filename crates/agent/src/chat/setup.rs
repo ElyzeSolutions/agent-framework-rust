@@ -21,7 +21,7 @@ use super::each_call::Histories;
 use super::finish::{Finish, Save, author_of};
 use super::input;
 use super::record::ToolRecord;
-use super::source::Sources;
+use super::source::{self, Sources};
 use super::stopped::{LastTry, Lease, Question, SaveStoppedRuns};
 use crate::providers::with_additions;
 use crate::{ForRun, HistoryMode, Providers, RunEnd};
@@ -111,6 +111,7 @@ pub(super) async fn prepare(
     let end = request.values.typed_mut().remove::<RunEnd>();
     let gate = request.values.typed_mut().remove::<SaveGate>();
     let saves_stopped = request.values.typed_mut().remove::<SaveStoppedRuns>();
+    let sources = source::for_run(&settings.sources, &mut request.values);
     let is_asked = request.values.typed_mut().remove::<RecordTools>().is_some();
     add_tool_values(agent, &mut request);
     let mut merged = settings.options.merge(&request.options);
@@ -124,8 +125,8 @@ pub(super) async fn prepare(
 
     let is_wanted = saves_stopped.map_or(settings.saves_stopped_runs, |wish| wish.0);
     let can_get_lost = !conversation.service_keeps && !conversation.continues;
-    let stopped = (is_wanted && can_get_lost && !is_in_background(&merged))
-        .then(|| stopped_run(agent, gate.is_some(), &request.stop));
+    let stopped = (can_get_lost && !is_in_background(&merged))
+        .then(|| stopped_run(agent, is_wanted, gate.is_some(), &request.stop));
     // Declared behind the lease, so it is dropped before it.
     let question = keep_question(stopped.as_ref(), &session, &start.new, last, &mut lease);
 
@@ -135,18 +136,12 @@ pub(super) async fn prepare(
     turn.input.clone_from(&start.new);
     turn.continues = conversation.continues;
     providers.before_run(&mut turn, mode).await?;
-    let messages = input::conversation(&providers, &mut turn, &mut start)?;
+    let (messages, left) = input::conversation(&providers, &mut turn, &mut start)?;
 
     let mut options = with_additions(&settings.options, &mut turn).merge(&request.options);
     options.conversation_id = merged.conversation_id;
     options.extra = merged.extra;
-    options.tools = all_tools(
-        &options.tools,
-        &settings.sources,
-        &turn.values,
-        session.get(),
-    )
-    .await?;
+    options.tools = all_tools(&options.tools, &sources, &turn.values, session.get()).await?;
 
     let mut middleware = settings.middleware.clone();
     middleware.extend(std::mem::take(&mut request.middleware));
@@ -187,6 +182,7 @@ pub(super) async fn prepare(
     let save = Save {
         providers,
         turn,
+        left,
         mode,
         calls,
         end: end.unwrap_or_default(),
@@ -242,13 +238,15 @@ fn is_in_background(options: &ChatOptions) -> bool {
     options.extra.get("background") == Some(&true.into())
 }
 
-/// Gets what must stay when a person stops the run. An answer that a middleware still has to allow is not a part of it.
-fn stopped_run(agent: &ChatAgent, has_gate: bool, stop: &StopToken) -> StoppedRun {
-    if has_gate {
+/// Gets what must stay when a person stops the run. An answer that a middleware still has to allow is not a part of it. Without the
+/// wish of the program, only a run that asks somebody something stays.
+fn stopped_run(agent: &ChatAgent, is_wanted: bool, has_gate: bool, stop: &StopToken) -> StoppedRun {
+    let run = if has_gate {
         StoppedRun::only_question(stop.clone())
     } else {
         StoppedRun::new(Some(author_of(agent.info()).into()), stop.clone())
-    }
+    };
+    if is_wanted { run } else { run.if_waiting() }
 }
 
 /// From here on, a run of the caller that ends too early leaves its question.
@@ -264,6 +262,9 @@ fn keep_question(
     };
     last.set(stopped.clone());
     lease.keep_for(stopped.clone());
+    if !stopped.keeps_each_end() {
+        return None;
+    }
     let question = Question::new(stopped.clone(), session.clone(), input.to_vec());
     Some(question)
 }

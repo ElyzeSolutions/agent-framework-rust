@@ -9,24 +9,25 @@ use serde_json::Value;
 use super::candidates::newest_turn;
 use super::groups::{Groups, calls, side_by_side};
 use super::remove::remove;
+use super::watch::Gone;
 use super::{Place, record};
 use crate::invalid;
 use crate::state::{EntryKind, SessionState};
 
 /// Removes the groups that compaction hid as a whole. `turn` is the running turn: it stays, and so does the newest one.
 ///
-/// Tells how many messages went.
+/// Tells what went. `None`: compaction hid nothing that the model could get.
 pub(super) fn prune(
     state: &mut SessionState,
     turn: Option<&str>,
     now: DateTime<Utc>,
-) -> Result<usize> {
+) -> Result<Option<Gone>> {
     let mut protected = newest_turn(state);
     let mut places: Vec<Place> = Vec::new();
     let mut messages: Vec<Option<Message>> = Vec::new();
     let mut saved = Vec::new();
     let mut held = HashSet::new();
-    let mut is_needed = false;
+    let (mut is_needed, mut has_hidden) = (false, false);
     for (number, entry) in state.entries().enumerate() {
         if turn.is_some() && entry.correlation_id() == turn {
             protected.insert(number);
@@ -38,6 +39,7 @@ pub(super) fn prune(
                 && !stored.is_system()
                 && !protected.contains(&number);
             is_needed |= can_go;
+            has_hidden |= is_replayable && stored.is_excluded();
             if !can_go {
                 held.insert(places.len());
             }
@@ -49,8 +51,9 @@ pub(super) fn prune(
             messages.push(is_replayable.then(|| stored.message()).transpose()?);
         }
     }
+    let nothing = has_hidden.then(Gone::default);
     if !is_needed {
-        return Ok(0);
+        return Ok(nothing);
     }
     let view: Vec<(usize, &Message)> = (messages.iter().enumerate())
         .filter_map(|(number, message)| Some((number, message.as_ref()?)))
@@ -74,8 +77,9 @@ pub(super) fn prune(
         .map(|(_, place)| *place)
         .collect();
     if gone.is_empty() {
-        return Ok(0);
+        return Ok(nothing);
     }
+    let entries = state.history().len();
     state.change(|data| {
         let history = data
             .get_mut("conversationHistory")
@@ -84,5 +88,8 @@ pub(super) fn prune(
         remove(history, &gone);
         record::write(data, gone.len(), now)
     })?;
-    Ok(gone.len())
+    Ok(Some(Gone {
+        messages: gone.len(),
+        entries: entries - state.history().len(),
+    }))
 }

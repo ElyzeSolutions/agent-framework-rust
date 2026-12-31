@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use agent_framework_core::types::{
-    AgentResponse, AgentResponseUpdate, Content, ContentKind, Result,
+    AgentResponse, AgentResponseUpdate, Content, ContentKind, Result, Role,
 };
 use agent_framework_core::{AgentStream, Delivery, RunRequest, Session, keys};
 use futures_util::StreamExt as _;
@@ -65,7 +65,7 @@ impl AgentHost {
             Delivery::Whole
         };
         request.session = Some(session.clone());
-        let answer = {
+        let mut answer = {
             let _mark = Mark::set(&session);
             let stream = shared.agent.respond(request);
             if ctx.is_streaming() {
@@ -74,6 +74,9 @@ impl AgentHost {
                 stream.finish().await?
             }
         };
+        for message in &mut answer.messages {
+            speak_for_itself(&mut message.role);
+        }
         let questions: Vec<Content> = answer.user_input_requests().cloned().collect();
         if questions.is_empty() {
             if !ctx.is_streaming() {
@@ -109,15 +112,29 @@ impl Drop for Mark {
     }
 }
 
+/// An answer is always the word of the agent. An agent on another machine can write any role, and its message must not become an
+/// instruction of the system or the word of the user for the other agents.
+fn speak_for_itself(role: &mut Role) {
+    if *role != Role::ASSISTANT && *role != Role::TOOL {
+        *role = Role::ASSISTANT;
+    }
+}
+
 /// Shows each update to the reader, and gives the whole answer.
 ///
 /// A question to the outside is not an output: the workflow asks it. A service can say later in the same stream that it made a call for
-/// a computer itself. So from the first such call on, the updates wait for the whole answer.
+/// a computer itself. So from the first such call on, the updates wait for the whole answer. An agent can also give its answer without
+/// any update. Then the reader gets it at the end.
 async fn show(mut stream: AgentStream, ctx: &AgentContext) -> Result<AgentResponse> {
     let mut known = Operations::default();
     let mut held = Vec::new();
+    let mut has_updates = false;
     while let Some(update) = stream.next().await {
-        let update = update?;
+        let mut update = update?;
+        if let Some(role) = &mut update.role {
+            speak_for_itself(role);
+        }
+        has_updates = true;
         let place = known.add(&update);
         if !held.is_empty() || update.contents.iter().any(waits_for_computer) {
             held.push((update, place));
@@ -134,6 +151,15 @@ async fn show(mut stream: AgentStream, ctx: &AgentContext) -> Result<AgentRespon
         }
     }
     let answer = stream.finish().await?;
+    if !has_updates {
+        for mut update in answer.to_updates() {
+            if let Some(role) = &mut update.role {
+                speak_for_itself(role);
+            }
+            let place = known.add(&update);
+            held.push((update, place));
+        }
+    }
     show_held(held, &answer, &mut known, ctx);
     if let Some(end) = known.hidden_end(&answer) {
         ctx.show_progress(DataValue::new(end));

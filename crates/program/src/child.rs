@@ -5,10 +5,11 @@ use std::process::Stdio;
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use tokio::process::{Child, Command};
+use tokio::process::Command;
 use tokio::runtime::Handle;
 use tokio::time::timeout;
 
+use crate::tree::Tree;
 use crate::{GRACE, Launcher, Program, ProgramCommand, RunningProgram};
 
 /// Starts real programs.
@@ -42,20 +43,17 @@ fn start(command: &ProgramCommand) -> Result<Program> {
         // The messages for a person go where the ones of this program go. Nobody keeps them.
         .stderr(Stdio::inherit())
         .kill_on_drop(true);
-    // `Ctrl+C` in a terminal reaches this program only, and it then ends the other one. A signal also reaches what belongs to it.
-    #[cfg(unix)]
-    process.process_group(0);
     if let Some(folder) = &command.folder {
         process.current_dir(folder);
     }
-    let mut child = process.spawn().map_err(failed)?;
-    let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
+    let (tree, input, output) = Tree::start(process).map_err(failed)?;
+    let (Some(input), Some(output)) = (input, output) else {
         return Err(failed(io::Error::other("it has no pipes")));
     };
     Ok(Program {
         output: Box::new(output),
         input: Box::new(input),
-        running: Box::new(ChildProgram(Some(Tree::new(child)))),
+        running: Box::new(ChildProgram(Some(tree))),
     })
 }
 
@@ -66,7 +64,7 @@ impl RunningProgram for ChildProgram {
     fn wait(&mut self) -> BoxFuture<'_, Option<i32>> {
         Box::pin(async {
             let tree = self.0.as_mut()?;
-            let status = tree.child.wait().await;
+            let status = tree.wait().await;
             // The drop ends what the program left behind.
             self.0 = None;
             status.ok()?.code()
@@ -97,57 +95,8 @@ impl Drop for ChildProgram {
         if let Ok(runtime) = Handle::try_current() {
             runtime.spawn(async move {
                 // The drop of the tree ends it by force, also when the runtime ends this task.
-                let _ = timeout(GRACE, tree.child.wait()).await;
+                let _ = timeout(GRACE, tree.wait()).await;
             });
         }
-    }
-}
-
-/// The program and its group.
-struct Tree {
-    child: Child,
-    #[cfg(unix)]
-    group: Option<rustix::process::Pid>,
-}
-
-impl Tree {
-    fn new(child: Child) -> Self {
-        Self {
-            #[cfg(unix)]
-            group: child
-                .id()
-                .and_then(|id| i32::try_from(id).ok())
-                .and_then(rustix::process::Pid::from_raw),
-            child,
-        }
-    }
-
-    #[cfg(unix)]
-    fn signal(&self, signal: rustix::process::Signal) {
-        if let Some(group) = self.group {
-            // It fails when nobody is left. The system gives the number of a group to nobody else while the group has a member.
-            let _ = rustix::process::kill_process_group(group, signal);
-        }
-    }
-
-    fn terminate(&mut self) {
-        #[cfg(unix)]
-        self.signal(rustix::process::Signal::TERM);
-        // There is no such signal here.
-        #[cfg(not(unix))]
-        self.kill();
-    }
-
-    fn kill(&mut self) {
-        #[cfg(unix)]
-        self.signal(rustix::process::Signal::KILL);
-        // It ended already when this fails.
-        let _ = self.child.start_kill();
-    }
-}
-
-impl Drop for Tree {
-    fn drop(&mut self) {
-        self.kill();
     }
 }

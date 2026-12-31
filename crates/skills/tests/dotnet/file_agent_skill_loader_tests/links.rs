@@ -1,11 +1,9 @@
 //! Links, and folders that nobody can list.
 
-use std::fs::{self, Permissions};
-use std::os::unix::fs::{PermissionsExt, symlink};
-
 use agent_framework_skills::{FileSkillsSource, Skill};
+use agent_framework_testkit::symlink;
 
-use crate::disk::{Disk, load, names, one, resources};
+use crate::disk::{Disk, load, one, resources};
 
 /// A disk with the folder `root`, which has this skill, and a folder `outside` with files that nobody may see.
 fn disk(skill: &str) -> Disk {
@@ -37,8 +35,12 @@ async fn get_skills_async_symlink_in_path_skips_symlinked_resources_async() {
     assert_eq!(resources(&skill), ["assets/legit.md"]);
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn get_skills_async_symlinked_resource_directory_skips_without_enumerating_async() {
+    use std::fs::{self, Permissions};
+    use std::os::unix::fs::PermissionsExt;
+
     let disk = disk("symlink-directory-skip");
     disk.write(
         "root/symlink-directory-skip/assets/legit.md",
@@ -81,13 +83,17 @@ async fn get_skills_async_symlinked_intermediate_segment_skips_symlinked_directo
     assert_eq!(resources(&skill), [""; 0]);
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn get_skills_async_unreadable_subdirectory_still_discovers_sibling_skills_async() {
+    use std::fs::{self, Permissions};
+    use std::os::unix::fs::PermissionsExt;
+
     let disk = disk("good-skill");
     let blocked = disk.at("root/blocked");
     fs::create_dir(&blocked).unwrap();
     fs::set_permissions(&blocked, Permissions::from_mode(0o000)).unwrap();
     let skills = load(&source(&disk)).await;
     fs::set_permissions(&blocked, Permissions::from_mode(0o700)).unwrap();
-    assert_eq!(names(&skills), ["good-skill"]);
+    assert_eq!(crate::disk::names(&skills), ["good-skill"]);
 }

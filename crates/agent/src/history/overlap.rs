@@ -4,6 +4,7 @@ use agent_framework_core::types::{Message, Role};
 use serde_json::Value;
 
 use super::is_excluded;
+use super::stored_calls::Stored;
 
 /// What makes two messages the same one.
 #[derive(PartialEq)]
@@ -37,13 +38,19 @@ impl<'a> Identity<'a> {
 ///
 /// A person can say "yes" two times. So one single message of a person without an id is no proof, and it is saved again.
 ///
+/// The answer of a store can get lost: then it has the messages of a run, and the next run brings the first ones of them again. The
+/// framework id of a call shows it.
+///
 /// It looks only at the end of the stored messages: a long history does not make a save slower.
 #[must_use]
 pub fn new_messages<'a>(stored: &[Message], incoming: &'a [Message]) -> &'a [Message] {
+    let end = stored.len().saturating_sub(2 * incoming.len() + 1);
+    let end = stored.get(end..).unwrap_or_default();
+    let incoming = Stored::of(end).behind(incoming);
     after_the_end(stored.iter().rev(), incoming)
 }
 
-/// The same for a store that does not load the messages that compaction took out.
+/// The same as [`new_messages`] for a store that does not load the messages that compaction took out.
 ///
 /// A caller sends back what it knows: the messages that it loaded, or all of them. So both count.
 pub(super) fn new_messages_of_visible<'a>(

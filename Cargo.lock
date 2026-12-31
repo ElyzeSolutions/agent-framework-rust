@@ -609,11 +609,13 @@ dependencies = [
 name = "agent-framework-rust-evaluation"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-harness",
  "agent-framework-rust-skills",
  "agent-framework-rust-testkit",
  "futures-util",
+ "serde",
  "serde_json",
  "tokio",
 ]
@@ -710,6 +712,7 @@ dependencies = [
  "agent-framework-rust-foundry",
  "agent-framework-rust-foundry-hosting",
  "agent-framework-rust-foundry-hosting-invocations",
+ "agent-framework-rust-foundry-hosting-responses",
  "agent-framework-rust-hosting",
  "agent-framework-rust-testkit",
  "agent-framework-rust-workflows",
@@ -744,6 +747,38 @@ dependencies = [
  "http",
  "serde",
  "serde_json",
+ "tokio",
+ "tower",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "agent-framework-rust-foundry-hosting-responses"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-ag-ui",
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-engine",
+ "agent-framework-rust-foundry",
+ "agent-framework-rust-foundry-hosting",
+ "agent-framework-rust-foundry-hosting-responses",
+ "agent-framework-rust-hosting",
+ "agent-framework-rust-hosting-openai",
+ "agent-framework-rust-mcp",
+ "agent-framework-rust-openai",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "agent-framework-rust-workflows",
+ "axum",
+ "base64 0.22.1",
+ "futures-util",
+ "http",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
  "tokio",
  "tower",
  "tracing",
@@ -1179,6 +1214,7 @@ name = "agent-framework-rust-program"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
+ "process-wrap",
  "rustix",
  "tokio",
 ]
@@ -1335,6 +1371,7 @@ dependencies = [
 name = "agent-framework-rust-testkit"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
  "agent-framework-rust-transport",
@@ -2858,6 +2895,32 @@ checksum = "8be9f3dfaaffdae2972880079a491a1a8bb7cbed0b8dd7a347f668b4150a3b93"
 dependencies = [
  "event-listener",
  "pin-project-lite",
+]
+
+[[package]]
+name = "examples"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-anthropic",
+ "agent-framework-rust-core",
+ "agent-framework-rust-declarative",
+ "agent-framework-rust-harness",
+ "agent-framework-rust-hosting",
+ "agent-framework-rust-hosting-openai",
+ "agent-framework-rust-mcp",
+ "agent-framework-rust-ollama",
+ "agent-framework-rust-openai",
+ "agent-framework-rust-orchestrations",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-workflows",
+ "axum",
+ "futures-util",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

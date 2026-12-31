@@ -1937,7 +1937,9 @@ framework, so a .NET program cannot read it.
 
 - Only a read is tried again. A repeated write could hide the change of another container.
 - Checkpoints have JSON only, so there is no pickle and no list of allowed types.
-- The memory store has a limit. The file store writes an unusual id as a hash, so an id never names a place in the file system.
+- The id of a deleted answer is not free again, and a deleted answer leaves its conversation. In Python a new answer with this id in another
+  conversation also shows its texts in the old one.
+- The memory store has a limit, also for conversations. The file store writes an unusual id as a hash, so an id never names a place in the file system.
 
 **The Responses host in Foundry**
 

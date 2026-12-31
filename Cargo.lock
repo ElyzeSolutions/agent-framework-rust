@@ -393,10 +393,12 @@ version = "0.1.0"
 dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
+ "agent-framework-rust-cosmos",
  "agent-framework-rust-openai",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
  "agent-framework-rust-vectors",
+ "agent-framework-rust-workflows",
  "base64 0.22.1",
  "futures-util",
  "hmac",

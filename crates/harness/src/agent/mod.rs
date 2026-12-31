@@ -134,6 +134,9 @@ impl HarnessBuilder {
     /// What comes from here stands behind the parts of the harness: instructions, tools and context providers come after them, and
     /// middleware is inside of the approvals and of the loop. An option from here wins. The history is always saved after each
     /// model call.
+    ///
+    /// Do not call [`replace_middleware`](ChatAgentBuilder::replace_middleware) here: it also takes the approvals and the loop of the
+    /// harness away. Use [`middleware`](ChatAgentBuilder::middleware), which adds yours.
     pub fn agent(
         mut self,
         change: impl FnOnce(ChatAgentBuilder) -> ChatAgentBuilder + Send + 'static,

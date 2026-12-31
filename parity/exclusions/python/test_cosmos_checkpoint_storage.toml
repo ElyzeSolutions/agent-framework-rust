@@ -1,0 +1,22 @@
+[[exclude]]
+reason = "The test is about the list of Python classes that a checkpoint may load from pickled bytes. A checkpoint in Rust is only JSON, and reading it cannot run code, so there is no such list."
+tests = [
+  "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_init_accepts_allowed_checkpoint_types",
+  "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_load_allows_builtin_safe_types",
+  "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_load_blocks_unlisted_app_type",
+  "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_load_allows_listed_app_type",
+  "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_load_allows_globally_registered_app_type",
+  "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_list_checkpoints_blocks_unlisted_app_type",
+  "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_list_checkpoints_allows_listed_app_type",
+  "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_get_latest_blocks_unlisted_app_type",
+  "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_get_latest_allows_listed_app_type",
+  "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_save_rejects_unlisted_app_type",
+  "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_save_allows_listed_app_type",
+]
+
+[[exclude]]
+reason = "The test checks how an error leaves an `async with` block. Rust has no such block: a program calls `close` itself, and `close` cannot fail."
+tests = [
+  "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_context_manager_preserves_original_exception",
+  "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_context_manager_reraises_close_error",
+]

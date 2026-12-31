@@ -29,20 +29,22 @@ pub fn pending_approvals(session: &Session) -> Result<BTreeMap<String, Content>>
 }
 
 /// The answer of a caller, made again from the record: only the yes or no and the notes come from the caller, and the call is the one
-/// that the person saw. `None`: the session has no such request, or the answer names another call. The request still waits.
+/// that the person saw. It has the id of its request. `None`: the session has no such request, or the answer names another call. The request still waits.
 ///
 /// # Errors
 ///
 /// The record of the session is damaged.
 pub fn bind_approval(session: &Session, answer: &Content) -> Result<Option<Content>> {
     let bound = look(session, |record| bind(&record.pending, answer))?;
-    Ok(bound.map(|bound| bound.response))
-}
-
-/// The id of the request that an answer of [`bind_approval`] belongs to.
-#[must_use]
-pub fn bound_request_id(answer: &Content) -> Option<&str> {
-    answered_id(answer)
+    Ok(bound.map(|bound| {
+        let mut answer = bound.response;
+        // The run binds it again, and only this id finds each kind of request.
+        if let Some(body) = answer.as_approval_response_mut() {
+            body.id = bound.request_id;
+        }
+        answer.additional_properties.remove(REQUEST_ID);
+        answer
+    }))
 }
 
 /// The ids of the requests that still need a decision. A decision that waits for the rest of its batch counts.

@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use agent_framework_core::types::{Content, JsonMap, Result};
 use agent_framework_core::{Session, keys};
-use agent_framework_engine::{bind_approval, bound_request_id, pending_approval_ids};
+use agent_framework_engine::{bind_approval, pending_approval_ids};
 use serde::{Deserialize, Serialize};
 
 use super::ToolApprovalRule;
@@ -235,11 +235,9 @@ impl Drop for OneBudget {
 
 /// The id of the request that an answer belongs to.
 fn answer_id(answer: &Content) -> &str {
-    bound_request_id(answer).unwrap_or_else(|| {
-        answer
-            .as_approval_response()
-            .map_or("", |answer| answer.id.as_str())
-    })
+    answer
+        .as_approval_response()
+        .map_or("", |answer| answer.id.as_str())
 }
 
 /// The id of a request.

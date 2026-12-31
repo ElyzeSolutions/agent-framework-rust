@@ -37,8 +37,8 @@ mod tool_loop;
 mod usage;
 
 pub use approvals::pending::{
-    bind_approval, bound_request_id, collected_approval_ids, pending_approval_ids,
-    pending_approvals, queued_approval_ids, waiting_host_calls,
+    bind_approval, collected_approval_ids, pending_approval_ids, pending_approvals,
+    queued_approval_ids, waiting_host_calls,
 };
 pub use chain::{Replies, run_middleware, run_until_stopped};
 pub use config::LoopConfig;

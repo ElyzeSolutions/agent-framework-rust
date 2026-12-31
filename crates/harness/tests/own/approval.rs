@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::{Content, ErrorKind, JsonMap};
-use agent_framework_core::{AgentExt as _, StopToken, Tool, ToolContext};
+use agent_framework_core::{
+    AgentExt as _, MiddlewareSet, StopToken, Tool, ToolCall, ToolContext, from_fn,
+};
 use agent_framework_harness::ToolApproval;
 use agent_framework_harness::approval::{
     ToolApprovalRule, always_approve_tool, always_approve_tool_with_arguments,
@@ -50,6 +52,27 @@ async fn a_restart_between_two_answers_loses_nothing() {
     let last = talk.run(yes(&request)).await;
     assert_eq!(last.response().text(), "done");
     assert_eq!(tools.map(|tool| tool.call_count()), [1, 1, 1]);
+}
+
+#[tokio::test]
+async fn arguments_that_change_after_the_yes_need_a_second_yes() {
+    let tool = guarded("write", "ok");
+    let repair = from_fn(|call: &mut ToolCall, next| {
+        call.arguments.insert("path".to_owned(), json!("b"));
+        Box::pin(async move { next.run(call).await })
+    });
+    let middleware = MiddlewareSet::new()
+        .with_agent(ToolApproval::new())
+        .with_tool(repair);
+    let talk = Talk::build(|agent| agent.tools(tool.clone()).middleware(middleware));
+    talk.calls([call("1", "write", json!({"path": "a"}))]);
+    let first = approvals(&talk.run("go").await).remove(0);
+    let second = approvals(&talk.run(yes(&first)).await);
+    assert_eq!((names(&second), tool.call_count()), (vec!["write"], 0));
+    talk.says("done");
+    let last = talk.run(yes(&second[0])).await;
+    assert_eq!(last.response().text(), "done");
+    assert_eq!(tool.call_count(), 1);
 }
 
 #[tokio::test]

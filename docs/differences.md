@@ -1732,6 +1732,7 @@ framework, so a .NET program cannot read it.
   gets the answer that its result is unknown. Python and .NET start the whole turn again, with all its tools. A tool that can run two
   times without harm says so with its kind.
 - The entity does not compare the prepared request of a second delivery with the one of the first delivery. The id of the turn decides.
+- A program that uses a journal removes old notes itself, once in an hour and beside a turn.
 - A turn that is running keeps one thread for its item, because the SDK calls the code of an entity directly. A worker runs 100 items at
   the same time by default.
 
@@ -1794,7 +1795,12 @@ framework, so a .NET program cannot read it.
 
 **The caller**
 
-- An agent of `DurableClient` can stream: the answer comes in one part at the end. Python refuses it.
+- An agent of `DurableClient` can stream. Python refuses it. With the same `LiveChannel` in the worker and in the client, the parts come
+  while the agent writes them; without one, the answer comes in one part at the end. After a gap or a restart of the turn the stream has no
+  more parts, and its final answer is whole. Python has only a callback in the worker, which is `TurnListener` here.
+- `RunHandle::updates` reads the live text with a cursor, so a reader can come back after a break.
+- `RunHandle::stop` stops a turn on its worker through the channel, also before the turn starts. The answer has an error with the code
+  `Cancelled`, and the results of finished tools stay in the conversation. Python and .NET cannot stop a turn.
 - A plain `Session` gets the address of its durable conversation, so the next run goes on with it. Python takes a new conversation for each
   run without a durable session. A session of another agent is an error, as in .NET.
 - A picture, a file or a decision about a call travels to the agent with the request. Python takes only the text.
@@ -1811,6 +1817,10 @@ framework, so a .NET program cannot read it.
 **Decisions of a person in an orchestration**
 
 - The id of an open request has the id of its turn, `turn/content`. So a late decision cannot answer the question of another turn.
+- `register_decided_runs` gives a worker a run with decisions that is ready to use, and `RemoteAgent::start_decided` starts it. The program
+  that starts it can stop: another one finds the run again, sends the decision or a cancel, and reads the end. Python and .NET leave this
+  orchestration to the program. After 50 turns the run goes on in a new instance, so its history has a limit.
+- `ask_all` asks several agents at the same time and waits for all of them, as `when_all` of Python does. There is no `when_any` for agents.
 
 **Private data**
 

@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use super::Settings;
 use super::guard::{NoTools, Progress, SeenInputs};
-use crate::live::{TurnInfo, answer_without_raw, update_without_raw};
+use crate::live::{LiveTurn, TurnInfo, answer_without_raw, update_without_raw};
 use crate::request::{RunRequest, read_options};
 
 /// The service does not know the last answer yet, although it gave it.
@@ -32,6 +32,8 @@ pub(super) struct Work<'a> {
     /// The session as the last turn left it.
     pub(super) saved_session: Option<&'a JsonMap>,
     pub(super) info: TurnInfo,
+    /// Other programs that read the answer now, and that can stop the turn.
+    pub(super) live: Option<LiveTurn>,
     /// Makes the observer of a run around this one.
     pub(super) observer: &'a (dyn Fn(Arc<Progress>) -> Arc<dyn RunObserver> + Sync),
 }
@@ -44,9 +46,20 @@ pub(super) struct Ended {
 }
 
 impl Work<'_> {
+    /// Runs the agent until its end, or until somebody stops it. A stopped run ends in order, with an error.
+    pub(super) async fn run(&self) -> Ended {
+        let Some(live) = &self.live else {
+            return self.run_agent().await;
+        };
+        tokio::select! {
+            ended = self.run_agent() => ended,
+            never = live.watch() => match never {},
+        }
+    }
+
     /// Runs the agent. When the service refuses the id of its own last answer, the run starts again: a service needs a moment before
     /// all its parts know a new answer.
-    pub(super) async fn run(&self) -> Ended {
+    async fn run_agent(&self) -> Ended {
         let refused = |error| Ended {
             result: Err(error),
             arrived: BTreeSet::new(),
@@ -144,6 +157,7 @@ impl Work<'_> {
             session: Some(self.session.clone()),
             options: options.clone(),
             middleware,
+            stop: self.live.as_ref().map_or_default(LiveTurn::token),
             observer: Some((self.observer)(Arc::clone(progress))),
             ..AgentRequest::default()
         });
@@ -151,6 +165,9 @@ impl Work<'_> {
         while let Some(update) = stream.next().await {
             let update = update?;
             progress.has_update();
+            if let Some(live) = &self.live {
+                live.update(&update).await;
+            }
             if let Some(listener) = listener {
                 let update = update_without_raw(&update);
                 heard(listener.update(&update, &self.info).await);

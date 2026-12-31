@@ -1,0 +1,37 @@
+[package]
+name = "agent-framework-rust-claude"
+description = "An agent on top of the Claude Code program in Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_claude"
+
+[dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-core.workspace = true
+agent-framework-rust-engine.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "process", "rt", "sync", "time"] }
+tracing.workspace = true
+uuid.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+# Signals for the program and everything in its group.
+rustix = { version = "1", features = ["process"] }
+
+[dev-dependencies]
+agent-framework-rust-testkit.workspace = true
+schemars.workspace = true
+serde.workspace = true
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
+
+[lints]
+workspace = true

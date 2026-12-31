@@ -274,3 +274,24 @@ This file lists what this version does in another way on purpose.
   finish reason, so each part waits for the next one.
 - A second run of a session that is still busy is an error. In Python two first runs start two conversations.
 - The agent takes no context providers. Python takes them and never calls them. Middleware of a run works; Python does not call it.
+
+## Claude agent
+
+- There is no official library for Rust, so the crate has a small client for the messages between the library for Python and the Claude
+  Code program. It has no saved sessions of its own, no rewind of files and no own Claude Code program.
+- A call that a person must allow ends the run with an approval request when the caller has a session. The answer goes into the next
+  run, and only the call that waited runs, one time. Python can only decide at once with a function, and it refuses the call without
+  one. A question of Claude Code itself becomes an approval request in the same way. For it, Claude makes the call a second time.
+- When the caller sends a new message and no answer, the call that waited is over. Claude Code cannot go on before it.
+- Claude Code gets the usual variables, the ones for a proxy, and the ones that start with `ANTHROPIC_` or `CLAUDE_`. Python gives it
+  all variables, also the secrets of the program. `inherit_environment` does the same.
+- A stop, a dropped stream and an error end the program and the commands in its group. In Python the program can live on for a time.
+- After a run that stopped in the middle, a program of the caller starts again with the same conversation. In Python the next run reads
+  the rest of the old answer.
+- The tools of a run count, and Python ignores them. A tool with a name that has other signs than letters, numbers, `_` and `-` is an
+  error, because the name stands in a list of rules.
+- `session_id` and `continue_conversation` are not there: the session of the framework says which conversation goes on.
+- A sandbox does not go together with a file of settings. Python reads the file and changes the paths in it.
+- The value for the schema of an answer is in the additional properties. `structured_output` reads it.
+- A run of a session that is still busy is an error. The agent has no `start` and `stop`: each run has its own program.
+- An error without a text shows the list of errors of Claude Code. Python says "Unknown error".

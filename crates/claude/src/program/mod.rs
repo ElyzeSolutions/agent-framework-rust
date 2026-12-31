@@ -1,0 +1,88 @@
+//! The Claude Code program: how it starts and how it ends.
+
+mod arguments;
+mod child;
+mod find;
+mod variables;
+
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::fmt;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use agent_framework_core::BoxFuture;
+use agent_framework_core::types::Result;
+use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::time::timeout;
+
+pub(crate) use arguments::{Start, command};
+pub(crate) use child::ChildLauncher;
+
+/// How long the program can take to end in order, before the next stronger way.
+pub(crate) const GRACE: Duration = Duration::from_secs(5);
+
+/// How to start a program. No shell reads it. `Debug` shows no value.
+#[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ProgramCommand {
+    /// The file of the program.
+    pub program: PathBuf,
+    /// The arguments.
+    pub arguments: Vec<String>,
+    /// All variables of the environment.
+    pub environment: BTreeMap<String, OsString>,
+    /// The folder where it works.
+    pub folder: Option<PathBuf>,
+}
+
+impl fmt::Debug for ProgramCommand {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let flags = self.arguments.iter().filter(|text| text.starts_with("--"));
+        let flags = flags.map(|flag| flag.split('=').next().unwrap_or_default());
+        f.debug_struct("ProgramCommand")
+            .field("program", &self.program)
+            .field("flags", &flags.collect::<Vec<_>>())
+            .field("environment", &self.environment.keys().collect::<Vec<_>>())
+            .field("folder", &self.folder)
+            .finish()
+    }
+}
+
+/// Starts programs. The default starts a real one. A test can put its own in its place.
+pub trait Launcher: Send + Sync {
+    /// Starts the program.
+    fn launch(&self, command: ProgramCommand) -> BoxFuture<'_, Result<Program>>;
+}
+
+/// A program that runs.
+pub struct Program {
+    /// What the program writes.
+    pub output: Box<dyn AsyncRead + Send + Unpin>,
+    /// What the program reads.
+    pub input: Box<dyn AsyncWrite + Send + Unpin>,
+    /// Its end. A drop must end the program too.
+    pub running: Box<dyn RunningProgram>,
+}
+
+/// The way to end a program.
+pub trait RunningProgram: Send {
+    /// Waits for the end. The answer is the exit code when there is one.
+    fn wait(&mut self) -> BoxFuture<'_, Option<i32>>;
+
+    /// Asks the program to end.
+    fn terminate(&mut self);
+
+    /// Ends the program by force.
+    fn kill(&mut self);
+}
+
+/// Ends a program that does not end by itself: first in order, then by force.
+pub(crate) async fn end(running: &mut dyn RunningProgram) {
+    running.terminate();
+    if timeout(GRACE, running.wait()).await.is_err() {
+        running.kill();
+        // It cannot refuse this, but the system can be slow.
+        let _ = timeout(GRACE, running.wait()).await;
+    }
+}

@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "The builder takes only tools of the framework. A connection to an MCP server has another type, so the compiler refuses it."
+tests = [
+  "claude/tests/test_claude_agent.py::TestClaudeAgentLifecycle::test_mcp_tool_is_rejected_with_the_native_configuration",
+  "claude/tests/test_claude_agent.py::TestClaudeAgentLifecycle::test_mcp_tool_in_a_tuple_is_rejected",
+  "claude/tests/test_claude_agent.py::TestClaudeAgentLifecycle::test_mcp_tool_inside_a_tool_collection_is_rejected",
+]

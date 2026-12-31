@@ -1,7 +1,7 @@
 //! What a session keeps: the label of the conversation, the hidden contents, and the log of the violations.
 
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use agent_framework_core::Session;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
@@ -17,6 +17,25 @@ pub(crate) const STANDALONE_KEY: &str = "__agent_framework_fides_security__";
 const SCOPE_ID: &str = "scope_id";
 pub(crate) const CONTEXT_LABEL: &str = "context_label";
 const AUDIT_LOG: &str = "audit_log";
+
+/// The states of the runs without a session. Each run has its own one, and it is gone after the run.
+#[derive(Default)]
+pub(crate) struct RunScopes(Mutex<Vec<(Weak<str>, Scope)>>);
+
+impl RunScopes {
+    /// The state of a run. All calls of a run share one id, and the run holds it until its end.
+    pub(crate) fn of(&self, run_id: &Arc<str>) -> Scope {
+        let mut scopes = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        scopes.retain(|(id, _)| id.strong_count() > 0);
+        let is_run = |id: &Weak<str>| id.upgrade().is_some_and(|id| id == *run_id);
+        if let Some((_, scope)) = scopes.iter().find(|(id, _)| is_run(id)) {
+            return scope.clone();
+        }
+        let scope = Scope::standalone();
+        scopes.push((Arc::downgrade(run_id), scope.clone()));
+        scope
+    }
+}
 
 /// The security state of one session. A copy is the same state.
 ///

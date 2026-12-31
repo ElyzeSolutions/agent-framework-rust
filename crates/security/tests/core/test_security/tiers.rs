@@ -4,9 +4,12 @@ mod test_tiered_label_propagation {
     use std::sync::Arc;
 
     use agent_framework_core::types::Content;
-    use agent_framework_security::{Confidentiality, Integrity, Label, LabelTracker, PRINCIPALS};
+    use agent_framework_security::{
+        Confidentiality, Integrity, Label, LabelTracker, PRINCIPALS, PolicyEnforcer,
+    };
     use serde_json::{Value, json};
 
+    use super::super::guard::{Guard, named, restricted};
     use super::super::{
         call, claims, context_label, gives, hidden, hides, is_reference, label_for, output, person,
         person_metadata, result_label, run, shows, source, store, text, track, trusted, untrusted,
@@ -51,6 +54,15 @@ mod test_tiered_label_propagation {
                     } else {
                         assert_eq!(text(item), "external text");
                         assert_eq!(context, Integrity::Untrusted);
+                        let guard = Guard {
+                            tracker,
+                            policy: Arc::new(PolicyEnforcer::new()),
+                        };
+                        let (sink, seen) = restricted(json!({}));
+                        let mut call = named(&sink, json!({"data": {}}), "sink");
+                        guard.blocks(&mut call).await;
+                        assert_eq!(seen.lock().unwrap().len(), 0);
+                        assert_eq!(guard.last_violation()["type"], "untrusted_context");
                     }
                 }
             }

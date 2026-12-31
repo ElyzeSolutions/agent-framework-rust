@@ -5,10 +5,11 @@ use std::sync::Arc;
 use agent_framework_agent::{ChatAgent, ChatAgentBuilder};
 use agent_framework_core::types::{AgentResponse, Content, JsonMap, Message, Result};
 use agent_framework_core::{
-    AgentExt, ContextProvider, Delivery, IntoMessages, MiddlewareSet, Session, Tool, ToolCall,
+    AgentExt, ChatRequest, ContextProvider, Delivery, IntoMessages, MiddlewareSet, Session, Tool,
+    ToolCall,
 };
 use agent_framework_security::{Label, LabelTracker, PolicyEnforcer, SecureAgent};
-use agent_framework_testkit::{FakeClient, answer, in_time, say};
+use agent_framework_testkit::{FakeClient, answer, contents, in_time, say};
 use serde_json::{Value, json};
 
 use super::{Seen, map, source};
@@ -139,6 +140,19 @@ pub fn protected(limit: &str) -> (Tool, Seen) {
 pub fn chain(secure: &SecureAgent) -> Vec<Arc<dyn agent_framework_core::Middleware<ToolCall>>> {
     let MiddlewareSet { tool, .. } = secure.middleware();
     tool
+}
+
+/// A tool of the framework for hidden contents.
+pub fn security_tool(secure: &SecureAgent, name: &str) -> Tool {
+    let mut tools = secure.tools().into_iter();
+    tools.find(|tool| tool.name() == name).unwrap()
+}
+
+/// All that a request sends to the model, as text.
+pub fn sent(request: &ChatRequest) -> String {
+    let contents = contents(request.messages.visible()).into_iter();
+    let contents = contents.map(|content| Value::Object(content.to_json()));
+    Value::from_iter(contents).to_string()
 }
 
 /// Hides a content as the tracker does it. The answer is what the model sees.

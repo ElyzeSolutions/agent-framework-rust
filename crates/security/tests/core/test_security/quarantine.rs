@@ -3,12 +3,14 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind};
-use agent_framework_core::{ToolCall, ToolMode};
-use agent_framework_security::LabelTracker;
+use agent_framework_core::{Session, ToolCall, ToolMode};
+use agent_framework_security::{LabelTracker, PolicyEnforcer, SecureAgent};
 use agent_framework_testkit::{FakeClient, say};
 use serde_json::{Value, json};
 
-use super::{hidden, output, reference, track};
+use super::guard::within;
+use super::secured::{chain, security_tool, sent};
+use super::{call, hidden, output, reference, run, track};
 
 /// Asks the isolated model. The answer is the call, and the JSON that the tool gave.
 async fn ask(tracker: &Arc<LabelTracker>, arguments: Value) -> (ToolCall, Value) {
@@ -26,6 +28,46 @@ async fn ask(tracker: &Arc<LabelTracker>, arguments: Value) -> (ToolCall, Value)
 
 fn with_client(client: &FakeClient) -> Arc<LabelTracker> {
     Arc::new(LabelTracker::new().quarantine_client(Arc::new(client.clone())))
+}
+
+/// Each agent asks its own isolated model, also when two agents work at the same time.
+#[tokio::test]
+async fn test_quarantine_client_uses_its_own_security_config() {
+    let clients = [FakeClient::default(), FakeClient::default()];
+    let agent = |client: Option<&FakeClient>| {
+        let mut tracker = LabelTracker::new();
+        if let Some(client) = client {
+            tracker = tracker.quarantine_client(Arc::new(client.clone()));
+        }
+        SecureAgent::new(tracker, PolicyEnforcer::new())
+    };
+    let ask = async |secure: &SecureAgent, marker: &str| {
+        let session = Session::new();
+        let label = says("untrusted", "private");
+        let data = json!({"record": {"content": marker, "security_label": label}});
+        let arguments = json!({"prompt": "Summarize", "labelled_data": data});
+        let tool = security_tool(secure, "quarantined_llm");
+        let mut call = within(&session, call(&tool, arguments));
+        run(&chain(secure), &mut call).await.unwrap();
+    };
+    let saw = |client: &FakeClient, marker: &str| {
+        let requests = client.requests();
+        let mut texts = requests.iter().map(sent);
+        texts.any(|text| text.contains(marker))
+    };
+    let [alpha, beta] = &clients;
+    let (first, second) = (agent(Some(alpha)), agent(Some(beta)));
+    tokio::join!(ask(&first, "ALPHA_MARKER"), ask(&second, "BETA_MARKER"));
+    ask(&agent(None), "NO_CLIENT_MARKER").await;
+    ask(&first, "ALPHA_SECOND").await;
+    for (marker, seen) in [
+        ("ALPHA_MARKER", [true, false]),
+        ("BETA_MARKER", [false, true]),
+        ("NO_CLIENT_MARKER", [false, false]),
+        ("ALPHA_SECOND", [true, false]),
+    ] {
+        assert_eq!([saw(alpha, marker), saw(beta, marker)], seen);
+    }
 }
 
 fn says(integrity: &str, confidentiality: &str) -> Value {

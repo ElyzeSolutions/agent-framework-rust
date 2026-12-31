@@ -4,7 +4,7 @@ mod test_secure_agent_session_isolation {
     use std::sync::Arc;
 
     use agent_framework_core::types::{Content, ErrorKind, Message};
-    use agent_framework_core::{Middleware, MiddlewareFuture, Next, Session, Tool, ToolCall};
+    use agent_framework_core::{Middleware, MiddlewareFuture, Next, Session, ToolCall};
     use agent_framework_security::{
         Confidentiality, Integrity, Label, LabelTracker, PolicyEnforcer, SecureAgent,
     };
@@ -13,13 +13,8 @@ mod test_secure_agent_session_isolation {
     use tokio::sync::Barrier;
 
     use super::super::guard::{approved, asked, named, pending_below, restricted, within};
-    use super::super::secured::{chain, label_in, replay};
+    use super::super::secured::{chain, label_in, replay, security_tool};
     use super::super::{call, label_for, map, output, result_label, run, source, text, untrusted};
-
-    fn security_tool(secure: &SecureAgent, name: &str) -> Tool {
-        let mut tools = secure.tools().into_iter();
-        tools.find(|tool| tool.name() == name).unwrap()
-    }
 
     fn hide_text(secure: &SecureAgent, session: &Session, text: &str, label: &Label) -> String {
         let variables = secure.scope(session).variables();

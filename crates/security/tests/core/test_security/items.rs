@@ -1,11 +1,16 @@
 //! One content of a result can say something about itself.
 
 mod test_per_item_embedded_labels {
+    use std::sync::Arc;
+
     use agent_framework_core::types::{Content, JsonMap};
     use agent_framework_core::{Tool, ToolContext};
-    use agent_framework_security::{Confidentiality, Integrity, Label, PRINCIPALS, Security};
+    use agent_framework_security::{
+        Confidentiality, Integrity, Label, PRINCIPALS, PolicyEnforcer, Security,
+    };
     use serde_json::{Value, json};
 
+    use super::super::guard::{Guard, named, restricted};
     use super::super::{
         claims, context_label, gives, hidden, hides, is_reference, label_for, output, person,
         person_metadata, reference, result_label, shows, source, text, track, trusted,
@@ -298,5 +303,17 @@ mod test_per_item_embedded_labels {
         assert_eq!(context.metadata[PRINCIPALS], both);
         let shown = format!("{context:?} {call:?}");
         assert!(!shown.contains("user-a") && !shown.contains("user-b"));
+        // A destination for one of them must not get what the model writes now.
+        let guard = Guard {
+            tracker,
+            policy: Arc::new(PolicyEnforcer::new()),
+        };
+        let policy = json!({
+            "max_allowed_confidentiality": "user_identity",
+            PRINCIPALS: person("user-a"),
+        });
+        let (sink, seen) = restricted(policy);
+        guard.blocks(&mut named(&sink, json!({}), "sink")).await;
+        assert_eq!(seen.lock().unwrap().len(), 0);
     }
 }

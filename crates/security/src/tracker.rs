@@ -5,7 +5,7 @@ use std::sync::Arc;
 use agent_framework_core::types::{Content, ContentKind, Error};
 use agent_framework_core::{
     ArgumentError, ChatClient, Middleware, MiddlewareFuture, Next, Session, Tool, ToolCall,
-    ToolError,
+    ToolContext, ToolError,
 };
 
 use crate::facts::{end_of, unsafe_run};
@@ -13,7 +13,7 @@ use crate::policy::ToolPolicy;
 use crate::preflight::{Preflight, clear};
 use crate::references::Resolved;
 use crate::result::{Labeler, usual};
-use crate::scope::STANDALONE_KEY;
+use crate::scope::{RunScopes, STANDALONE_KEY};
 use crate::{
     CallLabels, Confidentiality, Integrity, Label, ResultLabels, Scope, Security, claim, combine,
     tools,
@@ -36,6 +36,7 @@ pub struct LabelTracker {
     key: Arc<str>,
     /// The state of calls without a session.
     own: Scope,
+    runs: Arc<RunScopes>,
     integrity: Integrity,
     confidentiality: Confidentiality,
     hides: bool,
@@ -68,6 +69,7 @@ impl LabelTracker {
         Self {
             key: STANDALONE_KEY.into(),
             own: Scope::standalone(),
+            runs: Arc::default(),
             integrity: Integrity::Untrusted,
             confidentiality: Confidentiality::Public,
             hides: true,
@@ -111,13 +113,23 @@ impl LabelTracker {
         self
     }
 
-    /// The state of a session, or the one of calls without a session.
+    /// The state of a session, or the one of calls that have no session and no run. A run without a session has a state of its own.
     #[must_use]
     pub fn scope(&self, session: Option<&Session>) -> Scope {
         session.map_or_else(
             || self.own.clone(),
             |session| Scope::new(session, Arc::clone(&self.key)),
         )
+    }
+
+    fn scope_of(&self, call: &ToolCall) -> Scope {
+        let ToolContext {
+            session, run_id, ..
+        } = &call.context;
+        if session.is_none() && !run_id.is_empty() {
+            return self.runs.of(run_id);
+        }
+        self.scope(session.as_ref())
     }
 
     /// The tools `quarantined_llm` and `inspect_variable` for the hidden contents. They work only with this tracker.
@@ -133,7 +145,7 @@ impl LabelTracker {
 
     /// Looks at the call, and publishes what the policy and the tool need. The answer is the label of a result without a claim.
     fn prepare(&self, call: &mut ToolCall) -> Result<(Arc<Preflight>, Label), Error> {
-        let scope = self.scope(call.context.session.as_ref());
+        let scope = self.scope_of(call);
         let tool = call.tool().clone();
         let policy = ToolPolicy::of(&tool, self.confidentiality);
         let is_security_tool = self.tools.iter().any(|own| own.is_same(&tool));

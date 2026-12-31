@@ -3,7 +3,7 @@
 use agent_framework_core::types::{JsonMap, Result};
 
 use super::size::{Size, StateLimits};
-use super::{WorkflowState, path};
+use super::{WorkflowState, exact, path};
 use crate::value::{Record, Value};
 
 /// Where the loops keep their place. No path of an author leads here.
@@ -67,7 +67,7 @@ impl WorkflowState {
     #[must_use]
     pub fn to_json(&self) -> JsonMap {
         saved(&self.data)
-            .map(|(name, value)| (name.to_owned(), value.to_json()))
+            .map(|(name, value)| (name.to_owned(), exact::save(value)))
             .collect()
     }
 
@@ -79,7 +79,7 @@ impl WorkflowState {
     pub fn from_json(json: &JsonMap, limits: StateLimits) -> Result<Self> {
         let scope = |name: &str| match json.get(name) {
             None => Ok(Value::Record(Record::new())),
-            Some(value @ serde_json::Value::Object(_)) => Ok(value.into()),
+            Some(value @ serde_json::Value::Object(_)) => Ok(exact::load(value)),
             Some(_) => {
                 let message = format!("The scope '{name}' of the saved state is no map");
                 Err(path::invalid(message))
@@ -93,7 +93,7 @@ impl WorkflowState {
             data.insert(name, scope(name)?);
         }
         if let Some(loops) = json.get(LOOPS) {
-            data.insert(LOOPS, loops);
+            data.insert(LOOPS, exact::load(loops));
         }
         Self::of_data(data, limits)
     }

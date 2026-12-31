@@ -46,6 +46,10 @@ impl StateLimits {
         self
     }
 
+    pub(super) fn max_characters(self) -> usize {
+        self.characters
+    }
+
     /// # Errors
     ///
     /// The size is over a limit.

@@ -1,8 +1,10 @@
 //! The variables of a workflow.
 
+mod exact;
 mod path;
 mod size;
 mod store;
+mod talk;
 mod template;
 
 use std::fmt;
@@ -32,7 +34,7 @@ pub use size::StateLimits;
 /// let mut state = WorkflowState::new(Record::new().with("name", "World"))?;
 /// state.set("Local.count", 2)?;
 /// assert_eq!(state.eval("=\"Hello \" & Workflow.Inputs.name")?, "Hello World".into());
-/// assert_eq!(state.interpolate("{Local.count} of {Local.all}"), "2 of ");
+/// assert_eq!(state.interpolate("{Local.count} of {Local.all}")?, "2 of ");
 /// # Ok::<(), agent_framework_core::types::Error>(())
 /// ```
 #[derive(Clone)]
@@ -102,20 +104,24 @@ impl WorkflowState {
     ///
     /// As for [`Self::set`], or the path has another value.
     pub fn append(&mut self, path: &str, value: impl Into<Value>) -> Result<()> {
-        let segments = path::writable(path)?;
-        let value = value.into();
-        match path::find(&self.data, &segments) {
-            None | Some(Value::Blank) => return self.write(&segments, Value::Table(vec![value])),
+        self.push(&path::writable(path)?, value.into())
+    }
+
+    /// Adds a row to a table, without the rules for an author.
+    fn push(&mut self, segments: &[&str], value: Value) -> Result<()> {
+        match path::find(&self.data, segments) {
+            None | Some(Value::Blank) => return self.write(segments, Value::Table(vec![value])),
             Some(Value::Table(_)) => {}
             Some(_) => {
+                let path = segments.join(".");
                 let message = format!("Cannot append to non-list at path '{path}'");
                 return Err(path::invalid(message));
             }
         }
         let mut size = self.size;
-        size.add(self.limits.measure(&value, level(&segments) + 1)?);
+        size.add(self.limits.measure(&value, level(segments) + 1)?);
         self.limits.check(size)?;
-        if let Value::Table(rows) = path::place(&mut self.data, &segments)? {
+        if let Value::Table(rows) = path::place(&mut self.data, segments)? {
             rows.push(value);
             self.size = size;
         }
@@ -227,10 +233,14 @@ impl WorkflowState {
     ///
     /// The text is no formula, or the formula has no value.
     pub fn eval(&self, text: &str) -> Result<Value> {
-        let Some(formula) = Formula::of(text) else {
-            return Ok(text.into());
-        };
-        let formula = formula?;
+        match Formula::of(text) {
+            Some(formula) => self.eval_formula(&formula?),
+            None => Ok(text.into()),
+        }
+    }
+
+    /// The value of a formula.
+    pub(crate) fn eval_formula(&self, formula: &Formula) -> Result<Value> {
         let env = formula
             .reads("Env")
             .then(|| self.values.to_record())
@@ -268,12 +278,16 @@ impl WorkflowState {
     /// Puts the value of each `{Local.name}` into a text. Nothing is empty, a record or a table is JSON.
     ///
     /// Braces with other contents stay as they are, and a value is never read as a template.
-    #[must_use]
-    pub fn interpolate(&self, template: &str) -> String {
-        template::fill(template, |path| {
-            let value = self.get(path);
-            value.map_or_else(String::new, |value| value.to_text().into_owned())
-        })
+    ///
+    /// # Errors
+    ///
+    /// The text gets longer than the limit for texts.
+    pub fn interpolate(&self, template: &str) -> Result<String> {
+        let limit = template.len().max(self.limits.max_characters());
+        let text = template::fill(template, limit, |path| {
+            self.get(path).map_or_default(Value::to_text)
+        });
+        text.ok_or_else(|| path::invalid("The text of a template exceeds the text size budget"))
     }
 
     /// Everything that a formula can read, without `Env`.
@@ -290,6 +304,15 @@ impl WorkflowState {
         }
         names
     }
+}
+
+/// Checks that an action can write to this path.
+///
+/// # Errors
+///
+/// The path is wrong, only the program may change the value, or it is a whole scope.
+pub(crate) fn check_writable(path: &str) -> Result<()> {
+    path::writable(path).map(|_| ())
 }
 
 /// The level of a value at the end of this way. `Workflow` is no level of its own in the saved form.
@@ -314,6 +337,8 @@ impl Names for Scopes<'_> {
         custom.or_else(|| match name {
             "inputs" => data.get("Workflow")?.get("Inputs"),
             "Workflow" => data.get(name),
+            // An older name for the variables of the author.
+            "Topic" => data.get("Local"),
             _ if path::SCOPES.contains(&name) => data.get(name),
             _ => None,
         })

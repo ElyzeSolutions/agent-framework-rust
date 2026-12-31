@@ -1,13 +1,24 @@
 //! Values in a text: `Hello {Local.name}`.
 
+use std::borrow::Cow;
+
 /// Puts a value at the place of each `{Path.of.a.value}`. Other braces stay as they are, and a value is never read as a template.
-pub(super) fn fill(template: &str, mut value: impl FnMut(&str) -> String) -> String {
+///
+/// None: the text gets longer than `limit`. A short template can name a long value many times.
+pub(super) fn fill<'v>(
+    template: &str,
+    limit: usize,
+    mut value: impl FnMut(&str) -> Cow<'v, str>,
+) -> Option<String> {
     let mut text = String::with_capacity(template.len());
     let mut rest = template;
     while let Some((before, after)) = rest.split_once('{') {
         text.push_str(before);
         if let Some((path, after)) = path_at_start(after) {
             text.push_str(&value(path));
+            if text.len() > limit {
+                return None;
+            }
             rest = after;
         } else {
             text.push('{');
@@ -15,7 +26,7 @@ pub(super) fn fill(template: &str, mut value: impl FnMut(&str) -> String) -> Str
         }
     }
     text.push_str(rest);
-    text
+    Some(text)
 }
 
 /// The path of `path}...`, and the text after the brace.

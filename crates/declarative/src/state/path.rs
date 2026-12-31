@@ -22,6 +22,11 @@ pub(super) fn segments(path: &str) -> Result<Vec<&str>> {
         let message = format!("Invalid path '{path}': empty segments are not allowed");
         return Err(invalid(message));
     }
+    if let Some(first) = segments.first_mut()
+        && *first == "Topic"
+    {
+        *first = "Local";
+    }
     let is_custom = |first: &&str| *first != "Workflow" && !SCOPES.contains(first);
     if segments.first().is_some_and(is_custom) {
         segments.insert(0, "Custom");

@@ -218,6 +218,7 @@ name = "agent-framework-rust-workflows"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
  "futures-util",
  "serde",
  "serde_json",

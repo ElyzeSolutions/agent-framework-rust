@@ -1,5 +1,6 @@
 //! The life of a run: input, rounds, end.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
@@ -11,8 +12,8 @@ use crate::agent::RUN_VALUES;
 use crate::board::RunFacts;
 use crate::runner::{Progress, RunnerContext, restore_error};
 use crate::{
-    CheckpointStorage, DataType, DataValue, ErrorDetails, RunState, RunValues, Workflow,
-    WorkflowEvent, WorkflowMessage, internal_source,
+    CheckpointStorage, DataType, DataValue, ErrorDetails, RequestInfo, RunState, RunValues,
+    Workflow, WorkflowEvent, WorkflowMessage, internal_source,
 };
 
 impl Runs for Workflow {
@@ -330,11 +331,28 @@ impl Drive {
         Err(Error::new(ErrorKind::InvalidValue, text))
     }
 
+    /// The requests to take back. A model cannot go on when one of its calls for a computer has no screen, so the other requests of the
+    /// same executor go too.
+    fn cancelled(&self) -> Vec<RequestInfo> {
+        let mut requests = self.context.requests();
+        let is_chosen = |request: &RequestInfo| self.run.cancelled.contains(&request.request_id);
+        let is_computer = |request: &RequestInfo| {
+            let content = request.data.get::<Content>();
+            content.is_some_and(|content| content.as_computer_call().is_some())
+        };
+        let chosen = requests.iter().filter(|request| is_chosen(request));
+        let batches: BTreeSet<String> = chosen
+            .filter(|request| is_computer(request))
+            .map(|request| request.source_executor_id.clone())
+            .collect();
+        requests
+            .retain(|request| is_chosen(request) || batches.contains(&request.source_executor_id));
+        requests
+    }
+
     async fn cancel(&self) -> Result<()> {
-        for id in &self.run.cancelled {
-            let Some(request) = self.context.board.close_request(id) else {
-                continue;
-            };
+        for request in self.cancelled() {
+            self.context.board.close_request(&request.request_id);
             let graph = self.workflow().graph();
             if let Some(executor) = graph.executor(&request.source_executor_id) {
                 let context = &self.context;

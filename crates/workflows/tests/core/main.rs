@@ -5,6 +5,7 @@ mod agents;
 mod helpers;
 mod logs;
 mod test_agent_executor;
+mod test_agent_executor_tool_calls;
 mod test_agent_run_event_typing;
 mod test_agent_utils;
 mod test_checkpoint;

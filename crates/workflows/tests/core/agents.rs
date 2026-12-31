@@ -3,7 +3,10 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Content, Message, Role};
-use agent_framework_core::{Agent, AgentInfo, AgentStream, ResponseStream, RunRequest};
+use agent_framework_core::{
+    Agent, AgentInfo, AgentStream, Delivery, ResponseStream, RunRequest, Tool,
+};
+use agent_framework_testkit::{FakeClient, TestAgent};
 
 /// What an agent answers.
 #[derive(Clone)]
@@ -103,6 +106,45 @@ impl Agent for FakeAgent {
                 out.send(update).await;
             }
             Ok(answer)
+        })
+    }
+}
+
+/// A real tool loop as an agent, with a fake model. Its history is in the session.
+pub struct LoopAgent {
+    info: AgentInfo,
+    agent: TestAgent,
+}
+
+impl LoopAgent {
+    /// An agent with this model and these tools.
+    pub fn new(name: &str, client: &FakeClient, tools: &[Tool]) -> Arc<Self> {
+        Self::with(name, TestAgent::with_history(client, tools))
+    }
+
+    /// An agent with this loop.
+    pub fn with(name: &str, agent: TestAgent) -> Arc<Self> {
+        let info = info(&format!("{name}-id"), name);
+        Arc::new(Self { info, agent })
+    }
+}
+
+impl Agent for LoopAgent {
+    fn info(&self) -> &AgentInfo {
+        &self.info
+    }
+
+    fn respond(&self, request: RunRequest) -> AgentStream {
+        let mut agent = self.agent.clone();
+        agent.options.tools.extend(request.options.tools);
+        ResponseStream::generate(move |out| async move {
+            let session = request.session.unwrap_or_default();
+            let streamed = request.delivery == Delivery::Streamed;
+            let played = agent.run(&session, request.input, streamed).await;
+            for update in played.updates {
+                out.send(update.into()).await;
+            }
+            Ok(played.end?.response.into())
         })
     }
 }

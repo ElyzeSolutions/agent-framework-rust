@@ -46,6 +46,7 @@ base64.workspace = true
 flate2 = { version = "1.2", default-features = false, features = ["rust_backend"], optional = true }
 futures-util.workspace = true
 http.workspace = true
+jsonschema.workspace = true
 rawzip = { version = "0.5.3", optional = true }
 reqwest.workspace = true
 rmcp.workspace = true

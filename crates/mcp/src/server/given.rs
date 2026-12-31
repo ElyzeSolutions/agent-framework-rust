@@ -5,8 +5,8 @@ use std::sync::Arc;
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::JsonMap;
 
-use crate::McpError;
 use crate::link::{LinkFacts, LinkSetup, ListWatch, McpConnector, McpLink, McpRequest, Target};
+use crate::{CallProgress, McpError};
 
 /// Always gives the same link.
 pub(super) struct GivenLink {
@@ -40,6 +40,14 @@ impl McpLink for Borrowed {
 
     fn request(&self, request: McpRequest) -> BoxFuture<'_, Result<JsonMap, McpError>> {
         self.0.request(request)
+    }
+
+    fn request_with_progress(
+        &self,
+        request: McpRequest,
+        progress: CallProgress,
+    ) -> BoxFuture<'_, Result<JsonMap, McpError>> {
+        self.0.request_with_progress(request, progress)
     }
 
     fn watch(&self) -> BoxFuture<'_, Result<Box<dyn ListWatch>, McpError>> {

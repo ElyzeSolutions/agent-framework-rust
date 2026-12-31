@@ -401,7 +401,7 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   `extra_arguments`. In Python a server gets each value whose name it writes into its schema, for example a token for another server.
 - `McpServerBuilder::force_values` is for values that decide rights, for example a tenant. The value of the program replaces the one of the
   model, and without one the call is an error. With `forward_values` the model wins, as in Python. A person who approves the call sees the
-  text "set by the program" for it.
+  text "set by the program" for it. `McpServerBuilder::force_value` gives one value that is the same in each call.
 - When a model call for a server fails (sampling), the server gets only the fixed text "Failed to get chat message content." Python adds the
   text of the error, which can have an address or an account. The program gets the cause with `Sampling::on_failure`, and in the error of
   its own call when the server asked in place of a result.
@@ -424,7 +424,16 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   limit for the run starts new. In Python the used part is stored in the session.
 - A wrong setting is an error when the server is built, not at the first use.
 - An image that goes back to a server in an answer of the model is Base64, as the protocol says. Python sends the `data:` address.
-- A server that asks a person to fill a form gets the answer "decline".
+- A server can ask the person something (elicitation) when the program sets `McpServerBuilder::elicitation`; without it the answer is "decline".
+  The question names the server. The answer to a form is checked against its schema before it goes out. An address needs
+  `Elicitation::with_addresses`: Python tells each server with a callback that the program takes both kinds. An address without `https`
+  (except this computer) or with a name or a password in it is declined, and nothing opens an address. One connection has 25 questions.
+- A server with a protocol before 2026-07-28 asks while its call is open. The time limit of the call stands until the answer is there. In
+  Python it runs on. The question has no values of a run then, because that protocol does not say which call it is for.
+- The reader of a run hears how far a tool of a server is (`ToolContext::progress`). Python does not ask the server for it. A notice with a
+  smaller number than before does not count, and only the newest one is kept. A notice does not give the call more time.
+- The result of a tool with an `outputSchema` must match it, as in Python. The error names the place and the rule, and not the value. A
+  schema with more than 1,000 references is not checked, because a small schema can take all time or memory.
 - A call that the server runs as a task ends after one hour (`TaskOptions::max_time`) with `McpError::TaskTimedOut`, and the server gets a
   cancel. .NET waits as long as the server says "working".
 - A result has at most 10,000 contents for the model. When the copies of its `_meta` would need more than 16 MiB, only the first content
@@ -557,7 +566,10 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 
 - `ToolSpec::forced_arguments` names the arguments that the program sets. An approval request carries the names, and `Content::shown_call`
   gives the call for a screen, with "set by the program" in place of the value of the model. The AG-UI and Responses servers show this one.
-  The call in the session and in the request stays the one of the model.
+  The call in the session and in the request stays the one of the model. The functions of a program that decide about the tools of Claude
+  Code and GitHub Copilot get an `ApprovalQuestion` with this call and the names. `PermissionQuestion` has the names too, with
+  `shown_input` and `shown_request`. The question of the workflow action `InvokeMcpTool` gets the names from
+  `McpToolHandler::forced_arguments`. Without an answer, its `note` says that the program can change the arguments.
 - `ToolContext::progress` shows the reader how far a tool is. The model and the session never get it.
 - A `ToolGate` looks at each new call before a person is asked, before the caller gets it and before it runs. It can refuse or answer the
   call. It cannot approve one. `SkillsProvider::require_skill` uses it.
@@ -1621,7 +1633,11 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   then the tool always fails.
 - A schema that points to another server is refused. The check of a call never loads anything.
 - `AgentMcpServer` is a whole server with several tools. Python leaves the server to the program. Over HTTP it takes only the names of hosts and
-  the web pages that the program lists, and it keeps no session of the protocol.
+  the web pages that the program lists, and it keeps no session of the protocol. `AgentMcpServer::of_agent` is `Agent.as_mcp_server` of
+  Python, for each `Agent`.
+- A client gets log messages only when it asked for them, and only from the level that it named. They have the names of the tools, not the
+  arguments. In Python each client gets all of them, and a client that sets the level also changes the log of the program.
+- The client of a failed run gets a fixed text. Python sends the text of the error.
 - A caller that takes its call back stops the run. Over HTTP it must close the request, as the version of the protocol from 2026 says. An
   older client sends a message instead, which the server cannot give to the right call without a session. Then the run ends with the
   connection.

@@ -1139,6 +1139,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "http",
+ "jsonschema",
  "rawzip",
  "reqwest 0.13.6",
  "rmcp",

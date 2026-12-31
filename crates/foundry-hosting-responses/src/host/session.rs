@@ -5,8 +5,10 @@ use std::sync::Arc;
 use agent_framework_agent::SessionStore;
 use agent_framework_core::Session;
 use agent_framework_core::StateValue;
-use agent_framework_core::types::JsonMap;
-use agent_framework_foundry_hosting::{RequestScope, close_approvals, session_key};
+use agent_framework_core::types::{ErrorKind, JsonMap};
+use agent_framework_foundry_hosting::{
+    RequestScope, bind_hosted_user, close_approvals, session_key,
+};
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, Result};
@@ -36,7 +38,33 @@ impl Sessions {
 
     pub(super) async fn load(&self, id: &str) -> Result<Option<Session>> {
         let key = session_key(self.scope.as_ref(), id)?;
-        Ok(self.store.load(&key).await?)
+        let session = self.store.load(&key).await?;
+        if let Some(session) = &session {
+            self.bind(session)?;
+        }
+        Ok(session)
+    }
+
+    /// A session for a new conversation.
+    pub(super) fn fresh(&self) -> Result<Session> {
+        let session = Session::new();
+        self.bind(&session)?;
+        Ok(session)
+    }
+
+    /// Writes the user into the session. A store of the program that mixes two users must not open the session of the other one.
+    fn bind(&self, session: &Session) -> Result<()> {
+        let user = self.scope.as_ref().and_then(RequestScope::user_id);
+        let Some(user) = user.filter(|user| !user.trim().is_empty()) else {
+            return Ok(());
+        };
+        bind_hosted_user(session, user).map_err(|error| match error.kind() {
+            // A foreign session is one that is not there.
+            ErrorKind::IntegrationInvalidAuth => {
+                Failure::prompt("Cannot find an existing agent session.")
+            }
+            _ => Failure::internal(error),
+        })
     }
 
     /// Saves the session. When another request saved it meanwhile, the conversation is busy.

@@ -18,6 +18,31 @@ exceptions = [
   { crate = "zstd-sys", allow = ["BSD-2-Clause"] },
   # Only the optional pool of Monty brings it, and only on Windows. The exception of LLVM takes nothing away from Apache-2.0.
   { crate = "winx", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  # Only the feature `wasm` of Hyperlight brings all of these, off by default. The exception of LLVM takes nothing away from Apache-2.0.
+  { crate = "cranelift-bforest", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "cranelift-bitset", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "cranelift-entity", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "pulley-interpreter", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "pulley-macros", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "target-lexicon", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-environ", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-asm-macros", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-component-macro", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-component-util", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-core", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-fiber", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-jit-icache-coherence", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-math", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-slab", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-unwinder", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-versioned-export-macros", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-wit-bindgen", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-wasi", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-wasi-http", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-wasi-io", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  # The feature `wasm` of Hyperlight brings it too. MPL-2.0 asks for the source of this crate when it is changed, and it is not changed.
+  { crate = "option-ext", allow = ["MPL-2.0"] },
 ]
 private = { ignore = true }
 

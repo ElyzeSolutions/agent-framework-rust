@@ -14,14 +14,18 @@
 //! | `approvals` | Before the first model call: the answers of a person. After a batch: what waits for a person |
 //! | `recovery` | What the session keeps when a run fails, and the requests that give results to a service |
 //! | `late` | Messages that arrive while the run works |
+//! | `injection` | Such messages in the session |
+//! | `chain` | Runs a chain of middleware and gives its reply |
 
 mod approvals;
 mod batch;
 mod budget;
+mod chain;
 mod config;
 mod contents;
 mod drive;
 mod fold;
+mod injection;
 mod late;
 mod layout;
 mod limits;
@@ -36,8 +40,10 @@ pub use approvals::pending::{
     collected_approval_ids, pending_approval_ids, pending_approvals, queued_approval_ids,
     waiting_host_calls,
 };
+pub use chain::{Replies, run_middleware};
 pub use config::LoopConfig;
 pub use contents::answer_to;
+pub use injection::{SessionInbox, enqueue_messages, pending_messages};
 pub use recovery::LOCAL_HISTORY_CONVERSATION;
 pub use request::{HistoryOwner, LoopAnswer, LoopRequest, LoopStream, RunEnd, RunSession};
 pub use tool_loop::ToolLoop;

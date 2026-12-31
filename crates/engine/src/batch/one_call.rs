@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use agent_framework_core::types::{Content, Error, FunctionCall, JsonMap};
 use agent_framework_core::{
-    Endpoint, MiddlewareFuture, Next, RunEvent, Tool, ToolCall, ToolContext, ToolError, ToolStatus,
+    Endpoint, MiddlewareFuture, Next, ResultProperties, RunEvent, Tool, ToolCall, ToolContext,
+    ToolError, ToolStatus,
 };
 
 use futures_util::FutureExt as _;
@@ -131,6 +132,7 @@ async fn run_call(scope: &Scope, executable: Executable) -> (Ended, ToolStatus) 
         approved: Approved::of(&call, &state.call),
     };
     let next = Next::new(&scope.setup.tool_middleware, &body);
+    let properties = state.call.context.result_properties.clone();
     // A tool that panics is a tool that failed. The other calls and the run go on.
     let end = AssertUnwindSafe(next.run(&mut state.call));
     let end = end.catch_unwind().await;
@@ -143,6 +145,12 @@ async fn run_call(scope: &Scope, executable: Executable) -> (Ended, ToolStatus) 
     }
     let (mut ended, status) = finish(&scope.setup, &call, state.call.output, end);
     ended.counts &= is_counted;
+    if status == ToolStatus::Completed {
+        let mut contents = ended.contents.iter_mut();
+        if let Some(result) = contents.find(|content| content.as_function_result().is_some()) {
+            result.additional_properties.extend(properties.take());
+        }
+    }
     (ended, status)
 }
 
@@ -163,6 +171,7 @@ fn prepare(scope: &Scope, call: &Content, tool: Tool, is_approved: bool) -> Prep
     let raw = body.map_or_default(FunctionCall::arguments_map);
     let checked = tool.check_arguments(raw.clone()).ok();
     let mut context = scope.context.clone();
+    context.result_properties = ResultProperties::default();
     if let Some(body) = body {
         context.id = body.id.clone().unwrap_or_default();
         context.call_id.clone_from(&body.call_id);

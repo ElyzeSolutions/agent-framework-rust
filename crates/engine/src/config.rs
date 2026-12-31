@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{
     Clock, Compaction, MiddlewareSet, RunLimits, SystemClock, Tool, join_tools,
 };
@@ -32,6 +32,7 @@ pub struct LoopConfig {
     /// caller.
     pub host_tools: Vec<Tool>,
     /// Middleware around each model call and around each tool call. It is outside of the middleware of a request.
+    /// Middleware around an agent has no place here: the loop does not know the agent.
     pub middleware: MiddlewareSet,
     /// How a request to the model becomes smaller, when the request of the run does not say it.
     pub compaction: Compaction,
@@ -61,9 +62,14 @@ impl LoopConfig {
     ///
     /// # Errors
     ///
-    /// A limit has a value that makes no sense, or two different host tools have one name.
+    /// A limit has a value that makes no sense, two different host tools have one name, or the middleware has an agent part.
     pub fn validate(&self) -> Result<()> {
         limits::validate(&self.limits)?;
+        // Without this error, a policy of the program would never run, and nobody would know.
+        if !self.middleware.agent.is_empty() {
+            let text = "A client supports only chat and function middleware, and a set cannot be partially installed. Give agent middleware to the agent.";
+            return Err(Error::new(ErrorKind::Middleware, text));
+        }
         join_tools(&mut Vec::new(), &self.host_tools)
     }
 }

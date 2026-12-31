@@ -141,3 +141,24 @@ fn the_same_schema_always_has_the_same_bytes() {
         two.spec().parameters.to_string()
     );
 }
+
+#[tokio::test]
+async fn a_tool_puts_json_on_its_result_beside_the_contents() {
+    let tool = Tool::with_schema(
+        "load",
+        "",
+        json!({"type": "object"}),
+        async |_: JsonMap, context: ToolContext| {
+            context.result_properties.set("source", "a");
+            context.result_properties.set("source", "b");
+            "text"
+        },
+    );
+    let context = ToolContext::default();
+    let contents = tool.invoke(JsonMap::new(), context.clone()).await.unwrap();
+    assert_eq!(contents[0].as_text(), Some("text"));
+    assert!(contents[0].additional_properties.is_empty());
+    let properties = context.result_properties.take();
+    assert_eq!(Value::Object(properties), json!({"source": "b"}));
+    assert!(context.result_properties.take().is_empty());
+}

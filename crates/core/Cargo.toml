@@ -19,6 +19,7 @@ schema = ["dep:schemars"]
 [dependencies]
 agent-framework-rust-transcript.workspace = true
 agent-framework-rust-types.workspace = true
+base64.workspace = true
 futures-core.workspace = true
 futures-util.workspace = true
 http.workspace = true

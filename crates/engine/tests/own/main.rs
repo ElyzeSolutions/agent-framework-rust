@@ -2,9 +2,11 @@
 #![cfg(test)]
 
 mod events;
+mod injection;
 mod late_messages;
 mod later_turns;
 mod limits;
+mod middleware;
 mod question;
 mod requests;
 mod rules;

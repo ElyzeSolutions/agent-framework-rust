@@ -3,9 +3,9 @@
 use std::borrow::Cow;
 
 use agent_framework_transcript::MessageList;
-use agent_framework_types::{ChatResponse, ChatResponseUpdate};
+use agent_framework_types::{ChatResponse, ChatResponseUpdate, Result};
 
-use crate::{ChatOptions, ModelCallInfo, ResponseStream};
+use crate::{BoxFuture, ChatOptions, ModelCallInfo, ResponseStream};
 
 /// The answer of a model: updates, and one final answer.
 pub type ChatStream = ResponseStream<ChatResponseUpdate, ChatResponse>;
@@ -77,4 +77,10 @@ pub trait ChatClient: Send + Sync {
     ///
     /// The client does not run tools, keeps no history and does not repeat a request after the first part of an answer.
     fn respond(&self, request: ChatRequest) -> ChatStream;
+
+    /// Ends what the client holds for all requests, and says when that fails. A dropped client ends it without a word, so most
+    /// programs need no `close`. A second call does nothing, and the default does nothing at all.
+    fn close(&self) -> BoxFuture<'_, Result<()>> {
+        Box::pin(std::future::ready(Ok(())))
+    }
 }

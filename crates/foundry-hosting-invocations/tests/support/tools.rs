@@ -3,9 +3,11 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_agent::ChatAgent;
-use agent_framework_core::types::{ChatResponse, Content, JsonMap};
-use agent_framework_core::{Tool, ToolError};
-use agent_framework_testkit::{FakeClient, Reply, tool};
+use agent_framework_core::types::{
+    AgentResponse, AgentResponseUpdate, ChatResponse, Content, JsonMap, Message, Role,
+};
+use agent_framework_core::{Session, Tool, ToolError, keys};
+use agent_framework_testkit::{Act, ActingAgent, FakeClient, Reply, tool};
 use serde_json::{Value, json};
 
 pub(crate) const CONSENT_LINK: &str = "https://test.consent.azure-apihub.net/authorize";
@@ -72,4 +74,32 @@ pub(crate) fn script(steps: impl IntoIterator<Item = Vec<Content>>) -> FakeClien
 pub(crate) fn has_keys(value: &Value, keys: &[&str]) -> bool {
     let value = value.as_object().unwrap();
     value.len() == keys.len() && keys.iter().all(|key| value.contains_key(*key))
+}
+
+/// Puts questions of tools into a session, as a run does it that waits for a person.
+fn ask_in(session: Option<&Session>, questions: &[Content]) {
+    let record = json!({"pending_approval_requests": questions});
+    session.unwrap().set(keys::APPROVALS, record);
+}
+
+/// An agent that gives a text and a question only in its last answer, after these updates. After a yes it is done.
+pub(crate) fn asking_at_its_end(before: Vec<AgentResponseUpdate>) -> ActingAgent {
+    let question = Content::approval_request("ask-1", call("delete_file", "call-1", "/tmp/a"));
+    let contents = vec![Content::text("I will delete it."), question.clone()];
+    let answer = AgentResponse::new(vec![Message::new(Role::ASSISTANT, contents)]);
+    let asks = Act::decide(move |request| {
+        ask_in(request.session.as_ref(), std::slice::from_ref(&question));
+        Act::Both(before.clone(), Box::new(answer.clone()))
+    });
+    ActingAgent::new(asks).then(Act::decide(|request| {
+        ask_in(request.session.as_ref(), &[]);
+        let contents = request.input.iter().flat_map(|message| &message.contents);
+        let mut answers = contents.filter_map(Content::as_approval_response);
+        let is_yes = answers.any(|answer| answer.approved);
+        Act::say(if is_yes {
+            "Deleted."
+        } else {
+            "Nobody said yes."
+        })
+    }))
 }

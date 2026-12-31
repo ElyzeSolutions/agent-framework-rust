@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use agent_framework_core::Session;
-use agent_framework_core::types::{Content, ContentKind, Error, ErrorKind};
+use agent_framework_core::types::{AgentResponse, Content, ContentKind, Error, ErrorKind};
 use agent_framework_foundry::toolbox::ConsentOrigins;
 use agent_framework_foundry_hosting::{issue_approvals, prune_approvals, unanswered_approvals};
 use serde_json::{Value, json};
@@ -48,6 +48,16 @@ impl Requests {
                 self.0.push(content.clone());
             }
         }
+    }
+
+    pub(crate) fn add_answer(&mut self, answer: &AgentResponse) {
+        for message in &answer.messages {
+            self.add(&message.contents);
+        }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
     }
 
     fn has_consent(&self, content: &Content) -> bool {

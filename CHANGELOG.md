@@ -87,3 +87,4 @@
   calculation, `Sort` puts `é` next to `e`, and functions such as `Abs` and `Concatenate` take a table and give one.
 - Hosts in Microsoft Foundry: one server can have several protocols for one agent, and refuses a second agent. `bind_hosted_user` binds a session to the first user of it, and refuses it for another one.
 - `ToolChoice` has no public fields. `only` gives an error for a choice that contradicts itself, for example "exactly `delete`" with "only `read`". Every model client keeps the list of allowed tools: it sends the list where the service has a field for it, and only the allowed tools elsewhere.
+- What waits for a slow reader of an A2A server has a limit in bytes (`A2AServerBuilder::waiting_bytes`). A text that the agent replaces is replaced for the caller too, and an answer that comes only at the end of a run is not lost.

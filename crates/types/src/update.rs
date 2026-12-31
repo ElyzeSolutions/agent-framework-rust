@@ -87,6 +87,14 @@ macro_rules! update {
                 self.contents.iter().filter_map(Content::as_text).collect()
             }
 
+            /// True when it has a part of the answer. Metadata alone is none, and counts are none either.
+            ///
+            /// An agent can give its answer only at the end. So a host that showed no such update shows the whole answer then.
+            #[must_use]
+            pub fn has_answer(&self) -> bool {
+                self.contents.iter().any(|content| content.as_usage().is_none())
+            }
+
             /// The parts that a person or the host must answer.
             pub fn user_input_requests(&self) -> impl Iterator<Item = &Content> {
                 self.contents.iter().filter(|content| content.user_input_request)

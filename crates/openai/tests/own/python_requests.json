@@ -4540,6 +4540,1744 @@
   }
  },
  {
+  "why": "two remote calls with the same id",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "mcp_server_tool_call",
+      "call_id": "mcp_1",
+      "tool_name": "find",
+      "server_name": "docs",
+      "arguments": "{}"
+     },
+     {
+      "type": "mcp_server_tool_call",
+      "call_id": "mcp_1",
+      "tool_name": "find",
+      "server_name": "docs",
+      "arguments": "{}"
+     },
+     {
+      "type": "mcp_server_tool_result",
+      "call_id": "mcp_1",
+      "output": "one"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "mcp_call",
+     "id": "mcp_1",
+     "server_label": "docs",
+     "name": "find",
+     "arguments": "{}"
+    },
+    {
+     "type": "mcp_call",
+     "id": "mcp_1",
+     "server_label": "docs",
+     "name": "find",
+     "arguments": "{}",
+     "output": "one"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a remote call without an id",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "mcp_server_tool_call",
+      "call_id": "",
+      "tool_name": "find",
+      "server_name": "docs",
+      "arguments": "{}"
+     },
+     {
+      "type": "mcp_server_tool_result",
+      "call_id": "",
+      "output": "one"
+     },
+     {
+      "type": "text",
+      "text": "a"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "a",
+       "annotations": []
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a remote result in a later message",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "mcp_server_tool_call",
+      "call_id": "mcp_1",
+      "tool_name": "find",
+      "server_name": "docs",
+      "arguments": "{}"
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "x"
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "mcp_server_tool_result",
+      "call_id": "mcp_1",
+      "output": "done"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "mcp_call",
+     "id": "mcp_1",
+     "server_label": "docs",
+     "name": "find",
+     "arguments": "{}",
+     "output": "done"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "x"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a remote result of false",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "mcp_server_tool_call",
+      "call_id": "mcp_1",
+      "tool_name": "find",
+      "server_name": "docs",
+      "arguments": "{}"
+     },
+     {
+      "type": "mcp_server_tool_result",
+      "call_id": "mcp_1",
+      "output": false
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "mcp_call",
+     "id": "mcp_1",
+     "server_label": "docs",
+     "name": "find",
+     "arguments": "{}",
+     "output": "false"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a file of data at an address",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "uri",
+      "uri": "https://x.test/a.json",
+      "media_type": "application/json"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_file",
+       "file_data": "https://x.test/a.json"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a result with an empty list",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": [],
+      "items": null
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": []
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a result with special letters",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": {
+       "a": "😀 \u0001/\"\\"
+      },
+      "items": null
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": "{\"a\": \"\\ud83d\\ude00\\u2028\\u007f\\u0001/\\\"\\\\\"}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a result with large and small numbers",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": {
+       "a": 1e+16,
+       "b": 1e-07,
+       "c": 1.0,
+       "d": -0.0
+      },
+      "items": null
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": "{\"a\": 1e+16, \"b\": 1e-07, \"c\": 1.0, \"d\": -0.0}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a local result with a wrong code",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": {
+       "stdout": "a",
+       "exit_code": "x"
+      },
+      "items": null,
+      "additional_properties": {
+       "openai": {
+        "shell_output_type": "shell_call_output"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "shell_call_output",
+     "output": [
+      {
+       "stdout": "a",
+       "stderr": "",
+       "outcome": {
+        "type": "exit",
+        "exit_code": 0
+       }
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a local result with a fraction as code",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": {
+       "stdout": "a",
+       "exit_code": 3.7
+      },
+      "items": null,
+      "additional_properties": {
+       "openai": {
+        "shell_output_type": "shell_call_output"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "shell_call_output",
+     "output": [
+      {
+       "stdout": "a",
+       "stderr": "",
+       "outcome": {
+        "type": "exit",
+        "exit_code": 3
+       }
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a local result with an output of texts",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": {
+       "output": [
+        "a"
+       ]
+      },
+      "items": null,
+      "additional_properties": {
+       "openai": {
+        "shell_output_type": "shell_call_output"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "shell_call_output",
+     "output": [
+      {
+       "stdout": "",
+       "stderr": "",
+       "outcome": {
+        "type": "exit",
+        "exit_code": 0
+       }
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a local result of nothing",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": null,
+      "items": null,
+      "additional_properties": {
+       "openai": {
+        "shell_output_type": "local_shell_call_output",
+        "local_shell_call_item_id": "lsh_1"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "id": "lsh_1",
+     "type": "local_shell_call_output",
+     "output": "{\"stdout\": \"\", \"exit_code\": 0}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a region that ends before it starts",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text",
+      "text": "answer",
+      "annotations": [
+       {
+        "type": "citation",
+        "url": "https://x.test",
+        "annotated_regions": [
+         {
+          "type": "text_span",
+          "start_index": 6,
+          "end_index": 1
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "answer",
+       "annotations": []
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a region without an end",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text",
+      "text": "answer",
+      "annotations": [
+       {
+        "type": "citation",
+        "url": "https://x.test",
+        "annotated_regions": [
+         {
+          "type": "text_span",
+          "start_index": 1
+         },
+         {
+          "type": "text_span",
+          "start_index": 0,
+          "end_index": 6
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "answer",
+       "annotations": [
+        {
+         "type": "url_citation",
+         "url": "https://x.test",
+         "title": "",
+         "start_index": 0,
+         "end_index": 6
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a citation of a file in a container",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text",
+      "text": "answer",
+      "annotations": [
+       {
+        "type": "citation",
+        "file_id": "f",
+        "url": "a.md",
+        "annotated_regions": [
+         {
+          "type": "text_span",
+          "start_index": 0,
+          "end_index": 6
+         }
+        ],
+        "additional_properties": {
+         "container_id": "c"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "answer",
+       "annotations": [
+        {
+         "type": "container_file_citation",
+         "container_id": "c",
+         "file_id": "f",
+         "start_index": 0,
+         "end_index": 6,
+         "filename": "a.md"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a call without arguments",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "",
+      "hosted": false
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "ok",
+      "items": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "id": "fc_call_1",
+     "type": "function_call",
+     "name": "f",
+     "arguments": ""
+    },
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": "ok"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a call with broken arguments",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{a",
+      "hosted": false
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "ok",
+      "items": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call_1",
+     "id": "fc_call_1",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{a"
+    },
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": "ok"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a call id with special letters",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "function_call",
+      "call_id": "call 1/ü",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call 1/ü",
+      "result": "ok",
+      "items": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "call_id": "call 1/ü",
+     "id": "fc_call 1/ü",
+     "type": "function_call",
+     "name": "f",
+     "arguments": "{}"
+    },
+    {
+     "call_id": "call 1/ü",
+     "type": "function_call_output",
+     "output": "ok"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a question about a local tool",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "function_approval_request",
+      "id": "ap_1",
+      "function_call": {
+       "type": "function_call",
+       "call_id": "call_1",
+       "name": "f",
+       "arguments": "{}",
+       "hosted": false
+      }
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "x"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "x"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "the raw item of another shell call",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "shell_tool_call",
+      "call_id": "sh_1",
+      "commands": [
+       "ls"
+      ],
+      "$raw": {
+       "type": "shell_call",
+       "id": "item_1",
+       "call_id": "other",
+       "status": "completed",
+       "action": {
+        "commands": [
+         "ls"
+        ]
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Stateless replay cannot reconstruct shell_call for shell call 'sh_1'. Use service-side continuation or preserve the original provider response item."
+ },
+ {
+  "why": "a computer result without a picture",
+  "messages": [
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "computer_tool_result",
+      "call_id": "call_1"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Computer results require a call_id and screenshot."
+ },
+ {
+  "why": "a store in a user message",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "hosted_vector_store",
+      "vector_store_id": "v"
+     },
+     {
+      "type": "text",
+      "text": "x"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "x"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "the same reasoning in two groups",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "thinking",
+      "protected_data": "secret"
+     },
+     {
+      "type": "function_call",
+      "call_id": "a",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "a",
+      "result": "ok",
+      "items": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "x"
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "thinking",
+      "protected_data": "secret"
+     },
+     {
+      "type": "function_call",
+      "call_id": "b",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Stateless replay cannot reconstruct reasoning item(s) rs_1 for call(s) a; reasoning item(s) rs_1 for call(s) b because required reasoning replay data is missing or invalid. Keep the encrypted reasoning content of each reasoning item in the saved history, use service-side continuation, or use explicitly configured atomic compaction to exclude each complete reasoning/tool-call group."
+ },
+ {
+  "why": "one of two reasoning items is encrypted",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "thinking",
+      "protected_data": "secret"
+     },
+     {
+      "type": "text_reasoning",
+      "id": "rs_2",
+      "text": "thinking"
+     },
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Stateless replay cannot reconstruct reasoning item(s) rs_2 for call(s) call_1 because required reasoning replay data is missing or invalid. Keep the encrypted reasoning content of each reasoning item in the saved history, use service-side continuation, or use explicitly configured atomic compaction to exclude each complete reasoning/tool-call group."
+ },
+ {
+  "why": "reasoning before a search that cannot go back",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "thinking"
+     },
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "web_search",
+      "arguments": {}
+     },
+     {
+      "type": "text",
+      "text": "a"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "a",
+       "annotations": []
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "reasoning before a remote call",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "text_reasoning",
+      "id": "rs_1",
+      "text": "thinking"
+     },
+     {
+      "type": "mcp_server_tool_call",
+      "call_id": "mcp_1",
+      "tool_name": "find",
+      "server_name": "docs",
+      "arguments": "{}"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Stateless replay cannot reconstruct reasoning item(s) rs_1 for call(s) mcp_1 because required reasoning replay data is missing or invalid. Keep the encrypted reasoning content of each reasoning item in the saved history, use service-side continuation, or use explicitly configured atomic compaction to exclude each complete reasoning/tool-call group."
+ },
+ {
+  "why": "the same search two times",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "web_search",
+      "arguments": {
+       "type": "open_page",
+       "url": "https://x.test"
+      }
+     },
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "web_search",
+      "arguments": {
+       "type": "open_page",
+       "url": "https://x.test"
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Native search replay has a duplicate web_search call ID 's_1'."
+ },
+ {
+  "why": "the same id for two kinds of search",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "web_search",
+      "arguments": {
+       "type": "open_page",
+       "url": "https://x.test"
+      }
+     },
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "file_search",
+      "arguments": {
+       "queries": [
+        "a"
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "web_search_call",
+     "id": "s_1",
+     "status": "incomplete",
+     "action": {
+      "type": "open_page",
+      "url": "https://x.test"
+     }
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": "{\"type\": \"file_search_call\", \"id\": \"s_1\", \"status\": \"incomplete\", \"queries\": [\"a\"]}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a file search with broken arguments",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "file_search",
+      "arguments": "{\"queries\""
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "error": "Native search call arguments must be a JSON object."
+ },
+ {
+  "why": "a file search with a result of null",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "file_search",
+      "arguments": {
+       "queries": [
+        "a"
+       ]
+      }
+     },
+     {
+      "type": "search_tool_result",
+      "call_id": "s_1",
+      "tool_name": "file_search",
+      "result": {
+       "results": null
+      }
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": "{\"type\": \"file_search_call\", \"id\": \"s_1\", \"status\": \"completed\", \"queries\": [\"a\"], \"results\": null}"
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a web search with broken arguments",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "search_tool_call",
+      "call_id": "s_1",
+      "tool_name": "web_search",
+      "arguments": "{\"type\""
+     },
+     {
+      "type": "text",
+      "text": "b"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "b",
+       "annotations": []
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "an image type in large letters",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "uri",
+      "uri": "https://x.test/a",
+      "media_type": "IMAGE/PNG"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_image",
+       "image_url": "https://x.test/a",
+       "detail": "auto"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a sound with a codec",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "data",
+      "uri": "data:audio/wav;codecs=1;base64,AAAA",
+      "media_type": "audio/wav;codecs=1"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_audio",
+       "input_audio": {
+        "data": "data:audio/wav;codecs=1;base64,AAAA",
+        "format": "wav"
+       }
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a video",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "data",
+      "uri": "data:video/mp4;base64,AAAA",
+      "media_type": "video/mp4"
+     },
+     {
+      "type": "text",
+      "text": "x"
+     }
+    ]
+   }
+  ],
+  "options": {},
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "x"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a conversation as an object",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "conversation": {
+    "id": "conv_1"
+   }
+  },
+  "body": {
+   "conversation": {
+    "id": "conv_1"
+   },
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a conversation without an id",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "conversation": {
+    "id": ""
+   }
+  },
+  "body": {
+   "conversation": {
+    "id": ""
+   },
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "an empty id of a conversation",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "conversation_id": ""
+  },
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "two ids of answers",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "conversation_id": "resp_2",
+   "previous_response_id": "resp_1"
+  },
+  "body": {
+   "previous_response_id": "resp_2",
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model"
+  }
+ },
+ {
+  "why": "a conversation without a store",
+  "messages": [
+   {
+    "role": "assistant",
+    "contents": [
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "f",
+      "arguments": "{}",
+      "hosted": false
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "contents": [
+     {
+      "type": "function_result",
+      "call_id": "call_1",
+      "result": "ok",
+      "items": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "options": {
+   "store": false,
+   "conversation_id": "resp_1"
+  },
+  "body": {
+   "store": false,
+   "input": [
+    {
+     "call_id": "call_1",
+     "type": "function_call_output",
+     "output": "ok"
+    }
+   ],
+   "model": "test-model",
+   "previous_response_id": "resp_1"
+  }
+ },
+ {
+  "why": "two different formats",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "text": {
+    "format": {
+     "type": "text"
+    }
+   },
+   "response_format": {
+    "type": "json_object"
+   }
+  },
+  "error": "Conflicting response_format definitions detected."
+ },
+ {
+  "why": "a format without a schema",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "response_format": {
+    "type": "json_schema",
+    "json_schema": {}
+   }
+  },
+  "error": "json_schema response_format requires a schema."
+ },
+ {
+  "why": "an empty format",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "response_format": {}
+  },
+  "error": "Unsupported response_format provided for Responses client."
+ },
+ {
+  "why": "a schema with other fields",
+  "messages": [
+   {
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "hi"
+     }
+    ]
+   }
+  ],
+  "options": {
+   "response_format": {
+    "type": "object",
+    "additionalProperties": true,
+    "title": "A b!"
+   }
+  },
+  "body": {
+   "include": [
+    "reasoning.encrypted_content"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "model": "test-model",
+   "text": {
+    "format": {
+     "type": "json_schema",
+     "name": "A b!",
+     "schema": {
+      "type": "object",
+      "additionalProperties": true
+     },
+     "strict": true
+    }
+   }
+  }
+ },
+ {
   "why": "no messages",
   "messages": [],
   "options": {},

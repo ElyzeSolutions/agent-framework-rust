@@ -162,7 +162,7 @@ fn test_init_uses_default_azure_api_version() {
     let builder = builder(environment(&["AZURE_OPENAI_API_VERSION"]));
     let client = builder.credential(credential).build().unwrap();
     assert_eq!(client.model(), Some("test_responses_deployment"));
-    assert!(client.service().api_version.is_some());
+    assert_eq!(client.service().api_version.as_deref(), Some("preview"));
 }
 
 #[test]

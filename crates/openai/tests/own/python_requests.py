@@ -294,6 +294,84 @@ CASES = {
         {"response_format": {"type": "json_schema", "name": "a", "schema": {"type": "object"}}},
     ),
     "a schema of another kind": ([user("hi")], {"response_format": {"$ref": "#/$defs/a", "$defs": {"a": {}}}}),
+    # Odd values
+    "two remote calls with the same id": ([assistant(mcp(), mcp(), mcp_result("one"))], {}),
+    "a remote call without an id": ([assistant(mcp(""), mcp_result("one", ""), "a")], {}),
+    "a remote result in a later message": ([assistant(mcp()), user("x"), tool(mcp_result("done"))], {}),
+    "a remote result of false": ([assistant(mcp(), mcp_result(False))], {}),
+    "a file of data at an address": ([user(uri("https://x.test/a.json", "application/json"))], {}),
+    "a result with an empty list": ([tool(result(value=[]))], {}),
+    "a result with special letters": ([tool(result(value={"a": "😀\u2028\u007f\u0001/\"\\"}))], {}),
+    "a result with large and small numbers": ([tool(result(value={"a": 1e16, "b": 1e-7, "c": 1.0, "d": -0.0}))], {}),
+    "a local result with a wrong code": ([tool(result(value={"stdout": "a", "exit_code": "x"}, **REMOTE))], {}),
+    "a local result with a fraction as code": ([tool(result(value={"stdout": "a", "exit_code": 3.7}, **REMOTE))], {}),
+    "a local result with an output of texts": ([tool(result(value={"output": ["a"]}, **REMOTE))], {}),
+    "a local result of nothing": ([tool(result(value=None, **LOCAL))], {}),
+    "a region that ends before it starts": (
+        [assistant(cite(url="https://x.test", annotated_regions=[{**SPAN, "start_index": 6, "end_index": 1}]))],
+        {},
+    ),
+    "a region without an end": (
+        [assistant(cite(url="https://x.test", annotated_regions=[{"type": "text_span", "start_index": 1}, SPAN]))],
+        {},
+    ),
+    "a citation of a file in a container": (
+        [assistant(cite(file_id="f", url="a.md", annotated_regions=[SPAN], **props(container_id="c")))],
+        {},
+    ),
+    "a call without arguments": ([assistant(call(arguments="")), tool(result())], {}),
+    "a call with broken arguments": ([assistant(call(arguments="{a")), tool(result())], {}),
+    "a call id with special letters": ([assistant(call("call 1/ü")), tool(result("call 1/ü"))], {}),
+    "a question about a local tool": (
+        [assistant({"type": "function_approval_request", "id": "ap_1", "function_call": call()}), user("x")],
+        {},
+    ),
+    "the raw item of another shell call": ([assistant(shell(raw={**SHELL_ITEM, "call_id": "other"}))], {}),
+    "a computer result without a picture": ([tool({"type": "computer_tool_result", "call_id": "call_1"})], {}),
+    "a store in a user message": ([user({"type": "hosted_vector_store", "vector_store_id": "v"}, "x")], {}),
+    "the same reasoning in two groups": (
+        [assistant(secret(), call("a")), tool(result("a")), user("x"), assistant(secret(), call("b"))],
+        {},
+    ),
+    "one of two reasoning items is encrypted": ([assistant(secret("rs_1"), thought("rs_2"), call())], {}),
+    "reasoning before a search that cannot go back": ([assistant(thought(), search(arguments={}), "a")], {}),
+    "reasoning before a remote call": ([assistant(thought(), mcp())], {}),
+    "the same search two times": ([assistant(search(arguments=OPEN_PAGE), search(arguments=OPEN_PAGE))], {}),
+    "the same id for two kinds of search": (
+        [assistant(search(arguments=OPEN_PAGE), search("file_search", arguments={"queries": ["a"]}))],
+        {},
+    ),
+    "a file search with broken arguments": ([assistant(search("file_search", arguments='{"queries"'))], {}),
+    "a file search with a result of null": (
+        [
+            assistant(
+                search("file_search", arguments={"queries": ["a"]}), found("file_search", value={"results": None})
+            )
+        ],
+        {},
+    ),
+    "a web search with broken arguments": ([assistant(search(arguments='{"type"'), "b")], {}),
+    "an image type in large letters": ([user(uri("https://x.test/a", "IMAGE/PNG"))], {}),
+    "a sound with a codec": ([user(data("audio/wav;codecs=1"))], {}),
+    "a video": ([user(data("video/mp4"), "x")], {}),
+    "a conversation as an object": ([user("hi")], {"conversation": {"id": "conv_1"}}),
+    "a conversation without an id": ([user("hi")], {"conversation": {"id": ""}}),
+    "an empty id of a conversation": ([user("hi")], {"conversation_id": ""}),
+    "two ids of answers": ([user("hi")], {"conversation_id": "resp_2", "previous_response_id": "resp_1"}),
+    "a conversation without a store": (
+        [assistant(call()), tool(result())],
+        {"store": False, "conversation_id": "resp_1"},
+    ),
+    "two different formats": (
+        [user("hi")],
+        {"text": {"format": {"type": "text"}}, "response_format": {"type": "json_object"}},
+    ),
+    "a format without a schema": ([user("hi")], {"response_format": {"type": "json_schema", "json_schema": {}}}),
+    "an empty format": ([user("hi")], {"response_format": {}}),
+    "a schema with other fields": (
+        [user("hi")],
+        {"response_format": {"type": "object", "additionalProperties": True, "title": "A b!"}},
+    ),
     "no messages": ([], {}),
     "only messages that are not sent": ([assistant({"type": "error", "message": "x"})], {}),
 }

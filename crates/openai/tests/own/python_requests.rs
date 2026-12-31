@@ -77,7 +77,7 @@ fn readable(value: &mut Value) {
 #[test]
 fn makes_the_same_request_as_python() {
     let cases: Vec<Case> = serde_json::from_str(include_str!("python_requests.json")).unwrap();
-    assert!(cases.len() > 90);
+    assert!(cases.len() > 130);
     let mut differences = differences();
     let mut wrong = Vec::new();
     for case in cases {

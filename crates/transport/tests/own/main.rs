@@ -1,26 +1,38 @@
-//! Request diagnostics.
+//! What `Debug` shows of a request and of an answer.
 #![cfg(test)]
 
-use agent_framework_transport::TransportRequest;
-use http::Method;
+use agent_framework_transport::{Body, TransportRequest, TransportResponse};
+use http::header::{AUTHORIZATION, SET_COOKIE};
+use http::{HeaderMap, HeaderValue, Method, StatusCode};
 
-#[test]
-#[ignore = "finding 6"]
-fn review_request_debug_omits_query_values() {
-    let request = TransportRequest::new(Method::GET, "responses?sig=private-value", "");
-    assert!(!format!("{request:?}").contains("private-value"));
+const SECRET: &str = "private-value";
+
+fn headers() -> HeaderMap {
+    HeaderMap::from_iter(
+        [AUTHORIZATION, SET_COOKIE].map(|name| (name, HeaderValue::from_static(SECRET))),
+    )
 }
 
 #[test]
-#[ignore = "finding 7"]
-fn review_response_debug_omits_cookies() {
-    use agent_framework_transport::{Body, TransportResponse};
-    use http::{HeaderMap, HeaderValue, StatusCode, header::SET_COOKIE};
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        SET_COOKIE,
-        HeaderValue::from_static("session=private-value"),
-    );
-    let response = TransportResponse::new(StatusCode::OK, headers, Body::full(""));
-    assert!(!format!("{response:?}").contains("private-value"));
+fn a_request_shows_no_value_of_a_header_or_a_query() {
+    for (path, shown) in [
+        ("responses/resp_1", "\"responses/resp_1\""),
+        ("responses?sig=private-value", "\"responses?***\""),
+        ("responses#private-value", "\"responses?***\""),
+    ] {
+        let mut request = TransportRequest::new(Method::GET, path, SECRET);
+        request.headers = headers();
+        let text = format!("{request:?}");
+        assert!(!text.contains(SECRET), "{text}");
+        assert!(text.contains(shown), "{text}");
+        assert!(text.contains("authorization"), "{text}");
+    }
+}
+
+#[test]
+fn an_answer_shows_no_value_of_a_header() {
+    let response = TransportResponse::new(StatusCode::OK, headers(), Body::full(SECRET));
+    let text = format!("{response:?}");
+    assert!(!text.contains(SECRET), "{text}");
+    assert!(text.contains("set-cookie"), "{text}");
 }

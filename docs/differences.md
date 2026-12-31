@@ -66,6 +66,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - The function for the scope and the layers of the program are in place of the dependencies of FastAPI.
 - A body above 32 MiB is a 413, and a body that is not JSON by its content type is a 415. Python has no limits.
 - A detached run whose reader takes nothing for 60 seconds goes on without the reader. Python waits.
+- One scope can have a quarter of the detached runs (`max_detached_per_scope`). One more is a 429. In Python one person can take all places.
+- `MemorySnapshots` is full: the scope with the most threads loses its oldest one. Python drops the oldest one of all people.
 - The last event of a run comes when the thread is free again, so the next request gets no 409.
 
 ### Client

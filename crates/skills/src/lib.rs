@@ -40,6 +40,11 @@ pub use script::{ArgumentParser, InlineSkillScript, SkillScript};
 pub use skill::Skill;
 pub use source::{
     AggregatingSkillsSource, CachingSkillsSource, DeduplicatingSkillsSource, FilteringSkillsSource,
-    InMemorySkillsSource, SkillsSource, SkillsSourceContext,
+    InMemorySkillsSource, SkillsCacheLimits, SkillsSource, SkillsSourceContext,
 };
 pub use text::skill_text;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

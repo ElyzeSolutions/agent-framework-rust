@@ -3,17 +3,19 @@
 use std::fmt;
 use std::sync::Arc;
 
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::{Agent, StateId};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::board::Board;
 use crate::checkpoint::checkpoint_error;
 use crate::graph::Settings;
+use crate::run::fit_answer;
 use crate::runner::{Engine, RunnerContext};
 use crate::{
-    DataType, DataValue, Designation, Executor, RequestInfo, RunState, WorkflowCheckpoint,
-    WorkflowData, WorkflowGraph, WorkflowRun,
+    CheckpointStorage, DataType, DataValue, Designation, Executor, RequestInfo, RunState,
+    WorkflowCheckpoint, WorkflowData, WorkflowGraph, WorkflowMessage, WorkflowRun,
 };
 
 /// A checked graph that can run, see [`WorkflowBuilder`](crate::WorkflowBuilder).
@@ -69,6 +71,12 @@ impl Workflow {
         self.0.engine.progress().status
     }
 
+    /// Where the workflow keeps its checkpoints, when a run names no other place.
+    #[must_use]
+    pub fn storage(&self) -> Option<&Arc<dyn CheckpointStorage>> {
+        self.0.settings.storage.as_ref()
+    }
+
     /// The last checkpoint that this workflow saved or restored.
     #[must_use]
     pub fn last_checkpoint_id(&self) -> Option<String> {
@@ -92,6 +100,51 @@ impl Workflow {
         self.0.board.requests()
     }
 
+    /// Checks an answer as a run does it, before anything happens: its type, a handler that reads it, and the rules of the executor
+    /// that asked. A text is a good answer where a content is needed.
+    ///
+    /// # Errors
+    ///
+    /// There is no such open request, or the answer does not fit it.
+    pub fn check_open_answer(&self, request_id: &str, answer: &DataValue) -> Result<()> {
+        let open = self.open_requests();
+        let request = open.iter().find(|one| one.request_id == request_id);
+        let request = request.ok_or_else(|| {
+            let text = format!("Response provided for unknown request ID: {request_id}");
+            Error::new(ErrorKind::InvalidValue, text)
+        })?;
+        self.try_answer(request, answer)
+    }
+
+    /// The same for a request that the caller has. It can also be one of a checkpoint that no run restored yet.
+    ///
+    /// # Errors
+    ///
+    /// The answer does not fit the request.
+    pub fn try_answer(&self, request: &RequestInfo, answer: &DataValue) -> Result<()> {
+        self.check_reply(request, &fit_answer(answer, &request.response_type))
+    }
+
+    /// The same for an answer that has its last form.
+    pub(crate) fn check_reply(&self, request: &RequestInfo, answer: &DataValue) -> Result<()> {
+        let (found, wanted) = (answer.data_type(), &request.response_type);
+        let readable = match self.graph().executor(&request.source_executor_id) {
+            Some(executor) if executor.can_answer(request.data.data_type(), wanted) => {
+                let message = WorkflowMessage::answer(request.clone(), answer.clone());
+                executor.can_handle(&message)
+            }
+            // Nobody reads the answer, so only its type counts.
+            _ => true,
+        };
+        if found.can_fit(wanted) && readable {
+            return self.check_answer(request, answer);
+        }
+        let id = &request.request_id;
+        let text =
+            format!("Response type mismatch for request ID {id}: expected {wanted}, got {found}");
+        Err(Error::new(ErrorKind::InvalidValue, text))
+    }
+
     /// Asks the executor behind an open request whether the answer is good.
     pub(crate) fn check_answer(&self, request: &RequestInfo, answer: &DataValue) -> Result<()> {
         let open = self.open_requests();
@@ -99,6 +152,25 @@ impl Workflow {
         let own = open.iter().find(|one| one.request_id == request.request_id);
         let source = own.and_then(|own| self.graph().executor(&own.source_executor_id));
         source.map_or(Ok(()), |source| source.check_answer(request, answer))
+    }
+
+    /// Forgets the messages that a run left between two executors, when somebody dropped the run in the middle. Then the workflow takes
+    /// a new message again. The state and the open requests stay.
+    ///
+    /// # Errors
+    ///
+    /// The workflow works now.
+    pub fn forget_messages(&self) -> Result<()> {
+        // The lock stays until the end, so no run starts in between.
+        let progress = self.0.engine.progress();
+        if progress.running {
+            return Err(Error::new(
+                ErrorKind::Workflow,
+                "Workflow is running; its messages are in use.",
+            ));
+        }
+        self.0.board.take_messages();
+        self.0.engine.empty_edges()
     }
 
     fn context(&self) -> RunnerContext {
@@ -188,6 +260,25 @@ impl Workflow {
     #[must_use]
     pub fn designation(&self) -> &Designation {
         &self.0.designation
+    }
+
+    /// The memories that a run of the workflow uses, see [`Executor::state_ids`]. Two workflows with the same one share what a person
+    /// wrote.
+    #[must_use]
+    pub fn state_ids(&self) -> Vec<StateId> {
+        let all = self.0.graph.executors().iter();
+        all.flat_map(Executor::state_ids).collect()
+    }
+
+    /// The agents of all executors, also of the workflows inside of them.
+    #[must_use]
+    pub fn agents(&self) -> Vec<&Arc<dyn Agent>> {
+        let mut all = Vec::new();
+        for executor in self.0.graph.executors() {
+            all.extend(executor.agents());
+            all.extend(executor.workflow().map_or_default(Self::agents));
+        }
+        all
     }
 
     /// The executors whose outputs are outputs of the workflow.

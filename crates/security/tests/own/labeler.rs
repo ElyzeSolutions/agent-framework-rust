@@ -32,12 +32,12 @@ async fn it_also_sees_a_provider_that_comes_later() {
         let agent = agent_framework_agent::ChatAgent::builder(FakeClient::default());
         let agent = if is_later {
             agent
-                .shared_provider(std::sync::Arc::clone(&secure) as _)
+                .provider(std::sync::Arc::clone(&secure))
                 .provider(Notes)
         } else {
             agent
                 .provider(Notes)
-                .shared_provider(std::sync::Arc::clone(&secure) as _)
+                .provider(std::sync::Arc::clone(&secure))
         };
         let mut talk = Talk::new(FakeClient::default());
         (talk.agent, talk.secure) = (agent, secure);
@@ -85,4 +85,17 @@ async fn a_message_that_a_middleware_removed_stays_away() {
         let texts: Vec<String> = request.messages.visible().map(Message::text).collect();
         assert_eq!(texts, ["redacted"]);
     }
+}
+
+/// A program puts a mail into the session while it waits. The provider asks about it, and what the mail says does not count.
+#[tokio::test]
+async fn it_is_asked_about_a_message_that_comes_later() {
+    let secure = SecureAgent::default().message_labeler(|source, message| {
+        assert_eq!((source, message.text().as_str()), ("late_messages", "mail"));
+        strict()
+    });
+    let talk = Talk::with(FakeClient::new([say("one")]), secure);
+    agent_framework_engine::enqueue_messages(&talk.session, Message::user("mail")).unwrap();
+    talk.say("Hi").await;
+    assert_eq!(talk.label(), strict());
 }

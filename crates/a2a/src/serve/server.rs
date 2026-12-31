@@ -25,6 +25,7 @@ const GRACE: Duration = Duration::from_secs(60);
 
 type Decide =
     dyn Fn(&SendMessageRequest) -> BoxFuture<'static, Result<bool, A2AError>> + Send + Sync;
+type StoreOf = dyn Fn(Option<&str>) -> Arc<dyn TaskStore> + Send + Sync;
 type Caller = dyn Fn(&ServiceParams) -> Result<String, A2AError> + Send + Sync;
 
 /// What a caller gets as the answer.
@@ -105,10 +106,25 @@ impl PartialEq for Answers {
 #[derive(Clone)]
 pub struct A2AServer(pub(super) Arc<Shared>);
 
+/// Who does the work of a task.
+#[derive(Clone)]
+pub(super) enum Worker {
+    Agent(A2AExecutor),
+    Own(Arc<dyn AgentExecutor>),
+}
+
+/// Where the tasks live.
+enum Stores {
+    /// One store for all callers.
+    Shared(SharedTaskStore),
+    /// A store for each caller.
+    Each(Arc<StoreOf>),
+}
+
 pub(super) struct Shared {
-    pub executor: A2AExecutor,
+    pub worker: Worker,
     pub answers: Answers,
-    store: SharedTaskStore,
+    stores: Stores,
     caller: Option<Arc<Caller>>,
     card: Option<AgentCard>,
     capabilities: AgentCapabilities,
@@ -137,15 +153,15 @@ impl Tasks {
 impl A2AServer {
     /// Starts the settings of a server.
     pub fn builder(executor: A2AExecutor) -> A2AServerBuilder {
-        A2AServerBuilder {
-            executor,
-            answers: Answers::default(),
-            store: None,
-            caller: None,
-            card: None,
-            capabilities: None,
-            input_modes: Vec::new(),
-        }
+        A2AServerBuilder::new(Worker::Agent(executor))
+    }
+
+    /// Starts the settings of a server whose tasks an executor of your own works on.
+    ///
+    /// Its answer is always a task, whatever [`answers`](A2AServerBuilder::answers) says. The executor gets the headers of the request in
+    /// [`ExecutorContext::service_params`], and it must keep the conversations of the callers apart itself.
+    pub fn with_executor(executor: impl AgentExecutor) -> A2AServerBuilder {
+        A2AServerBuilder::new(Worker::Own(Arc::new(executor)))
     }
 
     /// A service for HTTP: JSON-RPC at `/`, HTTP+JSON at its own paths, and the card at `/.well-known/agent-card.json` when there is
@@ -220,12 +236,18 @@ impl A2AServer {
         let runs = Arc::new(());
         let paces = Paces::default();
         let executor = ForCaller {
-            executor: shared.executor.clone(),
+            worker: shared.worker.clone(),
             caller: caller.clone(),
             runs: Arc::clone(&runs),
             paces: paces.clone(),
         };
-        let store = IsolatedTaskStore::for_caller(shared.store.clone(), caller.clone());
+        let store = match &shared.stores {
+            Stores::Shared(store) => IsolatedTaskStore::for_caller(store.clone(), caller.clone()),
+            Stores::Each(make) => {
+                let store = SharedTaskStore::Any(make(caller.as_deref()));
+                IsolatedTaskStore::for_caller(store, None)
+            }
+        };
         let handler = DefaultRequestHandler::new(executor, store)
             .with_capabilities(shared.capabilities.clone())
             .with_default_input_modes(shared.input_modes.clone());
@@ -242,7 +264,7 @@ impl A2AServer {
 
 /// The executor for one caller.
 struct ForCaller {
-    executor: A2AExecutor,
+    worker: Worker,
     caller: Option<String>,
     runs: Arc<()>,
     paces: Paces,
@@ -257,7 +279,10 @@ impl AgentExecutor for ForCaller {
         let reader = reader_of(&context.service_params).map(str::to_owned);
         let names = reader.into_iter().chain([context.task_id.clone()]);
         let names = names.collect();
-        let events = self.executor.start(context, self.caller.clone());
+        let events = match &self.worker {
+            Worker::Agent(executor) => executor.start(context, self.caller.clone()),
+            Worker::Own(executor) => executor.execute(context),
+        };
         let events = self.paces.hold(events, names);
         keeping(events, Arc::clone(&self.runs))
     }
@@ -266,16 +291,19 @@ impl AgentExecutor for ForCaller {
         &self,
         context: ExecutorContext,
     ) -> BoxStream<'static, Result<StreamResponse, A2AError>> {
-        self.executor.cancel(context)
+        match &self.worker {
+            Worker::Agent(executor) => executor.cancel_for(context, self.caller.as_deref()),
+            Worker::Own(executor) => executor.cancel(context),
+        }
     }
 }
 
 /// The settings of an [`A2AServer`].
 #[must_use = "a builder makes nothing before `build`"]
 pub struct A2AServerBuilder {
-    executor: A2AExecutor,
+    worker: Worker,
     answers: Answers,
-    store: Option<SharedTaskStore>,
+    stores: Option<Stores>,
     caller: Option<Arc<Caller>>,
     card: Option<AgentCard>,
     capabilities: Option<AgentCapabilities>,
@@ -283,6 +311,18 @@ pub struct A2AServerBuilder {
 }
 
 impl A2AServerBuilder {
+    fn new(worker: Worker) -> Self {
+        Self {
+            worker,
+            answers: Answers::default(),
+            stores: None,
+            caller: None,
+            card: None,
+            capabilities: None,
+            input_modes: Vec::new(),
+        }
+    }
+
     /// What a caller gets as the answer. Without this setting it is a task.
     pub fn answers(mut self, answers: Answers) -> Self {
         self.answers = answers;
@@ -294,13 +334,24 @@ impl A2AServerBuilder {
     /// With [`isolate_by`](Self::isolate_by), a list without a conversation reads all pages of this store. For a store with many tasks use
     /// [`owned_task_store`](Self::owned_task_store).
     pub fn task_store(mut self, store: Arc<dyn TaskStore>) -> Self {
-        self.store = Some(SharedTaskStore::Any(store));
+        self.stores = Some(Stores::Shared(SharedTaskStore::Any(store)));
         self
     }
 
-    /// The same for a store that finds the tasks of one caller by itself.
+    /// Asks for the store of each caller of [`isolate_by`](Self::isolate_by). The function keeps the callers apart, so the store sees the
+    /// ids as the caller knows them. The server asks again when a caller comes back later, so two stores of one caller must have the
+    /// same tasks.
+    pub fn task_store_for(
+        mut self,
+        store: impl Fn(Option<&str>) -> Arc<dyn TaskStore> + Send + Sync + 'static,
+    ) -> Self {
+        self.stores = Some(Stores::Each(Arc::new(store)));
+        self
+    }
+
+    /// The same as [`task_store`](Self::task_store) for a store that finds the tasks of one caller by itself.
     pub fn owned_task_store(mut self, store: Arc<dyn OwnedTaskStore>) -> Self {
-        self.store = Some(SharedTaskStore::Owned(store));
+        self.stores = Some(Stores::Shared(SharedTaskStore::Owned(store)));
         self
     }
 
@@ -338,16 +389,20 @@ impl A2AServerBuilder {
     /// Makes the server.
     #[must_use]
     pub fn build(self) -> A2AServer {
-        let store = self.store.unwrap_or_else(|| {
+        let stores = self.stores.unwrap_or_else(|| {
             let store = MemoryTaskStore::new().with_ended_limit(KEPT_TASKS);
-            SharedTaskStore::Owned(Arc::new(store))
+            Stores::Shared(SharedTaskStore::Owned(Arc::new(store)))
         });
         let of_card = self.card.as_ref().map(|card| card.capabilities.clone());
         let capabilities = self.capabilities.or(of_card).unwrap_or_default();
+        let answers = match self.worker {
+            Worker::Agent(_) => self.answers,
+            Worker::Own(_) => Answers::Tasks,
+        };
         A2AServer(Arc::new(Shared {
-            executor: self.executor,
-            answers: self.answers,
-            store,
+            worker: self.worker,
+            answers,
+            stores,
             caller: self.caller,
             card: self.card,
             capabilities,

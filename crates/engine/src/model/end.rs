@@ -8,8 +8,9 @@ use agent_framework_core::types::{
     ChatResponse, ChatResponseUpdate, Content, ContentKind, Error, ErrorKind, Result, UsageDetails,
 };
 use agent_framework_core::{
-    BoxFuture, ChatClient as _, ChatContext, ChatOptions, ClientInfo, CompactionContext,
-    CompactionStrategy, Endpoint, Halt, Instructions, MiddlewareFuture, RunEvent, StreamWatch,
+    BoxFuture, CallPurpose, ChatClient as _, ChatContext, ChatOptions, ClientInfo,
+    CompactionContext, CompactionStrategy, Endpoint, FinalReason, Halt, Instructions,
+    MiddlewareFuture, ModelCallInfo, RunEvent, StreamWatch, ToolChoice,
 };
 use agent_framework_telemetry::ObservedClient;
 use serde::Serialize;
@@ -28,6 +29,8 @@ pub(super) struct ModelEnd<'r> {
     pub(super) was_called: AtomicBool,
     /// A request is open, and the service has not answered yet.
     pub(super) is_waiting: AtomicBool,
+    /// The time of the run was over before the request of a turn was sent. So this request asks for the last answer.
+    pub(super) is_late: AtomicBool,
     pub(super) answered: Answered,
 }
 
@@ -67,10 +70,17 @@ impl Endpoint<ChatContext> for ModelEnd<'_> {
                 .messages
                 .entries_mut()
                 .retain(|entry| !entry.is_excluded());
+            if self.is_out_of_time(&request.call) {
+                // A transport starts no request after the deadline, and then the run would end without an answer.
+                self.is_late.store(true, Ordering::Release);
+                request.call.purpose = CallPurpose::Final(FinalReason::Time);
+                request.call.deadline = None;
+                request.options.tool_choice = Some(ToolChoice::NONE);
+            }
             let client = Arc::clone(&self.setup.client);
             let mut reply = if self.setup.config.observes_requests {
                 // Compaction is done, so the telemetry shows what the service really gets.
-                ObservedClient::from_shared(client).respond(request)
+                ObservedClient::new(client).respond(request)
             } else {
                 client.respond(request)
             };
@@ -93,6 +103,13 @@ impl Endpoint<ChatContext> for ModelEnd<'_> {
 }
 
 impl ModelEnd<'_> {
+    /// Middleware or compaction took the rest of the time.
+    fn is_out_of_time(&self, call: &ModelCallInfo) -> bool {
+        let config = &self.setup.config;
+        let is_turn = config.is_enabled && call.purpose == CallPurpose::Turn;
+        is_turn && call.deadline.is_some_and(|end| config.clock.now() >= end)
+    }
+
     /// Makes the request smaller. The marks stay in the request, so a second try does not do the work again.
     async fn compact(&self, context: &mut ChatContext) -> Result<(), Halt> {
         self.decisions.take_from(&mut context.request.messages);

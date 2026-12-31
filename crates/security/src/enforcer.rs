@@ -43,6 +43,9 @@ enum Answer {
 ///
 /// Install it behind the [`LabelTracker`](crate::LabelTracker). Without a tracker each call stops the run. A tool with a policy that
 /// cannot be read never runs.
+///
+/// Middleware is only around the tools that the loop runs. [`SecureAgent`](crate::SecureAgent) asks the policy about the tools of the
+/// caller too, before the caller gets the call.
 #[derive(Clone)]
 pub struct PolicyEnforcer {
     key: Arc<str>,
@@ -155,7 +158,7 @@ impl PolicyEnforcer {
     }
 
     /// True when the tool may run. When not, the output of the call has a question for a person.
-    fn check(&self, call: &mut ToolCall) -> Result<bool, ToolError> {
+    pub(crate) fn check(&self, call: &mut ToolCall) -> Result<bool, ToolError> {
         let preflight =
             preflight_of(call).filter(|preflight| preflight.security.scope.has_key(&self.key));
         let preflight = preflight.ok_or_else(|| unsafe_run(NO_TRACKER))?;

@@ -237,6 +237,7 @@ impl SubWorkflow {
     fn equip(&self, run: WorkflowRun, ctx: &Context<Any, Any>) -> Result<WorkflowRun> {
         let run = run.tools(ctx.tools().iter().cloned());
         let run = run.typed_values(ctx.typed_values());
+        let run = run.choose_options(ctx.choose_options());
         Ok(match ctx.run_values()? {
             Some(values) => run.values(values.inside(&self.id, self.workflow.graph())),
             None => run,
@@ -254,6 +255,9 @@ impl SubWorkflow {
         }
         for output in result.intermediate_values() {
             ctx.show_progress(output.clone());
+        }
+        if result.is_halted() {
+            ctx.halt();
         }
         for request in result.requests() {
             if self.propagate_requests {

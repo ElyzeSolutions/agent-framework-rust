@@ -57,7 +57,7 @@ fn read_input(
 /// - The calls of these decisions, when the server does not wait for them. Such a call was made up, or the server has forgotten it.
 ///   The model must not take it for a call that ran.
 /// - The result of a call that still waits. Nobody has run it.
-fn without_decisions(
+pub(crate) fn without_decisions(
     messages: Vec<Sourced<Message>>,
     waiting: &BTreeSet<String>,
 ) -> Vec<Sourced<Message>> {

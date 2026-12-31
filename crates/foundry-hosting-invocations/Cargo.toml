@@ -1,0 +1,51 @@
+[package]
+name = "agent-framework-rust-foundry-hosting-invocations"
+description = "The Invocations protocol for hosted agents of Microsoft Foundry, for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-foundry-hosting-invocations"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "azure", "server"]
+categories = ["artificial-intelligence", "web-programming::http-server"]
+include.workspace = true
+
+[lib]
+name = "agent_framework_foundry_hosting_invocations"
+
+[features]
+default = ["reqwest"]
+# Opens the state store of the service with the ready transport.
+reqwest = ["agent-framework-rust-foundry-hosting/reqwest"]
+
+[dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-core.workspace = true
+agent-framework-rust-engine.workspace = true
+# Knows which pages for a consent a person can see, and tells a toolbox for whom a run is.
+agent-framework-rust-foundry = { path = "../foundry", version = "0.1.0", default-features = false, features = ["toolbox"] }
+agent-framework-rust-foundry-hosting = { path = "../foundry-hosting", version = "0.1.0", default-features = false }
+agent-framework-rust-hosting = { workspace = true, features = ["axum"] }
+agent-framework-rust-workflows.workspace = true
+# The server. The crate `foundry-hosting` uses the same version.
+axum = { version = "0.8", default-features = false, features = ["query"] }
+futures-util.workspace = true
+http.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-core = { path = "../core", features = ["testkit"] }
+agent-framework-rust-testkit = { path = "../testkit" }
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "test-util", "time"] }
+# Sends requests to the router without a port.
+tower = { version = "0.5", default-features = false, features = ["util"] }
+
+[lints]
+workspace = true

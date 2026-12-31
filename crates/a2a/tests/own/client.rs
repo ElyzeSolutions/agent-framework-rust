@@ -4,9 +4,10 @@ use std::sync::Arc;
 
 use agent_framework_a2a::protocol::*;
 use agent_framework_a2a::{A2AAgent, A2ASession, RequestMetadata};
-use agent_framework_core::types::{AgentResponse, Content, ErrorKind};
+use agent_framework_core::types::{AgentResponse, Content, ErrorKind, Result};
 use agent_framework_core::{
-    Agent as _, AgentContext, AgentStream, RunRequest, Session, StopToken, Values, from_fn,
+    Agent as _, AgentContext, AgentExt as _, AgentStream, BoxFuture, ContextProvider, RunRequest,
+    Session, StopToken, ToolCall, Turn, Values, from_fn,
 };
 use futures_util::StreamExt as _;
 use serde_json::json;
@@ -234,6 +235,33 @@ async fn a_request_names_the_framework() {
     }
 }
 
+/// A provider with a rule for tools, for example one with security labels.
+struct Rule;
+
+impl ContextProvider for Rule {
+    fn id(&self) -> &'static str {
+        "rule"
+    }
+
+    fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
+        turn.add_tool_middleware(from_fn(|call: &mut ToolCall, next| {
+            Box::pin(async move { next.run(call).await })
+        }));
+        Box::pin(async { Ok(()) })
+    }
+}
+
+/// The tools run on the other side, where nothing asks the rule. So nothing is sent.
+#[tokio::test]
+async fn a_provider_with_middleware_is_an_error() {
+    let remote = Remote::default();
+    let agent = remote.builder().context_provider(Rule);
+    let agent = agent.build().await.unwrap();
+    let error = agent.run("Hello").await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Middleware);
+    assert_eq!(remote.calls().len(), 0);
+}
+
 #[tokio::test]
 async fn the_reason_of_a_failure_stays_beside_a_part_of_the_result() {
     let remote = Remote::default();
@@ -328,4 +356,12 @@ async fn a_session_has_one_run_at_a_time() {
     remote.add(task("new", "ctx", TaskState::Completed));
     whole(&agent, within(&session, "third")).await;
     assert!(session.begin_run().is_ok());
+}
+
+#[tokio::test]
+async fn middleware_that_has_no_place_gives_one_warning() {
+    let remote = Remote::default();
+    remote.answer(vec![says("m-1", "One").into()]);
+    remote.answer(vec![says("m-2", "Two").into()]);
+    agent_framework_testkit::check_left_out(&remote.agent().await, &Session::new()).await;
 }

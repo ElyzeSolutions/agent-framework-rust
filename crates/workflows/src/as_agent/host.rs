@@ -3,16 +3,16 @@
 use agent_framework_core::types::{
     Arguments, Content, ContentKind, Error, ErrorKind, FunctionCall, JsonMap, Message, Result,
 };
-use agent_framework_core::{Tool, Values};
+use agent_framework_core::{OwnState, StateId, Tool, Values};
 use serde_json::Value;
 use tracing::debug;
 use uuid::Uuid;
 
 use super::{WorkflowAgent, answers, request};
-use crate::run::Runs;
+use crate::run::{Hold, Runs};
 use crate::{
-    DataType, DataValue, FunctionWorkflow, RequestInfo, RunState, RunValues, Workflow,
-    WorkflowData as _, WorkflowRun,
+    Conversation, DataType, DataValue, Executor, FunctionWorkflow, RequestInfo, RunState,
+    RunValues, State, Workflow, WorkflowData as _, WorkflowRun,
 };
 
 /// The answers of the caller, each with the id of its request.
@@ -26,7 +26,7 @@ pub struct Given {
 }
 
 /// A workflow that can be an agent. Only this crate has them.
-pub trait Hosted: Runs {
+pub trait Hosted: Runs + OwnState {
     /// The id of an agent with this name, when the program gives none.
     fn agent_id(name: &str) -> String;
 
@@ -44,6 +44,27 @@ pub trait Hosted: Runs {
 
     /// Starts a new run. The context is the history and the messages of context providers.
     fn begin(&self, context: Vec<Message>, input: Vec<Message>) -> Result<WorkflowRun<Self>>;
+
+    /// Keeps every other run away while an agent works. A function has nothing that an agent looks at between runs.
+    fn hold(&self) -> Result<Option<Hold>> {
+        Ok(None)
+    }
+
+    /// Who remembers the conversation.
+    fn conversation(&self) -> Conversation {
+        Conversation::EachRun
+    }
+
+    /// The memories that a run uses. There is always one: the workflow has its state and the open requests.
+    fn state_ids(&self) -> Vec<StateId>;
+
+    /// The state that all executors share and that a checkpoint has.
+    fn shared_state(&self) -> Option<&State> {
+        None
+    }
+
+    /// Lets the executors of the workflow forget the conversation.
+    fn forget(&self) {}
 
     /// Adds what the agents of the workflow get.
     fn give(run: WorkflowRun<Self>, given: Given) -> WorkflowRun<Self>;
@@ -98,6 +119,27 @@ impl Hosted for Workflow {
         Ok(self.run(context))
     }
 
+    fn hold(&self) -> Result<Option<Hold>> {
+        Hold::take(self).map(Some)
+    }
+
+    fn conversation(&self) -> Conversation {
+        self.0.settings.conversation
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        Self::state_ids(self)
+    }
+
+    fn shared_state(&self) -> Option<&State> {
+        Some(&self.0.board.state)
+    }
+
+    fn forget(&self) {
+        let executors = self.graph().executors();
+        executors.iter().for_each(Executor::forget);
+    }
+
     fn give(run: WorkflowRun<Self>, given: Given) -> WorkflowRun<Self> {
         let run = run.tools(given.tools).typed_values(given.values);
         match given.run_values {
@@ -123,6 +165,10 @@ impl Hosted for FunctionWorkflow {
 
     fn has_storage(&self) -> bool {
         Self::has_storage(self)
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        vec![self.state_id()]
     }
 
     /// The function starts again from the beginning when the input has no answer, also while a request is open.

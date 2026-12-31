@@ -41,6 +41,11 @@ pub(super) async fn run(
     turn.values = request.values;
     let providers: &Providers = &agent.providers;
     providers.before_run(&mut turn, HistoryMode::AtEnd).await?;
+    // The model and the tools are on the other side. Middleware can protect something, so a run without it must not start.
+    if !turn.take_middleware().is_empty() {
+        let text = "An A2A agent has no place for the middleware of a context provider. The other agent runs the model and the tools.";
+        return Err(Error::new(ErrorKind::Middleware, text));
+    }
 
     let mut answer = Answer {
         reader: Reader {
@@ -53,17 +58,20 @@ pub(super) async fn run(
         tasks: HashMap::new(),
         questions: HashSet::new(),
     };
-    let mut joiner = AgentResponseJoiner::new();
     let can_stream = is_streamed && agent.can_stream;
-    let mut items = Items::open(&agent.client, call, can_stream, background).await?;
-    while let Some(item) = items.next(&agent.client).await? {
-        for update in answer.read(item)? {
-            joiner.push(update.clone())?;
-            out.send(update).await;
+    let played = async {
+        let mut joiner = AgentResponseJoiner::new();
+        let mut items = Items::open(&agent.client, call, can_stream, background).await?;
+        while let Some(item) = items.next(&agent.client).await? {
+            for update in answer.read(item)? {
+                joiner.push(update.clone())?;
+                out.send(update).await;
+            }
         }
-    }
-    let turn = turn.finish(joiner.finish()?);
-    finish_run(providers, turn).await
+        joiner.finish()
+    };
+    let end = played.await;
+    finish_run(providers, turn, end).await
 }
 
 /// The call of a run, and what stands for the id of a question that has none.

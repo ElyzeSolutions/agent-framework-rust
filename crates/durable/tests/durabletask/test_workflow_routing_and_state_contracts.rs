@@ -179,7 +179,7 @@ async fn test_business_control_names_reach_agent_dispatch() {
         let mut bench = Bench::new(move || {
             let source = sending(id, json!("ordinary-business"));
             let build = WorkflowBuilder::new(&source).name("second-agent-prefix");
-            build.edge(&source, &node("sink", &client)).build().unwrap()
+            build.edge(&source, node("sink", &client)).build().unwrap()
         });
         let turn = bench.run("second-agent-prefix", "root", json!("go")).await;
         assert!(turn.end.is_some());
@@ -286,7 +286,7 @@ async fn test_registered_activity_does_not_infer_control_from_names_or_truthines
     let mut bench = Bench::new(move || {
         let source = sending("source", json!("ordinary-business"));
         let build = WorkflowBuilder::new(&source).name("second-direct");
-        build.edge(&source, &business(&kept)).build().unwrap()
+        build.edge(&source, business(&kept)).build().unwrap()
     });
     let turn = bench.start("second-direct", "root", json!("go")).await;
     let turn = bench.step("root", turn.only()).await;

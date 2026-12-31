@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{ChatResponse, Message, Result};
 use agent_framework_core::{
-    BoxFuture, ChatClient, ChatOptions, ChatRequest, Delivery, ResponseFormat,
+    BoxFuture, ChatClient, ChatOptions, ChatRequest, Delivery, ResponseFormat, share,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -74,14 +74,8 @@ impl Judge {
     /// A judge with the usual instructions.
     #[must_use]
     pub fn new(client: impl ChatClient + 'static) -> Self {
-        Self::with_client(Arc::new(client))
-    }
-
-    /// The same with a model that other parts use too.
-    #[must_use]
-    pub fn with_client(client: Arc<dyn ChatClient>) -> Self {
         Self {
-            client,
+            client: share(client, |it| it),
             instructions: INSTRUCTIONS.to_owned(),
             text: MISSING.to_owned(),
             criteria: Vec::new(),

@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test checks the start and the end of a Python sample program, not a part of the library."
+tests = [
+  "durabletask/tests/test_sample_compaction_order.py::test_compaction_worker_stops_once_and_preserves_escaping_failures",
+]

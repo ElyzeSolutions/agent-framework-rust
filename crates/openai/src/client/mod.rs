@@ -20,7 +20,7 @@ pub use settings::Service;
 pub use wire::AZURE_SCOPE;
 
 pub(crate) use api::Api;
-pub(crate) use send::{Sender, describe};
+pub(crate) use send::{EVENTS, JSON, Sender, describe, describe_call};
 
 use crate::request::{Dialect, OpenAi, RequestBody, ToolCache, Writer};
 use crate::response::AnswerHook;
@@ -54,8 +54,8 @@ struct Inner {
 
 /// The settings of the Responses API.
 static RESPONSES: Api = Api {
-    openai_models: ["OPENAI_CHAT_MODEL", "OPENAI_MODEL"],
-    azure_models: ["AZURE_OPENAI_CHAT_MODEL", "AZURE_OPENAI_MODEL"],
+    openai_models: &["OPENAI_CHAT_MODEL", "OPENAI_MODEL"],
+    azure_models: &["AZURE_OPENAI_CHAT_MODEL", "AZURE_OPENAI_MODEL"],
     azure_version: "preview",
     by_deployment: false,
 };

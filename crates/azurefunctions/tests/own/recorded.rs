@@ -2,6 +2,7 @@
 //! request over HTTP has another address and body.
 
 use agent_framework_azurefunctions::{AppSettings, FunctionApp};
+use agent_framework_core::types::Message;
 use agent_framework_durable::durabletask::wire::{
     EntityBatchResult, OrchestratorResponse, orchestrator_action::OrchestratorActionType,
 };
@@ -12,6 +13,8 @@ use crate::host::{Echo, Host, answer, outcome};
 
 const ORCHESTRATION: &str = include_str!("recorded/orchestration.json");
 const ENTITY: &str = include_str!("recorded/entity.json");
+/// The entity gave its answer: the second step of an orchestration.
+const SECOND_STEP: &str = include_str!("recorded/second_step.json");
 const REQUEST: &str = include_str!("recorded/request.json");
 
 #[tokio::test]
@@ -27,6 +30,10 @@ async fn the_app_does_an_orchestration_of_a_real_host() {
     assert_eq!(status, 200);
     let response: OrchestratorResponse = answer(&body);
     assert_eq!(response.instance_id, "8cb7dfb527b84053b279466457c54784");
+    assert_eq!(result(&response), json!(["go", "done"]));
+}
+
+fn result(response: &OrchestratorResponse) -> Value {
     assert!(!response.requires_history);
     let [action] = response.actions.as_slice() else {
         panic!("{} actions", response.actions.len());
@@ -35,8 +42,29 @@ async fn the_app_does_an_orchestration_of_a_real_host() {
     else {
         panic!("the orchestration did not end");
     };
-    let result: Value = serde_json::from_str(end.result.as_deref().unwrap()).unwrap();
-    assert_eq!(result, json!(["go", "done"]));
+    serde_json::from_str(end.result.as_deref().unwrap()).unwrap()
+}
+
+/// The host writes the call and its answer into the history in the older form of the messages between entities.
+#[tokio::test]
+async fn an_orchestration_of_a_real_host_gets_the_answer_of_an_agent() {
+    let mut app = FunctionApp::new(AppSettings::default());
+    app.add_agent(Echo::named("Counter")).unwrap();
+    let agent = app.orchestrated_agent("Counter").unwrap();
+    app.tasks()
+        .orchestration("ask_twice", "", [], move |context, input| {
+            let session = agent.create_session(context)?;
+            let question = Message::user(input.as_str().unwrap_or_default());
+            let first = agent.run(context, &[question], &session)?;
+            Ok::<Value, _>(first.text().into())
+        })
+        .unwrap();
+    let app = app.into_handler().unwrap();
+
+    let (status, body) = app.invoke("ask_twice", SECOND_STEP.as_bytes()).await;
+
+    assert_eq!(status, 200);
+    assert_eq!(result(&answer(&body)), "1: go");
 }
 
 /// The host writes the name of the entity in small letters into the item, and the function keeps its own name.

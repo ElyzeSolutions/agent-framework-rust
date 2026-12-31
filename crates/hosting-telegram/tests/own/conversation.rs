@@ -1,16 +1,21 @@
 //! What a person sees, and whose session it is.
 
+use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_core::types::{Content, Error, ErrorKind};
-use agent_framework_hosting_telegram::{CommandReply, TelegramLimits};
+use agent_framework_core::types::{Content, Error, ErrorKind, Result};
+use agent_framework_hosting::{AgentState, RecentSessions};
+use agent_framework_hosting_telegram::{
+    ChatRule, CommandReply, TelegramBot, TelegramLimits, TelegramServer,
+};
 use agent_framework_testkit::{
     Act, ActingAgent, FakeTransport, HttpReply, Logs, agent_update, text_updates,
 };
 use http::StatusCode;
 use serde_json::json;
+use tokio::sync::Semaphore;
 
-use crate::site::{ANA, BEN, GROUP, Site, good, refuses, says, sends, telegram};
+use crate::site::{ANA, BEN, BOT, GROUP, SECRET, Site, good, refuses, says, sends, telegram};
 
 const SORRY: &str = "Sorry, something went wrong. Please try again.";
 
@@ -324,4 +329,98 @@ async fn messages_of_one_person_run_one_after_the_other() {
     site.closed().await;
     let last = site.agent.requests().pop().unwrap().session.unwrap();
     assert_eq!(last.get::<u64>("runs").unwrap(), Some(4));
+}
+
+/// The command for a new conversation is the only way out, so it must work.
+#[tokio::test]
+async fn a_conversation_that_is_too_long_can_start_from_new() {
+    let sessions = Arc::new(RecentSessions::default().session_bytes(300));
+    let agent = ActingAgent::new(Act::decide(|request| {
+        let session = request.session.as_ref().unwrap();
+        session.set("note", "x".repeat(300));
+        Act::say("long")
+    }));
+    let agent = agent.then(Act::say("ok"));
+    let state = AgentState::new(agent.clone()).sessions(sessions);
+    let methods = telegram();
+    let files = Arc::new(FakeTransport::new());
+    let bot = TelegramBot::with_transports(BOT, Arc::new(methods.clone()), files);
+    let builder = TelegramServer::builder(state, bot, SECRET.into(), ChatRule::chats([ANA]));
+    let builder = builder.commands(async |_, _| Ok(CommandReply::NewSession("New.".to_owned())));
+    let site = Site {
+        agent,
+        methods,
+        server: builder.build().unwrap(),
+    };
+
+    let sorry = format!("sendMessage {SORRY}");
+    for (id, text, end) in [
+        (1, "hi", "editMessageText long"),
+        (2, "more", &sorry),
+        (3, "/new", "sendMessage New."),
+        (4, "again", "editMessageText ok"),
+    ] {
+        assert_eq!(site.update(&says(id, ANA, ANA, text)).await, 200);
+        site.until(|site| site.calls().last().is_some_and(|call| call == end))
+            .await;
+    }
+
+    assert_eq!(site.agent.inputs(), [["hi"], ["again"]]);
+}
+
+/// The function of the program never comes back. The next message of this chat must not wait for it.
+#[tokio::test(start_paused = true)]
+async fn a_run_without_an_agent_leaves_its_chat() {
+    let state = AgentState::from_factory_each_time("agent", || {
+        std::future::pending::<Result<ActingAgent>>()
+    });
+    let methods = telegram();
+    let bot = TelegramBot::with_transports(
+        BOT,
+        Arc::new(methods.clone()),
+        Arc::new(FakeTransport::new()),
+    );
+    let chats = ChatRule::chats([ANA]);
+    let builder = TelegramServer::builder(state.clone(), bot, SECRET.into(), chats);
+    let builder = builder.limits(TelegramLimits {
+        run_time: Duration::from_secs(5),
+        ..TelegramLimits::default()
+    });
+    let site = Site {
+        agent: ActingAgent::saying("nobody calls it"),
+        methods,
+        server: builder.build().unwrap(),
+    };
+
+    site.finish(&says(1, ANA, ANA, "hi")).await;
+
+    assert_eq!(state.busy_sessions(), 0);
+}
+
+#[tokio::test]
+async fn one_person_in_several_topics_cannot_take_all_places() {
+    let hold = Arc::new(Semaphore::new(0));
+    let held = Act::Gate(vec![], Arc::clone(&hold), Box::new(Act::say("hi")));
+    let limits = TelegramLimits {
+        runs: 3,
+        waiting: 2,
+        ..TelegramLimits::default()
+    };
+    let site = Site::with(ActingAgent::new(held), telegram(), |builder| {
+        builder.limits(limits)
+    });
+    for topic in 1..=5 {
+        let place = json!({"text": "a", "message_thread_id": topic, "is_topic_message": true});
+        site.update(&sends(topic, GROUP, ANA, &place)).await;
+    }
+    // Her private chat counts too.
+    site.update(&says(6, ANA, ANA, "a")).await;
+    let status = site.update(&says(7, GROUP, BEN, "b")).await;
+    hold.add_permits(10);
+    site.closed().await;
+
+    assert_eq!(status, 200);
+    let mut inputs = site.agent.inputs().concat();
+    inputs.sort_unstable();
+    assert_eq!(inputs, ["a", "a", "b"]);
 }

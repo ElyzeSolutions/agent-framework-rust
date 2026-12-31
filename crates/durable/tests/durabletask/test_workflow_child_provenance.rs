@@ -59,7 +59,7 @@ async fn refused(instance: &str, parent: Option<&str>, input: &Value, text: &str
         .start_as("dafx-provenance-leaf", instance, parent, &wrap(input))
         .await;
     assert!(turn.failure().contains(text), "{input}: {turn:?}");
-    assert!(turn.todo.is_empty());
+    assert_eq!(turn.todo, []);
     assert_eq!(notes.all(), [""; 0]);
 }
 

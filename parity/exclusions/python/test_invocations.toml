@@ -1,0 +1,28 @@
+[[exclude]]
+reason = "The compiler checks the types of an agent, of a function that makes an agent, of a parser and of each setting."
+tests = [
+  "foundry_hosting_invocations/tests/test_invocations.py::TestInit::test_rejects_invalid_agent_source",
+  "foundry_hosting_invocations/tests/test_invocations.py::TestInit::test_rejects_agent_class_requiring_multiple_constructor_arguments",
+  "foundry_hosting_invocations/tests/test_invocations.py::TestInit::test_rejects_factory_requiring_multiple_arguments",
+  "foundry_hosting_invocations/tests/test_invocations.py::TestInit::test_rejects_invalid_configuration",
+  "foundry_hosting_invocations/tests/test_invocations.py::TestParsedRequests::test_custom_parser_must_return_agent_turn",
+]
+
+[[exclude]]
+reason = "Each agent in Rust takes options for a run, so there is no agent that refuses them."
+tests = [
+  "foundry_hosting_invocations/tests/test_invocations.py::TestParsedRequests::test_agent_without_run_options_rejects_parser_options",
+  "foundry_hosting_invocations/tests/test_invocations.py::TestParsedRequests::test_factory_options_failure_is_framed_before_first_delta",
+]
+
+[[exclude]]
+reason = "The connections of a store close when the store is dropped. There is no function to close it that a host could forget or call two times."
+tests = [
+  "foundry_hosting_invocations/tests/test_invocations.py::TestInit::test_shutdown_closes_only_the_default_session_store_provider",
+]
+
+[[exclude]]
+reason = "A local request always gets a session, so the case cannot happen. In Python only a test that calls the inner function can make it."
+tests = [
+  "foundry_hosting_invocations/tests/test_invocations.py::TestPartitionKey::test_local_missing_session_id_raises",
+]

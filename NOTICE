@@ -1,9 +1,12 @@
 Agent Framework for Rust
 
-This project contains Rust code and tests adapted from the Microsoft projects
-below. The authors of this project changed the original code: they translated
-it to Rust and altered its structure, names and error handling. Microsoft did
-not make, review or endorse this project.
+This project contains Rust code and tests adapted from the projects below. The
+authors of this project changed the original code: they translated it to Rust
+and altered its structure, names and error handling. The authors of the
+original code did not make, review or endorse this project.
+
+The paths below are paths in the repository:
+https://github.com/ElyzeSolutions/agent-framework-rust
 
 agent-framework
   https://github.com/microsoft/agent-framework
@@ -14,6 +17,7 @@ agent-framework
   crates/tools/src/code_act/python
   The YAML files in crates/declarative/tests/samples/agents and
   crates/declarative/tests/samples/workflows are unchanged samples and test files
+  The built web files in crates/devui/ui are unchanged
 
 agent-framework-durable-extension
   https://github.com/microsoft/agent-framework-durable-extension
@@ -31,6 +35,13 @@ azure-sdk-for-python, azure-ai-contentunderstanding
   Version 1.2.0b3
   Copyright (c) Microsoft Corporation. MIT License, licenses/azure-sdk-for-python.txt
   The text for a model in crates/contentunderstanding/src/render
+
+ag-ui, ag-ui-a2ui-toolkit
+  https://github.com/ag-ui-protocol/ag-ui
+  Version 0.0.6
+  Copyright (c) 2025. MIT License, licenses/ag-ui.txt
+  The code in crates/ag-ui/src/a2ui, and the two unchanged texts for a model in
+  crates/ag-ui/src/a2ui/prompts
 
 openai-chatkit
   https://github.com/openai/chatkit-python

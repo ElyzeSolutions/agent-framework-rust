@@ -10,6 +10,7 @@ use agent_framework_core::{
 };
 use agent_framework_testkit::Reply;
 
+use super::surfaces::{Surfaces, never_paints};
 use super::*;
 
 const DISABLED: &str = "APPROVAL_INVOCATION_DISABLED";
@@ -74,6 +75,12 @@ async fn test_endpoint_agent_unavailable_local_executor_releases_every_unstarted
 
 #[tokio::test]
 async fn test_endpoint_agent_approval_resume_remains_pending_when_invocation_is_disabled() {
+    for surfaces in Surfaces::ALL {
+        check_disabled(surfaces).await;
+    }
+}
+
+async fn check_disabled(surfaces: Surfaces) {
     let ran = Ran::new();
     let tools = vec![ran.guarded("local_action", &["document"], "Applied")];
     let id = "call_local_action";
@@ -82,7 +89,7 @@ async fn test_endpoint_agent_approval_resume_remains_pending_when_invocation_is_
     let client = FakeClient::new([reply(&[json!([call])]), says("Done.")]);
     let changing = Changing::new(chat_agent(&client, tools.clone()));
     let options = AgUiOptions::new().snapshots(MemorySnapshots::new());
-    let agent = AgUiAgent::with_options(changing.clone(), options);
+    let agent = surfaces.around(changing.clone(), &never_paints(), options);
     let talk = Talk::scoped(agent, "thread-disabled-resume");
     let questions = talk.ask("Apply the draft").await;
     assert_eq!(questions[0]["id"], id);
@@ -119,7 +126,7 @@ async fn test_endpoint_agent_disabled_mixed_resume_preserves_terminal_progress_f
     let changing = Changing::new(chat_agent(&client, tools.clone()));
     let store = Arc::new(MemorySnapshots::new());
     let shared = Arc::<MemorySnapshots>::clone(&store);
-    let options = AgUiOptions::new().shared_snapshots(shared);
+    let options = AgUiOptions::new().snapshots(shared);
     let thread = "thread-disabled-mixed-decisions";
     let talk = Talk::scoped(AgUiAgent::with_options(changing.clone(), options), thread);
     let questions = talk.ask("Record three cities").await;

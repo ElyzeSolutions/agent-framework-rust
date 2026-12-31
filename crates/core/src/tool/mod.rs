@@ -10,17 +10,20 @@ mod error;
 mod exposed;
 mod function;
 mod json;
+mod limits;
 mod list;
 mod output;
 mod parts;
 mod problem;
 mod properties;
+mod question;
 mod saved;
 mod schema;
 mod source;
 mod spec;
 mod trace;
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::num::NonZeroU32;
 use std::sync::Arc;
@@ -38,13 +41,14 @@ pub use exposed::{ExposedTools, RecordTools};
 pub use list::{IntoTools, LiveTools, join_tools};
 pub use output::{IntoToolOutput, Json};
 pub use properties::ResultProperties;
+pub use question::ApprovalQuestion;
 pub use schema::canonical_schema;
 #[cfg(feature = "schema")]
 pub use schema::schema_of;
 pub use source::ToolSource;
 pub use spec::{ToolEffect, ToolGroup, ToolVisibility};
 
-use crate::{Agent, BoxFuture};
+use crate::{Agent, BoxFuture, StateId};
 use trace::Trace;
 
 /// The code of a tool. Most tools are async functions, see [`Tool::new`]. Implement the trait for a tool with a type of its own.
@@ -80,6 +84,11 @@ pub trait ToolBody: Send + Sync {
     fn agent(&self) -> Option<&Arc<dyn Agent>> {
         None
     }
+
+    /// The memories of the agents that the tool can start, see [`Agent::state_ids`]. A tool with other tools inside gives theirs.
+    fn state_ids(&self) -> Vec<StateId> {
+        self.agent().map_or_default(Agent::state_ids)
+    }
 }
 
 /// Whether a tool can run beside other tools of the same answer.
@@ -108,6 +117,8 @@ pub struct ToolSpec {
     pub kind: Option<String>,
     /// Beside others, or alone.
     pub execution: Execution,
+    /// A call also runs while another call of the same answer waits for the host, see [`Tool::immediate`].
+    pub is_immediate: bool,
     /// The call counts for the limit of tool calls of a run.
     pub counts: bool,
     /// The most calls in the life of the tool.
@@ -122,6 +133,10 @@ pub struct ToolSpec {
     pub effect: ToolEffect,
     /// The most tokens of one result for the model. `None` is no limit.
     pub result_limit: Option<NonZeroU32>,
+    /// The arguments that the program sets in each call, whatever the model or a person writes. The loop does not set them, the code of the
+    /// tool does. A person who must say yes sees that the program sets them, see
+    /// [`Content::shown_call`](agent_framework_types::Content::shown_call).
+    pub forced_arguments: BTreeSet<String>,
     /// JSON of the program. The model never sees it.
     pub additional_properties: JsonMap,
 }
@@ -193,6 +208,15 @@ impl Tool {
         }
     }
 
+    /// The memories of the agents that the tool can start, see [`Agent::state_ids`].
+    #[must_use]
+    pub fn state_ids(&self) -> Vec<StateId> {
+        match &self.0.runner {
+            ToolRunner::Local(body) => body.state_ids(),
+            ToolRunner::Host | ToolRunner::Service(_) => Vec::new(),
+        }
+    }
+
     /// True when both are the same tool. Two tools with equal facts are two tools.
     #[must_use]
     pub fn is_same(&self, other: &Self) -> bool {
@@ -246,6 +270,7 @@ impl Tool {
         let arguments = self.check_arguments(arguments)?;
         self.observe(
             arguments,
+            None,
             context,
             |body, arguments, context| body.call_raw(arguments, context),
             trace::value_text,
@@ -279,8 +304,20 @@ impl Tool {
         arguments: JsonMap,
         context: ToolContext,
     ) -> Result<Vec<Content>, ToolError> {
+        self.run_for(arguments, None, context).await
+    }
+
+    /// The same for arguments that nobody else may read. The telemetry gets `shown` in their place, and no text of an error: it can
+    /// repeat an argument.
+    pub(crate) async fn run_for(
+        &self,
+        arguments: JsonMap,
+        shown: Option<&JsonMap>,
+        context: ToolContext,
+    ) -> Result<Vec<Content>, ToolError> {
         self.observe(
             arguments,
+            shown,
             context,
             |body, arguments, context| body.call(arguments, context),
             |contents| trace::contents_text(contents),
@@ -292,12 +329,13 @@ impl Tool {
     async fn observe<'a, T>(
         &'a self,
         arguments: JsonMap,
+        shown: Option<&JsonMap>,
         context: ToolContext,
         call: impl FnOnce(&'a dyn ToolBody, JsonMap, ToolContext) -> BoxFuture<'a, Result<T, ToolError>>,
         show: fn(&T) -> String,
     ) -> Result<T, ToolError> {
         let body = self.body()?;
-        let trace = Trace::start(self.spec(), &arguments, &context);
+        let trace = Trace::start(self.spec(), &arguments, shown, &context);
         let work = async {
             self.reserve()?;
             self.count_failure(call(body, arguments, context).await)

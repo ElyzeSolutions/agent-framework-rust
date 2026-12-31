@@ -4,12 +4,13 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{Tool, Values};
+use agent_framework_core::{Agent, ChatOptions, Tool, Values};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::scope::Scope;
 use crate::agent::RUN_VALUES;
+use crate::board::ChooseOptions;
 use crate::event::reserved;
 use crate::{
     Carries, DataType, DataTypes, DataValue, EventOrigin, RunValues, WorkflowData, WorkflowEvent,
@@ -99,6 +100,12 @@ impl<S, Y> Context<S, Y> {
         });
     }
 
+    /// Ends the run after this round. All that this round gave counts, and what waits goes away: messages, open requests, and the
+    /// messages that a fan-in collected. In an inner workflow it ends the outer run, too.
+    pub fn halt(&self) {
+        self.scope.halt();
+    }
+
     /// Shows a warning to the reader of the run.
     pub fn warn(&self, message: impl Into<String>) {
         self.scope.emit(WorkflowEvent::Warning {
@@ -174,6 +181,24 @@ impl<S, Y> Context<S, Y> {
         self.scope.state().get(key)
     }
 
+    /// Reads a value of the shared state, or sets it when the state has none.
+    ///
+    /// # Errors
+    ///
+    /// The value in the state has another type, or the new one has no JSON form.
+    pub fn get_or_set_state<T: Serialize + DeserializeOwned>(
+        &self,
+        key: &str,
+        first: impl FnOnce() -> T,
+    ) -> Result<T> {
+        if let Some(value) = self.get_state(key)? {
+            return Ok(value);
+        }
+        let value = first();
+        self.set_state(key, &value)?;
+        Ok(value)
+    }
+
     /// Sets a value of the shared state. It counts when this round ends well.
     ///
     /// # Errors
@@ -223,6 +248,18 @@ impl<S, Y> Context<S, Y> {
             values.all_json_mut().extend(own);
         }
         Ok(values)
+    }
+
+    /// The options of the caller for an agent that this executor runs, see [`WorkflowRun::options`](crate::WorkflowRun::options).
+    #[must_use]
+    pub fn agent_options(&self, agent: &dyn Agent) -> ChatOptions {
+        let choose = self.scope.facts().options.as_ref();
+        choose.map_or_default(|choose| choose(self.executor_id(), agent))
+    }
+
+    /// The function of the caller for the options of agents.
+    pub(super) fn choose_options(&self) -> Option<ChooseOptions> {
+        self.scope.facts().options.clone()
     }
 
     /// The Rust values of the run.

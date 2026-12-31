@@ -440,7 +440,7 @@ mod test_run_workflow {
 
     use crate::bench::{pass, relay, sink};
     use agent_framework_testkit::in_time;
-    use agent_framework_workflows::WorkflowBuilder;
+    use agent_framework_workflows::{DataValue, WorkflowBuilder};
 
     #[tokio::test]
     async fn test_waits_and_returns_output_by_default() {
@@ -462,7 +462,7 @@ mod test_run_workflow {
             .unwrap();
         let client = WorkflowClient::new(hub, "orders").unwrap();
         let outputs = in_time(client.run("hello")).await.unwrap();
-        let texts: Vec<String> = outputs.iter().filter_map(|output| output.get()).collect();
+        let texts: Vec<String> = outputs.iter().filter_map(DataValue::get).collect();
         assert_eq!(texts, ["hello>second"]);
         worker.stop().await.unwrap();
     }

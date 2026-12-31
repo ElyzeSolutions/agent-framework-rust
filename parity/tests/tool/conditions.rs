@@ -56,6 +56,23 @@ fn a_condition_needs_a_result() {
 }
 
 #[test]
+fn an_ignored_test_counts_when_it_ran() {
+    let ours = complete();
+    let test = "#[test] #[ignore = \"needs a database\"] fn test_first() {} mod test_mcp_loop;";
+    ours.write("crates/a/tests/sample_kit/test_loop.rs", test);
+    let line = "test test_loop::test_first - should panic ... ok\n";
+    let skipped = "test test_loop::test_first ... ignored, needs a database\n";
+    let (code, list, _) = report(&ours, &RESULTS.replace(line, skipped), "--list");
+    assert_eq!((code, list), (1, format!("open {FIRST}\n")));
+    let (code, list, _) = report(&ours, RESULTS, "--list");
+    assert_eq!((code, list.as_str()), (0, ""));
+    // It counts as a failure when it failed.
+    let failed = line.replace("ok", "FAILED");
+    let (code, list, _) = report(&ours, &RESULTS.replace(line, &failed), "--list");
+    assert_eq!((code, list), (1, format!("failed {FIRST}\n")));
+}
+
+#[test]
 fn names_a_test_that_did_not_run() {
     let ours = complete();
     let results = RESULTS.replace("test test_loop::test_first - should panic ... ok\n", "");

@@ -2,7 +2,7 @@
 
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{ChatResponse, FunctionCall};
-use agent_framework_core::{Agent, AgentExt};
+use agent_framework_core::{Agent, AgentExt, Session, keys};
 use agent_framework_mcp::{McpError, McpServer, OnDemand};
 use agent_framework_testkit::{FakeClient, answer, in_time, say};
 
@@ -112,4 +112,23 @@ async fn an_agent_with_many_tools_shows_the_ones_that_load_others() {
     in_time(agent.open()).await.unwrap();
     let loaders = ["list_mcp_tools", "load_tool", "unload_tool"];
     assert_eq!(names(&agent.tools()), loaders);
+}
+
+/// A screen writes keys of the program. It must not choose which tools the model has.
+#[tokio::test]
+async fn the_list_of_loaded_tools_belongs_to_the_framework() {
+    let load = FunctionCall::new("c1", "load_tool", r#"{"tool": "a"}"#);
+    let client = FakeClient::new([answer(vec![load.into()]), say("done")]);
+    let server = fake().builder().on_demand(OnDemand::new()).build().unwrap();
+    let agent = agent(&client, &[&server]);
+    let session = Session::new();
+    in_time(agent.run("hello").session(&session)).await.unwrap();
+    let state = session.state().unwrap();
+    let mut keys = state
+        .iter()
+        .filter(|(_, value)| value.to_string().contains(r#""a""#));
+    assert!(keys.next().is_some(), "{state:?}");
+    for (key, _) in state {
+        assert!(!key.contains("mcp") || !keys::is_of_program(&key), "{key}");
+    }
 }

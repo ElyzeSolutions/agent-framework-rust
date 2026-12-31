@@ -4,6 +4,7 @@
 //! - [`CosmosMemory`] gives an agent what it learned about a person in other conversations.
 //! - [`CosmosStore`] keeps records with vectors, for the collections of `agent-framework-rust-vectors` (feature `vectors`).
 //! - `CosmosCheckpointStorage` keeps the checkpoints of workflows (feature `checkpoints`).
+//! - `CosmosJournal` keeps the notes about unfinished durable turns (feature `journal`).
 //!
 //! All of them use the traits [`CosmosClient`] and [`Container`]. [`RestClient`] is the ready implementation.
 //!
@@ -19,6 +20,8 @@ mod environment;
 mod error;
 mod exact;
 mod history;
+#[cfg(feature = "journal")]
+mod journal;
 mod limits;
 mod memory;
 mod owner;
@@ -35,6 +38,8 @@ pub use client::{
 };
 pub use error::{CosmosError, CosmosErrorKind};
 pub use history::{CosmosHistory, CosmosHistoryBuilder};
+#[cfg(feature = "journal")]
+pub use journal::{CosmosJournal, CosmosJournalBuilder};
 pub use memory::{
     Cadence, ClientFactory, CosmosMemory, CosmosMemoryBuilder, DEFAULT_CONTEXT_PROMPT, Embedder,
     FoundryEmbedder, Memory, MemoryClient, MemoryConnection, MemoryJob, MemoryKind,
@@ -49,3 +54,8 @@ pub use rest::{
 pub use vectors::{CosmosSettings, CosmosStore};
 
 use agent_framework_core::telemetry::PRODUCT;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-durable"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "durable", "workflow"]
+categories = ["artificial-intelligence", "asynchronous"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_durable"
@@ -35,8 +40,10 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-agent.workspace = true
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-agent = { path = "../agent" }
+agent-framework-rust-testkit = { path = "../testkit" }
+# The saved state must fit the schema that all languages share.
+jsonschema = { version = "0.68", default-features = false }
 tempfile = "3"
 tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }
 

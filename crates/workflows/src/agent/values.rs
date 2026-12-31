@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use agent_framework_core::Agent;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -164,7 +165,7 @@ impl<'a> AgentNames<'a> {
     fn new(graph: &'a WorkflowGraph) -> Self {
         let mut names: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
         for executor in graph.executors() {
-            let agent = executor.agent().map(|agent| agent.info());
+            let agent = executor.agent().map(Agent::info);
             if let Some(name) = agent.and_then(|info| info.name.as_deref()) {
                 names.entry(name).or_default().insert(executor.id());
             }

@@ -7,7 +7,8 @@ use agent_framework_durable::{
 use http::StatusCode;
 use serde_json::Value;
 
-use super::{AppHandler, text_of};
+use super::AppHandler;
+use super::owner::parts_of;
 use crate::answer::AgentReply;
 use crate::app::HostedAgent;
 use crate::{AgentCall, HttpReply, HttpRequest, RequestError};
@@ -19,8 +20,8 @@ impl AppHandler {
     /// [`AppSettings::polling`](crate::AppSettings::polling) is over the status is 202, too: the turn goes on. The caller gets its answer
     /// with the same `correlationId` in the same conversation, and the agent does not run again.
     ///
-    /// The app does not check who the caller is: each caller with the key of the function can go on with each conversation whose id it
-    /// knows. Ids that the app makes are random.
+    /// Without [`AppSettings::owner`](crate::AppSettings::owner) the app does not check who the caller is: each caller with the key of the
+    /// function can go on with each conversation whose id it knows. Ids that the app makes are random.
     pub async fn run_agent(
         &self,
         agent: &str,
@@ -48,21 +49,21 @@ impl AppHandler {
             uses_old_names: call.uses_old_names,
             session_id: call.session_id.as_deref(),
         };
-        let address = match self.known(agent) {
-            Ok(agent) => self.address(&agent.name, call.session_id.as_deref()),
-            Err(error) => Err(error),
-        };
-        let address = match address {
-            Ok(address) => address,
+        let known = self.known(agent);
+        let found = known.and_then(|agent| {
+            let id = call.session_id.as_deref();
+            self.conversation(&agent.name, id, || parts_of(request))
+        });
+        let conversation = match found {
+            Ok(conversation) => conversation,
             Err(error) => return reply.refused(&error),
         };
-        let new_id = text_of(&address);
-        reply.session_id = reply.session_id.or(Some(&new_id));
+        reply.session_id = Some(&conversation.id);
         if let Err(error) = call.check_message() {
             return reply.refused(&error);
         }
-        let id = (call.correlation_id.clone()).unwrap_or_else(new_correlation_id);
-        let handle = match start(client, &address, call.to_request(&id)).await {
+        let id = (call.correlation_id.clone()).unwrap_or_else(random_id);
+        let handle = match start(client, &conversation.address, call.to_request(&id)).await {
             Ok(handle) => handle,
             Err(error) => return reply.refused(&error),
         };
@@ -81,7 +82,7 @@ impl AppHandler {
     }
 }
 
-pub(super) fn new_correlation_id() -> String {
+pub(super) fn random_id() -> String {
     uuid::Uuid::new_v4().simple().to_string()
 }
 

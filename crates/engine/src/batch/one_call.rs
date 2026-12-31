@@ -14,9 +14,13 @@ use agent_framework_core::{
 use futures_util::FutureExt as _;
 
 use super::changed::{Approved, is_replacement};
+use super::classify::with_forced;
 use super::waves::counts;
 use super::{After, Ended, Executable, result};
 use crate::run::Setup;
+
+/// The error of a call whose middleware panicked.
+const BROKEN: &str = "A middleware of the tool panicked.";
 
 /// What all calls of a batch share.
 pub(super) struct Scope {
@@ -69,7 +73,10 @@ impl Endpoint<ToolCall> for Body {
     fn call<'a>(&'a self, call: &'a mut ToolCall) -> MiddlewareFuture<'a, ToolCall> {
         Box::pin(async move {
             self.approved.check(&call.arguments)?;
-            call.run_tool(self.checked.as_ref()).await
+            // A tool that panics is a tool that failed. The middleware sees this error as each other one, so it can hide the text.
+            let work = AssertUnwindSafe(call.run_tool(self.checked.as_ref()));
+            let end = work.catch_unwind().await;
+            end.unwrap_or_else(|panic| Err(ToolError::message(panic_text(&*panic))))
         })
     }
 }
@@ -97,7 +104,11 @@ pub(super) async fn one_call(
     let (ended, status) = run_call(&scope, executable, &track.progress).await;
     let abort = match &ended.after {
         After::Abort(error) => Some(error.clone()),
-        _ => None,
+        After::End => {
+            scope.context.control.mark_ending();
+            None
+        }
+        After::Next => None,
     };
     let kept = setup.keep_result(&call, &ended);
     track.end(ended);
@@ -154,18 +165,25 @@ async fn run_call(
     };
     let next = Next::new(&scope.setup.tool_middleware, &body);
     let properties = state.call.context.result_properties.clone();
-    // A tool that panics is a tool that failed. The other calls and the run go on.
+    // A middleware can panic too. The other calls and the run go on. No middleware can hide this text, so it says nothing.
     let end = AssertUnwindSafe(next.run(&mut state.call));
     let end = end.catch_unwind().await;
-    let end = end.unwrap_or_else(|panic| Err(ToolError::message(panic_text(&*panic))));
+    let end = end.unwrap_or_else(|_| Err(ToolError::message(BROKEN)));
     let new_request = body.approved.check_end(&state.call, &end);
     let end = new_request.map_or(end, |request| Err(ToolError::EndRun(Some(vec![request]))));
     if matches!(&end, Err(ToolError::EndRun(Some(own))) if own.iter().any(is_replacement)) {
         // A result of middleware is not for the arguments that the person sees now.
         state.call.output = None;
     }
-    let (mut ended, status) = finish(&scope.setup, &call, state.call.output, end);
+    let (mut ended, status) = finish(&scope.setup, &call, state.call.output.take(), end);
     ended.counts &= is_counted;
+    // The loop or middleware asks a person about this call. Only the tool knows which arguments the program sets.
+    for content in &mut ended.contents {
+        if is_about(content, state.call.tool()) {
+            let request = std::mem::replace(content, Content::text(""));
+            *content = with_forced(request, state.call.tool());
+        }
+    }
     if status == ToolStatus::Completed {
         let mut contents = ended.contents.iter_mut();
         if let Some(result) = contents.find(|content| content.as_function_result().is_some()) {
@@ -173,6 +191,13 @@ async fn run_call(
         }
     }
     (ended, status)
+}
+
+/// Is this a question to a person about a call of the tool?
+fn is_about(content: &Content, tool: &Tool) -> bool {
+    let call = content.as_approval_request();
+    let call = call.and_then(|request| request.function_call.as_function_call());
+    call.is_some_and(|call| call.name == tool.name())
 }
 
 fn panic_text(panic: &(dyn Any + Send)) -> String {

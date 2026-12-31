@@ -482,18 +482,18 @@ pub fn completed(id: i32, result: &Value) -> EventType {
     })
 }
 
-fn details(text: &str) -> Option<TaskFailureDetails> {
-    Some(TaskFailureDetails {
+fn details(text: &str) -> TaskFailureDetails {
+    TaskFailureDetails {
         error_type: "Test".to_owned(),
         error_message: text.to_owned(),
         ..TaskFailureDetails::default()
-    })
+    }
 }
 
 pub fn failed(id: i32, text: &str) -> EventType {
     EventType::TaskFailed(TaskFailedEvent {
         task_scheduled_id: id,
-        failure_details: details(text),
+        failure_details: Some(details(text)),
     })
 }
 
@@ -525,7 +525,7 @@ pub fn child_ended(id: i32, turn: &Turn) -> EventType {
         Some(End::Failed(text)) => {
             EventType::SubOrchestrationInstanceFailed(SubOrchestrationInstanceFailedEvent {
                 task_scheduled_id: id,
-                failure_details: details(text),
+                failure_details: Some(details(text)),
             })
         }
         other => panic!("the inner run must end: {other:?} {:?}", turn.status),

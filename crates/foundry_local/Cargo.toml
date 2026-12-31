@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-foundry-local"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "foundry", "local"]
+categories = ["artificial-intelligence", "api-bindings"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_foundry_local"
@@ -28,10 +33,10 @@ tokio = { workspace = true, features = ["rt", "sync"] }
 tracing.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-agent.workspace = true
-agent-framework-rust-core = { workspace = true, features = ["schema", "testkit"] }
-agent-framework-rust-engine.workspace = true
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-agent = { path = "../agent" }
+agent-framework-rust-core = { path = "../core", features = ["schema", "testkit"] }
+agent-framework-rust-engine = { path = "../engine" }
+agent-framework-rust-testkit = { path = "../testkit" }
 http.workspace = true
 schemars.workspace = true
 serde.workspace = true

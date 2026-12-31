@@ -69,3 +69,8 @@ use agent_framework_core::types::{Error, ErrorKind};
 fn invalid(text: impl Into<String>) -> Error {
     Error::new(ErrorKind::InvalidValue, text)
 }
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

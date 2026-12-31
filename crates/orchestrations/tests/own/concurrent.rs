@@ -197,3 +197,15 @@ async fn an_aggregator_can_fail() {
     let error = in_time(workflow.run("hello".to_owned())).await.unwrap_err();
     assert!(error.to_string().contains("cannot join"), "{error}");
 }
+
+/// The input can have old answers. They are not the answer of a participant that says nothing.
+#[tokio::test]
+async fn an_old_answer_does_not_speak_for_a_silent_participant() {
+    let empty = ScriptedAgent::saying("empty", AgentResponse::default());
+    let fresh = ScriptedAgent::saying("fresh", "new");
+    let workflow = ConcurrentBuilder::new([empty, fresh]).build().unwrap();
+    let input = vec![Message::assistant("old"), Message::user("continue")];
+    let result = done(workflow.run(input)).await;
+    let answers = result.outputs::<AgentResponse>();
+    assert_eq!(texts(&answers[0]), ["new"]);
+}

@@ -7,12 +7,13 @@ use std::time::Duration;
 
 use agent_framework_core::finite_json;
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_workflows::{DataValue, EventOrigin, RequestInfo, WorkflowEvent};
+use agent_framework_workflows::{DataValue, RequestInfo};
 use futures_util::Stream;
 use serde::{Deserialize as _, Serialize};
 use serde_json::Value;
 
 use super::progress::{RoundEvent, Shown};
+use super::watch::{self, WorkflowHandle};
 use super::wire;
 use crate::backend::{Backend, RunPhase, RunStart, RunState};
 use crate::client::Polling;
@@ -35,7 +36,7 @@ pub struct WorkflowClient {
     workflow: String,
     version: String,
     address: AddressVersion,
-    polling: Polling,
+    pub(super) polling: Polling,
 }
 
 impl WorkflowClient {
@@ -119,6 +120,21 @@ impl WorkflowClient {
         self.backend.start(start).await
     }
 
+    /// Starts a run and gives its handle.
+    ///
+    /// # Errors
+    ///
+    /// As for [`start`](Self::start).
+    pub async fn launch(&self, input: impl Serialize) -> Result<WorkflowHandle> {
+        let id = self.start(input).await?;
+        Ok(self.attach(id))
+    }
+
+    /// The handle of a run that somebody started. It is not checked here: each call of the handle checks it.
+    pub fn attach(&self, id: impl Into<String>) -> WorkflowHandle {
+        WorkflowHandle::new(self.clone(), id.into())
+    }
+
     /// Starts a run and waits for its outputs.
     ///
     /// # Errors
@@ -171,17 +187,7 @@ impl WorkflowClient {
         &self,
         id: impl Into<String>,
     ) -> impl Stream<Item = Result<RoundEvent>> + Send + 'static {
-        let reader = Reader {
-            client: self.clone(),
-            id: id.into(),
-            seen: 0,
-            ready: VecDeque::new(),
-            is_over: false,
-            pause: Duration::ZERO,
-        };
-        futures_util::stream::try_unfold(reader, async |mut reader: Reader| {
-            Ok(reader.next().await?.map(|event| (event, reader)))
-        })
+        watch::events(self.clone(), id.into())
     }
 
     /// The open requests of a run and of the workflows inside of it. The id of each one is for [`answer`](Self::answer).
@@ -190,10 +196,15 @@ impl WorkflowClient {
     ///
     /// The scheduler did not answer.
     pub async fn requests(&self, id: &str) -> Result<Vec<RequestInfo>> {
+        match self.find(id).await? {
+            Some(state) => self.open(state).await,
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// The open requests in this state and below it.
+    pub(super) async fn open(&self, state: RunState) -> Result<Vec<RequestInfo>> {
         let mut found = Vec::new();
-        let Some(state) = self.find(id).await? else {
-            return Ok(found);
-        };
         let mut open = VecDeque::from([(state, String::new())]);
         while let Some((state, path)) = open.pop_front() {
             if state.phase.is_final() {
@@ -287,7 +298,7 @@ impl WorkflowClient {
     }
 
     /// The error does not say whether another workflow has the instance.
-    async fn known(&self, id: &str) -> Result<RunState> {
+    pub(super) async fn known(&self, id: &str) -> Result<RunState> {
         self.find(id).await?.ok_or_else(|| {
             invalid(format!(
                 "Instance '{id}' does not belong to the targeted workflow."
@@ -312,12 +323,12 @@ impl WorkflowClient {
 }
 
 /// A status that has another form counts as empty.
-fn shown(state: &RunState) -> Shown {
+pub(super) fn shown(state: &RunState) -> Shown {
     let status = state.status.clone().unwrap_or(Value::Null);
     Shown::deserialize(status).unwrap_or_default()
 }
 
-fn ended(state: &RunState) -> Error {
+pub(super) fn ended(state: &RunState) -> Error {
     let reason = state
         .failure
         .as_ref()
@@ -333,60 +344,6 @@ fn ended(state: &RunState) -> Error {
         _ => ErrorKind::Workflow,
     };
     Error::new(kind, text)
-}
-
-/// Reads events out of the status.
-struct Reader {
-    client: WorkflowClient,
-    id: String,
-    /// How many events of the run this reader knows.
-    seen: usize,
-    ready: VecDeque<RoundEvent>,
-    is_over: bool,
-    pause: Duration,
-}
-
-impl Reader {
-    async fn next(&mut self) -> Result<Option<RoundEvent>> {
-        loop {
-            if let Some(event) = self.ready.pop_front() {
-                return Ok(Some(event));
-            }
-            if self.is_over {
-                return Ok(None);
-            }
-            tokio::time::sleep(self.pause).await;
-            let state = self.client.known(&self.id).await?;
-            self.is_over = state.phase.is_final();
-            self.take(shown(&state));
-            let polling = self.client.polling;
-            self.pause = if self.ready.is_empty() {
-                self.pause
-                    .saturating_mul(2)
-                    .clamp(polling.first, polling.longest)
-            } else {
-                polling.first
-            };
-        }
-    }
-
-    fn take(&mut self, shown: Shown) {
-        let events = shown.events.unwrap_or_default();
-        let lost = shown.events_dropped.saturating_sub(self.seen);
-        if lost > 0 {
-            self.ready.push_back(RoundEvent {
-                iteration: events.first().map_or(0, |event| event.iteration),
-                event: WorkflowEvent::Warning {
-                    message: format!("{lost} events are not in the status any more."),
-                    origin: EventOrigin::Framework,
-                },
-            });
-        }
-        let known = self.seen.saturating_sub(shown.events_dropped);
-        let end = shown.events_dropped.saturating_add(events.len());
-        self.seen = self.seen.max(end);
-        self.ready.extend(events.into_iter().skip(known));
-    }
 }
 
 impl fmt::Debug for WorkflowClient {

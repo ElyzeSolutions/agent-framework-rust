@@ -59,3 +59,8 @@ pub use store::QdrantStore;
 
 /// The name in messages.
 const STORE: &str = "Qdrant";
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

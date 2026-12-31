@@ -1,5 +1,6 @@
 //! Makes tools.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use agent_framework_types::JsonMap;
@@ -195,6 +196,13 @@ impl Tool {
         self.change(|spec| spec.execution = Execution::Exclusive)
     }
 
+    /// Runs at once, also when another call of the same answer waits for the host. The usual tool waits with it, so that the results
+    /// come together. Use it for work that the person must see now. A call that waits for a person still holds it back.
+    #[must_use]
+    pub fn immediate(self) -> Self {
+        self.change(|spec| spec.is_immediate = true)
+    }
+
     /// Calls do not count for the limit of tool calls of a run.
     #[must_use]
     pub fn uncounted(self) -> Self {
@@ -238,6 +246,7 @@ impl ToolSpec {
             needs_approval: false,
             kind: None,
             execution: Execution::default(),
+            is_immediate: false,
             counts: true,
             max_calls: None,
             max_failures: None,
@@ -245,6 +254,7 @@ impl ToolSpec {
             visibility: super::ToolVisibility::Always,
             effect: super::ToolEffect::Unknown,
             result_limit: None,
+            forced_arguments: BTreeSet::new(),
             additional_properties: JsonMap::new(),
         }
     }

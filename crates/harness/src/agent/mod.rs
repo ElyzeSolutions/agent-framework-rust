@@ -8,7 +8,9 @@ use std::sync::Arc;
 
 use agent_framework_agent::ChatAgentBuilder;
 use agent_framework_core::transcript::Tokenizer;
-use agent_framework_core::{Agent, ChatClient, CompactionStrategy, ContextProvider, History, Tool};
+use agent_framework_core::{
+    Agent, ChatClient, CompactionStrategy, ContextProvider, History, Tool, share,
+};
 use agent_framework_skills::SkillsProvider;
 
 use crate::files::FileStore;
@@ -102,13 +104,8 @@ enum Background {
 impl HarnessBuilder {
     /// Starts with all parts that are on without a word of the program.
     pub fn new(client: impl ChatClient + 'static) -> Self {
-        Self::with_client(Arc::new(client))
-    }
-
-    /// The same for a client that other parts use too.
-    pub fn with_client(client: Arc<dyn ChatClient>) -> Self {
         Self {
-            client,
+            client: share(client, |it| it),
             instructions: DEFAULT_INSTRUCTIONS.to_owned(),
             changes: Vec::new(),
             context_window: None,
@@ -271,7 +268,7 @@ impl HarnessBuilder {
     /// Gives the model a shell, when its service has one. `about` tells the model about the place where the commands run, for example
     /// a `ShellEnvironmentProvider`. The program starts the shell and ends it.
     pub fn shell(mut self, tool: Tool, about: impl ContextProvider + 'static) -> Self {
-        self.shell = Some((tool, Arc::new(about)));
+        self.shell = Some((tool, share(about, |it| it)));
         self
     }
 

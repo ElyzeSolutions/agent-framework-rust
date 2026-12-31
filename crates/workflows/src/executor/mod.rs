@@ -12,8 +12,8 @@ mod scope;
 use std::fmt;
 use std::sync::Arc;
 
-use agent_framework_core::Agent;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_core::{Agent, Owner, StateId};
 use serde_json::json;
 use tokio::sync::Mutex;
 use tracing::Span;
@@ -70,9 +70,17 @@ struct Inner {
     cancel: Option<build::Cancel>,
     check: Option<build::CheckAnswer>,
     nested: Option<SubWorkflow>,
+    forget: Vec<build::Forget>,
     agent: Option<Arc<dyn Agent>>,
     agent_view: Option<AgentView>,
+    held_agents: Vec<Arc<dyn Agent>>,
+    held_state: Vec<StateId>,
+    session: Option<build::FindSession>,
+    /// To whom the conversation of the agent belongs.
+    owner: Owner,
     lock: Mutex<()>,
+    /// Names what the executor remembers between its runs.
+    state: StateId,
 }
 
 impl Executor {
@@ -177,6 +185,33 @@ impl Executor {
     #[must_use]
     pub fn agent(&self) -> Option<&Arc<dyn Agent>> {
         self.0.agent.as_ref()
+    }
+
+    /// All agents that the executor starts, with the ones that its author named with [`ExecutorBuilder::holds_agents`]. The agents of a
+    /// workflow inside are not here.
+    pub fn agents(&self) -> impl Iterator<Item = &Arc<dyn Agent>> {
+        self.0.agent.iter().chain(&self.0.held_agents)
+    }
+
+    /// The memories that a run of the executor uses: its own, the ones of its agents, and the ones of a workflow inside. See
+    /// [`Agent::state_ids`].
+    #[must_use]
+    pub fn state_ids(&self) -> Vec<StateId> {
+        let mut all = vec![self.0.state.clone()];
+        all.extend_from_slice(&self.0.held_state);
+        all.extend(self.agents().flat_map(Agent::state_ids));
+        all.extend(self.workflow().map_or_default(Workflow::state_ids));
+        // Two executors can have one session, and it has the whole conversation.
+        let session = self.0.session.as_ref();
+        all.extend(session.map(|find| find().owner().state_id()));
+        all
+    }
+
+    /// The marks of what an agent executor keeps: its own memory, and its session, which others can have too.
+    pub(crate) fn owners(&self) -> Vec<Owner> {
+        let session = self.0.session.as_ref().map(|find| find().owner().clone());
+        let own = self.0.agent.is_some().then(|| self.0.owner.clone());
+        own.into_iter().chain(session).collect()
     }
 
     fn has_answers(&self) -> bool {
@@ -308,6 +343,21 @@ impl Executor {
             values.insert(name.clone(), memory.save()?);
         }
         Ok(Some(values))
+    }
+
+    /// The executor forgets the conversation. So do the ones of a workflow inside of it.
+    pub(crate) fn forget(&self) {
+        for forget in &self.0.forget {
+            forget();
+        }
+        if let Some(nested) = &self.0.nested {
+            nested
+                .workflow()
+                .graph()
+                .executors()
+                .iter()
+                .for_each(Self::forget);
+        }
     }
 
     /// Takes the own state of a checkpoint. A value that is not in it stays as it is.

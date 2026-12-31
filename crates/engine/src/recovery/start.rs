@@ -17,7 +17,8 @@ use super::settlement::{self, Settlement};
 ///
 /// 1. [`RunInput::read`] with the messages of the caller.
 /// 2. The context providers get `new`. They can change it.
-/// 3. The history is loaded. The agent removes from the start of `left` what the end of the history has already.
+/// 3. The history is loaded. The agent removes from the start of `left` what the end of the history has already, see
+///    [`RunInput::forget_stored`].
 /// 4. [`RunInput::entries_left`] makes the entries for the loop, and [`LoopRequest::request_keys`](crate::LoopRequest::request_keys)
 ///    gets [`keys`](Self::keys).
 /// 5. A history that saves this run saves `left` too, as a part of the input. After a good run, [`run_saved`] forgets the record.
@@ -28,6 +29,9 @@ pub struct RunInput {
     pub left: Vec<Message>,
     /// The messages of the caller, without the parts that the record has.
     pub new: Vec<Message>,
+    /// The texts and files of the caller that are not in `new`, because the request that failed last had them. When the history has all
+    /// of [`left`](Self::left), and nothing is new, the caller asks again: they are the input then.
+    pub again: Vec<Message>,
     /// The marks of all messages of the caller.
     pub keys: RequestKeys,
 }
@@ -50,19 +54,39 @@ impl RunInput {
         let read = settlement::look(session, |record| {
             record.map(|record| (record.restore(), without_known(&messages, record)))
         })?;
-        let Some((left, new)) = read else {
+        let Some((left, (new, again))) = read else {
             return Ok(Self {
-                left: Vec::new(),
                 new: messages,
                 keys: request_keys,
+                ..Self::default()
             });
         };
         settlement::start_run(session, keys_of(&messages))?;
         Ok(Self {
             left,
             new,
+            again,
             keys: request_keys,
         })
+    }
+
+    /// Forgets the results that a history has, with everything before them. A save can work and still give an error, for example when
+    /// the answer of a database is lost.
+    ///
+    /// `is_stored` says for a message with results whether the history has them. Do it before the agent looks at [`left`](Self::left).
+    ///
+    /// # Errors
+    ///
+    /// The record in the session is damaged.
+    pub fn forget_stored(
+        &mut self,
+        session: &Session,
+        is_stored: impl Fn(&Message) -> bool,
+    ) -> Result<()> {
+        if self.left.iter().any(&is_stored) {
+            self.left = settlement::forget_stored(session, is_stored)?;
+        }
+        Ok(())
     }
 
     /// The messages in [`left`](Self::left) as entries for the loop. They can never answer a request or start a tool.
@@ -73,24 +97,31 @@ impl RunInput {
     }
 }
 
-/// The parts of the input that the record does not have.
-fn without_known(messages: &[Message], record: &Settlement) -> Vec<Message> {
+/// The parts of the input that the record does not have, and the texts and files that it has.
+fn without_known(messages: &[Message], record: &Settlement) -> (Vec<Message>, Vec<Message>) {
     let mut answered = Answered::of(record.results());
     let mut request = record.last_request();
     let mut new = Vec::with_capacity(messages.len());
+    let mut again = Vec::new();
     let mut is_changed = false;
     for message in messages {
-        let is_new = |content: &&Content| {
-            !answered.has(content)
-                && !key_of(message, content).is_some_and(|key| request.take(&key))
-        };
-        let contents: Vec<Content> = message.contents.iter().filter(is_new).cloned().collect();
-        is_changed |= contents.len() < message.contents.len();
-        if !contents.is_empty() {
-            new.push(Message {
-                contents,
-                ..message.clone()
-            });
+        let (mut fresh, mut known) = (Vec::new(), Vec::new());
+        for content in &message.contents {
+            if answered.has(content) {
+                continue;
+            }
+            let is_known = key_of(message, content).is_some_and(|key| request.take(&key));
+            let part = if is_known { &mut known } else { &mut fresh };
+            part.push(content.clone());
+        }
+        is_changed |= fresh.len() < message.contents.len();
+        for (list, contents) in [(&mut new, fresh), (&mut again, known)] {
+            if !contents.is_empty() {
+                list.push(Message {
+                    contents,
+                    ..message.clone()
+                });
+            }
         }
     }
     if is_changed {
@@ -98,7 +129,7 @@ fn without_known(messages: &[Message], record: &Settlement) -> Vec<Message> {
             "Ignored replayed input already held by the session's pending function-settlement record."
         );
     }
-    new
+    (new, again)
 }
 
 /// The calls that have a result in the record.

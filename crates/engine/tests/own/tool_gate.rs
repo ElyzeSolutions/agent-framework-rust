@@ -249,3 +249,123 @@ async fn a_gate_sees_the_arguments_as_the_tool_gets_them() {
         [("1", "closed"), ("2", "ran")]
     );
 }
+
+/// A gate that also looks at released calls of the host, and at the answers of other gates.
+struct Strict {
+    first: GateAnswer,
+    /// The answers to the released calls, in order.
+    later: Mutex<Vec<GateAnswer>>,
+    released: Arc<Mutex<Vec<String>>>,
+}
+
+impl ToolGate for Strict {
+    fn check(&self, call: &ToolCall) -> GateAnswer {
+        assert_eq!(call.is_for_host(), call.tool().name() == "host");
+        if call.is_for_host() {
+            self.first.clone()
+        } else {
+            GateAnswer::Pass
+        }
+    }
+
+    fn check_released(&self, call: &ToolCall) -> GateAnswer {
+        assert!(call.is_for_host());
+        let id = call.request_id().unwrap_or("none");
+        let seen = format!("{} {id} {}", call.context.call_id, call.is_approved());
+        self.released.lock().unwrap().push(seen);
+        self.later.lock().unwrap().remove(0)
+    }
+
+    fn see_answer(&self, _: &ToolCall, contents: &mut Vec<Content>) {
+        contents.push(Content::text("seen"));
+    }
+}
+
+fn question(id: &str) -> GateAnswer {
+    let other = Content::function_call("9", "other", "{}");
+    let mut question = Content::approval_request(id, other);
+    let reason = ("reason".to_owned(), json!("private data"));
+    question.additional_properties.extend([reason]);
+    GateAnswer::Ask(Box::new(question))
+}
+
+/// The gate asks about a call for the host, then once more with another question, and then the host gets the call of the model.
+#[tokio::test]
+async fn a_gate_can_ask_a_person_before_the_host_gets_a_call() {
+    for has_service in [false, true] {
+        let mut replies = [answer(vec![call("1", "host")]), say("done")];
+        if has_service {
+            replies = replies.map(|reply| with_conversation(reply, "resp_1"));
+        }
+        let client = FakeClient::new(replies);
+        let released = Arc::default();
+        let gate = Strict {
+            first: question("q-1"),
+            later: Mutex::new(vec![question("q-2"), GateAnswer::Pass]),
+            released: Arc::clone(&released),
+        };
+        let agent = agent(has_service, &client, &[host()], gate);
+        let mut session = Session::new();
+        let mut input = vec![Message::user("go")];
+        for id in ["q-1", "q-2"] {
+            let paused = agent.run(&session, input, true).await;
+            let [request] = asked(&paused).try_into().unwrap();
+            let body = request.as_approval_request().unwrap();
+            assert_eq!(body.id, id);
+            let own = body.function_call.as_function_call().unwrap();
+            assert_eq!((&*own.name, &*own.call_id), ("host", "1"));
+            assert_eq!(request.additional_properties["reason"], "private data");
+            session = reloaded(&session);
+            input = vec![yes(&request)];
+        }
+        let paused = agent.run(&session, input, true).await;
+        let [request] = asked(&paused).try_into().unwrap();
+        assert_eq!(request.as_function_call().unwrap().name, "host");
+        assert_eq!(*released.lock().unwrap(), ["1 q-1 true", "1 q-2 true"]);
+        let result = Message::tool(vec![answer_to(&request, "ran").unwrap()]);
+        let played = agent.run(&session, [result], true).await;
+        assert_eq!(played.response().text(), "done");
+        let sent = client.requests().pop().unwrap();
+        assert_eq!(results(sent.messages.visible()), [("1", "ran")]);
+    }
+}
+
+/// The answer ends the run, and the other gate sees what the model gets.
+#[tokio::test]
+async fn a_gate_can_end_the_run_with_its_answer() {
+    let client = FakeClient::new([answer(vec![call("1", "host"), call("2", "free")])]);
+    let gate = Gate(|call: &ToolCall| {
+        if call.is_for_host() {
+            GateAnswer::End(vec![Content::text("blocked")])
+        } else {
+            GateAnswer::Pass
+        }
+    });
+    let sees = Strict {
+        first: GateAnswer::Pass,
+        later: Mutex::default(),
+        released: Arc::default(),
+    };
+    let free = gives("free", "ran");
+    let play = Play::new(&client, options(&[host(), free.clone()]))
+        .middleware(MiddlewareSet::new().with_gate(sees).with_gate(gate));
+    let answer = play.whole().await.unwrap();
+    assert_eq!(answer.end, RunEnd::EndedByTool);
+    let given = results(&answer.response.messages);
+    assert_eq!(given, [("1", "blocked\nseen"), ("2", "ran")]);
+    assert_eq!(client.requests().len(), 1);
+}
+
+/// A question that is no approval request asks nothing, so the call is refused.
+#[tokio::test]
+async fn a_gate_that_asks_without_a_question_lets_nothing_pass() {
+    let client = FakeClient::new([answer(vec![call("1", "host")]), say("done")]);
+    let gate = Gate(|_: &ToolCall| GateAnswer::Ask(Box::new(Content::text("SECRET"))));
+    let play =
+        Play::new(&client, options(&[host()])).middleware(MiddlewareSet::new().with_gate(gate));
+    let answer = play.whole().await.unwrap();
+    assert_eq!(answer.end, RunEnd::Answered);
+    let sent = client.requests().pop().unwrap();
+    let text = results(sent.messages.visible())[0].1;
+    assert!(text.contains("did not run") && !text.contains("SECRET"));
+}

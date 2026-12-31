@@ -5,8 +5,8 @@ use std::sync::Arc;
 use agent_framework_core::Settings;
 use agent_framework_core::telemetry::UserAgent;
 use agent_framework_transport::{
-    BearerToken, BoxFuture, Login as SharedLogin, ScopedToken, TokenCredential, Transport,
-    TransportError, TransportRequest, TransportResponse,
+    BearerToken, BoxFuture, Login as SharedLogin, ScopedToken, SocketAnswer, TokenCredential,
+    Transport, TransportError, TransportRequest, TransportResponse,
 };
 use http::HeaderMap;
 use http::header::HeaderName;
@@ -93,6 +93,14 @@ impl Transport for Stamped {
     ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
         self.agent.stamp(&mut request.headers);
         self.inner.send(request)
+    }
+
+    fn connect(
+        &self,
+        mut request: TransportRequest,
+    ) -> BoxFuture<'_, Result<SocketAnswer, TransportError>> {
+        self.agent.stamp(&mut request.headers);
+        self.inner.connect(request)
     }
 
     fn server_address(&self) -> Option<&str> {

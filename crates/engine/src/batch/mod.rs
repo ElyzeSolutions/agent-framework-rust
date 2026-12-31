@@ -2,7 +2,7 @@
 
 mod changed;
 pub(crate) mod classify;
-mod gates;
+pub(crate) mod gates;
 mod one_call;
 mod progress;
 pub(crate) mod result;
@@ -29,6 +29,8 @@ pub(crate) struct Answered {
     pub(crate) call: Content,
     pub(crate) result: Content,
     pub(crate) is_refused: bool,
+    /// The run ends after the batch.
+    pub(crate) ends: bool,
 }
 
 /// A call that may run. Only [`classify`](classify::classify) and the approvals make one.
@@ -91,6 +93,17 @@ impl Slot {
             ended: Some(ended),
             ..Self::waiting(call)
         }
+    }
+
+    /// A call that a gate answered.
+    fn answered(answered: Answered) -> Self {
+        let mut slot = Self::finished(answered.call, vec![answered.result]);
+        if answered.ends
+            && let Some(ended) = &mut slot.ended
+        {
+            ended.after = After::End;
+        }
+        slot
     }
 
     /// A result that was there before the batch.

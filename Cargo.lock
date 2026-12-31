@@ -134,6 +134,82 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust",
+ "agent-framework-rust-a2a",
+ "agent-framework-rust-ag-ui",
+ "agent-framework-rust-agent",
+ "agent-framework-rust-agent-hooks",
+ "agent-framework-rust-anthropic",
+ "agent-framework-rust-azure-ai-search",
+ "agent-framework-rust-azure-storage",
+ "agent-framework-rust-azurefunctions",
+ "agent-framework-rust-bedrock",
+ "agent-framework-rust-blocks",
+ "agent-framework-rust-chatkit",
+ "agent-framework-rust-claude",
+ "agent-framework-rust-clients",
+ "agent-framework-rust-cohere",
+ "agent-framework-rust-compaction",
+ "agent-framework-rust-contentunderstanding",
+ "agent-framework-rust-copilotstudio",
+ "agent-framework-rust-core",
+ "agent-framework-rust-cosmos",
+ "agent-framework-rust-declarative",
+ "agent-framework-rust-devui",
+ "agent-framework-rust-documentdb",
+ "agent-framework-rust-duckdb",
+ "agent-framework-rust-durable",
+ "agent-framework-rust-evaluation",
+ "agent-framework-rust-exporters",
+ "agent-framework-rust-foundry",
+ "agent-framework-rust-foundry-hosting",
+ "agent-framework-rust-foundry-hosting-a2a",
+ "agent-framework-rust-foundry-hosting-invocations",
+ "agent-framework-rust-foundry-hosting-responses",
+ "agent-framework-rust-foundry-local",
+ "agent-framework-rust-gemini",
+ "agent-framework-rust-github-copilot",
+ "agent-framework-rust-harness",
+ "agent-framework-rust-hosting",
+ "agent-framework-rust-hosting-mcp",
+ "agent-framework-rust-hosting-openai",
+ "agent-framework-rust-hosting-telegram",
+ "agent-framework-rust-hyperlight",
+ "agent-framework-rust-mcp",
+ "agent-framework-rust-media",
+ "agent-framework-rust-mem0",
+ "agent-framework-rust-mistral",
+ "agent-framework-rust-mongodb",
+ "agent-framework-rust-monty",
+ "agent-framework-rust-nvidia",
+ "agent-framework-rust-ollama",
+ "agent-framework-rust-openai",
+ "agent-framework-rust-opentelemetry",
+ "agent-framework-rust-oracle",
+ "agent-framework-rust-orchestrations",
+ "agent-framework-rust-postgres",
+ "agent-framework-rust-purview",
+ "agent-framework-rust-qdrant",
+ "agent-framework-rust-redis",
+ "agent-framework-rust-security",
+ "agent-framework-rust-skills",
+ "agent-framework-rust-sql-server",
+ "agent-framework-rust-telemetry",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-tools",
+ "agent-framework-rust-transport",
+ "agent-framework-rust-typesafe",
+ "agent-framework-rust-vectors",
+ "agent-framework-rust-workflows",
+ "schemars",
+ "serde",
+ "tokio",
+]
+
+[[package]]
 name = "agent-framework-rust-a2a"
 version = "0.1.0"
 dependencies = [
@@ -170,9 +246,12 @@ dependencies = [
  "agent-framework-rust-ag-ui",
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
+ "agent-framework-rust-harness",
+ "agent-framework-rust-orchestrations",
  "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
+ "agent-framework-rust-workflows",
  "axum",
  "base64 0.22.1",
  "bytes",
@@ -309,6 +388,7 @@ dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-durable",
+ "agent-framework-rust-hosting",
  "agent-framework-rust-testkit",
  "axum",
  "base64 0.22.1",
@@ -393,6 +473,22 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "agent-framework-rust-clients"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-compaction",
+ "agent-framework-rust-core",
+ "agent-framework-rust-media",
+ "agent-framework-rust-testkit",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -483,6 +579,7 @@ dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-cosmos",
+ "agent-framework-rust-durable",
  "agent-framework-rust-openai",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
@@ -533,6 +630,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-devui"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-declarative",
+ "agent-framework-rust-hosting",
+ "agent-framework-rust-openai",
+ "agent-framework-rust-program",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "agent-framework-rust-workflows",
+ "axum",
+ "base64 0.22.1",
+ "bytes",
+ "flate2",
+ "futures-util",
+ "http",
+ "percent-encoding",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tower-service",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
 name = "agent-framework-rust-documentdb"
 version = "0.1.0"
 dependencies = [
@@ -579,6 +708,7 @@ dependencies = [
  "chrono",
  "durabletask-rust",
  "futures-util",
+ "jsonschema",
  "serde",
  "serde_json",
  "sha2",
@@ -610,11 +740,13 @@ dependencies = [
 name = "agent-framework-rust-evaluation"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-harness",
  "agent-framework-rust-skills",
  "agent-framework-rust-testkit",
  "futures-util",
+ "serde",
  "serde_json",
  "tokio",
 ]
@@ -671,6 +803,115 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "agent-framework-rust-foundry-hosting"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-engine",
+ "agent-framework-rust-hosting",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "agent-framework-rust-workflows",
+ "axum",
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "http",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tower",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "agent-framework-rust-foundry-hosting-a2a"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-a2a",
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-foundry",
+ "agent-framework-rust-foundry-hosting",
+ "agent-framework-rust-foundry-hosting-invocations",
+ "agent-framework-rust-foundry-hosting-responses",
+ "agent-framework-rust-hosting",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-workflows",
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "futures-util",
+ "http",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tower",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "agent-framework-rust-foundry-hosting-invocations"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-engine",
+ "agent-framework-rust-foundry",
+ "agent-framework-rust-foundry-hosting",
+ "agent-framework-rust-hosting",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-workflows",
+ "axum",
+ "futures-util",
+ "http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "agent-framework-rust-foundry-hosting-responses"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-ag-ui",
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-engine",
+ "agent-framework-rust-foundry",
+ "agent-framework-rust-foundry-hosting",
+ "agent-framework-rust-foundry-hosting-responses",
+ "agent-framework-rust-hosting",
+ "agent-framework-rust-hosting-openai",
+ "agent-framework-rust-mcp",
+ "agent-framework-rust-openai",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "agent-framework-rust-workflows",
+ "axum",
+ "base64 0.22.1",
+ "futures-util",
+ "http",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tower",
  "tracing",
  "uuid",
 ]
@@ -897,6 +1138,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-media"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "bytes",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "agent-framework-rust-mem0"
 version = "0.1.0"
 dependencies = [
@@ -919,6 +1176,7 @@ dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
+ "agent-framework-rust-hosting-openai",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
  "bytes",
@@ -1011,13 +1269,16 @@ dependencies = [
 name = "agent-framework-rust-openai"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust-ag-ui",
  "agent-framework-rust-agent",
  "agent-framework-rust-compaction",
  "agent-framework-rust-core",
+ "agent-framework-rust-media",
  "agent-framework-rust-security",
  "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
+ "agent-framework-rust-workflows",
  "base64 0.22.1",
  "bytes",
  "futures-util",
@@ -1104,6 +1365,7 @@ name = "agent-framework-rust-program"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
+ "process-wrap",
  "rustix",
  "tokio",
 ]
@@ -1180,6 +1442,7 @@ dependencies = [
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
  "agent-framework-rust-mcp",
+ "agent-framework-rust-security",
  "agent-framework-rust-skills",
  "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",
@@ -1249,7 +1512,10 @@ name = "agent-framework-rust-telemetry"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
+ "agent-framework-rust-media",
+ "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",
+ "bytes",
  "futures-util",
  "serde_json",
  "tokio",
@@ -1260,6 +1526,7 @@ dependencies = [
 name = "agent-framework-rust-testkit"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
  "agent-framework-rust-transport",
@@ -1276,7 +1543,9 @@ dependencies = [
 name = "agent-framework-rust-tools"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust-agent",
  "agent-framework-rust-core",
+ "agent-framework-rust-security",
  "agent-framework-rust-testkit",
  "base64 0.22.1",
  "fancy-regex 0.17.0",
@@ -1311,6 +1580,7 @@ dependencies = [
  "reqwest 0.13.6",
  "serde_json",
  "tokio",
+ "tokio-tungstenite",
  "tracing",
  "uuid",
 ]
@@ -2783,6 +3053,32 @@ checksum = "8be9f3dfaaffdae2972880079a491a1a8bb7cbed0b8dd7a347f668b4150a3b93"
 dependencies = [
  "event-listener",
  "pin-project-lite",
+]
+
+[[package]]
+name = "examples"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-anthropic",
+ "agent-framework-rust-core",
+ "agent-framework-rust-declarative",
+ "agent-framework-rust-harness",
+ "agent-framework-rust-hosting",
+ "agent-framework-rust-hosting-openai",
+ "agent-framework-rust-mcp",
+ "agent-framework-rust-ollama",
+ "agent-framework-rust-openai",
+ "agent-framework-rust-orchestrations",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-workflows",
+ "axum",
+ "futures-util",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -6558,6 +6854,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tokio-tungstenite"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "17a073bfed563fa236697a068031408a93cd9522e08abf9933ead3e73411bd71"
+dependencies = [
+ "futures-util",
+ "log",
+ "tokio",
+ "tungstenite",
+]
+
+[[package]]
 name = "tokio-util"
 version = "0.7.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6839,6 +7147,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
+name = "tungstenite"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e48ac77174b19c110a50ab2128b24215ac9cb40e0e12e093fb602d175c569d22"
+dependencies = [
+ "bytes",
+ "data-encoding",
+ "http",
+ "httparse",
+ "log",
+ "rand 0.10.5",
+ "sha1",
+ "thiserror",
+]
+
+[[package]]
 name = "typed-builder"
 version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7069,6 +7393,27 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "versus-clients"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-a2a",
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-hosting",
+ "agent-framework-rust-hosting-mcp",
+ "agent-framework-rust-hosting-openai",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-workflows",
+ "axum",
+ "futures-util",
+ "http",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

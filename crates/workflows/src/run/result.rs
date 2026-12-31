@@ -59,9 +59,19 @@ impl WorkflowResult {
         outputs.filter_map(DataValue::get).collect()
     }
 
-    /// The requests to the outside that this run made.
+    /// True when an executor ended the run, see [`Context::halt`](crate::Context::halt).
+    #[must_use]
+    pub fn is_halted(&self) -> bool {
+        let is_halt = |event| matches!(event, &WorkflowEvent::Halted { .. });
+        self.events.iter().any(is_halt)
+    }
+
+    /// The requests to the outside that this run made. A run that an executor ended has none, because nobody can answer them.
     #[must_use]
     pub fn requests(&self) -> Vec<&RequestInfo> {
+        if self.is_halted() {
+            return Vec::new();
+        }
         let requests = self.events.iter().filter_map(|event| match event {
             WorkflowEvent::Request(request) => Some(request),
             _ => None,

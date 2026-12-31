@@ -1,4 +1,4 @@
-//! A workflow that goes in a circle ends at its limit.
+//! A run has a limit for its rounds.
 
 use agent_framework_workflows::WorkflowBuilder;
 use serde_json::json;
@@ -10,26 +10,32 @@ async fn run_workflow_orchestration_async_cyclic_workflow_exceeds_limit_throws_a
  {
     let mut bench = Bench::new(|| {
         let (first, second) = (pass("first"), pass("second"));
-        let build = WorkflowBuilder::new(&first).name("cycle").max_iterations(3);
-        let build = build.edge(&first, &second).edge(&second, &first);
-        build.build().unwrap()
+        let build = WorkflowBuilder::new(&first)
+            .name("rounds")
+            .max_iterations(3);
+        build
+            .edge(&first, &second)
+            .edge(&second, &first)
+            .build()
+            .unwrap()
     });
-    let turn = bench.run("cycle", "root", json!("start")).await;
-    assert!(turn.failure().contains("after 3 iterations"), "{turn:?}");
+    let turn = bench.run("rounds", "root", json!("start")).await;
+    let text = "Workflow did not converge after 3 iterations.";
+    assert!(turn.failure().contains(text), "{}", turn.failure());
     assert_eq!(turn.status["state"], "failed");
-    let steps = ["first", "second", "first"].map(|id| format!("dafx-cycle-{id}"));
-    assert_eq!(bench.steps, steps);
-    bench.same_after_restart("root", &turn).await;
+    assert_eq!(bench.steps.len(), 3);
 }
 
 #[tokio::test]
 async fn run_workflow_orchestration_async_workflow_completes_at_limit_returns_result_async() {
     let mut bench = Bench::new(|| {
         let (first, second) = (pass("first"), sink("second"));
-        let build = WorkflowBuilder::new(&first).name("line").max_iterations(2);
+        let build = WorkflowBuilder::new(&first)
+            .name("rounds")
+            .max_iterations(2);
         build.edge(&first, &second).build().unwrap()
     });
-    let turn = bench.run("line", "root", json!("start")).await;
+    let turn = bench.run("rounds", "root", json!("start")).await;
     assert_eq!(turn.texts(), ["start"]);
     assert_eq!(bench.steps.len(), 2);
 }

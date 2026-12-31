@@ -171,6 +171,14 @@ pub(super) struct InnerResult {
     pub(super) outputs: Vec<DataValue>,
     /// What the executors showed as progress.
     pub(super) progress: Vec<DataValue>,
+    /// An executor ended the run, so the outer one ends, too.
+    #[serde(rename = "halted", default, skip_serializing_if = "is_no")]
+    pub(super) is_halted: bool,
+}
+
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
+fn is_no(value: &bool) -> bool {
+    !*value
 }
 
 impl InnerResult {
@@ -179,7 +187,12 @@ impl InnerResult {
             is_result: true,
             outputs,
             progress,
+            is_halted: false,
         }
+    }
+
+    pub(super) fn halted(self, is_halted: bool) -> Self {
+        Self { is_halted, ..self }
     }
 
     /// Reads the result of a child. Another program can give plain JSON: a list has several outputs.
@@ -241,7 +254,10 @@ const fn yes() -> bool {
 
 impl StepOutput {
     pub(super) fn read(result: Option<&str>) -> Result<Self> {
-        serde_json::from_str(result.unwrap_or("null")).map_err(|error| {
+        // A list would be read as the fields in their order, so an empty list would be a step that did nothing.
+        let fields: Result<JsonMap, _> = serde_json::from_str(result.unwrap_or("null"));
+        let output = fields.and_then(|fields| serde_json::from_value(Value::Object(fields)));
+        output.map_err(|error| {
             invalid("The result of a workflow step has a wrong form.").with_source(error)
         })
     }

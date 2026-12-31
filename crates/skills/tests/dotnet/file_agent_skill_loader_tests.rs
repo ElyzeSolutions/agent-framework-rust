@@ -1,7 +1,6 @@
 //! `FileAgentSkillLoaderTests`: which folders and files make a skill.
 
-#[cfg(unix)]
-mod unix;
+mod links;
 
 use agent_framework_skills::Skill;
 

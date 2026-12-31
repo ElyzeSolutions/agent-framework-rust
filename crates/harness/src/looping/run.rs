@@ -6,7 +6,7 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Content, Error, ErrorKind, Message, Result,
     merge_properties,
 };
-use agent_framework_core::{AgentStream, Delivery, FinishedTurn, StopToken};
+use agent_framework_core::{AgentStream, ContextProvider, Delivery, FinishedTurn, StopToken};
 use agent_framework_engine::SaveGate;
 use futures_util::StreamExt as _;
 use tokio::time::{Instant, sleep_until};
@@ -411,7 +411,7 @@ impl Run {
         let Some(providers) = self.rounds.metadata().get::<Providers>() else {
             return Ok(());
         };
-        if !providers.iter().any(|provider| provider.once_per_turn()) {
+        if !providers.iter().any(ContextProvider::once_per_turn) {
             return Ok(());
         }
         let mut values = self.rounds.request.values.clone();

@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use agent_framework_core::types::{AgentResponse, ErrorKind, Message, Result};
 use agent_framework_core::{RunObserver, Session};
+use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 
 use super::commit::{Arrived, Finished, Turn};
@@ -13,12 +14,13 @@ use super::failure::{WRONG_FORM, code, failed};
 use super::guard::Progress;
 use super::old::Opened;
 use super::run::{Work, heard};
-use super::{HistoryMode, Settings, replace, session};
+use super::{HistoryMode, Settings, cleanup, replace, session};
 use crate::history::{fill, load, mark_inputs};
 use crate::invalid;
 use crate::journal::{Claim, JournalObserver, Left, TurnJournal, TurnKey};
-use crate::live::TurnInfo;
+use crate::live::{LiveTurn, TurnInfo};
 use crate::request::RunRequest;
+use crate::retention::{End, Watch};
 use crate::state::{SessionState, StoredResponse};
 use crate::worker::{EntityCall, EntityReply, Fault};
 
@@ -37,6 +39,14 @@ struct Open<'a> {
     session_id: String,
 }
 
+impl Open<'_> {
+    /// The address of the turn, for the notes and for the readers.
+    fn key(&self) -> TurnKey {
+        let entity = self.call.entity.to_string();
+        TurnKey::new(entity, self.request.correlation_id.as_str())
+    }
+}
+
 impl Settings {
     pub(super) async fn turn(&self, call: EntityCall) -> Result<EntityReply, Fault> {
         let own = call.entity.to_string();
@@ -48,6 +58,7 @@ impl Settings {
         let request = read(call.input.clone().unwrap_or_default())?;
         let id = request.correlation_id.as_str();
         self.forget_saved(&own, &old).await;
+        self.tidy_notes();
         if let Some(answer) = old.response(id, self.now())? {
             let result = Some(reply(&old, id, &answer)?);
             if is_upgraded {
@@ -58,6 +69,7 @@ impl Settings {
                 ..EntityReply::default()
             });
         }
+        cleanup::check_notes(&old, &own)?;
         let mut state = old.clone();
         state.expire(self.now())?;
         let new = state.new_messages(&request)?;
@@ -75,16 +87,37 @@ impl Settings {
         };
         let now = self.now();
         self.commit(&mut state, turn, &end, now)?;
-        let signals = self.move_end(&mut state, &call, now)?;
-        state.check_follows(&old, now)?;
+        let end = self.move_end(&mut state, &call, now)?;
+        let check = self.plan_cleanup(&mut state, &call, now)?;
+        self.fit(&mut state, &old, id, now)?;
         let answer = state.response(id, now)?;
         let answer = answer.ok_or_else(|| {
             invalid("A staged completion must have an authoritative delivery result.")
         })?;
         let result = reply(&state, id, &answer)?;
         let mut reply = replace(state, Some(result));
-        reply.signals.extend(signals);
+        reply.signals.extend(end.into_iter().chain(check));
         Ok(reply)
+    }
+
+    /// Makes the state small enough. This is the last change, so the size is the one that the scheduler gets.
+    fn fit(
+        &self,
+        state: &mut SessionState,
+        old: &SessionState,
+        id: &str,
+        now: DateTime<Utc>,
+    ) -> Result<()> {
+        let mut watch = Watch::new(self.telemetry());
+        let limit = self.state_limit;
+        let fits = (self.retention).enforce_watched(&mut watch, state, limit, Some(id), now);
+        let (end, result) = match fits.map(|_| state.check_follows(old, now)) {
+            Err(error) => (End::TooLarge, Err(error)),
+            Ok(Err(error)) => (End::Refused, Err(error)),
+            Ok(Ok(())) => (End::Given, Ok(())),
+        };
+        watch.end(end);
+        result
     }
 
     /// Runs the agent, or takes what an earlier worker left.
@@ -98,10 +131,7 @@ impl Settings {
                 _ = ending.stopped() => Err(Fault::Redeliver),
             };
         };
-        let key = TurnKey::new(
-            open.call.entity.to_string(),
-            open.request.correlation_id.as_str(),
-        );
+        let key = open.key();
         self.has_notes(&key);
         loop {
             let until = match journal.claim(&key).await {
@@ -225,13 +255,18 @@ impl Settings {
             *notes = Some(Arc::clone(&observer));
             observer
         };
-        let work = Work {
+        let live = match &self.live {
+            Some(live) => Some(LiveTurn::open(Arc::clone(live), open.key()).await),
+            None => None,
+        };
+        let mut work = Work {
             settings: self,
             request: open.request,
             input,
             session: session.clone(),
             saved_session: open.state.session(),
             info,
+            live,
             observer: &observer,
         };
         let ended = work.run().await;
@@ -243,6 +278,9 @@ impl Settings {
             tracing::warn!("a durable turn stopped because its notes cannot be written");
             tokio::time::sleep(PAUSE).await;
             return Err(Fault::Redeliver);
+        }
+        if let Some(live) = work.live.take() {
+            live.end().await;
         }
         let now = self.now();
         let id = open.request.correlation_id.as_str();

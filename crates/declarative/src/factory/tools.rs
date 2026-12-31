@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{
-    ArgumentError, BoxFuture, Tool, ToolBody, ToolContext, ToolError, ToolRunner, ToolSpec,
+    ArgumentError, BoxFuture, StateId, Tool, ToolBody, ToolContext, ToolError, ToolRunner, ToolSpec,
 };
 use serde_json::{Value as Json, json};
 
@@ -124,6 +124,10 @@ impl ToolBody for Bound {
 
     fn agent(&self) -> Option<&Arc<dyn agent_framework_core::Agent>> {
         self.0.agent()
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        self.0.state_ids()
     }
 }
 

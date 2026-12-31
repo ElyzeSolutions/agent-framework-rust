@@ -214,7 +214,7 @@ impl Endpoint<AgentContext> for Inner {
                 session: request.session.clone(),
                 input: request.input.clone(),
             };
-            let tool_loop = ToolLoop::from_shared(Arc::clone(&self.client), self.config.clone())?;
+            let tool_loop = ToolLoop::new(Arc::clone(&self.client), self.config.clone())?;
             let stream = tool_loop.run(inner);
             let stream = stream.convert(AgentResponseUpdate::from, |answer| {
                 AgentResponse::from(answer.response)

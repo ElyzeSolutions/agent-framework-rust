@@ -100,6 +100,7 @@ impl Flow<'_> {
                             })?;
                         }
                         WorkflowEvent::Intermediate { data, .. } => self.show_way(&id, data)?,
+                        WorkflowEvent::Halted { .. } => self.halt(&id)?,
                         other => self.tell(other)?,
                     }
                 }
@@ -128,14 +129,26 @@ impl Flow<'_> {
             for data in result.outputs {
                 self.give(id, data)?;
             }
-            return self.completed(id);
+            self.completed(id)?;
+        } else {
+            self.completed(id)?;
+            for data in result.outputs {
+                let message = WorkflowMessage::new(with_address(data), id);
+                self.route(&message, &child.data, &child.instance, next)?;
+            }
         }
-        self.completed(id)?;
-        for data in result.outputs {
-            let message = WorkflowMessage::new(with_address(data), id);
-            self.route(&message, &child.data, &child.instance, next)?;
+        if result.is_halted {
+            self.halt(id)?;
         }
         Ok(())
+    }
+
+    /// The run ends after this wave. An inner workflow that still runs goes on alone, and nobody takes its result.
+    fn halt(&mut self, executor: &str) -> Result<()> {
+        self.is_halted = true;
+        self.tell(WorkflowEvent::Halted {
+            executor_id: executor.into(),
+        })
     }
 
     pub(super) fn completed(&self, executor: &str) -> Result<()> {

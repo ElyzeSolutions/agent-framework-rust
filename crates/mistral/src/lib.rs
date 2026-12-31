@@ -26,3 +26,8 @@ pub use agent_framework_transport::ServiceError;
 pub use client::{MistralChatClient, MistralChatClientBuilder};
 pub use embedding::{MistralEmbeddingClient, MistralEmbeddingClientBuilder};
 pub use response::MistralAnswer;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

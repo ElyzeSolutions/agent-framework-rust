@@ -132,6 +132,12 @@ impl Skill for InlineSkill {
     fn script<'a>(&'a self, name: &'a str) -> BoxFuture<'a, Result<Option<Arc<dyn SkillScript>>>> {
         Box::pin(std::future::ready(Ok(self.members.script(name))))
     }
+
+    fn held_bytes(&self) -> usize {
+        let text = self.text.get().map_or(0, |text| text.len());
+        let own = self.frontmatter.held_bytes() + self.instructions.len();
+        own + self.members.held_bytes() + text
+    }
 }
 
 impl From<InlineSkill> for Arc<dyn Skill> {

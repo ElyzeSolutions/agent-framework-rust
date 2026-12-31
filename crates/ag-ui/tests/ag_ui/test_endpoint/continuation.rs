@@ -179,7 +179,7 @@ async fn test_endpoint_persists_after_run_state_from_interrupted_transition() {
     });
     let client = FakeClient::new([reply(&[json!([question])])]);
     let store = Arc::new(MemorySnapshots::new());
-    let options = AgUiOptions::new().shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+    let options = AgUiOptions::new().snapshots(Arc::<MemorySnapshots>::clone(&store));
     let endpoint = keeps_with(Provider::counting().agent_with(&client), options);
     let events = ask_endpoint(&endpoint, &user_in("thread-1", "First")).await;
     assert_eq!(interrupts_in(&events)[0]["id"], "call-write");
@@ -230,7 +230,7 @@ async fn test_endpoint_restores_typed_server_state_but_not_registered_looking_re
 async fn test_endpoint_corrupt_typed_continuation_does_not_brick_thread() {
     let stored = json!({"session_state": {"corrupt": {"type": "message"}}});
     let store = store_with("tenant-a", "thread-1", &stored).await;
-    let options = AgUiOptions::new().shared_snapshots(store);
+    let options = AgUiOptions::new().snapshots(store);
     let client = FakeClient::new([says("Recovered")]);
     let endpoint = keeps_with(chat_agent(&client, NO_TOOLS), options);
     let events = ask_endpoint(&endpoint, &user_in("thread-1", "Continue")).await;

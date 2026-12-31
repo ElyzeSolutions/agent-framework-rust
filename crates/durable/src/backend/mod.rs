@@ -235,3 +235,39 @@ pub trait Backend: Send + Sync {
     /// Removes an orchestration that ended, with its history. `false`: there is none.
     fn purge<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<bool>>;
 }
+
+#[deny(clippy::missing_trait_methods)]
+impl<B: Backend + ?Sized> Backend for std::sync::Arc<B> {
+    fn signal(&self, signal: EntitySignal) -> BoxFuture<'_, Result<()>> {
+        (**self).signal(signal)
+    }
+
+    fn entity<'a>(&'a self, entity: &'a EntityId) -> BoxFuture<'a, Result<Option<String>>> {
+        (**self).entity(entity)
+    }
+
+    fn start(&self, start: RunStart) -> BoxFuture<'_, Result<()>> {
+        (**self).start(start)
+    }
+
+    fn run<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<Option<RunState>>> {
+        (**self).run(id)
+    }
+
+    fn raise<'a>(
+        &'a self,
+        id: &'a str,
+        event: &'a str,
+        input: Option<Value>,
+    ) -> BoxFuture<'a, Result<()>> {
+        (**self).raise(id, event, input)
+    }
+
+    fn terminate<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<()>> {
+        (**self).terminate(id)
+    }
+
+    fn purge<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<bool>> {
+        (**self).purge(id)
+    }
+}

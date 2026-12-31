@@ -154,7 +154,7 @@ async fn test_agent_endpoint_sanitizes_unsupported_media_from_legacy_snapshot() 
             json!({"messages": [{"id": "legacy-user", "role": "user", "content": content}]});
         let store = store_with("tenant-a", "thread-1", &stored).await;
         let client = FakeClient::new([says("Reply")]);
-        let options = AgUiOptions::new().shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+        let options = AgUiOptions::new().snapshots(Arc::<MemorySnapshots>::clone(&store));
         let endpoint = keeps_with(chat_agent(&client, NO_TOOLS), options);
         no_error(&ask_endpoint(&endpoint, &and(&json!([]), "current-user", "Continue")).await);
 

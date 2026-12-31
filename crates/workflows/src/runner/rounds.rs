@@ -7,7 +7,8 @@ use agent_framework_core::{BoxFuture, Emitter};
 use tracing::debug;
 
 use super::{Engine, RunnerContext, all};
-use crate::{WorkflowEvent, WorkflowMessage};
+use crate::board::Board;
+use crate::{RunState, WorkflowEvent, WorkflowMessage};
 
 impl Engine {
     /// Runs all rounds. `after_round` saves the checkpoint.
@@ -28,12 +29,16 @@ impl Engine {
             // Also a run that somebody drops in the middle of a round leaves no change.
             let undo = Undo(Some(context));
             let result = self.round(context, out).await;
+            let is_halted = context.board.take_halt();
             // The reader sees what happened before the failure.
             forward(context, out).await;
             result?;
             undo.keep();
             self.progress().iteration = round;
             context.state().commit();
+            if is_halted {
+                self.drop_work(&context.board)?;
+            }
             after_round().await;
             out.send(WorkflowEvent::SuperstepCompleted { iteration: round })
                 .await;
@@ -51,22 +56,22 @@ impl Engine {
         Ok(())
     }
 
+    /// The run is over, so nothing of it may reach the next one, also not from the workflows inside.
+    fn drop_work(&self, board: &Board) -> Result<()> {
+        board.drop_work();
+        for edge in &self.edges {
+            edge.restore(None)?;
+        }
+        for inner in &self.inner {
+            inner.0.engine.progress().status = RunState::Idle;
+            inner.0.engine.drop_work(&inner.0.board)?;
+        }
+        Ok(())
+    }
+
     /// Delivers all messages that wait, and shows events while the executors work.
     async fn round(&self, context: &RunnerContext, out: &Emitter<WorkflowEvent>) -> Result<()> {
-        let mut work = std::pin::pin!(self.deliver_all(context));
-        loop {
-            // The events come first, so each one reaches the reader before the work goes on.
-            forward(context, out).await;
-            let step = std::future::poll_fn(|task| {
-                if let Poll::Ready(result) = work.as_mut().poll(task) {
-                    return Poll::Ready(Some(result));
-                }
-                context.board.poll_event(task).map(|()| None)
-            });
-            if let Some(result) = step.await {
-                return result;
-            }
-        }
+        show_while(self.deliver_all(context), context, out).await
     }
 
     async fn deliver_all(&self, context: &RunnerContext) -> Result<()> {
@@ -95,6 +100,28 @@ impl Engine {
             }));
         }
         all(lanes).await
+    }
+}
+
+/// Shows events while executors work. An executor can wait until the reader has its events, so somebody must send them all the time.
+pub(crate) async fn show_while(
+    work: impl Future<Output = Result<()>>,
+    context: &RunnerContext,
+    out: &Emitter<WorkflowEvent>,
+) -> Result<()> {
+    let mut work = std::pin::pin!(work);
+    loop {
+        // The events come first, so each one reaches the reader before the work goes on.
+        forward(context, out).await;
+        let step = std::future::poll_fn(|task| {
+            if let Poll::Ready(result) = work.as_mut().poll(task) {
+                return Poll::Ready(Some(result));
+            }
+            context.board.poll_event(task).map(|()| None)
+        });
+        if let Some(result) = step.await {
+            return result;
+        }
     }
 }
 

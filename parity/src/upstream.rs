@@ -27,10 +27,32 @@ struct Doubt {
     reason: String,
 }
 
-/// Lists the tests of one package: `tests/core/test_types.py::TestX::test_y`.
+/// The tests of one package, and what the reader could not decide.
+pub struct Read {
+    /// `tests/core/test_types.py::TestX::test_y`
+    pub tests: Vec<String>,
+    pub problems: Vec<String>,
+}
+
+/// Lists the tests of one package.
 ///
 /// Nothing is lost without a message. A doubt is an error until `not_tests` in `sources.toml` decides it.
 pub fn tests(source: &Source, clone: &Path, package: &str) -> Result<Vec<String>, Error> {
+    let mut read = read(source, clone, package)?;
+    if read.tests.is_empty() {
+        let folder = clone.join(source.below(package));
+        let problem = format!("no tests found in {}", folder.display());
+        read.problems.push(problem);
+    }
+    if read.problems.is_empty() {
+        Ok(read.tests)
+    } else {
+        Err(Error::Upstream(read.problems.join("\n")))
+    }
+}
+
+/// Reads the tests of one package and keeps going at a doubt.
+pub fn read(source: &Source, clone: &Path, package: &str) -> Result<Read, Error> {
     let folder = clone.join(source.below(package));
     let extension = match source.language {
         Language::Python => "py",
@@ -61,14 +83,7 @@ pub fn tests(source: &Source, clone: &Path, package: &str) -> Result<Vec<String>
     }
     let unused = decided.names.difference(&decided.used);
     problems.extend(unused.map(|id| format!("not_tests: there is no `{package}/{id}`")));
-    if tests.is_empty() {
-        problems.push(format!("no tests found in {}", folder.display()));
-    }
-    if problems.is_empty() {
-        Ok(tests)
-    } else {
-        Err(Error::Upstream(problems.join("\n")))
-    }
+    Ok(Read { tests, problems })
 }
 
 /// The entries of `not_tests` for one package.

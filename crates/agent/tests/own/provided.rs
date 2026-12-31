@@ -2,12 +2,15 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_agent::{ProvidedAgent, SessionHistory};
+use agent_framework_agent::{ChatAgent, ProvidedAgent, SessionHistory};
 use agent_framework_core::types::{Content, Error, ErrorKind, Message, Result, Role};
 use agent_framework_core::{
-    Agent, AgentExt as _, BoxFuture, ContextProvider, FinishedTurn, History, Turn,
+    Agent, AgentExt as _, BoxFuture, ContextProvider, FinishedTurn, History, ToolCall, Turn,
+    from_fn,
 };
-use agent_framework_testkit::{AgentReply, ScriptedAgent, in_time};
+use agent_framework_testkit::{
+    AgentReply, FakeClient, ScriptedAgent, check_passes_on, in_time, say,
+};
 
 /// Adds these messages, and counts the good runs.
 #[derive(Default)]
@@ -36,6 +39,11 @@ impl ContextProvider for Adds {
 fn around(inner: &Arc<ScriptedAgent>, provider: &Arc<Adds>) -> ProvidedAgent {
     let next: Arc<dyn Agent> = Arc::<ScriptedAgent>::clone(inner);
     ProvidedAgent::new(next, vec![Arc::<Adds>::clone(provider)]).unwrap()
+}
+
+#[test]
+fn a_host_finds_all_facts_of_the_agent_inside() {
+    check_passes_on(|agent| ProvidedAgent::new(agent, vec![Arc::new(Adds::default())]).unwrap());
 }
 
 /// The agent takes the messages of a provider for new input, so a stored decision would count as a decision of the caller.
@@ -94,4 +102,36 @@ fn a_history_cannot_be_around_an_agent() {
     let error = ProvidedAgent::new(next, vec![history]).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
     assert!(error.message().contains("Give it to the agent itself."));
+}
+
+/// A rule for tools, for example one with security labels.
+struct Rule;
+
+impl ContextProvider for Rule {
+    fn id(&self) -> &'static str {
+        "rule"
+    }
+
+    fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
+        turn.add_tool_middleware(from_fn(|call: &mut ToolCall, next| {
+            Box::pin(async move { next.run(call).await })
+        }));
+        Box::pin(std::future::ready(Ok(())))
+    }
+}
+
+/// An agent that cannot ask the rule does not start.
+#[tokio::test]
+async fn middleware_needs_an_agent_that_runs_it() {
+    let scripted = ScriptedAgent::saying("inner", "done");
+    let next: Arc<dyn Agent> = Arc::<ScriptedAgent>::clone(&scripted);
+    let agent = ProvidedAgent::new(next, vec![Arc::new(Rule)]).unwrap();
+    let error = in_time(agent.run("Hello")).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Middleware);
+    assert_eq!(scripted.requests().len(), 0);
+
+    let chat = ChatAgent::builder(FakeClient::new([say("done")])).build();
+    let agent = ProvidedAgent::new(Arc::new(chat.unwrap()), vec![Arc::new(Rule)]);
+    let answer = in_time(agent.unwrap().run("Hello")).await.unwrap();
+    assert_eq!(answer.text(), "done");
 }

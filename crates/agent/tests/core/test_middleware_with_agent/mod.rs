@@ -15,27 +15,27 @@ use agent_framework_testkit::{answer, tool};
 
 /// What happened, in order.
 #[derive(Clone, Default)]
-struct Log(Arc<Mutex<Vec<String>>>);
+pub struct Log(Arc<Mutex<Vec<String>>>);
 
 impl Log {
-    fn add(&self, line: impl Into<String>) {
+    pub fn add(&self, line: impl Into<String>) {
         self.0.lock().unwrap().push(line.into());
     }
 
     /// Gives all lines and forgets them.
-    fn take(&self) -> Vec<String> {
+    pub fn take(&self) -> Vec<String> {
         std::mem::take(&mut self.0.lock().unwrap())
     }
 }
 
 /// A middleware for any place that says when it starts and ends.
 #[derive(Clone)]
-struct Trace {
+pub struct Trace {
     name: &'static str,
     log: Log,
 }
 
-fn trace(name: &'static str, log: &Log) -> Trace {
+pub fn trace(name: &'static str, log: &Log) -> Trace {
     let log = log.clone();
     Trace { name, log }
 }
@@ -52,7 +52,7 @@ impl<C: Stage> Middleware<C> for Trace {
 }
 
 /// The lines of these middleware, one inside of the other.
-fn nested(names: &[&str]) -> Vec<String> {
+pub fn nested(names: &[&str]) -> Vec<String> {
     let before = names.iter().map(|name| format!("{name}_before"));
     let after = names.iter().rev().map(|name| format!("{name}_after"));
     before.chain(after).collect()

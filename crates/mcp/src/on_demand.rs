@@ -21,9 +21,10 @@ fn loader_names(core: &Core) -> [String; 3] {
     [LIST, LOAD, UNLOAD].map(|name| prefixed_name(name, prefix))
 }
 
-/// The key in a session for the tools that the model loaded. Its value is a list of names of the server.
+/// The key in a session for the tools that the model loaded. Its value is a list of names of the server. It starts with `_`, so no screen
+/// and no agent below this one can write it.
 fn session_key(core: &Core) -> String {
-    format!("mcp.loaded.{}", core.settings.name)
+    format!("_mcp.loaded.{}", core.settings.name)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

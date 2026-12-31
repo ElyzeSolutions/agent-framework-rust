@@ -5,7 +5,7 @@ use std::path::Path;
 
 use agent_framework_core::types::Content;
 use agent_framework_monty::parts::{CaptureLimits, MountStates};
-use agent_framework_tools::sandbox::{FileRead, FoundFile, read_found};
+use agent_framework_tools::sandbox::{FoundFile, read_found};
 
 use super::capture::{limits, sizes, writable};
 use crate::common::{files, texts};
@@ -22,11 +22,9 @@ fn changed(root: &Path, limits: &CaptureLimits, change: impl FnOnce()) -> Vec<Co
     MountStates::default().written_with(&[writable(root, "/input")], limits, read)
 }
 
-#[cfg(unix)]
 mod links {
-    use std::os::unix::fs::symlink;
-
-    use agent_framework_tools::sandbox::walk;
+    use agent_framework_testkit::symlink;
+    use agent_framework_tools::sandbox::{FileRead, walk};
 
     use super::*;
 
@@ -115,7 +113,6 @@ mod links {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn test_capture_written_files_skips_file_replaced_after_validation() {
     for is_folder in [false, true] {

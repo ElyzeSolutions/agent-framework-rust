@@ -1,4 +1,4 @@
-//! The tests of the Python package `foundry_hosting_responses` that need only a toolbox and no host.
+//! The tests of the Python package `foundry_hosting_responses` that need only a toolbox or its consents, and no host.
 #![cfg(test)]
 #![expect(
     clippy::needless_pass_by_value,
@@ -11,6 +11,7 @@ mod gate;
 #[expect(dead_code, reason = "the tests of the crate mcp use more of it")]
 mod mcp_http;
 mod support;
+mod test_responses;
 mod test_toolbox_hosting;
 #[path = "../common/toolboxes.rs"]
 #[expect(dead_code, reason = "the tests of .NET use more of it")]

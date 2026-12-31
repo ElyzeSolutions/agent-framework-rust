@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_agent::SessionStore;
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Agent, ChatOptions, Values};
 
 use super::events::{ArtifactWriter, EventWriter};
@@ -101,8 +101,15 @@ impl A2AExecutorBuilder {
     ///
     /// # Errors
     ///
-    /// A name that a caller may set belongs to the framework.
+    /// - A name that a caller may set belongs to the framework.
+    /// - The agent remembers something itself, see [`Agent::state_ids`]. Then all callers would share it. For a workflow use an own
+    ///   [`AgentExecutor`](crate::server::AgentExecutor) that builds a new one for each task.
     pub fn build(self) -> Result<A2AExecutor> {
+        if self.0.agent.keeps_state() {
+            let text = "This agent, or an agent behind one of its tools, keeps the state of its conversation itself. All callers of the \
+                        server would share it.";
+            return Err(Error::new(ErrorKind::InvalidValue, text));
+        }
         self.0.accepted.check()?;
         Ok(A2AExecutor::new(self.0))
     }

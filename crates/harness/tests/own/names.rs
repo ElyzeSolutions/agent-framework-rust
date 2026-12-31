@@ -1,4 +1,5 @@
-//! A name leads to its own file, and never to one with a similar name.
+//! A name leads to its own file, and never to one with a similar name. Windows has no names with a space at the end.
+#![cfg(unix)]
 
 use agent_framework_harness::files::{
     DiskFileStore, EntryKind, FileQuery, FileStore, MemoryFileStore, WriteMode,
@@ -22,8 +23,6 @@ async fn listed(store: &dyn FileStore, directory: &str) -> Vec<String> {
     entries.map(|entry| entry.name).collect()
 }
 
-/// Windows has no names with a space at the end.
-#[cfg(unix)]
 #[tokio::test]
 async fn names_with_spaces_at_the_ends_are_files_of_their_own() {
     let folder = tempfile::tempdir().unwrap();
@@ -76,7 +75,6 @@ async fn names_with_spaces_at_the_ends_are_files_of_their_own() {
 }
 
 /// `\` is a separator in a path, but a letter in a name on Unix. A search must not show the text of one file under the name of another.
-#[cfg(unix)]
 #[tokio::test]
 async fn a_name_that_no_path_can_reach_is_not_shown() {
     let folder = tempfile::tempdir().unwrap();

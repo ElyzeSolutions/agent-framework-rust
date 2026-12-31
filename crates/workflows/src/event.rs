@@ -161,6 +161,11 @@ pub enum WorkflowEvent {
         /// The known result.
         data: DataValue,
     },
+    /// An executor ended the run, see [`Context::halt`](crate::Context::halt).
+    Halted {
+        /// The executor.
+        executor_id: Arc<str>,
+    },
     /// An event of an executor with a name of its own.
     Custom {
         /// The name, for example `group_chat`.
@@ -179,6 +184,7 @@ pub enum WorkflowEvent {
 pub(crate) fn reserved(name: &str) -> Option<&'static str> {
     match name {
         "started" | "status" | "failed" => Some("framework lifecycle notifications"),
+        "halted" => Some("`Context::halt`"),
         "output" | "intermediate" => Some("`Context::output`"),
         _ => None,
     }
@@ -202,6 +208,7 @@ impl WorkflowEvent {
             Self::ExecutorCompleted { .. } => "executor_completed",
             Self::ExecutorFailed { .. } => "executor_failed",
             Self::ExecutorBypassed { .. } => "executor_bypassed",
+            Self::Halted { .. } => "halted",
             Self::Custom { name, .. } => name,
         }
     }
@@ -210,7 +217,7 @@ impl WorkflowEvent {
     #[must_use]
     pub fn origin(&self) -> EventOrigin {
         match self {
-            Self::Request(_) | Self::Custom { .. } => EventOrigin::Executor,
+            Self::Request(_) | Self::Halted { .. } | Self::Custom { .. } => EventOrigin::Executor,
             Self::Warning { origin, .. } => *origin,
             _ => EventOrigin::Framework,
         }
@@ -226,6 +233,7 @@ impl WorkflowEvent {
             | Self::ExecutorCompleted { executor_id, .. }
             | Self::ExecutorFailed { executor_id, .. }
             | Self::ExecutorBypassed { executor_id, .. }
+            | Self::Halted { executor_id }
             | Self::Custom { executor_id, .. } => Some(executor_id),
             Self::Request(request) => Some(&request.source_executor_id),
             _ => None,

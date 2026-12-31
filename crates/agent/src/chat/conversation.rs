@@ -5,8 +5,7 @@ use agent_framework_core::{ChatOptions, ClientInfo, Session};
 use agent_framework_engine::{HistoryOwner, LOCAL_HISTORY_CONVERSATION};
 use serde_json::Value;
 
-/// The name of the option for the token in the facts of a client.
-const TOKEN: &str = "continuation_token";
+use crate::agent_client::TOKEN;
 
 /// What a run knows about its conversation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

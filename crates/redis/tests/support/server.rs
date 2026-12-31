@@ -1,9 +1,10 @@
 //! The connections, the transactions and the troubles.
 
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
 
 use agent_framework_redis::{RedisConnection, RedisSettings};
-use tokio::io::{AsyncWriteExt, BufReader};
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 
@@ -68,14 +69,26 @@ impl Fake {
         let inner = Arc::new(Mutex::new(Inner::default()));
         let (closer, closed) = watch::channel(0);
         let state = Arc::clone(&inner);
+        let mut gone = closed.clone();
         tokio::spawn(async move {
-            while let Ok((stream, _)) = listener.accept().await {
+            loop {
+                // A test can make many servers. Each one gives its port back when the test drops it.
+                let stream = tokio::select! {
+                    accepted = listener.accept() => accepted,
+                    () = async { while gone.changed().await.is_ok() {} } => return,
+                };
+                let Ok((stream, _)) = stream else { return };
                 let number = {
                     let mut inner = state.lock().unwrap();
                     inner.connections += 1;
                     inner.connections
                 };
-                tokio::spawn(serve(stream, number, Arc::clone(&state), closed.clone()));
+                let (state, closed) = (Arc::clone(&state), closed.clone());
+                tokio::spawn(async move {
+                    let mut stream = stream;
+                    let has_left = serve(&mut stream, number, state, closed).await;
+                    end(stream, has_left).await;
+                });
             }
         });
         Self {
@@ -183,12 +196,25 @@ impl Fake {
     }
 }
 
+/// Closes a connection. A usual end keeps a port for some seconds, but the sweeps open thousands of connections, and a computer has not so
+/// many ports. So the end is a hard one. A client that is still there must see a usual end first: a hard one in the middle of a
+/// transaction lets its driver wait for the time limit.
+async fn end(mut stream: TcpStream, has_left: bool) {
+    if !has_left {
+        let mut rest = Vec::new();
+        let _ = stream.shutdown().await;
+        let _ = tokio::time::timeout(Duration::from_secs(1), stream.read_to_end(&mut rest)).await;
+    }
+    let _ = stream.set_zero_linger();
+}
+
+/// The answers to one client. `true`: the client has left.
 async fn serve(
-    mut stream: TcpStream,
+    stream: &mut TcpStream,
     number: usize,
     state: Arc<Mutex<Inner>>,
     mut closed: watch::Receiver<u64>,
-) {
+) -> bool {
     closed.mark_unchanged();
     let (input, mut output) = stream.split();
     let mut input = BufReader::new(input);
@@ -196,10 +222,10 @@ async fn serve(
     loop {
         let words = tokio::select! {
             words = read(&mut input) => words,
-            _ = closed.changed() => None,
+            _ = closed.changed() => return false,
         };
         let Some(words) = words else {
-            return;
+            return true;
         };
         let (reply, is_silent) = {
             let mut inner = state.lock().unwrap();
@@ -214,10 +240,10 @@ async fn serve(
                     transaction.is_refused = transaction.queue.is_some();
                     (Reply::error(text), false)
                 }
-                Trouble::BreakBefore => return,
+                Trouble::BreakBefore => return false,
                 Trouble::BreakAfter => {
                     transaction.run(&mut inner.data, words);
-                    return;
+                    return false;
                 }
                 Trouble::Silence => (transaction.run(&mut inner.data, words), true),
                 Trouble::After(others) => {
@@ -234,7 +260,7 @@ async fn serve(
         let mut out = Vec::new();
         reply.write(&mut out);
         if output.write_all(&out).await.is_err() {
-            return;
+            return true;
         }
     }
 }

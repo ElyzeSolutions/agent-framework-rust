@@ -39,9 +39,11 @@ mod questions;
 mod register;
 mod replay;
 mod step;
+mod watch;
 mod wire;
 
 pub use client::WorkflowClient;
 pub use progress::{RoundEvent, WorkflowPhase};
 pub use register::DurableWorkflow;
+pub use watch::{RunNews, WorkflowHandle};
 pub use wire::WorkflowPlace;

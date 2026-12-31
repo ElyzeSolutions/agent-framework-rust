@@ -32,6 +32,7 @@ mod media;
 mod media_clients;
 mod offers;
 mod other_service;
+mod parallel_calls;
 mod prompt_cache;
 mod python_completions;
 mod python_requests;

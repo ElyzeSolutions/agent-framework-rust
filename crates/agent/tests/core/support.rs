@@ -1,10 +1,14 @@
-//! Small parts for the tests of sessions.
+//! Small parts for the tests.
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_agent::{HistoryMode, Providers, RunEnd};
-use agent_framework_core::types::{AgentResponse, Message, Result, Role};
-use agent_framework_core::{BoxFuture, ContextProvider, History, HistoryStore, Session, Turn};
+use agent_framework_agent::{ChatAgent, HistoryMode, Providers, RunEnd};
+use agent_framework_core::types::{AgentResponse, Content, JsonMap, Message, Result, Role};
+use agent_framework_core::{
+    Agent, AgentInfo, AgentStream, BoxFuture, ContextProvider, History, HistoryStore, RunRequest,
+    Session, Turn,
+};
+use serde_json::Value;
 
 /// A store with fixed messages. It remembers what an agent saves.
 #[derive(Clone, Default)]
@@ -90,4 +94,40 @@ pub async fn run(
     )
     .await;
     loaded
+}
+
+/// An agent that shows each request to the test before the real agent gets it.
+pub struct Seen<F> {
+    pub agent: ChatAgent,
+    pub look: F,
+}
+
+impl<F: Fn(&RunRequest) + Send + Sync> Agent for Seen<F> {
+    fn info(&self) -> &AgentInfo {
+        self.agent.info()
+    }
+
+    fn respond(&self, request: RunRequest) -> AgentStream {
+        (self.look)(&request);
+        self.agent.respond(request)
+    }
+
+    fn session_keys(&self) -> Vec<String> {
+        self.agent.session_keys()
+    }
+
+    fn approval_keys(&self) -> Vec<String> {
+        self.agent.approval_keys()
+    }
+}
+
+/// A map of JSON.
+pub fn map(value: Value) -> JsonMap {
+    serde_json::from_value(value).unwrap()
+}
+
+/// The text of the only part.
+pub fn only_text(contents: &[Content]) -> &str {
+    assert_eq!(contents.len(), 1);
+    &contents[0].as_text_content().unwrap().text
 }

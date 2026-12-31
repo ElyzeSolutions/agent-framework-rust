@@ -205,7 +205,6 @@ fn a_very_long_conversation_is_written_fast() {
 }
 
 #[test]
-#[ignore = "finding 11"]
 fn replacement_id_cannot_alias_an_open_call() {
     let sent = conversation(vec![
         Message::user("go"),
@@ -223,4 +222,38 @@ fn replacement_id_cannot_alias_an_open_call() {
         calls[1]["toolUse"]["toolUseId"],
         results[0]["toolResult"]["toolUseId"]
     );
+}
+
+/// The new id has to miss each open call, and the next request must have it again.
+#[test]
+fn a_new_id_misses_all_open_calls_and_stays() {
+    let ids = [
+        "tool-call-4",
+        "tool-call-4-2",
+        "tool-call-4-3",
+        "a|b",
+        "a|c",
+    ];
+    let calls = || assistant(ids.iter().map(|id| call(id, "a")).collect());
+    let mut messages = vec![Message::user("go"), calls()];
+    messages.extend(ids.iter().map(|id| tool_result(id, id)));
+    let sent = conversation(messages.clone());
+    let sent_ids = |blocks: &Value, kind: &str| -> Vec<String> {
+        let blocks = blocks.as_array().unwrap().iter();
+        let id = |block: &Value| block[kind]["toolUseId"].as_str().unwrap().to_owned();
+        blocks.map(id).collect()
+    };
+    let calls_sent = sent_ids(&sent[1]["content"], "toolUse");
+    let expected = [
+        "tool-call-4",
+        "tool-call-4-2",
+        "tool-call-4-3",
+        "tool-call-4-4",
+        "tool-call-5",
+    ];
+    assert_eq!(calls_sent, expected);
+    assert_eq!(sent_ids(&sent[2]["content"], "toolResult"), expected);
+    messages.extend([Message::assistant("done"), Message::user("more"), calls()]);
+    messages.extend(ids.iter().map(|id| tool_result(id, id)));
+    assert_eq!(conversation(messages)[..3], sent[..3]);
 }

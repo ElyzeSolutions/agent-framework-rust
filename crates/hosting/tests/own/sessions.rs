@@ -94,7 +94,7 @@ async fn a_run_that_waits_for_its_turn_can_be_stopped() {
 
     assert_eq!(second.unwrap_err().kind(), ErrorKind::Cancelled);
     drop(first);
-    in_time(state.open(&key, &StopToken::new())).await.unwrap();
+    drop(in_time(state.open(&key, &StopToken::new())).await.unwrap());
 }
 
 #[tokio::test]

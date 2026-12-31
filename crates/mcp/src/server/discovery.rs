@@ -22,7 +22,7 @@ enum Stop {
     /// The link is gone.
     Lost {
         operation: String,
-        cause: McpError,
+        cause: Box<McpError>,
     },
     Failed(Error),
 }
@@ -84,7 +84,7 @@ impl Core {
                 Err(Stop::Replaced) => last_loss = None,
                 Err(Stop::Lost { operation, cause }) => {
                     if last_loss.is_none() {
-                        self.recover(connection, &open, closes, &operation, cause.clone())
+                        self.recover(connection, &open, closes, &operation, (*cause).clone())
                             .await?;
                     }
                     last_loss = Some((operation, cause));
@@ -177,7 +177,7 @@ impl Core {
         }
         Err(Stop::Lost {
             operation: "connection liveness check".to_owned(),
-            cause,
+            cause: Box::new(cause),
         })
     }
 
@@ -251,6 +251,7 @@ impl Core {
             let noun = noun(kind);
             if cause.is_connection_loss() {
                 let operation = format!("{noun} discovery");
+                let cause = Box::new(cause);
                 return Stop::Lost { operation, cause };
             }
             let text = format!("Failed to load {noun}s: {cause}");

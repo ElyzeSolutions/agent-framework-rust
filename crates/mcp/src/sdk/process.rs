@@ -18,7 +18,7 @@ use crate::link::{LinkSetup, McpConnector, McpLink, Target};
 #[cfg(not(windows))]
 const USUAL_VARIABLES: [&str; 6] = ["HOME", "LOGNAME", "PATH", "SHELL", "TERM", "USER"];
 #[cfg(windows)]
-const USUAL_VARIABLES: [&str; 13] = [
+const USUAL_VARIABLES: [&str; 12] = [
     "APPDATA",
     "HOMEDRIVE",
     "HOMEPATH",
@@ -31,7 +31,6 @@ const USUAL_VARIABLES: [&str; 13] = [
     "TEMP",
     "USERNAME",
     "USERPROFILE",
-    "WINDIR",
 ];
 
 /// The command that starts an MCP server. `Debug` shows only the names of the environment.

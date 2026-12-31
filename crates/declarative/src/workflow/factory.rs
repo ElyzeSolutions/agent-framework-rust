@@ -5,10 +5,10 @@ use std::fmt;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::telemetry::{Telemetry, features};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Agent, Tool};
-use agent_framework_workflows::{CheckpointStorage, Workflow};
+use agent_framework_workflows::{CheckpointStorage, Workflow, WorkflowSpan};
 
 use super::check::check;
 use super::definition::{WorkflowDefinition, failure};
@@ -55,6 +55,8 @@ pub struct WorkflowFactory {
     mcp: Option<Arc<dyn McpToolHandler>>,
     checkpoints: Option<Arc<dyn CheckpointStorage>>,
     max_iterations: Option<usize>,
+    telemetry: Option<Telemetry>,
+    hidden_spans: Vec<WorkflowSpan>,
     allowed: AllowedValues,
     limits: StateLimits,
 }
@@ -139,6 +141,21 @@ impl WorkflowFactory {
     #[must_use]
     pub fn max_iterations(mut self, rounds: usize) -> Self {
         self.max_iterations = Some(rounds);
+        self
+    }
+
+    /// Uses these switches for the spans of the build, of each run, and of the agents in it. Without it the switches of the process
+    /// count.
+    #[must_use]
+    pub fn telemetry(mut self, telemetry: Telemetry) -> Self {
+        self.telemetry = Some(telemetry);
+        self
+    }
+
+    /// Leaves out one kind of the spans of a workflow.
+    #[must_use]
+    pub fn hide_span(mut self, kind: WorkflowSpan) -> Self {
+        self.hidden_spans.push(kind);
         self
     }
 
@@ -231,12 +248,10 @@ impl WorkflowFactory {
             http: self.http.clone(),
             mcp: self.mcp.clone(),
         };
-        let workflow = self.build(definition, &services).map_err(|error| {
+        self.build(definition, &services).map_err(|error| {
             let text = format!("Failed to build graph-based workflow: {error}");
             Error::new(error.kind(), text).with_source(error)
-        })?;
-        mark_feature_used(features::DECLARATIVE_WORKFLOW);
-        Ok(workflow)
+        })
     }
 
     fn build(&self, definition: &WorkflowDefinition, services: &Services) -> Result<Workflow> {
@@ -254,12 +269,20 @@ impl WorkflowFactory {
             values: self.allowed.clone(),
         };
         plan(definition.actions(), &shared, services, |mut builder| {
-            builder = builder.name(definition.name());
+            builder = builder
+                .name(definition.name())
+                .feature(features::DECLARATIVE_WORKFLOW);
             if let Some(description) = definition.description() {
                 builder = builder.description(description);
             }
             if let Some(rounds) = rounds {
                 builder = builder.max_iterations(rounds);
+            }
+            if let Some(telemetry) = &self.telemetry {
+                builder = builder.telemetry(telemetry.clone());
+            }
+            for kind in &self.hidden_spans {
+                builder = builder.hide_span(*kind);
             }
             match &self.checkpoints {
                 Some(storage) => builder.checkpoints(Arc::clone(storage)),

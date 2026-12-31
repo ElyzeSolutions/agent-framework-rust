@@ -3,7 +3,6 @@
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
-use std::collections::HashSet;
 
 use super::call::{Call, give, pick};
 use super::{ANY, Function};
@@ -11,7 +10,7 @@ use crate::formula::convert;
 use crate::formula::error::FormulaError;
 use crate::formula::eval::Evaluated;
 use crate::formula::syntax::{Expr, ExprKind};
-use crate::value::{Number, Operation, Value};
+use crate::value::{Number, Operation, Value, without_doubles};
 
 /// The most rows of `Sequence`.
 const MAX_SEQUENCE: usize = 50_000;
@@ -116,18 +115,12 @@ fn part<'v>(call: Call<'v>, rows: Option<&[Value]>) -> Evaluated<'v> {
 /// The different results of a formula for each row.
 fn distinct(call: Call<'_>) -> Evaluated<'_> {
     let rows = call.rows(0)?;
-    let mut known = HashSet::new();
-    let mut found = Vec::new();
+    let mut results = Vec::with_capacity(rows.len());
     for row in rows.iter() {
         call.spend(1)?;
-        let value = call.in_row(row, |call| call.owned(1))?;
-        let key = value.to_json_text();
-        call.spend(key.len())?;
-        if known.insert(key) {
-            found.push(value);
-        }
+        results.push(call.in_row(row, |call| call.owned(1))?);
     }
-    give(Value::Table(found))
+    give(Value::Table(without_doubles(results)))
 }
 
 /// The rows where one of the columns has the text. Capital letters do not count, and an empty text is everywhere.
@@ -138,6 +131,7 @@ fn search(call: Call<'_>) -> Evaluated<'_> {
     let columns: Vec<&str> = columns.collect::<Result<_, _>>()?;
     let mut found = Vec::new();
     for row in rows.iter() {
+        call.spend(1)?;
         let mut is_there = false;
         for column in &columns {
             let value = match row {
@@ -226,6 +220,15 @@ fn sort(call: Call<'_>) -> Evaluated<'_> {
             return Err(call.fail(format!("The order of {} is not known", key.kind())));
         }
         keyed.push((key, row));
+    }
+    // A decimal and a floating point number compare only nearly, so one column has only one of the kinds.
+    let is_nearly = |(key, _): &(Value, _)| key.as_number().is_some_and(Number::is_float);
+    if keyed.iter().any(is_nearly) {
+        for (key, _) in &mut keyed {
+            if let Value::Number(number) = key {
+                *number = Number::from_f64(number.as_f64()).unwrap_or(*number);
+            }
+        }
     }
     keyed.sort_by(|(left, _), (right, _)| {
         let order = match (left, right) {

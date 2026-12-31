@@ -47,7 +47,13 @@ pub(crate) fn from_value(value: &Value) -> Result<Message> {
             fields.remove("text");
             fields.entry("role").or_insert_with(|| "user".into());
         }
-        return Ok(serde_json::from_value(json)?);
+        // The reason of the JSON reader can show a text of the message, so it is not in the error.
+        return serde_json::from_value(json).map_err(|_| {
+            Error::new(
+                ErrorKind::InvalidValue,
+                "A message has a part that is not valid",
+            )
+        });
     }
     let role = match value {
         Value::Text(_) => Role::USER,

@@ -2,7 +2,9 @@
 #![cfg(test)]
 
 mod formula;
+mod hostile;
 mod http;
+mod restarts;
 mod samples;
 #[expect(
     dead_code,

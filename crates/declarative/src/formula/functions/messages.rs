@@ -14,7 +14,9 @@ pub(super) const FUNCTIONS: &[Function] = &[
             Value::Table(messages) => messages.last().map(text_of_message),
             message => Some(text_of_message(message)),
         };
-        give(text.unwrap_or_default())
+        let text = text.unwrap_or_default();
+        call.spend(text.len())?;
+        give(text)
     }),
     Function::new("SystemMessage", 1, 1, |call| message(call, "system")),
     Function::new("UserMessage", 1, 1, |call| message(call, "user")),

@@ -350,3 +350,84 @@ fn a_name_that_is_not_there_is_an_error_when_the_program_wants_that() {
     assert_eq!(error.kind(), FormulaErrorKind::Name);
     assert_eq!(formula.evaluate_or_blank(&names()), Ok(Value::Blank));
 }
+
+/// Reading a long value again for each row is work, too, also when the result is small.
+#[test]
+fn a_formula_that_reads_a_long_value_often_stops_at_a_limit() {
+    let mut names = Record::new();
+    names.insert("text", "x".repeat(1_000_000));
+    names.insert("rows", vec![1; 100_000]);
+    let start = std::time::Instant::now();
+    for each in [
+        "text = text",
+        "text = 1",
+        "IsError(text < text)",
+        "IsError(Value(text))",
+        "IsError(!text)",
+        "IsError(-text)",
+        "Switch(text, text, 1)",
+        "MessageText(text)",
+        "Count(rows)",
+        "CountA(rows)",
+        "Len(Concat(rows))",
+    ] {
+        let formula = Formula::parse(&format!("CountRows(ForAll(Sequence(50000), {each}))"));
+        let error = formula.unwrap().evaluate(&names).unwrap_err();
+        let is_known = matches!(
+            error.kind(),
+            FormulaErrorKind::Limit | FormulaErrorKind::Value
+        );
+        assert!(is_known, "{each}: {error}");
+    }
+    assert!(start.elapsed().as_secs() < 30);
+}
+
+#[test]
+fn a_column_with_both_kinds_of_numbers_has_one_order() {
+    // Three decimals that are the same floating point number, and this number itself.
+    let near = [
+        "0.1000000000000000000000000003",
+        "0.1000000000000000000000000001",
+        "0.1000000000000000000000000002",
+    ];
+    let mut rows: Vec<Value> = Vec::new();
+    for index in 0..600_u32 {
+        rows.push(match index % 4 {
+            3 => Value::float(0.1),
+            _ => near
+                .get(index as usize % 3)
+                .and_then(|text| agent_framework_declarative::Number::parse(text))
+                .map_or(Value::Blank, Value::from),
+        });
+        rows.push(Value::from(index));
+    }
+    let names = Record::new().with("rows", rows);
+    let sorted = Formula::parse("Sort(rows, Value)").unwrap();
+    let sorted = sorted.evaluate(&names).unwrap();
+    let sorted = sorted.as_table().unwrap();
+    let numbers: Vec<_> = sorted.iter().filter_map(Value::as_number).collect();
+    assert_eq!(numbers.len(), 1_200);
+    assert!(numbers.is_sorted_by_key(|number| number.as_f64()));
+}
+
+#[test]
+fn equal_values_are_one_value_for_distinct() {
+    let one = Value::float(1.0);
+    let names = Record::new().with(
+        "rows",
+        vec![
+            Value::from(1),
+            one,
+            Value::from("1"),
+            Value::Blank,
+            true.into(),
+            Value::Blank,
+        ],
+    );
+    let distinct = Formula::parse("Distinct(rows, ThisRecord)").unwrap();
+    assert_eq!(distinct.evaluate(&names), Ok(yaml("[1, '1', ~, true]")));
+    assert_eq!(
+        eval("Distinct([{a: 1, b: 2}, {b: 2, a: 1}, [1], [1, 1]], ThisRecord)"),
+        yaml("[{a: 1, b: 2}, [1], [1, 1]]")
+    );
+}

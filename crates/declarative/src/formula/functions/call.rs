@@ -108,6 +108,7 @@ impl<'v> Call<'v> {
     }
 
     pub(super) fn equal(&self, left: &Value, right: &Value) -> Found<bool> {
+        self.context.read(left, self.at)?;
         convert::equal(left, right).map_err(|reason| self.fail(reason))
     }
 }

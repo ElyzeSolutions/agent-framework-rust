@@ -1,12 +1,14 @@
 //! The actions that change a table.
 
+use std::collections::HashSet;
+
 use agent_framework_core::types::Result;
 
 use super::Work;
 use super::fields::Fields;
 use super::term::Term;
 use crate::state::WorkflowState;
-use crate::value::{Record, Value};
+use crate::value::{Record, Same, Value};
 
 /// What to do. Both actions, and the forms of .NET, lead here.
 enum Change {
@@ -229,7 +231,8 @@ impl Change {
                 let Value::Table(unwanted) = unwanted.value(state)? else {
                     return Ok(None);
                 };
-                rows.retain(|row| !unwanted.contains(row));
+                let unwanted: HashSet<_> = unwanted.iter().map(Same).collect();
+                rows.retain(|row| !unwanted.contains(&Same(row)));
                 return Ok(Some(Record::new().into()));
             }
             Self::RemoveAt { index } => {

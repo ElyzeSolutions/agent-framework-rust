@@ -67,7 +67,8 @@ impl Number {
     #[must_use]
     pub fn as_f64(self) -> f64 {
         match self.0 {
-            Kind::Decimal(value) => value.to_f64().unwrap_or_default(),
+            // Without the zeros at the end, equal decimals give the same number.
+            Kind::Decimal(value) => value.normalize().to_f64().unwrap_or_default(),
             Kind::Float(value) => value,
         }
     }

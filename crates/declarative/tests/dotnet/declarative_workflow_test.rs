@@ -3,8 +3,10 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use agent_framework_core::{StopToken, Tool};
-use agent_framework_declarative::{FunctionCallRequest, FunctionCallResponse, WorkflowFactory};
+use agent_framework_core::{Environment, StopToken, Tool};
+use agent_framework_declarative::{
+    AllowedValues, FunctionCallRequest, FunctionCallResponse, WorkflowFactory,
+};
 use agent_framework_testkit::{Logs, in_time};
 use agent_framework_workflows::WorkflowEvent;
 use futures_util::StreamExt as _;
@@ -340,38 +342,31 @@ async fn declarative_workflow_execution_uses_invariant_culture_for_formulas_and_
     assert_eq!(ran.outputs(), ["Max is 2"]);
 }
 
-mod environment {
-    use agent_framework_core::Environment;
-    use agent_framework_declarative::AllowedValues;
+fn read(name: &str) -> serde_json::Value {
+    json!({"kind": "SetVariable", "variable": format!("Local.{name}"), "value": format!("=Env.{name}")})
+}
 
-    use super::*;
-
-    fn read(name: &str) -> serde_json::Value {
-        json!({"kind": "SetVariable", "variable": format!("Local.{name}"), "value": format!("=Env.{name}")})
-    }
-
-    #[tokio::test]
-    async fn build_only_initializes_allowed_referenced_environment_variables_async() {
-        let logs = Logs::start();
-        let values = Environment::empty()
-            .with("AllowedConfig", "allowed-value")
-            .with("HiddenConfig", "hidden-value");
-        let allowed = AllowedValues::none().allow(&values, ["AllowedConfig", "MissingConfig"]);
-        let factory = WorkflowFactory::new().allowed_values(allowed);
-        let actions = json!([
-            read("AllowedConfig"),
-            read("HiddenConfig"),
-            read("MissingConfig")
-        ]);
-        let flow = Flow::with(factory, json!({"actions": actions}));
-        let ran = flow.run(String::new()).await;
-        let expected = json!({
-            "AllowedConfig": "allowed-value",
-            "HiddenConfig": null,
-            "MissingConfig": null,
-        });
-        assert_eq!(ran.get("Local"), &expected);
-        assert!(!format!("{:?}", logs.lines()).contains("-value"));
-        assert!(!format!("{:?}", Arc::new(flow.workflow)).contains("allowed-value"));
-    }
+#[tokio::test]
+async fn build_only_initializes_allowed_referenced_environment_variables_async() {
+    let logs = Logs::start();
+    let values = Environment::empty()
+        .with("AllowedConfig", "allowed-value")
+        .with("HiddenConfig", "hidden-value");
+    let allowed = AllowedValues::none().allow(&values, ["AllowedConfig", "MissingConfig"]);
+    let factory = WorkflowFactory::new().allowed_values(allowed);
+    let actions = json!([
+        read("AllowedConfig"),
+        read("HiddenConfig"),
+        read("MissingConfig")
+    ]);
+    let flow = Flow::with(factory, json!({"actions": actions}));
+    let ran = flow.run(String::new()).await;
+    let expected = json!({
+        "AllowedConfig": "allowed-value",
+        "HiddenConfig": null,
+        "MissingConfig": null,
+    });
+    assert_eq!(ran.get("Local"), &expected);
+    assert!(!format!("{:?}", logs.lines()).contains("-value"));
+    assert!(!format!("{:?}", Arc::new(flow.workflow)).contains("allowed-value"));
 }

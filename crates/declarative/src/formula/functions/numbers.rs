@@ -22,11 +22,13 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }),
     Function::new("Count", 1, 1, |call| {
         let rows = call.rows(0)?;
+        call.spend(rows.len())?;
         let rows = rows.iter().map(convert::single);
         give(rows.filter(|row| row.as_number().is_some()).count())
     }),
     Function::new("CountA", 1, 1, |call| {
         let rows = call.rows(0)?;
+        call.spend(rows.len())?;
         let rows = rows.iter().map(convert::single);
         give(rows.filter(|row| !row.is_blank()).count())
     }),

@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod approval;
+mod approval_input;
 #[path = "../core/background.rs"]
 mod background;
 mod background_agents;

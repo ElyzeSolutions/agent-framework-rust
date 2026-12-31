@@ -11,6 +11,7 @@ mod policy;
 mod queue;
 mod reused_ids;
 mod stored;
+mod surfaces;
 
 use agent_framework_ag_ui::{
     AgUiAgent, AgUiOptions, ApprovalId, ApprovalOwner, NewApproval, SnapshotStore,

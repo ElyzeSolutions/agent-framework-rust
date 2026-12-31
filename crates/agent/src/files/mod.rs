@@ -7,8 +7,7 @@ mod work;
 
 pub use name::{is_safe_name, safe_name};
 pub use replace::{MoveFile, SystemMove, replace_file};
-
-pub(crate) use work::exclusively;
+pub use work::exclusively;
 
 use std::io;
 use std::path::Path;

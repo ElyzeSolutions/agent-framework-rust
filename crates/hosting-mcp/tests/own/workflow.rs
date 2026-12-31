@@ -145,3 +145,18 @@ async fn each_kind_of_output_has_its_form() {
     ];
     assert_eq!(texts, expected);
 }
+
+#[tokio::test]
+async fn a_call_stops_while_the_workflow_is_made() {
+    let state = WorkflowState::new("slow", std::future::pending::<Result<Workflow>>);
+    let tool = WorkflowMcpTool::builder::<String>(state).build().unwrap();
+    let stop = StopToken::new();
+    let given = arguments(&json!({"input": "a"}));
+
+    let run = tool.call_tool("slow", given, &stop);
+    let stopper = async { stop.stop("enough") };
+    let (end, ()) = in_time(async { tokio::join!(run, stopper) }).await;
+
+    let result = serde_json::to_value(end.unwrap()).unwrap();
+    assert_eq!(result["content"][0]["text"], "Error executing tool slow");
+}

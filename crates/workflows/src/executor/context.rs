@@ -4,12 +4,13 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{Tool, Values};
+use agent_framework_core::{Agent, ChatOptions, Tool, Values};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::scope::Scope;
 use crate::agent::RUN_VALUES;
+use crate::board::ChooseOptions;
 use crate::event::reserved;
 use crate::{
     Carries, DataType, DataTypes, DataValue, EventOrigin, RunValues, WorkflowData, WorkflowEvent,
@@ -223,6 +224,18 @@ impl<S, Y> Context<S, Y> {
             values.all_json_mut().extend(own);
         }
         Ok(values)
+    }
+
+    /// The options of the caller for an agent that this executor runs, see [`WorkflowRun::options`](crate::WorkflowRun::options).
+    #[must_use]
+    pub fn agent_options(&self, agent: &dyn Agent) -> ChatOptions {
+        let choose = self.scope.facts().options.as_ref();
+        choose.map_or_default(|choose| choose(self.executor_id(), agent))
+    }
+
+    /// The function of the caller for the options of agents.
+    pub(super) fn choose_options(&self) -> Option<ChooseOptions> {
+        self.scope.facts().options.clone()
     }
 
     /// The Rust values of the run.

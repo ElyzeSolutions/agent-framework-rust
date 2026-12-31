@@ -1,0 +1,9 @@
+[[exclude]]
+reason = "Only Python has a random order of its hashes for each process. The fixed vectors check the ids."
+tests = [
+  "durabletask/tests/test_workflow_bounded_ids.py::test_fresh_process_hash_seed_does_not_change_replay_identity",
+]
+
+[[exclude]]
+reason = "The number of a child is an unsigned integer, so the compiler refuses each other value."
+tests = ["durabletask/tests/test_workflow_bounded_ids.py::test_invalid_ordinal_rejected"]

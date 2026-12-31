@@ -8,12 +8,13 @@ use std::any::Any;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use agent_framework_types::{Error, ErrorKind, JsonMap, Result};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
+use crate::Owner;
 use state::State;
 pub use state::StateValue;
 
@@ -33,6 +34,7 @@ struct Inner {
     id: String,
     data: Mutex<Data>,
     is_busy: AtomicBool,
+    owner: Owner,
 }
 
 #[derive(Default)]
@@ -73,6 +75,7 @@ impl Session {
             id,
             data: Mutex::new(data),
             is_busy: AtomicBool::new(false),
+            owner: Owner::new(),
         }))
     }
 
@@ -185,6 +188,12 @@ impl Session {
         self.lock().state.revision()
     }
 
+    /// To whom the session belongs, for a host that serves several people. It is not in the JSON form.
+    #[must_use]
+    pub fn owner(&self) -> &Owner {
+        &self.0.owner
+    }
+
     /// What a store wrote about its copy of this session, for example the version that it loaded. `place` names the copy.
     #[must_use]
     pub fn store_note<T: Clone + 'static>(&self, place: &str) -> Option<T> {
@@ -206,7 +215,7 @@ impl Session {
             let text = "The session has a run that did not end.";
             return Err(Error::new(ErrorKind::AgentInvalidRequest, text));
         }
-        Ok(RunLease(self.clone()))
+        Ok(RunLease(Arc::new(Held(self.clone()))))
     }
 }
 
@@ -254,18 +263,40 @@ impl<'de> Deserialize<'de> for Session {
 
 /// The right to run on a session. It ends when it is dropped, also when somebody drops a stream in the middle.
 #[derive(Debug)]
-pub struct RunLease(Session);
+pub struct RunLease(Arc<Held>);
+
+#[derive(Debug)]
+struct Held(Session);
 
 impl RunLease {
     /// The session.
     #[must_use]
     pub fn session(&self) -> &Session {
-        &self.0
+        &self.0.0
+    }
+
+    /// A value for the run of an inner agent. An agent that wraps another one holds the session itself, and the inner agent works under the
+    /// same right: see [`RunRequest::take_session`](crate::RunRequest::take_session).
+    #[must_use]
+    pub fn for_inner(&self) -> InnerLease {
+        InnerLease(Arc::downgrade(&self.0))
     }
 }
 
-impl Drop for RunLease {
+impl Drop for Held {
     fn drop(&mut self) {
         self.0.0.is_busy.store(false, Ordering::Release);
+    }
+}
+
+/// The right of a run around this one. It holds nothing itself, so a value that somebody keeps too long does not keep the session busy.
+#[derive(Debug, Clone)]
+pub struct InnerLease(Weak<Held>);
+
+impl InnerLease {
+    /// The same right, while the outer run has it.
+    pub(crate) fn of(&self, session: &Session) -> Option<RunLease> {
+        let lease = RunLease(self.0.upgrade()?);
+        (lease.session() == session).then_some(lease)
     }
 }

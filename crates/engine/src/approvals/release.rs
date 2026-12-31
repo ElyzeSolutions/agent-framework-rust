@@ -9,6 +9,7 @@ use super::rewrite::Rewrite;
 use super::store::{Held, store_more_requests};
 use crate::RunEnd;
 use crate::batch::classify::{Sorted, approval_request, classify, find, pause};
+use crate::batch::gates::ask_released;
 use crate::batch::result::NoResult;
 use crate::batch::{Done, Executable, Slot, Step, result};
 use crate::contents::{give_id, name_of};
@@ -54,6 +55,11 @@ impl Run {
         } = decision;
         self.tell_rejected(session, &units);
         self.keep_waited(saved_input, known_results(&units));
+        // A service that keeps the conversation has the calls already.
+        let has_calls = self.service_conversation().is_some();
+        let calls = std::mem::take(&mut rewrite.missing_calls);
+        let calls = if has_calls { Vec::new() } else { calls };
+        self.kept.recall(calls.iter().flatten());
         let places: Vec<usize> = units.iter().map(|unit| unit.place.0).collect();
         let plan = match self.sort_deferred(&units) {
             Ok(sorted) => self.plan(units, sorted),
@@ -68,11 +74,6 @@ impl Run {
         }
         self.budget.tool_calls = self.budget.tool_calls.saturating_add(done.count_ran());
         let mut outcome = Outcome::of(done, plan.owners, places.len());
-        // A service that keeps the conversation has the calls already.
-        let mut calls = std::mem::take(&mut rewrite.missing_calls);
-        if self.service_conversation().is_some() {
-            calls.clear();
-        }
         let mut calls = calls.into_iter();
         let by_unit = std::mem::take(&mut outcome.by_unit).into_iter();
         let by_unit = by_unit.map(|results| {
@@ -243,16 +244,16 @@ impl Run {
         let name = name_of(&call);
         let tool = find(name, &self.tools.snapshot());
         let host_tool = find(name, &self.setup.config.host_tools);
-        let mut known = tool.iter().chain(&host_tool);
+        let known = || tool.iter().chain(&host_tool);
         // Nobody approved this call. It ran beside others, and its tool got a new rule since then.
-        if approval.is_none() && known.any(|tool| tool.spec().needs_approval) {
-            return Step::Show(approval_request(call));
+        if approval.is_none() && known().any(|tool| tool.spec().needs_approval) {
+            return Step::Show(approval_request(call, known().next()));
         }
         let is_for_host = tool
             .as_ref()
             .is_some_and(|tool| matches!(tool.runner(), ToolRunner::Host));
         if host_tool.is_some() || is_for_host {
-            return Step::Show(pause(call));
+            return ask_released(&call, self, approval).unwrap_or_else(|| Step::Show(pause(call)));
         }
         Step::Run(Executable {
             call,

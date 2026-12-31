@@ -13,7 +13,11 @@ static LOCKS: [Mutex<()>; 64] = [const { Mutex::const_new(()) }; 64];
 /// Works on a file while nobody else in this process does. Tasks for one file run in the order in which they came.
 ///
 /// The lock belongs to the work. So when somebody drops the future, the work ends first, and only then the next task starts.
-pub(crate) async fn exclusively<T: Send + 'static>(
+///
+/// # Errors
+///
+/// The work failed, or it panicked.
+pub async fn exclusively<T: Send + 'static>(
     path: PathBuf,
     work: impl FnOnce(&Path) -> Result<T> + Send + 'static,
 ) -> Result<T> {

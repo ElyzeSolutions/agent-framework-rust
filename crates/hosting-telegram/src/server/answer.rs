@@ -7,7 +7,7 @@ use std::time::Duration;
 use agent_framework_agent::SessionKey;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Session, StopToken};
-use agent_framework_hosting::{Outlet, Work};
+use agent_framework_hosting::{Outlet, Work, unless_stopped};
 use futures_util::StreamExt as _;
 use serde_json::Value;
 use tokio::time::{Instant, sleep, timeout};
@@ -179,7 +179,7 @@ impl Run {
             }
             request => request?,
         };
-        let agent = site.state.agent().await?;
+        let agent = unless_stopped(&self.stop, site.state.agent()).await?;
         let first = self.origin.say(&site.texts.placeholder);
         let first = site.bot.call(&first).await?;
         let message_id = first.get("message_id").and_then(Value::as_i64);

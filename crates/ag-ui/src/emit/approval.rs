@@ -4,7 +4,7 @@ use agent_framework_core::types::{ApprovalRequest, Content, FunctionCall, JsonMa
 use serde_json::{Value, json};
 
 use super::tools::{arguments_event, call_ended};
-use super::{EventWriter, approval_interrupt, custom};
+use super::{Asker, EventWriter, approval_interrupt, custom};
 use crate::ids::new_id;
 use crate::json::written;
 use crate::messages::CONFIRM;
@@ -41,6 +41,23 @@ pub(crate) fn is_hosted(call: &Content) -> bool {
             .is_some_and(|label| !label.is_empty())
 }
 
+/// Does the agent that asked have this call in its record? Its loop gives each such call an id of its own.
+///
+/// It matters behind a workflow: only the agent inside can write its record.
+pub(crate) fn is_recorded(call: &Content) -> bool {
+    let id = call.as_function_call().and_then(|call| call.id.as_deref());
+    id.is_some_and(|id| !id.is_empty())
+}
+
+/// The arguments that a person can change: all without the ones that the program sets.
+pub(crate) fn own_arguments(request: &Content, arguments: &JsonMap) -> JsonMap {
+    let mut own = arguments.clone();
+    for name in request.forced_arguments() {
+        own.remove(name);
+    }
+    own
+}
+
 impl EventWriter {
     pub(super) fn write_approval(
         &mut self,
@@ -48,12 +65,15 @@ impl EventWriter {
         request: &ApprovalRequest,
         events: &mut Vec<Event>,
     ) {
-        let Some(call) = request.function_call.as_function_call() else {
+        // An argument that the program sets has a text in place of its value, so nobody approves a value that does not go out.
+        let shown = content.shown_call();
+        let Some(call) = shown.as_deref().and_then(Content::as_function_call) else {
             tracing::warn!("an approval request has no call; it is left out");
             return;
         };
         let arguments = call.arguments_map();
-        let predicted = self.prediction.values_of(&call.name, &arguments);
+        let own = own_arguments(content, &arguments);
+        let predicted = self.prediction.values_of(&call.name, &own);
         if !predicted.is_empty() {
             self.state.extend(predicted);
             events.push(self.state_event());
@@ -71,7 +91,9 @@ impl EventWriter {
         ));
         if let Some(id) = id {
             // The service checks its own arguments, so nobody can change them here.
-            let known = (!is_hosted(&request.function_call)).then_some(&arguments);
+            let is_fixed = is_hosted(&request.function_call)
+                || (self.asker == Asker::InWorkflow && is_recorded(&request.function_call));
+            let known = (!is_fixed).then_some(&own);
             self.interrupts.push(approval_interrupt(&id, call, known));
         }
         if self.confirms {

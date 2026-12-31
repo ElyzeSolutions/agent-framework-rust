@@ -1,0 +1,8 @@
+[[exclude]]
+reason = "The Python test checks a helper of the live tests that compares JSON, because Python says that 1, 1.0 and True are equal. In Rust they are different values."
+tests = [
+  "durabletask/tests/test_live_retention_json_oracles.py::test_live_json_oracles_reject_python_equal_but_wire_distinct_values",
+  "durabletask/tests/test_live_retention_json_oracles.py::test_live_json_oracles_accept_object_key_order_but_preserve_array_order_and_null_presence",
+  "durabletask/tests/test_live_retention_json_oracles.py::test_live_json_oracles_reject_nonfinite_values_even_when_python_equality_would_skip_serialization",
+  "durabletask/tests/test_live_retention_json_oracles.py::test_live_json_oracles_reject_identical_non_json_objects",
+]

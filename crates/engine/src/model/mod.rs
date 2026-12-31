@@ -25,7 +25,7 @@ use crate::contents::{id_of, open_calls};
 use crate::drive::Out;
 use crate::run::{Run, stopped};
 use decisions::Decisions;
-use end::ModelEnd;
+use end::{Answered, ModelEnd};
 use identity::with_identity;
 use progress::{Progress, Tries};
 
@@ -140,13 +140,25 @@ impl Run {
             return Err(error);
         }
         let tries = self.setup.observer.clone().map(Tries::new);
+        let answered = Answered::default();
+        let sent = self.send_and_read(ask, tries.clone(), answered.clone(), &mut progress);
         // On the heap, so the state of a run that waits for a tool stays small.
-        let result = Box::pin(self.send_and_read(ask, tries.clone(), &mut progress)).await;
+        let result = Box::pin(sent).await;
         let tries = tries.map_or(1, |tries| tries.count());
         let mut event = progress.end(index, tries);
         let (response, changes) = match result {
             Ok(done) => done,
             Err(error) => {
+                if let RunEvent::ModelCallEnded {
+                    is_answered,
+                    conversation_id,
+                    ..
+                } = &mut event
+                    && let Some(answer) = answered.take()
+                {
+                    *is_answered = true;
+                    *conversation_id = answer.conversation_id;
+                }
                 // The first error wins.
                 let _ = self.setup.observe(event).await;
                 self.open_text = progress.into_text();
@@ -154,15 +166,20 @@ impl Run {
             }
         };
         if let RunEvent::ModelCallEnded {
+            is_answered,
+            conversation_id,
             finish_reason,
             usage,
             calls,
             ..
         } = &mut event
         {
+            *is_answered = true;
+            conversation_id.clone_from(&response.conversation_id);
             finish_reason.clone_from(&response.finish_reason);
             usage.clone_from(&response.usage_details);
-            let is_run = self.setup.config.is_enabled && purpose == CallPurpose::Turn;
+            let is_turn = self.purpose_now(purpose) == CallPurpose::Turn;
+            let is_run = self.setup.config.is_enabled && is_turn;
             if is_run {
                 let open = open_calls(&response.messages);
                 calls.extend(open.iter().filter_map(id_of).map(str::to_owned));
@@ -180,6 +197,7 @@ impl Run {
         &mut self,
         ask: Ask<'_>,
         tries: Option<Arc<Tries>>,
+        answered: Answered,
         progress: &mut Progress,
     ) -> Result<(ChatResponse, Result<()>)> {
         let mut values = self.setup.values.clone();
@@ -206,17 +224,22 @@ impl Run {
         context.session = self.setup.session().cloned();
         context.control = self.setup.control.clone();
         let given = context.request.options.clone();
-        let reply = self.run_chain(&mut context).await;
+        let reply = self.run_chain(&mut context, answered).await;
         // Also after an error: a settlement can come next.
         let now = std::mem::take(&mut context.request.options);
         let changes = options::keep_changes(&mut self.options, &self.tools, given, now);
-        let read = self.read(reply?, ask.purpose, ask.out, progress);
+        let purpose = self.purpose_now(ask.purpose);
+        let read = self.read(reply?, purpose, ask.out, progress);
         Ok((read.await?, changes))
     }
 
     /// Runs the chat middleware and opens the request. It ends when the service accepted or refused the request. A stop ends the
     /// work of the middleware at once.
-    async fn run_chain(&mut self, context: &mut ChatContext) -> Result<ChatStream> {
+    async fn run_chain(
+        &mut self,
+        context: &mut ChatContext,
+        answered: Answered,
+    ) -> Result<ChatStream> {
         let decisions = Decisions::default();
         let chain = decisions.around(&self.setup.chat_middleware);
         let end = ModelEnd {
@@ -225,6 +248,8 @@ impl Run {
             decisions: decisions.clone(),
             was_called: false.into(),
             is_waiting: false.into(),
+            is_late: false.into(),
+            answered,
         };
         let reply = {
             let mut chain = pin!(run_middleware(&chain, &end, context));
@@ -250,6 +275,9 @@ impl Run {
             .await
         };
         let was_called = end.was_called.into_inner();
+        if end.is_late.into_inner() {
+            self.end_time();
+        }
         // The decisions of compaction hold also when the request failed.
         self.conversation.apply(decisions.take());
         let reply = reply?.unwrap_or_else(|| {

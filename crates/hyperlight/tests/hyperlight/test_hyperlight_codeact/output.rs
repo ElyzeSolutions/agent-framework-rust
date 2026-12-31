@@ -30,12 +30,10 @@ fn read(output: &Path) -> Result<Vec<Content>, String> {
     collect(output, &SandboxLimits::default())
 }
 
-#[cfg(unix)]
 fn link(target: &Path, link: &Path) {
-    std::os::unix::fs::symlink(target, link).unwrap();
+    agent_framework_testkit::symlink(target, link).unwrap();
 }
 
-#[cfg(unix)]
 #[test]
 fn test_collect_output_relative_paths_skips_symlinked_file() {
     let (_base, output, outside) = place();
@@ -46,7 +44,6 @@ fn test_collect_output_relative_paths_skips_symlinked_file() {
     assert_eq!(names, ["report.txt"]);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_collect_output_relative_paths_skips_symlinked_directory() {
     let (_base, output, outside) = place();
@@ -96,7 +93,6 @@ fn test_parse_output_files_collects_legitimate_nested_file() {
     assert_eq!(files(&contents), [expected]);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_parse_output_files_skips_symlink_to_host_file() {
     let (_base, output, outside) = place();
@@ -107,7 +103,6 @@ fn test_parse_output_files_skips_symlink_to_host_file() {
     assert_eq!(files(&contents), [expected]);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_parse_output_files_rejects_intermediate_dir_symlink() {
     let (_base, output, outside) = place();
@@ -115,7 +110,6 @@ fn test_parse_output_files_rejects_intermediate_dir_symlink() {
     assert_eq!(read(&output).unwrap(), []);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_parse_output_files_rejects_intermediate_dir_swap_after_validation() {
     let (_base, output, outside) = place();
@@ -170,7 +164,6 @@ fn test_is_safe_output_file_rejects_parent_traversal() {
     assert_eq!(read_found(&output, &secret, 1000), FileRead::Gone);
 }
 
-#[cfg(unix)]
 #[test]
 fn test_is_safe_output_file_rejects_runtime_resolve_failures() {
     let (_base, output, _) = place();

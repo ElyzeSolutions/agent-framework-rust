@@ -1,0 +1,89 @@
+name: Windows
+
+# Only by hand: a minute on Windows costs double while the repository is private.
+on:
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: "Short names of the crates, for example `mcp tools skills`. Empty: the whole workspace."
+        type: string
+        default: ""
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  # The files of the build stay small, and the cache too.
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    env:
+      PACKAGES: ${{ inputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Rust
+        run: rustup show active-toolchain || rustup toolchain install
+      # It keeps the crates of others, and not the ones of this workspace.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
+      - name: Choose the crates
+        run: |
+          chosen=()
+          read -ra names <<< "$PACKAGES"
+          for name in "${names[@]}"; do
+            [[ $name =~ ^[a-z0-9-]+$ ]] || { echo "'$name' is no name of a crate"; exit 1; }
+            case $name in
+              parity | versus) chosen+=(-p "$name") ;;
+              *) chosen+=(-p "agent-framework-rust-$name") ;;
+            esac
+          done
+          [ ${#chosen[@]} -gt 0 ] || chosen=(--workspace)
+          echo "CHOSEN=${chosen[*]}" >> "$GITHUB_ENV"
+      - name: Build the tests
+        run: cargo test --locked --no-run $CHOSEN 2>&1 | tee "$RUNNER_TEMP/build.txt"
+      - name: Test
+        timeout-minutes: 60
+        run: cargo test --locked --no-fail-fast $CHOSEN 2>&1 | tee "$RUNNER_TEMP/test.txt"
+      - name: Write the summary
+        if: ${{ !cancelled() }}
+        run: |
+          cd "$RUNNER_TEMP" && touch build.txt test.txt
+          {
+            echo "## Windows: ${PACKAGES:-the whole workspace}"
+            grep -A 4 -E '^error(\[E[0-9]+\])?:' build.txt | head -200 | sed 's/^/    /' || true
+            tr -d '\r' < test.txt | awk '
+              function test_of(line) { sub(/^test /, "", line); sub(/ \.\.\. FAILED$/, "", line); return line }
+              /^ +(Running|Doc-tests) / { running = $0 }
+              /^test .* \.\.\. FAILED$/ { failed[++count] = test_of($0) }
+              /^thread .* panicked at / {
+                split($0, part, "\047"); place = $0; sub(/^.* panicked at /, "", place)
+                if ((getline message) > 0) why[part[2]] = place " " substr(message, 1, 200)
+              }
+              /^error: (test|doctest) failed, to rerun pass/ {
+                split($0, part, "`"); print "- **" part[2] "**"
+                for (at = 1; at <= count; at++) print "  - `" failed[at] "` " why[failed[at]]
+                count = 0; split("", why)
+              }
+              /process did.*t exit successfully/ { print "  - " substr($0, 1, 300) }
+              /^test result:/ { passed += $4; broken += $6; ignored += $8; running = "" }
+              END {
+                if (running != "") print "- It did not end: `" running "`"
+                printf "\n%d passed, %d failed, %d ignored\n", passed, broken, ignored
+              }'
+          } | tee -a "$GITHUB_STEP_SUMMARY"

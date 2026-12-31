@@ -1,0 +1,12 @@
+[[exclude]]
+reason = "The test gives options that exclude each other. Here one enum says what is known about the old turns, so these mixtures do not exist."
+tests = [
+  "durabletask/tests/test_completion_evidence_migration.py::test_completion_policy_cannot_disguise_a_historical_outcome_claim",
+]
+
+[[exclude]]
+reason = "The test gives a Python object that is no JSON, for example one that contains itself. The type of the proof here holds only JSON."
+tests = [
+  "durabletask/tests/test_completion_evidence_migration.py::test_non_json_unknown_completion_fields_reject_without_normalization",
+  "durabletask/tests/test_completion_evidence_migration.py::test_cyclic_completion_evidence_is_rejected_without_mutating_its_cycle",
+]

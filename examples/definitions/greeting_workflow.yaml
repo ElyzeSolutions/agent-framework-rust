@@ -1,0 +1,32 @@
+name: greeting
+description: Greets a person and writes a poem
+
+actions:
+  # Take the name from the input, or a default
+  - kind: SetValue
+    id: set_name
+    path: Local.name
+    value: =If(IsBlank(inputs.name), "World", inputs.name)
+
+  - kind: SendActivity
+    id: send_greeting
+    activity:
+      text: =Concat("Hello, ", Local.name, "!")
+
+  - kind: If
+    id: only_for_a_person
+    condition: =Local.name <> "World"
+    then:
+      - kind: InvokeAzureAgent
+        id: write_poem
+        agent:
+          name: Poet
+        input:
+          messages: =UserMessage(Local.name)
+        output:
+          autoSend: true
+    else:
+      - kind: SendActivity
+        id: ask_for_a_name
+        activity:
+          text: Tell me your name, and you get a poem.

@@ -38,7 +38,7 @@ impl<A: Agent + ?Sized> AgentExt for A {}
 #[must_use = "a run does nothing before `.await` or `.stream()`"]
 pub struct Run<'a, A: ?Sized> {
     agent: &'a A,
-    request: RunRequest,
+    pub(super) request: RunRequest,
 }
 
 impl<A: Agent + ?Sized> Run<'_, A> {

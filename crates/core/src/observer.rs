@@ -48,11 +48,15 @@ pub enum RunEvent {
         /// Why the run calls the model.
         purpose: CallPurpose,
     },
-    /// The answer of the model is complete. None of its calls has started.
+    /// The call is over: the answer of the model is complete, or the call failed. None of the tools that the model called has started.
     #[non_exhaustive]
     ModelCallEnded {
         /// The number of the call.
         index: u32,
+        /// The answer is complete. This is also so when middleware failed after the answer of the service.
+        is_answered: bool,
+        /// The id of the conversation at the service after this answer.
+        conversation_id: Option<String>,
         /// Why the model stopped.
         finish_reason: Option<FinishReason>,
         /// The tokens of this call.
@@ -139,6 +143,8 @@ impl RunEvent {
     pub fn model_call_ended(index: u32, duration: Duration) -> Self {
         Self::ModelCallEnded {
             index,
+            is_answered: false,
+            conversation_id: None,
             finish_reason: None,
             usage: None,
             calls: Vec::new(),

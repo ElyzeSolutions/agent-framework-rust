@@ -7,7 +7,7 @@ use std::sync::Arc;
 use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{AgentResponse, Error, ErrorKind, JsonMap, Message, Result};
 use agent_framework_core::{StopToken, schema_of};
-use agent_framework_hosting::WorkflowState;
+use agent_framework_hosting::{WorkflowState, unless_stopped};
 use agent_framework_workflows::{
     DataType, DataValue, Workflow, WorkflowData, WorkflowResult, WorkflowRun,
 };
@@ -235,7 +235,7 @@ impl WorkflowMcpTool {
             Some(name) => arguments.get_mut(name).map_or_default(Value::take),
             None => arguments,
         };
-        let workflow = match self.workflow().await {
+        let workflow = match unless_stopped(stop, self.workflow()).await {
             Ok(workflow) => workflow,
             Err(error) => return failed(name, &error),
         };

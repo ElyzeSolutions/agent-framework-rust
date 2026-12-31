@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The card has a type of its own, so the compiler refuses anything else."
+tests = [
+  "foundry_hosting_a2a/tests/test_a2a.py::test_hosts_reject_non_native_cards",
+]

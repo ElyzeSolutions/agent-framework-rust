@@ -245,7 +245,7 @@ impl Run {
     }
 
     /// The answer of the run.
-    pub(crate) fn finish(self, end: RunEnd) -> LoopAnswer {
+    pub(crate) fn finish(mut self, end: RunEnd) -> LoopAnswer {
         let mut response = ChatResponse {
             messages: self.made.into_iter().map(Arc::unwrap_or_clone).collect(),
             ..self.last
@@ -258,6 +258,7 @@ impl Run {
             response,
             end,
             conversation: self.conversation,
+            recalled: self.kept.take_recalled(),
             made_places: self.made_places,
         }
     }

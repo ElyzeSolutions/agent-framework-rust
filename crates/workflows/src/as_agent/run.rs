@@ -13,6 +13,7 @@ use tracing::{debug, warn};
 use super::WorkflowAgent;
 use super::host::{Given, Hosted};
 use super::show::Show;
+use super::talk::Talk;
 use crate::run::Caller;
 use crate::{CheckpointStorage, RunValues, WorkflowEvent, WorkflowRun};
 
@@ -74,12 +75,17 @@ pub(super) fn start<W: Hosted>(agent: WorkflowAgent<W>, request: RunRequest) -> 
         let is_streamed = request.delivery == Delivery::Streamed;
         let lease = request.session.as_ref().map(Session::begin_run);
         let _lease = lease.transpose()?;
-        let (work, turn, providers) = prepare(agent, request).await?;
+        let _hold = agent.workflow().hold()?;
+        let (mut work, turn, providers) = prepare(agent, request).await?;
         let mut show = Show::new(&turn.agent, is_streamed, W::ask);
         show.steps = work.shows_steps;
-        work.run(&turn, &mut show, &out).await?;
+        let (workflow, talk) = (work.agent.workflow().clone(), work.talk.take());
+        work.run(&turn, talk.as_ref(), &mut show, &out).await?;
         let turn = turn.finish(show.finish()?);
         after(&providers, &turn).await?;
+        if let Some(talk) = talk {
+            talk.end(&workflow)?;
+        }
         Ok(turn.answer)
     });
     stream.follow(&stop);
@@ -98,8 +104,7 @@ async fn prepare<W: Hosted>(
     agent: WorkflowAgent<W>,
     mut request: RunRequest,
 ) -> Result<(Work<W>, Turn, Providers)> {
-    let middleware = &request.middleware;
-    if !(middleware.agent.is_empty() && middleware.chat.is_empty() && middleware.tool.is_empty()) {
+    if !request.middleware.is_empty() {
         return Err(Error::new(
             ErrorKind::AgentInvalidRequest,
             "A workflow has no place for the middleware of a run. Give it to the agents of the workflow.",
@@ -108,16 +113,23 @@ async fn prepare<W: Hosted>(
     // These are for this workflow, and not for a workflow that is one of its agents.
     let typed = request.values.typed_mut();
     let checkpoints: RunCheckpoints = typed.remove().unwrap_or_default();
-    let mut run_values: Option<RunValues> = typed.remove();
     let shows_steps = typed.remove::<ShowSteps>().is_some();
-    for (name, value) in std::mem::take(request.values.all_json_mut()) {
-        run_values = Some(run_values.unwrap_or_default().with(name, value));
-    }
+    let run_values = take_run_values(&mut request.values);
     let providers = agent.0.providers.for_run(ForRun {
         has_session: request.session.is_some(),
         ..ForRun::default()
     });
+    let histories = providers.histories().filter(|history| history.load);
+    let histories = histories.map(|history| history.store.id().into()).collect();
+    let session = request.session.as_ref();
     let mut work = Work {
+        talk: session.map(|session| {
+            Talk::new(
+                session,
+                agent.0.info.name.as_deref().unwrap_or_default(),
+                histories,
+            )
+        }),
         is_streamed: request.delivery == Delivery::Streamed,
         shows_steps,
         tools: request.options.tools.clone(),
@@ -141,21 +153,41 @@ async fn prepare<W: Hosted>(
     turn.input = request.input;
     turn.values = request.values;
     providers.before_run(&mut turn, HistoryMode::AtEnd).await?;
+    if let Some(talk) = &mut work.talk {
+        talk.count(&turn);
+    }
     work.tools.append(&mut turn.tools);
-    let middleware = turn.take_middleware();
-    if !(turn.instructions.is_empty() && middleware.chat.is_empty() && middleware.tool.is_empty()) {
+    // Middleware can protect something, so a run without it must not start.
+    if !turn.take_middleware().is_empty() {
+        return Err(Error::new(
+            ErrorKind::Middleware,
+            "A workflow has no place for the middleware of a context provider. Give the provider to the agents of the workflow.",
+        ));
+    }
+    if !turn.instructions.is_empty() {
         // Safe in a log: `title` is the name of the workflow.
         warn!(
             workflow = work.agent.workflow().title(),
-            "A context provider of a workflow added instructions or middleware. They are not used."
+            "A context provider of a workflow added instructions. They are not used."
         );
     }
     Ok((work, turn, providers))
 }
 
+/// The JSON values of the caller, for the agents of the workflow.
+pub(super) fn take_run_values(values: &mut Values) -> Option<RunValues> {
+    let mut run_values: Option<RunValues> = values.typed_mut().remove();
+    for (name, value) in std::mem::take(values.all_json_mut()) {
+        run_values = Some(run_values.unwrap_or_default().with(name, value));
+    }
+    run_values
+}
+
 /// What the workflow gets.
 struct Work<W> {
     agent: WorkflowAgent<W>,
+    /// Without a session, there is no history.
+    talk: Option<Talk>,
     is_streamed: bool,
     shows_steps: bool,
     tools: Vec<Tool>,
@@ -174,11 +206,13 @@ impl<W: Hosted> Work<W> {
     async fn run(
         mut self,
         turn: &Turn,
+        talk: Option<&Talk>,
         show: &mut Show,
         out: &Emitter<AgentResponseUpdate>,
     ) -> Result<()> {
         let workflow = self.agent.workflow().clone();
         let has_input = !turn.input.is_empty();
+        let restored = self.checkpoint.is_some();
         if let Some(id) = self.checkpoint.take() {
             debug!("Restoring workflow from checkpoint {id}");
             let run = workflow.go_on().checkpoint(id);
@@ -186,7 +220,7 @@ impl<W: Hosted> Work<W> {
             // The open requests of the checkpoint come again. The caller knows them when the input has the answers.
             self.read((run, values), show, out, !has_input).await?;
             if !has_input {
-                return Ok(());
+                return talk.map_or(Ok(()), |talk| talk.adopt(&workflow));
             }
         }
         let run = if let Some(answers) = workflow.answers(&turn.input)? {
@@ -195,9 +229,17 @@ impl<W: Hosted> Work<W> {
                 .into_iter()
                 .fold(run, |run, (id, answer)| run.answer(id, answer))
         } else {
-            let context = turn.context().iter().flat_map(|(_, messages)| messages);
-            workflow.begin(context.cloned().collect(), turn.input.clone())?
+            let context = if let Some(talk) = talk {
+                talk.before_input(&workflow, turn, restored)?
+            } else {
+                let context = turn.context().iter().flat_map(|(_, messages)| messages);
+                context.cloned().collect()
+            };
+            workflow.begin(context, turn.input.clone())?
         };
+        if let Some(talk) = talk {
+            talk.begin(&workflow)?;
+        }
         let values = self.run_values.take();
         self.read((run, values), show, out, true).await
     }

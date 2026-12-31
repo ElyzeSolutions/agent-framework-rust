@@ -1,0 +1,23 @@
+[[exclude]]
+reason = "An option here is always JSON, so it can be compared and saved."
+tests = [
+  "durabletask/tests/test_entity_retry_and_diagnostics.py::test_non_json_options_disable_retry_without_rejecting_first_invocation",
+]
+
+[[exclude]]
+reason = "The form of an answer travels as a JSON schema here, not as a Python class. The test for an unchanged turn uses such a schema."
+tests = [
+  "durabletask/tests/test_entity_retry_and_diagnostics.py::test_unchanged_pydantic_response_class_allows_typed_retry",
+]
+
+[[exclude]]
+reason = "The test reads an inner copy of the options. Here each try starts from the request itself, and nobody else can change it."
+tests = [
+  "durabletask/tests/test_entity_retry_and_diagnostics.py::test_retry_snapshot_keeps_schema_identity_and_all_other_options",
+]
+
+[[exclude]]
+reason = "The test wraps a client in an object that hides its type. Here each client has the same interface, and the agent sees each call."
+tests = [
+  "durabletask/tests/test_entity_retry_and_diagnostics.py::test_opaque_client_does_not_claim_acceptance_or_retry",
+]

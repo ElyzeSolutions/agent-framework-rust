@@ -1,0 +1,12 @@
+[[exclude]]
+reason = "Python changes the messages of the agent in several steps and has to take them back after an error. This version works on a copy of the state and does not change the messages of the agent."
+tests = [
+  "durabletask/tests/test_history_reconciliation.py::test_deferred_backlink_failure_restores_retained_aliases_before_retry",
+]
+
+[[exclude]]
+reason = "The settings of a history cannot change after the agent is built."
+tests = [
+  "durabletask/tests/test_history_reconciliation.py::test_external_current_store_flags_match_bare_core",
+  "durabletask/tests/test_history_reconciliation.py::test_custom_hook_mutations_do_not_make_canonical_audit_the_primary",
+]

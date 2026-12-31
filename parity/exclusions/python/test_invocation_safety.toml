@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "The test calls an inner helper that copies each message. The tests of the entity check the same rule: a message counts after the service answered, and not before."
+tests = [
+  "durabletask/tests/test_invocation_safety.py::test_service_acceptance_observes_only_completed_provider_results",
+]
+
+[[exclude]]
+reason = "A middleware here gets its own messages, so it cannot change after the call what the entity noted."
+tests = [
+  "durabletask/tests/test_invocation_safety.py::test_service_acceptance_captures_detached_inputs_before_postawait_mutation",
+]

@@ -17,6 +17,11 @@ pub trait HistoryStore: Send + Sync {
     /// The key of the store in an agent.
     fn id(&self) -> &str;
 
+    /// True when the messages are only in the session. A host that may keep nothing can use such a store, because it drops the session.
+    fn is_in_session(&self) -> bool {
+        false
+    }
+
     /// All messages of a session, the oldest one first.
     fn load<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Result<Vec<Message>>>;
 
@@ -115,6 +120,13 @@ impl LoadedHistory {
         }
     }
 }
+
+/// Switches the histories of one run off that load messages: nothing is loaded, and nothing is saved there. A history that is only
+/// written stays. Put it into the values of the run: `agent.run("Hi").value(SkipHistories)`.
+///
+/// This is for a host that knows that the model service has the conversation. The model would get each message two times.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SkipHistories;
 
 /// A store and the rules for it. An agent can have several, for example one for the model and one for an audit.
 #[derive(Clone)]

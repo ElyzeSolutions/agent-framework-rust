@@ -37,8 +37,11 @@ pub use agent_framework_transcript as transcript;
 pub use agent_framework_types as types;
 
 pub use agent::{
-    Agent, AgentExt, AgentInfo, AgentStream, Compaction, HostNote, IntoMessages, Run, RunRequest,
+    Agent, AgentExt, AgentInfo, AgentSetup, AgentStream, Compaction, HistorySetup, HostNote,
+    IntoMessages, OwnState, Owner, Run, RunRequest,
 };
+#[cfg(feature = "schema")]
+pub use agent::{TypedAnswer, TypedRun};
 pub use client::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
 pub use clock::{Clock, SystemClock};
 pub use compaction::{CompactionContext, CompactionStrategy, PreparedCompaction};
@@ -54,12 +57,12 @@ pub use options::{
 pub use progress::{Progress, ProgressReader};
 pub use provider::{
     Checkpoint, ContextProvider, FinishedTurn, History, HistoryBudget, HistoryStore, LoadedHistory,
-    MessageFilter, SaveContext, Turn, stored_json,
+    MessageFilter, SaveContext, SkipHistories, Turn, stored_json,
 };
 pub use run::{
     CallPurpose, FinalReason, MessageSource, ModelCallInfo, PartialRun, RunControl, RunLimits,
 };
-pub use session::{RunLease, Session, StateValue, keys};
+pub use session::{InnerLease, RunLease, Session, StateValue, keys};
 pub use settings::{Environment, Secret, SettingValue, Settings, exactly_one};
 pub use stop::{StopReason, StopToken};
 pub use stream::{Emitter, ResponseStream, StreamWatch};

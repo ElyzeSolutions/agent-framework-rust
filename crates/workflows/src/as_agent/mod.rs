@@ -5,6 +5,8 @@
 //! - `run`: one run. `answers` reads the answers of the caller to open requests.
 //! - `show`: what the caller sees of the events of the workflow. `output` reads one output.
 //! - `request`: a request of the workflow as a function call.
+//! - `owner`: to whom the conversations in a workflow belong.
+//! - `talk`: which messages of the session are new for the workflow.
 //! - `merge`: joins updates of several agents that ran at the same time.
 
 mod answers;
@@ -12,15 +14,17 @@ mod build;
 mod host;
 mod merge;
 mod output;
+mod owner;
 mod request;
 mod run;
 mod show;
+mod talk;
 
 use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_agent::Providers;
-use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
+use agent_framework_core::{Agent, AgentInfo, AgentStream, OwnState, RunRequest};
 
 pub use build::WorkflowAgentBuilder;
 use host::Hosted;
@@ -31,7 +35,8 @@ use crate::{CheckpointStorage, Workflow};
 
 /// A workflow as an agent, see [`Workflow::as_agent`].
 ///
-/// - The messages of a run are the input of the workflow, with the history of the session before them.
+/// - The messages of a run are the input of the workflow, with the history of the session before them. A workflow that keeps the
+///   conversation itself gets only the part of the history that it does not have, see [`Conversation`](crate::Conversation).
 /// - The answer has the outputs and the progress of the workflow. The reader sees only messages of the assistant, without the calls
 ///   of tools inside of the workflow.
 /// - When the workflow asks the outside, the answer has a request for the caller: the own content of an agent, for example an
@@ -85,9 +90,8 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
         run::start(self.clone(), request)
     }
 
-    /// The workflow has the state and the open requests.
-    fn keeps_state(&self) -> bool {
-        true
+    fn own_state(&self) -> Option<&dyn OwnState> {
+        Some(self.workflow())
     }
 }
 

@@ -1,0 +1,23 @@
+[[exclude]]
+reason = "Every value in an answer is JSON already."
+tests = [
+  "durabletask/tests/test_delivery_producer_fidelity.py::test_non_json_producer_fields_fail_without_publishing_a_candidate_or_mutating_inputs",
+]
+
+[[exclude]]
+reason = "The test compares values of Python classes with other names for their fields. There are no such classes here. Other tests check that the entity reads the value from the text."
+tests = [
+  "durabletask/tests/test_delivery_producer_fidelity.py::test_lazy_structured_values_keep_canonical_aliases_without_caching_on_the_input",
+]
+
+[[exclude]]
+reason = "The test compares values of Python classes with other names for their fields. There are no such classes here."
+tests = [
+  "durabletask/tests/test_delivery_producer_fidelity.py::test_typed_values_keep_base_serialization_and_roundtrip_policy",
+]
+
+[[exclude]]
+reason = "A saved answer is its own type, and nobody can change it."
+tests = [
+  "durabletask/tests/test_delivery_producer_fidelity.py::test_modified_shared_projection_still_fails_without_publishing_a_candidate",
+]

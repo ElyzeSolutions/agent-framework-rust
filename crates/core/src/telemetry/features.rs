@@ -78,6 +78,8 @@ features! {
     FOUNDRY_TOOLBOX = 53, "foundry.toolbox";
     /// The client of Foundry Local sent a request.
     FOUNDRY_LOCAL = 54, "foundry_local";
+    /// A host for hosted agents of Microsoft Foundry was made.
+    FOUNDRY_HOSTING = 55, "foundry_hosting";
     /// A client of `OpenAI` or Azure `OpenAI` sent a request.
     OPENAI = 56, "openai";
     /// A client of Anthropic sent a request.
@@ -116,6 +118,8 @@ features! {
     DECLARATIVE_AGENT = 75, "declarative.agent";
     /// A workflow was made from a definition.
     DECLARATIVE_WORKFLOW = 76, "declarative.workflow";
+    /// An Azure Functions app with durable agents was made.
+    AZUREFUNCTIONS = 78, "azurefunctions";
     /// A shell tool ran a command.
     TOOLS_SHELL = 79, "tools.shell";
     /// Code of a model ran in the interpreter Monty.
@@ -136,4 +140,6 @@ features! {
     NVIDIA = 89, "nvidia";
     /// The client of Cohere sent a request.
     COHERE = 90, "cohere";
+    /// A host for the A2A protocol in Microsoft Foundry was made.
+    FOUNDRY_HOSTING_A2A = 91, "foundry_hosting.a2a";
 }

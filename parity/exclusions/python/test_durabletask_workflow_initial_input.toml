@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test removes the pickle markers of Python from an input. A JSON value has no such markers in Rust."
+tests = [
+  "durabletask/tests/test_durabletask_workflow_initial_input.py::test_reserved_marker_shaped_initial_input_is_neutralized",
+]

@@ -23,3 +23,9 @@ reason = "Python asks the worker for the limit of its backend, and some workers 
 tests = [
   "durabletask/tests/test_host_registration_boundaries_dt.py::test_generic_grpc_worker_does_not_imply_a_dts_budget",
 ]
+
+[[exclude]]
+reason = "In Python each name goes to the worker of the SDK one by one, and one of them can fail. In Rust all names are checked before the first one is added, and the list cannot fail after that."
+tests = [
+  "durabletask/tests/test_host_registration_boundaries_dt.py::test_partial_native_failure_blocks_start_and_retry_without_false_metadata",
+]

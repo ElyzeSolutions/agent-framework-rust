@@ -4,6 +4,7 @@
 mod board;
 mod family;
 mod parts;
+mod shop;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -31,6 +32,8 @@ pub use board::*;
 #[allow(unused_imports, reason = "each test program uses a part of it")]
 pub use family::Family;
 pub use parts::*;
+#[allow(unused_imports, reason = "each test program uses a part of it")]
+pub use shop::Shop;
 
 /// An action that the scheduler must do now.
 #[derive(Debug, Clone, PartialEq)]

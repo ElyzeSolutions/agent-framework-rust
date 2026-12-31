@@ -382,7 +382,8 @@ impl Reader {
             });
         }
         let known = self.seen.saturating_sub(shown.events_dropped);
-        self.seen = self.seen.max(shown.events_dropped + events.len());
+        let end = shown.events_dropped.saturating_add(events.len());
+        self.seen = self.seen.max(end);
         self.ready.extend(events.into_iter().skip(known));
     }
 }

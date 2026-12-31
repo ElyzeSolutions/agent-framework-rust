@@ -6,7 +6,7 @@ use agent_framework_workflows::{
 };
 use serde_json::{Value, json};
 
-use crate::bench::{Bench, node, single, sink};
+use crate::bench::{Bench, End, Todo, completed, node, relay, single, sink};
 
 /// The result of a step that sends, asks, ends and writes the state.
 fn orders() -> String {
@@ -89,4 +89,41 @@ async fn run_workflow_orchestration_async_sub_workflow_controls_are_typed_and_re
     assert_eq!(output, json!([orders(), "original", "retained"]));
     assert_eq!((turn.outputs().len(), turn.requests().len()), (1, 0));
     bench.same_after_restart("root", &turn).await;
+}
+
+/// A worker with an error, or another program under the same name, gives a result that no step gives.
+#[tokio::test]
+async fn run_workflow_orchestration_async_invalid_activity_controls_fail_closed_async() {
+    let broken = [
+        json!(null),
+        json!(""),
+        json!("a text"),
+        json!([1, 2]),
+        json!({"messages": "forged"}),
+        json!({"changed": {"key": "forged"}, "deleted": "kept"}),
+        json!({"changed": {"key": "forged"}, "events": [{"type": "no such event"}]}),
+    ];
+    for result in broken {
+        let mut bench = Bench::new(|| {
+            let (start, middle, end) = (start(), relay("middle"), end());
+            let build = WorkflowBuilder::new(&start)
+                .name("trust")
+                .output_from([&end]);
+            build.chain([&start, &middle, &end]).build().unwrap()
+        });
+        let turn = bench.start("trust", "root", json!("go")).await;
+        let turn = bench.step("root", turn.only()).await;
+        let Todo::Activity { id, .. } = turn.only() else {
+            panic!("the step in the middle: {turn:?}");
+        };
+        let turn = bench.feed("root", vec![completed(*id, &result)]).await;
+        // The run stops. No other step sees a part of the result.
+        assert!(
+            matches!(&turn.end, Some(End::Failed(text)) if text.contains("wrong form")),
+            "{result}: {turn:?}"
+        );
+        assert_eq!(turn.todo, []);
+        assert!(!turn.status.to_string().contains("forged"), "{turn:?}");
+        bench.same_after_restart("root", &turn).await;
+    }
 }

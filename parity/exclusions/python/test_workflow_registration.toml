@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "The test is about the internal plan object or the internal list of Python. The names on the worker have their own tests in the same file."
+tests = [
+  "durabletask/tests/test_workflow_registration.py::TestPlanWorkflowRegistration::test_returns_workflow_registration_plan",
+  "durabletask/tests/test_workflow_registration.py::TestCollectHostedWorkflows::test_yields_nested_subworkflows_parent_first",
+  "durabletask/tests/test_workflow_registration.py::TestCollectHostedWorkflows::test_same_instance_reused_is_deduped_not_rejected",
+]

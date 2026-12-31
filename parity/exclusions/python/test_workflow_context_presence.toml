@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test runs an agent without the scheduler. The marks of messages from a history have their own tests in `core`."
+tests = [
+  "durabletask/tests/test_workflow_context_presence.py::test_plain_core_attributes_history_but_not_current_input",
+]

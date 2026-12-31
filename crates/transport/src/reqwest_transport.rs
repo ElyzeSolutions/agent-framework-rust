@@ -11,23 +11,9 @@ use http::header::AUTHORIZATION;
 use tokio::time::timeout;
 
 use crate::{
-    Body, BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest,
+    BearerToken, Body, BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest,
     TransportResponse,
 };
-
-/// Gives the bearer token for each request. Keep a token until it is old, so that this is fast.
-pub trait BearerToken: Send + Sync {
-    /// Returns the token without the word `Bearer`.
-    fn token(&self) -> BoxFuture<'_, Result<Arc<str>, Box<dyn Error + Send + Sync>>>;
-}
-
-/// A fixed key.
-impl BearerToken for Arc<str> {
-    fn token(&self) -> BoxFuture<'_, Result<Arc<str>, Box<dyn Error + Send + Sync>>> {
-        let token = Arc::clone(self);
-        Box::pin(async move { Ok(token) })
-    }
-}
 
 /// The longest silence when nobody chose one. A model can think for minutes before its first word.
 const SILENCE: Duration = Duration::from_mins(10);

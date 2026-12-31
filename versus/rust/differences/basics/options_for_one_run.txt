@@ -1,0 +1,8 @@
+stream.turns[0].updates[0].model: expected "test-model", got "other-model"
+stream.turns[0].updates[1].model: expected "test-model", got "other-model"
+stream.turns[0].updates[2].model: expected "test-model", got "other-model"
+stream.turns[0].updates[3].model: expected "test-model", got "other-model"
+stream.turns[0].updates[4].model: expected "test-model", got "other-model"
+stream.turns[0].updates[5].model: expected "test-model", got "other-model"
+stream.turns[0].updates[6].model: expected "test-model", got "other-model"
+stream.turns[0].updates[7].model: expected "test-model", got "other-model"

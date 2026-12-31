@@ -37,16 +37,20 @@ pub(super) fn with_last_update(stream: AgentStream) -> AgentStream {
     let stop = stream.stop_token().clone();
     AgentStream::generate_with(stop, |out| async move {
         let mut inner = stream;
+        let mut state = None;
         while let Some(update) = inner.next().await {
-            out.send(update?).await;
+            let update = update?;
+            state = update.operation_state;
+            out.send(update).await;
         }
         let answer = inner.finish().await?;
         if let Some(definitions) = answer.additional_properties.get(TOOL_DEFINITIONS) {
             let mut properties = JsonMap::new();
             properties.insert(TOOL_DEFINITIONS.to_owned(), definitions.clone());
             out.send(AgentResponseUpdate {
-                // Without it, the joined answer looks like a finished one.
+                // Without them, the joined answer looks like a finished one, or like one whose end nobody knows.
                 continuation_token: answer.continuation_token.clone(),
+                operation_state: state,
                 additional_properties: Some(properties),
                 ..AgentResponseUpdate::default()
             })

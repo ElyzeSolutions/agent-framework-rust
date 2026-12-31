@@ -6,10 +6,10 @@ use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{ClientInfo, Environment, Secret, Settings};
-use agent_framework_transport::{Transport, TransportError};
+use agent_framework_transport::{TokenCredential, Transport, TransportError};
 use http::HeaderMap;
 
-use super::credential::{Key, TokenCredential};
+use super::credential::Key;
 use super::route::Route;
 use super::wire::{Login, Wire, add_product};
 use super::{AnthropicClient, Inner, Service};

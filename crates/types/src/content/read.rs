@@ -200,6 +200,7 @@ impl Fields {
                 function_call: self.take("function_call")?,
             }),
             "oauth_consent_request" => ContentKind::ConsentRequest(ConsentRequest {
+                id: self.take("id")?,
                 consent_link: self.text("consent_link")?,
             }),
             _ => return self.hosted_kind(type_name),

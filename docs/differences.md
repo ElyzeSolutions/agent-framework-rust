@@ -52,6 +52,71 @@ This file lists what this version does in another way on purpose.
 - `LoadedSkillsLimit` hides the oldest texts of skills above a number of tokens.
 - `SkillsProvider::without_scripts` leaves out the tool that runs scripts.
 
+## Mem0
+
+- `Mem0Client` writes the requests itself, so the library of Mem0 is not necessary. It does not send the usage data that the library
+  sends, and it does not call the service when it is built.
+- A scope can also have the id of a conversation (`run_id`).
+- An id that is empty or has only spaces counts as missing. In Python it goes to the service.
+- A memory without a text is left out of the prompt.
+- An error and a log line have no text of a person. `Mem0Provider::with_log_text` shows it.
+- `Mem0Provider::skip_failed_storage` lets a run go on when the service does not store the messages. Without it the caller gets the
+  error, as in Python.
+
+## Purview
+
+- One `PurviewProcessor` makes the middleware for the agent and the one for model calls. Both share one client, one cache and one line of
+  work in the background. In Python each middleware has its own.
+- Attach the middleware first. The first middleware is always the outermost one here, so it checks what all others made of an answer.
+  In Python the last one has the final word on a stream, and the first one on a whole answer.
+- An answer of the service that is not JSON is no permission: the run fails. Python reads it as an answer without a rule, so the text gets
+  through. An answer without a body to a request that nobody waits for is fine.
+- Scopes that cannot be read are not kept. Python keeps them for hours as "no policy".
+- A failed check of an answer comes to the reader through the stream, also when the caller reads only the whole answer.
+- An error and a log line have the status of the service, but not its text, because the service can repeat what a person wrote.
+- The name of a file is checked too, and a file with a small mistake in its base64 is still read.
+- The work in the background has limits (`waiting_jobs`, `running_jobs`), as in .NET. `PurviewProcessor::shut_down` waits for the rest, so
+  no record is lost at the end of a program.
+- A value that is larger than the whole cache is not kept. In Python it stays and removes all others.
+- An id of a conversation that a header cannot have gets a new id for the request.
+
+## Azure Content Understanding
+
+**Requests**
+
+- `ContentUnderstandingClient` writes the requests itself, so the library of the service is not necessary. The credential goes only to the
+  endpoint of the program, also when the service names another address for a result.
+- The state of a session keeps the id of an analysis. Python keeps a token of its library, which only Python can read. An analysis that
+  Python started and that is not ready fails here with a reason, and the person can send the file again.
+- `content_range` also works for a file inside of the message. Python uses it only for an address.
+- A short failure while the client waits for a result does not end the analysis.
+
+**A run**
+
+- Several files are read at the same time (up to 4), so their waiting times do not add up.
+- The state changes at the end of all work. After a run that somebody stopped, the person can send the same file again. Two runs of one
+  session at once keep the files of both.
+- After a failure, the name of a file is free again. Python refuses the same name for the rest of the session.
+- A media type can have parameters, capital letters or an older name (`audio/x-wav`). A file name also comes from the content itself.
+- A name has no hidden letters, for example letters that change the direction of the text.
+- An error shows the code and the message of the service, but never the query of an address, because it can be the key of a file. The log
+  has no name of a file and no message.
+- `list_documents` sorts the files by name.
+
+**Store for search**
+
+- When the time ends after the upload of a file, a later run waits for the index and does not upload the file again.
+- A file that the store cannot index is an error. Python says that the model can search in it.
+- The model learns when a late file is in the store, and when a late upload failed.
+- A file without text is not in the store. The model gets its fields and learns that there is no text. Python tells it to ask again in a
+  moment.
+- `ContentUnderstandingProvider::close` tries each file. Python stops at the first one that fails.
+
+**Text for the model**
+
+- The form is the one of `to_llm_input` in `azure-ai-contentunderstanding` 1.2.0b3. A text that YAML would read in another way gets quotes
+  in more cases, for example one that ends with a colon.
+
 ## OpenAI Responses client
 
 **Live texts**
@@ -61,6 +126,94 @@ This file lists what this version does in another way on purpose.
 - Two tests of Python send the event at the end alone: `test_streaming_completed_text_preserves_annotations_without_replaying_text` and
   `test_streaming_completed_text_without_annotations_emits_no_content`. Here they send the text first and then its end, and still prove that
   nothing is shown twice.
+
+## Amazon Bedrock
+
+**Connection**
+
+- Requests are signed by the crate `agent-framework-rust-aws` and not by an SDK. Keys come from the program, from a `Session`, from the
+  environment, or from your own `CredentialSource`. Profile files, single sign-on and the identity of a machine are not read.
+- An API key in `AWS_BEARER_TOKEN_BEDROCK` or from the program goes out as a bearer token.
+- The chat client also reads `AWS_REGION` and `AWS_DEFAULT_REGION`, as the embedding client does. A region with other letters than a region
+  can have is an error, because it is a part of the name of the host.
+- The client sends each request one time. Retries are a job of the transport. The Python SDK repeats a request itself.
+- A refused login has its own kind of error, `ChatClientInvalidAuth`. The status, the code and the text of the service are in the
+  `ServiceError` behind each error.
+
+**Requests**
+
+- Each field of the Converse API can stand in `ChatOptions::extra`. It wins over the field of the client.
+- A tool result with a number, a boolean or a text goes out as text, also inside of a list. The service refuses it as JSON.
+- Empty texts and empty tool descriptions are left out. The service refuses them.
+- A conversation with tool calls works without tools. When the program gives no tools, the request names the ones of the history. With the
+  tool choice `none` the calls and results go out as text. The service refuses both cases as Python sends them.
+- Neighboring messages of one role become one message, and results find all calls before them. In Python this is so only for results.
+- An id of a call that Bedrock refuses, for example of another provider, is replaced by a stable one in the call and in its result.
+- `additionalProperties: false` goes only into schemas, and not into a property or a default value that looks like one. The name of a schema
+  has only letters that the service takes.
+- The response format "JSON without a schema" is an error, because the service has no such form.
+- A mark for the prompt cache becomes a `cachePoint`.
+
+**Answers**
+
+- A stream that ends before `messageStop` is an error. The detail `Interrupted` says how far it came. In Python the part looks like a
+  complete answer.
+- Reasoning that only the service can read comes one time, when its block is complete.
+- Texts with sources (`citationsContent`) keep the text and the sources.
+- The end reason `model_context_window_exceeded` counts as `length`.
+- The id of the request in the logs of the service stands for the id of the answer, when the answer has none.
+
+**Embeddings**
+
+- Up to 16 requests run at the same time. All inputs are checked before the first one.
+- Errors have the kinds of other services (`Integration…`) and not the ones of a chat client.
+
+## Cohere and NVIDIA embeddings
+
+- Parts that make one vector together go into `CohereEmbeddingClient::embed_combined`. A list of contents gives one vector for each.
+- The client for Microsoft Foundry is the same type, made with `CohereEmbeddingClient::foundry()`. An address without HTTPS is an error when
+  the client is made, and not only at the first request.
+- A redirect is an error. No key and no token can go to another address.
+- The statuses 408 and 429 have the kind `Integration` and not `IntegrationInvalidRequest`: the same request can work later. The clients do
+  not repeat it, that is a job of the transport.
+- `NvidiaSettings` saves the model and the address, never the key.
+- The NVIDIA client checks all inputs before the first request. In Python an input that is no text can fail after some requests.
+
+## OpenAI Chat Completions client
+
+**Requests**
+
+- The result of a tool is always a message with the role `tool`. Python gives it the role of the message in which it came, and the service
+  refuses that.
+- A call without arguments has the arguments `{}`. Python sends null, and the service refuses it.
+- Reasoning is never on the result of a tool. It goes to a message of the model.
+- Reasoning of another service, which is no JSON, is not sent. In Python the request fails.
+- A file of the service goes out by its id. Python leaves it out.
+- A continuation token and a conversation without any message for the model are errors before something is sent.
+- The option `instruction_role` does not exist. Python keeps it and never uses it in this client.
+
+**Answers**
+
+- A stream without the event at its end and without a reason for the end is an error. Python gives the part that came as a complete answer.
+- The final answer of a stream has all pieces of `reasoning_details`. Python keeps only the last one, and the next request is then not
+  complete.
+- One answer has one id, also when a service sends another one in each piece.
+- When a service gives each call the number 0, a new id with a name starts a new call.
+- An error in a body with a status of success is an error.
+- A whole answer with one choice has the id of the answer as the id of its message. Python has it only in a stream.
+- `logprobs` and `system_fingerprint` are absent when the service sends none. In Python they are there as null.
+
+**Only in this version**
+
+- `CompletionDialect` holds what another service does in its own way. `ReasoningField` is ready for services that send the reasoning of the
+  model as a text, for example in the field `reasoning_content`.
+
+## OpenAI Embeddings client
+
+- An answer that does not have one vector for each text is an error. Python gives what came, so a vector can belong to another text.
+- A refusal has a kind for embedding clients, for example `IntegrationInvalidAuth`. Python gives the exception of the OpenAI library.
+- Both forms of a vector (`base64` and numbers) are read, whatever the request asked for.
+- A text for `base64` that has a wrong letter is an error. Python drops the letter and reads the rest.
 
 ## MCP servers
 
@@ -117,6 +270,18 @@ This file lists what this version does in another way on purpose.
 - A result that belongs to no call does not go to the model.
 - A call that was hidden from the caller and needs an approval asks again.
 - An id that the caller wrote is short and without line ends in the log.
+- A call that waits for the caller a second time, because its tool changed, is once in the request. Python sends it two times.
+
+## Late messages and progress
+
+- A late message stays in the session until an answer carries it, a history has it, or the run ends well. After a drop or an error the
+  next run sends it. Python loses it. When the service refuses the request as wrong or as not allowed, only the error has the message.
+
+**Only in this version**
+
+- `ToolContext::progress` shows the reader how far a tool is. The model and the session never get it.
+- A `ToolGate` looks at each new call before a person is asked, before the caller gets it and before it runs. It can refuse or answer the
+  call. It cannot approve one. `SkillsProvider::require_skill` uses it.
 
 ## Anthropic client
 

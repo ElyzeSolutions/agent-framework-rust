@@ -1,0 +1,9 @@
+[[exclude]]
+reason = "Python closes a client that the provider made itself, and leaves a client of the caller open. In Rust the connections close when the last owner drops the client, so nobody opens or closes a provider."
+tests = [
+  "mem0/tests/test_mem0_context_provider.py::TestInit::test_provided_client_not_flagged_for_close",
+  "mem0/tests/test_mem0_context_provider.py::TestContextManager::test_aenter_delegates_to_client",
+  "mem0/tests/test_mem0_context_provider.py::TestContextManager::test_aexit_closes_auto_created_client",
+  "mem0/tests/test_mem0_context_provider.py::TestContextManager::test_aexit_does_not_close_provided_client",
+  "mem0/tests/test_mem0_context_provider.py::TestContextManager::test_async_with_syntax",
+]

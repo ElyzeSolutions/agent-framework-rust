@@ -1,0 +1,135 @@
+//! Cuts the bytes of a body into lines, and lines into server-sent events.
+//!
+//! The network cuts a body anywhere, also inside a letter or between `\r` and `\n`. So the readers keep bytes and look at each byte one
+//! time only. An image of some megabytes in one event costs no more than its length.
+
+use std::mem::{replace, take};
+
+use bytes::Bytes;
+
+/// Reads lines from parts of a body. A line ends with `\n`, `\r\n` or `\r`.
+#[derive(Debug, Default)]
+pub struct LineReader {
+    line: Vec<u8>,
+    /// The last byte was `\r`. A `\n` after it belongs to the same line end.
+    after_return: bool,
+    /// The first line was read. Only before it a byte order mark can stand.
+    started: bool,
+}
+
+impl LineReader {
+    /// Reads the next part of the body and gives each line that is complete now to `line`.
+    pub fn read(&mut self, mut part: &[u8], mut line: impl FnMut(&[u8])) {
+        if part.is_empty() {
+            return;
+        }
+        if take(&mut self.after_return) {
+            part = part.strip_prefix(b"\n").unwrap_or(part);
+        }
+        while let Some(end) = part.iter().position(|byte| matches!(byte, b'\n' | b'\r')) {
+            let (last, rest) = part.split_at(end);
+            self.line.extend_from_slice(last);
+            self.end_line(&mut line);
+            part = match rest {
+                [b'\r'] => {
+                    self.after_return = true;
+                    &[]
+                }
+                [b'\r', b'\n', rest @ ..] | [_, rest @ ..] => rest,
+                [] => &[],
+            };
+        }
+        self.line.extend_from_slice(part);
+    }
+
+    /// The body ended. Gives the last line when its line end is missing.
+    pub fn finish(&mut self, line: impl FnMut(&[u8])) {
+        if !self.line.is_empty() {
+            self.end_line(line);
+        }
+    }
+
+    fn end_line(&mut self, mut line: impl FnMut(&[u8])) {
+        let mark: &[u8] = if replace(&mut self.started, true) {
+            b""
+        } else {
+            b"\xEF\xBB\xBF"
+        };
+        line(self.line.strip_prefix(mark).unwrap_or(&self.line));
+        // The next line uses the memory of this one again.
+        self.line.clear();
+    }
+}
+
+/// One server-sent event.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Event {
+    /// The name of the event. It is empty when the service writes none.
+    pub name: String,
+    /// The lines of data, joined with a line break.
+    pub data: Bytes,
+}
+
+/// Reads server-sent events from parts of a body.
+#[derive(Debug, Default)]
+pub struct EventReader {
+    lines: LineReader,
+    open: OpenEvent,
+}
+
+#[derive(Debug, Default)]
+struct OpenEvent {
+    name: String,
+    data: Vec<u8>,
+    has_data: bool,
+}
+
+impl EventReader {
+    /// Reads the next part of the body and adds each event that is complete now.
+    pub fn read(&mut self, part: &[u8], events: &mut Vec<Event>) {
+        let open = &mut self.open;
+        self.lines.read(part, |line| events.extend(open.line(line)));
+    }
+
+    /// The body ended. Gives the last event when its empty line is missing. It can be cut.
+    pub fn finish(&mut self) -> Option<Event> {
+        let open = &mut self.open;
+        // The last line has no line end, so it is not empty and ends no event.
+        self.lines.finish(|line| {
+            open.line(line);
+        });
+        open.end()
+    }
+}
+
+impl OpenEvent {
+    fn line(&mut self, line: &[u8]) -> Option<Event> {
+        if line.is_empty() {
+            return self.end();
+        }
+        let end = line.iter().position(|byte| *byte == b':');
+        let (field, value) = line.split_at(end.unwrap_or(line.len()));
+        let value = value.strip_prefix(b":").unwrap_or(value);
+        let value = value.strip_prefix(b" ").unwrap_or(value);
+        match field {
+            b"data" => {
+                if replace(&mut self.has_data, true) {
+                    self.data.push(b'\n');
+                }
+                self.data.extend_from_slice(value);
+            }
+            b"event" => self.name = String::from_utf8_lossy(value).into_owned(),
+            // A comment keeps the connection alive. No other field matters to a client that never connects again.
+            _ => {}
+        }
+        None
+    }
+
+    fn end(&mut self) -> Option<Event> {
+        let (name, data) = (take(&mut self.name), take(&mut self.data));
+        take(&mut self.has_data).then(|| Event {
+            name,
+            data: data.into(),
+        })
+    }
+}

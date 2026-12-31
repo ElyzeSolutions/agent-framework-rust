@@ -15,3 +15,5 @@ pub const OPEN_BATCH: &str = "_open_function_batch";
 /// True while a workflow runs the agent. Then a history does not save the results of tools that wait next to a call for a computer:
 /// the workflow gives them back together with the answer of the computer.
 pub const DEFERRED_RESULTS: &str = "workflow.defer_computer_function_results";
+/// Late messages that a run took and that no answer has carried. The Python version does not know it and keeps it.
+pub const TAKEN_MESSAGES: &str = "_taken_late_messages";

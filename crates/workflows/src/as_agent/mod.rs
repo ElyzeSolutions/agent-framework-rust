@@ -20,7 +20,6 @@ mod run;
 mod show;
 mod talk;
 
-use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::Arc;
 
@@ -93,26 +92,27 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
         run::start(self.clone(), request)
     }
 
-    /// With the ones of the agents inside: a workflow can give its session to them, and a host cannot see them.
+    /// Those of its own providers. The agents inside work in sessions of their own, and nothing of this session reaches them.
     fn provider_keys(&self) -> Vec<String> {
-        let own = self.0.providers.iter().map(|one| one.id().to_owned());
-        self.with_inner(own, |agent| agent.provider_keys())
+        let all = self.0.providers.iter();
+        all.map(|one| one.id().to_owned()).collect()
     }
 
-    /// The approvals of the agents inside. The workflow keeps its own questions in its state.
+    /// Nothing. The workflow keeps its questions in its state, and the approvals of an agent inside are in the session of that agent.
+    /// With their names, a tool could not share its session with the workflow: most agents have the same key.
     fn approval_keys(&self) -> Vec<String> {
-        self.with_inner(std::iter::empty(), |agent| agent.approval_keys())
+        Vec::new()
     }
 
-    /// The handles of the services of the agents inside.
+    /// Nothing. The service handles of the agents inside are in their own sessions.
     fn session_keys(&self) -> Vec<String> {
-        self.with_inner(std::iter::empty(), |agent| agent.session_keys())
+        Vec::new()
     }
 
+    /// Those of its own histories, for the same reason as [`provider_keys`](Agent::provider_keys).
     fn history_keys(&self) -> Vec<String> {
-        let own = self.0.providers.histories();
-        let own = own.map(|history| history.store.id().to_owned());
-        self.with_inner(own, |agent| agent.history_keys())
+        let all = self.0.providers.histories();
+        all.map(|history| history.store.id().to_owned()).collect()
     }
 
     fn state_ids(&self) -> Vec<StateId> {
@@ -147,19 +147,6 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
     /// Not known, for the same reason as [`setup`](Agent::setup).
     fn service_keeps(&self, _: &ChatOptions) -> Option<bool> {
         None
-    }
-}
-
-impl<W: Hosted> WorkflowAgent<W> {
-    /// The own keys and the ones of the agents inside, each one time.
-    fn with_inner(
-        &self,
-        own: impl Iterator<Item = String>,
-        keys: impl Fn(&dyn Agent) -> Vec<String>,
-    ) -> Vec<String> {
-        let inner = self.0.workflow.agents().into_iter();
-        let all: BTreeSet<_> = own.chain(inner.flat_map(|agent| keys(&*agent))).collect();
-        all.into_iter().collect()
     }
 }
 

@@ -55,6 +55,7 @@ impl ExecutorBuilder {
                 held_agents: Vec::new(),
                 held_state: Vec::new(),
                 session: None,
+                remembers: false,
                 owner: Owner::new(),
                 lock: Mutex::new(()),
                 state: StateId::new(),
@@ -101,6 +102,13 @@ impl ExecutorBuilder {
     /// Names memories that the handlers use, for example the ones behind a [`Tool`](agent_framework_core::Tool::state_ids).
     pub fn holds_state(mut self, memories: impl IntoIterator<Item = StateId>) -> Self {
         self.inner.held_state.extend(memories);
+        self
+    }
+
+    /// Says that the handlers remember what a caller wrote, for example in the shared state. A server then lets only one person use the
+    /// workflow. An executor with an agent, or with something to [forget](Self::on_forget), says it by itself.
+    pub const fn remembers_caller(mut self) -> Self {
+        self.inner.remembers = true;
         self
     }
 

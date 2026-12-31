@@ -1,7 +1,7 @@
 //! What a workflow from a definition holds: a server asks for it before two people use it.
 
 use agent_framework_agent::AgentTool;
-use agent_framework_core::{Agent as _, StateId};
+use agent_framework_core::{Agent as _, OwnState as _, Owner, StateId};
 use agent_framework_declarative::WorkflowFactory;
 use agent_framework_testkit::ActingAgent;
 use agent_framework_workflows::Workflow;
@@ -35,4 +35,13 @@ fn a_workflow_names_the_memory_of_the_agents_and_tools_that_it_calls() {
         let workflow = workflow(&agent, &action);
         assert_eq!(workflow.state_ids().contains(&memory), is_held, "{action}");
     }
+}
+
+/// The next input goes on with the variables of the last one, also without an agent.
+#[test]
+fn a_workflow_from_a_definition_belongs_to_the_first_one() {
+    let end = json!({"kind": "EndWorkflow"});
+    let owners = workflow(&ActingAgent::saying("ok"), &end).owners();
+    assert!(Owner::claim(&owners, Some("anna")));
+    assert!(!Owner::claim(&owners, Some("ben")));
 }

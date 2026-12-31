@@ -1,0 +1,12 @@
+[[exclude]]
+reason = "A Rust client has no context manager. When nobody has the client any more, its connections close."
+tests = [
+    "ag-ui/tests/ag_ui/test_ag_ui_client.py::TestAGUIChatClient::test_context_manager_closes_owned_http_client",
+    "ag-ui/tests/ag_ui/test_ag_ui_client.py::TestAGUIChatClient::test_client_context_manager",
+]
+
+[[exclude]]
+reason = "The test lets the end of a body fail. In Rust a body is dropped, and that cannot fail."
+tests = [
+    "ag-ui/tests/ag_ui/test_ag_ui_client.py::TestAGUIChatClient::test_http_body_aclose_error_propagates_without_primary_failure",
+]

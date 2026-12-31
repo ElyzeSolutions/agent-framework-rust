@@ -1,0 +1,13 @@
+[[exclude]]
+reason = "In Python a program must close the connections of a client. In Rust they close when the last clone of the client is dropped, so there is no call that a test could check."
+tests = [
+  "foundry/tests/foundry/test_foundry_embedding_client.py::TestRawFoundryEmbeddingClient::test_models_client_is_closed",
+  "foundry/tests/foundry/test_foundry_embedding_client.py::TestRawFoundryEmbeddingClient::test_owned_project_client_is_closed",
+]
+
+[[exclude]]
+reason = "The test calls the real service and needs a login. Our tests never do that. Other tests check the same requests without the service."
+tests = [
+  "foundry/tests/foundry/test_foundry_embedding_client.py::TestFoundryEmbeddingIntegration::test_text_embedding_live",
+  "foundry/tests/foundry/test_foundry_embedding_client.py::TestFoundryProjectEmbeddingIntegration::test_text_embedding_live",
+]

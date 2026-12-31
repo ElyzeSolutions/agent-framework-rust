@@ -32,6 +32,8 @@ struct Marker {
     /// The answer from the marked updates. The client joins its own copies, which have no ids. With two calls under one `call_id`
     /// it cannot keep them apart.
     joiner: ChatResponseJoiner,
+    /// A part got its id here, or another merge mode. When the client gave all ids itself, its own answer stays as it is.
+    is_changed: bool,
     is_broken: bool,
 }
 
@@ -75,7 +77,7 @@ impl StreamWatch<ChatResponseUpdate, ChatResponse> for Marker {
 
     fn end(&mut self, end: Result<ChatResponse>) -> BoxFuture<'_, Result<ChatResponse>> {
         let joiner = std::mem::take(&mut self.joiner);
-        let is_joined = !self.calls.is_empty() && !self.is_broken;
+        let is_joined = self.is_changed && !self.is_broken;
         let end = end.map(|mut response| {
             if is_joined && let Ok(joined) = joiner.finish() {
                 response.messages = joined.messages;
@@ -94,6 +96,7 @@ impl Marker {
         let Some(call) = content.as_function_call_mut() else {
             return;
         };
+        self.is_changed |= call.id.is_none();
         let before = self.before(call);
         let part = before
             .and_then(|index| self.calls.get(index))
@@ -113,6 +116,7 @@ impl Marker {
         if matches!(part, Part::Repeated) {
             // Without it, each reader that joins the parts would have the arguments two times.
             content.merge_mode = Some(MergeMode::Replace);
+            self.is_changed = true;
         }
     }
 

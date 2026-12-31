@@ -5,6 +5,7 @@ mod approval_authority;
 mod call_parts;
 mod equal_things;
 mod events;
+mod given_ids;
 mod hostile_input;
 mod injection;
 mod late_messages;

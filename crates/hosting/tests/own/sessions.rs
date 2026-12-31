@@ -1,0 +1,150 @@
+use std::sync::Arc;
+
+use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::{AgentStream, RunRequest, StopToken};
+use agent_framework_hosting::{AgentState, Owner, RecentSessions, ShelfLimits};
+use agent_framework_testkit::{Act, ScriptedAgent, in_time};
+
+fn owner(name: &str) -> Owner {
+    Owner::new(name).unwrap()
+}
+
+/// One run in the session of a conversation. It gives how many runs the session has seen.
+async fn run(state: &AgentState, name: &str, id: &str) -> Result<u64> {
+    let stop = StopToken::new();
+    let key = state.key(&owner(name), id)?;
+    let session = state.open(&key, &stop).await?;
+    let agent = state.agent().await?;
+    let request = RunRequest::new("hello");
+    session
+        .run(&*agent, request, &stop, AgentStream::finish)
+        .await?;
+    Ok(session.session().get("runs")?.unwrap_or_default())
+}
+
+#[tokio::test]
+async fn the_same_id_of_another_owner_is_another_session() {
+    let agent = ScriptedAgent::saying("ok");
+    let state = AgentState::new(agent.clone());
+
+    assert_eq!(run(&state, "ana", "chat").await.unwrap(), 1);
+    assert_eq!(run(&state, "ana", "chat").await.unwrap(), 2);
+    assert_eq!(run(&state, "ben", "chat").await.unwrap(), 1);
+
+    // A history outside of the agent uses the id of the session.
+    let requests = agent.requests();
+    let ids = requests
+        .iter()
+        .map(|run| run.session.as_ref().unwrap().id());
+    let ids: Vec<_> = ids.collect();
+    assert_eq!(ids[0], ids[1]);
+    assert_ne!(ids[0], ids[2]);
+}
+
+#[tokio::test]
+async fn two_agents_with_one_store_have_their_own_sessions() {
+    let store = Arc::new(RecentSessions::default());
+    let named =
+        |name: &str| ScriptedAgent::saying("ok").with_info(|info| info.name = Some(name.into()));
+    let first = AgentState::new(named("first")).sessions(Arc::<RecentSessions>::clone(&store) as _);
+    let second =
+        AgentState::new(named("second")).sessions(Arc::<RecentSessions>::clone(&store) as _);
+
+    assert_eq!(run(&first, "ana", "chat").await.unwrap(), 1);
+    assert_eq!(run(&second, "ana", "chat").await.unwrap(), 1);
+    assert_eq!(store.len(), 2);
+}
+
+#[tokio::test]
+async fn runs_in_one_conversation_wait_for_each_other() {
+    let state = AgentState::new(ScriptedAgent::saying("ok"));
+
+    let runs = (0..20).map(|_| run(&state, "ana", "chat"));
+    in_time(futures_util::future::join_all(runs)).await;
+
+    assert_eq!(run(&state, "ana", "chat").await.unwrap(), 21);
+    assert_eq!(state.busy_sessions(), 0);
+}
+
+#[tokio::test]
+async fn a_failed_run_saves_its_session_too() {
+    let error = Error::new(ErrorKind::Agent, "no");
+    let agent = ScriptedAgent::new(Act::Break(Vec::new(), error)).then(Act::say("ok"));
+    let state = AgentState::new(agent);
+
+    assert_eq!(
+        run(&state, "ana", "chat").await.unwrap_err().message(),
+        "no"
+    );
+    assert_eq!(run(&state, "ana", "chat").await.unwrap(), 2);
+}
+
+#[tokio::test]
+async fn a_run_that_waits_for_its_turn_can_be_stopped() {
+    let state = AgentState::new(ScriptedAgent::saying("ok"));
+    let key = state.key(&owner("ana"), "chat").unwrap();
+    let first = state.open(&key, &StopToken::new()).await.unwrap();
+
+    let stop = StopToken::new();
+    let second = state.open(&key, &stop);
+    let stopper = async { stop.stop("gone") };
+    let (second, ()) = in_time(async { tokio::join!(second, stopper) }).await;
+
+    assert_eq!(second.unwrap_err().kind(), ErrorKind::Cancelled);
+    drop(first);
+    in_time(state.open(&key, &StopToken::new())).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_known_session_is_not_made_and_can_get_another_key() {
+    let state = AgentState::new(ScriptedAgent::saying("ok"));
+    let ana = owner("ana");
+    let (old, new) = (state.key(&ana, "a").unwrap(), state.key(&ana, "b").unwrap());
+    let stop = StopToken::new();
+    assert!(state.open_known(&old, &stop).await.unwrap().is_none());
+    assert_eq!(run(&state, "ana", "a").await.unwrap(), 1);
+
+    let mut session = state.open_known(&old, &stop).await.unwrap().unwrap();
+    session.keep_as(new);
+    session.session().set("runs", 7_u64);
+    session.save().await.unwrap();
+    drop(session);
+
+    assert_eq!(run(&state, "ana", "a").await.unwrap(), 2);
+    assert_eq!(run(&state, "ana", "b").await.unwrap(), 8);
+}
+
+#[tokio::test]
+async fn the_sessions_in_memory_have_a_limit() {
+    let limits = ShelfLimits {
+        entries: 3,
+        idle: None,
+    };
+    let store = Arc::new(RecentSessions::new(limits));
+    let state = AgentState::new(ScriptedAgent::saying("ok"))
+        .sessions(Arc::<RecentSessions>::clone(&store) as _);
+
+    for at in 0..10 {
+        run(&state, "ana", &format!("chat-{at}")).await.unwrap();
+    }
+
+    assert_eq!(store.len(), 3);
+    assert_eq!(run(&state, "ana", "chat-9").await.unwrap(), 2);
+    assert_eq!(run(&state, "ana", "chat-0").await.unwrap(), 1);
+}
+
+#[tokio::test]
+async fn a_factory_that_failed_is_asked_again() {
+    let calls = std::sync::atomic::AtomicUsize::new(0);
+    let state = AgentState::from_factory("a", move || {
+        let call = calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        std::future::ready(if call == 0 {
+            Err(Error::new(ErrorKind::Agent, "not yet"))
+        } else {
+            Ok(ScriptedAgent::saying("ok"))
+        })
+    });
+
+    assert!(state.agent().await.is_err());
+    assert!(state.agent().await.is_ok());
+}

@@ -1,17 +1,77 @@
 //! What comes out of a step: outputs, progress and messages for the next executors.
 
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_workflows::{
-    AgentExecutorResponse, DataValue, MessageKind, SubWorkflow, WorkflowEvent, WorkflowMessage,
-    Yielded,
+    AgentExecutorResponse, DataValue, ErrorDetails, MessageKind, SubWorkflow, WorkflowEvent,
+    WorkflowMessage, Yielded,
 };
 
+use super::super::agents::Reply;
 use super::super::ledger::with_address;
-use super::super::replay::at_once;
-use super::super::wire::InnerResult;
-use super::{Child, Finished, Flow, Outcome, Wave};
+use super::super::replay::{StepFailure, StepResult, at_once};
+use super::super::wire::{InnerResult, StepOutput};
+use super::{Child, Finished, Flow, Job, Outcome, Wave};
 
 impl Flow<'_> {
+    /// Takes the result of a step. Its requests are open from now on, and all else counts at the end of the wave.
+    pub(super) fn finish(&mut self, job: Job) -> Result<Finished> {
+        let result = self.replay.result(&job.step);
+        let id = job.executor.id().to_owned();
+        let result = if let Some(turn) = job.turn {
+            let reply = self.agents.finish(&id, turn, result);
+            match reply.map_err(|error| self.failed(&id, error))? {
+                Reply::Answer(answer) => Outcome::Agent(answer),
+                Reply::Questions(contents) => {
+                    for request in self.questions.ask_all(&id, contents)? {
+                        self.tell(WorkflowEvent::Request(request))?;
+                    }
+                    Outcome::Asked
+                }
+            }
+        } else {
+            let output = StepOutput::read(self.succeeded(&id, result)?.as_deref())?;
+            if output.is_admitted {
+                if let Some(request) = &job.delivery.message.request {
+                    self.questions.close(&request.request_id);
+                }
+                if let Some(memory) = &output.memory {
+                    self.memories.insert(id, memory.clone());
+                }
+                for event in &output.events {
+                    if let WorkflowEvent::Request(request) = event {
+                        self.questions.ask(request.clone())?;
+                    }
+                }
+            }
+            Outcome::Step(output)
+        };
+        Ok(Finished {
+            place: job.place,
+            executor: job.executor,
+            delivery: job.delivery,
+            result,
+        })
+    }
+
+    pub(super) fn succeeded(&self, executor: &str, result: StepResult) -> Result<Option<String>> {
+        result.map_err(|StepFailure { kind, message }| {
+            let text = format!("Executor '{executor}' failed: {message}");
+            tracing::debug!(executor, kind, "a step of a durable workflow failed");
+            self.failed(executor, Error::new(ErrorKind::Workflow, text))
+        })
+    }
+
+    pub(super) fn failed(&self, executor: &str, error: Error) -> Error {
+        let mut details = ErrorDetails::new(&error, false);
+        details.executor_id = Some(executor.to_owned());
+        let event = WorkflowEvent::ExecutorFailed {
+            executor_id: executor.into(),
+            details,
+        };
+        // The run ends with this error, and the event is only for its reader.
+        self.tell(event).err().unwrap_or(error)
+    }
+
     /// Shows and routes what a step gave.
     pub(super) fn settle(&mut self, done: Finished, next: &mut Wave) -> Result<()> {
         let id = done.executor.id().to_owned();
@@ -23,7 +83,7 @@ impl Flow<'_> {
                     self.give(&id, DataValue::new(answer.agent_response.clone()))?;
                 }
                 self.completed(&id)?;
-                self.route(WorkflowMessage::new(answer, id), input, "", next)?;
+                self.route(&WorkflowMessage::new(answer, id), input, "", next)?;
             }
             Outcome::Step(output) if !output.is_admitted => {}
             Outcome::Step(output) => {
@@ -46,7 +106,7 @@ impl Flow<'_> {
                 self.completed(&id)?;
                 for mut message in output.messages {
                     message.data = with_address(message.data);
-                    self.route(message, input, "", next)?;
+                    self.route(&message, input, "", next)?;
                 }
             }
         }
@@ -73,7 +133,7 @@ impl Flow<'_> {
         self.completed(id)?;
         for data in result.outputs {
             let message = WorkflowMessage::new(with_address(data), id);
-            self.route(message, &child.data, &child.instance, next)?;
+            self.route(&message, &child.data, &child.instance, next)?;
         }
         Ok(())
     }
@@ -113,7 +173,7 @@ impl Flow<'_> {
 
     pub(super) fn route(
         &mut self,
-        message: WorkflowMessage,
+        message: &WorkflowMessage,
         input: &DataValue,
         scope: &str,
         next: &mut Wave,

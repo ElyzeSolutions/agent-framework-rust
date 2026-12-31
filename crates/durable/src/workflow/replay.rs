@@ -92,8 +92,12 @@ struct Past {
     /// The actions that the scheduler has already, in their order.
     known: Vec<(i32, Known)>,
     is_suspended: bool,
-    terminated: Option<Option<String>>,
+    /// The reason, when somebody ended the run.
+    terminated: Option<Terminated>,
 }
+
+/// The order to end the run, with its reason.
+struct Terminated(Option<String>);
 
 /// An action in the history, as far as it must be the same again.
 #[derive(Debug, PartialEq, Eq)]
@@ -185,7 +189,7 @@ impl Past {
             }
             Event::ExecutionSuspended(_) => self.is_suspended = true,
             Event::ExecutionResumed(_) => self.is_suspended = false,
-            Event::ExecutionTerminated(end) => self.terminated = Some(end.input),
+            Event::ExecutionTerminated(end) => self.terminated = Some(Terminated(end.input)),
             _ => {}
         }
     }
@@ -423,7 +427,7 @@ where
     if is_suspended {
         // The first turn after the pause makes these actions again.
         actions.clear();
-    } else if let Some(reason) = terminated {
+    } else if let Some(Terminated(reason)) = terminated {
         // Nobody would read the results of new steps.
         actions = vec![(next, terminate(reason))];
     } else if let Poll::Ready(end) = end {

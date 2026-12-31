@@ -86,7 +86,8 @@ impl WorkflowPlace {
 
 /// Marks the input of a new run with the version of this protocol.
 pub(super) fn wrap(input: Value) -> Value {
-    json!({ VERSION_KEY: VERSION, INPUT: input })
+    let version = (VERSION_KEY.to_owned(), json!(VERSION));
+    Value::Object([version, (INPUT.to_owned(), input)].into_iter().collect())
 }
 
 fn unwrap(input: Option<&str>) -> Result<Value> {
@@ -257,7 +258,6 @@ impl StepOutput {
 /// True when plain JSON of the outside can be a value of this type. The types with a name of the author are left to the handler.
 pub(super) fn fits(value: &Value, kind: &DataType) -> bool {
     match kind {
-        DataType::Any => true,
         DataType::Named(name) => match &**name {
             "string" => value.is_string(),
             "boolean" => value.is_boolean(),
@@ -275,7 +275,7 @@ pub(super) fn fits(value: &Value, kind: &DataType) -> bool {
             items.is_some_and(|items| items.values().all(|one| fits(one, item)))
         }
         DataType::OneOf(kinds) => kinds.iter().any(|kind| fits(value, kind)),
-        // A newer kind of type: the handler decides.
+        // Any value, or a newer kind of type: the handler decides.
         _ => true,
     }
 }

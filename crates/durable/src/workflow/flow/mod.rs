@@ -13,16 +13,16 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_workflows::{
-    DataValue, Delivery, EdgeRunner, ErrorDetails, Executor, MessageKind, SubWorkflow, Workflow,
-    WorkflowEvent, WorkflowMessage, internal_source,
+    DataValue, Delivery, EdgeRunner, Executor, MessageKind, SubWorkflow, Workflow, WorkflowEvent,
+    WorkflowMessage, internal_source,
 };
 use serde_json::Value;
 
-use super::agents::{Agents, Reply, Turn};
+use super::agents::{Agents, Turn};
 use super::ledger::with_address;
 use super::progress::{Progress, WorkflowPhase};
 use super::questions::{Admitted, Questions};
-use super::replay::{Replay, Start, Step, StepFailure, StepResult};
+use super::replay::{Replay, Start, Step};
 use super::wire::{
     InnerResult, Input, StepInput, StepOutput, WorkflowPlace, first_message, inner_input,
 };
@@ -127,10 +127,7 @@ struct Flow<'a> {
 
 /// Runs a workflow from its start to its end, and gives its outputs as JSON text.
 pub(super) async fn run(plan: Arc<Plan>, replay: Replay, start: Start) -> Result<String> {
-    let progress = Rc::new(RefCell::new(Progress {
-        shows_events: plan.shows_events,
-        ..Progress::default()
-    }));
+    let progress = Rc::new(RefCell::new(Progress::new(plan.shows_events)));
     let status = Rc::clone(&progress);
     replay.show(move || status.borrow().to_json());
     let result = async {
@@ -403,68 +400,6 @@ impl<'a> Flow<'a> {
             step,
         });
         Ok(())
-    }
-
-    /// Takes the result of a step. Its requests are open from now on, and all else counts at the end of the wave.
-    fn finish(&mut self, job: Job) -> Result<Finished> {
-        let result = self.replay.result(&job.step);
-        let id = job.executor.id().to_owned();
-        let result = match job.turn {
-            Some(turn) => {
-                let reply = self.agents.finish(&id, turn, result);
-                match reply.map_err(|error| self.failed(&id, error))? {
-                    Reply::Answer(answer) => Outcome::Agent(answer),
-                    Reply::Questions(contents) => {
-                        for request in self.questions.ask_all(&id, contents)? {
-                            self.tell(WorkflowEvent::Request(request))?;
-                        }
-                        Outcome::Asked
-                    }
-                }
-            }
-            None => {
-                let output = StepOutput::read(self.succeeded(&id, result)?.as_deref())?;
-                if output.is_admitted {
-                    if let Some(request) = &job.delivery.message.request {
-                        self.questions.close(&request.request_id);
-                    }
-                    if let Some(memory) = &output.memory {
-                        self.memories.insert(id, memory.clone());
-                    }
-                    for event in &output.events {
-                        if let WorkflowEvent::Request(request) = event {
-                            self.questions.ask(request.clone())?;
-                        }
-                    }
-                }
-                Outcome::Step(output)
-            }
-        };
-        Ok(Finished {
-            place: job.place,
-            executor: job.executor,
-            delivery: job.delivery,
-            result,
-        })
-    }
-
-    fn succeeded(&self, executor: &str, result: StepResult) -> Result<Option<String>> {
-        result.map_err(|StepFailure { kind, message }| {
-            let text = format!("Executor '{executor}' failed: {message}");
-            tracing::debug!(executor, kind, "a step of a durable workflow failed");
-            self.failed(executor, Error::new(ErrorKind::Workflow, text))
-        })
-    }
-
-    fn failed(&self, executor: &str, error: Error) -> Error {
-        let mut details = ErrorDetails::new(&error, false);
-        details.executor_id = Some(executor.to_owned());
-        let event = WorkflowEvent::ExecutorFailed {
-            executor_id: executor.into(),
-            details,
-        };
-        // The run ends with this error, and the event is only for its reader.
-        self.tell(event).err().unwrap_or(error)
     }
 
     /// Waits for an answer from outside or for the end of an inner workflow. `None`: the run is at its end.

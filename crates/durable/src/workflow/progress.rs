@@ -66,7 +66,7 @@ pub(super) struct Progress {
     pub(super) phase: WorkflowPhase,
     pub(super) iteration: usize,
     /// `false`: the status has no events, because the host has little room for it.
-    pub(super) shows_events: bool,
+    shows_events: bool,
     events: VecDeque<Value>,
     bytes: usize,
     dropped: usize,
@@ -75,6 +75,13 @@ pub(super) struct Progress {
 }
 
 impl Progress {
+    pub(super) fn new(shows_events: bool) -> Self {
+        Self {
+            shows_events,
+            ..Self::default()
+        }
+    }
+
     pub(super) fn add(&mut self, event: WorkflowEvent) -> Result<()> {
         if !self.shows_events {
             return Ok(());

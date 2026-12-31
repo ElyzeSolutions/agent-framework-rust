@@ -13,7 +13,7 @@ use agent_framework_core::types::{AgentResponse, Message, Result};
 use agent_framework_workflows::{AgentExecutorResponse, DataValue, WorkflowData as _};
 use sha2::{Digest as _, Sha256};
 
-use crate::state::message_identity;
+use crate::state::{hex, message_identity};
 
 /// A message with the id of its place.
 #[derive(Clone)]
@@ -72,7 +72,7 @@ impl Ledger {
             hash.update((part.len() as u64).to_be_bytes());
             hash.update(part.as_bytes());
         }
-        format!("wf:occurrence:{:x}", hash.finalize())
+        format!("wf:occurrence:{}", hex(&hash.finalize()))
     }
 
     /// Learns the answers in a message of an executor, before the message goes to several others. `input` is what the executor got.
@@ -104,7 +104,7 @@ impl Ledger {
             return Ok(Rc::clone(known));
         }
         let mut before = Vec::new();
-        for prior in input.map(answers_in).unwrap_or_default() {
+        for prior in input.map_or_else(Vec::new, answers_in) {
             let known = self.identify(prior, None, "")?;
             // The executor only passed it on.
             if prior.downcast_ref::<AgentExecutorResponse>() == Some(answer) {

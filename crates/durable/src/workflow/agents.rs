@@ -95,15 +95,17 @@ impl Agents {
             let more = format!("{agent}/turn");
             new.extend(self.ledger.place_new(&more, input, vec![turn])?);
         }
-        let request = self.request(replay, new)?;
+        let request = Self::request(replay, new)?;
         let name = scoped_executor_id(&self.workflow, agent);
         let address = AgentSessionId::new(name, replay.instance()).with_version(self.address);
         let step = replay.call(&address.entity()?, RUN, &request.to_json()?);
         Ok(Some((Turn { input, seen }, step)))
     }
 
-    fn request(&self, replay: &Replay, new: Vec<Placed>) -> Result<RunRequest> {
-        let text = new.last().map(|one| one.message.text()).unwrap_or_default();
+    fn request(replay: &Replay, new: Vec<Placed>) -> Result<RunRequest> {
+        let text = new
+            .last()
+            .map_or_else(String::new, |one| one.message.text());
         let preview: String = text.chars().take(PREVIEW).collect();
         let mut request = RunRequest::new(preview, replay.new_id())?;
         request.created_at = Some(replay.now());

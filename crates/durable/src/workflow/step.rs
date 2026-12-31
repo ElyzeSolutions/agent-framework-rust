@@ -85,7 +85,7 @@ async fn run(workflow: &Workflow, executor: &Executor, input: StepInput) -> Resu
         return Ok(StepOutput::default());
     }
     executor.run(delivery, &context).await?;
-    let (changed, deleted) = changes(before, &context);
+    let (changed, deleted) = changes(&before, &context);
     let mut events = context.take_events();
     // The scheduler has the message already, and the other two have nothing new.
     events.retain(|event| {
@@ -126,7 +126,7 @@ fn is_admitted(executor: &Executor, message: &WorkflowMessage) -> Result<bool> {
 
 /// What the executor changed in the shared state. A value that it set again counts as a change, because another executor of the same
 /// round can have changed it, too.
-fn changes(before: JsonMap, context: &RunnerContext) -> (JsonMap, Vec<String>) {
+fn changes(before: &JsonMap, context: &RunnerContext) -> (JsonMap, Vec<String>) {
     let state = context.state();
     let pending = state.changes();
     let mut after = state.export();
@@ -139,14 +139,11 @@ fn changes(before: JsonMap, context: &RunnerContext) -> (JsonMap, Vec<String>) {
     after.retain(|key, value| before.get(key) != Some(value));
     for (key, value) in pending {
         deleted.retain(|gone| *gone != key);
-        match value {
-            Some(value) => {
-                after.insert(key, value);
-            }
-            None => {
-                after.remove(&key);
-                deleted.push(key);
-            }
+        if let Some(value) = value {
+            after.insert(key, value);
+        } else {
+            after.remove(&key);
+            deleted.push(key);
         }
     }
     (after, deleted)

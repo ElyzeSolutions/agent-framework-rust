@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_openai::response::service_error;
 use agent_framework_transport::{
@@ -47,7 +48,7 @@ impl FoundryProject {
                 Err(error) if tries < TRIES && is_short(&error) => error,
                 Err(error) => return Err(error),
             };
-            tracing::debug!(%error, tries, "the service has a problem, so the same question comes again");
+            tracing::debug!(error = %log_text(&error), tries, "the service has a problem, so the same question comes again");
             tries += 1;
             let wanted = error.downcast_ref::<ServiceError>();
             let wanted = wanted

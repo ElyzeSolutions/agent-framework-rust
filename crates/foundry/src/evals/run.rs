@@ -13,6 +13,9 @@ use tokio::time::{Instant, sleep, timeout};
 use super::{Inner, PROVIDER, read};
 use crate::chat::FOLDER;
 
+/// The most pages of results that are read. The service decides how many there are, and without a limit it could hold a program for ever.
+const MOST_PAGES: usize = 1000;
+
 /// What a run measures and the data for it.
 pub(super) struct Plan {
     pub(super) name: String,
@@ -92,6 +95,7 @@ impl Inner {
         if results.status == RunStatus::COMPLETED {
             let (items, problem) = self.items(path).await?;
             if let Some(problem) = problem {
+                // Safe in a log: `problem` is a text of this crate.
                 tracing::warn!(
                     run = results.run_id,
                     problem,
@@ -111,7 +115,7 @@ impl Inner {
         let mut items = Vec::new();
         let mut after: Option<String> = None;
         let mut seen = HashSet::new();
-        loop {
+        for _ in 0..MOST_PAGES {
             let path = match &after {
                 None => format!("{run}/output_items"),
                 Some(id) => format!("{run}/output_items?after={}", encoded(id)),
@@ -136,6 +140,7 @@ impl Inner {
             }
             after = next;
         }
+        Ok((items, Some("there are more pages than the limit")))
     }
 
     async fn create(&self, path: &str, body: &Value) -> Result<String> {

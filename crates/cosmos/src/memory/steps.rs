@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{BoxFuture, Clock};
 use agent_framework_transport::iso_time;
@@ -171,7 +172,8 @@ impl Learning {
             prompts: self.prompts.clone(),
         };
         if let Err(error) = self.processor.run(&job).await {
-            tracing::warn!(?step, %error, "Failed to process stored conversation turns");
+            // Safe in a log: `step` is a word of this crate.
+            tracing::warn!(?step, error = %log_text(&error), "Failed to process stored conversation turns");
         }
     }
 
@@ -179,7 +181,7 @@ impl Learning {
         let now = iso_time(self.clock.wall(), 6);
         increment(&*self.counters, id, user_id, thread_id, &now)
             .await
-            .inspect_err(|error| tracing::warn!(%error, "Failed to count conversation turns"))
+            .inspect_err(|error| tracing::warn!(error = %log_text(error), "Failed to count conversation turns"))
             .ok()
     }
 }

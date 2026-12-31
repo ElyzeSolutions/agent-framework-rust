@@ -11,8 +11,7 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use agent_framework_core::types::JsonMap;
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{BoxFuture, ChatClient, ChatRequest};
 
 use crate::McpError;
@@ -21,6 +20,9 @@ use crate::McpError;
 const INVALID_REQUEST: i64 = -32600;
 /// The code of JSON-RPC for a failure in this program.
 const INTERNAL_ERROR: i64 = -32603;
+
+/// All that the server gets when the model call failed.
+const NO_CONTENT: &str = "Failed to get chat message content.";
 
 /// Says whether a request of a server may go to the model.
 pub trait SamplingApproval: Send + Sync {
@@ -34,11 +36,15 @@ impl<F: Fn(&JsonMap) -> bool + Send + Sync> SamplingApproval for F {
     }
 }
 
+/// Gets the cause of an answer that failed.
+type OnFailure = Arc<dyn Fn(&Error) + Send + Sync>;
+
 /// Lets a server ask for messages of a model.
 #[derive(Clone)]
 pub struct Sampling {
     client: Arc<dyn ChatClient>,
     approval: Option<Arc<dyn SamplingApproval>>,
+    on_failure: Option<OnFailure>,
     max_tokens: Option<NonZeroU32>,
     max_requests: Option<NonZeroU32>,
 }
@@ -50,6 +56,7 @@ impl Sampling {
         Self {
             client,
             approval: None,
+            on_failure: None,
             max_tokens: NonZeroU32::new(4096),
             max_requests: NonZeroU32::new(25),
         }
@@ -59,6 +66,17 @@ impl Sampling {
     #[must_use]
     pub fn approve_with(mut self, approval: impl SamplingApproval + 'static) -> Self {
         self.approval = Some(Arc::new(approval));
+        self
+    }
+
+    /// Gets the cause when an answer for the server fails: the error of the model client or of the approval, or why the request or the
+    /// answer of the model has no form in the protocol.
+    ///
+    /// The server gets only a fixed text, because an error of the model client can have an address, an account or a part of a message. The
+    /// log has only the kind of the error. The function runs before the server gets its answer, so it must be quick.
+    #[must_use]
+    pub fn on_failure(mut self, tell: impl Fn(&Error) + Send + Sync + 'static) -> Self {
+        self.on_failure = Some(Arc::new(tell));
         self
     }
 
@@ -103,32 +121,53 @@ impl Sampler {
         }
     }
 
-    pub(crate) async fn answer(&self, request: JsonMap) -> Result<JsonMap, McpError> {
+    /// Answers a request, and tells the program why when there is no answer.
+    pub(crate) async fn answer(&self, request: JsonMap) -> Result<JsonMap, NoAnswer> {
+        let result = self.ask_model(request).await;
+        if let Err(NoAnswer {
+            cause: Some(cause), ..
+        }) = &result
+        {
+            tracing::warn!(
+                server = self.server,
+                kind = ?cause.kind(),
+                "an MCP server got no message of the model"
+            );
+            let settings = self.settings.as_ref();
+            if let Some(tell) = settings.and_then(|settings| settings.on_failure.as_ref()) {
+                tell(cause);
+            }
+        }
+        result
+    }
+
+    async fn ask_model(&self, request: JsonMap) -> Result<JsonMap, NoAnswer> {
         let Some(settings) = &self.settings else {
-            return Err(McpError::rpc(
-                INTERNAL_ERROR,
-                "No chat client available. Please set a chat client.",
-            ));
+            return Err(NoAnswer {
+                code: INTERNAL_ERROR,
+                text: "No chat client available. Please set a chat client.",
+                cause: None,
+            });
         };
         tracing::warn!(
             server = self.server,
             "an MCP server asks for a message of the model"
         );
         if !self.count(settings.max_requests) {
-            return Err(refused(
+            return Err(NoAnswer::refused(
                 "Sampling rate limit exceeded for this MCP session.",
             ));
         }
-        self.approve(settings, &request).await?;
+        approve(settings, &request).await?;
+        let failed = |text| move |cause| NoAnswer::failed(text, cause);
         let (messages, options) = convert::request(&request, settings.max_tokens)
-            .map_err(|error| McpError::rpc(INTERNAL_ERROR, error.message()))?;
+            .map_err(failed("Failed to read the sampling request."))?;
         let answer = settings.client.respond(ChatRequest::new(messages, options));
-        let answer = answer.finish().await.map_err(|error| {
-            tracing::debug!(server = self.server, kind = ?error.kind(), "the model call for an MCP server failed");
-            let text = format!("Failed to get chat message content: {}", error.message());
-            McpError::rpc(INTERNAL_ERROR, text)
-        })?;
-        convert::answer(&answer).map_err(|text| McpError::rpc(INTERNAL_ERROR, text))
+        let answer = answer.finish().await.map_err(failed(NO_CONTENT))?;
+        convert::answer(&answer).map_err(|text| {
+            let cause = Error::new(ErrorKind::ChatClientInvalidResponse, text);
+            NoAnswer::failed(text, cause)
+        })
     }
 
     /// Counts a request. `false`: the limit is reached.
@@ -139,23 +178,66 @@ impl Sampler {
             .try_update(Ordering::AcqRel, Ordering::Acquire, next)
             .is_ok()
     }
+}
 
-    async fn approve(&self, settings: &Sampling, request: &JsonMap) -> Result<(), McpError> {
-        let Some(approval) = &settings.approval else {
-            return Err(refused(
-                "Sampling request denied. MCP sampling is disabled by default for untrusted servers; provide a \
-                 'sampling_approval_callback' that approves the request to enable it.",
-            ));
-        };
-        if approval.approve(request).await.unwrap_or(false) {
-            return Ok(());
-        }
-        Err(refused(
-            "Sampling request denied by the 'sampling_approval_callback'.",
-        ))
+async fn approve(settings: &Sampling, request: &JsonMap) -> Result<(), NoAnswer> {
+    let Some(approval) = &settings.approval else {
+        return Err(NoAnswer::refused(
+            "Sampling request denied. MCP sampling is disabled by default for untrusted servers; provide a \
+             'sampling_approval_callback' that approves the request to enable it.",
+        ));
+    };
+    let no = NoAnswer::refused("Sampling request denied by the 'sampling_approval_callback'.");
+    match approval.approve(request).await {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(no),
+        // The answer for the server is the same as for a no.
+        Err(cause) => Err(NoAnswer {
+            cause: Some(cause),
+            ..no
+        }),
     }
 }
 
-fn refused(text: &str) -> McpError {
-    McpError::rpc(INVALID_REQUEST, text)
+/// Why a server gets no message. The text for the server is fixed in this program, so it can never have a part of the cause.
+#[derive(Debug)]
+pub(crate) struct NoAnswer {
+    code: i64,
+    text: &'static str,
+    cause: Option<Error>,
+}
+
+impl NoAnswer {
+    const fn refused(text: &'static str) -> Self {
+        Self {
+            code: INVALID_REQUEST,
+            text,
+            cause: None,
+        }
+    }
+
+    const fn failed(text: &'static str, cause: Error) -> Self {
+        Self {
+            code: INTERNAL_ERROR,
+            text,
+            cause: Some(cause),
+        }
+    }
+
+    /// What goes to the server.
+    pub(crate) fn for_server(&self) -> McpError {
+        McpError::rpc(self.code, self.text)
+    }
+
+    /// The error of a call of the program that needed the message. It has the cause, so it must not go to the server.
+    pub(crate) fn for_program(&self) -> McpError {
+        let cause = self.cause.as_ref().map(Error::message);
+        match cause.filter(|cause| *cause != self.text) {
+            None => self.for_server(),
+            Some(cause) => {
+                let text = self.text.trim_end_matches('.');
+                McpError::rpc(self.code, format!("{text}: {cause}"))
+            }
+        }
+    }
 }

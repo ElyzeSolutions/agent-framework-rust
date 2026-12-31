@@ -1,5 +1,6 @@
 //! Spans around the requests to a server.
 
+use agent_framework_core::telemetry::{LogPrivate, LogText, Telemetry, log_private, log_text};
 use agent_framework_core::types::Error;
 use tracing::Span;
 use tracing::field::Empty;
@@ -79,7 +80,7 @@ impl Trace {
     pub(crate) fn fail(&self, span: &Span, kind: &str, text: &str) {
         span.record("error.type", kind);
         span.record("otel.status_code", "ERROR");
-        if self.shows_text {
+        if self.shows_private_data() {
             span.record("otel.status_description", text);
         }
     }
@@ -92,14 +93,18 @@ impl Trace {
         self.fail(span, kind, error.message());
     }
 
-    /// The text of an error for a log, or only its short name.
-    pub(crate) fn log_text(&self, error: &Error) -> String {
-        if self.shows_text {
-            return error.message().to_owned();
-        }
-        error
-            .downcast_ref::<McpError>()
-            .map_or("error", McpError::name)
-            .to_owned()
+    /// The program allows private data for this server, or for the whole process.
+    fn shows_private_data(&self) -> bool {
+        self.shows_text || Telemetry::process().is_sensitive()
+    }
+
+    /// What a log line says about an error.
+    pub(crate) fn log_text<'a>(&self, error: &'a Error) -> LogText<'a> {
+        log_text(error).shown_when(self.shows_private_data())
+    }
+
+    /// A text of the server for a log line.
+    pub(crate) fn log_private<'a>(&self, text: &'a str) -> LogPrivate<'a, str> {
+        log_private(text).shown_when(self.shows_private_data())
     }
 }

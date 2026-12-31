@@ -2,11 +2,12 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_agent::{ChatAgent, SessionHistory};
-use agent_framework_core::types::{FunctionCall, JsonMap, Message, Result};
+use agent_framework_agent::{ChatAgent, SessionHistory, with_middleware};
+use agent_framework_core::types::{AgentResponse, FunctionCall, JsonMap, Message, Result};
 use agent_framework_core::{
-    AgentExt, BoxFuture, ChatContext, ContextProvider, GateAnswer, History, MiddlewareSet, Session,
-    Tool, ToolCall, ToolContext, ToolGate, Turn, from_fn,
+    Agent, AgentContext, AgentExt, AgentInfo, AgentStream, BoxFuture, ChatContext, ContextProvider,
+    GateAnswer, History, MiddlewareSet, RunRequest, Session, Tool, ToolCall, ToolContext, ToolGate,
+    Turn, from_fn,
 };
 use agent_framework_testkit::{
     FakeClient, answer, describe, in_time, results, saved_history, say, tool,
@@ -133,4 +134,44 @@ async fn the_progress_of_a_tool_is_only_for_the_reader() {
     assert_eq!(describe(&answer.messages), said);
     let history = saved_history(&session);
     assert_eq!(describe(&history), [&["user:text:go"][..], &said].concat());
+}
+
+/// An agent whose work happens somewhere else.
+struct Remote(AgentInfo);
+
+impl Agent for Remote {
+    fn info(&self) -> &AgentInfo {
+        &self.0
+    }
+
+    fn tools(&self) -> Vec<Tool> {
+        vec![tool("far", &[], |_| String::new())]
+    }
+
+    fn respond(&self, request: RunRequest) -> AgentStream {
+        with_middleware(self, request, |_| {
+            AgentStream::from_response(AgentResponse::default())
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_middleware_knows_the_tools_of_its_agent() {
+    let list = Arc::<Mutex<Vec<String>>>::default();
+    let copy = Arc::clone(&list);
+    let looks = from_fn(move |context: &mut AgentContext, next| {
+        let names = context.tools.iter().map(|tool| tool.name().to_owned());
+        copy.lock().unwrap().extend(names);
+        Box::pin(async move { next.run(context).await })
+    });
+    let set = MiddlewareSet::new().with_agent(looks);
+    let near = ChatAgent::builder(FakeClient::default());
+    let near = near.tools(tool("near", &[], |_| String::new()));
+    let near = near.build().unwrap();
+    in_time(near.run("hi").middleware(set.clone()))
+        .await
+        .unwrap();
+    let far = Remote(AgentInfo::default());
+    in_time(far.run("hi").middleware(set)).await.unwrap();
+    assert_eq!(*list.lock().unwrap(), ["near", "far"]);
 }

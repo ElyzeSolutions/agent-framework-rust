@@ -1,0 +1,185 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet` of the crate `hosting`.
+new = [
+  "AgentHostBuilderExtensionsTests.cs::AgentHostBuilderExtensionsTests::WithSessionStore_RegistersConfiguredStoreAndIsolationAsync",
+  "AgentHostBuilderExtensionsTests.cs::AgentHostBuilderExtensionsTests::WithInMemorySessionStore_RestoresSessionAcrossScopesAsync",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddChatClientAgent_MultipleCalls_RegistersMultipleAgents",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddChatClientAgent_EmptyName_ThrowsArgumentException",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddAIAgent_EmptyName_ThrowsArgumentException",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddChatClientAgent_ValidSpecialCharactersInName_Succeeds",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddAIAgent_OnHostBuilder_ResolvesWithinEachScope",
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddChatClientAgent_WithExplicitOrKeyedClient_ResolvesScopedAgentAsync",
+  "IsolationKeyProviderTests.cs::IsolationKeyProviderTests::GetIsolationKeyAsyncReturnsNonNullKeyAsync",
+  "IsolationKeyProviderTests.cs::IsolationKeyProviderTests::GetIsolationKeyAsyncReturnsNullWhenNoKeyAvailableAsync",
+  "IsolationKeyScopedAgentSessionStoreFactoryTests.cs::IsolationKeyScopedAgentSessionStoreFactoryTests::CreateStore_WithKey_DoesNotAskProviderAsync",
+  "IsolationKeyScopedAgentSessionStoreFactoryTests.cs::IsolationKeyScopedAgentSessionStoreFactoryTests::CreateStoreAsync_ReplacesIsolationKeySuppliedByCallerAsync",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_EmptyName_ThrowsArgumentException",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_ValidSpecialCharactersInName_Succeeds",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_WithoutName_UsesWorkflowName",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_IncludesWorkflowOutputInResponseAsync",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_WithName_UsesProvidedName",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_WithDifferentName_RetrievesWorkflowCorrectly",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_MultipleAgents_FromSameWorkflow",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_WithEmptyName_ThrowsArgumentException",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_CapturesOptionsAtRegistrationAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::TryGetCheckpoint_UnknownSession_ReturnsFalse",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_InvalidSessionId_ThrowsAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_FirstTurn_RunsAndRecordsCheckpointAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_SecondTurn_ResumesWithNewInputAndCompletesAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_ResumeWithPendingRequest_DoesNotBlockAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_ResumeMakesNoProgress_LogsWarningAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_CursorMiss_ResumesFromManagerLatestCheckpointAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_Factory_ConcurrentDifferentSessions_RunInParallelAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_Factory_FirstTurnThenResume_AdvancesCheckpointAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_CachedFactory_RetriesAfterFaultedBuildAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_UncachedFactory_BuildsPerRunAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_NonChatWorkflow_ResumesWithNewInputAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_ThirdTurn_KeepsAdvancingCheckpointAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeStreamingAsync_StreamsEventsAndResumesAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_AdaptsResponsesInputToTypedStartExecutorAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_ResumeWithRejectedInput_DoesNotHangAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_ResumeSuperstepWithRequestAndDownstream_DoesNotTruncateAsync",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeStreamingAsync_AbandonedAfterCheckpoint_AdvancesCursorAsync",
+]
+
+[same]
+"AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddAIAgent_RegistersKeyedSingleton" = "hosting/tests/hosting/test_state.py::TestAgentState::test_callable_target_cached_by_default"
+"AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddAIAgent_WithTransientLifetime_RegistersKeyedTransient" = "hosting/tests/hosting/test_state.py::TestAgentState::test_callable_target_cache_can_be_disabled"
+"HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddAIAgent_RegistersKeyedSingleton" = "hosting/tests/hosting/test_state.py::TestAgentState::test_callable_target_cached_by_default"
+"HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddAIAgent_WithTransientLifetime_RegistersKeyedTransient" = "hosting/tests/hosting/test_state.py::TestAgentState::test_callable_target_cache_can_be_disabled"
+
+[[skip]]
+reason = "Rust has one way to give an agent a name. The same tests are in `agent_hosting_service_collection_extensions_tests`, for the other kind of .NET builder."
+tests = [
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddChatClientAgent_MultipleCalls_RegistersMultipleAgents",
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddChatClientAgent_EmptyName_ThrowsArgumentException",
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddChatClientAgent_ValidSpecialCharactersInName_Succeeds",
+]
+
+[[skip]]
+reason = "Null checks: Rust has no null, so the compiler refuses these calls."
+tests = [
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddChatClientAgent_NullBuilder_ThrowsArgumentNullException",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddChatClientAgent_NullName_ThrowsArgumentNullException",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddChatClientAgentWithKey_NullName_ThrowsArgumentNullException",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddAIAgentWithFactory_NullBuilder_ThrowsArgumentNullException",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddAIAgentWithFactory_NullName_ThrowsArgumentNullException",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddAIAgentWithFactory_NullFactory_ThrowsArgumentNullException",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::Constructor_WithNullHttpContextAccessor_Throws",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::RequiresClaimType_NotNull",
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddChatClientAgent_NullBuilder_ThrowsArgumentNullException",
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddChatClientAgent_NullName_ThrowsArgumentNullException",
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddChatClientAgentWithKey_NullName_ThrowsArgumentNullException",
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddAIAgentWithFactory_NullBuilder_ThrowsArgumentNullException",
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddAIAgentWithFactory_NullName_ThrowsArgumentNullException",
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddAIAgentWithFactory_NullFactory_ThrowsArgumentNullException",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_NullBuilder_ThrowsArgumentNullException",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_NullName_ThrowsArgumentNullException",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_NullFactory_ThrowsArgumentNullException",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::Constructor_NullFactory_Throws",
+]
+
+[[skip]]
+reason = "The claims of a signed-in user are types of ASP.NET. A Rust program reads its own claims in the function that it gives to `OwnerRule`. That a request without an owner, or with a blank one, is refused has a test in `isolation_key_provider_tests`."
+tests = [
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::UsesDefaultOptionsWhenNull",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::RequiresClaimType_NotEmpty",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::RequiresClaimType_NotWhitespace",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::UseClaimsBasedAgentIsolation_WithoutHttpContextAccessor_ThrowsOnResolution",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::GetIsolationKeyAsyncExtractsDefaultClaimTypeAsync",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::GetIsolationKeyAsyncIgnoresNameClaimByDefaultAsync",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::GetIsolationKeyAsyncUsesCustomClaimTypeAsync",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::GetIsolationKeyAsync_OptionsChangedAfterConstruction_UsesOriginalClaimTypeAsync",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::GetIsolationKeyAsyncReturnsNullWhenClaimMissingAsync",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::GetIsolationKeyAsyncReturnsNullWhenHttpContextOrIdentityMissingAsync",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::GetIsolationKeyAsyncReturnsFirstMatchingClaimAsync",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::GetIsolationKeyAsyncReturnsNullForEmptyClaimValueAsync",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::GetIsolationKeyAsyncDistinctForPrincipalsSharingNameClaimAsync",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::GetIsolationKeyAsyncReturnsNullWhenUserNotAuthenticatedAsync",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::GetIsolationKeyAsyncIgnoresClaimOnUnauthenticatedSecondaryIdentityAsync",
+  "ClaimsIdentityAgentIsolationKeyProviderTests.cs::ClaimsIdentityAgentIsolationKeyProviderTests::GetIsolationKeyAsyncPrefersAuthenticatedIdentityClaimOverUnauthenticatedIdentityAsync",
+]
+
+[[skip]]
+reason = "A list of services with lifetimes per scope is a feature of the .NET container. In Rust the program makes an `AgentState` and shares it."
+tests = [
+  "AgentHostBuilderExtensionsTests.cs::AgentHostBuilderExtensionsTests::WithSessionStoreFactory_DefaultsToSingleton",
+  "AgentHostBuilderExtensionsTests.cs::AgentHostBuilderExtensionsTests::WithSessionStoreFactory_ExplicitLifetimeOverridesDefault",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddAIAgentWithFactory_ValidParameters_ReturnsBuilder",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddChatClientAgent_WithoutKey_CallsOverloadWithNullKey",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddAIAgent_WithScopedLifetime_RegistersKeyedScoped",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddAIAgent_ReturnsBuilderWithNameAndServices",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddChatClientAgent_InstructionsOverload_RespectsLifetime",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddChatClientAgent_ToolInvocationCanResolveServicesFromDIAsync",
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddAIAgentWithFactory_ValidParameters_ReturnsBuilder",
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddChatClientAgent_WithoutKey_CallsOverloadWithNullKey",
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddAIAgent_WithScopedLifetime_RegistersKeyedScoped",
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddChatClientAgent_InstructionsOverload_RespectsLifetime",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_ValidParameters_ReturnsBuilder",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_WithScopedLifetime_RegistersKeyedScoped",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_WithTransientLifetime_RegistersKeyedTransient",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_RespectsLifetime",
+]
+
+[[skip]]
+reason = "Instructions belong to the builder of `ChatAgent`, where they are optional. The hosting part never sees them."
+tests = [
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddChatClientAgent_NullInstructions_AllowsNull",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddChatClientAgentWithKey_NullInstructions_AllowsNull",
+  "AgentHostingServiceCollectionExtensionsTests.cs::AgentHostingServiceCollectionExtensionsTests::AddChatClientAgent_EmptyInstructions_Succeeds",
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddChatClientAgent_NullInstructions_AllowsNull",
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddChatClientAgentWithKey_NullInstructions_AllowsNull",
+  "HostApplicationBuilderAgentExtensionsTests.cs::HostApplicationBuilderAgentExtensionsTests::AddChatClientAgent_EmptyInstructions_Succeeds",
+]
+
+[[skip]]
+reason = "A server in Rust always has a rule for the owner, so there is no store without one, no switch that turns it off and no provider that could be missing."
+tests = [
+  "IsolationKeyScopedAgentSessionStoreFactoryTests.cs::IsolationKeyScopedAgentSessionStoreFactoryTests::CreateStoreAsync_ProviderReturnsNoKey_ThrowsAsync",
+  "IsolationKeyScopedAgentSessionStoreFactoryTests.cs::IsolationKeyScopedAgentSessionStoreFactoryTests::CreateStoreAsync_NoProviderAndNoRegisteredStore_ReturnsInnerStoreAsync",
+  "IsolationKeyScopedAgentSessionStoreFactoryTests.cs::IsolationKeyScopedAgentSessionStoreFactoryTests::CreateStore_StoreRegisteredWithIsolation_RequiresKeyWithoutProvider",
+  "IsolationKeyScopedAgentSessionStoreFactoryTests.cs::IsolationKeyScopedAgentSessionStoreFactoryTests::CreateStoreAsync_DisableIsolationKeyProvider_ReturnsInnerStoreWithoutAskingProviderAsync",
+  "IsolationKeyScopedAgentSessionStoreFactoryTests.cs::IsolationKeyScopedAgentSessionStoreFactoryTests::CreateStore_StoresWithDifferentIsolationSettings_ApplyEachAgentsSettings",
+]
+
+[[skip]]
+reason = "The rule for the owner is a plain function that reads the head of the request once, so it has nothing to wait for and nothing to cancel."
+tests = [
+  "IsolationKeyProviderTests.cs::IsolationKeyProviderTests::GetIsolationKeyAsyncPassesCancellationTokenAsync",
+  "IsolationKeyScopedAgentSessionStoreFactoryTests.cs::IsolationKeyScopedAgentSessionStoreFactoryTests::CreateStoreAsync_AsksProviderOnceForAllStoreCallsAsync",
+]
+
+[[skip]]
+reason = "The store that keeps nothing is a value for a missing setting in .NET. In Rust a program that wants no sessions does not open one."
+tests = [
+  "NoopAgentSessionStoreTests.cs::NoopAgentSessionStoreTests::DeleteSessionAsync_NoopStore_CompletesAsync",
+]
+
+[[skip]]
+reason = "Null checks of workflows: Rust has no null. An option that nobody sets is the test without a name."
+tests = [
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_WithNullName_UsesWorkflowName",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::Constructor_NullWorkflow_Throws",
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_NullInput_ThrowsAsync",
+]
+
+[[skip]]
+reason = "Workflows as services of the .NET container, with their lifetimes and builders. In Rust the program makes a `WorkflowState` from a function, and `hosted_workflow_state_tests` has the tests that each turn gets a new workflow."
+tests = [
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_RegistersKeyedSingleton",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_MultipleCalls_RegistersMultipleWorkflows",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddWorkflow_HandoffWorkflowWithName_ResolvesWorkflow",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_ReturnsAgentHostBuilder",
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_WithoutName_ReturnsAgentHostBuilderWithWorkflowName",
+]
+
+[[skip]]
+reason = "As in Python, the answer of a workflow agent always has the outputs of the workflow. There is no switch that hides them."
+tests = [
+  "HostApplicationBuilderWorkflowExtensionsTests.cs::HostApplicationBuilderWorkflowExtensionsTests::AddAsAIAgent_DefaultExcludesWorkflowOutputFromResponseAsync",
+]
+
+[[skip]]
+reason = "Each turn gets a new workflow, because an executor keeps values between its runs. One workflow for all conversations would show them to other people."
+tests = [
+  "HostedWorkflowStateTests.cs::HostedWorkflowStateTests::RunOrResumeAsync_CachedFactory_BuildsOnceAndReusesAsync",
+]

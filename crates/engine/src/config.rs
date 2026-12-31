@@ -26,7 +26,8 @@ pub struct LoopConfig {
     pub stops_on_unknown_tool: bool,
     /// The model sees the text of the error when a tool fails. Without it, it only sees that the tool failed.
     pub shows_errors_to_model: bool,
-    /// The log can have the text of an error of a tool. Such a text can hold private data.
+    /// The log can have the text of an error of a tool or of the service. Such a text can hold private data. The switch for private data
+    /// of the telemetry allows it too.
     pub logs_private_data: bool,
     /// Each request to the model has a span and its measurements. Without it only the run and the tools have them, for example because
     /// the client has spans of its own.

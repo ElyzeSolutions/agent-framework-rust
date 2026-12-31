@@ -8,22 +8,11 @@ use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Clock, Session, SystemClock};
 use agent_framework_transport::Transport;
 
-use super::connect::{Connected, Connection};
-use super::{CosmosHistory, limits};
+use super::CosmosHistory;
 use crate::Environment;
-use crate::{Container, CosmosClient, Credential};
-
-/// Whose conversation it is.
-///
-/// With an owner the partition key has three levels: tenant, user, session. So a session id of another person finds nothing, also
-/// when somebody guesses it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Owner {
-    /// The tenant.
-    pub tenant_id: String,
-    /// The person in the tenant.
-    pub user_id: String,
-}
+use crate::connect::{Connected, Connection};
+use crate::limits;
+use crate::{Container, CosmosClient, Credential, Owner};
 
 pub(super) type OwnerOf = Arc<dyn Fn(&Session) -> Result<Owner> + Send + Sync>;
 
@@ -54,17 +43,7 @@ impl Default for CosmosHistoryBuilder {
     fn default() -> Self {
         Self {
             source_id: "azure_cosmos_history".into(),
-            connection: Connection {
-                endpoint: None,
-                database: None,
-                container: None,
-                credential: None,
-                transport: None,
-                client: None,
-                owns_client: false,
-                environment: Environment::process(),
-                create_container: true,
-            },
+            connection: Connection::default(),
             in_container: None,
             owner: None,
             max_messages: None,

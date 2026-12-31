@@ -54,6 +54,17 @@ async fn compact_async_empty_pipeline_returns_false_async() {
 }
 
 #[tokio::test]
+async fn compact_async_returns_false_when_no_strategy_compacts_async() {
+    let log = Log::default();
+    let mut list = talk();
+    // The two messages are above the budget, but the strategies of the pipeline and the last resort leave them alone.
+    let pipeline = pipeline(1, vec![step("first", &log, nothing)]).pin(|_| true);
+    assert!(!compact(&pipeline, &mut list).await);
+    assert_eq!(*log.lock().unwrap(), ["first"]);
+    assert_eq!(hidden(&list), [0; 0]);
+}
+
+#[tokio::test]
 async fn compact_async_executes_all_strategies_in_order_async() {
     let log = Log::default();
     let steps = vec![step("first", &log, nothing), step("second", &log, nothing)];

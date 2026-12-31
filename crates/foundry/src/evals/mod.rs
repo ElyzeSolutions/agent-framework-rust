@@ -228,6 +228,7 @@ impl FoundryEvals {
             let open = rows.iter().filter(|row| !row.contains_key("ground_truth"));
             let open = open.count();
             if open > 0 {
+                // Safe in a log: `open` is a number.
                 tracing::warn!(
                     items = open,
                     "the evaluator 'similarity' needs an expected output, and some items have none"

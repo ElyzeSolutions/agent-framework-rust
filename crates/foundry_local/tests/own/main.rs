@@ -92,11 +92,24 @@ fn a_call_of_an_answer_without_a_good_end_does_not_run() {
     }
 }
 
+#[cfg(not(feature = "sdk"))]
 #[test]
-fn without_a_service_the_client_says_what_is_missing() {
+fn without_the_sdk_the_client_says_what_is_missing() {
     let builder = FoundryLocalClient::builder().model("phi");
     let text = refused(builder.environment(Environment::empty()));
-    assert!(text.contains("give a service"));
+    assert!(text.contains("feature `sdk`"));
+}
+
+/// The library is on no machine that builds this. The error must say so, and nothing may stop the process.
+#[cfg(feature = "sdk")]
+#[test]
+fn without_the_native_library_the_client_says_what_is_missing() {
+    let builder = FoundryLocalClient::builder().model("phi");
+    let text = refused(builder.environment(Environment::empty()));
+    assert!(
+        text.contains("Foundry Local failed: library load error"),
+        "{text}"
+    );
 }
 
 #[test]

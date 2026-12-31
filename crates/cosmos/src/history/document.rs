@@ -2,24 +2,37 @@
 
 use std::fmt::Write;
 
-use agent_framework_core::types::{JsonMap, Message};
+use agent_framework_core::stored_json;
+use agent_framework_core::telemetry::log_text;
+use agent_framework_core::types::{JsonMap, Message, Result};
 use serde::Deserialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use super::Owner;
-use crate::{PartitionKey, Query, Scope};
+use crate::{Owner, PartitionKey, Query, Scope, exact};
 
 /// The service keeps numbers with 53 bits. A time in nanoseconds needs more, so neighbours would become equal. Numbers that divide by
 /// this one stay exact.
 const STEP: i64 = 1024;
 
-pub(super) const OWNER_FILTER: &str = " AND c.tenant_id = @tenant_id AND c.user_id = @user_id";
+/// The JSON of a message on its way to the service.
+pub(super) struct Written {
+    json: Value,
+    exact: JsonMap,
+    pub(super) bytes: usize,
+}
 
-pub(super) fn with_owner(query: Query, owner: &Owner) -> Query {
-    query
-        .with("@tenant_id", owner.tenant_id.as_str())
-        .with("@user_id", owner.user_id.as_str())
+impl Written {
+    pub(super) fn new(message: &Message) -> Result<Self> {
+        let json = stored_json(message)?;
+        // `stored_json` refuses what is too deep.
+        let exact = exact::note(&json).unwrap_or_default();
+        let mut bytes = json.to_string().len();
+        if !exact.is_empty() {
+            bytes += serde_json::to_vec(&exact)?.len();
+        }
+        Ok(Self { json, exact, bytes })
+    }
 }
 
 /// The documents of one session and one store.
@@ -33,16 +46,14 @@ pub(super) struct Target {
 impl Target {
     pub(super) fn partition(&self) -> PartitionKey {
         match &self.owner {
-            Some(owner) => {
-                PartitionKey::levels([&owner.tenant_id, &owner.user_id, &self.session_id])
-            }
+            Some(owner) => owner.partition(&self.session_id),
             None => PartitionKey::new(&self.session_id),
         }
     }
 
     /// A query that sees only these documents. The partition is one border, and the filter is a second one.
     pub(super) fn query(&self, select: &str, rest: &str) -> Query {
-        let filter = self.owner.as_ref().map_or("", |_| OWNER_FILTER);
+        let filter = self.owner.as_ref().map_or("", |_| Owner::FILTER);
         let text = format!(
             "SELECT {select} FROM c WHERE c.session_id = @session_id AND c.source_id = @source_id{filter}{rest}"
         );
@@ -51,7 +62,7 @@ impl Target {
             .with("@source_id", self.source_id.as_str());
         query.page_size = self.page_size;
         match &self.owner {
-            Some(owner) => with_owner(query, owner),
+            Some(owner) => owner.add_to(query),
             None => query,
         }
     }
@@ -60,7 +71,7 @@ impl Target {
         &self,
         id: String,
         sort_key: i64,
-        message: Value,
+        message: &Written,
         ttl: Option<u64>,
     ) -> JsonMap {
         let mut document = JsonMap::new();
@@ -68,10 +79,12 @@ impl Target {
         document.insert("session_id".into(), self.session_id.as_str().into());
         document.insert("sort_key".into(), sort_key.into());
         document.insert("source_id".into(), self.source_id.as_str().into());
-        document.insert("message".into(), message);
+        document.insert("message".into(), message.json.clone());
+        if !message.exact.is_empty() {
+            document.insert(exact::FIELD.into(), message.exact.clone().into());
+        }
         if let Some(owner) = &self.owner {
-            document.insert("tenant_id".into(), owner.tenant_id.as_str().into());
-            document.insert("user_id".into(), owner.user_id.as_str().into());
+            owner.write_to(&mut document);
         }
         if let Some(ttl) = ttl {
             document.insert("ttl".into(), ttl.into());
@@ -118,7 +131,7 @@ pub(super) struct Stored {
 }
 
 impl Stored {
-    pub(super) const FIELDS: &str = "c.id, c.sort_key, c.message, c._etag";
+    pub(super) const FIELDS: &str = "c.id, c.sort_key, c.message, c.exact_numbers, c._etag";
 
     pub(super) fn read(document: &Value) -> Self {
         let text = |name| {
@@ -159,9 +172,17 @@ pub(super) fn read_message(document: &Value) -> Option<Message> {
         tracing::warn!("Skipping Cosmos DB item with non-mapping message payload.");
         return None;
     };
-    Message::deserialize(message)
+    let message = match document.get(exact::FIELD) {
+        None => Message::deserialize(message),
+        Some(exact) => {
+            let mut message = message.clone();
+            exact::bring_back(&mut message, exact);
+            Message::deserialize(message)
+        }
+    };
+    message
         .inspect_err(|error| {
-            tracing::warn!(%error, "Failed to deserialize message from Cosmos DB item.");
+            tracing::warn!(error = %log_text(error), "Failed to deserialize message from Cosmos DB item.");
         })
         .ok()
 }

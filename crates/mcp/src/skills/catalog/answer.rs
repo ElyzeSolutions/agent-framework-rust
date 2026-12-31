@@ -10,6 +10,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::{Number, Value};
 
 use super::wrong;
+use crate::result::size_within;
 
 /// How long an answer is fresh, and who may see it.
 #[derive(Deserialize)]
@@ -124,6 +125,8 @@ fn parse<T: DeserializeOwned>(method: &str, json: Value) -> Result<T> {
 /// One skill as the server lists it. Its rules are not checked yet.
 pub(super) struct Listed {
     pub(super) uri: String,
+    /// The bytes of its JSON.
+    pub(super) bytes: usize,
     /// All metadata, also what this version does not know.
     pub(super) metadata: JsonMap,
     known: Known,
@@ -161,6 +164,7 @@ impl Listed {
                 "The {method} result contains a null skill entry."
             )));
         }
+        let bytes = size_within(&json, usize::MAX).unwrap_or(usize::MAX);
         let fields: Fields = parse(method, json)?;
         let files = match fields.resources {
             Value::String(kind) if kind == "dynamic" => None,
@@ -176,6 +180,7 @@ impl Listed {
         };
         Ok(Self {
             uri: fields.uri,
+            bytes,
             known: parse(method, Value::Object(fields.frontmatter.clone()))?,
             metadata: fields.frontmatter,
             files,

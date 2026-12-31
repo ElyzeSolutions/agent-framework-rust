@@ -24,6 +24,7 @@ impl Telemetry {
             span.record("otel.status_description", text);
             // The layer for `OpenTelemetry` makes the event `exception` of it.
             span.in_scope(
+                // Safe in a log: `text` is here only when the switch for private data is on.
                 || tracing::error!(exception.type = name, exception.message = text, "exception"),
             );
         }

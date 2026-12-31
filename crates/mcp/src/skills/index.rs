@@ -2,6 +2,8 @@
 
 use serde_json::Value;
 
+use super::reason::Reason;
+
 #[derive(Default)]
 pub(super) struct Index(Vec<Entry>);
 
@@ -16,8 +18,9 @@ pub(super) struct Entry {
 }
 
 impl Index {
-    pub(super) fn parse(text: &str) -> Result<Self, String> {
-        let index: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
+    pub(super) fn parse(text: &str) -> Result<Self, Reason> {
+        let index: Value = serde_json::from_str(text)
+            .map_err(|error| Reason::new("it is no valid JSON").with(error))?;
         let Value::Object(index) = index else {
             return Err("it must be a JSON object".into());
         };

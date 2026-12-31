@@ -116,6 +116,7 @@ impl GroupChatManager for AgentManager {
                     return Err(error.clone().into());
                 }
                 left -= 1;
+                // Safe in a log: `left` is a number.
                 warn!(kind = ?error.kind(), left, "the agent that leads the group chat tries again");
                 // After a failure of the service, the session has nothing of this turn, so the same input goes again.
                 if let Failure::Answer(error) = failure {

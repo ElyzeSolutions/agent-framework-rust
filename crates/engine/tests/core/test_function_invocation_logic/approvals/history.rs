@@ -63,21 +63,15 @@ async fn test_active_mixed_pause_accepts_idless_host_result_before_approval_in_s
     let end = batch.run(history, vec![user(answers)]).await;
     let expected = ["historical result", APPROVED, "current result"];
     assert_eq!(end.results(), expected);
-}
 
-/// The same without the old call. A service refuses the old result then, so the model does not get it. The one of the caller stays.
-#[tokio::test]
-async fn an_old_result_without_its_call_is_in_no_request() {
+    // Without the old call, a service refuses the old result. So the model does not get it, and the one of the caller stays.
     let batch = Batch::new(&[HOST]);
     let history = vec![from_tool(vec![result("historical result")])];
     let answers = vec![result("current result"), batch.yes()];
     let end = batch.run(history, vec![user(answers)]).await;
     assert_eq!(end.results(), [APPROVED, "current result"]);
-}
 
-/// A program without a history sends the whole conversation. Then an equal result can be the old one again, and the batch waits.
-#[tokio::test]
-async fn an_old_result_that_comes_again_with_its_call_is_no_answer() {
+    // A program without a history sends the whole conversation. Then an equal result can be the old one again, and the batch waits.
     let batch = Batch::new(&[HOST]);
     let old = || from_tool(vec![result("same")]);
     let input = vec![old_call("host"), old(), old(), user(vec![batch.yes()])];

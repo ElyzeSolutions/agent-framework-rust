@@ -1,6 +1,6 @@
 [package]
 name = "agent-framework-rust-cosmos"
-description = "Chat history, memory and vectors in Azure Cosmos DB for Agent Framework for Rust"
+description = "Chat history, memory, checkpoints and vectors in Azure Cosmos DB for Agent Framework for Rust"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,6 +15,8 @@ name = "agent_framework_cosmos"
 default = ["vectors"]
 # Collections of vectors. A program that needs only the history or the memory leaves it out.
 vectors = ["dep:agent-framework-rust-vectors"]
+# Keeps the checkpoints of workflows.
+checkpoints = ["dep:agent-framework-rust-workflows"]
 
 [dependencies]
 # Its rule finds the messages that a store has already.
@@ -24,6 +26,7 @@ agent-framework-rust-core.workspace = true
 agent-framework-rust-openai = { path = "../openai", version = "0.1.0", default-features = false }
 agent-framework-rust-transport.workspace = true
 agent-framework-rust-vectors = { workspace = true, optional = true }
+agent-framework-rust-workflows = { workspace = true, optional = true }
 base64.workspace = true
 futures-util.workspace = true
 # The service wants an HMAC-SHA256 on each request that uses the key of the account.
@@ -38,8 +41,11 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+# The tests always need the feature.
+agent-framework-rust-cosmos = { path = ".", features = ["checkpoints"] }
 agent-framework-rust-testkit = { workspace = true, features = ["agent"] }
 agent-framework-rust-vectors = { workspace = true, features = ["conformance"] }
+agent-framework-rust-workflows.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
 
 [lints]

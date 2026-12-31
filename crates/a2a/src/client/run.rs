@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use a2a::{SendMessageRequest, StreamResponse, TaskState};
-use agent_framework_agent::{HistoryMode, Providers, RunEnd};
+use agent_framework_agent::{HistoryMode, Providers, finish_run};
 use agent_framework_core::types::{
     AgentResponse, AgentResponseJoiner, AgentResponseUpdate, Error, ErrorKind, Result,
 };
@@ -63,11 +63,7 @@ pub(super) async fn run(
         }
     }
     let turn = turn.finish(joiner.finish()?);
-    let nothing = || Ok(());
-    providers
-        .after_run(&turn, HistoryMode::AtEnd, RunEnd::Run, &nothing)
-        .await?;
-    Ok(turn.answer)
+    finish_run(providers, turn).await
 }
 
 /// The call of a run, and what stands for the id of a question that has none.

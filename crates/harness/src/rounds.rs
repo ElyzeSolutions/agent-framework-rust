@@ -8,13 +8,15 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{
     AgentContext, AgentInfo, AgentStream, DetachedNext, Emitter, Halt, Next, RunRequest, StopToken,
-    Values,
+    Tool, Values,
 };
 use agent_framework_engine::run_until_stopped;
 
 /// The rest of the chain, and what each round gets.
 pub(crate) struct Rounds {
     agent: AgentInfo,
+    /// The tools of the agent, for the middleware inside.
+    tools: Vec<Tool>,
     metadata: Values,
     next: DetachedNext<AgentContext>,
     /// Stops this stream. It is not the token of the caller, because a reader that closes the stream must not stop other work.
@@ -53,9 +55,11 @@ impl Rounds {
         let mut request = context.request.clone();
         let caller = std::mem::replace(&mut request.stop, stop.clone());
         let (agent, metadata) = (context.agent.clone(), context.metadata.clone());
+        let tools = context.tools.clone();
         let mut stream = AgentStream::generate_with(stop.clone(), move |out| {
             run(Self {
                 agent,
+                tools,
                 metadata,
                 next,
                 stop,
@@ -90,7 +94,8 @@ impl Rounds {
         self.usage.complete_inner_stream();
         let mut request = self.request.clone();
         request.input = input;
-        let mut context = AgentContext::new(self.agent.clone(), request);
+        let mut context =
+            AgentContext::new(self.agent.clone(), request).with_tools(self.tools.clone());
         context.metadata = self.metadata.clone();
         let next = self.next.next();
         let is_ended = match run_until_stopped(&next, &mut context, &self.stop).await {

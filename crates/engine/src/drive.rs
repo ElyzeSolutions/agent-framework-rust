@@ -127,7 +127,7 @@ async fn run_calls(
     run.record_batch(&response)?;
     if folded.is_pause || is_ended || crate::fold::has_waiting_computer_call(&response) {
         run.store_requests(&response, &held)?;
-        let settled = run.settle_end(&mut response, None, is_ended).await?;
+        let settled = run.settle_end(&mut response, &held, None, is_ended).await?;
         run.accept_last(response);
         run.announce_session().await?;
         for update in settled.into_iter().chain(folded.updates) {

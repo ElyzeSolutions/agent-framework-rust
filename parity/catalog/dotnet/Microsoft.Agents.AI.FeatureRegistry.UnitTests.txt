@@ -1,0 +1,3 @@
+FeatureRegistryTests.cs::FeatureRegistryTests::DotNetV1DeclarationsMatchRegistry
+FeatureRegistryTests.cs::FeatureRegistryTests::RegistryKeyNormalizationIsAcronymSafe
+FeatureRegistryTests.cs::FeatureRegistryTests::FeatureIndexesHaveActivationReferences

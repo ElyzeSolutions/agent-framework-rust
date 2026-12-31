@@ -1,0 +1,298 @@
+//! Compaction around a run: of the loaded context, and of the stored history.
+
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
+
+use agent_framework_core::transcript::{
+    Entry, MessageKey, MessageList, Origin, Tokenizer, Transcript,
+};
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Result};
+use agent_framework_core::{
+    BoxFuture, Compaction, CompactionStrategy, ContextProvider, FinishedTurn, Session, Turn, keys,
+};
+use serde::Deserialize;
+use serde_json::Value;
+
+use crate::apply::{Phase, apply_compaction};
+use crate::origins::ATTRIBUTION;
+
+/// Makes the loaded context smaller before a run, and the stored history after it.
+///
+/// Put it after the history in the list of providers. The step after a run works on a history that is in the state of the session,
+/// and it deletes nothing: hidden messages stay in the store.
+pub struct CompactionProvider {
+    id: Arc<str>,
+    history_id: String,
+    before: Option<Arc<dyn CompactionStrategy>>,
+    after: Option<Arc<dyn CompactionStrategy>>,
+    tokenizer: Option<Arc<dyn Tokenizer>>,
+}
+
+impl Default for CompactionProvider {
+    fn default() -> Self {
+        Self {
+            id: "compaction".into(),
+            history_id: keys::HISTORY.to_owned(),
+            before: None,
+            after: None,
+            tokenizer: None,
+        }
+    }
+}
+
+impl CompactionProvider {
+    /// A provider without a strategy. It does nothing yet.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Sets the strategy for the loaded context, before the first model call.
+    #[must_use]
+    pub fn with_before(mut self, strategy: Arc<dyn CompactionStrategy>) -> Self {
+        self.before = Some(strategy);
+        self
+    }
+
+    /// Sets the strategy for the stored history, after a run.
+    #[must_use]
+    pub fn with_after(mut self, strategy: Arc<dyn CompactionStrategy>) -> Self {
+        self.after = Some(strategy);
+        self
+    }
+
+    /// Sets the counter for both strategies.
+    #[must_use]
+    pub fn with_tokenizer(mut self, tokenizer: Arc<dyn Tokenizer>) -> Self {
+        self.tokenizer = Some(tokenizer);
+        self
+    }
+
+    /// Sets the id of this provider. The default is `compaction`.
+    #[must_use]
+    pub fn with_id(mut self, id: impl Into<Arc<str>>) -> Self {
+        self.id = id.into();
+        self
+    }
+
+    /// Sets the id of the history in the state of the session. The default is `in_memory`.
+    #[must_use]
+    pub fn with_history_id(mut self, id: impl Into<String>) -> Self {
+        self.history_id = id.into();
+        self
+    }
+
+    async fn run(
+        &self,
+        transcript: &Transcript,
+        strategy: &Arc<dyn CompactionStrategy>,
+        phase: Phase,
+    ) -> Result<MessageList> {
+        let compaction = Compaction {
+            strategy: Some(Arc::clone(strategy)),
+            tokenizer: self.tokenizer.clone(),
+        };
+        let mut list = transcript.for_call();
+        apply_compaction(&mut list, &compaction, phase).await?;
+        Ok(list)
+    }
+
+    async fn compact_context(&self, turn: &mut Turn) -> Result<()> {
+        let Some(strategy) = &self.before else {
+            return Ok(());
+        };
+        if turn
+            .context()
+            .iter()
+            .all(|(_, messages)| messages.is_empty())
+        {
+            return Ok(());
+        }
+        let mut transcript = Transcript::new();
+        let mut sources = HashMap::new();
+        for (source, messages) in turn.take_context() {
+            for message in messages {
+                let key = transcript.push(message, Origin::Context(Arc::clone(&source)));
+                sources.insert(key, Arc::clone(&source));
+            }
+        }
+        let list = self.run(&transcript, strategy, Phase::BeforeRun).await?;
+        drop(transcript);
+        let summaries = summary_sources(list.entries(), &sources);
+
+        let mut context: Vec<(Arc<str>, Vec<Message>)> = Vec::new();
+        for entry in list
+            .into_entries()
+            .into_iter()
+            .filter(|entry| !entry.is_excluded())
+        {
+            let known = entry.key().and_then(|key| sources.get(&key));
+            let source = known.map_or_else(
+                || {
+                    let summary = entry.message.message_id.as_deref();
+                    let only = summary
+                        .and_then(|id| summaries.get(id))
+                        .filter(|sources| sources.len() == 1);
+                    only.and_then(|sources| sources.first()).unwrap_or(&self.id)
+                },
+                |source| source,
+            );
+            let source = Arc::clone(source);
+            let is_new = known.is_none();
+            let mut message = with_marks(entry);
+            if is_new {
+                name_source(&mut message, &source);
+            }
+            match context.last_mut().filter(|(last, _)| *last == source) {
+                Some((_, messages)) => messages.push(message),
+                None => context.push((source, vec![message])),
+            }
+        }
+        turn.set_context(context);
+        Ok(())
+    }
+
+    async fn compact_history(&self, session: &Session) -> Result<()> {
+        let Some(strategy) = &self.after else {
+            return Ok(());
+        };
+        if !session.contains(&self.history_id) {
+            return Ok(());
+        }
+        let stored =
+            session.read::<Value, _>(&self.history_id, |state| messages_of(state?).cloned())?;
+        let Some(stored) = stored.filter(|stored| !stored.is_empty()) else {
+            return Ok(());
+        };
+        let mut transcript = Transcript::new();
+        for message in &stored {
+            let message = Message::deserialize(message).map_err(|error| {
+                let text = format!(
+                    "The session value '{}' has a message that cannot be read.",
+                    self.history_id
+                );
+                Error::new(ErrorKind::Storage, text).with_source(error)
+            })?;
+            transcript.push(message, Origin::History(self.history_id.as_str().into()));
+        }
+        let mut list = self.run(&transcript, strategy, Phase::AfterRun).await?;
+        transcript.apply(list.take_changes());
+        drop(list);
+        let entries = std::mem::take(transcript.entries_mut());
+        let compacted: Vec<Value> = entries
+            .into_iter()
+            .map(|entry| serde_json::to_value(with_marks(entry)))
+            .collect::<Result<_, _>>()
+            .map_err(|error| {
+                Error::new(ErrorKind::Storage, error.to_string()).with_source(error)
+            })?;
+        if compacted == stored {
+            return Ok(());
+        }
+        let is_same = session.update::<Value, _>(&self.history_id, |state| {
+            // Somebody can add messages while a model writes the summary. They stay behind the new list.
+            let messages = state.get_mut("messages").and_then(Value::as_array_mut);
+            let Some(messages) = messages.filter(|messages| messages.starts_with(&stored)) else {
+                return false;
+            };
+            messages.splice(..stored.len(), compacted);
+            true
+        })?;
+        if !is_same {
+            tracing::warn!(
+                "The stored history changed during its compaction, so it stays as it is."
+            );
+        }
+        Ok(())
+    }
+}
+
+impl ContextProvider for CompactionProvider {
+    fn id(&self) -> &str {
+        &self.id
+    }
+
+    fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
+        Box::pin(self.compact_context(turn))
+    }
+
+    fn after_run<'a>(&'a self, turn: &'a FinishedTurn) -> BoxFuture<'a, Result<()>> {
+        Box::pin(self.compact_history(&turn.session))
+    }
+
+    /// A loop still works with the history, so it changes only at the end.
+    fn once_per_turn(&self) -> bool {
+        true
+    }
+}
+
+fn messages_of(state: &Value) -> Option<&Vec<Value>> {
+    state.get("messages")?.as_array()
+}
+
+/// The message with its marks in the open properties, as a store and the next step read them.
+fn with_marks(entry: Entry) -> Message {
+    let mut message = Arc::unwrap_or_clone(entry.message);
+    entry.marks.write(&mut message.additional_properties);
+    message
+}
+
+/// Says from which provider a new message comes. A history saves only the providers that it knows.
+fn name_source(message: &mut Message, source: &str) {
+    let mark = message
+        .additional_properties
+        .entry(ATTRIBUTION)
+        .or_insert_with(|| Value::Object(JsonMap::new()));
+    if !mark.is_object() {
+        *mark = Value::Object(JsonMap::new());
+    }
+    if let Value::Object(mark) = mark {
+        mark.insert("source_id".to_owned(), Value::from(source));
+    }
+}
+
+/// For each new summary the providers of all messages that it replaces, also through other new summaries.
+///
+/// A summary with an unknown source is not here: its text must not go into the history of another provider.
+fn summary_sources(
+    entries: &[Entry],
+    sources: &HashMap<MessageKey, Arc<str>>,
+) -> HashMap<String, BTreeSet<Arc<str>>> {
+    let mut replaced: HashMap<&str, Vec<&Entry>> = HashMap::new();
+    for entry in entries {
+        if let Some(summary) = entry
+            .marks
+            .group
+            .as_ref()
+            .and_then(|group| group.summarized_by.as_deref())
+        {
+            replaced.entry(summary).or_default().push(entry);
+        }
+    }
+    let mut found = HashMap::new();
+    for summary in replaced.keys() {
+        let mut names = BTreeSet::new();
+        let mut seen = HashSet::new();
+        let mut open = vec![*summary];
+        let mut is_known = true;
+        while let Some(id) = open.pop() {
+            // Summaries that replace each other in a circle replace nothing that anybody knows.
+            let entries = replaced.get(id).filter(|_| seen.insert(id));
+            let Some(entries) = entries else {
+                is_known = false;
+                break;
+            };
+            for entry in entries {
+                if let Some(source) = entry.key().and_then(|key| sources.get(&key)) {
+                    names.insert(Arc::clone(source));
+                } else if let Some(inner) = entry.message.message_id.as_deref() {
+                    open.push(inner);
+                }
+            }
+        }
+        if is_known {
+            found.insert((*summary).to_owned(), names);
+        }
+    }
+    found
+}

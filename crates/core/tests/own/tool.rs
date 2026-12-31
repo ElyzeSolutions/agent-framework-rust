@@ -67,12 +67,27 @@ async fn wrong_arguments_name_the_place_and_change_no_counter() {
     ));
 }
 
-#[tokio::test]
+/// The calls run on four threads, so they really look at the counter at the same time.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn parallel_calls_never_pass_a_limit() {
-    let tool = weather().max_calls(NonZeroU32::new(3).unwrap());
-    let calls = (0..20).map(|_| call(&tool, json!({"name": "Bern"})));
-    let results = futures_util::future::join_all(calls).await;
-    assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 3);
+    let wait = async |_: City| tokio::task::yield_now().await;
+    let block = |_: City| std::thread::sleep(std::time::Duration::from_millis(1));
+    for tool in [
+        Tool::new("wait", "", wait),
+        Tool::new_blocking("block", "", block),
+    ] {
+        let tool = tool.max_calls(NonZeroU32::new(3).unwrap());
+        let calls = (0..50).map(|_| {
+            let tool = tool.clone();
+            tokio::spawn(async move { call(&tool, json!({"name": "Bern"})).await })
+        });
+        let results = futures_util::future::join_all(calls).await;
+        let good = results
+            .iter()
+            .filter(|result| result.as_ref().unwrap().is_ok());
+        assert_eq!(good.count(), 3);
+        assert_eq!(tool.call_count(), 3);
+    }
 }
 
 #[tokio::test]

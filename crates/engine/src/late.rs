@@ -30,7 +30,7 @@ impl Run {
             self.conversation.push(Arc::clone(&message), Origin::Run);
             self.made.push(message);
         }
-        self.setup.observe(RunEvent::MessagesTaken { ids }).await?;
+        self.setup.observe(RunEvent::messages_taken(ids)).await?;
         Ok(true)
     }
 

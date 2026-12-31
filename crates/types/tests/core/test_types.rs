@@ -3,6 +3,7 @@
 mod annotations;
 mod answer_objects;
 mod approvals;
+mod call_joining;
 mod chunks;
 mod coalescing;
 mod code_interpreter;

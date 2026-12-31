@@ -98,7 +98,7 @@ impl ToolChoice {
         };
         let choice = Self {
             mode,
-            function: read_function(map)?,
+            function: read_function(map, mode)?,
             allowed: read_allowed(map)?,
         };
         choice.validate()?;
@@ -142,10 +142,12 @@ impl ToolChoice {
     }
 }
 
-fn read_function(map: &JsonMap) -> Result<Option<String>> {
+fn read_function(map: &JsonMap, mode: ToolMode) -> Result<Option<String>> {
     match map.get("required_function_name") {
         None => Ok(None),
         Some(Value::String(name)) => Ok(Some(name.clone())),
+        // Saved data can say in this way that any tool is right.
+        Some(Value::Null) if mode == ToolMode::Required => Ok(None),
         Some(_) => Err(wrong(
             "tool_choice 'required_function_name' must be a string",
         )),

@@ -1,5 +1,6 @@
 //! The state of one conversation.
 
+mod finite;
 pub mod keys;
 mod state;
 

@@ -1,8 +1,9 @@
 //! Limits of the contents that no test of Python covers.
 
 use agent_framework_types::{
-    AgentResponseUpdate, Content, ContentKind, DataUri, ErrorKind, MediaContent, Message,
-    ToolOutput, detect_media_type, detect_media_type_of_base64,
+    AgentResponseUpdate, Content, ContentKind, DataUri, ErrorKind, FunctionCall, MediaContent,
+    Message, ToolOutput, detect_media_type, detect_media_type_of_base64,
+    without_additional_properties,
 };
 use serde_json::{Value, from_value, json};
 
@@ -31,6 +32,98 @@ fn a_server_label_must_be_a_text() {
         let content = json!({"type": "text", "additional_properties": {"server_label": label}});
         assert_eq!(read(content).is_ok(), is_valid, "{label}");
     }
+}
+
+/// Properties are open, so a program or a join can bring a label that no reader accepts.
+#[test]
+fn a_label_that_no_reader_accepts_is_not_written() {
+    let call = |name: Option<&str>, label: Value| {
+        let call = FunctionCall {
+            server_name: name.map(str::to_owned),
+            ..FunctionCall::new("c", "n", "{}")
+        };
+        Content::from(call)
+            .with_property("server_label", label)
+            .with_property("other", 1)
+    };
+    for (content, is_written) in [
+        (call(Some("one"), json!("two")), false),
+        (call(Some("one"), json!("")), false),
+        (call(Some("one"), json!("one")), true),
+        (call(Some("one"), json!(null)), true),
+        (call(None, json!("two")), true),
+        (call(None, json!(5)), false),
+        (Content::text("x").with_property("server_label", 5), false),
+    ] {
+        let json = content.to_json();
+        let has_label = json["additional_properties"].get("server_label").is_some();
+        assert_eq!(has_label, is_written, "{json:?}");
+        let restored = Content::from_json(json).unwrap();
+        if let (Some(old), Some(new)) = (content.as_function_call(), restored.as_function_call()) {
+            assert_eq!(new.hosted, old.hosted);
+            assert!(old.server_name.is_none() || new.server_name == old.server_name);
+            assert_eq!(restored.additional_properties["other"], 1);
+        }
+        let request = Content::approval_request("i", content).to_json();
+        Content::from_json(request).unwrap();
+    }
+}
+
+#[test]
+fn a_request_without_a_call_does_not_spoil_its_message() {
+    let no_calls = [
+        json!("f"),
+        json!([]),
+        json!({}),
+        json!({"type": ""}),
+        json!({"name": "f"}),
+    ];
+    for call in [None].into_iter().chain(no_calls.map(Some)) {
+        let mut request = json!({"type": "function_approval_request", "id": "r", "user_input_request": true,
+            "additional_properties": {}});
+        if let Some(call) = call {
+            request["function_call"] = call;
+        }
+        let saved = json!({"type": "message", "role": "assistant", "additional_properties": {},
+            "contents": [{"type": "text", "text": "x", "additional_properties": {}}, request]});
+        let message: Message = from_value(saved.clone()).unwrap();
+        assert_eq!(message.text(), "x");
+        let request = &message.contents[1];
+        assert!(matches!(request.kind, ContentKind::Other(_)));
+        assert!(request.to_approval_response(true).is_err());
+        assert_eq!(serde_json::to_value(&message).unwrap(), saved);
+    }
+}
+
+/// A decision about something that is no call approves nothing. Without any call, the id says which request it means.
+#[test]
+fn a_decision_about_no_call_does_not_spoil_its_message() {
+    for call in [json!("f"), json!([]), json!({}), json!({"name": "f"})] {
+        let saved = json!({"type": "function_approval_response", "id": "r", "approved": true, "function_call": call,
+            "additional_properties": {}});
+        let content = read(saved.clone()).unwrap();
+        assert_eq!(content.as_approval_response(), None);
+        assert_eq!(Value::from(content.to_json()), saved);
+    }
+    let content = read(
+        json!({"type": "function_approval_response", "id": "r", "approved": true,
+        "function_call": null}),
+    );
+    let content = content.unwrap();
+    let response = content.as_approval_response().unwrap();
+    assert!(response.approved && response.function_call.is_none());
+}
+
+#[test]
+fn a_safety_check_keeps_all_its_fields() {
+    let saved = json!({"type": "computer_tool_call", "call_id": "c", "id": "i", "actions": [{"type": "wait"}],
+        "user_input_request": true, "additional_properties": {},
+        "pending_safety_checks": [{"id": "a"}, {"id": "b", "code": "x", "url": "https://example.com", "n": null}]});
+    let content = read(saved.clone()).unwrap();
+    assert_eq!(Value::from(content.to_json()), saved);
+    let checks = &content.as_computer_call().unwrap().pending_safety_checks;
+    let other = &checks.as_ref().unwrap()[1].other;
+    assert_eq!(other["url"], "https://example.com");
 }
 
 #[test]
@@ -120,4 +213,25 @@ fn marks_count_only_at_their_place() {
     for data in [b"".as_slice(), b"RIFF", b"BM", b"\xff", b"<svg", b"   "] {
         assert_eq!(detect_media_type(data), None, "{data:?}");
     }
+}
+
+/// A model must not see the data of the program. A file must keep it, also after a panic in the middle.
+#[test]
+fn the_data_of_the_program_is_hidden_only_while_a_value_is_written_for_a_model() {
+    let inner = Content::text("a").with_property("tenant", "secret");
+    let content = Content::function_result("1", vec![inner]).with_property("user", "secret");
+    let has_secret = || {
+        content.to_json()["additional_properties"]["user"] == "secret"
+            && serde_json::to_string(&content).unwrap().contains("secret")
+    };
+    let hidden = without_additional_properties(|| {
+        // One write inside of another one.
+        without_additional_properties(|| ());
+        serde_json::to_string(&content).unwrap()
+    });
+    assert!(!hidden.contains("secret"), "{hidden}");
+    assert!(has_secret());
+    let write = || without_additional_properties(|| panic!("in the middle"));
+    assert!(std::panic::catch_unwind(write).is_err());
+    assert!(has_secret());
 }

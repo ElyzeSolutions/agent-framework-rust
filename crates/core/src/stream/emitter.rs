@@ -13,6 +13,7 @@ use agent_framework_types::Result;
 use futures_core::Stream;
 
 use super::cancelled;
+use crate::stop::StopWait;
 use crate::{BoxFuture, StopToken};
 
 /// One step of a stream.
@@ -111,7 +112,7 @@ pub(super) struct Live<U, F> {
     end: Option<Result<F>>,
     slot: Arc<Slot<U>>,
     /// When this token stops, the function is dropped at once. A function that stops in order by itself has none here.
-    stop: Option<StopToken>,
+    stop: Option<StopWait>,
 }
 
 impl<U: Send + 'static, F: 'static> Live<U, F> {
@@ -128,7 +129,7 @@ impl<U: Send + 'static, F: 'static> Live<U, F> {
             body: Some(body),
             end: None,
             slot,
-            stop,
+            stop: stop.map(|stop| stop.wait()),
         }
     }
 }
@@ -141,8 +142,8 @@ impl<U, F> Stream for Live<U, F> {
     fn poll_next(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         let this = self.get_mut();
         if let Some(body) = &mut this.body {
-            if let Some(stop) = &this.stop
-                && let Poll::Ready(reason) = stop.poll_stopped(context)
+            if let Some(stop) = &mut this.stop
+                && let Poll::Ready(reason) = stop.poll(context)
             {
                 this.body = None;
                 return Poll::Ready(Some(Err(cancelled(&reason))));

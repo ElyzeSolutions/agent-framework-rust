@@ -17,6 +17,7 @@ mod compaction;
 mod middleware;
 mod observer;
 mod options;
+mod progress;
 mod provider;
 mod run;
 mod session;
@@ -33,16 +34,20 @@ pub use agent::{
 };
 pub use client::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
 pub use clock::{Clock, SystemClock};
-pub use compaction::CompactionStrategy;
+pub use compaction::{CompactionContext, CompactionStrategy, PreparedCompaction};
 pub use middleware::{
     AgentContext, ChatContext, Endpoint, Halt, Middleware, MiddlewareFuture, MiddlewareSet, Next,
     Stage, ToolCall, from_fn,
 };
-pub use observer::{RunEvent, RunObserver, ToolStatus, Verdict};
+pub use observer::{PrefixPart, RunEvent, RunObserver, ToolStatus, Verdict};
 pub use options::{
     ChatOptions, Instructions, JsonSchemaFormat, ResponseFormat, ToolChoice, ToolMode,
 };
-pub use provider::{ContextProvider, FinishedTurn, History, HistoryStore, SaveContext, Turn};
+pub use progress::{Progress, ProgressReader};
+pub use provider::{
+    Checkpoint, ContextProvider, FinishedTurn, History, HistoryBudget, HistoryStore, LoadedHistory,
+    SaveContext, Turn,
+};
 pub use run::{
     CallPurpose, FinalReason, MessageSource, ModelCallInfo, PartialRun, RunControl, RunLimits,
 };
@@ -52,9 +57,11 @@ pub use stream::{Emitter, ResponseStream, StreamWatch};
 #[cfg(feature = "schema")]
 pub use tool::schema_of;
 pub use tool::{
-    ArgumentError, Execution, IntoToolOutput, Json, LiveTools, Tool, ToolBody, ToolContext,
-    ToolError, ToolRunner, ToolSpec, canonical_schema, join_tools,
+    ArgumentError, DescriptionFormat, Execution, IntoToolOutput, IntoTools, Json, LiveTools,
+    ParameterFormat, Tool, ToolBody, ToolContext, ToolError, ToolRunner, ToolSpec,
+    canonical_schema, describe_parameters, join_tools, same_arguments,
 };
+pub use tool::{ToolEffect, ToolGroup, ToolVisibility};
 pub use values::Values;
 
 use std::future::Future;

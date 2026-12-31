@@ -37,6 +37,7 @@ pub struct Entry {
     pub marks: Marks,
     pub(crate) key: Option<MessageKey>,
     pub(crate) stands_for: Vec<MessageKey>,
+    pub(crate) is_changed: bool,
 }
 
 impl Entry {
@@ -50,6 +51,7 @@ impl Entry {
             marks,
             key: None,
             stands_for: Vec::new(),
+            is_changed: false,
         }
     }
 
@@ -63,6 +65,12 @@ impl Entry {
     #[must_use]
     pub fn stands_for(&self) -> &[MessageKey] {
         &self.stands_for
+    }
+
+    /// True when somebody changed the message for this call only. What compaction learns from its text does not count for the run.
+    #[must_use]
+    pub fn is_changed(&self) -> bool {
+        self.is_changed
     }
 
     /// True when the model does not see the message.

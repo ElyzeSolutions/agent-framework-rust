@@ -3,17 +3,18 @@
 mod clean;
 mod end;
 mod identity;
+mod progress;
 mod read;
 
 use std::sync::atomic::Ordering;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Poll;
 
 use agent_framework_core::transcript::MessageList;
 use agent_framework_core::types::{ChatResponse, ErrorKind, Result};
 use agent_framework_core::{
     CallPurpose, ChatContext, ChatOptions, ChatRequest, ChatStream, Delivery, Halt, ModelCallInfo,
-    Next, RunEvent, Session, ToolChoice,
+    Next, RunEvent, RunObserver, Session, ToolChoice,
 };
 
 use crate::contents::{id_of, open_calls};
@@ -21,6 +22,7 @@ use crate::drive::Out;
 use crate::run::{Run, stopped};
 use end::ModelEnd;
 use identity::with_identity;
+use progress::{Progress, Tries};
 
 /// One request of the run.
 pub(crate) struct Ask<'a> {
@@ -93,19 +95,13 @@ impl Run {
         self.setup.check_stop()?;
         self.calls += 1;
         let (index, purpose) = (self.calls, ask.purpose);
-        let clock = std::sync::Arc::clone(&self.setup.config.clock);
-        let started = clock.now();
-        let event = RunEvent::ModelCallStarted { index, purpose };
+        let event = RunEvent::model_call_started(index, purpose);
         self.setup.observe(event).await?;
-        let result = self.send_and_read(ask).await;
-        let duration = clock.now().saturating_duration_since(started);
-        let mut end = RunEvent::ModelCallEnded {
-            index,
-            finish_reason: None,
-            usage: None,
-            calls: Vec::new(),
-            duration,
-        };
+        let mut progress = Progress::start(Arc::clone(&self.setup.config.clock));
+        let tries = self.setup.observer.clone().map(Tries::new);
+        let result = self.send_and_read(ask, tries.clone(), &mut progress).await;
+        let tries = tries.map_or(1, |tries| tries.count());
+        let mut end = progress.end(index, tries);
         if let (
             Ok(response),
             RunEvent::ModelCallEnded {
@@ -126,21 +122,40 @@ impl Run {
         }
         let verdict = self.setup.observe(end).await;
         // The first error wins.
-        let response = result?;
+        let response = match result {
+            Ok(response) => response,
+            Err(error) => {
+                self.open_text = progress.into_text();
+                return Err(error);
+            }
+        };
+        if response.usage_details.is_some() {
+            self.last_usage.clone_from(&response.usage_details);
+        }
         verdict.map(|()| response)
     }
 
-    async fn send_and_read(&mut self, ask: Ask<'_>) -> Result<ChatResponse> {
+    async fn send_and_read(
+        &mut self,
+        ask: Ask<'_>,
+        tries: Option<Arc<Tries>>,
+        progress: &mut Progress,
+    ) -> Result<ChatResponse> {
+        let mut values = self.setup.values.clone();
+        if let Some(tries) = tries {
+            // The client tells this observer when it waits for its next try.
+            values = values.with::<Arc<dyn RunObserver>>(tries);
+        }
         let request = ChatRequest {
             messages: ask.messages,
             options: ask.options,
             delivery: ask.delivery,
             call: ModelCallInfo {
-                run_id: std::sync::Arc::clone(&self.setup.id),
+                run_id: Arc::clone(&self.setup.id),
                 index: self.calls,
                 purpose: ask.purpose,
                 deadline: self.deadline(),
-                values: self.setup.values.clone(),
+                values,
                 stop: self.setup.stop.clone(),
             },
         };
@@ -149,7 +164,7 @@ impl Run {
         context.session = self.setup.session().cloned();
         context.control = self.setup.control.clone();
         let reply = self.run_chain(&mut context).await?;
-        self.read(reply, ask.purpose, ask.out).await
+        self.read(reply, ask.purpose, ask.out, progress).await
     }
 
     /// Runs the chat middleware and opens the request. It ends when the service accepted or refused the request. A stop ends the
@@ -157,6 +172,7 @@ impl Run {
     async fn run_chain(&mut self, context: &mut ChatContext) -> Result<ChatStream> {
         let end = ModelEnd {
             setup: &self.setup,
+            last_usage: self.last_usage.as_ref(),
             changes: Mutex::default(),
             was_called: false.into(),
             is_waiting: false.into(),
@@ -164,14 +180,21 @@ impl Run {
         let next = Next::new(&self.setup.chat_middleware, &end);
         let halt = {
             let mut chain = next.run(context);
+            let mut stop = std::pin::pin!(self.setup.stop.stopped());
+            let mut reason = None;
             std::future::poll_fn(|task| {
                 if let Poll::Ready(halt) = chain.as_mut().poll(task) {
                     return Poll::Ready(halt);
                 }
-                match self.setup.stop.poll_stopped(task) {
+                if reason.is_none()
+                    && let Poll::Ready(new) = stop.as_mut().poll(task)
+                {
+                    reason = Some(new);
+                }
+                match &reason {
                     // An open request hears of the stop too, and ends in order.
-                    Poll::Ready(reason) if !end.is_waiting.load(Ordering::Acquire) => {
-                        Poll::Ready(Err(Halt::Fail(stopped(&reason))))
+                    Some(reason) if !end.is_waiting.load(Ordering::Acquire) => {
+                        Poll::Ready(Err(Halt::Fail(stopped(reason))))
                     }
                     _ => Poll::Pending,
                 }

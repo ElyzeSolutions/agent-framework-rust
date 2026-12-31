@@ -5,7 +5,9 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use agent_framework_core::transcript::{Origin, Transcript};
-use agent_framework_core::types::{ChatResponse, Content, Error, ErrorKind, Message, Result};
+use agent_framework_core::types::{
+    ChatResponse, Content, Error, ErrorKind, Message, Result, UsageDetails,
+};
 use agent_framework_core::{
     ChatClient, ChatContext, ChatOptions, Compaction, Delivery, FinalReason, LiveTools,
     MessageSource, Middleware, PartialRun, RunControl, RunEvent, RunLimits, RunObserver, Session,
@@ -93,6 +95,10 @@ pub(crate) struct Run {
     pub(crate) usage: Usage,
     /// All model calls of this run so far.
     pub(crate) calls: u32,
+    /// The text of the model call that failed.
+    pub(crate) open_text: Option<String>,
+    /// The tokens of the last model call that the service counted.
+    pub(crate) last_usage: Option<UsageDetails>,
     /// The facts of the last answer, without its messages.
     pub(crate) last: ChatResponse,
     /// The ids of the late messages that the run has.
@@ -151,6 +157,8 @@ impl Run {
             fresh_results: Vec::new(),
             usage: Usage::default(),
             calls: 0,
+            open_text: None,
+            last_usage: None,
             last: ChatResponse::default(),
             taken: HashSet::new(),
             saved_revision,
@@ -221,6 +229,7 @@ impl Run {
             messages: self.made.into_iter().map(Arc::unwrap_or_clone).collect(),
             usage: self.usage.sum().cloned(),
             model_calls: self.calls,
+            open_text: self.open_text,
         })
     }
 }

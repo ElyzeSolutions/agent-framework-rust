@@ -22,6 +22,7 @@ pub use hosted::{
 pub use media::{HostedFile, HostedVectorStore, MediaContent};
 pub(crate) use read::read_contents;
 pub use text::{ConsentRequest, ErrorContent, ReasoningContent, TextContent};
+pub use write::without_additional_properties;
 
 use crate::{Annotation, JsonMap, Raw, UsageDetails};
 

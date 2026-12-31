@@ -11,8 +11,12 @@ authors = ["Carvalh0XYZ <david@carvalh0.xyz>"]
 repository = "https://github.com/ElyzeSolutions/agent-framework-rust"
 
 [workspace.dependencies]
+agent-framework-rust-agent = { path = "crates/agent", version = "0.1.0" }
+agent-framework-rust-compaction = { path = "crates/compaction", version = "0.1.0" }
 agent-framework-rust-core = { path = "crates/core", version = "0.1.0" }
 agent-framework-rust-engine = { path = "crates/engine", version = "0.1.0" }
+agent-framework-rust-harness = { path = "crates/harness", version = "0.1.0" }
+agent-framework-rust-openai = { path = "crates/openai", version = "0.1.0" }
 agent-framework-rust-testkit = { path = "crates/testkit" }
 agent-framework-rust-transcript = { path = "crates/transcript", version = "0.1.0" }
 agent-framework-rust-transport = { path = "crates/transport", version = "0.1.0" }
@@ -23,9 +27,11 @@ futures-core = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 http = "1"
 reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls", "stream"] }
+regex = "1"
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.11"
 thiserror = "2"
 tokio = { version = "1", default-features = false }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
@@ -56,3 +62,7 @@ unwrap_used = "deny"
 
 [profile.dev]
 debug = "line-tables-only"
+
+# Its tests cut megabytes of text.
+[profile.dev.package.agent-framework-rust-blocks]
+opt-level = 2

@@ -7,6 +7,7 @@ use agent_framework_core::{CallPurpose, ChatStream};
 use futures_util::StreamExt as _;
 
 use super::clean;
+use super::progress::Progress;
 use crate::contents::is_actionable;
 use crate::drive::Out;
 use crate::run::Run;
@@ -18,6 +19,7 @@ impl Run {
         mut reply: ChatStream,
         purpose: CallPurpose,
         out: Option<&Out>,
+        progress: &mut Progress,
     ) -> Result<ChatResponse> {
         reply.follow(&self.setup.stop);
         let is_final = matches!(purpose, CallPurpose::Final(_));
@@ -25,6 +27,7 @@ impl Run {
         while let Some(update) = reply.next().await {
             let mut update = update?;
             has_updates = true;
+            progress.take(&update);
             if is_final && !clean::keep_update(&mut update) {
                 continue;
             }

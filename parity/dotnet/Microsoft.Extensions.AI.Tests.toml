@@ -1,0 +1,625 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  # approvals: one call needs approval and there is no session. Every call of the batch gets a visible request, also the safe one, and no tool runs.
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::AllFunctionCallsReplacedWithApprovalsWhenAnyRequireApprovalAsync",
+  # approvals: a tool in `additional_tools` that needs approval makes a request too, and the safe call beside it does not run. The other way round, the guarded tool in `tools` makes the request, and the call of the free tool in `additional_tools` goes to the caller as a host call.
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::AllFunctionCallsReplacedWithApprovalsWhenAnyRequestOrAdditionalRequireApprovalAsync",
+  # approvals: a tool that needs approval is in the list, but the model calls only the safe one. The safe call runs at once, without a request, in both modes.
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::MixedApprovalRequiredToolsWithNonApprovalRequiringFunctionCallAsync",
+  # approvals: history with two approval rounds, or with one finished round and a new decision. Each result stands behind its own call, the finished round does not change, and only the new decision runs.
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::AlreadyExecutedApprovalsAreIgnoredAsync",
+  # approvals: after a resumed run the model calls the guarded tool again with the same `call_id`. This is a new request, and the old answer does not approve it.
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::ApprovedInputsAreExecutedAndFunctionResultsAreConvertedAsync",
+  # approvals: two guarded calls in two assistant messages, answered in two user messages. Each call reaches the model one time, before its result, and the results are in model order. Python 1.29.0 sends the second call two times when the session holds both messages of one answer; this is a defect.
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::ApprovedApprovalResponsesFromSeparateFCCMessagesAreExecutedAsync",
+  # approvals: one answer with a guarded local call and an approval request of the provider gives two requests. The provider keeps its own request id.
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::FunctionCallReplacedWithApproval_MixedWithMcpApprovalAsync",
+  # approvals: the caller answers a local request and a provider request in one message, with every mix of yes and no. The local one runs or is refused here; the provider gets its own answer unchanged.
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::ApprovedApprovalResponseIsExecuted_MixedWithMcpApprovalAsync",
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::RejectedApprovalResponses_MixedWithMcpApprovalAsync",
+  # approvals: the service keeps the conversation. The resumed request has the same conversation id and holds only the results, not the calls and not the approvals.
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::FunctionCallContentIsNotPassedToDownstreamServiceWithServiceThreadsAsync",
+  # compaction: TruncationStrategy: a limit of N messages keeps exactly the newest N. A list of N or fewer messages stays as it is.
+  "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::ReduceAsync_RespectsTargetCount",
+  # compaction: TruncationStrategy: exactly the system message and the newest messages stay, in their order. The system message stays also when the limit is one message. Python counts the system message, so the .NET target 2 is `max_n` = 3 here. The Python test checks only the first message and the length.
+  "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::ReduceAsync_PreservesFirstSystemMessage",
+  "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::ReduceAsync_HandlesTargetCountOfOne",
+  # compaction: TruncationStrategy: a limit of zero is an error (`max_n` and `compact_to`).
+  "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::Constructor_ThrowsOnInvalidTargetCount",
+  # compaction: SummarizationStrategy: `target_count` = 0 is an error.
+  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::Constructor_ThrowsOnInvalidTargetCount",
+  # compaction: SummarizationStrategy: it calls the model only above `target_count + threshold`, then exactly the newest `target_count` messages stay.
+  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::ReduceAsync_RespectsTargetAndThresholdCounts",
+  # compaction: SummarizationStrategy: a tool call at the border stays whole with its result, also when more than `target_count` messages stay.
+  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::ReduceAsync_PreservesCompleteToolCallSequence",
+  # compaction: SummarizationStrategy: the second summary takes in the first one, so old facts are not lost.
+  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::CanHaveSummarizedConversation",
+  # tools: an optional type (`Option<T>`) without a default is in `required` and also allows null. With a default of null it is not in `required`, and the schema shows this default. The derive of `schemars` does not do this by itself.
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::JsonSchema_NullableReferenceTypeParameters_AllowNull",
+  # tools: a typed tool is called with an empty map, and a required argument is missing, also one of an optional type. The error names the argument and the function does not run. Plain serde would read a missing `Option<T>` as null.
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_MissingRequiredParametersFail_Async",
+  # tools: an argument has another name for the model than in the code, for example `$select`. The schema has only the outer name, in `properties` and in `required`, and a call with the outer name reaches the function. The name from the code is not accepted.
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_AIParameterNameAttribute_OverridesSchemaPropertyName",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_MappedByAIParameterNameAttribute_Async",
+  # tools: a typed tool ignores an argument that it does not know, and still runs.
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_UnmappedMemberHandlingDefault_IgnoresExtraArgument_Async",
+  # tools: a typed tool whose argument type forbids unknown fields refuses such an argument. The error names it and the function does not run. The same call without it works.
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_UnmappedMemberHandlingDisallow_ThrowsOnExtraArgument_Async",
+  # tools: a tool with an empty schema and `additionalProperties: false` refuses every argument with its name, and runs with an empty object.
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_UnmappedMemberHandlingDisallow_ParameterlessMethod_ThrowsOnAnyArgument_Async",
+  # tools: a custom result parser also runs for a function without a result. The framework does not put its own empty text there first.
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::MarshalResult_UsedForVoidReturningMethods",
+  # tools: a tool whose schema the caller wrote gets also an argument that is not in this schema, when the schema does not forbid it. So the program can hide a parameter from the model and still give it in a direct call.
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::AIFunctionFactoryOptions_SupportsSkippingParameters",
+  # tools: an argument that takes any JSON value gets a text exactly as the model sent it, also an empty text, broken JSON or "+3". The step that turns "3" into a number runs only where the schema asks for a number.
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_ToleratesInvalidJsonStringParameters",
+  # tools: `invoke` returns a content, or a list of contents, that the function returned, as contents and not as JSON text. The Python unit tests look only at the parser. Only a test with the live service goes through the call.
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::AIContentReturnType_NotSerializedByDefault",
+  # loop: without settings, a run has at most 40 model requests with tools (then one last request without them) and stops after 3 rounds with errors in a row, error details stay off, and an unknown tool does not end the run. Parallel calls are on, as in Python (.NET: off). Python tests only the value for parallel calls.
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::Ctor_HasExpectedDefaults",
+  # loop: the error limit counts rounds, not calls. A round with one or more failed calls counts once, a round without a failure sets the count to zero. The end is as in Python: when the count reaches the limit (.NET: when it is above the limit), there is one last request with tool choice `none`, and no error goes to the caller. The Python tests have only one call in each round.
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::ContinuesWithFailingCallsUntilMaximumConsecutiveErrors",
+  # loop: a run that hits a limit does not change the options of the caller. The tools and the tool choice are the same after the run.
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::LastIteration_DoesNotModifyOriginalOptions",
+  # loop: an unknown tool beside a known one gives a "not found" result, the known tool still runs, and the results keep the order of the model. With the strict setting nothing runs and the run fails, as in Python.
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::TerminateOnUnknownCalls_ControlsBehaviorForUnknownFunctions",
+  # loop: the strict setting for unknown tools never treats a declaration-only tool as unknown. The open call goes back to the caller.
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::RequestsWithOnlyFunctionDeclarations_TerminatesRegardlessOfTerminateOnUnknownCalls",
+  # loop: a tool that another tool removed during the run does not run any more. A call to it gives a "not found" result.
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::RespectsChatOptionsToolsModificationsByFunctionTool_RemoveTool",
+  # loop: a tool that another tool replaced during the run (remove, then add) runs only in its new version.
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::RespectsChatOptionsToolsModificationsByFunctionTool_ReplaceTool",
+  # approvals: if the new version of a tool needs an approval, the next call asks for it. Neither the old nor the new version runs before the answer.
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::RespectsChatOptionsToolsModificationsByFunctionTool_ReplaceWithApprovalRequiredTool",
+  # loop: a call that the service already answered in the same response never runs here, and an open call beside it does run, whole and streamed. Rust sets no mark on the call, as Python.
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::ServerHandledFunctionCalls_MarkedAsInformationalOnly",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::ServerHandledFunctionCalls_MixedWithLocalCalls",
+  # loop: in one response with an informational call and an open call, only the open call runs. The Python tests have both in one response only after a limit, when no call runs.
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::InformationalOnly_ProcessesMixedFunctionCalls",
+  # loop: text before and after a call in one message stays in this message and in this order, whole and streamed. The Python test only checks that each kind of content is there.
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::KeepsFunctionCallingContent",
+  # loop: calls that come in separate pieces of one stream form one assistant message, and their results form one tool message in the same order. The Python test only counts the results.
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::SupportsConsecutiveStreamingUpdatesWithFunctionCalls",
+  # tools: the result of a call always has the call id of that call, also if the tool itself returns a result content with another id.
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::FunctionReturningFunctionResultContentWithMismatchedCallId_WrapsIt",
+  # middleware: options that a chat middleware changes arrive at the model client, whole and streamed, and the options of the caller stay as they were. The Python test only reads the options inside the middleware.
+  "ChatCompletion/ConfigureOptionsChatClientTests.cs::ConfigureOptionsChatClientTests::ConfigureOptions_ReturnedInstancePassedToNextClient",
+  # middleware: a chat middleware can change the answer after the model call, and the caller gets the changed answer. The Python tests only replace the answer without a model call.
+  "ChatCompletion/UseDelegateChatClientTests.cs::UseDelegateChatClientTests::GetResponseFunc_ContextPropagated",
+  # middleware: a chat middleware can put its own stream around the stream of the model and add an update at the end. The caller sees the update, and the final answer has its text. The Python tests only change or stop updates.
+  "ChatCompletion/UseDelegateChatClientTests.cs::UseDelegateChatClientTests::GetStreamingResponseFunc_ContextPropagated",
+  # tracing: without an exporter, a stream does not change the active span of the caller, between two updates and after the end.
+  "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::Streaming_NoListeners_PreservesActivityCurrent",
+  # tracing: the model span has the request settings (temperature, top_p, top_k, max tokens, seed, stop, both penalties), the provider, the response id, the finish reason and the token counts under their standard names; messages only with the switch for sensitive data; unknown options never. Follow Python where .NET differs: the server address is the whole URL, and there is no time to the first piece. The Python tests never check the request settings.
+  "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::ExpectedInformationLogged_Async",
+  # tracing: data in a message is a `blob` part with the bytes as plain base64, a link is a `uri` part, and `modality` is the first part of the media type. The Python test does not check the bytes. A hosted file has the general form of Python, and the case of the media type stays (.NET: small letters).
+  "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::ContentParts_SerializedWithModality",
+  # tracing: the log lines of a tool call at level info never have the arguments or the result. They are only in the most detailed lines. Python does the same, but no Python test proves it.
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::FunctionInvocationsLogged",
+  # agents: a Rust type as the format sends the schema, the name and the description of the type, reads the answer into the type, and does not change the messages of the caller. This extends the rule for typed runs in 05-agent-options.
+  "ChatCompletion/ChatClientStructuredOutputExtensionsTests.cs::ChatClientStructuredOutputExtensionsTests::SuccessUsage_Default",
+  # agents: a number, an enum or a list as the answer type is sent as {"data": ...} and comes out of "data" again. This is the rule for typed runs in 03-agent-base; one Rust test can prove both.
+  "ChatCompletion/ChatClientStructuredOutputExtensionsTests.cs::ChatClientStructuredOutputExtensionsTests::WrapsNonObjectValuesInDataProperty",
+  "ChatCompletion/ChatClientStructuredOutputExtensionsTests.cs::ChatClientStructuredOutputExtensionsTests::CanUseNativeStructuredOutputWithArray",
+  # types: the JSON text `null` for an object type is an error, not "no value". This is the same rule as in 03-agent-base.
+  "ChatCompletion/ChatClientStructuredOutputExtensionsTests.cs::ChatClientStructuredOutputExtensionsTests::FailureUsage_NullJson",
+  # openai: the schema name of a generic Rust type has only letters, digits, `_` and `-`, because the service refuses other characters.
+  "ChatCompletion/ChatClientStructuredOutputExtensionsTests.cs::ChatClientStructuredOutputExtensionsTests::CanUseNativeStructuredOutputWithSanitizedTypeName",
+]
+
+# The Python test with the same behavior.
+[same]
+"ChatCompletion/ChatClientBuilderTest.cs::ChatClientBuilderTest::BuildsPipelineInOrderAdded" = "core/tests/core/test_middleware.py::TestMultipleMiddlewareOrdering::test_chat_middleware_execution_order"
+"ChatCompletion/ChatClientStructuredOutputExtensionsTests.cs::ChatClientStructuredOutputExtensionsTests::FailureUsage_InvalidJson" = "core/tests/core/test_harness_tool_approval.py::test_streaming_tool_approval_defers_structured_parse_error_to_value_access"
+"ChatCompletion/ChatClientStructuredOutputExtensionsTests.cs::ChatClientStructuredOutputExtensionsTests::OnlyUsesLastMessage" = "core/tests/core/test_types.py::test_chat_response_value_parses_final_message_with_response_format"
+"ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::AllFunctionCallsReplacedWithApprovalsWhenAllRequireApprovalAsync" = "core/tests/core/test_function_invocation_logic.py::test_rejected_approval"
+"ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::ApprovedApprovalResponsesAreExecutedAsync" = "core/tests/core/test_harness_tool_approval.py::test_sequential_approval_replay_preserves_model_order_when_responses_are_reversed"
+"ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::ApprovedResponseStaysAdjacentToToolCallWhenApprovalMessageHasOtherContentWithClientHistoryAsync" = "core/tests/core/test_function_invocation_recovery.py::test_retry_keeps_text_from_the_approval_turn_behind_the_tool_result"
+"ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::ApprovedResponseThatRequestsTerminationStopsBeforeCallingInnerClientAsync" = "core/tests/core/test_function_invocation_logic.py::test_approval_resume_honors_middleware_termination"
+"ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::ApprovedResponsesStayAdjacentToToolCallWhenTrailingMessagesPresentWithClientHistoryAsync" = "core/tests/core/test_function_invocation_recovery.py::test_retry_keeps_text_from_the_approval_turn_behind_the_tool_result"
+"ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::FunctionCallsWithInformationalOnlyTrueAreNotReplacedWithApprovalsAsync" = "core/tests/core/test_function_invocation_logic.py::test_informational_only_function_call_does_not_request_approval"
+"ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::MixedApprovedAndRejectedApprovalResponsesAreExecutedAndFailedAsync" = "core/tests/core/test_function_invocation_logic.py::test_rejected_approval"
+"ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::RejectedApprovalResponsesAreFailedAsync" = "core/tests/core/test_function_invocation_logic.py::test_rejected_approval"
+"ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::AllResponseMessagesReturned" = "core/tests/core/test_function_invocation_logic.py::test_base_client_with_function_calling_resets"
+"ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::ClonesChatOptionsAndResetContinuationTokenForBackgroundResponsesAsync" = "openai/tests/openai/test_openai_chat_client.py::test_resume_with_tools_runs_the_tool_once_when_middleware_replaces_options"
+"ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::DoesNotCreateOrchestrateToolsSpanWhenInvokeAgentIsParent" = "core/tests/core/test_observability.py::test_function_call_spans_nested_under_agent_span"
+"ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::ExceptionDetailsOnlyReportedWhenRequestedAsync" = "core/tests/core/test_function_invocation_logic.py::test_function_invocation_config_include_detailed_errors_true"
+"ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::FunctionInvocationTrackedWithActivity" = "core/tests/core/test_observability.py::test_layer_ordering_span_sequence_with_function_calling"
+"ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::FunctionInvokerDelegateOverridesHandlingAsync" = "core/tests/core/test_middleware_context_result.py::TestResultObservability::test_function_middleware_post_execution_override"
+"ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::InformationalOnly_IgnoresFunctionCallsWithInformationalOnlyTrue" = "core/tests/core/test_function_invocation_logic.py::test_informational_only_function_call_is_not_invoked"
+"ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::ParallelFunctionCallsMayBeInvokedConcurrentlyAsync" = "core/tests/core/test_function_invocation_logic.py::test_sessionless_mixed_declaration_only_batch_executes_siblings_concurrently"
+"ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::PropagatesResponseConversationIdToOptions" = "core/tests/core/test_function_invocation_logic.py::test_conversation_id_updated_in_options_between_tool_iterations"
+"ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::RespectsChatOptionsToolsModificationsByFunctionTool_AddApprovalRequiredTool" = "core/tests/core/test_function_invocation_logic.py::test_add_tools_with_approval_required_tool"
+"ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::RespectsChatOptionsToolsModificationsByFunctionTool_AddTool" = "core/tests/core/test_function_invocation_logic.py::test_add_tools_available_next_iteration"
+"ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::ServerHandledFunctionCalls_NoMatchingFRC_StillInvoked" = "core/tests/core/test_function_invocation_logic.py::test_base_client_with_function_calling"
+"ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::StreamingPreservesTraceContextWhenInvokeAgentWithNameIsParent" = "core/tests/core/test_observability.py::test_function_call_spans_nested_under_agent_span"
+"ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::SupportsMultipleFunctionCallsPerRequestAsync" = "core/tests/core/test_function_invocation_logic.py::test_terminate_loop_multiple_function_calls_one_terminates"
+"ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::SupportsSingleFunctionCallPerRequestAsync" = "core/tests/core/test_function_invocation_logic.py::test_base_client_with_function_calling_resets"
+"ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::ToolMapNotRefreshedWhenToolsUnchanged" = "core/tests/core/test_function_invocation_logic.py::test_max_function_calls_none_means_unlimited"
+"ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::ExceptionLogged_Async" = "core/tests/core/test_observability.py::test_chat_client_observability_exception"
+"ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::UnknownContentTypes_Ignored" = "core/tests/core/test_observability.py::test_to_otel_part_generic"
+"ChatCompletion/ReducingChatClientTests.cs::ReducingChatClientTests::GetResponseAsync_CallsReducerBeforeInnerClient" = "core/tests/core/test_clients.py::test_base_client_applies_compaction_before_streaming_inner_call"
+"ChatCompletion/UseDelegateChatClientTests.cs::UseDelegateChatClientTests::Shared_ContextPropagated" = "core/tests/core/test_middleware_with_chat.py::TestChatMiddleware::test_chat_middleware_can_modify_messages"
+"Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::ConfigureParameterBinding_CanBeUsedToSupportFromContext" = "core/tests/core/test_tools.py::test_ai_function_with_explicit_invocation_context"
+"Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::CreateDeclaration_Roundtrips" = "core/tests/core/test_tools.py::test_to_json_schema_spec_canonicalizes_root_schema_without_properties"
+"Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::MarshalResult_UsedForTReturningMethods" = "core/tests/core/test_tools.py::test_invoke_result_parser_success"
+"Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_DefaultValuesAreUsedButOverridable_Async" = "core/tests/core/test_tools.py::test_invoke_omitted_optional_uses_function_default"
+"Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_MappedByName_Async" = "core/tests/core/test_tools.py::test_tool_decorator_with_json_schema_invoke_uses_mapping"
+"Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_ToleratesJsonEncodedParameters" = "core/tests/core/test_function_invocation_logic.py::test_function_middleware_keeps_normalized_arguments_for_valid_calls"
+
+[[skip]]
+reason = "Rust has no dependency injection container."
+tests = [
+  "ChatCompletion/DependencyInjectionPatterns.cs::DependencyInjectionPatterns::AddChatClient_RegistersExpectedLifetime",
+  "ChatCompletion/DependencyInjectionPatterns.cs::DependencyInjectionPatterns::AddEmbeddingGenerator_RegistersExpectedLifetime",
+  "ChatCompletion/DependencyInjectionPatterns.cs::DependencyInjectionPatterns::AddEmbeddingGenerator_RegistersNonGeneric",
+  "ChatCompletion/DependencyInjectionPatterns.cs::DependencyInjectionPatterns::AddKeyedChatClient_RegistersExpectedLifetime",
+  "ChatCompletion/DependencyInjectionPatterns.cs::DependencyInjectionPatterns::AddKeyedEmbeddingGenerator_RegistersExpectedLifetime",
+  "ChatCompletion/DependencyInjectionPatterns.cs::DependencyInjectionPatterns::AddKeyedEmbeddingGenerator_RegistersNonGeneric",
+  "ChatCompletion/DependencyInjectionPatterns.cs::DependencyInjectionPatterns::CanRegisterKeyedSingletonUsingFactory",
+  "ChatCompletion/DependencyInjectionPatterns.cs::DependencyInjectionPatterns::CanRegisterKeyedSingletonUsingSharedInstance",
+  "ChatCompletion/DependencyInjectionPatterns.cs::DependencyInjectionPatterns::CanRegisterSingletonUsingFactory",
+  "ChatCompletion/DependencyInjectionPatterns.cs::DependencyInjectionPatterns::CanRegisterSingletonUsingSharedInstance",
+]
+
+[[skip]]
+reason = "Python behaves differently: a request without an answer in the input is not an error. It is hidden from the model."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::ApprovalRequestWithoutApprovalResponseThrowsAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: when the call itself is not in the input, for example because the service keeps the conversation, new text of the user comes before the tool results. .NET puts the results first."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::ApprovedResponsesStayAdjacentToToolCallWhenTrailingMessagesPresentWithServiceThreadsAsync",
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::ApprovedResponseStaysAdjacentToToolCallWhenApprovalMessageHasOtherContentWithServiceThreadsAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: without a session it drops an approval of a local tool. .NET lets the approval pass and runs the tool."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::ApprovedApprovalResponsesWithoutApprovalRequestAreExecutedAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: a refused call always gives the same fixed text, and a reason in the answer is not used."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::RejectedApprovalResponsesWithCustomReasonAsync",
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::MixedApprovalResponsesWithCustomAndDefaultReasonsAsync",
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::RejectedApprovalResponsesWithEmptyOrWhitespaceReasonUsesDefaultMessageAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: it sends each streamed update at once and holds no calls back, so there is no buffer to test."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::FunctionCallContentIsBufferedUntilEndOfStreamWhenStreamingAsync",
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::FunctionCalsAreBufferedUntilApprovalRequirementEncounteredWhenStreamingAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: a resumed run returns only new content. It does not repeat the call message, so there is no message id to keep."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::ApprovalResponsePreservesOriginalRequestMessageMetadata",
+]
+
+[[skip]]
+reason = "Python behaves differently: a finished call gets no mark `InformationalOnly`. The result closes the call."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::RejectionSetsInformationalOnlyOnBothRequestAndResponseFccInstancesAsync",
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::MixedInformationalOnlyWorkaroundWithMiddlewareAsync",
+]
+
+[[skip]]
+reason = "The approval rule is a field of the tool in Python and Rust. There is no wrapper type that can hide it."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::RequiresConfirmation_IsTrueForApprovalRequiredFunctionNestedInDelegatingWrapperAsync",
+]
+
+[[skip]]
+reason = "In Python a tool ends the run with one special error, not with a flag on a shared context. So it cannot ask for the end and also fail with another error."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::ApprovedResponseThatRequestsTerminationAndThrowsStopsBeforeCallingInnerClientAsync",
+]
+
+[[skip]]
+reason = "C# only: .NET rebuilds the call messages and groups them by message id. Python keeps the calls in the message where they are."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientApprovalsTests.cs::FunctionInvokingChatClientApprovalsTests::ApprovedApprovalResponsesAreGroupedWhenMessageIdIsNullAsync",
+]
+
+[[skip]]
+reason = "C# only: a null argument gives an exception. In Rust the type does not allow a missing value."
+tests = [
+  "ChatCompletion/ReducingChatClientTests.cs::ReducingChatClientTests::ReducingChatClient_InvalidArgs_Throws",
+  "ChatCompletion/ReducingChatClientTests.cs::ReducingChatClientTests::UseChatReducer_InvalidArgs_Throws",
+  "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::ReduceAsync_ThrowsOnNullMessages",
+  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::Constructor_ThrowsOnNullChatClient",
+  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::ReduceAsync_ThrowsOnNullMessages",
+]
+
+[[skip]]
+reason = "The test uses only negative numbers. The Rust type of the threshold has none, so the compiler refuses them."
+tests = [
+  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::Constructor_ThrowsOnInvalidThresholdCount",
+]
+
+[[skip]]
+reason = "C# only: dependency injection and the builder callback of the .NET client pipeline."
+tests = [
+  "ChatCompletion/ReducingChatClientTests.cs::ReducingChatClientTests::UseChatReducer_WithReducerFromServices",
+  "ChatCompletion/ReducingChatClientTests.cs::ReducingChatClientTests::UseChatReducer_WithoutReducerParameterAndWithoutService_Throws",
+  "ChatCompletion/ReducingChatClientTests.cs::ReducingChatClientTests::UseChatReducer_WithConfigureCallback",
+]
+
+[[skip]]
+reason = "Trivial: a constructor accepts normal values, or a property returns what was set. Python tests prove the effect of the default limits of the context window (50 % and 80 %)."
+tests = [
+  "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::Constructor_AcceptsValidTargetCount",
+]
+
+[[skip]]
+reason = "Python keeps all system messages. This .NET class keeps only the first one."
+tests = [
+  "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::ReduceAsync_OnlyFirstSystemMessageIsPreserved",
+  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::ReduceAsync_OnlyFirstSystemMessageIsPreserved",
+]
+
+[[skip]]
+reason = "Python gives tool calls and results to the summarizer as text, so their facts stay in the summary. .NET leaves them out."
+tests = [
+  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::ReduceAsync_ExcludesToolCallsFromSummarizedPortion",
+]
+
+[[skip]]
+reason = "Python keeps the newest messages by number only. .NET keeps some more when the kept part then starts with a user message."
+tests = [
+  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::ReduceAsync_PreservesUserMessageWhenWithinThreshold",
+]
+
+[[skip]]
+reason = "Nothing new for truncation: the Rust tests ReduceAsync_RespectsTargetCount, CompactAsyncTriggerMetExcludesOldestGroupsAsync, CompactAsyncSkipsPreExcludedAndSystemGroupsAsync and CompactAsyncHandlesEmptyMessageListAsync prove the same rules with more cases."
+tests = [
+  "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::ReduceAsync_HandlesEmptyMessages",
+  "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::ReduceAsync_HandlesOnlySystemMessage",
+]
+
+[[skip]]
+reason = "Nothing new for summaries: the Rust tests ReduceAsync_RespectsTargetAndThresholdCounts, CompactAsyncInsertsSummaryGroupAtCorrectPositionAsync, CompactAsyncCancellationPropagatesAsync and CompactAsyncHandlesEmptyMessageListAsync prove the same rules."
+tests = [
+  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::ReduceAsync_HandlesEmptyMessages",
+  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::ReduceAsync_PreservesSystemMessage",
+  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::ReduceAsync_CancellationTokenIsRespected",
+]
+
+[[skip]]
+reason = "Another .NET test in the `new` list of this file already proves the rule. This one repeats it for another C# type or another C# annotation."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::JsonSchema_NullableValueTypeParameters_AllowNull",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::AIFunctionFactory_NullableParameters",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::AIFunctionFactory_NullableParameters_AllowReadingFromString",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_AIParameterNameAttribute_StrictUnmappedMemberHandling_Async",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_DefaultValueAttributeIsRespected_Async",
+]
+
+[[skip]]
+reason = "In Python the names of arguments are case-sensitive, and there is no option to change this."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_UnmappedMemberHandlingDisallow_HonorsArgumentsComparer_Async",
+]
+
+[[skip]]
+reason = "C# dependency injection: a service container fills a parameter, or creates and disposes the object of the method. A Rust function holds its own objects, and data of one run comes through the context."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::AIFunctionArguments_MissingServicesMayBeOptional",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::AIFunctionArguments_SatisfiesParameters",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::ConfigureParameterBinding_CanBeUsedToOverrideAIFunctionArguments",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::ConfigureParameterBinding_CanBeUsedToOverrideServiceProvider",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Create_CreateInstanceReturnsNull_ThrowsDuringInvocation",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Create_NoInstance_AsyncDisposableInstanceCreatedDisposedEachInvocation",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Create_NoInstance_DisposableAndAsyncDisposableInstanceCreatedDisposedEachInvocation",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Create_NoInstance_DisposableInstanceCreatedDisposedEachInvocation",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Create_NoInstance_ThrowsForStaticMethod",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Create_NoInstance_UsesActivatorUtilitiesWhenServicesAvailable",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Create_WrongConstructedType_ThrowsDuringInvocation",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::FromKeyedServices_NullKeysBindToNonKeyedServices",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::FromKeyedServices_OptionalDefaultsToNull",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::FromKeyedServices_ResolvesFromServiceProvider",
+]
+
+[[skip]]
+reason = "A C# callback reads the value of a parameter from a key with another name, and this callback switches the check for unknown arguments off. Python has no such callback: it finds an argument only by its own name."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_UnmappedMemberHandlingDisallow_CustomBindParameter_SkipsStrictValidation_Async",
+]
+
+[[skip]]
+reason = "A check of an old error in a .NET cache that all threads share. Hidden parameters could leak into the schema of another tool. A Rust tool builds its schema from its own argument type, and the context is not a part of this type."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::AIFunctionFactoryOptions_ExcludeFromSchema_HonoredUnderConcurrentCreation",
+]
+
+[[skip]]
+reason = "C# only: a null check or another check of the arguments of a C# constructor, attribute or helper method. The Rust types make these calls impossible."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::InvalidArguments_Throw",
+]
+
+[[skip]]
+reason = "Python differs: two parameters with the same outer name give no error when the schema is built, and `required` has the name twice (checked by run). .NET refuses the function."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_AIParameterNameAttribute_DuplicateNames_Throw",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_AIParameterNameAttribute_DuplicateNames_ExcludedFromSchema",
+]
+
+[[skip]]
+reason = "Trivial: a default value, a getter, or an equality check of a plain options object."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::AIFunctionFactoryOptions_DefaultValues",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::AIFunctionFactoryCreateOptions_ValuesPropagateToAIFunction",
+]
+
+[[skip]]
+reason = "A C# attribute gives the name of the tool. In Rust the program gives the name directly when it builds the tool."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Metadata_AIFunctionNameAttribute",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Metadata_DisplayNameAttribute",
+]
+
+[[skip]]
+reason = ".NET writes a type that contains itself with a reference that goes through the parameter name, so it must escape this name. Python puts such types under `$defs` with the type name, so a parameter name is never in a reference."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_AIParameterNameAttribute_EscapesJsonPointerRef",
+]
+
+[[skip]]
+reason = "Python tools have no schema for the result."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::AIFunctionFactoryOptions_SupportsSkippingReturnSchema",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::AIFunctionFactory_ReturnTypeWithDescriptionAttribute",
+]
+
+[[skip]]
+reason = "C# language features: default values of value types, methods made at run time, and annotations that a method takes from its base class."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::AIFunctionFactory_DefaultDefaultParameter",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::AIFunctionFactory_DynamicMethod",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::AIFunctionFactory_InheritedDescriptionAttributes_OnOverride",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_AIParameterNameAttribute_InheritedByOverride_Async",
+]
+
+[[skip]]
+reason = ".NET makes a tool name from the name that the C# compiler gives to a method, a local function or a lambda. A Rust closure has no name, so the program always gives the name of the tool."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Lambda_MultipleInSameMethod",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Lambda_NameCleanup",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::LocalFunction_AsyncFunction",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::LocalFunction_ExplicitNameOverride",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::LocalFunction_InsideTestMethod",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::LocalFunction_MultipleInSameMethod",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::LocalFunction_NameCleanup",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::LocalFunction_WithParameters",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::RegularStaticMethod_NameUnchanged",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Metadata_DerivedFromLambda",
+]
+
+[[skip]]
+reason = "C# has several return types for an asynchronous method, and the test repeats one rule for each. A Rust tool has one asynchronous form, and the parser gets the finished value."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::MarshalResult_UsedForTaskReturningMethods",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::MarshalResult_UsedForTaskTReturningMethods",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::MarshalResult_UsedForValueTaskReturningMethods",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::MarshalResult_UsedForValueTaskTReturningMethods",
+]
+
+[[skip]]
+reason = "The .NET result parser also gets the declared C# type of the result. The Python parser gets only the value."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::MarshalResult_TypeIsDeclaredTypeEvenWhenDerivedTypeReturned",
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::MarshalResult_TypeIsDeclaredTypeEvenWhenNullReturned",
+]
+
+[[skip]]
+reason = "The .NET method `AsDeclarationOnly` makes a copy of a tool that cannot run. Python has no such method: a tool without a function is built directly."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Metadata_AIFunctionAndParameterNameAttributes_PreservedByAsDeclarationOnly",
+]
+
+[[skip]]
+reason = "The C# cancellation token is a parameter of the method. Python and Rust stop the running function from outside, so it is not a parameter."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_MappedByType_Async",
+]
+
+[[skip]]
+reason = "Python differs: it does not read a text argument as JSON. The text \"42\" for an argument of any type stays the text \"42\" (checked by run). .NET makes the number 42 of it."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Parameters_ToleratesJsonStringParameters",
+]
+
+[[skip]]
+reason = "Python differs: it does not collect the items when a tool returns an asynchronous sequence, and a function without a result gives one empty text, not null. The other parts of the test are C# return types and result schemas."
+tests = [
+  "Functions/AIFunctionFactoryTest.cs::AIFunctionFactoryTest::Returns_AsyncReturnTypesSupported_Async",
+]
+
+[[skip]]
+reason = "The test checks that C# refuses a null argument or a null result. A Rust type cannot be null."
+tests = [
+  "ChatCompletion/ChatClientBuilderTest.cs::ChatClientBuilderTest::DoesNotAcceptNullFactories",
+  "ChatCompletion/ChatClientBuilderTest.cs::ChatClientBuilderTest::DoesNotAcceptNullInnerService",
+  "ChatCompletion/ChatClientBuilderTest.cs::ChatClientBuilderTest::DoesNotAllowFactoriesToReturnNull",
+  "ChatCompletion/ConfigureOptionsChatClientTests.cs::ConfigureOptionsChatClientTests::ConfigureOptionsChatClient_InvalidArgs_Throws",
+  "ChatCompletion/ConfigureOptionsChatClientTests.cs::ConfigureOptionsChatClientTests::ConfigureOptions_InvalidArgs_Throws",
+  "ChatCompletion/FunctionInvocationContextTests.cs::FunctionInvocationContextTests::InvalidArgs_Throws",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::InvalidArgs_Throws",
+  "ChatCompletion/LoggingChatClientTests.cs::LoggingChatClientTests::LoggingChatClient_InvalidArgs_Throws",
+  "ChatCompletion/UseDelegateChatClientTests.cs::UseDelegateChatClientTests::InvalidArgs_Throws",
+]
+
+[[skip]]
+reason = "The test is about the .NET service container or the .NET synchronization context. Rust has neither."
+tests = [
+  "ChatCompletion/ChatClientBuilderTest.cs::ChatClientBuilderTest::PassesServiceProviderToFactories",
+  "ChatCompletion/ChatClientBuilderTest.cs::ChatClientBuilderTest::UsesEmptyServiceProviderWhenNoServicesProvided",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::FunctionInvocations_PassesServices",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::FunctionInvocations_InvokedOnOriginalSynchronizationContext",
+]
+
+[[skip]]
+reason = "The test only sets a property and reads it again. It has no rule that can break in Rust."
+tests = [
+  "ChatCompletion/FunctionInvocationContextTests.cs::FunctionInvocationContextTests::Constructor_PropertiesDefaultToExpectedValues",
+  "ChatCompletion/FunctionInvocationContextTests.cs::FunctionInvocationContextTests::Properties_Roundtrip",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::Properties_Roundtrip",
+]
+
+[[skip]]
+reason = "In .NET, additional tools are server tools that the loop runs. In Python they are declarations for the host and never run, and the Rust version does the same."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::SupportsToolsProvidedByAdditionalTools",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::PrefersToolsProvidedByChatOptions",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::RespectsChatOptionsToolsModificationsByFunctionTool_AddToolWithAdditionalTools",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::RespectsChatOptionsToolsModificationsByFunctionTool_AddToolOverridingAdditionalTool",
+]
+
+[[skip]]
+reason = "In .NET, the calls of one response run one after the other by default. In Python they run in parallel by default, and a Python test already proves the order when parallel calls are off."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::ConcurrentInvocationOfParallelCallsDisabledByDefaultAsync",
+]
+
+[[skip]]
+reason = "If a tool returns a result content, .NET uses that object as the result. Python always makes its own result content for the call, and Rust has no subclasses of it."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::FunctionReturningFunctionResultContentWithMatchingCallId_UsesItDirectly",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::FunctionReturningDerivedFunctionResultContent_PropagatesInstanceToInnerClient",
+]
+
+[[skip]]
+reason = "At the request limit, .NET takes the function tools out of the last request. Python keeps the tools, sends tool choice `none` and removes open calls from the answer; Python tests prove the limit itself."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::ContinuesWithSuccessfulCallsUntilMaximumIterations",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::LastIteration_RemovesFunctionDeclarationTools_NonStreaming",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::LastIteration_RemovesFunctionDeclarationTools_Streaming",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::LastIteration_PreservesNonFunctionDeclarationTools",
+]
+
+[[skip]]
+reason = "With an error limit of zero, .NET gives the error of the tool to the caller. Python never does this: the model gets an error result and one last request."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::CanFailOnFirstException",
+]
+
+[[skip]]
+reason = "The test reads the round, the position and the number of calls from the function context. Python's context does not have these fields."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::CanAccesssFunctionInvocationContextFromFunctionCall",
+]
+
+[[skip]]
+reason = "In .NET a tool sets a stop flag, and the flag also counts if the tool then fails or if other calls did not run yet. In Python the stop is a signal that a middleware or a tool raises in place of a result, and the other calls of the same response still finish."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::HaltFunctionCallingAfterTermination",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::TerminationIsHonoredWhenFunctionThrows",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::TerminationIsHonoredWhenFunctionThrows_SerialStopsRemainingCalls",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::TerminationIsHonoredWhenFunctionThrows_Concurrent",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::TerminationWhenFunctionThrows_PreservesExceptionOnResult",
+]
+
+[[skip]]
+reason = "In .NET no tool runs if the same response also calls a declaration-only tool. In Python the known tool runs, or its call is stored until the host answers."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::MixedKnownFunctionAndDeclaration_TerminatesWithoutInvokingKnown",
+]
+
+[[skip]]
+reason = ".NET adds a span around the whole tool loop if there is no agent span. Python has no such span."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::CreatesOrchestrateToolsSpanWhenNoInvokeAgentParent",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::CreatesOrchestrateToolsSpanWhenParentIsNotInvokeAgent",
+]
+
+[[skip]]
+reason = "In .NET the tool loop takes the trace source and the sensitive-data switch from the agent span. Python has one source and one switch for the whole process."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::UsesAgentActivitySourceWhenInvokeAgentIsParent",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::SensitiveDataPropagatesFromAgentActivityWhenInvokeAgentIsParent",
+]
+
+[[skip]]
+reason = ".NET marks a call as done after it ran, so that a second loop in the same client chain ignores it. Python sets no mark, and a client has only one loop at a fixed place."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::InformationalOnly_SetToTrueAfterProcessing",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::InformationalOnly_MultipleFunctionInvokingChatClientsOnlyProcessOnce",
+]
+
+[[skip]]
+reason = "If a tool removes all tools, .NET answers the next call with \"not found\". Python has no tool to run then, ends the run and gives the open call to the caller."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::RespectsChatOptionsToolsModificationsByFunctionTool_ClearAllTools",
+]
+
+[[skip]]
+reason = "The test looks for one .NET log line by its text and level. Python writes other lines or none, and no program depends on them. The behavior behind each line has its own tests."
+tests = [
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::LogsFunctionNotFound",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::LogsFunctionRejected",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::LogsFunctionRequestedTermination",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::LogsFunctionRequestedTerminationWhenFunctionThrows",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::LogsFunctionRequiresApproval",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::LogsNonInvocableFunction",
+  "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::LogsProcessingApprovalResponse",
+]
+
+[[skip]]
+reason = "The test is about a client wrapper that writes each request and answer to the log. Python has no such wrapper; traces do this work."
+tests = [
+  "ChatCompletion/LoggingChatClientTests.cs::LoggingChatClientTests::GetResponseAsync_LogsResponseInvocationAndCompletion",
+  "ChatCompletion/LoggingChatClientTests.cs::LoggingChatClientTests::GetResponseStreamingStreamAsync_LogsUpdateReceived",
+  "ChatCompletion/LoggingChatClientTests.cs::LoggingChatClientTests::UseLogging_AvoidsInjectingNopClient",
+]
+
+[[skip]]
+reason = "For models without schema support, .NET can write the schema into the prompt. Python never does this."
+tests = [
+  "ChatCompletion/ChatClientStructuredOutputExtensionsTests.cs::ChatClientStructuredOutputExtensionsTests::SuccessUsage_NoJsonSchema",
+]
+
+[[skip]]
+reason = "The test passes the settings of the C# JSON library. In Rust the type itself describes its JSON form."
+tests = [
+  "ChatCompletion/ChatClientStructuredOutputExtensionsTests.cs::ChatClientStructuredOutputExtensionsTests::CanSpecifyCustomJsonSerializationOptions",
+]
+
+[[skip]]
+reason = "If the answer has two JSON objects, .NET takes the first one. Python refuses the answer."
+tests = [
+  "ChatCompletion/ChatClientStructuredOutputExtensionsTests.cs::ChatClientStructuredOutputExtensionsTests::HandlesBackendReturningMultipleObjects",
+]
+
+[[skip]]
+reason = "If the answer has no text, .NET reports an error. In Python the value is empty and there is no error."
+tests = [
+  "ChatCompletion/ChatClientStructuredOutputExtensionsTests.cs::ChatClientStructuredOutputExtensionsTests::FailureUsage_NoJsonInResponse",
+]
+
+[[skip]]
+reason = "The test compares the exact trace JSON of .NET. Python writes hosted files, server tools, MCP calls and approvals in one general form, which test_to_otel_part_generic proves. Python has own tests for text, reasoning, data, links, calls and results."
+tests = [
+  "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::AllOfficialOtelContentPartTypes_SerializedCorrectly",
+  "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::ServerToolCallContentTypes_SerializedCorrectly",
+  "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::McpServerToolApprovalContentTypes_SerializedCorrectly",
+]
+
+[[skip]]
+reason = "The test is about metrics for the time to the first piece and between two pieces of a stream. Python does not have these metrics."
+tests = [
+  "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::StreamingChunkMetrics_RecordedForStreamingCalls",
+  "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::StreamingChunkMetrics_NotRecordedForNonStreamingCalls",
+]
+
+[[skip]]
+reason = "The same statements as GetResponseFunc_ContextPropagated (whole answer) and GetStreamingResponseFunc_ContextPropagated (stream), which are written in Rust. Rust has one middleware function for both modes, as Python."
+tests = [
+  "ChatCompletion/UseDelegateChatClientTests.cs::UseDelegateChatClientTests::BothGetResponseAndGetStreamingResponseFuncs_ContextPropagated",
+]

@@ -1,0 +1,22 @@
+//! `core/tests/core/test_compaction.py`
+
+mod appending;
+mod applying;
+mod attribution;
+mod budget;
+mod context_window;
+mod groups;
+mod ids;
+mod occurrences;
+mod pairs;
+mod provider;
+mod reconciling;
+mod skills;
+mod sources;
+mod summarization;
+mod summary_lines;
+mod tokens;
+mod tool_calls;
+mod tool_results;
+mod triggers;
+mod truncation;

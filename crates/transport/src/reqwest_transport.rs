@@ -29,12 +29,17 @@ impl BearerToken for Arc<str> {
     }
 }
 
+/// The longest silence when nobody chose one. A model can think for minutes before its first word.
+const SILENCE: Duration = Duration::from_mins(10);
+const CONNECT: Duration = Duration::from_secs(5);
+
 /// Sends each request one time with `reqwest`. It has no retries.
 pub struct HttpTransport {
     client: reqwest::Client,
     address: reqwest::Url,
     headers: HeaderMap,
     token: Option<Arc<dyn BearerToken>>,
+    silence: Duration,
 }
 
 impl HttpTransport {
@@ -56,6 +61,7 @@ impl HttpTransport {
         })?;
         let client = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(CONNECT)
             .build()
             .map_err(|error| failed("the HTTP client did not start", error.into()))?;
         Ok(Self {
@@ -63,6 +69,7 @@ impl HttpTransport {
             address,
             headers: HeaderMap::new(),
             token: None,
+            silence: SILENCE,
         })
     }
 
@@ -84,6 +91,14 @@ impl HttpTransport {
     #[must_use]
     pub fn with_headers(mut self, headers: HeaderMap) -> Self {
         self.headers = headers;
+        self
+    }
+
+    /// Ends a request when the service sends nothing for this time. The default is 10 minutes. A stream can have its own limit, see
+    /// [`CallInfo::idle_timeout`](crate::CallInfo::idle_timeout).
+    #[must_use]
+    pub fn with_silence(mut self, silence: Duration) -> Self {
+        self.silence = silence;
         self
     }
 
@@ -117,17 +132,12 @@ impl HttpTransport {
             ));
         }
         let idle = request.call.idle_timeout.filter(|_| request.call.streamed);
-        let answer = match idle {
-            Some(idle) => timeout(idle, out.send()).await.map_err(|_| silent(idle))?,
-            None => out.send().await,
-        };
+        let idle = idle.unwrap_or(self.silence);
+        let answer = timeout(idle, out.send()).await.map_err(|_| silent(idle))?;
         let answer = answer.map_err(broken)?;
         let (status, headers) = (answer.status(), answer.headers().clone());
         let parts = answer.bytes_stream().map(|part| part.map_err(broken));
-        let body = match idle {
-            Some(idle) => Body::stream(limited(idle, parts)),
-            None => Body::stream(parts),
-        };
+        let body = Body::stream(limited(idle, parts));
         Ok(TransportResponse::new(status, headers, body))
     }
 }

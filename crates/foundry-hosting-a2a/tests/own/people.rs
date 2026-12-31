@@ -6,7 +6,7 @@ use agent_framework_core::types::{AgentResponse, Content};
 use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
 use agent_framework_foundry::toolbox::HostedRequest;
 use agent_framework_foundry_hosting::{MemoryStateStores, RequestContext};
-use agent_framework_testkit::{Logs, ScriptedAgent};
+use agent_framework_testkit::{ActingAgent, Logs};
 use serde_json::json;
 
 use super::container;
@@ -50,7 +50,7 @@ async fn nobody_reaches_the_task_of_another_person() {
 /// The id of a conversation is not a secret. Another person with the same one starts a conversation of its own.
 #[tokio::test]
 async fn the_same_conversation_id_means_another_conversation_for_another_person() {
-    let agent = ScriptedAgent::saying("ok");
+    let agent = ActingAgent::saying("ok");
     let owner = container(agent.clone(), &MemoryStateStores::new());
     let first = owner.send(text("my secret")).await;
     let other = owner.as_user("user-2", "call-2");
@@ -67,7 +67,7 @@ async fn the_same_conversation_id_means_another_conversation_for_another_person(
 /// A message can say everything. Only the headers of the service count.
 #[tokio::test]
 async fn a_message_cannot_name_the_user() {
-    let owner = container(ScriptedAgent::saying("ok"), &MemoryStateStores::new());
+    let owner = container(ActingAgent::saying("ok"), &MemoryStateStores::new());
     let task = owner.send(text("hello")).await;
     let other = owner.as_user("user-2", "call-2");
     let claims = json!({"user_id": "user-1", "agent framework: foundry caller": "user-1"});
@@ -80,7 +80,7 @@ async fn a_message_cannot_name_the_user() {
 /// Nobody can say which of two headers the service wrote.
 #[tokio::test]
 async fn a_second_user_header_is_refused() {
-    let agent = ScriptedAgent::saying("ok");
+    let agent = ActingAgent::saying("ok");
     let mut caller = container(agent.clone(), &MemoryStateStores::new());
     let second = http::HeaderValue::from_static("user-2");
     caller.headers.append("x-agent-user-id", second);

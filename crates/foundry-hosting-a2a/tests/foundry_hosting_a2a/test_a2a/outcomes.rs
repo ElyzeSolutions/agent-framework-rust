@@ -6,7 +6,7 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, ComputerCall, ComputerResult, Content, ContinuationToken,
     Error, ErrorKind, FunctionResult, JsonMap,
 };
-use agent_framework_testkit::{Act, Logs, Recorder, ScriptedAgent, agent_update, text_updates};
+use agent_framework_testkit::{Act, ActingAgent, Logs, Recorder, agent_update, text_updates};
 use serde_json::{Value, json};
 
 use crate::support::sessions::Sessions;
@@ -25,7 +25,7 @@ fn consent_error(link: &str) -> Error {
 
 /// The state of the task after these updates.
 async fn end(updates: Vec<AgentResponseUpdate>) -> Value {
-    let agent = ScriptedAgent::new(Act::Stream(updates));
+    let agent = ActingAgent::new(Act::Stream(updates));
     Caller::local(host(agent)).send(text("hi")).await
 }
 
@@ -40,7 +40,7 @@ async fn test_task_completion_uses_the_final_provider_response() {
             continuation_token: token().filter(|_| is_unfinished),
             ..AgentResponse::default()
         };
-        let agent = ScriptedAgent::new(Act::Both(updates, Box::new(response)));
+        let agent = ActingAgent::new(Act::Both(updates, Box::new(response)));
         let task = Caller::local(host(agent)).send(text("hi")).await;
         if is_unfinished {
             assert_eq!(state(&task), "TASK_STATE_FAILED");
@@ -117,7 +117,7 @@ async fn test_computer_result_can_have_a_different_provider_item_id() {
 
 #[tokio::test]
 async fn test_consent_request_marks_the_task_auth_required_and_resumes_with_task_id() {
-    let agent = ScriptedAgent::new(Act::Break(Vec::new(), consent_error(CONSENT_LINK)));
+    let agent = ActingAgent::new(Act::Break(Vec::new(), consent_error(CONSENT_LINK)));
     let agent = agent.then(Act::Stream(text_updates("m1", &["consented"])));
     let caller = Caller::local(host(agent.clone()).sessions(Arc::new(Sessions::default())));
     let task = caller.send(text("search")).await;
@@ -138,7 +138,7 @@ async fn test_consent_request_marks_the_task_auth_required_and_resumes_with_task
 #[tokio::test]
 async fn test_disallowed_consent_origin_fails_without_sending_the_link() {
     let error = consent_error("https://evil.example.com/authorize");
-    let agent = ScriptedAgent::new(Act::Break(Vec::new(), error));
+    let agent = ActingAgent::new(Act::Break(Vec::new(), error));
     let task = Caller::local(host(agent)).send(text("search")).await;
     assert_eq!(state(&task), "TASK_STATE_FAILED");
     assert!(!task.to_string().contains("evil"));
@@ -146,7 +146,7 @@ async fn test_disallowed_consent_origin_fails_without_sending_the_link() {
 
 #[tokio::test]
 async fn test_consent_error_is_not_auth_required_when_session_persistence_fails() {
-    let agent = ScriptedAgent::new(Act::Break(Vec::new(), consent_error(CONSENT_LINK)));
+    let agent = ActingAgent::new(Act::Break(Vec::new(), consent_error(CONSENT_LINK)));
     let sessions = Sessions::default();
     let error = Error::new(ErrorKind::Storage, "session persistence failed");
     sessions.fail_save(Some(error));
@@ -160,7 +160,7 @@ async fn test_agent_failure_sanitizes_task_and_gates_log_details() {
     for is_sensitive in [false, true] {
         let logs = Logs::start();
         let error = Error::new(ErrorKind::ChatClient, "secret detail");
-        let agent = ScriptedAgent::new(Act::Break(Vec::new(), error));
+        let agent = ActingAgent::new(Act::Break(Vec::new(), error));
         let value = is_sensitive.to_string();
         let variables = [
             ("ENABLE_INSTRUMENTATION", value.as_str()),

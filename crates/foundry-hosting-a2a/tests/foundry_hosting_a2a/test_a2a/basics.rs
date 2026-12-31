@@ -6,7 +6,7 @@ use agent_framework_a2a::protocol::AgentCapabilities;
 use agent_framework_core::types::{Content, Role};
 use agent_framework_foundry_hosting::{AgentSource, FoundryServer, MemoryStateStores};
 use agent_framework_foundry_hosting_a2a::{A2AHost, HostedA2ARequest};
-use agent_framework_testkit::{FakeClient, ScriptedAgent, say};
+use agent_framework_testkit::{ActingAgent, FakeClient, say};
 use serde_json::{Value, json};
 
 use crate::support::tools::{agent, script};
@@ -49,7 +49,7 @@ async fn test_context_keeps_the_agent_session_across_tasks() {
 
 #[tokio::test]
 async fn test_input_outside_the_card_modes_is_rejected() {
-    let agent = ScriptedAgent::saying("unused");
+    let agent = ActingAgent::saying("unused");
     let caller = Caller::local(host(agent.clone()));
     let image = message(json!({"raw": "AAEC", "mediaType": "image/png"}));
     let (_, text) = caller.refused(image).await;
@@ -62,7 +62,7 @@ async fn test_input_outside_the_card_modes_is_rejected() {
 
 #[tokio::test]
 async fn test_hosted_request_without_platform_identity_is_rejected() {
-    let agent = ScriptedAgent::saying("unused");
+    let agent = ActingAgent::saying("unused");
     let host = host(agent.clone()).state(Arc::new(MemoryStateStores::new()));
     let caller = Caller::new(host, hosted());
     let (_, reason) = caller.refused(text("hi")).await;
@@ -85,7 +85,7 @@ fn test_card_rejects_unsupported_capabilities() {
         (extended, "extended agent card"),
     ] {
         let source = AgentSource::from_factory(|_: Arc<HostedA2ARequest>| async {
-            Ok(ScriptedAgent::saying("unused"))
+            Ok(ActingAgent::saying("unused"))
         });
         let host = A2AHost::new(source, card_with(capabilities));
         let error = FoundryServer::from(local()).with(host).unwrap_err();

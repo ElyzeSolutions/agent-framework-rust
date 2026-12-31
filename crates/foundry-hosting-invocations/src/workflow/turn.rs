@@ -68,6 +68,14 @@ impl Turn {
     }
 }
 
+/// A turn whose state is saved.
+enum Ended {
+    /// The frames that had to wait for the end.
+    All(Vec<Value>),
+    /// The server ends, and the caller did not read all frames.
+    Missing,
+}
+
 struct Running<'a> {
     host: &'a Host,
     request: &'a InvocationRequest,
@@ -114,10 +122,14 @@ impl Running<'_> {
             log_failure(&self.host.common.settings.telemetry, what, &error);
             return Err(Failure::of_workflow(&error));
         }
-        end
+        match end? {
+            Ended::All(held) => Ok(held),
+            // The answer is saved. The same request gives it again.
+            Ended::Missing => Err(Failure::workflow()),
+        }
     }
 
-    async fn steps(&self, run: &mut HostedWorkflowRun) -> Result<Vec<Value>, Failure> {
+    async fn steps(&self, run: &mut HostedWorkflowRun) -> Result<Ended, Failure> {
         let context = &self.request.context;
         let events = run.start(|run| {
             let run = run.value(context.clone()).value(asker(context));
@@ -126,7 +138,7 @@ impl Running<'_> {
         let mut events = events.await.map_err(|error| self.failed(&error))?;
         let mut stored = Frames::new(self.host.stored_output);
         let mut held = Frames::new(self.host.stored_output);
-        let mut waits = false;
+        let (mut waits, mut has_all) = (false, true);
         while let Some(event) = self.next(&mut events).await {
             let event = event.map_err(|error| self.failed(&error))?;
             let next = frame(&event, &self.host.common.settings.consents);
@@ -137,7 +149,7 @@ impl Running<'_> {
             // An answer must find its question in the saved state, so the question goes out after the save.
             waits = waits || matches!(event, WorkflowEvent::Request(_));
             if !waits {
-                self.send(frame).await;
+                has_all &= self.host.common.send(self.out, Item::Frame(frame)).await;
             } else if !held.add(&frame) {
                 let failure = Failure::workflow_output(
                     "Workflow output after a pending request exceeds max_stored_output_bytes; the host must hold it until the turn is \
@@ -150,7 +162,11 @@ impl Running<'_> {
         let held = held.finish().unwrap_or_default();
         let saved = run.commit(Some(pack(stored, &held))).await;
         saved.map_err(|error| self.failed(&error))?;
-        Ok(held)
+        Ok(if has_all {
+            Ended::All(held)
+        } else {
+            Ended::Missing
+        })
     }
 
     /// The next event. At the end of the server the run stops in order.
@@ -162,14 +178,6 @@ impl Running<'_> {
             }
         }
         events.next().await
-    }
-
-    /// A caller that reads slowly must not hold the end of the server.
-    async fn send(&self, frame: Value) {
-        tokio::select! {
-            () = self.out.send(Item::Frame(frame)) => {}
-            _ = self.host.common.open.closing().stopped() => {}
-        }
     }
 
     fn is_over(&self) -> bool {

@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use agent_framework_core::types::JsonMap;
 use agent_framework_foundry_hosting::MemoryStateStores;
-use agent_framework_testkit::{Act, Logs, ScriptedAgent, text_updates};
+use agent_framework_testkit::{Act, ActingAgent, Logs, text_updates};
 use serde_json::{Value, json};
 
 use super::container;
@@ -20,7 +20,7 @@ fn has_state(value: &JsonMap, state: &str) -> bool {
 
 #[tokio::test]
 async fn a_list_has_each_task_one_time() {
-    let caller = container(ScriptedAgent::saying("ok"), &MemoryStateStores::new());
+    let caller = container(ActingAgent::saying("ok"), &MemoryStateStores::new());
     let first = caller.send(text("hello")).await;
     let mut known = BTreeSet::from([first["id"].to_string()]);
     for _ in 0..6 {
@@ -65,7 +65,7 @@ async fn a_store_that_fails_stops_the_run() {
     let logs = Logs::start();
     let store = Recording::default();
     store.fail_put(|_, value| has_state(value, "TASK_STATE_WORKING"));
-    let agent = ScriptedAgent::saying("ok");
+    let agent = ActingAgent::saying("ok");
     let caller = container(agent.clone(), &store);
     let answer = caller
         .call("SendMessage", json!({"message": text("hello")}))
@@ -83,7 +83,7 @@ async fn a_store_that_fails_stops_the_run() {
 #[tokio::test]
 async fn a_store_that_breaks_later_ends_the_run() {
     let store = Recording::default();
-    let agent = ScriptedAgent::new(Act::Wait(text_updates("m1", &["partial"])));
+    let agent = ActingAgent::new(Act::Wait(text_updates("m1", &["partial"])));
     store.fail_put(|_, value| {
         let artifacts = value.get("task").and_then(|task| task.get("artifacts"));
         artifacts.is_some_and(Value::is_array)

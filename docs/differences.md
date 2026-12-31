@@ -1058,6 +1058,38 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   reads for the caller of now, and refuses another person.
 - A prompt of a toolbox runs with the sign-in of the person who uses it. A tool of another person does not run at all.
 
+**The hosts for the Invocations protocol**
+
+- A host in the service needs its state store. Without one it does not start.
+- The session comes only from the address of the request and from the settings of the container. Each other id of a local caller gets a
+  session of its own.
+- Before a run for an approval, the host saves that the question has its answer. So after a crash the same answer cannot run the tool
+  again.
+- A turn that nobody reads any more, or that the end of the server stops, still saves its session.
+- The caller gets a general text when a session cannot be saved. The log has the reason.
+- A panic in an agent or in a workflow is a failure of the turn, as each other error.
+- The place `/invocations_ws` for a WebSocket is not there.
+- A number that JSON does not have, for example an endless one, is `null` in the output of a workflow. A key of a map that is a whole
+  number becomes a text. Python refuses both.
+- The error for an output without a JSON form names its type. Python names the place in the value.
+- The frames of a workflow never have the state of an open operation at the provider (`_operation_state`), as they never have its token.
+
+**The hosts for the A2A protocol**
+
+- Each write of a task names the version that the host read. So only one container goes on with a task that waited, and an answer to a
+  question counts one time in all of them. In Python two containers can do it at the same time.
+- An owner has a store of its own, with JSON inside. A list of tasks says how many are on its page, not how many there are.
+- All methods check who asks, also the ones for one task. A task of another person is not found.
+- A wish for notifications is refused before the task exists. Python makes the task first.
+- A request has at most 10 MiB.
+- A task whose container ended in the middle stays in the state "working". A new message in its conversation starts the next task. Python
+  can end such a task after a time.
+- When the function of the program refuses a request with `InvalidHostedRequest`, the caller reads its text.
+- A program can give a store of its own for the tasks. It has no versions, so all messages of a task must then go to the same container.
+- A workflow whose first executor takes plain JSON takes each part. Python cannot find the form of such a type and refuses.
+- A list of small numbers and bytes are the same type for a workflow, so it takes both forms.
+- When the first executor has several types of input, the caller gets a general error, and the log says what the program must change.
+
 **Memory**
 
 - The general memories stay in the prompt when the search with the input fails.

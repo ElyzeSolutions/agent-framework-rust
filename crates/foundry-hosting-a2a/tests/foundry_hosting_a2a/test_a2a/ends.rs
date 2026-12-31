@@ -6,7 +6,7 @@ use std::time::Duration;
 use agent_framework_a2a::server::InMemoryTaskStore;
 use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_foundry_hosting::HostConfig;
-use agent_framework_testkit::{Act, ScriptedAgent, in_time, text_updates};
+use agent_framework_testkit::{Act, ActingAgent, in_time, text_updates};
 use serde_json::json;
 
 use crate::support::server::Site;
@@ -18,7 +18,7 @@ const NOT_HERE: &str = "Only the replica running this task can cancel it.";
 
 #[tokio::test]
 async fn test_cancelled_task_stays_cancelled_and_frees_its_context() {
-    let agent = ScriptedAgent::new(Act::Wait(Vec::new()));
+    let agent = ActingAgent::new(Act::Wait(Vec::new()));
     let agent = agent.then(Act::Stream(text_updates("m1", &["next"])));
     let (sessions, store) = (Sessions::default(), Recording::default());
     let host = host(agent.clone()).state(Arc::new(store.clone()));
@@ -43,7 +43,7 @@ async fn test_cancelled_task_stays_cancelled_and_frees_its_context() {
 
 #[tokio::test]
 async fn test_shared_unversioned_store_only_allows_the_executing_replica_to_cancel() {
-    let agent = ScriptedAgent::new(Act::Wait(Vec::new()));
+    let agent = ActingAgent::new(Act::Wait(Vec::new()));
     let store = Arc::new(InMemoryTaskStore::new());
     let new = || Caller::local(host(agent.clone()).task_store(Arc::clone(&store) as _));
     let (owner, other) = (new(), new());
@@ -76,7 +76,7 @@ async fn test_shared_unversioned_store_only_allows_the_executing_replica_to_canc
 async fn test_shutdown_waits_for_task_persistence_up_to_the_grace_period() {
     for is_released in [true, false] {
         let store = Delayed::new();
-        let agent = ScriptedAgent::new(Act::Stream(text_updates("m1", &["done"])));
+        let agent = ActingAgent::new(Act::Stream(text_updates("m1", &["done"])));
         let config = HostConfig {
             shutdown_timeout: Duration::from_millis(500),
             ..local()

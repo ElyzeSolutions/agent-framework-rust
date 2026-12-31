@@ -8,7 +8,7 @@ use agent_framework_foundry_hosting::{
     AgentSource, HostConfig, InvalidHostedRequest, MemoryStateStores,
 };
 use agent_framework_foundry_hosting_a2a::{A2AHost, HostedA2ARequest};
-use agent_framework_testkit::{Act, ScriptedAgent, in_time, text_updates};
+use agent_framework_testkit::{Act, ActingAgent, in_time, text_updates};
 use serde_json::json;
 
 use super::container;
@@ -22,7 +22,7 @@ const FAILED: &str = "The agent could not complete the request.";
 
 #[tokio::test]
 async fn an_agent_that_panics_is_a_failure_and_frees_its_conversation() {
-    let agent = ScriptedAgent::new(Act::Panic).then(Act::say("ok"));
+    let agent = ActingAgent::new(Act::Panic).then(Act::say("ok"));
     let caller = container(agent, &MemoryStateStores::new());
     let task = caller.send(text("hello")).await;
     assert_eq!(state(&task), "TASK_STATE_FAILED");
@@ -39,7 +39,7 @@ async fn a_task_goes_on_without_its_caller() {
     let go = Arc::new(tokio::sync::Semaphore::new(0));
     let last = Act::Stream(text_updates("m1", &["done"]));
     let act = Act::Gate(Vec::new(), Arc::clone(&go), Box::new(last));
-    let agent = ScriptedAgent::new(act);
+    let agent = ActingAgent::new(act);
     let caller = container(agent.clone(), &MemoryStateStores::new());
     let leaving = {
         let caller = caller.clone();
@@ -58,7 +58,7 @@ async fn a_task_goes_on_without_its_caller() {
 /// The service stops the container while an agent works.
 #[tokio::test]
 async fn the_end_of_the_server_saves_the_open_tasks() {
-    let agent = ScriptedAgent::new(Act::Wait(text_updates("m1", &["partial"])));
+    let agent = ActingAgent::new(Act::Wait(text_updates("m1", &["partial"])));
     let (stores, sessions) = (MemoryStateStores::new(), Sessions::default());
     let host = host(agent.clone()).state(Arc::new(stores.clone()));
     let config = HostConfig {
@@ -72,7 +72,7 @@ async fn the_end_of_the_server_saves_the_open_tasks() {
     in_time(site.serving).await.unwrap().unwrap();
     assert_eq!(agent.open_runs(), 0);
     assert_eq!(sessions.saved().len(), 1);
-    let agent = ScriptedAgent::saying("unused");
+    let agent = ActingAgent::saying("unused");
     let next = Caller::local(crate::support::host(agent).state(Arc::new(stores)));
     let task = next.get(&started["task"]).await;
     assert_eq!(state(&task), "TASK_STATE_FAILED");
@@ -86,7 +86,7 @@ async fn only_a_refusal_of_the_program_goes_to_the_caller() {
     let secret = Error::new(ErrorKind::Agent, "a secret");
     for (error, expected) in [(refusal, "Name a project first."), (secret, FAILED)] {
         let source = AgentSource::from_factory(move |_: Arc<HostedA2ARequest>| {
-            std::future::ready(Err::<ScriptedAgent, _>(error.clone()))
+            std::future::ready(Err::<ActingAgent, _>(error.clone()))
         });
         let host = A2AHost::new(source, card()).sessions(Arc::new(Sessions::default()));
         let task = Caller::local(host).send(text("hello")).await;
@@ -104,7 +104,7 @@ async fn the_program_sees_the_request() {
         AgentSource::from_factory(move |request: Arc<HostedA2ARequest>| {
             assert!(!format!("{request:?}").contains("hello"));
             seen.lock().unwrap().push(request);
-            std::future::ready(Ok(ScriptedAgent::saying("ok")))
+            std::future::ready(Ok(ActingAgent::saying("ok")))
         })
     };
     let host = A2AHost::new(source, card()).state(Arc::new(MemoryStateStores::new()));

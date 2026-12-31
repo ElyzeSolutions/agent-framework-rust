@@ -188,13 +188,13 @@ impl Running<'_> {
             }
             return Ok((answer.text(), requests));
         }
-        let mut text = Projection::default();
+        let (mut text, mut has_all) = (Projection::default(), true);
         while let Some(update) = stream.next().await {
             let update = update?;
             requests.add(&update.contents);
             match text.add(&update) {
                 Ok(new) if new.is_empty() => {}
-                Ok(new) => self.send(new).await,
+                Ok(new) => has_all &= self.host.common.send(self.out, Item::Delta(new)).await,
                 Err(error) => {
                     if let Err(second) = stream.close().await {
                         let what = "Failed to close interrupted Invocations agent stream";
@@ -206,15 +206,11 @@ impl Running<'_> {
         }
         // Only here the run says that it ended normally.
         stream.finish().await?;
-        Ok((String::new(), requests))
-    }
-
-    /// A caller that reads slowly must not hold the end of the server.
-    async fn send(&self, new: String) {
-        tokio::select! {
-            () = self.out.send(Item::Delta(new)) => {}
-            _ = self.host.common.open.closing().stopped() => {}
+        if !has_all {
+            let text = "The server ended before the caller read the whole answer.";
+            return Err(Error::new(ErrorKind::Cancelled, text));
         }
+        Ok((String::new(), requests))
     }
 
     /// An error that a person can remove with a consent is a pause.

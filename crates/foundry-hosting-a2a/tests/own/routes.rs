@@ -3,13 +3,13 @@
 use std::sync::Arc;
 
 use agent_framework_foundry_hosting::{FoundryServer, HostConfig, MemoryStateStores};
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 use serde_json::json;
 
 use crate::support::{Caller, answer, at_once, card, envelope, host, hosted, state, text};
 
 fn caller() -> Caller {
-    Caller::local(host(ScriptedAgent::saying("ok")))
+    Caller::local(host(ActingAgent::saying("ok")))
 }
 
 /// The service sends the requests of the Invocations protocol to the second place. It has the same tasks.
@@ -86,7 +86,7 @@ async fn a_hostile_body_gets_an_error_of_the_protocol() {
 
 #[test]
 fn a_host_in_the_service_needs_its_state_and_its_name() {
-    let new = || host(ScriptedAgent::saying("ok"));
+    let new = || host(ActingAgent::saying("ok"));
     let with_state = || new().state(Arc::new(MemoryStateStores::new()));
     let without_name = HostConfig {
         agent_name: String::new(),
@@ -105,7 +105,7 @@ fn a_host_in_the_service_needs_its_state_and_its_name() {
     assert!(FoundryServer::from(hosted()).with(with_state()).is_ok());
     let mut empty = card();
     empty.default_output_modes.clear();
-    let agent = agent_framework_foundry_hosting::AgentSource::new(ScriptedAgent::saying("ok"));
+    let agent = agent_framework_foundry_hosting::AgentSource::new(ActingAgent::saying("ok"));
     let host = agent_framework_foundry_hosting_a2a::A2AHost::new(agent.unwrap(), empty);
     assert!(refused(HostConfig::default(), host).contains("at least one default"));
 }

@@ -101,7 +101,10 @@ async fn answer<H: Invoke>(
 
 /// Without a time the caller gets no comments in a silent stream.
 pub(crate) fn silence(common: &Common) -> Duration {
-    common.config.now().silence.unwrap_or(Duration::MAX)
+    // Without a pause the host would write comments all the time.
+    let silence = common.config.now().silence;
+    let silence = silence.filter(|silence| !silence.is_zero());
+    silence.unwrap_or(Duration::MAX)
 }
 
 pub(crate) fn event(name: &str, data: &Value) -> String {

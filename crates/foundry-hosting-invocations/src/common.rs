@@ -5,8 +5,8 @@ use std::sync::Arc;
 use agent_framework_core::telemetry::Telemetry;
 use agent_framework_foundry::toolbox::ConsentOrigins;
 use agent_framework_foundry_hosting::{FoundryServer, LiveConfig, OpenTurns};
-use agent_framework_hosting::Turns;
 use agent_framework_hosting::web::WebLimits;
+use agent_framework_hosting::{Outlet, Turns};
 use axum::response::Response;
 use serde_json::Value;
 
@@ -50,6 +50,16 @@ impl Common {
             settings,
             turns: Turns::default(),
             open: OpenTurns::default(),
+        }
+    }
+
+    /// Gives something to the caller. A caller that reads slowly must not hold the end of the server, so then it gives `false`: the
+    /// caller misses a part and must not learn that its answer is complete.
+    pub(crate) async fn send<T>(&self, out: &Outlet<T>, item: T) -> bool {
+        tokio::select! {
+            biased;
+            () = out.send(item) => true,
+            _ = self.open.closing().stopped() => false,
         }
     }
 }

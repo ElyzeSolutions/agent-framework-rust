@@ -2,7 +2,7 @@
 
 use agent_framework_core::types::Content;
 use agent_framework_foundry_hosting::MemoryStateStores;
-use agent_framework_testkit::{Act, ScriptedAgent, text_updates};
+use agent_framework_testkit::{Act, ActingAgent, text_updates};
 use serde_json::json;
 
 use super::container;
@@ -25,7 +25,7 @@ async fn a_canceled_question_takes_no_answer() {
     let task = caller.send(text("delete")).await;
     let ids = request_ids(&task);
     // Any container can cancel a task that nobody works on.
-    let other = container(ScriptedAgent::saying("unused"), &stores);
+    let other = container(ActingAgent::saying("unused"), &stores);
     let canceled = other.cancel(&task).await;
     assert_eq!(state(&canceled), "TASK_STATE_CANCELED");
     assert!(request_ids(&canceled).is_empty());
@@ -57,7 +57,7 @@ async fn a_cancel_in_a_tool_ends_the_task_and_saves_the_session() {
 
 #[tokio::test]
 async fn an_ended_task_stays_as_it_is() {
-    let agent = ScriptedAgent::new(Act::Stream(text_updates("m1", &["done"])));
+    let agent = ActingAgent::new(Act::Stream(text_updates("m1", &["done"])));
     let caller = container(agent, &MemoryStateStores::new());
     let task = caller.send(text("hello")).await;
     let id = json!({"id": task["id"]});
@@ -70,7 +70,7 @@ async fn an_ended_task_stays_as_it_is() {
 
 #[tokio::test]
 async fn a_second_message_in_a_busy_conversation_makes_no_task() {
-    let agent = ScriptedAgent::new(Act::Wait(text_updates("m1", &["partial"])));
+    let agent = ActingAgent::new(Act::Wait(text_updates("m1", &["partial"])));
     let caller = container(agent.clone(), &MemoryStateStores::new());
     let task = caller.begin(text("hello")).await;
     agent.until_open(1).await;

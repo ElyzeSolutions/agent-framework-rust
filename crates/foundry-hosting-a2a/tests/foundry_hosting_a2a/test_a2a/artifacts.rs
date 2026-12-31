@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Content, MergeMode};
 use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
-use agent_framework_testkit::{Act, ScriptedAgent, agent_update, text_updates};
+use agent_framework_testkit::{Act, ActingAgent, agent_update, text_updates};
 use serde_json::Value;
 
 use crate::support::tools::call;
@@ -49,7 +49,7 @@ fn artifacts(events: &[Value]) -> Vec<(Vec<&str>, bool)> {
 
 #[tokio::test]
 async fn test_artifact_stream_marks_an_already_published_snapshot_as_the_last_chunk() {
-    let agent = ScriptedAgent::new(Act::Stream(text_updates("m1", &["hello"])));
+    let agent = ActingAgent::new(Act::Stream(text_updates("m1", &["hello"])));
     let events = Caller::local(host(agent)).stream(text("hi")).await;
     let expected = [(vec!["hello"], false), (vec!["hello"], true)];
     assert_eq!(artifacts(&events), expected);

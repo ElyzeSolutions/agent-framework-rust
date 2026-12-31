@@ -125,4 +125,11 @@ impl<H: McpToolHandler + ?Sized> McpToolHandler for std::sync::Arc<H> {
     fn invoke_tool(&self, invocation: McpToolInvocation) -> BoxFuture<'_, Result<McpToolResult>> {
         (**self).invoke_tool(invocation)
     }
+
+    fn forced_arguments(
+        &self,
+        invocation: McpToolInvocation,
+    ) -> BoxFuture<'_, Result<Option<BTreeSet<String>>>> {
+        (**self).forced_arguments(invocation)
+    }
 }

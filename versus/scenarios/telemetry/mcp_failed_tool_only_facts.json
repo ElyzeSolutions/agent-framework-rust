@@ -1,0 +1,27 @@
+{
+  "why": "The same without the switch: the text of the server stays inside.",
+  "telemetry": "facts",
+  "agent": {
+    "name": "Guide",
+    "history": "memory",
+    "mcp": [
+      {
+        "name": "weather",
+        "tools": [
+          {
+            "name": "forecast",
+            "description": "Gets the forecast of a city.",
+            "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+            "error": "no station in Bern"
+          }
+        ]
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "The forecast for Bern?",
+      "model": [{"items": [{"call": {"name": "forecast", "arguments": {"city": "Bern"}}}]}, {"items": [{"text": "I do not know."}]}]
+    }
+  ]
+}

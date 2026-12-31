@@ -76,6 +76,7 @@ impl<C: TokenCredential> TokenCredential for OneTenant<C> {
     }
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<T: TokenCredential + ?Sized> TokenCredential for Arc<T> {
     fn token<'a>(&'a self, scope: &'a str) -> BoxFuture<'a, Result<String, CredentialError>> {
         (**self).token(scope)

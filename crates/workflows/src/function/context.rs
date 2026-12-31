@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::Values;
 use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::{Values, finite_json};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -97,7 +97,7 @@ impl RunContext {
             return Err(self.run.ended().await);
         }
         let name = step.shared_name();
-        let data = serde_json::to_value(&input)?;
+        let data = finite_json(&input)?;
         let identity = step.identity(&input);
         let key = {
             let mut place = self.run.lock();
@@ -137,7 +137,7 @@ impl RunContext {
                 return Err(error.into());
             }
         };
-        let value = serde_json::to_value(&result)?;
+        let value = finite_json(&result)?;
         let kept = {
             let mut place = self.run.lock();
             match place.kept(active.id, value.clone()) {
@@ -271,7 +271,7 @@ impl RunContext {
                 ),
             ));
         }
-        let value = serde_json::to_value(value)?;
+        let value = finite_json(&value)?;
         self.write(|place| {
             place.replay.state.insert(key, value);
         });

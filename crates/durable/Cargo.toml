@@ -19,6 +19,7 @@ name = "agent_framework_durable"
 [dependencies]
 agent-framework-rust-compaction.workspace = true
 agent-framework-rust-core.workspace = true
+agent-framework-rust-workflows.workspace = true
 # The error of a service has its code. A durable turn asks again only after one of them.
 agent-framework-rust-transport = { workspace = true, default-features = false }
 # The SDK of the scheduler uses it for the results of all handlers.

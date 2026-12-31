@@ -5,7 +5,9 @@ use agent_framework_core::{Session, keys};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::answer::is_same;
 use super::digest::{Counted, keys_of, results_of};
+use super::held_turn::HeldTurn;
 
 const DAMAGED: &str = "The session contains an invalid pending function-settlement record.";
 const DAMAGED_MESSAGE: &str =
@@ -142,6 +144,28 @@ impl Settlement {
         restored
     }
 
+    /// Says for each run whether these turns have it. They ended well and wait for a check, so for the runs behind the same gate they did
+    /// not fail.
+    fn is_held(&self, waiting: &[HeldTurn]) -> Vec<bool> {
+        if waiting.is_empty() {
+            return vec![false; self.runs.len()];
+        }
+        let mut known: Counted = results_of(waiting.iter().flat_map(HeldTurn::messages)).collect();
+        let runs = self.runs.iter();
+        runs.map(|run| run.is_covered_by(&mut known) || run.is_text_of(waiting))
+            .collect()
+    }
+
+    /// The runs that these turns do not have.
+    pub(super) fn without(&self, waiting: &[HeldTurn]) -> Self {
+        let runs = self.runs.iter().zip(self.is_held(waiting));
+        let runs = runs.filter(|(_, is_held)| !is_held);
+        Self {
+            runs: runs.map(|(run, _)| run.clone()).collect(),
+            ..Self::default()
+        }
+    }
+
     /// Adds what a run made. The first time, its input goes before it.
     fn add(&mut self, input: Input, made: Vec<Message>) {
         if let Some(run) = self.runs.last_mut().filter(|_| self.run_inputs_added) {
@@ -167,6 +191,27 @@ impl Settlement {
         }
         let mut known: Counted = results.into_iter().collect();
         own.all(|result| known.take(&result))
+    }
+}
+
+impl Segment {
+    fn messages(&self) -> impl Iterator<Item = &Message> {
+        self.input_messages.iter().chain(&self.messages)
+    }
+
+    /// Takes the results of this run out of the known ones. `false`: it has none, or one of them is not known.
+    fn is_covered_by(&self, known: &mut Counted) -> bool {
+        let mut own = results_of(self.messages()).peekable();
+        own.peek().is_some() && own.all(|result| known.take(&result))
+    }
+
+    /// A stopped run can have only texts. The run after it took them into its input.
+    fn is_text_of(&self, waiting: &[HeldTurn]) -> bool {
+        let is_there = |one: &Message| {
+            let mut inputs = waiting.iter().flat_map(HeldTurn::input);
+            inputs.any(|other| is_same(one, other))
+        };
+        results_of(self.messages()).next().is_none() && self.messages().all(is_there)
     }
 }
 
@@ -294,14 +339,39 @@ pub(super) fn forget<'a>(
     Ok(())
 }
 
-/// Removes the results that a history has, with everything before them in their run. Gives what is left.
+/// Removes the runs whose results these messages have. Other runs of the session can still wait for their save.
+pub(super) fn forget_runs<'a>(
+    session: &Session,
+    messages: impl IntoIterator<Item = &'a Message>,
+) -> Result<()> {
+    if !session.contains(keys::SETTLEMENT) {
+        return Ok(());
+    }
+    let mut known: Counted = results_of(messages).collect();
+    let is_empty = session
+        .update(keys::SETTLEMENT, |record: &mut Settlement| {
+            record.runs.retain(|run| !run.is_covered_by(&mut known));
+            record.runs.is_empty()
+        })
+        .map_err(damaged)?;
+    if is_empty {
+        session.remove(keys::SETTLEMENT);
+    }
+    Ok(())
+}
+
+/// Removes the results that a history has, with everything before them in their run. Gives what is left. The runs of these waiting turns
+/// stay in the record until their save: a check can still say no. They are not in the answer.
 pub(super) fn forget_stored(
     session: &Session,
+    waiting: &[HeldTurn],
     is_stored: impl Fn(&Message) -> bool,
 ) -> Result<Vec<Message>> {
-    let left = session
+    let (left, is_empty) = session
         .update(keys::SETTLEMENT, |record: &mut Settlement| {
-            for run in &mut record.runs {
+            let is_held = record.is_held(waiting);
+            let runs = record.runs.iter_mut().zip(is_held);
+            for (run, _) in runs.filter(|(_, is_held)| !is_held) {
                 if let Some(last) = run.messages.iter().rposition(&is_stored) {
                     run.input_messages.clear();
                     run.messages.drain(..=last);
@@ -310,10 +380,10 @@ pub(super) fn forget_stored(
             record
                 .runs
                 .retain(|run| !(run.input_messages.is_empty() && run.messages.is_empty()));
-            record.restore()
+            (record.without(waiting).restore(), record.runs.is_empty())
         })
         .map_err(damaged)?;
-    if left.is_empty() {
+    if is_empty {
         session.remove(keys::SETTLEMENT);
     }
     Ok(left)
@@ -353,6 +423,17 @@ pub(super) fn commit(session: &Session) -> Result<()> {
             record.run_inputs_added = true;
         })
         .map_err(damaged)
+}
+
+/// Removes a record that has only the marks of an input. A text of an earlier run stays.
+pub(super) fn drop_committed(session: &Session) -> Result<()> {
+    let is_empty = look(session, |record| {
+        record.is_some_and(|record| record.messages().next().is_none())
+    })?;
+    if is_empty {
+        session.remove(keys::SETTLEMENT);
+    }
+    Ok(())
 }
 
 /// Removes a record without a result. The run ended, and a history has everything.

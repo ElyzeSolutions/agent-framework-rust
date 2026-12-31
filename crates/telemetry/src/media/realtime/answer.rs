@@ -237,6 +237,7 @@ impl Answer {
         if self.operation.shows_content()
             && let Some(metadata) = open_options(&response.metadata)
         {
+            // Safe in a span: `metadata` is here only when the switch for private data is on.
             self.operation.span().record(RESPONSE_OPTIONS, metadata);
         }
         if let Some(error) = &response.error {
@@ -255,10 +256,12 @@ impl Drop for Answer {
         let span = self.operation.span();
         if !self.modalities.is_empty() {
             let modalities = Value::from(std::mem::take(&mut self.modalities));
+            // Safe in a span: `modalities` are words of the protocol.
             span.record(RECEIVED_MODALITIES, modalities.to_string());
         }
         if !self.messages.is_empty() {
             let messages = Value::from(std::mem::take(&mut self.messages));
+            // Safe in a span: `messages` is here only when the switch for private data is on.
             span.record(names::OUTPUT_MESSAGES, messages.to_string());
         }
     }

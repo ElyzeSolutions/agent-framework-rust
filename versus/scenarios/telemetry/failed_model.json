@@ -1,0 +1,12 @@
+{
+  "why": "The service refuses the request. The span of the request and the span of the run have the error, and the time is measured.",
+  "telemetry": "private_data",
+  "agent": {"name": "Guide"},
+  "turns": [
+    {
+      "input": "Hello?",
+      "must_fail": "model_request_failed",
+      "model": [{"http_error": {"status": 400, "code": "bad_request", "message": "no such setting"}}]
+    }
+  ]
+}

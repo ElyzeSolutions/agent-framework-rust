@@ -97,6 +97,9 @@ impl AgUiAgent {
 
     /// An agent with these options and this store for its approvals. Two agents of one program can use the same store only when
     /// their threads never have the same id.
+    ///
+    /// Do not put one agent that keeps a state of its own ([`Agent::keeps_state`]) behind two of these. Each one remembers by itself who
+    /// uses the agent, so two people could see one state.
     #[must_use]
     pub fn with_approvals(
         agent: impl Agent + 'static,

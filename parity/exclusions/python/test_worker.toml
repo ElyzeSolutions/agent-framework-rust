@@ -14,3 +14,9 @@ tests = [
   "durabletask/tests/test_worker.py::TestDurableAIAgentWorkerLifecycle::test_start_works_with_no_agents",
   "durabletask/tests/test_worker.py::TestDurableAIAgentWorkerLifecycle::test_start_works_with_multiple_agents",
 ]
+
+[[exclude]]
+reason = "Python keeps a list of the workflows that the program gave to the worker, without the inner ones. In Rust the program has its own workflows, and the worker lists the names of all tasks."
+tests = [
+  "durabletask/tests/test_worker.py::TestSubworkflowRegistration::test_top_level_names_exclude_nested_workflows",
+]

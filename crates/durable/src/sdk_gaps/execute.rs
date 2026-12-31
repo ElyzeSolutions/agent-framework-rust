@@ -29,7 +29,10 @@ pub(crate) async fn execute(
             blocking(&delivery, move || {
                 let locks = HeldLocks::capture(&request.past_events, &request.new_events);
                 let trace = request.orchestration_trace_context.clone();
-                let mut answer = tasks.registry().executor().orchestrate(request)?;
+                let mut answer = match tasks.find_replayed(&request) {
+                    Some(code) => code(request)?,
+                    None => tasks.registry().executor().orchestrate(request)?,
+                };
                 answer.orchestration_trace_context = trace;
                 answer.completion_token = token;
                 let answer = limits.complete(answer, locks)?.releasing_locks()?;

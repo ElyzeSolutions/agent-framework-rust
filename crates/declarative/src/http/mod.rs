@@ -129,6 +129,7 @@ pub trait HttpRequestHandler: Send + Sync {
     fn send(&self, request: HttpRequestInfo) -> BoxFuture<'_, Result<HttpRequestResult>>;
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<H: HttpRequestHandler + ?Sized> HttpRequestHandler for std::sync::Arc<H> {
     fn send(&self, request: HttpRequestInfo) -> BoxFuture<'_, Result<HttpRequestResult>> {
         (**self).send(request)

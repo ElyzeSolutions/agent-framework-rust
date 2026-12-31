@@ -1,0 +1,10 @@
+[[exclude]]
+reason = "The test is about how Python writes the annotation of a tuple. A tuple in Rust is a JSON list with a schema."
+tests = [
+  "durabletask/tests/test_workflow_tuple_annotations.py::test_registered_tuple_request_preserves_alias_origin_and_arguments",
+  "durabletask/tests/test_workflow_tuple_annotations.py::test_empty_tuple_argument_descriptor_preserves_shape_without_hooks",
+  "durabletask/tests/test_workflow_tuple_annotations.py::test_nested_empty_tuple_argument_keeps_its_own_tuple_scope",
+  "durabletask/tests/test_workflow_tuple_annotations.py::test_empty_tuple_argument_marker_is_not_a_general_annotation",
+  "durabletask/tests/test_workflow_tuple_annotations.py::test_empty_tuple_value_is_rejected_outside_a_sole_tuple_argument",
+  "durabletask/tests/test_workflow_tuple_annotations.py::test_registered_tuple_json_admission_matches_installed_core",
+]

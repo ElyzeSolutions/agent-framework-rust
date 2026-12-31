@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use agent_framework_core::types::{Content, Error, Message};
-use agent_framework_core::{Agent, ChatOptions, Delivery, RunRequest, Session};
+use agent_framework_core::{Agent, ChatOptions, Delivery, RunRequest, Session, Tool};
 use agent_framework_foundry::toolbox::consent_requests;
 use agent_framework_foundry_hosting::ParsedAgentRequest;
 use futures_util::StreamExt as _;
@@ -37,13 +37,19 @@ pub(super) enum Ran {
     Failed(Failure),
 }
 
-/// Runs the agent for one request.
+/// Runs the agent for one request. Each way out ends the connections of the request.
 pub(super) async fn turn(
     host: &Host,
     exchange: &Exchange,
     output: &mut Output,
     sink: &Sink,
 ) -> Result<End> {
+    let end = answer(host, exchange, output, sink).await;
+    host.close_toolboxes(exchange).await;
+    end
+}
+
+async fn answer(host: &Host, exchange: &Exchange, output: &mut Output, sink: &Sink) -> Result<End> {
     let prepare = exchange.unless_stopped(prepare(host, exchange));
     let prepared = prepare.await.ok_or_else(Failure::stopped)??;
     let turn = Turn {
@@ -53,6 +59,7 @@ pub(super) async fn turn(
         parsed: prepared.parsed,
         sessions: prepared.sessions,
         configuration: prepared.configuration,
+        tools: prepared.tools,
     };
     let agent = match prepared.agent {
         Ok(agent) => agent,
@@ -72,6 +79,8 @@ pub(super) struct Turn<'a> {
     pub(super) parsed: Option<ParsedAgentRequest>,
     pub(super) sessions: Sessions,
     pub(super) configuration: Configuration,
+    /// The tools of the toolboxes of the host.
+    pub(super) tools: Vec<Tool>,
 }
 
 /// A session that is ready for the run.
@@ -225,6 +234,7 @@ impl Turn<'_> {
             }
             HistorySource::Agent => {}
         }
+        options.tools.extend(self.tools.iter().cloned());
         options
     }
 
@@ -268,7 +278,7 @@ impl Turn<'_> {
         RunRequest {
             session: Some(session.clone()),
             options: self.options(),
-            values: self.exchange.values(),
+            values: self.host.values(self.exchange),
             delivery: Delivery::Streamed,
             stop: self.exchange.stop.clone(),
             ..RunRequest::new(messages)

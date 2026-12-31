@@ -118,7 +118,7 @@ impl fmt::Debug for HeldAnswer {
 }
 
 /// True when both say the same. The answer of an agent also names its author, and a save of a model call does not know it.
-fn is_same(one: &Message, other: &Message) -> bool {
+pub(super) fn is_same(one: &Message, other: &Message) -> bool {
     one.role == other.role && one.contents == other.contents
 }
 

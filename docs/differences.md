@@ -44,6 +44,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A question about a call shows "set by the program" for an argument of `ToolSpec::forced_arguments`, also in a workflow. The person can
   change the other arguments, one by one or all with `editedArgs`. An answer that has such an argument is refused. The events
   `TOOL_CALL_ARGS` go out before the question, and they have the value that the model wrote. The server never uses this value.
+- When an agent inside a workflow asks about a call, the person can say yes or no, and cannot change the arguments: the agent runs only the
+  call in its record. Python offers the change, takes it, and runs the first arguments. An executor of the program can ask with arguments
+  that the person can change.
 - A decision with `tool_approval` (yes to later calls too) counts in a workflow only when a person sends it. One in the question itself does
   not count.
 - AG-UI runs no tools itself. An approved call goes back into the run of the agent, with its middleware. A call beside it that needed no

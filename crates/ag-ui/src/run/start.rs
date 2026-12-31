@@ -246,7 +246,12 @@ fn take_answers(
     if answers.is_none() {
         *answers = legacy::take_answers(turn, store, thread)?;
     }
-    let answered = Desk { store, thread }.answer(answers.as_ref(), expected);
+    let desk = Desk {
+        store,
+        thread,
+        keeps_questions: work.keeps_questions(),
+    };
+    let answered = desk.answer(answers.as_ref(), expected);
     if let Err(problem) = &answered {
         let read = answers.as_ref().map(read_answers).into_iter().flatten();
         let mut statuses = read.map(|answer| answer.status);

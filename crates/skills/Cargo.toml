@@ -1,0 +1,32 @@
+[package]
+name = "agent-framework-rust-skills"
+description = "Skills of Agent Framework for Rust: instructions, documents and scripts that an agent loads when it needs them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_skills"
+
+[features]
+default = ["schema"]
+# Derive the schema of script arguments from a Rust type.
+schema = ["dep:schemars", "agent-framework-rust-core/schema"]
+
+[dependencies]
+agent-framework-rust-core = { workspace = true, default-features = false }
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+tracing.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,63 @@
+//! The contract of a skill.
+
+use std::sync::Arc;
+
+use agent_framework_core::BoxFuture;
+use agent_framework_core::types::Result;
+
+use crate::{SkillFrontmatter, SkillResource, SkillScript};
+
+/// Knowledge for one kind of task: instructions, and resources and scripts that go with them.
+///
+/// The model first sees only the name and the description. It loads the text when a task needs it.
+///
+/// [`InlineSkill`](crate::InlineSkill) is a skill in code. Implement the trait for a skill with data of its own;
+/// [`SkillMembers`](crate::SkillMembers) holds its resources and scripts.
+pub trait Skill: Send + Sync {
+    /// The name, the description and other facts.
+    fn frontmatter(&self) -> &SkillFrontmatter;
+
+    /// The text for the model. It names the resources and the scripts, see [`skill_text`](crate::skill_text).
+    fn content(&self) -> BoxFuture<'_, Result<Arc<str>>>;
+
+    /// Finds a resource without regard to case.
+    fn resource<'a>(
+        &'a self,
+        name: &'a str,
+    ) -> BoxFuture<'a, Result<Option<Arc<dyn SkillResource>>>> {
+        let _ = name;
+        Box::pin(std::future::ready(Ok(None)))
+    }
+
+    /// Finds a script without regard to case.
+    fn script<'a>(&'a self, name: &'a str) -> BoxFuture<'a, Result<Option<Arc<dyn SkillScript>>>> {
+        let _ = name;
+        Box::pin(std::future::ready(Ok(None)))
+    }
+}
+
+impl<T: Skill + ?Sized> Skill for Arc<T> {
+    fn frontmatter(&self) -> &SkillFrontmatter {
+        (**self).frontmatter()
+    }
+
+    fn content(&self) -> BoxFuture<'_, Result<Arc<str>>> {
+        (**self).content()
+    }
+
+    fn resource<'a>(
+        &'a self,
+        name: &'a str,
+    ) -> BoxFuture<'a, Result<Option<Arc<dyn SkillResource>>>> {
+        (**self).resource(name)
+    }
+
+    fn script<'a>(&'a self, name: &'a str) -> BoxFuture<'a, Result<Option<Arc<dyn SkillScript>>>> {
+        (**self).script(name)
+    }
+}
+
+/// How the model finds a name: without regard to case. Only simple small letters, so `ß` and `ss` stay different.
+pub(crate) fn is_same_name(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
+}

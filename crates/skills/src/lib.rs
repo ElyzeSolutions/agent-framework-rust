@@ -1,0 +1,34 @@
+//! Skills of Agent Framework for Rust.
+//!
+//! A [`Skill`] is knowledge for one kind of task: instructions, documents and scripts. The model first sees only a list of names and
+//! descriptions. It loads the instructions of a skill when a task needs them, so many skills cost few tokens.
+//!
+//! - [`InlineSkill`]: a skill in code.
+//! - [`SkillsSource`]: where the skills of a run come from.
+//! - [`SkillsProvider`]: gives the skills to an agent.
+
+mod frontmatter;
+mod inline;
+mod members;
+mod provider;
+mod resource;
+mod script;
+mod skill;
+mod source;
+mod text;
+
+pub use frontmatter::SkillFrontmatter;
+pub use inline::InlineSkill;
+pub use members::SkillMembers;
+pub use provider::{
+    LOAD_SKILL, READ_SKILL_RESOURCE, RUN_SKILL_SCRIPT, SKILL_CONTEXT_NAME, SkillsProvider,
+    approve_all_skill_tools, approve_reading_skills,
+};
+pub use resource::{InlineSkillResource, SkillResource};
+pub use script::{ArgumentParser, InlineSkillScript, SkillScript};
+pub use skill::Skill;
+pub use source::{
+    AggregatingSkillsSource, CachingSkillsSource, DeduplicatingSkillsSource, FilteringSkillsSource,
+    InMemorySkillsSource, SkillsSource, SkillsSourceContext,
+};
+pub use text::skill_text;

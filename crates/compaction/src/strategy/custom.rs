@@ -2,7 +2,7 @@
 
 use agent_framework_core::transcript::{MessageList, Tokenizer};
 use agent_framework_core::types::Result;
-use agent_framework_core::{BoxFuture, CompactionStrategy};
+use agent_framework_core::{BoxFuture, CompactionContext, CompactionStrategy};
 
 use super::{SharedTokenizer, run};
 use crate::groups::Groups;
@@ -62,6 +62,17 @@ impl<F: Fn(&mut Groups<'_>) + Send + Sync> CompactionStrategy for GroupStrategy<
 
     fn compact<'a>(&'a self, messages: &'a mut MessageList) -> BoxFuture<'a, Result<bool>> {
         Box::pin(async move { Ok(self.compact_now(messages)) })
+    }
+
+    fn compact_with<'a>(
+        &'a self,
+        messages: &'a mut MessageList,
+        context: &'a CompactionContext,
+    ) -> BoxFuture<'a, Result<bool>> {
+        Box::pin(async move {
+            let counter = context.counter(self.tokenizer.as_deref());
+            Ok(run(messages, counter, &self.rule))
+        })
     }
 
     fn tokenizer(&self) -> Option<SharedTokenizer> {

@@ -157,6 +157,9 @@ impl ContextWindowCompactionStrategy {
         // Without any room, each group that can go must go.
         let input = input.saturating_sub(context.fixed_tokens).max(1);
         let mut strategy = self.clone();
+        if let Some(tokenizer) = &context.tokenizer {
+            strategy = strategy.with_tokenizer(Arc::clone(tokenizer));
+        }
         strategy.limits = Limits::new(input, self.tool_part, self.truncation_part);
         let limit = strategy.limits.truncation.max(1);
         let target = strategy.limits.tools.max(1);
@@ -232,7 +235,10 @@ impl CompactionStrategy for ContextWindowCompactionStrategy {
         context: &'a CompactionContext,
     ) -> BoxFuture<'a, Result<bool>> {
         Box::pin(async move {
-            if context.token_limit.is_none() && context.fixed_tokens == 0 {
+            if context.token_limit.is_none()
+                && context.fixed_tokens == 0
+                && context.tokenizer.is_none()
+            {
                 return Ok(self.compact_now(messages));
             }
             Ok(self.within(context)?.compact_now(messages))

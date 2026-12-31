@@ -55,8 +55,12 @@ impl TokenBudgetComposedStrategy {
         self
     }
 
-    fn groups<'a>(&'a self, list: &'a mut MessageList) -> Groups<'a> {
-        Groups::of(list, Some(self.tokenizer.as_ref()))
+    fn groups<'a>(
+        &'a self,
+        list: &'a mut MessageList,
+        context: &'a CompactionContext,
+    ) -> Groups<'a> {
+        Groups::of(list, context.counter(Some(self.tokenizer.as_ref())))
     }
 
     /// The tokens for the messages of this request.
@@ -67,17 +71,17 @@ impl TokenBudgetComposedStrategy {
 
     async fn run(&self, list: &mut MessageList, context: &CompactionContext) -> Result<bool> {
         let budget = self.budget(context);
-        if self.groups(list).visible_tokens() <= budget {
+        if self.groups(list, context).visible_tokens() <= budget {
             return Ok(false);
         }
         let mut changed = false;
         for strategy in &self.strategies {
             changed |= strategy.compact_with(list, context).await?;
-            if self.stops_early && self.groups(list).visible_tokens() <= budget {
+            if self.stops_early && self.groups(list, context).visible_tokens() <= budget {
                 return Ok(changed);
             }
         }
-        let mut groups = self.groups(list);
+        let mut groups = self.groups(list, context);
         let last = groups.last_needed();
         let free: Vec<_> = groups
             .visible()
@@ -134,7 +138,7 @@ impl CompactionStrategy for TokenBudgetComposedStrategy {
         context: &'a CompactionContext,
     ) -> BoxFuture<'a, Result<Option<PreparedCompaction>>> {
         Box::pin(async move {
-            if self.groups(&mut messages).visible_tokens() <= self.budget(context) / 2 {
+            if self.groups(&mut messages, context).visible_tokens() <= self.budget(context) / 2 {
                 return Ok(None);
             }
             for strategy in &self.strategies {

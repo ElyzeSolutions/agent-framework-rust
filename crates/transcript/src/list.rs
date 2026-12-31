@@ -16,6 +16,8 @@ use crate::{Entry, Marks, MessageKey, Origin};
 pub struct MessageList {
     entries: Vec<Entry>,
     changes: Vec<Change>,
+    /// Summaries that the run cannot take.
+    refused: usize,
     /// The ids of messages that are in the run and not in this list any more.
     removed_ids: Vec<String>,
     /// The ids that compaction made up in this call.
@@ -55,6 +57,7 @@ impl MessageList {
         Self {
             entries,
             changes: Vec::new(),
+            refused: 0,
             removed_ids: Vec::new(),
             made_up_ids: HashSet::new(),
         }
@@ -220,6 +223,17 @@ impl MessageList {
     /// Takes the decisions of compaction since the last call.
     pub fn take_changes(&mut self) -> Vec<Change> {
         std::mem::take(&mut self.changes)
+    }
+
+    /// Counts summaries that the run cannot take, because they cover messages that only this call has. So the next call pays for a
+    /// summary again, and somebody must hear of it.
+    pub fn refuse(&mut self, summaries: usize) {
+        self.refused = self.refused.saturating_add(summaries);
+    }
+
+    /// Takes the number of refused summaries since the last call.
+    pub fn take_refused(&mut self) -> usize {
+        std::mem::take(&mut self.refused)
     }
 }
 

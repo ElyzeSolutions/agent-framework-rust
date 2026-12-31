@@ -26,6 +26,12 @@ impl Logs {
         Self(PhantomData)
     }
 
+    /// The level and the text of each line so far, with its fields.
+    #[must_use]
+    pub fn lines(&self) -> Vec<(Level, String)> {
+        LINES.with_borrow(|lines| lines.iter().flatten().cloned().collect())
+    }
+
     /// The texts of all warnings so far, with their fields.
     #[must_use]
     pub fn warnings(&self) -> Vec<String> {

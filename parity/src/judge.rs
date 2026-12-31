@@ -28,6 +28,8 @@ pub enum State {
     Conditional,
     /// A Rust test exists, but `#[ignore]` stops it. It proves nothing, so it counts as open.
     Ignored,
+    /// Only in the report: `#[ignore]` stops the test, but saved results show that somebody ran it and it passed.
+    ByHand,
     /// There is no Rust test yet.
     Open,
     /// Only for .NET: nobody decided yet what to do with it.
@@ -169,7 +171,9 @@ fn misplaced(packages: &[Package], rust: &RustTests) -> Vec<String> {
     let mut problems = Vec::new();
     for (name, test) in rust {
         let why = match states.get(name.as_str()) {
-            Some(State::Written | State::Conditional | State::Ignored | State::Open) => continue,
+            Some(
+                State::Written | State::Conditional | State::Ignored | State::ByHand | State::Open,
+            ) => continue,
             None => "matches no test of Microsoft, move it to another test target",
             Some(State::Excluded) => "is written, but a file says that it does not apply",
             Some(State::OutOfScope) => "is written, but scope.toml puts its file outside",

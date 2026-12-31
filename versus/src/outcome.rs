@@ -23,6 +23,9 @@ pub struct TurnOutcome {
     /// The requests to the model. The server fills this in, a runner leaves it empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub requests: Vec<RequestRecord>,
+    /// The calls that reached an MCP server: `server` and `call`. The model server fills this in, a runner leaves it empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub mcp: Vec<Value>,
     /// The calls that reached a tool: `tool`, `arguments`, `outcome` and `while_waiting`, in the order of their start.
     ///
     /// `outcome` is `returned`, `failed`, `cancelled` or `running` at the end of the scenario, not at the end of the turn.
@@ -47,6 +50,9 @@ pub struct TurnOutcome {
     /// The session after the turn, in the JSON form of the framework.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub session: Option<Value>,
+    /// What the framework gave to `OpenTelemetry` in this turn: `spans`, `metrics` and `events`. Only for a scenario that asks for it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub telemetry: Option<Value>,
 }
 
 /// A request that reached the model server.

@@ -1,0 +1,6 @@
+{
+  "why": "Middleware of the agent ends the run before it starts.",
+  "telemetry": "private_data",
+  "agent": {"name": "Guide", "history": "memory", "middleware": [{"kind": "terminate_agent"}]},
+  "turns": [{"input": "Hello?", "model": []}]
+}

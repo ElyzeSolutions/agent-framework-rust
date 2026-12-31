@@ -268,3 +268,32 @@ async fn a_screen_cannot_choose_whose_memories_a_workflow_reads() {
     play_as(&screen, &input, RunContext::scoped("ana")).await;
     assert_eq!(*read.lock().unwrap(), ["ana"]);
 }
+
+/// The agent names no keys, so nothing protects them. But it works in a session of the workflow, and no value of a screen gets there.
+#[tokio::test]
+async fn a_screen_reaches_no_session_inside_a_workflow() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&seen);
+    let inner = Acting::new(move |request, _| {
+        let state = request.session.unwrap().state().unwrap();
+        log.lock().unwrap().push(Value::from(state));
+        async { Ok(()) }
+    });
+    let inner: Arc<dyn Agent> = Arc::new(inner);
+    let as_agent = |inner: Arc<dyn Agent>| {
+        let workflow = WorkflowBuilder::new(&inner).build().unwrap();
+        workflow.as_agent().build().unwrap()
+    };
+    let nested = as_agent(Arc::new(as_agent(Arc::clone(&inner))));
+    let state = json!({"approvals": [{"id": "1"}], "service handle": "of ben", "own": 1});
+    for agent in [as_agent(inner), nested] {
+        let mut input = user_in("thread", "Hello");
+        input["state"] = state.clone();
+        play(&AgUiAgent::new(agent), &input).await;
+    }
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 2);
+    for key in ["approvals", "service handle", "own"] {
+        assert!(seen.iter().all(|one| one.get(key).is_none()), "{seen:?}");
+    }
+}

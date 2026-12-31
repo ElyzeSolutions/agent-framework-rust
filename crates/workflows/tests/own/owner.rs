@@ -8,7 +8,8 @@ use agent_framework_core::types::ErrorKind;
 use agent_framework_core::{Agent, OwnState as _, Owner, RunRequest, Session};
 use agent_framework_testkit::{FakeClient, Reply, in_time};
 use agent_framework_workflows::{
-    AgentExecutor, Any, Context, Executor, RunState, SubWorkflow, Workflow, WorkflowBuilder,
+    AgentExecutor, Any, Context, Executor, FunctionWorkflow, RunContext, RunState, SubWorkflow,
+    Workflow, WorkflowBuilder,
 };
 
 fn agent(name: &str) -> Arc<dyn Agent> {
@@ -44,6 +45,35 @@ fn a_workflow_without_an_agent_belongs_to_nobody() {
     let workflow = only(&start.unwrap());
     assert!(claim(&workflow, "anna"));
     assert!(claim(&workflow, "ben"));
+}
+
+/// A handler that starts agents, or that keeps a conversation in another way. Nobody can see into it.
+#[test]
+fn an_executor_that_remembers_its_caller_belongs_to_the_first_one() {
+    let quiet = || Executor::builder("start").on(|_: String, _: Context| async { Ok(()) });
+    let all = [
+        quiet().holds_agents([agent("writer")]),
+        quiet().on_forget(|| ()),
+        quiet().remembers_caller(),
+    ];
+    for start in all {
+        let workflow = only(&start.build().unwrap());
+        assert!(claim(&workflow, "anna"));
+        assert!(!claim(&workflow, "ben"));
+    }
+}
+
+/// It keeps the open question and the results of its steps.
+#[test]
+fn a_function_belongs_to_the_first_one() {
+    let function = async |text: String, _: RunContext| Ok(text);
+    let build = || FunctionWorkflow::builder("echo", function).build();
+    let (one, two) = (build(), build());
+    let claim = |workflow: &FunctionWorkflow, owner| Owner::claim(&workflow.owners(), Some(owner));
+    assert!(claim(&one, "anna"));
+    assert!(claim(&one.clone(), "anna"));
+    assert!(!claim(&one, "ben"));
+    assert!(claim(&two, "ben"));
 }
 
 /// Two workflows are two instances, but the conversation is one.

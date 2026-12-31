@@ -52,6 +52,7 @@ impl ChatCall {
         }
         let values = &request.call.values;
         if let Some(conversation) = values.get::<TelemetryConversation>() {
+            // Safe in a span: `conversation` is an id.
             span.record(names::CONVERSATION_ID, conversation.as_str());
         }
         let run = values.get::<RunRecord>().cloned();
@@ -90,9 +91,11 @@ impl ChatCall {
         }
         if telemetry.shows_content() {
             let messages = content::messages(request.messages.visible(), None);
+            // Safe in a span: `messages` is here only when the switch for private data is on.
             self.span().record(names::INPUT_MESSAGES, messages);
             if !instructions.is_empty() {
                 let instructions = content::instructions(instructions);
+                // Safe in a span: `instructions` is here only when the switch for private data is on.
                 self.span().record(names::SYSTEM_INSTRUCTIONS, instructions);
             }
         }
@@ -195,6 +198,7 @@ impl ChatCall {
         }
         if telemetry.shows_content() {
             let messages = content::messages(&response.messages, reason);
+            // Safe in a span: `messages` is here only when the switch for private data is on.
             self.span().record(names::OUTPUT_MESSAGES, messages);
         }
     }

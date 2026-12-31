@@ -174,9 +174,10 @@ impl Desk<'_> {
 
     fn editing(&self, approval: &Approval) -> Editing {
         let question = &approval.question;
+        let id = question.occurrence_id.as_deref();
         if question.server_label.is_some() {
             Editing::Hosted
-        } else if self.keeps_questions && question.occurrence_id.is_some() {
+        } else if self.keeps_questions && id.is_some_and(|id| !id.is_empty()) {
             Editing::Recorded
         } else {
             Editing::Person

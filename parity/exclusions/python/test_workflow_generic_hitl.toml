@@ -1,0 +1,23 @@
+[[exclude]]
+reason = "Python writes a type annotation as a descriptor with class names, and loads the class from it. In Rust the type is a JSON schema and a name, and nothing is loaded. The step that has the executor checks the answer."
+tests = [
+  "durabletask/tests/test_workflow_generic_hitl.py::test_real_activity_and_event_producers_preserve_generic_arguments_as_json",
+  "durabletask/tests/test_workflow_generic_hitl.py::test_exact_nested_qualname_resolution_and_no_module_attribute_hooks",
+  "durabletask/tests/test_workflow_generic_hitl.py::test_malformed_and_unknown_descriptors_fail_closed_without_imports",
+  "durabletask/tests/test_workflow_generic_hitl.py::test_unsupported_literal_annotation_is_not_silently_widened",
+  "durabletask/tests/test_workflow_generic_hitl.py::test_raw_generic_reconstruction_does_not_decode_external_checkpoint_markers",
+  "durabletask/tests/test_workflow_generic_hitl.py::test_admission_cannot_treat_a_malformed_annotation_as_absent",
+  "durabletask/tests/test_workflow_generic_hitl.py::test_invalid_producer_annotation_fails_before_creating_an_unanswerable_request",
+  "durabletask/tests/test_workflow_generic_hitl.py::test_registered_orchestrator_rejects_broken_producer_metadata_before_waiting",
+  "durabletask/tests/test_workflow_generic_hitl.py::test_mismatch_diagnostic_includes_resolved_generic_arguments",
+  "durabletask/tests/test_workflow_generic_hitl.py::test_loaded_namespace_alias_cannot_impersonate_the_recorded_type",
+  "durabletask/tests/test_workflow_generic_hitl.py::test_real_activity_rejects_unsupported_annotation_before_returning_pending_status",
+]
+
+[[exclude]]
+reason = "Older Python versions wrote requests without a type. There is no older version in Rust."
+tests = [
+  "durabletask/tests/test_workflow_generic_hitl.py::test_missing_legacy_annotation_differs_from_explicit_none_type",
+  "durabletask/tests/test_workflow_generic_hitl.py::test_legacy_concrete_records_are_not_reinterpreted_as_generics",
+  "durabletask/tests/test_workflow_generic_hitl.py::test_legacy_absent_annotation_remains_untyped_without_widening_none_type",
+]

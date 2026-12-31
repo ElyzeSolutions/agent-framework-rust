@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::Content;
-use agent_framework_core::{Agent, Session};
+use agent_framework_core::{Agent, Session, Tool};
 use agent_framework_foundry::toolbox::consent_requests;
 use agent_framework_foundry_hosting::ParsedAgentRequest;
 
@@ -24,6 +24,8 @@ pub(super) struct Prepared {
     /// The agent, or the pages where a person must give a consent first.
     pub(super) agent: std::result::Result<Arc<dyn Agent>, Vec<Content>>,
     pub(super) configuration: Configuration,
+    /// The tools of the toolboxes of the host.
+    pub(super) tools: Vec<Tool>,
 }
 
 pub(super) async fn prepare(host: &Host, exchange: &Exchange) -> Result<Prepared> {
@@ -42,7 +44,7 @@ pub(super) async fn prepare(host: &Host, exchange: &Exchange) -> Result<Prepared
     let store = host.sessions.for_request(scope, &exchange.context);
     let sessions = Sessions::new(store, exchange.owner_scope.clone());
     let answered = answers(host, exchange, parsed.as_ref(), &sessions).await?;
-    let agent = match host.agent.agent(&request).await {
+    let mut agent = match host.agent.agent(&request).await {
         Ok(agent) => Ok(agent),
         Err(error) => Err(consent_requests(&error).ok_or(error)?),
     };
@@ -52,12 +54,20 @@ pub(super) async fn prepare(host: &Host, exchange: &Exchange) -> Result<Prepared
             .map_err(Failure::public)?;
         check_background(host, exchange, &configuration, parsed.as_ref())?;
     }
+    let mut tools = Vec::new();
+    if agent.is_ok() {
+        match host.open_toolboxes(exchange).await {
+            Ok(opened) => tools = opened,
+            Err(consents) => agent = Err(consents),
+        }
+    }
     Ok(Prepared {
         parsed,
         sessions,
         answered,
         agent,
         configuration,
+        tools,
     })
 }
 

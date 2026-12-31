@@ -1,0 +1,870 @@
+{
+  "stream": {
+    "turns": [
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"A sentence about Bern.","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "instructions": "Write one sentence.",
+              "model": "test-model",
+              "stream": true
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"A sentence about Bern.","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "content": [
+                    {"annotations":[],"logprobs":[],"text":"Bern is a city in Switzerland.","type":"output_text"}
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ],
+              "instructions": "Make it shorter.",
+              "model": "test-model",
+              "stream": true
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {"agent_framework.evaluation":{}},
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "finish_reason": "stop",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "Editor",
+              "contents": [
+                {
+                  "additional_properties": {
+                    "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                    "logprobs": [],
+                    "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                  },
+                  "text": "Bern is Swiss.",
+                  "type": "text"
+                }
+              ],
+              "message_id": "msg_2_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "response_id": "resp_2",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 10,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 5,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 15
+          }
+        },
+        "telemetry": {
+          "events": [],
+          "metrics": {
+            "gen_ai.client.operation.duration": {
+              "description": "Captures the duration of operations of function-invoking chat clients",
+              "limits": [0.01,0.02,0.04,0.08,0.16,0.32,0.64,1.28,2.56,5.12,10.24,20.48,40.96,81.92],
+              "points": [
+                {
+                  "attributes": {
+                    "gen_ai.operation.name": "chat",
+                    "gen_ai.provider.name": "openai",
+                    "gen_ai.request.model": "test-model",
+                    "gen_ai.response.model": "test-model",
+                    "server.address": "http://<server>/v1/"
+                  },
+                  "count": 2,
+                  "sum": "<time>"
+                }
+              ],
+              "source": "agent_framework",
+              "unit": "s"
+            },
+            "gen_ai.client.token.usage": {
+              "description": "Captures the token usage of chat clients",
+              "limits": [1,4,16,64,256,1024,4096,16384,65536,262144,1048576,4194304,16777216,67108864],
+              "points": [
+                {
+                  "attributes": {
+                    "gen_ai.operation.name": "chat",
+                    "gen_ai.provider.name": "openai",
+                    "gen_ai.request.model": "test-model",
+                    "gen_ai.response.model": "test-model",
+                    "gen_ai.token.type": "input",
+                    "server.address": "http://<server>/v1/"
+                  },
+                  "count": 2,
+                  "sum": 20
+                },
+                {
+                  "attributes": {
+                    "gen_ai.operation.name": "chat",
+                    "gen_ai.provider.name": "openai",
+                    "gen_ai.request.model": "test-model",
+                    "gen_ai.response.model": "test-model",
+                    "gen_ai.token.type": "output",
+                    "server.address": "http://<server>/v1/"
+                  },
+                  "count": 2,
+                  "sum": 10
+                }
+              ],
+              "source": "agent_framework",
+              "unit": "tokens"
+            }
+          },
+          "spans": [
+            {
+              "attributes": {
+                "workflow.definition": {
+                  "json": {
+                    "edge_groups": [
+                      {
+                        "edges": [{"source_id":"internal:Writer","target_id":"Writer"}],
+                        "id": "InternalEdgeGroup/<id-1>",
+                        "type": "InternalEdgeGroup"
+                      },
+                      {
+                        "edges": [{"source_id":"internal:Editor","target_id":"Editor"}],
+                        "id": "InternalEdgeGroup/<id-2>",
+                        "type": "InternalEdgeGroup"
+                      },
+                      {
+                        "edges": [{"source_id":"Writer","target_id":"Editor"}],
+                        "id": "SingleEdgeGroup/<id-3>",
+                        "type": "SingleEdgeGroup"
+                      }
+                    ],
+                    "executors": {
+                      "Editor": {"id":"Editor","type":"AgentExecutor"},
+                      "Writer": {"id":"Writer","type":"AgentExecutor"}
+                    },
+                    "id": "<id-4>",
+                    "intermediate_executors": [],
+                    "max_iterations": 100,
+                    "name": "Relay",
+                    "output_executors": ["Editor"],
+                    "start_executor_id": "Writer"
+                  }
+                },
+                "workflow.id": "<id-4>",
+                "workflow_builder.name": "Relay"
+              },
+              "events": [
+                {"attributes":{},"name":"build.started"},
+                {"attributes":{},"name":"build.validation_completed"},
+                {"attributes":{},"name":"build.completed"}
+              ],
+              "kind": "internal",
+              "name": "workflow.build",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "gen_ai.operation.name": "invoke_workflow",
+                "gen_ai.workflow.name": "Relay",
+                "workflow.id": "<id-4>"
+              },
+              "events": [{"attributes":{},"name":"workflow.started"},{"attributes":{},"name":"workflow.completed"}],
+              "kind": "internal",
+              "name": "invoke_workflow Relay",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "edge_group.delivered": true,
+                "edge_group.delivery_status": "delivered",
+                "edge_group.id": "InternalEdgeGroup/<id-1>",
+                "edge_group.type": "InternalEdgeGroup",
+                "message.source_id": "internal:Writer",
+                "message.target_id": "Writer"
+              },
+              "kind": "internal",
+              "name": "edge_group.process InternalEdgeGroup",
+              "parent": "invoke_workflow Relay",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "executor.id": "Writer",
+                "executor.type": "AgentExecutor",
+                "message.payload_type": "WorkflowMessage",
+                "message.type": "MessageType.STANDARD"
+              },
+              "kind": "internal",
+              "name": "executor.process Writer",
+              "parent": "invoke_workflow Relay",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "gen_ai.agent.id": "<gen_ai.agent.id-1>",
+                "gen_ai.agent.name": "Writer",
+                "gen_ai.operation.name": "invoke_agent",
+                "gen_ai.provider.name": "microsoft.agent_framework",
+                "gen_ai.request.choice.count": 1,
+                "gen_ai.request.model": "test-model",
+                "gen_ai.response.finish_reasons": {"json":["stop"]},
+                "gen_ai.response.model": "test-model",
+                "gen_ai.usage.cache_creation.input_tokens": 0,
+                "gen_ai.usage.cache_read.input_tokens": 0,
+                "gen_ai.usage.input_tokens": 10,
+                "gen_ai.usage.output_tokens": 5,
+                "gen_ai.usage.reasoning.output_tokens": 0
+              },
+              "kind": "internal",
+              "name": "invoke_agent Writer",
+              "parent": "executor.process Writer",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "gen_ai.operation.name": "chat",
+                "gen_ai.provider.name": "openai",
+                "gen_ai.request.choice.count": 1,
+                "gen_ai.request.model": "test-model",
+                "gen_ai.response.finish_reasons": {"json":["stop"]},
+                "gen_ai.response.id": "resp_1",
+                "gen_ai.response.model": "test-model",
+                "gen_ai.usage.cache_creation.input_tokens": 0,
+                "gen_ai.usage.cache_read.input_tokens": 0,
+                "gen_ai.usage.input_tokens": 10,
+                "gen_ai.usage.output_tokens": 5,
+                "gen_ai.usage.reasoning.output_tokens": 0,
+                "server.address": "http://<server>/v1/"
+              },
+              "kind": "internal",
+              "name": "chat test-model",
+              "parent": "invoke_agent Writer",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {"message.type":"AgentExecutorResponse"},
+              "kind": "producer",
+              "name": "message.send",
+              "parent": "executor.process Writer",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "edge_group.delivered": true,
+                "edge_group.delivery_status": "delivered",
+                "edge_group.id": "SingleEdgeGroup/<id-3>",
+                "edge_group.type": "SingleEdgeGroup",
+                "message.source_id": "Writer"
+              },
+              "kind": "internal",
+              "links": ["message.send"],
+              "name": "edge_group.process SingleEdgeGroup",
+              "parent": "invoke_workflow Relay",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "executor.id": "Editor",
+                "executor.type": "AgentExecutor",
+                "message.payload_type": "WorkflowMessage",
+                "message.type": "MessageType.STANDARD"
+              },
+              "kind": "internal",
+              "links": ["message.send"],
+              "name": "executor.process Editor",
+              "parent": "invoke_workflow Relay",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "gen_ai.agent.id": "<gen_ai.agent.id-2>",
+                "gen_ai.agent.name": "Editor",
+                "gen_ai.operation.name": "invoke_agent",
+                "gen_ai.provider.name": "microsoft.agent_framework",
+                "gen_ai.request.choice.count": 1,
+                "gen_ai.request.model": "test-model",
+                "gen_ai.response.finish_reasons": {"json":["stop"]},
+                "gen_ai.response.model": "test-model",
+                "gen_ai.usage.cache_creation.input_tokens": 0,
+                "gen_ai.usage.cache_read.input_tokens": 0,
+                "gen_ai.usage.input_tokens": 10,
+                "gen_ai.usage.output_tokens": 5,
+                "gen_ai.usage.reasoning.output_tokens": 0
+              },
+              "kind": "internal",
+              "name": "invoke_agent Editor",
+              "parent": "executor.process Editor",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "gen_ai.operation.name": "chat",
+                "gen_ai.provider.name": "openai",
+                "gen_ai.request.choice.count": 1,
+                "gen_ai.request.model": "test-model",
+                "gen_ai.response.finish_reasons": {"json":["stop"]},
+                "gen_ai.response.id": "resp_2",
+                "gen_ai.response.model": "test-model",
+                "gen_ai.usage.cache_creation.input_tokens": 0,
+                "gen_ai.usage.cache_read.input_tokens": 0,
+                "gen_ai.usage.input_tokens": 10,
+                "gen_ai.usage.output_tokens": 5,
+                "gen_ai.usage.reasoning.output_tokens": 0,
+                "server.address": "http://<server>/v1/"
+              },
+              "kind": "internal",
+              "name": "chat test-model",
+              "parent": "invoke_agent Editor",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {"message.type":"AgentExecutorResponse"},
+              "kind": "producer",
+              "name": "message.send",
+              "parent": "executor.process Editor",
+              "source": "agent_framework",
+              "status": "unset"
+            }
+          ]
+        },
+        "updates": [
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "author_name": "Editor",
+            "contents": [],
+            "continuation_token": {"response_id":"resp_2"},
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "author_name": "Editor",
+            "contents": [],
+            "continuation_token": {"response_id":"resp_2"},
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "author_name": "Editor",
+            "contents": [],
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "author_name": "Editor",
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_2_0",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "author_name": "Editor",
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                },
+                "merge_mode": "append",
+                "text": "Bern is Swiss.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_2_0",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "author_name": "Editor",
+            "contents": [
+              {
+                "additional_properties": {
+                  "core": {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"},
+                  "logprobs": [],
+                  "openai": {"content_index":0,"item_id":"msg_2_0","logprobs":[]}
+                },
+                "merge_mode": "replace",
+                "text": "Bern is Swiss.",
+                "type": "text"
+              }
+            ],
+            "message_id": "msg_2_0",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "author_name": "Editor",
+            "contents": [],
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "in_progress",
+            "additional_properties": {},
+            "author_name": "Editor",
+            "contents": [],
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {},
+            "author_name": "Editor",
+            "contents": [
+              {
+                "additional_properties": {},
+                "merge_mode": "replace",
+                "type": "usage",
+                "usage_details": {
+                  "cache_creation_input_token_count": 0,
+                  "cache_read_input_token_count": 0,
+                  "input_token_count": 10,
+                  "openai.cache_write_tokens": 0,
+                  "openai.cached_input_tokens": 0,
+                  "openai.reasoning_tokens": 0,
+                  "output_token_count": 5,
+                  "reasoning_output_token_count": 0,
+                  "total_token_count": 15
+                }
+              }
+            ],
+            "created_at": "2023-11-14T22:13:20.000000Z",
+            "finish_reason": "stop",
+            "response_id": "resp_2",
+            "role": "assistant",
+            "type": "agent_response_update"
+          },
+          {
+            "_operation_state": "terminal",
+            "additional_properties": {"agent_framework.evaluation":{}},
+            "author_name": "Editor",
+            "contents": [],
+            "type": "agent_response_update"
+          }
+        ]
+      }
+    ]
+  },
+  "whole": {
+    "turns": [
+      {
+        "requests": [
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"A sentence about Bern.","type":"input_text"}],"role":"user","type":"message"}
+              ],
+              "instructions": "Write one sentence.",
+              "model": "test-model",
+              "stream": false
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          },
+          {
+            "body": {
+              "include": ["reasoning.encrypted_content"],
+              "input": [
+                {"content":[{"text":"A sentence about Bern.","type":"input_text"}],"role":"user","type":"message"},
+                {
+                  "content": [
+                    {"annotations":[],"logprobs":[],"text":"Bern is a city in Switzerland.","type":"output_text"}
+                  ],
+                  "role": "assistant",
+                  "type": "message"
+                }
+              ],
+              "instructions": "Make it shorter.",
+              "model": "test-model",
+              "stream": false
+            },
+            "headers": {
+              "accept": "application/json",
+              "authorization": "Bearer test-key",
+              "content-type": "application/json"
+            },
+            "method": "POST",
+            "path": "/v1/responses"
+          }
+        ],
+        "response": {
+          "additional_properties": {},
+          "created_at": "2023-11-14T22:13:20.000000Z",
+          "messages": [
+            {
+              "additional_properties": {},
+              "author_name": "Editor",
+              "contents": [
+                {
+                  "additional_properties": {"logprobs":[],"openai":{"logprobs":[]}},
+                  "text": "Bern is Swiss.",
+                  "type": "text"
+                }
+              ],
+              "message_id": "msg_2_0",
+              "role": "assistant",
+              "type": "message"
+            }
+          ],
+          "response_id": "<response_id-1>",
+          "type": "agent_response",
+          "usage_details": {
+            "cache_creation_input_token_count": 0,
+            "cache_read_input_token_count": 0,
+            "input_token_count": 10,
+            "openai.cache_write_tokens": 0,
+            "openai.cached_input_tokens": 0,
+            "openai.reasoning_tokens": 0,
+            "output_token_count": 5,
+            "reasoning_output_token_count": 0,
+            "total_token_count": 15
+          }
+        },
+        "telemetry": {
+          "events": [],
+          "metrics": {
+            "gen_ai.client.operation.duration": {
+              "description": "Captures the duration of operations of function-invoking chat clients",
+              "limits": [0.01,0.02,0.04,0.08,0.16,0.32,0.64,1.28,2.56,5.12,10.24,20.48,40.96,81.92],
+              "points": [
+                {
+                  "attributes": {
+                    "gen_ai.operation.name": "chat",
+                    "gen_ai.provider.name": "openai",
+                    "gen_ai.request.model": "test-model",
+                    "gen_ai.response.model": "test-model",
+                    "server.address": "http://<server>/v1/"
+                  },
+                  "count": 2,
+                  "sum": "<time>"
+                }
+              ],
+              "source": "agent_framework",
+              "unit": "s"
+            },
+            "gen_ai.client.token.usage": {
+              "description": "Captures the token usage of chat clients",
+              "limits": [1,4,16,64,256,1024,4096,16384,65536,262144,1048576,4194304,16777216,67108864],
+              "points": [
+                {
+                  "attributes": {
+                    "gen_ai.operation.name": "chat",
+                    "gen_ai.provider.name": "openai",
+                    "gen_ai.request.model": "test-model",
+                    "gen_ai.response.model": "test-model",
+                    "gen_ai.token.type": "input",
+                    "server.address": "http://<server>/v1/"
+                  },
+                  "count": 2,
+                  "sum": 20
+                },
+                {
+                  "attributes": {
+                    "gen_ai.operation.name": "chat",
+                    "gen_ai.provider.name": "openai",
+                    "gen_ai.request.model": "test-model",
+                    "gen_ai.response.model": "test-model",
+                    "gen_ai.token.type": "output",
+                    "server.address": "http://<server>/v1/"
+                  },
+                  "count": 2,
+                  "sum": 10
+                }
+              ],
+              "source": "agent_framework",
+              "unit": "tokens"
+            }
+          },
+          "spans": [
+            {
+              "attributes": {
+                "workflow.definition": {
+                  "json": {
+                    "edge_groups": [
+                      {
+                        "edges": [{"source_id":"internal:Writer","target_id":"Writer"}],
+                        "id": "InternalEdgeGroup/<id-1>",
+                        "type": "InternalEdgeGroup"
+                      },
+                      {
+                        "edges": [{"source_id":"internal:Editor","target_id":"Editor"}],
+                        "id": "InternalEdgeGroup/<id-2>",
+                        "type": "InternalEdgeGroup"
+                      },
+                      {
+                        "edges": [{"source_id":"Writer","target_id":"Editor"}],
+                        "id": "SingleEdgeGroup/<id-3>",
+                        "type": "SingleEdgeGroup"
+                      }
+                    ],
+                    "executors": {
+                      "Editor": {"id":"Editor","type":"AgentExecutor"},
+                      "Writer": {"id":"Writer","type":"AgentExecutor"}
+                    },
+                    "id": "<id-4>",
+                    "intermediate_executors": [],
+                    "max_iterations": 100,
+                    "name": "Relay",
+                    "output_executors": ["Editor"],
+                    "start_executor_id": "Writer"
+                  }
+                },
+                "workflow.id": "<id-4>",
+                "workflow_builder.name": "Relay"
+              },
+              "events": [
+                {"attributes":{},"name":"build.started"},
+                {"attributes":{},"name":"build.validation_completed"},
+                {"attributes":{},"name":"build.completed"}
+              ],
+              "kind": "internal",
+              "name": "workflow.build",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "gen_ai.operation.name": "invoke_workflow",
+                "gen_ai.workflow.name": "Relay",
+                "workflow.id": "<id-4>"
+              },
+              "events": [{"attributes":{},"name":"workflow.started"},{"attributes":{},"name":"workflow.completed"}],
+              "kind": "internal",
+              "name": "invoke_workflow Relay",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "edge_group.delivered": true,
+                "edge_group.delivery_status": "delivered",
+                "edge_group.id": "InternalEdgeGroup/<id-1>",
+                "edge_group.type": "InternalEdgeGroup",
+                "message.source_id": "internal:Writer",
+                "message.target_id": "Writer"
+              },
+              "kind": "internal",
+              "name": "edge_group.process InternalEdgeGroup",
+              "parent": "invoke_workflow Relay",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "executor.id": "Writer",
+                "executor.type": "AgentExecutor",
+                "message.payload_type": "WorkflowMessage",
+                "message.type": "MessageType.STANDARD"
+              },
+              "kind": "internal",
+              "name": "executor.process Writer",
+              "parent": "invoke_workflow Relay",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "gen_ai.agent.id": "<gen_ai.agent.id-1>",
+                "gen_ai.agent.name": "Writer",
+                "gen_ai.operation.name": "invoke_agent",
+                "gen_ai.provider.name": "microsoft.agent_framework",
+                "gen_ai.request.choice.count": 1,
+                "gen_ai.request.model": "test-model",
+                "gen_ai.response.finish_reasons": {"json":["stop"]},
+                "gen_ai.response.model": "test-model",
+                "gen_ai.usage.cache_creation.input_tokens": 0,
+                "gen_ai.usage.cache_read.input_tokens": 0,
+                "gen_ai.usage.input_tokens": 10,
+                "gen_ai.usage.output_tokens": 5,
+                "gen_ai.usage.reasoning.output_tokens": 0
+              },
+              "kind": "internal",
+              "name": "invoke_agent Writer",
+              "parent": "executor.process Writer",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "gen_ai.operation.name": "chat",
+                "gen_ai.provider.name": "openai",
+                "gen_ai.request.choice.count": 1,
+                "gen_ai.request.model": "test-model",
+                "gen_ai.response.finish_reasons": {"json":["stop"]},
+                "gen_ai.response.id": "resp_1",
+                "gen_ai.response.model": "test-model",
+                "gen_ai.usage.cache_creation.input_tokens": 0,
+                "gen_ai.usage.cache_read.input_tokens": 0,
+                "gen_ai.usage.input_tokens": 10,
+                "gen_ai.usage.output_tokens": 5,
+                "gen_ai.usage.reasoning.output_tokens": 0,
+                "server.address": "http://<server>/v1/"
+              },
+              "kind": "internal",
+              "name": "chat test-model",
+              "parent": "invoke_agent Writer",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {"message.type":"AgentExecutorResponse"},
+              "kind": "producer",
+              "name": "message.send",
+              "parent": "executor.process Writer",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "edge_group.delivered": true,
+                "edge_group.delivery_status": "delivered",
+                "edge_group.id": "SingleEdgeGroup/<id-3>",
+                "edge_group.type": "SingleEdgeGroup",
+                "message.source_id": "Writer"
+              },
+              "kind": "internal",
+              "links": ["message.send"],
+              "name": "edge_group.process SingleEdgeGroup",
+              "parent": "invoke_workflow Relay",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "executor.id": "Editor",
+                "executor.type": "AgentExecutor",
+                "message.payload_type": "WorkflowMessage",
+                "message.type": "MessageType.STANDARD"
+              },
+              "kind": "internal",
+              "links": ["message.send"],
+              "name": "executor.process Editor",
+              "parent": "invoke_workflow Relay",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "gen_ai.agent.id": "<gen_ai.agent.id-2>",
+                "gen_ai.agent.name": "Editor",
+                "gen_ai.operation.name": "invoke_agent",
+                "gen_ai.provider.name": "microsoft.agent_framework",
+                "gen_ai.request.choice.count": 1,
+                "gen_ai.request.model": "test-model",
+                "gen_ai.response.finish_reasons": {"json":["stop"]},
+                "gen_ai.response.model": "test-model",
+                "gen_ai.usage.cache_creation.input_tokens": 0,
+                "gen_ai.usage.cache_read.input_tokens": 0,
+                "gen_ai.usage.input_tokens": 10,
+                "gen_ai.usage.output_tokens": 5,
+                "gen_ai.usage.reasoning.output_tokens": 0
+              },
+              "kind": "internal",
+              "name": "invoke_agent Editor",
+              "parent": "executor.process Editor",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {
+                "gen_ai.operation.name": "chat",
+                "gen_ai.provider.name": "openai",
+                "gen_ai.request.choice.count": 1,
+                "gen_ai.request.model": "test-model",
+                "gen_ai.response.finish_reasons": {"json":["stop"]},
+                "gen_ai.response.id": "resp_2",
+                "gen_ai.response.model": "test-model",
+                "gen_ai.usage.cache_creation.input_tokens": 0,
+                "gen_ai.usage.cache_read.input_tokens": 0,
+                "gen_ai.usage.input_tokens": 10,
+                "gen_ai.usage.output_tokens": 5,
+                "gen_ai.usage.reasoning.output_tokens": 0,
+                "server.address": "http://<server>/v1/"
+              },
+              "kind": "internal",
+              "name": "chat test-model",
+              "parent": "invoke_agent Editor",
+              "source": "agent_framework",
+              "status": "unset"
+            },
+            {
+              "attributes": {"message.type":"AgentExecutorResponse"},
+              "kind": "producer",
+              "name": "message.send",
+              "parent": "executor.process Editor",
+              "source": "agent_framework",
+              "status": "unset"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

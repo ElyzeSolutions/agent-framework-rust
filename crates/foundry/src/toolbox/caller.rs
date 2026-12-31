@@ -26,6 +26,8 @@ pub struct HostedRequest {
     pub user_id: Option<String>,
     /// The id of the call. The toolbox gets it in the header `x-agent-foundry-call-id` and finds the user with it.
     pub call_id: Option<String>,
+    /// The name of one run. With it, two runs of the same call have connections of their own, and the end of one does not touch the other.
+    pub run_id: Option<String>,
 }
 
 impl HostedRequest {
@@ -48,6 +50,13 @@ impl HostedRequest {
         self.call_id = Some(id.into());
         self
     }
+
+    /// Gives this run connections of its own. End them with [`FoundryToolbox::end_request`](super::FoundryToolbox::end_request).
+    #[must_use]
+    pub fn run(mut self, id: impl Into<String>) -> Self {
+        self.run_id = Some(id.into());
+        self
+    }
 }
 
 impl fmt::Debug for HostedRequest {
@@ -55,6 +64,7 @@ impl fmt::Debug for HostedRequest {
         f.debug_struct("HostedRequest")
             .field("has_user_id", &self.user_id.is_some())
             .field("has_call_id", &self.call_id.is_some())
+            .field("has_run_id", &self.run_id.is_some())
             .finish()
     }
 }
@@ -80,6 +90,7 @@ pub(super) struct Caller {
 #[derive(Clone, PartialEq, Eq)]
 pub(super) struct CallerKey {
     user: Option<String>,
+    run: Option<String>,
     /// The names and values of all headers, sorted.
     headers: Vec<(String, Vec<u8>)>,
 }
@@ -107,6 +118,7 @@ impl Callers {
         pairs.sort();
         let key = CallerKey {
             user: request.and_then(|request| request.user_id.clone()),
+            run: request.and_then(|request| request.run_id.clone()),
             headers: pairs,
         };
         headers.insert(FEATURES, self.features.clone());
@@ -125,7 +137,7 @@ impl Callers {
         token.set_sensitive(true);
         headers.insert(AUTHORIZATION, token);
         // The connection belongs to these headers. Else one call could send the id of another call of the same user.
-        let scope = serde_json::to_string(&key.headers).map_err(Error::other)?;
+        let scope = serde_json::to_string(&(&key.run, &key.headers)).map_err(Error::other)?;
         let mut call = CallHeaders::new(headers).within(scope);
         call.principal = key.user;
         Ok(call)

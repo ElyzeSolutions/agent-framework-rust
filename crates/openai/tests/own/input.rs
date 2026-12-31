@@ -2,7 +2,7 @@
 
 use agent_framework_core::transcript::{Entry, Origin};
 use agent_framework_core::types::Message;
-use agent_framework_core::types::{Content, FunctionCall, OtherContent, Raw};
+use agent_framework_core::types::{Content, FunctionCall, OtherContent, Phase, Raw, Role};
 use agent_framework_core::{ChatOptions, ChatRequest, Instructions};
 use serde_json::{Value, json};
 
@@ -204,4 +204,15 @@ fn a_long_conversation_takes_linear_time() {
     time(100);
     let (short, long) = (time(500), time(10_000));
     assert!(long < short * 200, "{short:?} and {long:?}");
+}
+
+/// The service wants to see it again with each text of the model.
+#[test]
+fn the_phase_of_a_text_goes_back() {
+    let mut message = Message::assistant("I look at the files.");
+    assert!(stateless(&[message.clone()])[0].get("phase").is_none());
+    message.set_phase(&Phase::COMMENTARY);
+    assert_eq!(stateless(&[message.clone()])[0]["phase"], "commentary");
+    message.role = Role::USER;
+    assert!(stateless(&[message])[0].get("phase").is_none());
 }

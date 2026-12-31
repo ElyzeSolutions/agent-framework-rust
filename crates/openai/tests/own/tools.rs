@@ -1,14 +1,18 @@
 //! Hidden tools, namespaces, and tools in the open options.
 
 use agent_framework_core::types::ErrorKind;
-use agent_framework_core::{ChatOptions, Tool};
-use agent_framework_openai::request::{OpenAiTool as _, local_shell};
+use agent_framework_core::{ChatOptions, Tool, ToolGroup};
+use agent_framework_openai::request::local_shell;
 use serde_json::{Value, json};
 
 use crate::requests::{body_of, client, hello, map, open, tools, with_tools};
 
 fn tool(name: &str) -> Tool {
     Tool::declaration(name, "", json!({"type": "object", "properties": {}}))
+}
+
+fn in_group(name: &str, description: &str) -> Tool {
+    tool(name).with_group(ToolGroup::new("crm", description))
 }
 
 fn search() -> Value {
@@ -29,9 +33,9 @@ fn a_hidden_tool_brings_the_search_for_tools() {
 #[test]
 fn tools_of_one_namespace_are_together_at_the_place_of_the_first() {
     let sent = tools(vec![
-        tool("one").in_namespace("crm", "Customers."),
+        in_group("one", "Customers."),
         tool("two"),
-        tool("three").in_namespace("crm", "Customers.").deferred(),
+        in_group("three", "Customers.").deferred(),
     ]);
     assert_eq!(sent.len(), 3);
     assert_eq!(sent[0]["type"], "namespace");
@@ -47,8 +51,8 @@ fn tools_of_one_namespace_are_together_at_the_place_of_the_first() {
 #[test]
 fn a_namespace_has_one_description() {
     let options = with_tools(vec![
-        tool("one").in_namespace("crm", "Customers."),
-        tool("two").in_namespace("crm", "Clients."),
+        in_group("one", "Customers."),
+        in_group("two", "Clients."),
     ]);
     let error = client().prepare(&hello(options)).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::ChatClientInvalidRequest);

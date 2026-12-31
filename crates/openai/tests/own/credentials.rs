@@ -1,6 +1,7 @@
 //! Keys and tokens: when the client asks for them, and that nothing shows them.
 
 use std::error::Error as _;
+use std::fmt::Write as _;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -67,7 +68,7 @@ fn a_key_that_cannot_be_a_header_is_not_in_the_error() {
     let mut texts = format!("{error} {error:?}");
     let mut cause = error.source();
     while let Some(next) = cause {
-        texts += &format!("{next} {next:?}");
+        write!(texts, "{next} {next:?}").unwrap();
         cause = next.source();
     }
     assert!(!texts.contains("secret"), "{texts}");

@@ -5,12 +5,14 @@ use std::collections::hash_map::{Entry, HashMap};
 use std::sync::Arc;
 
 use agent_framework_core::types::{JsonMap, Result};
-use agent_framework_core::{Tool, ToolChoice, ToolMode, ToolRunner, ToolSpec, canonical_schema};
+use agent_framework_core::{
+    Tool, ToolChoice, ToolGroup, ToolMode, ToolRunner, ToolSpec, ToolVisibility, canonical_schema,
+};
 use serde::Serialize;
 use serde_json::Value;
 
 use super::Dialect;
-use super::item::{Item, fact, not_empty};
+use super::item::{Item, fact};
 use super::raw_cache::{RawCache, RawJson};
 use super::search::wrong;
 
@@ -73,14 +75,17 @@ pub(super) fn write(
             slots.push(Slot::Tool(RawJson::new(&item.into_map())?));
             continue;
         }
-        let is_hidden = property(spec, "defer_loading") == Some(&Value::Bool(true));
+        let is_hidden = spec.visibility == ToolVisibility::Deferred;
         has_hidden |= is_hidden;
         let function = function(spec, is_hidden, cache)?;
-        let Some((name, description)) = namespace(spec) else {
+        let Some(ToolGroup {
+            name, description, ..
+        }) = &spec.group
+        else {
             slots.push(Slot::Tool(function));
             continue;
         };
-        match namespaces.entry(name) {
+        match namespaces.entry(name.as_str()) {
             Entry::Vacant(place) => {
                 place.insert(slots.len());
                 slots.push(Slot::Namespace(Namespace {
@@ -92,7 +97,7 @@ pub(super) fn write(
             }
             Entry::Occupied(place) => {
                 if let Some(Slot::Namespace(known)) = slots.get_mut(*place.get()) {
-                    if known.description != description {
+                    if known.description != *description {
                         let text = format!("The namespace '{name}' has two descriptions.");
                         return Err(wrong(text));
                     }
@@ -144,18 +149,6 @@ fn schema(schema: &Value) -> Result<RawJson> {
 fn service_tool(json: &Arc<JsonMap>, cache: &ToolCache, dialect: &dyn Dialect) -> Result<RawJson> {
     let write = |json: &JsonMap| RawJson::new(&dialect.service_tool(json.clone())?);
     cache.services.get(json, write)
-}
-
-fn property<'a>(spec: &'a ToolSpec, key: &str) -> Option<&'a Value> {
-    fact(&spec.additional_properties, key, key)
-}
-
-/// The name and the description of the namespace of a tool.
-fn namespace(spec: &ToolSpec) -> Option<(&str, &str)> {
-    let namespace = property(spec, "namespace")?;
-    let text = |key: &str| namespace.get(key).and_then(Value::as_str);
-    let name = not_empty(text("name").or_else(|| namespace.as_str()))?;
-    Some((name, text("description").unwrap_or_default()))
 }
 
 fn environment(spec: &ToolSpec) -> Option<&Value> {

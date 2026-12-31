@@ -2,12 +2,13 @@
 
 use std::sync::Arc;
 
+use agent_framework_core::transcript::{Entry, Origin};
 use agent_framework_core::types::{Content, JsonMap, Message};
-use agent_framework_core::{ChatOptions, ChatRequest, Tool};
-use agent_framework_openai::request::{OpenAiTool as _, WebSearch};
+use agent_framework_core::{ChatOptions, ChatRequest, Tool, ToolGroup};
+use agent_framework_openai::request::WebSearch;
 use serde_json::{Value, json};
 
-use crate::requests::{assistant, client, with_tools};
+use crate::requests::{assistant, body, client, entries, list, user, with_tools};
 
 fn tool(name: &str) -> Tool {
     let schema = json!({
@@ -28,7 +29,7 @@ fn request() -> ChatRequest {
     let mut options = with_tools(vec![
         tool("one"),
         tool("two").deferred(),
-        tool("three").in_namespace("crm", "Customers."),
+        tool("three").with_group(ToolGroup::new("crm", "Customers.")),
         WebSearch::default().into(),
     ]);
     options.metadata = (0..20)
@@ -82,7 +83,7 @@ fn the_order_of_keys_in_a_schema_does_not_change_the_bytes() {
 #[test]
 fn a_request_does_not_change_the_schema_of_a_tool() {
     let shared = tool("one");
-    let before = shared.spec().parameters.clone();
+    let before = Arc::clone(&shared.spec().parameters);
     let options = with_tools(vec![shared.clone()]);
     let request = ChatRequest::new(vec![Message::user("hi")], options);
     let sent = client().prepare(&request).unwrap().to_json().unwrap();
@@ -119,4 +120,29 @@ fn a_service_tool_of_the_caller_stays_as_it_is() {
     let request = ChatRequest::new(vec![Message::user("hi")], options);
     let sent = client().prepare(&request).unwrap().to_json().unwrap();
     assert_eq!(sent["tools"], json!([json]));
+}
+
+/// Only a part that goes in can have the mark, and an own mark of the program stays.
+#[test]
+fn the_end_of_the_cached_part_is_marked() {
+    let input = |message: Message, cache_point| {
+        let mut entry = Entry::new(message, Origin::Input);
+        entry.marks.cache_point = cache_point;
+        let request = ChatRequest::new(entries([entry]), ChatOptions::default());
+        list(&body(&request)["input"]).remove(0)
+    };
+    let mark = json!({"mode": "explicit"});
+    let two = || user(vec![Content::text("one"), Content::text("two")]);
+    let sent = input(two(), true);
+    assert!(sent["content"][0].get("prompt_cache_breakpoint").is_none());
+    assert_eq!(sent["content"][1]["prompt_cache_breakpoint"], mark);
+    let own = Content::text("a").with_property("prompt_cache_breakpoint", json!({"mode": "own"}));
+    let own = input(user(vec![own]), true);
+    assert_eq!(own["content"][0]["prompt_cache_breakpoint"]["mode"], "own");
+    for message in [
+        Message::assistant("answer"),
+        Message::tool(vec![Content::function_result("call_1", "here")]),
+    ] {
+        assert_eq!(input(message.clone(), true), input(message, false));
+    }
 }

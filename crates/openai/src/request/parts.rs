@@ -1,6 +1,8 @@
 //! Contents that are parts of a message: text, images, sound and files.
 
-use agent_framework_core::types::{Content, ContentKind, HostedFile, MediaContent, Result, Role};
+use agent_framework_core::types::{
+    Content, ContentKind, HostedFile, JsonMap, MediaContent, Result, Role,
+};
 use serde_json::Value;
 
 use super::annotations;
@@ -14,6 +16,9 @@ const MP3: [&str; 5] = [
     "audio/mpeg3",
     "audio/x-mpeg-3",
 ];
+
+/// The parts that can have a mark for the cache.
+const INPUTS: [&str; 3] = ["input_text", "input_image", "input_file"];
 
 /// One part of a message, or nothing when the service has no form for it.
 pub(super) fn part(role: &Role, content: &Content) -> Result<Option<Value>> {
@@ -55,13 +60,30 @@ fn output_text(content: &Content, text: &str) -> Item {
         )
 }
 
-/// Marks the end of the part of the request that the service keeps in its cache.
+const BREAKPOINT: &str = "prompt_cache_breakpoint";
+
+/// Marks the last part of a message as the end of what the service keeps in its cache.
+///
+/// Only an input can have the mark. An output of the model or of a tool keeps its form, because another form would be another text for
+/// the cache.
+pub(super) fn end_cached_part(part: Option<&mut Value>) {
+    let part = part.and_then(Value::as_object_mut);
+    let kind = |part: &JsonMap| part.get("type")?.as_str().map(str::to_owned);
+    match part.map(|part| (kind(part), part)) {
+        Some((Some(kind), part)) if INPUTS.contains(&kind.as_str()) => {
+            let mark = || JsonMap::from_iter([("mode".to_owned(), "explicit".into())]).into();
+            part.entry(BREAKPOINT).or_insert_with(mark);
+        }
+        _ => tracing::debug!("this message cannot be the end of the cached part"),
+    }
+}
+
+/// Copies the mark that the program put on this content.
 fn with_breakpoint(item: Item, content: &Content) -> Item {
-    const KEY: &str = "prompt_cache_breakpoint";
     let properties = &content.additional_properties;
-    let value = agent_framework_core::types::get_property(properties, "core", KEY)
-        .or_else(|| properties.get(KEY));
-    item.maybe(KEY, value.filter(|value| value.is_object()).cloned())
+    let value = agent_framework_core::types::get_property(properties, "core", BREAKPOINT)
+        .or_else(|| properties.get(BREAKPOINT));
+    item.maybe(BREAKPOINT, value.filter(|value| value.is_object()).cloned())
 }
 
 fn file(content: &Content, media: &MediaContent) -> Result<Option<Item>> {
@@ -110,7 +132,7 @@ fn sound(media: &MediaContent) -> Option<Item> {
         tracing::warn!(media_type, "the service does not take this type of sound");
         return None;
     };
-    let mut sound = agent_framework_core::types::JsonMap::new();
+    let mut sound = JsonMap::new();
     sound.insert("data".to_owned(), media.uri.as_str().into());
     sound.insert("format".to_owned(), format.into());
     Some(Item::new("input_audio").with("input_audio", sound))

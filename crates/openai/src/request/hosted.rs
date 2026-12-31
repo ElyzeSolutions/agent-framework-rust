@@ -1,4 +1,4 @@
-//! Tools that the service runs, and marks on tools of this program that only this service knows.
+//! Tools that the service runs, and its shell tool with the code of this program.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -127,6 +127,8 @@ pub struct ImageGeneration {
     pub moderation: Option<String>,
     /// How much the image is compressed, 0 to 100.
     pub output_compression: Option<u32>,
+    /// How exactly the style and the faces of input images stay: `high` or `low`.
+    pub input_fidelity: Option<String>,
 }
 
 impl From<ImageGeneration> for Tool {
@@ -139,6 +141,7 @@ impl From<ImageGeneration> for Tool {
             ("quality", &tool.quality),
             ("background", &tool.background),
             ("moderation", &tool.moderation),
+            ("input_fidelity", &tool.input_fidelity),
         ] {
             item = item.maybe(key, not_empty(value.as_deref()));
         }
@@ -262,32 +265,6 @@ pub fn local_shell(tool: Tool) -> Result<Tool> {
         return Err(Error::new(ErrorKind::InvalidValue, text));
     }
     Ok(mark(tool, "shell_environment", Item::new("local").into()).with_kind(SHELL))
-}
-
-/// Marks that only this service knows.
-pub trait OpenAiTool {
-    /// Hides the tool: the model finds it with a search, and its schema costs no tokens before.
-    ///
-    /// The request gets the search tool of the service when it has none.
-    #[must_use]
-    fn deferred(self) -> Self;
-
-    /// Puts the tool under a name with others. All tools of one namespace need the same description.
-    #[must_use]
-    fn in_namespace(self, name: &str, description: &str) -> Self;
-}
-
-impl OpenAiTool for Tool {
-    fn deferred(self) -> Self {
-        mark(self, "defer_loading", true.into())
-    }
-
-    fn in_namespace(self, name: &str, description: &str) -> Self {
-        let mut namespace = JsonMap::new();
-        namespace.insert("name".to_owned(), name.into());
-        namespace.insert("description".to_owned(), description.into());
-        mark(self, "namespace", namespace.into())
-    }
 }
 
 fn mark(tool: Tool, key: &str, value: Value) -> Tool {

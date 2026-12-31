@@ -4,7 +4,7 @@ use std::collections::hash_map::{Entry as Slot, HashMap};
 
 use agent_framework_core::transcript::{Entry, Origin};
 use agent_framework_core::types::{
-    Content, ContentKind, McpResult, Message, OtherContent, Result, get_property,
+    Content, ContentKind, McpResult, Message, OtherContent, Phase, Result, Role, get_property,
 };
 use serde_json::Value;
 
@@ -45,6 +45,9 @@ pub(super) fn write(entries: &[Entry], stored: bool, dialect: &dyn Dialect) -> R
         for content in &entry.message.contents {
             writer.add(content, &mut reasoning)?;
         }
+        if entry.marks.cache_point {
+            parts::end_cached_part(writer.parts.last_mut());
+        }
         writer.close();
     }
     join(steps)
@@ -69,9 +72,13 @@ impl<'a> MessageWriter<'a, '_> {
     /// Writes the parts so far as one message.
     fn close(&mut self) {
         if !self.parts.is_empty() {
+            let role = &self.message.role;
+            // The model works better when it sees again which of its texts were the answer.
+            let phase = self.message.phase().filter(|_| *role == Role::ASSISTANT);
             let item = Item::new("message")
-                .with("role", self.message.role.as_str())
-                .with("content", std::mem::take(&mut self.parts));
+                .with("role", role.as_str())
+                .with("content", std::mem::take(&mut self.parts))
+                .maybe("phase", phase.as_ref().map(Phase::as_str));
             self.item(item.into());
         }
     }

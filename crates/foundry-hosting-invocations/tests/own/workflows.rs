@@ -150,7 +150,7 @@ async fn the_log_has_nothing_of_a_person() {
     let reply = other.send(&text(true)).await;
     assert_eq!(reply.failure().0, 500);
     let texts = logs.texts();
-    assert!(!texts.is_empty());
+    assert_ne!(texts, [] as [String; 0]);
     assert!(
         texts.iter().all(|line| !line.contains("secret")),
         "{texts:?}"
@@ -214,7 +214,7 @@ async fn a_slow_reader_stops_the_workflow() {
             Ok(())
         });
         let (talk, agent) = (talk.unwrap(), AgentExecutor::new(Arc::new(own.clone())));
-        let agent = agent.build().unwrap();
+        let agent = agent.id("talker").build().unwrap();
         let flow = WorkflowBuilder::new(&talk).name("endless");
         flow.edge(&talk, &agent).build().unwrap()
     };

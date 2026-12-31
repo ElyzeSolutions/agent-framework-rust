@@ -96,7 +96,9 @@ impl Setup {
 }
 
 fn flow(agent: &ActingAgent) -> Result<Workflow> {
-    let agent = AgentExecutor::new(Arc::new(agent.clone())).build()?;
+    let agent = AgentExecutor::new(Arc::new(agent.clone()))
+        .id("agent")
+        .build()?;
     WorkflowBuilder::new(&agent).name("minimal").build()
 }
 

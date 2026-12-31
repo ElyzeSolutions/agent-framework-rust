@@ -1356,6 +1356,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A workflow whose first executor takes plain JSON takes each part. Python cannot find the form of such a type and refuses.
 - A list of small numbers and bytes are the same type for a workflow, so it takes both forms.
 - When the first executor has several types of input, the caller gets a general error, and the log says what the program must change.
+- A message that does not fit the input of a workflow leaves a failed task in the list, because the A2A library makes the task first.
+  The caller still gets the reason as the error of its request.
 - A token of the provider never leaves the host, also when the answer of an agent is deep inside of an output. Python shows it there.
 
 **Memory**

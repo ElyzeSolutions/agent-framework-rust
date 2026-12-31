@@ -1,14 +1,21 @@
 //! The answer grows as one artifact.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Content, MergeMode};
 use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
+use agent_framework_foundry_hosting::MemoryStateStores;
 use agent_framework_testkit::{Act, ActingAgent, agent_update, text_updates};
 use serde_json::Value;
 
 use crate::support::tools::call;
 use crate::support::{Caller, answer, host, state, text, texts};
+
+/// Files need real time, and the clock of these tests jumps when nobody works.
+fn in_memory(agent: impl Agent + 'static) -> Caller {
+    Caller::local(host(agent).state(Arc::new(MemoryStateStores::new())))
+}
 
 /// Gives these updates, with more time between them than between two artifacts.
 struct Slowly(AgentInfo, Vec<AgentResponseUpdate>);
@@ -63,7 +70,7 @@ async fn test_artifact_stream_preserves_replacements_and_message_boundaries() {
         replacing("m2", vec![call("delete_file", "c1", "x")]),
     ];
     let agent = Slowly(AgentInfo::default(), updates);
-    let events = Caller::local(host(agent)).stream(text("hi")).await;
+    let events = in_memory(agent).stream(text("hi")).await;
     let expected = [
         (vec!["draft"], false),
         (vec!["final"], false),
@@ -78,10 +85,10 @@ async fn test_empty_same_message_replacement_clears_the_persisted_artifact() {
         agent_update(Some("m1"), vec![Content::text("draft")]),
         replacing("m1", Vec::new()),
     ];
-    let caller = Caller::local(host(Slowly(AgentInfo::default(), updates)));
+    let caller = in_memory(Slowly(AgentInfo::default(), updates));
     let task = caller.send(text("hi")).await;
     let stored = caller.get(&task).await;
     assert_eq!(state(&stored), "TASK_STATE_COMPLETED");
     assert_eq!(stored["artifacts"].as_array().unwrap().len(), 1);
-    assert!(answer(&stored).is_empty());
+    assert_eq!(answer(&stored), [] as [&str; 0]);
 }

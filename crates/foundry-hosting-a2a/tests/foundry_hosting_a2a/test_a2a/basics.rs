@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_a2a::protocol::AgentCapabilities;
-use agent_framework_core::types::{Content, Role};
+use agent_framework_core::types::{Content, Message, Role};
 use agent_framework_foundry_hosting::{AgentSource, FoundryServer, MemoryStateStores};
 use agent_framework_foundry_hosting_a2a::{A2AHost, HostedA2ARequest};
 use agent_framework_testkit::{ActingAgent, FakeClient, say};
@@ -43,7 +43,7 @@ async fn test_context_keeps_the_agent_session_across_tasks() {
     let requests = client.requests();
     let messages = requests.last().unwrap().messages.visible();
     let of_user = messages.filter(|message| message.role == Role::USER);
-    let of_user: Vec<String> = of_user.map(|message| message.text()).collect();
+    let of_user: Vec<String> = of_user.map(Message::text).collect();
     assert_eq!(of_user, ["one", "two"]);
 }
 

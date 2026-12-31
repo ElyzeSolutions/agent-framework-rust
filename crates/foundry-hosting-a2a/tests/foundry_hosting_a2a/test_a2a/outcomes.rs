@@ -54,7 +54,13 @@ async fn test_task_completion_uses_the_final_provider_response() {
 
 #[tokio::test]
 async fn test_function_results_settle_only_matching_caller_requests() {
-    let cases: [(&[&str], &[Option<&str>], bool); 5] = [
+    /// The ids of the calls and of the results, and whether nothing stays open.
+    type Case = (
+        &'static [&'static str],
+        &'static [Option<&'static str>],
+        bool,
+    );
+    let cases: [Case; 5] = [
         // The model used an id again.
         (&["a", "b"], &[Some("a")], false),
         // An old result without an id of its own fits both.
@@ -70,7 +76,7 @@ async fn test_function_results_settle_only_matching_caller_requests() {
             call.user_input_request = true;
             agent_update(None, vec![call])
         };
-        let result = |id: &Option<&str>| {
+        let result = |id: Option<&str>| {
             agent_update(
                 None,
                 vec![Content::from(FunctionResult {
@@ -81,7 +87,10 @@ async fn test_function_results_settle_only_matching_caller_requests() {
                 })],
             )
         };
-        let updates = calls.iter().map(call).chain(results.iter().map(result));
+        let updates = calls
+            .iter()
+            .map(call)
+            .chain(results.iter().copied().map(result));
         let task = end(updates.collect()).await;
         if is_complete {
             assert_eq!(

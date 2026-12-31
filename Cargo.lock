@@ -3861,6 +3861,7 @@ dependencies = [
 name = "examples"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust",
  "agent-framework-rust-agent",
  "agent-framework-rust-anthropic",
  "agent-framework-rust-core",

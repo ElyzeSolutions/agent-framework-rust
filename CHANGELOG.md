@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- First version, in development.
+- First version.
 - The package `agent-framework-rust` has all parts behind features, so a program needs one dependency. Without a feature it has agents, tools and sessions, and no HTTP client.
 - `azure-ai-search`, `azure-storage`, `cosmos`, `qdrant` and `hosting-telegram` have the feature `reqwest`, which is on. Without it, the program brings the transport, and no TLS library is there.
 - `mcp`, `declarative` and `devui` have the feature `http`, which is on. Without it they have no HTTP client: MCP servers run as child processes or over a connection of the program, and definitions and DevUI take a client from the program.

@@ -158,6 +158,14 @@ Three features compile or load a large library, so they have their own names: `d
 The real virtual machines of Hyperlight are only in the crate `agent-framework-rust-hyperlight`, feature `wasm`: its build needs more than
 usual, see [docs/hyperlight.md](https://github.com/ElyzeSolutions/agent-framework-rust/blob/main/docs/hyperlight.md).
 
+## What to expect of version 0.1
+
+- The interface can change with each 0.x version.
+- The tests of Microsoft Agent Framework for Python and .NET are the measure. They use prepared answers and never call a real model.
+- Some parts have not met the real service yet:
+  [the list](https://github.com/ElyzeSolutions/agent-framework-rust/blob/main/docs/development.md#what-ran-against-the-real-thing).
+- The code compiles for Windows, but the tests have not run there yet.
+
 ## Crates of others
 
 Some types of other crates are in the interface. Use them from here, then your program needs no second version:

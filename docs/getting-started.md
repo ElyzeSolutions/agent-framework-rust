@@ -4,23 +4,20 @@ This page takes you from an empty folder to an agent that answers, and then thro
 
 ## Your first agent
 
-1. Make a program and add the dependencies. There is no release yet, so they come from the repository.
+1. Make a program and add the dependencies. Each part, for example a client for another model, is a
+   [feature](../crates/agent-framework-rust/README.md#features) of the one package.
 
    ```toml
    [dependencies]
-   agent-framework-rust-agent = { git = "https://github.com/ElyzeSolutions/agent-framework-rust" }
-   agent-framework-rust-core = { git = "https://github.com/ElyzeSolutions/agent-framework-rust", features = ["schema"] }
-   agent-framework-rust-openai = { git = "https://github.com/ElyzeSolutions/agent-framework-rust" }
+   agent-framework-rust = { version = "0.1", features = ["openai"] }
    tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
    ```
 
 2. Write `src/main.rs`.
 
    ```rust,no_run
-   use agent_framework_agent::ChatAgent;
-   use agent_framework_core::AgentExt;
-   use agent_framework_core::types::Result;
-   use agent_framework_openai::client::OpenAiChatClient;
+   use agent_framework::openai::client::OpenAiChatClient;
+   use agent_framework::{AgentExt, ChatAgent, Result};
 
    #[tokio::main]
    async fn main() -> Result<()> {
@@ -35,8 +32,8 @@ This page takes you from an empty folder to an agent that answers, and then thro
 
 3. Set `OPENAI_API_KEY` and `OPENAI_MODEL`, and start it with `cargo run`.
 
-`AgentExt` brings the method `run`. The feature `schema` makes the description of a tool from a Rust type. You need it from the second
-program on, together with the crates `schemars` and `serde`.
+`AgentExt` brings the method `run`. From the second program on you also need the crates `schemars` and `serde`: they make the description of
+a tool from a Rust type.
 
 ## Choose a model
 
@@ -51,8 +48,8 @@ The programs below take the model from the variable `AGENT_PROVIDER`.
 
 With Ollama you need no account. Use a model that can call tools.
 
-In your own program, take the client of your provider directly, as in the first agent. Clients for more services are in
-[`crates`](../crates).
+In your own program, take the client of your provider directly, as in the first agent. The
+[list of features](../crates/agent-framework-rust/README.md#features) has the clients for more services.
 
 ## The programs
 
@@ -62,7 +59,8 @@ Start a program from the root of the repository:
 cargo run -p examples --bin 01_first_agent
 ```
 
-Read them in this order. Each one is complete, and most have fewer than 50 lines.
+Read them in this order. Each one is complete, and most have fewer than 50 lines. They are a part of the repository and name its
+crates alone. With the one package you write `agent_framework::workflows` for `agent_framework_workflows`, and the same for each other crate.
 
 | Program | What it shows |
 | --- | --- |

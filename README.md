@@ -4,12 +4,20 @@ Build AI agents in Rust with the behavior of
 [Microsoft Agent Framework](https://github.com/microsoft/agent-framework).
 
 > [!WARNING]
-> This is work in progress. There is no release yet, and the interface still changes.
+> Version 0.1 is the first release. The interface can change with each 0.x version.
+> The tests use prepared answers and never call a real model. Some parts have not met the real service yet:
+> [the list](docs/development.md#what-ran-against-the-real-thing) says which.
 > The code compiles for Windows, but the tests have not run there yet.
 
 This is an independent project. Microsoft did not make, review or endorse it.
 
 ## Get started
+
+```toml
+[dependencies]
+agent-framework-rust = { version = "0.1", features = ["openai"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+```
 
 ```rust
 let agent = ChatAgent::builder(OpenAiChatClient::from_environment()?)
@@ -28,7 +36,8 @@ which a new user reads them.
   name, or a written reason why it does not apply. [parity](parity/README.md) shows the state.
 - **Live answers.** Text, tool calls and results arrive while they happen, through every layer.
 - **Safe approvals.** An approval counts once, and only for the exact call that the session recorded.
-- **Small parts.** Use only the crates that you need. Bring your own transport, storage and tools.
+- **Small parts.** One package with a [feature for each part](crates/agent-framework-rust/README.md#features): take only what you need.
+  Bring your own transport, storage and tools.
 
 ## Compared with
 

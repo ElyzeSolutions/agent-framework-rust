@@ -1,7 +1,8 @@
-//! Tools and prompts of MCP servers for Agent Framework.
+//! Tools, prompts and skills of MCP servers for Agent Framework.
 //!
 //! An [`McpServer`] is one server, over HTTP or as a child process. It gives its tools and prompts as tools of the framework. An
-//! [`McpToolset`] gives the tools of several servers to an agent, and one server that is down does not stop the others.
+//! [`McpToolset`] gives the tools of several servers to an agent, and one server that is down does not stop the others. With the feature
+//! `skills`, which is on by default, `McpSkillsSource` and `McpSkillCatalog` give the skills of a server.
 //!
 //! ```no_run
 //! # async fn example() -> agent_framework_core::types::Result<()> {
@@ -36,6 +37,8 @@ mod result;
 mod sampling;
 mod sdk;
 mod server;
+#[cfg(feature = "skills")]
+mod skills;
 mod tasks;
 mod toolset;
 mod trace;
@@ -54,5 +57,7 @@ pub use result::{HOST_PAYLOAD, ResultContent, SECURITY_META, prompt_text, tool_c
 pub use sampling::{Sampling, SamplingApproval, message_blocks};
 pub use sdk::ServerCommand;
 pub use server::{McpServer, McpServerBuilder, OnDemand};
+#[cfg(feature = "skills")]
+pub use skills::{CatalogLimits, CatalogParts, McpSkill, McpSkillCatalog, McpSkillsSource};
 pub use tasks::TaskOptions;
 pub use toolset::{McpReport, McpToolset};

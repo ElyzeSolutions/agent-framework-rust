@@ -158,16 +158,27 @@ impl Core {
         uri: &str,
         values: &Values,
     ) -> Result<JsonMap> {
-        // The address is not in the span: it can have an id of a customer.
-        let span = self.trace.span("resources/read", Subject::Nothing);
+        let request = McpRequest::ReadResource {
+            uri: uri.to_owned(),
+            is_fresh: false,
+            answers: None,
+        };
+        self.send(&request, "resource", uri, values).await
+    }
+
+    /// Sends a request that is no call of a tool or a prompt. The words are for errors.
+    pub(crate) async fn send(
+        self: &Arc<Self>,
+        request: &McpRequest,
+        noun: &str,
+        name: &str,
+        values: &Values,
+    ) -> Result<JsonMap> {
+        // The name is not in the span: an address can have an id of a customer.
+        let span = self.trace.span(request.method(), Subject::Nothing);
         let call = async {
             let connection = self.connection(values).await?;
-            let request = McpRequest::ReadResource {
-                uri: uri.to_owned(),
-                answers: None,
-            };
-            self.send_twice(&connection, &request, "resource", uri)
-                .await
+            self.send_twice(&connection, request, noun, name).await
         };
         self.traced(&span, call).await
     }

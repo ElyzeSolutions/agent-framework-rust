@@ -2,12 +2,12 @@
 
 use std::collections::BTreeMap;
 use std::fmt::{self, Write as _};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
 use tracing::subscriber::DefaultGuard;
-use tracing::{Event, Level, Metadata, Subscriber};
+use tracing::{Dispatch, Event, Level, Metadata, Subscriber};
 
 #[derive(Debug, Clone, Default)]
 pub struct SpanRecord {
@@ -46,6 +46,10 @@ pub struct Recorder(Arc<Mutex<Notes>>);
 impl Recorder {
     /// Records everything on this thread until the guard is dropped.
     pub fn start() -> (Self, DefaultGuard) {
+        // With only one subscriber, `tracing` asks the thread that logs a line for the first time if somebody wants it. When that
+        // thread is another test, without a subscriber, the line is off for this test too.
+        static OTHER: OnceLock<Dispatch> = OnceLock::new();
+        OTHER.get_or_init(|| Dispatch::new(Self::default()));
         let recorder = Self::default();
         let guard = tracing::subscriber::set_default(recorder.clone());
         (recorder, guard)

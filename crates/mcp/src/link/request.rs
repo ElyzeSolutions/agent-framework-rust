@@ -73,8 +73,20 @@ pub enum McpRequest {
     ReadResource {
         /// Its address.
         uri: String,
+        /// Goes to the server also when the connection keeps an answer that the server called fresh.
+        is_fresh: bool,
         /// Answers to the questions of the server in the round before.
         answers: Option<Answers>,
+    },
+    /// One page of the list of skills.
+    ListSkills {
+        /// The place of the page.
+        cursor: Option<String>,
+    },
+    /// Asks for one skill of the list.
+    GetSkill {
+        /// The address of its `SKILL.md`.
+        uri: String,
     },
     /// Asks whether the server is there.
     Ping,
@@ -112,6 +124,8 @@ impl McpRequest {
             Self::CallTool(_) => "tools/call",
             Self::GetPrompt(_) => "prompts/get",
             Self::ReadResource { .. } => "resources/read",
+            Self::ListSkills { .. } => "skills/list",
+            Self::GetSkill { .. } => "skills/get",
             Self::Ping => "ping",
             Self::SetLogLevel { .. } => "logging/setLevel",
             Self::GetTask { .. } => "tasks/get",
@@ -125,7 +139,7 @@ impl McpRequest {
     pub fn params(&self) -> JsonMap {
         let params = match self {
             Self::CallTool(request) | Self::GetPrompt(request) => return request.params(),
-            Self::ReadResource { uri, answers } => {
+            Self::ReadResource { uri, answers, .. } => {
                 let mut params = JsonMap::new();
                 params.insert("uri".into(), uri.as_str().into());
                 if let Some(answers) = answers {
@@ -133,10 +147,13 @@ impl McpRequest {
                 }
                 return params;
             }
-            Self::ListTools { cursor } | Self::ListPrompts { cursor } => match cursor {
+            Self::ListTools { cursor }
+            | Self::ListPrompts { cursor }
+            | Self::ListSkills { cursor } => match cursor {
                 Some(cursor) => json!({ "cursor": cursor }),
                 None => Value::Null,
             },
+            Self::GetSkill { uri } => json!({ "uri": uri }),
             Self::Ping => Value::Null,
             Self::SetLogLevel { level } => json!({ "level": level }),
             Self::GetTask { id } | Self::CancelTask { id } => json!({ "taskId": id }),

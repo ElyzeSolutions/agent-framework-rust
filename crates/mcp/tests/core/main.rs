@@ -13,3 +13,4 @@ mod support;
 mod test_mcp;
 mod test_mcp_http_auth;
 mod test_mcp_observability;
+mod test_mcp_skills;

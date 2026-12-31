@@ -1,5 +1,6 @@
 //! The border to the SDK `rmcp`. No other module names it.
 
+mod direct;
 mod errors;
 mod host;
 mod http;
@@ -12,9 +13,10 @@ use agent_framework_core::BoxFuture;
 use agent_framework_core::types::JsonMap;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, ClientRequest, GetPromptRequestParams,
-    GetPromptResponse, GetTaskParams, PaginatedRequestParams, PingRequest, ProtocolVersion,
+    GetPromptResponse, GetSkillRequest, GetTaskParams, ListPromptsRequest, ListSkillsRequest,
+    ListToolsRequest, PaginatedRequestParams, PingRequest, ProtocolVersion, ReadResourceRequest,
     ReadResourceRequestParams, ReadResourceResponse, ServerNotification, ServerPeerInfo,
-    SubscriptionFilter,
+    ServerResult, SubscriptionFilter,
 };
 use rmcp::service::{
     ClientCacheConfig, ClientLifecycleMode, RunningService, RunningServiceCancellationToken,
@@ -101,6 +103,7 @@ fn facts(info: &ServerPeerInfo) -> LinkFacts {
                 .as_ref()
                 .is_some_and(|prompts| changes(prompts.list_changed)),
         tasks: capabilities.supports_tasks(),
+        skills: capabilities.supports_skills(),
         server_name: info.server_info.as_ref().map(|server| server.name.clone()),
         instructions: info.instructions.clone(),
     }
@@ -138,10 +141,18 @@ impl SdkLink {
         match &request {
             McpRequest::ListTools { .. } => {
                 let params: PaginatedRequestParams = self.typed(&request)?;
+                if params.cursor.is_some() {
+                    let request = ListToolsRequest::with_param(params);
+                    return self.next_page(request.into()).await;
+                }
                 json(peer.list_tools(Some(params)).await.map_err(failed)?)
             }
             McpRequest::ListPrompts { .. } => {
                 let params: PaginatedRequestParams = self.typed(&request)?;
+                if params.cursor.is_some() {
+                    let request = ListPromptsRequest::with_param(params);
+                    return self.next_page(request.into()).await;
+                }
                 json(peer.list_prompts(Some(params)).await.map_err(failed)?)
             }
             McpRequest::CallTool(_) => {
@@ -161,6 +172,14 @@ impl SdkLink {
                     _ => Err(unknown_result()),
                 }
             }
+            McpRequest::ReadResource { is_fresh: true, .. } => {
+                let read = ReadResourceRequest::new(self.typed(&request)?);
+                match direct::send(peer, read.into()).await.map_err(failed)? {
+                    ServerResult::ReadResourceResult(result) => json(result),
+                    ServerResult::InputRequiredResult(questions) => json(questions),
+                    _ => Err(unknown_result()),
+                }
+            }
             McpRequest::ReadResource { .. } => {
                 let params: ReadResourceRequestParams = self.typed(&request)?;
                 match peer.read_resource_once(params).await.map_err(failed)? {
@@ -168,6 +187,15 @@ impl SdkLink {
                     ReadResourceResponse::InputRequired(questions) => json(questions),
                     _ => Err(unknown_result()),
                 }
+            }
+            // A wrong list or skill comes as a result of another kind. The caller says what is wrong with it.
+            McpRequest::ListSkills { .. } => {
+                let list = ListSkillsRequest::with_param(self.typed(&request)?);
+                json(direct::send(peer, list.into()).await.map_err(failed)?)
+            }
+            McpRequest::GetSkill { .. } => {
+                let get = GetSkillRequest::new(self.typed(&request)?);
+                json(direct::send(peer, get.into()).await.map_err(failed)?)
             }
             McpRequest::Ping => {
                 let ping = ClientRequest::PingRequest(PingRequest::default());
@@ -190,6 +218,20 @@ impl SdkLink {
             }
             McpRequest::CancelTask { .. } => {
                 Self::acknowledged(peer.cancel_task(self.typed(&request)?).await)
+            }
+        }
+    }
+
+    /// A page of a list after the first one. Only the first one may come from the memory of the SDK, as in Python.
+    async fn next_page(&self, request: ClientRequest) -> Result<JsonMap, McpError> {
+        match direct::send(&self.peer, request).await {
+            Ok(ServerResult::ListToolsResult(page)) => json(page),
+            Ok(ServerResult::ListPromptsResult(page)) => json(page),
+            Ok(_) => Err(unknown_result()),
+            Err(error) => {
+                // The server can have forgotten the place that the first page names.
+                self.peer.clear_response_cache().await;
+                Err(request_error(&error))
             }
         }
     }

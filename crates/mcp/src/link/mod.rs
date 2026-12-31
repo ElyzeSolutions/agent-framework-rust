@@ -202,6 +202,8 @@ pub struct LinkFacts {
     pub list_changes: bool,
     /// It can run a call as a task.
     pub tasks: bool,
+    /// It has a list of skills.
+    pub skills: bool,
     /// The name of the server program.
     pub server_name: Option<String>,
     /// How the server wants to be used. It is a text of the server: do not trust it.

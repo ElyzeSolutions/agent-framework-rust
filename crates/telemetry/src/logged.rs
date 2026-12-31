@@ -1,0 +1,212 @@
+//! Clients and agents that write what they do to the log.
+
+use std::sync::Arc;
+
+use agent_framework_core::telemetry::{Telemetry, error_name, names};
+use agent_framework_core::types::{
+    AgentResponse, AgentResponseUpdate, ChatResponse, ChatResponseUpdate, Content, Error,
+    ErrorKind, Message, Result,
+};
+use agent_framework_core::{
+    Agent, AgentInfo, AgentStream, BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo,
+    ResponseStream, RunRequest, StreamWatch, Tool, Values,
+};
+use serde_json::Value;
+use tracing::{Level, debug, error, trace};
+
+use crate::content;
+
+/// A client that writes a log line when a request starts and when it ends.
+///
+/// The lines have the level debug, and an error has the level error. With the level trace and with [`Telemetry::is_sensitive`], they
+/// also have the messages, each part of a stream and the text of an error. Without this switch no line has private data.
+///
+/// This is for a program without a place for spans. [`ObservedClient`](crate::ObservedClient) tells more.
+#[derive(Clone)]
+pub struct LoggedClient(Arc<dyn ChatClient>);
+
+impl LoggedClient {
+    /// Writes about this client.
+    pub fn new(next: impl ChatClient + 'static) -> Self {
+        Self::from_shared(Arc::new(next))
+    }
+
+    /// The same for a client that others use too.
+    #[must_use]
+    pub fn from_shared(next: Arc<dyn ChatClient>) -> Self {
+        Self(next)
+    }
+}
+
+impl ChatClient for LoggedClient {
+    fn info(&self) -> &ClientInfo {
+        self.0.info()
+    }
+
+    fn respond(&self, request: ChatRequest) -> ChatStream {
+        let watch = Watch::start("Request to the model", &request.call.values, || {
+            content::messages(request.messages.visible(), None)
+        });
+        watch.around(|| self.0.respond(request))
+    }
+
+    fn close(&self) -> BoxFuture<'_, Result<()>> {
+        self.0.close()
+    }
+}
+
+/// An agent that writes a log line when a run starts and when it ends. The lines are as the ones of [`LoggedClient`].
+#[derive(Clone)]
+pub struct LoggedAgent(Arc<dyn Agent>);
+
+impl LoggedAgent {
+    /// Writes about this agent.
+    pub fn new(next: impl Agent + 'static) -> Self {
+        Self::from_shared(Arc::new(next))
+    }
+
+    /// The same for an agent that others use too.
+    #[must_use]
+    pub fn from_shared(next: Arc<dyn Agent>) -> Self {
+        Self(next)
+    }
+}
+
+impl Agent for LoggedAgent {
+    fn info(&self) -> &AgentInfo {
+        self.0.info()
+    }
+
+    fn tools(&self) -> Vec<Tool> {
+        self.0.tools()
+    }
+
+    fn respond(&self, request: RunRequest) -> AgentStream {
+        let watch = Watch::start("Run of the agent", &request.values, || {
+            content::messages(&request.input, None)
+        });
+        watch.around(|| self.0.respond(request))
+    }
+
+    fn session_keys(&self) -> Vec<String> {
+        self.0.session_keys()
+    }
+
+    fn approval_keys(&self) -> Vec<String> {
+        self.0.approval_keys()
+    }
+}
+
+/// Writes about one request or one run.
+struct Watch {
+    work: &'static str,
+    has_content: bool,
+    is_over: bool,
+}
+
+/// A thing that a log line can show.
+trait Told {
+    fn told(&self) -> String;
+}
+
+fn parts(contents: &[Content]) -> String {
+    Value::from_iter(contents.iter().map(content::part)).to_string()
+}
+
+impl Told for ChatResponseUpdate {
+    fn told(&self) -> String {
+        parts(&self.contents)
+    }
+}
+
+impl Told for AgentResponseUpdate {
+    fn told(&self) -> String {
+        parts(&self.contents)
+    }
+}
+
+fn messages(messages: &[Message]) -> String {
+    content::messages(messages, None)
+}
+
+impl Told for ChatResponse {
+    fn told(&self) -> String {
+        messages(&self.messages)
+    }
+}
+
+impl Told for AgentResponse {
+    fn told(&self) -> String {
+        messages(&self.messages)
+    }
+}
+
+impl Watch {
+    fn start(work: &'static str, values: &Values, input: impl FnOnce() -> String) -> Self {
+        let has_content = Telemetry::of(values).is_sensitive() && tracing::enabled!(Level::TRACE);
+        if has_content {
+            trace!(messages = input(), "{work}: started.");
+        } else {
+            debug!("{work}: started.");
+        }
+        Self {
+            work,
+            has_content,
+            is_over: false,
+        }
+    }
+
+    fn around<U, F>(self, open: impl FnOnce() -> ResponseStream<U, F>) -> ResponseStream<U, F>
+    where
+        U: Told + Send + 'static,
+        F: Told + Send + 'static,
+    {
+        open().watch(self)
+    }
+
+    fn failed(&self, error: &Error) {
+        let work = self.work;
+        if error.kind() == ErrorKind::Cancelled {
+            debug!("{work}: canceled.");
+            return;
+        }
+        let name = error_name(error);
+        // The text of an error can hold private data.
+        let text = self.has_content.then(|| error.to_string());
+        error!(
+            { names::ERROR_TYPE } = name,
+            error = text,
+            "{work}: failed."
+        );
+    }
+}
+
+impl<U: Told + Send + 'static, F: Told + Send + 'static> StreamWatch<U, F> for Watch {
+    fn update(&mut self, update: U) -> BoxFuture<'_, Result<U>> {
+        if self.has_content {
+            trace!(update = update.told(), "{}: received a part.", self.work);
+        }
+        Box::pin(std::future::ready(Ok(update)))
+    }
+
+    fn end(&mut self, end: Result<F>) -> BoxFuture<'_, Result<F>> {
+        self.is_over = true;
+        let work = self.work;
+        match &end {
+            Ok(answer) if self.has_content => {
+                trace!(messages = answer.told(), "{work}: completed.");
+            }
+            Ok(_) => debug!("{work}: completed."),
+            Err(error) => self.failed(error),
+        }
+        Box::pin(std::future::ready(end))
+    }
+}
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        if !self.is_over {
+            debug!("{}: canceled.", self.work);
+        }
+    }
+}

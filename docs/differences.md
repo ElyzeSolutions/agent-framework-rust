@@ -127,6 +127,12 @@ This file lists what this version does in another way on purpose.
   `test_streaming_completed_text_without_annotations_emits_no_content`. Here they send the text first and then its end, and still prove that
   nothing is shown twice.
 
+## Names and marks for the services
+
+- The framework calls itself `agent-framework-rust` with its version. The list of features and their numbers are the ones of Python.
+- A name of a host that is not a normal part of a header is refused with a warning. Python writes it.
+- The mark of the memory in files is missing, because the list of Python has no number for it.
+
 ## Amazon Bedrock
 
 **Connection**
@@ -191,6 +197,8 @@ This file lists what this version does in another way on purpose.
 - A file of the service goes out by its id. Python leaves it out.
 - A continuation token and a conversation without any message for the model are errors before something is sent.
 - The option `instruction_role` does not exist. Python keeps it and never uses it in this client.
+- A strict schema with an object that is open on purpose is an error before something is sent, as in the Responses client. The service
+  refuses such a schema.
 
 **Answers**
 
@@ -202,6 +210,9 @@ This file lists what this version does in another way on purpose.
 - An error in a body with a status of success is an error.
 - A whole answer with one choice has the id of the answer as the id of its message. Python has it only in a stream.
 - `logprobs` and `system_fingerprint` are absent when the service sends none. In Python they are there as null.
+- A call of a tool that is no function (for example `custom`) is a content of an unknown type, with the call in `openai.tool_call`. In a
+  stream it comes one time, when it is complete. The next request sends it back, so the program can answer it with a result. Python drops
+  the call, and the answer looks empty.
 
 **Only in this version**
 
@@ -362,3 +373,42 @@ This file lists what this version does in another way on purpose.
   summary costs one more request.
 - `ContextWindowCompactionStrategy` also counts the instructions and the tools of a request. Python counts only the messages, so the request
   can be larger than the window.
+
+## A2A protocol
+
+The types and the connections are the ones of the Rust SDK of the A2A project, for version 1.0 of the protocol.
+
+**Agent on another machine**
+
+- An answer always has the role of the assistant. Python takes the role that the other agent wrote, so its text can look like words of
+  the user in the next run.
+- When a task ends without a result, the last message of its history is the answer only when the agent wrote it. Python can give the
+  caller its own question back.
+- A task that failed, was canceled or was rejected gives the reason that the other agent wrote. Python loses it when
+  the answer is a whole task.
+- A task that waits for a login shows the text of the other agent. Python shows it only when the whole task comes in a stream.
+- An address in a card must use `https`, unless the program allows `http`. The program can also name the allowed hosts. This rule comes
+  from the .NET version.
+- The ready HTTP client follows no redirects and keeps no cookies, so no key reaches another host.
+- An error shows no user and no query of an address.
+- A run that is not a stream uses the call for a whole answer. When an agent refuses a stream, it gets the message one more time as a
+  whole call.
+- The session has the ids of the task before the reader sees the item. A reader that stops can go on later.
+
+**Agent for others**
+
+- Each message of the agent is an artifact of the task, also when the agent does not stream. Python writes status messages, and a server
+  that does not keep the history of states loses them.
+- When the agent fails, the caller gets a general text, and the log has the reason. Python sends the text of the error. The program can
+  switch this on.
+- The agent gets the whole message with its files. Python passes on only the text.
+- The program can keep callers apart. Then each one sees only its own tasks and conversations. The idea comes from the .NET version.
+- Runs in one conversation with a session store wait for each other, so no run deletes the messages of the other one.
+- A run that the caller cancels, or that nobody reads any more in the mode without tasks, stops the agent. Its session is still saved.
+- A slow reader gets the whole answer, and so does a caller who waits for an answer with many messages. The SDK alone gives an error
+  after 32 events that nobody took.
+
+**Conversions for a server of your own**
+
+- The skills of a card are only the ones that the program names. Python takes them from the providers of the agent.
+- A schema with references is followed to find the types of an input.

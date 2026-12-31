@@ -1,6 +1,7 @@
 //! `packages/core/tests/core/test_sessions.py`, one module for each topic.
 
 mod approvals;
+mod feature_usage;
 mod file_history;
 mod file_store;
 mod file_store_damage;

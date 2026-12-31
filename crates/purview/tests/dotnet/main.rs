@@ -6,6 +6,7 @@
 mod support;
 
 mod channel_handler_tests;
+mod feature_usage_activation_tests;
 mod purview_client_tests;
 mod purview_extensions_tests;
 mod purview_wrapper_tests;

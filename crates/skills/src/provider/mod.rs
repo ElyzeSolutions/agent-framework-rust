@@ -8,6 +8,7 @@ mod tools;
 
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::Result;
 use agent_framework_core::{BoxFuture, ContextProvider, Tool, Turn};
 
@@ -99,6 +100,12 @@ impl SkillsProvider {
             has_scripts: true,
             rules: Vec::new(),
         }
+    }
+
+    /// The source of the skills, for example to name them on a public card.
+    #[must_use]
+    pub fn source(&self) -> Arc<dyn SkillsSource> {
+        Arc::clone(&self.source)
     }
 
     /// Sets the id, for an agent with two providers of skills. An empty text gives the usual id.
@@ -199,6 +206,7 @@ impl ContextProvider for SkillsProvider {
     }
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::SKILLS_PROVIDER);
         Box::pin(async move {
             let context = SkillsSourceContext {
                 agent: turn.agent.clone(),

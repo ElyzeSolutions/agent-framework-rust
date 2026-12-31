@@ -30,7 +30,7 @@ dependencies = [
  "agent-framework-rust-skills",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
- "base64 0.22.1",
+ "base64",
  "bytes",
  "futures-util",
  "hmac",
@@ -70,7 +70,7 @@ version = "0.1.0"
 dependencies = [
  "agent-framework-rust-transcript",
  "agent-framework-rust-types",
- "base64 0.22.1",
+ "base64",
  "futures-core",
  "futures-util",
  "http",
@@ -89,7 +89,7 @@ dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-transport",
- "base64 0.22.1",
+ "base64",
  "futures-util",
  "hmac",
  "http",
@@ -151,7 +151,7 @@ version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
  "agent-framework-rust-transport",
- "base64 0.22.1",
+ "base64",
  "bytes",
  "futures-util",
  "http",
@@ -216,7 +216,7 @@ dependencies = [
 name = "agent-framework-rust-types"
 version = "0.1.0"
 dependencies = [
- "base64 0.22.1",
+ "base64",
  "serde",
  "serde_json",
  "tracing",
@@ -230,7 +230,7 @@ dependencies = [
  "agent-framework-rust-transcript",
  "agent-framework-rust-types",
  "agent-framework-rust-vectors",
- "base64 0.22.1",
+ "base64",
  "futures-core",
  "futures-util",
  "serde",
@@ -292,12 +292,6 @@ dependencies = [
  "dunce",
  "pkg-config",
 ]
-
-[[package]]
-name = "base64"
-version = "0.22.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
 name = "base64"
@@ -726,7 +720,7 @@ version = "0.1.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ed6bc133d1596e01ed1c7cffec4c4e3cf6de9ff0e22bd3e805c89977614a2a7"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "bytes",
  "futures-channel",
  "futures-util",
@@ -1201,7 +1195,7 @@ version = "0.13.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e0653e9e1f72c9407e6ce9b60f1b71b1a8a1d73ad6ba82a8060205ac785ebe6"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "bytes",
  "futures-core",
  "futures-util",

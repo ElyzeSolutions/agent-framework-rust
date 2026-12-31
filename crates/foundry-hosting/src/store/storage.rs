@@ -146,6 +146,7 @@ impl ProjectStorage {
         for _ in 1..tries {
             match self.send_once(&method, request).await {
                 Err(Failed::Short(error)) => {
+                    // Safe in a log: `error` has no part of the path, of a value or of the answer.
                     tracing::debug!(%error, "the storage has a problem, so the read comes again");
                 }
                 other => return other.map_err(Failed::error),

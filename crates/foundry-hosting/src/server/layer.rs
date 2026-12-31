@@ -67,8 +67,10 @@ pub(super) async fn around(
     let milliseconds = start.elapsed().as_millis();
     let client_id = client_id.as_deref();
     if status >= 400 {
+        // Safe in a log: `method` and `milliseconds` are facts, and `path` has no query: only the route and ids.
         tracing::warn!(%method, path, status, milliseconds, request_id = %id, client_id, "a request failed");
     } else {
+        // Safe in a log: `method` and `milliseconds` are facts, and `path` has no query: only the route and ids.
         tracing::info!(%method, path, status, milliseconds, request_id = %id, client_id, "a request ended");
     }
     let map = response.headers_mut();

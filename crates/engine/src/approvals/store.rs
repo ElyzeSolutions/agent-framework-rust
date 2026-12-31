@@ -68,10 +68,11 @@ impl Run {
     }
 
     /// Some calls of a batch have a result, and others wait. The service cannot get the results yet, so they wait in the session with
-    /// the input that no model call has carried.
+    /// the calls that wait for the host, and with the input that no model call has carried.
     pub(crate) fn store_finished(
         &self,
         contents: &[Content],
+        held: &Held,
         input: Option<&[Message]>,
     ) -> Result<()> {
         let Some(session) = self.approval_session() else {
@@ -106,6 +107,8 @@ impl Run {
         session.update(keys::APPROVALS, |record: &mut Approvals| {
             record.pause = Some(Pause {
                 items,
+                deferred_function_calls: held.deferred.iter().map(Content::detached).collect(),
+                function_call_order: held.order.clone(),
                 messages,
                 ..Pause::default()
             });

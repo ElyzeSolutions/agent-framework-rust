@@ -9,9 +9,11 @@ use agent_framework_core::{
 };
 use agent_framework_engine::{LoopConfig, RunEnd};
 use agent_framework_testkit::{
-    FakeClient, Play, answer, contents, failing_tool, kinds, options, results, say, tool, update,
+    FakeClient, Play, Recorder, answer, contents, failing_tool, kinds, options, results, say, tool,
+    update,
 };
 use serde_json::{Value, json};
+use tracing::Level;
 
 const NOT_FOUND: &str = "Error: Requested function \"UnknownFunc\" not found.";
 
@@ -352,5 +354,34 @@ async fn function_returning_function_result_content_with_mismatched_call_id_wrap
             (inner.call_id.as_str(), inner.text()),
             ("differentCallId", "Result from function")
         );
+    }
+}
+
+/// .NET has the arguments and the result at the level trace. Python and Rust have them at the level debug, and only with the switch
+/// for private data.
+#[tokio::test]
+async fn function_invocations_logged() {
+    for is_sensitive in [false, true] {
+        for is_streamed in [false, true] {
+            let recording = Recorder::start();
+            let switch = if is_sensitive { "true" } else { "false" };
+            let telemetry = recording.telemetry(&[("ENABLE_SENSITIVE_DATA", switch)]);
+            let telemetry = telemetry.unwrap();
+            let mut arguments = JsonMap::new();
+            arguments.insert("arg1".to_owned(), json!("value1"));
+            let call = Content::function_call("callId1", "Func1", arguments);
+            let client = FakeClient::new([answer(vec![call]), say("world")]);
+            let play = Play::new(&client, options(&[gives("Func1", "Result 1")]));
+            let play = play.request(move |request| {
+                request.values = std::mem::take(&mut request.values).with(telemetry);
+            });
+            play.run(is_streamed).await;
+
+            let info = recording.texts(Level::INFO);
+            assert_eq!(info, ["Function name: Func1", "Function Func1 succeeded."]);
+            let details = recording.texts(Level::DEBUG).join(" ");
+            assert_eq!(details.contains("value1"), is_sensitive);
+            assert_eq!(details.contains("Result 1"), is_sensitive);
+        }
     }
 }

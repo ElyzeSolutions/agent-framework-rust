@@ -1,0 +1,25 @@
+[package]
+name = "agent-framework-rust-telemetry"
+description = "Telemetry of Agent Framework for Rust: spans, measurements and messages with the names of OpenTelemetry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_telemetry"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+futures-util.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-testkit.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

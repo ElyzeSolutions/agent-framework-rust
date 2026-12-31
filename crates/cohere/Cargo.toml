@@ -1,0 +1,34 @@
+[package]
+name = "agent-framework-rust-cohere"
+description = "The embedding client of Cohere for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_cohere"
+
+[features]
+default = ["reqwest"]
+# Make a client with the ready transport, from keys or from settings.
+reqwest = ["agent-framework-rust-transport/reqwest"]
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
+http.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# A credential of a function that blocks runs on another thread, one call after the other.
+tokio = { workspace = true, features = ["rt", "sync"] }
+
+[dev-dependencies]
+agent-framework-rust-core = { workspace = true, features = ["testkit"] }
+base64.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

@@ -1,4 +1,5 @@
-//! Fakes for the tests of this workspace: a model that gives prepared answers, an observer that remembers, an inbox and a clock.
+//! Fakes for the tests of this workspace: a model and an HTTP service that give prepared
+//! answers, an observer that remembers, an inbox and a clock.
 //!
 //! Nothing here calls a network. The package is not published.
 
@@ -7,10 +8,12 @@ mod client;
 mod faults;
 mod logs;
 mod play;
+mod record;
 mod run;
 mod session;
 mod small_agent;
 mod tools;
+mod transport;
 
 use agent_framework_core::PartialRun;
 use agent_framework_core::types::{
@@ -22,10 +25,12 @@ pub use client::{BROKE_OUT, FakeClient, Reply};
 pub use faults::{Fault, Requests, StrictPairs, broken_pair};
 pub use logs::Logs;
 pub use play::{Play, Played, in_time, options};
+pub use record::{Line, Measured, Recorder, Recording, SpanRecord};
 pub use run::{Events, Inbox, ManualClock};
 pub use session::{SessionLog, describe, recorded, recorded_results, reloaded, saved_history};
 pub use small_agent::TestAgent;
 pub use tools::{failing_tool, tool};
+pub use transport::{FakeTransport, HttpReply};
 
 /// An answer of the model with these parts in one message.
 #[must_use]

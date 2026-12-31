@@ -11,6 +11,7 @@ mod raw_results;
 mod result_parsers;
 mod saved;
 mod schema_order;
+mod telemetry;
 mod threads;
 
 use agent_framework_core::types::{Content, JsonMap};

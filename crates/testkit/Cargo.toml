@@ -15,11 +15,14 @@ name = "agent_framework_testkit"
 [dependencies]
 agent-framework-rust-core.workspace = true
 agent-framework-rust-engine.workspace = true
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
 futures-util.workspace = true
+http.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["time"] }
 tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
 
 [lints]
 workspace = true

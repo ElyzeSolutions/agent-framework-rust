@@ -9,6 +9,7 @@
 //! - [`Agent`]: something that can run.
 //! - [`embedding`]: texts and images as vectors.
 //! - [`Settings`]: what a client reads from a file and from the environment.
+//! - [`telemetry`]: what the parts tell about their work.
 //!
 //! Each border is a small trait. So a part can change without the others, and a test can replace each part.
 
@@ -27,6 +28,7 @@ mod session;
 mod settings;
 mod stop;
 mod stream;
+pub mod telemetry;
 mod tool;
 mod values;
 
@@ -40,8 +42,8 @@ pub use client::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
 pub use clock::{Clock, SystemClock};
 pub use compaction::{CompactionContext, CompactionStrategy, PreparedCompaction};
 pub use middleware::{
-    AgentContext, ChatContext, Endpoint, Halt, Middleware, MiddlewareFuture, MiddlewareSet, Next,
-    Stage, ToolCall, from_fn,
+    AgentContext, ChatContext, Endpoint, GateAnswer, Halt, Middleware, MiddlewareFuture,
+    MiddlewareSet, Next, Stage, ToolCall, ToolGate, from_fn,
 };
 pub use observer::{PrefixPart, RunEvent, RunObserver, ToolStatus, Verdict};
 pub use options::{

@@ -1,0 +1,8 @@
+whole.turns[0].session.state.in_memory.messages[3].contents[0].text: expected "IT IS SUNNY.", got "It is sunny."
+whole.turns[1].requests[0].body.input[3].content[0].text: expected "IT IS SUNNY.", got "It is sunny."
+whole.turns[1].session.state.in_memory.messages[3].contents[0].text: expected "IT IS SUNNY.", got "It is sunny."
+whole.turns[1].session.state.in_memory.messages[5].contents[0].text: expected "BYE.", got "Bye."
+stream.turns[0].session.state.in_memory.messages[3].contents[0].text: expected "IT IS SUNNY.", got "It is sunny."
+stream.turns[1].requests[0].body.input[3].content[0].text: expected "IT IS SUNNY.", got "It is sunny."
+stream.turns[1].session.state.in_memory.messages[3].contents[0].text: expected "IT IS SUNNY.", got "It is sunny."
+stream.turns[1].session.state.in_memory.messages[5].contents[0].text: expected "BYE.", got "Bye."

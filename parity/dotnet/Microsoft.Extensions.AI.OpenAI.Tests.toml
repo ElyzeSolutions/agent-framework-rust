@@ -1,5 +1,9 @@
 # Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
 new = [
+  # tracing: the span of a request names the API of the service: `openai.api.type` is `responses`. Python has no such attribute.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::OpenAIApiTypeTag_SetToResponses",
+  # tracing: the same attribute is `chat_completions` for the client of the Chat Completions API.
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::OpenAIApiTypeTag_SetToChatCompletions",
   # openai: a whole answer over real HTTP. The request body and the JSON of the answer are both checked: text, ids, time, model, usage. Python tests use objects of the SDK, not JSON.
   "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::BasicRequestResponse_NonStreaming",
   # openai: the same answer as a full event stream. The text comes live and is there once after joining; ids, usage and finish reason are set. Python finishes with `stop` in both modes.
@@ -96,10 +100,42 @@ new = [
   # openai: the filters and the ranking options of a file search, and the mask of an image, are in the request. The Python builders do not have them.
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedFileSearchToolWithAdditionalProperties_ProducesValidFileSearchTool",
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedImageGenerationToolWithInputImageMask_ProducesValidImageGenerationTool",
+  # openai: the Chat Completions client sends each option under its name, also those that only this API has, and whole numbers in `logit_bias` stay whole. (Python tests single options.)
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::StronglyTypedOptions_AllSent",
+  # openai: a whole answer of the Chat Completions API as JSON: text, ids, time, model, reason, counts and fingerprint. (Python uses objects of the SDK.)
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::BasicRequestResponse_NonStreaming",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::FunctionCallContent_NonStreaming",
+  # openai: complete streams of real services. Each update has the ids, the role and the model, and the joined answer has each text, call and count once.
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::BasicRequestResponse_Streaming",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::FunctionCallContent_Streaming",
+  # openai: pieces with an empty id and an empty model do not remove the known ones, and a piece of a content filter without `delta` does not stop the stream.
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::StreamingResponse_ModelId_IgnoresEmptyChunks",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::Streaming_NullDeltaContentFilterChunk_ContinuesToUsage",
+  # openai: the reasoning of a model in the field `reasoning_content` becomes a reasoning content, whole and streamed. In Python and in Rust the client of such a service turns this on; .NET always reads the field.
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::ReasoningContent_NonStreaming_SurfacedAsTextReasoningContent",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::ReasoningContent_Streaming_SurfacedAsTextReasoningContent",
+  # openai: a whole conversation with calls and results in one request. The text and the calls of one turn stay one message, and each result is a message.
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::MultipleMessages_NonStreaming",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AssistantMessageWithBothToolsAndContent_NonStreaming",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatMessages_ProducesExpectedOutput",
+  # openai: the Chat Completions API gets the schema of a tool as the program wrote it, also `additionalProperties`, and the description of a schema for the answer.
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatTool_ProducesValidInstance",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatTool_ExplicitSchema_PreservesObjectAdditionalProperties",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatResponseFormat_HandlesVariousFormats",
+  # openai: two texts give two vectors of 1536 numbers from the form `base64`, which the client asks for when nobody chose a form. The Python test mocks the package of OpenAI, so it never sees the real body.
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::GetEmbeddingsAsync_ExpectedRequestResponse",
+  # openai: an answer with vectors and without token counts has no usage. Many services with the same API send none.
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::EmbeddingGenerationOptions_MissingUsage_Ignored",
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::EmbeddingGenerationOptions_NullUsage_Ignored",
 ]
 
 # The Python test with the same behavior.
 [same]
+"OpenAIChatClientTests.cs::OpenAIChatClientTests::HostedWebSearchTool_MapsToWebSearchOptions_NonStreaming" = "openai/tests/openai/test_openai_chat_completion_client.py::test_prepare_tools_with_web_search_no_location"
+"OpenAIChatClientTests.cs::OpenAIChatClientTests::ReasoningOptions_Effort_ProducesExpectedJson" = "openai/tests/openai/test_openai_chat_completion_client_base.py::test_cmc_additional_properties"
+"OpenAIChatClientTests.cs::OpenAIChatClientTests::DataContentMessage_Image_AdditionalProperty_ChatImageDetailLevel_NonStreaming" = "openai/tests/openai/test_openai_chat_completion_client.py::test_prepare_content_for_openai_image_url_detail"
+"OpenAIChatClientTests.cs::OpenAIChatClientTests::DataContentMessage_Image_AdditionalProperty_StringDetail_NonStreaming" = "openai/tests/openai/test_openai_chat_completion_client.py::test_prepare_content_for_openai_image_url_detail"
+"OpenAIChatClientTests.cs::OpenAIChatClientTests::DataContentMessage_Image_AdditionalProperty_InvalidDetail_NonStreaming" = "openai/tests/openai/test_openai_chat_completion_client.py::test_prepare_content_for_openai_image_url_detail"
 "OpenAIChatClientTests.cs::OpenAIChatClientTests::ChatOptions_ModelId_OverridesClientModel_NonStreaming" = "openai/tests/openai/test_openai_chat_client.py::test_get_response_with_all_parameters"
 "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_FromResponseItems_ProducesExpectedOutput" = "openai/tests/openai/test_openai_chat_client.py::test_streaming_and_non_streaming_preserve_output_message_boundaries"
 "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_FromResponseItems_WithFunctionCall_HandlesCorrectly" = "openai/tests/openai/test_openai_chat_client.py::test_response_content_creation_with_function_call"
@@ -168,6 +204,8 @@ tests = [
 reason = "A trivial property test: the client returns the address and the model that it was created with."
 tests = [
   "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::AsIChatClient_ProducesExpectedMetadata",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsIChatClient_OpenAIClient_ProducesExpectedMetadata",
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::AsIEmbeddingGenerator_OpenAIClient_ProducesExpectedMetadata",
 ]
 
 [[skip]]
@@ -177,6 +215,11 @@ tests = [
   "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ConversationId_ChatOptionsOverridesRawRepresentationResponseId_NonStreaming",
   "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ConversationId_RawRepresentationConversationIdTakesPrecedence_NonStreaming",
   "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ConversationId_RawRepresentationPreviousResponseIdTakesPrecedence_NonStreaming",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::ChatOptions_DoNotOverwrite_NotNullPropertiesInRawRepresentation_NonStreaming",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::ChatOptions_DoNotOverwrite_NotNullPropertiesInRawRepresentation_Streaming",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::ChatOptions_Overwrite_NullPropertiesInRawRepresentation_NonStreaming",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::ChatOptions_Overwrite_NullPropertiesInRawRepresentation_Streaming",
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::EmbeddingGenerationOptions_DoNotOverwrite_NotNullPropertiesInRawRepresentation",
 ]
 
 [[skip]]
@@ -315,6 +358,7 @@ tests = [
 reason = "The same statement as `NoPolicyRegistered_MeaiUserAgentStillEmitted`, which is in the list `new`."
 tests = [
   "OpenAIChatClientTests.cs::OpenAIChatClientTests::RequestHeaders_UserAgent_ContainsMEAI",
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::RequestHeaders_UserAgent_ContainsMEAI",
 ]
 
 [[skip]]
@@ -339,6 +383,7 @@ tests = [
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithNullArgument_ThrowsArgumentNullException",
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithNullArgument_ThrowsArgumentNullException",
   "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::AddPolicy_NullPolicy_Throws",
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::AsIEmbeddingGenerator_InvalidArgs_Throws",
 ]
 
 [[skip]]
@@ -355,6 +400,9 @@ tests = [
   "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_OpenAIChatClient_ReturnsStableInstance",
   "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_OpenAIResponseClient_ReturnsInstance",
   "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_ReachableThroughDecoratorChain",
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::GetService_EmbeddingClient_SuccessfullyReturnsUnderlyingClient",
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::GetService_OpenAIClient_SuccessfullyReturnsUnderlyingClient",
+  "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_OpenAIEmbeddingGenerator_ReturnsInstance",
 ]
 
 [[skip]]
@@ -385,7 +433,6 @@ tests = [
 [[skip]]
 reason = "Python behaves differently: it always sets `additionalProperties` to false at the root of a tool schema. .NET keeps a schema that the caller wrote for free extra arguments."
 tests = [
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatTool_ExplicitSchema_PreservesObjectAdditionalProperties",
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_ExplicitSchema_PreservesObjectAdditionalProperties",
 ]
 
@@ -468,4 +515,57 @@ tests = [
   "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseToolSearch_TwoNamespacesWithDescriptions_RoundTrips",
   "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseToolSearch_WithDeferredFunctions",
   "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseToolSearch_WithNonDeferredFunctionsOnly_Throws",
+]
+
+[[skip]]
+reason = "The .NET test sets `strict` with an open option for all tools. Python sends no `strict` for a function in the Chat Completions API, and has no such option."
+tests = [
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::ChatOptions_StrictRespected",
+]
+
+[[skip]]
+reason = "C# only: it turns messages and answers of the framework into objects of the OpenAI library. Python and Rust have no such objects. The packages that offer an agent under the API of OpenAI write the JSON themselves and have their own tests."
+tests = [
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIConversationFunctionTool_ProducesValidInstance",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatCompletion_WithMultipleContents_ProducesValidInstance",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatCompletion_WithEmptyData_HandlesGracefully",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatCompletion_WithComplexFunctionCallArguments_SerializesCorrectly",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatCompletion_WithDifferentFinishReasons_MapsCorrectly",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatCompletion_WithDifferentRoles_MapsCorrectly",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithEmptyCollection_ReturnsEmptySequence",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithRawRepresentation_ReturnsOriginal",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithTextContent_CreatesValidUpdate",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithUsageContent_CreatesUpdateWithUsage",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithFunctionCallContent_CreatesUpdateWithToolCalls",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithMultipleFunctionCalls_CreatesCorrectIndexes",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithMixedContent_IncludesAllContent",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithDifferentRoles_MapsCorrectly",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithDifferentFinishReasons_MapsCorrectly",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithMultipleUpdates_ProcessesAllCorrectly",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithRawRepresentation_ReturnsOriginal",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithBasicChatResponse_CreatesValidOpenAIResponse",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithChatOptions_IncludesOptionsInResponse",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithEmptyMessages_CreatesResponseWithEmptyOutputItems",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithMultipleMessages_ConvertsAllMessages",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithToolMessages_ConvertsCorrectly",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithSystemAndUserMessages_ConvertsCorrectly",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithDefaultValues_UsesExpectedDefaults",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithOptionsButNoModelId_UsesOptionsModelId",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithBothModelIds_PrefersChatResponseModelId",
+]
+
+[[skip]]
+reason = "C# only: it turns objects of the OpenAI library into messages and answers of the framework. The Rust client reads the JSON of the service, and the tests of whole and streamed answers check that."
+tests = [
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatResponse_ConvertsOpenAIChatCompletion",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatResponse_ConvertsOpenAIStreamingChatCompletionUpdates",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_FromOpenAIChatMessages_ProducesExpectedOutput",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_InputImageWithRelativeUri_ProducesAIContentWithRawRepresentation",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_InputImageWithNoProperties_ProducesAIContentWithRawRepresentation",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsChatMessages_PreservesRole_SystemMessage",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsChatMessages_PreservesRole_UserMessage",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsChatMessages_PreservesRole_AssistantMessage",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsChatMessages_PreservesRole_DeveloperMessage",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsChatMessages_PreservesRole_ToolMessage",
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsChatMessages_PreservesRole_MultipleMessages",
 ]

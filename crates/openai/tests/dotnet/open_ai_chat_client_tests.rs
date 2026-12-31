@@ -1,5 +1,10 @@
 //! `OpenAIChatClientTests.cs`
 
+mod answers;
+mod requests;
+mod streams;
+mod telemetry;
+
 use agent_framework_core::types::{Content, Message, Role};
 use serde_json::json;
 

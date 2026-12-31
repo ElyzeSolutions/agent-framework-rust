@@ -13,6 +13,7 @@ mod skill;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, Clock, SystemClock};
 use agent_framework_skills::{Skill, SkillFrontmatter, SkillsSource, SkillsSourceContext};
@@ -236,6 +237,7 @@ impl McpSkillCatalog {
     }
 
     async fn find(&self, context: &SkillsSourceContext) -> Result<Vec<Arc<dyn Skill>>> {
+        mark_feature_used(features::MCP_SKILLS_SOURCE);
         let (server, values) = (&self.setup.server, &context.values);
         if !server.facts(values).await?.skills {
             debug!(

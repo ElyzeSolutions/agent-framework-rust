@@ -3,8 +3,11 @@
 use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 
+use agent_framework_core::telemetry::metrics::TOOL_DURATION;
+use agent_framework_core::telemetry::names;
 use agent_framework_core::types::{Content, ErrorKind, JsonMap};
-use agent_framework_core::{IntoToolOutput, Json, Tool, ToolContext, ToolError};
+use agent_framework_core::{IntoToolOutput, Json, Tool, ToolContext, ToolError, Values};
+use agent_framework_testkit::{Recorder, Recording, SpanRecord};
 use serde::Serialize;
 use serde::ser::{Error as _, Serializer};
 use serde_json::{Value, json};
@@ -30,30 +33,72 @@ impl std::error::Error for Unsupported {}
 
 #[tokio::test]
 async fn test_invoke_result_parser_exception_propagates() {
-    let seen = Arc::new(Mutex::new(Vec::new()));
-    let store = Arc::clone(&seen);
-    let parse = move |value: Value| {
-        store.lock().unwrap().push(value);
-        Err::<String, _>(Unsupported)
-    };
-    let tool = make_result()
-        .with_result_parser(parse)
-        .max_failures(NonZeroU32::MIN);
+    for (is_on, is_sensitive) in [(false, false), (true, false), (true, true)] {
+        let recording = Recorder::start();
+        let switches = [
+            ("ENABLE_INSTRUMENTATION", &*is_on.to_string()),
+            ("ENABLE_SENSITIVE_DATA", &*is_sensitive.to_string()),
+        ];
+        let telemetry = recording.telemetry(&switches).unwrap();
+        let context = || ToolContext {
+            values: Values::new().with(telemetry.clone()),
+            ..ToolContext::default()
+        };
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let store = Arc::clone(&seen);
+        let parse = move |value: Value| {
+            store.lock().unwrap().push(value);
+            Err::<String, _>(Unsupported)
+        };
+        let tool = make_result()
+            .with_result_parser(parse)
+            .max_failures(NonZeroU32::MIN);
 
-    let Err(ToolError::Failed(error)) = call(&tool, json!({})).await else {
-        panic!("the parser did not fail");
-    };
-    assert_eq!(error.kind(), ErrorKind::Other);
-    assert!(error.downcast_ref::<Unsupported>().is_some());
-    assert!(!format!("{error:?}").contains("unparsed-value"));
-    assert_eq!((tool.call_count(), tool.failure_count()), (1, 1));
+        let call = tool.invoke(JsonMap::new(), context());
+        let Err(ToolError::Failed(error)) = call.await else {
+            panic!("the parser did not fail");
+        };
+        assert_eq!(error.kind(), ErrorKind::Other);
+        assert!(error.downcast_ref::<Unsupported>().is_some());
+        assert!(!format!("{error:?}").contains("unparsed-value"));
+        assert_eq!((tool.call_count(), tool.failure_count()), (1, 1));
 
-    let Err(ToolError::Refused(text)) = call(&tool, json!({})).await else {
-        panic!("the tool ran again");
+        let call = tool.invoke(JsonMap::new(), context());
+        let Err(ToolError::Refused(text)) = call.await else {
+            panic!("the tool ran again");
+        };
+        assert!(text.contains("maximum exception limit"));
+        assert_eq!((tool.call_count(), tool.failure_count()), (1, 1));
+        assert_eq!(*seen.lock().unwrap(), [json!({"value": "unparsed-value"})]);
+        check_telemetry(&recording, is_on, is_sensitive);
+    }
+}
+
+/// The first call failed in the parser, and the second one at the limit. The value of the tool is nowhere.
+fn check_telemetry(recording: &Recording, is_on: bool, is_sensitive: bool) {
+    let everything = recording.everything();
+    assert!(!everything.contains("unparsed-value"));
+    assert!(!everything.contains("succeeded"));
+    assert_eq!(everything.contains("Unsupported result"), is_sensitive);
+    let kinds: Vec<_> = if is_on {
+        vec![Some("Other"), Some("Tool")]
+    } else {
+        Vec::new()
     };
-    assert!(text.contains("maximum exception limit"));
-    assert_eq!((tool.call_count(), tool.failure_count()), (1, 1));
-    assert_eq!(*seen.lock().unwrap(), [json!({"value": "unparsed-value"})]);
+    let spans = recording.spans();
+    let told = spans.iter().map(|span| span.get(names::ERROR_TYPE));
+    let told: Vec<_> = told.collect();
+    let told: Vec<_> = told.iter().map(Option::as_deref).collect();
+    assert_eq!(told, kinds);
+    assert!(spans.iter().all(SpanRecord::is_error));
+    let results = spans.iter().filter_map(|span| span.get(names::TOOL_RESULT));
+    assert_eq!(results.count(), 0);
+    let measured = recording.measured(&TOOL_DURATION);
+    let told: Vec<_> = measured
+        .iter()
+        .map(|one| one.get(names::ERROR_TYPE))
+        .collect();
+    assert_eq!(told, kinds);
 }
 
 #[tokio::test]

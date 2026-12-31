@@ -3,6 +3,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::transcript::{
     Entry, MessageKey, MessageList, Origin, Tokenizer, Transcript,
 };
@@ -213,6 +214,7 @@ impl ContextProvider for CompactionProvider {
     }
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::COMPACTION_PROVIDER);
         Box::pin(self.compact_context(turn))
     }
 

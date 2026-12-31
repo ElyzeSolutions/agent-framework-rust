@@ -8,6 +8,7 @@ mod tools;
 
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::Result;
 use agent_framework_core::{BoxFuture, ContextProvider, Tool, Turn};
 
@@ -101,6 +102,12 @@ impl SkillsProvider {
         }
     }
 
+    /// The source of the skills, for example to name them on a public card.
+    #[must_use]
+    pub fn source(&self) -> Arc<dyn SkillsSource> {
+        Arc::clone(&self.source)
+    }
+
     /// Sets the id, for an agent with two providers of skills. An empty text gives the usual id.
     #[must_use]
     pub fn with_id(mut self, id: impl Into<String>) -> Self {
@@ -156,7 +163,7 @@ impl SkillsProvider {
 
     /// These tools need this skill: the model can call them only when the instructions of the skill are in the request.
     ///
-    /// If not, the tool does not run, and the model reads that it must load the skill first. A run that does not have the skill has no
+    /// If not, the tool does not run, no person is asked about the call, and the model reads that it must load the skill first. A run that does not have the skill has no
     /// such rule. A tool with several rules needs all its skills.
     ///
     /// This is help for the model and no check of a permission. A call that a person approved runs in each case.
@@ -199,6 +206,7 @@ impl ContextProvider for SkillsProvider {
     }
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::SKILLS_PROVIDER);
         Box::pin(async move {
             let context = SkillsSourceContext {
                 agent: turn.agent.clone(),
@@ -213,7 +221,7 @@ impl ContextProvider for SkillsProvider {
             preload::preload(&self.id, &skills, turn).await;
             if let Some(gate) = Gate::new(&self.rules, &skills, preload::loaded_in(turn)) {
                 turn.add_chat_middleware(gate.clone());
-                turn.add_tool_middleware(gate);
+                turn.add_tool_gate(gate);
             }
             for tool in self.tools(&skills.into()) {
                 turn.add_tool(tool);

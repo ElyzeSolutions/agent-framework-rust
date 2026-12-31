@@ -149,7 +149,7 @@ impl FileReport {
                 failed: results.map(|_| failed.len()),
                 did_not_run: results.map(|_| did_not_run.len()),
             },
-            open: ids(&|case| open.contains(&case.state)),
+            open: ids(&|case| open.contains(&state(case))),
             conditional: ids(&|case| state(case) == State::Conditional),
             failed,
             did_not_run,

@@ -17,3 +17,16 @@ pub const OPEN_BATCH: &str = "_open_function_batch";
 pub const DEFERRED_RESULTS: &str = "workflow.defer_computer_function_results";
 /// Late messages that a run took and that no answer has carried. The Python version does not know it and keeps it.
 pub const TAKEN_MESSAGES: &str = "_taken_late_messages";
+
+/// Names of the framework that do not start with `_`.
+const WITHOUT_MARK: [&str; 4] = [APPROVALS, LATE_MESSAGES, HISTORY, DEFERRED_RESULTS];
+
+/// True for a value of the program. Only such values go to an agent below another one that works with the same session, and back.
+///
+/// A name that starts with `_` belongs to the framework. So a new value of the framework, or of another version, stays with its agent
+/// without any change here. An agent names more keys that belong to it, for example handles of a service, see
+/// [`Agent::session_keys`](crate::Agent::session_keys).
+#[must_use]
+pub fn is_of_program(key: &str) -> bool {
+    !key.starts_with('_') && !WITHOUT_MARK.contains(&key)
+}

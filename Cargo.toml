@@ -25,7 +25,9 @@ base64 = "0.22"
 bytes = "1.11"
 futures-core = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+hmac = "0.13"
 http = "1"
+percent-encoding = "2"
 reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls", "stream"] }
 regex = "1"
 schemars = "1"

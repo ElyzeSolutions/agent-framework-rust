@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use agent_framework_agent::{FileHistory, SessionHistory, new_messages, remove_finished_approvals};
 use agent_framework_core::types::{Content, ErrorKind, Message, Role};
 use agent_framework_core::{HistoryStore, Session};
+use agent_framework_testkit::check_history_rule;
 use tempfile::{TempDir, tempdir};
 
 use crate::support::texts;
@@ -246,4 +247,14 @@ async fn a_repeated_word_of_a_person_stays_when_the_answer_before_it_is_hidden()
         let loaded = store.load(&session).await.unwrap();
         assert_eq!(texts(&loaded), ["yes", "yes"]);
     }
+}
+
+#[tokio::test]
+async fn a_history_gives_back_what_it_accepts() {
+    check_history_rule(SessionHistory::new, Session::new()).await;
+    check_history_rule(|| SessionHistory::new().skip_excluded(), Session::new()).await;
+    let (_folder, history, session) = files();
+    check_history_rule(|| history.clone(), session).await;
+    let (_folder, history, session) = files();
+    check_history_rule(|| history.clone().skip_excluded(), session).await;
 }

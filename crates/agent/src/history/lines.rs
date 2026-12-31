@@ -4,6 +4,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{ErrorKind as IoKind, Read, Write};
 use std::path::Path;
 
+use agent_framework_core::stored_json;
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use serde_json::Value;
 
@@ -33,7 +34,7 @@ pub(super) fn append(path: &Path, messages: &[Message], skip_excluded: bool) -> 
         new_messages(&stored, messages)
     };
     for message in new {
-        lines.extend(json::write(&serde_json::to_value(message)?)?);
+        lines.extend(json::write(&stored_json(message)?)?);
         lines.push(b'\n');
     }
     if new.is_empty() {

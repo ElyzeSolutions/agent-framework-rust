@@ -3,9 +3,10 @@
 use std::time::{Duration, Instant, SystemTime};
 
 use agent_framework_core::{Clock, HistoryStore, Session};
+use agent_framework_testkit::check_history_rule;
 use agent_framework_types::Message;
 use agent_framework_vectors::InMemoryStore;
-use agent_framework_vectors::providers::VectorHistory;
+use agent_framework_vectors::providers::{ContentsFormat, VectorHistory};
 use agent_framework_vectors::store::VectorStore;
 
 use crate::faulty::{Fault, FaultyStore};
@@ -36,6 +37,18 @@ fn session() -> Session {
 async fn texts(history: &VectorHistory) -> Vec<String> {
     let saved = history.messages(&session()).await.unwrap();
     saved.iter().map(Message::text).collect()
+}
+
+#[tokio::test]
+async fn a_history_gives_back_what_it_accepts() {
+    for format in [ContentsFormat::Json, ContentsFormat::MessagePack] {
+        let store = InMemoryStore::new();
+        let open = || {
+            let builder = VectorHistory::builder(&store, "app").format(format);
+            builder.clock(Stopped(0)).build().unwrap()
+        };
+        check_history_rule(open, session()).await;
+    }
 }
 
 #[tokio::test]

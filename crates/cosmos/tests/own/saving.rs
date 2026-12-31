@@ -5,6 +5,7 @@ use std::time::{Duration, Instant, SystemTime};
 use agent_framework_core::types::{Content, ErrorKind, FunctionCall, FunctionResult, Message};
 use agent_framework_core::{Clock, HistoryStore, Session};
 use agent_framework_cosmos::CosmosHistory;
+use agent_framework_testkit::check_history_rule;
 
 use crate::support::{Fake, Seen, Trouble};
 
@@ -452,4 +453,11 @@ async fn two_writers_with_the_same_question_keep_both_answers() {
     let turn = [Message::user("status"), Message::assistant("mine")];
     at(&fake).save(&session, &turn).await.unwrap();
     assert_eq!(stored(&fake).await, ["status", "theirs", "status", "mine"]);
+}
+
+#[tokio::test]
+async fn a_history_gives_back_what_it_accepts() {
+    let fake = Fake::new();
+    fake.history_table();
+    check_history_rule(|| second(&fake), Session::with_id("s1")).await;
 }

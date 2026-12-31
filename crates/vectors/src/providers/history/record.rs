@@ -1,6 +1,6 @@
 //! One message in the store. The names and the key are the ones of the Python version, so both can read the same history.
 
-use agent_framework_core::Session;
+use agent_framework_core::{Session, stored_json};
 use agent_framework_types::{Message, Result};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
@@ -114,7 +114,7 @@ impl HistoryRecord {
             session_id: session.id().to_owned(),
             created_at: 0,
             modified_at: 0,
-            message: serde_json::to_string(&message)?,
+            message: stored_json(&message)?.to_string(),
             contents: history.format.write(&message)?,
             embedding: None,
         })

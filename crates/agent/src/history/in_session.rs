@@ -1,7 +1,7 @@
 //! The history in the session.
 
 use agent_framework_core::types::{JsonMap, Message, Result};
-use agent_framework_core::{BoxFuture, HistoryStore, Session, keys};
+use agent_framework_core::{BoxFuture, HistoryStore, Session, keys, stored_json};
 use serde::{Deserialize, Serialize};
 
 use super::is_excluded;
@@ -61,9 +61,14 @@ impl SessionHistory {
             } else {
                 new_messages(&saved.messages, messages)
             };
+            // A program saves the session as JSON, and there one message could make all of it unreadable.
+            for message in new {
+                stored_json(message)?;
+            }
             saved.messages.extend_from_slice(new);
             saved.unknown.remove(COVERAGE);
-        })
+            Ok(())
+        })?
     }
 }
 

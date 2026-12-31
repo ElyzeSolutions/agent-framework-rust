@@ -9,8 +9,8 @@ use std::iter::successors;
 use std::time::Duration;
 
 use agent_framework_agent::new_messages;
-use agent_framework_core::Session;
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
+use agent_framework_core::{Session, stored_json};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -186,7 +186,7 @@ impl Writer<'_> {
         self.offset = self.done;
         let mut json = Vec::with_capacity(self.rest().len());
         for (index, message) in self.messages.iter().enumerate().skip(self.done) {
-            let value = serde_json::to_value(message)?;
+            let value = stored_json(message)?;
             let size = value.to_string().len();
             if size > limits::DOCUMENT_BYTES {
                 return Err(too_large(index, message));

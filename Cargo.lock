@@ -161,6 +161,7 @@ version = "0.1.0"
 dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
  "base64 0.22.1",
  "futures-util",
@@ -380,6 +381,7 @@ name = "agent-framework-rust-vectors"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
  "agent-framework-rust-transcript",
  "agent-framework-rust-types",
  "agent-framework-rust-vectors",

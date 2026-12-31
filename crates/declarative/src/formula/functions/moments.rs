@@ -25,7 +25,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }),
     Function::new("DateValue", 1, 2, |call| of_value(call, DateKind::Date)),
     Function::new("Now", 0, 0, |call| {
-        finish(&call, DateKind::DateTime, call.context.clock.now())
+        finish(&call, DateKind::DateTime, call.clock().now())
     }),
     Function::new("Time", 3, 4, |call| {
         let span = span(&call, 0)?;
@@ -33,7 +33,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }),
     Function::new("TimeValue", 1, 2, |call| of_value(call, DateKind::Time)),
     Function::new("Today", 0, 0, |call| {
-        finish(&call, DateKind::Date, call.context.clock.now())
+        finish(&call, DateKind::Date, call.clock().now())
     }),
 ];
 
@@ -42,7 +42,7 @@ pub(super) fn finish<'v>(call: &Call<'v>, kind: DateKind, at: Option<DateTime>) 
     let at = at.map(|at| match kind {
         DateKind::Time => at,
         // A date in the hour that a zone skips moves behind it.
-        DateKind::Date | DateKind::DateTime => call.context.clock.valid(at),
+        DateKind::Date | DateKind::DateTime => call.clock().valid(at),
     });
     let moment = at.and_then(|at| Moment::of(kind, at));
     let moment = moment.ok_or_else(|| outside(call))?;
@@ -98,7 +98,7 @@ fn of_value(call: Call<'_>, kind: DateKind) -> Evaluated<'_> {
         Value::Text(text) if text.trim().is_empty() => return give(Value::Blank),
         Value::Text(text) => {
             call.spend(text.len())?;
-            format::read_date(text, language, call.context.clock)
+            format::read_date(text, language, call.clock())
         }
         value => value.as_number().and_then(Number::as_moment),
     };

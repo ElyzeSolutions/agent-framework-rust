@@ -1,4 +1,4 @@
-//! Dates, formats and languages against the engine of Microsoft.
+//! Each function against the engine of Microsoft.
 //!
 //! Each line of the files in `powerfx/` is a formula and the value that the engine of Microsoft gave for it: the package `powerfx` 0.0.34
 //! of Python, with the language `en-US` and the time zone of Berlin. `different.txt` has the formulas where this crate gives another value
@@ -8,7 +8,9 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant, SystemTime};
 
 use agent_framework_core::Clock;
-use agent_framework_declarative::{Formula, FormulaClock, Record, Value, WorkflowFactory};
+use agent_framework_declarative::{
+    Formula, FormulaClock, FormulaRandom, Record, Value, WorkflowFactory,
+};
 use serde_json::json;
 
 /// Noon in London on the last day of 2026.
@@ -31,8 +33,9 @@ pub(crate) fn clock(zone: &str) -> FormulaClock {
 /// The value as it stands in the files.
 fn result(formula: &str) -> String {
     let clock = clock("Europe/Berlin");
-    let value =
-        Formula::parse(formula).and_then(|formula| formula.evaluate_with(&Record::new(), &clock));
+    let value = Formula::parse(formula).and_then(|formula| {
+        formula.evaluate_with(&Record::new(), &clock, &FormulaRandom::default())
+    });
     match value {
         Ok(value) => shown(&value),
         Err(_) => "error".to_owned(),
@@ -43,19 +46,56 @@ fn shown(value: &Value) -> String {
     match value {
         Value::Blank => "blank".to_owned(),
         Value::Table(rows) => {
-            let rows: Vec<_> = rows.iter().map(shown).collect();
+            // Python makes values of the rows when the table has only one column.
+            let row = |row: &Value| match row {
+                Value::Record(row) if row.len() == 1 => {
+                    row.iter().next().map(|(_, value)| shown(value))
+                }
+                Value::Record(_) => None,
+                value => Some(shown(value)),
+            };
+            let single: Option<Vec<_>> = rows.iter().map(row).collect();
+            let rows = single.unwrap_or_else(|| rows.iter().map(shown).collect());
             format!("[{}]", rows.join(", "))
+        }
+        Value::Record(record) => {
+            let fields = record.iter().map(|(name, value)| (name, shown(value)));
+            let fields: BTreeMap<_, _> = fields.collect();
+            let fields: Vec<_> = fields
+                .iter()
+                .map(|(name, value)| format!("{name:?}: {value}"))
+                .collect();
+            format!("{{{}}}", fields.join(", "))
         }
         Value::Number(number) => number.to_string(),
         value => value.to_json_text(),
     }
 }
 
-/// Microsoft counts parts of a day with floating point numbers, so its last digits differ.
+/// Microsoft counts parts of a day with floating point numbers, and each computer has its own last digit of a sine.
 fn is_same(ours: &str, theirs: &str) -> bool {
-    let number = |text: &str| text.parse::<f64>().ok();
-    match (number(ours), number(theirs)) {
-        (Some(ours), Some(theirs)) => (ours - theirs).abs() < 1e-9,
+    let json = |text: &str| serde_json::from_str(&text.replace("blank", "null")).ok();
+    ours == theirs
+        || match (json(ours), json(theirs)) {
+            (Some(ours), Some(theirs)) => is_near(&ours, &theirs),
+            _ => false,
+        }
+}
+
+fn is_near(ours: &serde_json::Value, theirs: &serde_json::Value) -> bool {
+    use serde_json::Value as Json;
+    match (ours, theirs) {
+        (Json::Number(ours), Json::Number(theirs)) => {
+            let (ours, theirs) = (ours.as_f64().unwrap(), theirs.as_f64().unwrap());
+            (ours - theirs).abs() < (theirs.abs() * 1e-13).max(1e-9)
+        }
+        (Json::Array(ours), Json::Array(theirs)) => {
+            ours.len() == theirs.len() && ours.iter().zip(theirs).all(|(a, b)| is_near(a, b))
+        }
+        (Json::Object(ours), Json::Object(theirs)) => {
+            let is_there = |(name, value)| ours.get(name).is_some_and(|it| is_near(it, value));
+            ours.len() == theirs.len() && theirs.iter().all(is_there)
+        }
         _ => ours == theirs,
     }
 }
@@ -75,8 +115,13 @@ fn each_formula_gives_the_value_of_microsoft() {
         .collect();
     let files = [
         include_str!("powerfx/dates.txt"),
-        include_str!("powerfx/texts.txt"),
+        include_str!("powerfx/encode.txt"),
+        include_str!("powerfx/errors.txt"),
         include_str!("powerfx/languages.txt"),
+        include_str!("powerfx/numbers.txt"),
+        include_str!("powerfx/rows.txt"),
+        include_str!("powerfx/tables.txt"),
+        include_str!("powerfx/texts.txt"),
     ];
     let mut count = 0;
     let mut wrong = Vec::new();
@@ -105,12 +150,14 @@ fn each_formula_gives_the_value_of_microsoft() {
         different.is_empty(),
         "These formulas are in no file: {different:?}"
     );
-    assert!(count > 500, "There are only {count} formulas");
+    assert!(count > 1800, "There are only {count} formulas");
 }
 
 fn at(zone: &str, formula: &str) -> Value {
     let formula = Formula::parse(formula).unwrap();
-    formula.evaluate_with(&Record::new(), &clock(zone)).unwrap()
+    formula
+        .evaluate_with(&Record::new(), &clock(zone), &FormulaRandom::default())
+        .unwrap()
 }
 
 #[test]
@@ -163,7 +210,9 @@ fn a_date_is_a_text_after_the_formula() {
     let formula = "DateDiff(Saved.day, Date(2024, 2, 5)) & \" \" & Text(Saved.day + 1, \"d mmmm\") & \" \" & Year(Saved.day)
         & \" \" & (Saved.day = Date(2024, 1, 5)) & \" \" & (Saved.day < Date(2024, 1, 6))";
     let formula = Formula::parse(formula).unwrap();
-    let text = formula.evaluate_with(&names, &clock("UTC")).unwrap();
+    let text = formula
+        .evaluate_with(&names, &clock("UTC"), &FormulaRandom::default())
+        .unwrap();
     assert_eq!(text, "31 6 January 2024 true true".into());
 }
 
@@ -220,7 +269,11 @@ fn a_wrong_date_or_format_is_an_error_and_no_panic() {
     ];
     for formula in cases {
         let formula = Formula::parse(&formula).unwrap();
-        let result = formula.evaluate_with(&Record::new(), &clock("Europe/Zurich"));
+        let result = formula.evaluate_with(
+            &Record::new(),
+            &clock("Europe/Zurich"),
+            &FormulaRandom::default(),
+        );
         let start: String = formula.text().chars().take(60).collect();
         assert!(result.is_err(), "{start} gives {result:?}");
     }

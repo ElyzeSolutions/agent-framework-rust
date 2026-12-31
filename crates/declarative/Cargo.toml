@@ -52,6 +52,8 @@ indexmap = "2"
 # The dates of a formula: the calendar, and the hour that a time zone adds or takes away in spring and autumn.
 jiff = "1.1"
 percent-encoding.workspace = true
+# `PlainText` takes the tags out of a text, in linear time.
+regex.workspace = true
 reqwest = { workspace = true, optional = true }
 # The numbers of a formula: 0.1 + 0.2 is 0.3, as in PowerFx.
 rust_decimal = { version = "1.43", default-features = false, features = ["std"] }

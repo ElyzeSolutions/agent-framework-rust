@@ -102,16 +102,26 @@ impl Parser<'_> {
         self.deeper(|parser| parser.level(0))
     }
 
-    /// Operators of this strength and all stronger ones.
-    fn level(&mut self, strength: usize) -> Parsed {
-        if strength + 1 == STRENGTHS {
-            return self.signed();
+    /// Operators of this strength and all stronger ones. Each of them is one call and not one for each strength, so that a deep formula
+    /// needs a small stack.
+    fn level(&mut self, least: usize) -> Parsed {
+        let mut expr = self.signed()?;
+        while let Some(operator) = self.operator()
+            && operator.strength() >= least
+        {
+            let strength = operator.strength();
+            expr = self.chain(expr, strength, |parser| parser.level(strength + 1))?;
         }
-        self.chain(strength, |parser| parser.level(strength + 1))
+        Ok(expr)
     }
 
-    fn chain(&mut self, strength: usize, next: impl Fn(&mut Self) -> Parsed) -> Parsed {
-        let first = next(self)?;
+    /// The operators of one strength after the first value.
+    fn chain(
+        &mut self,
+        first: Expr,
+        strength: usize,
+        next: impl Fn(&mut Self) -> Parsed,
+    ) -> Parsed {
         let mut rest = Vec::new();
         while let Some(operator) = self.operator()
             && operator.strength() == strength
@@ -168,7 +178,8 @@ impl Parser<'_> {
         } else if self.is("!") || self.token == Token::Word("Not".to_owned()) {
             ExprKind::Not
         } else {
-            return self.chain(STRENGTHS - 1, |parser| {
+            let first = self.with_ending()?;
+            return self.chain(first, STRENGTHS - 1, |parser| {
                 if parser.is("-") {
                     parser.deeper(Self::signed)
                 } else {
@@ -255,7 +266,7 @@ impl Parser<'_> {
             }
             Token::Symbol("[") => {
                 self.advance()?;
-                ExprKind::Table(self.list("]")?)
+                ExprKind::Table(self.list("]", |_| false)?)
             }
             Token::Symbol("{") => {
                 self.advance()?;
@@ -269,19 +280,46 @@ impl Parser<'_> {
         Ok(Expr { kind, at })
     }
 
-    /// The formulas up to the closing symbol. The opening one is behind us.
-    fn list(&mut self, end: &str) -> Result<Vec<Expr>, FormulaError> {
+    /// The formulas up to the closing symbol. The opening one is behind us. The function tells which place can have a name with `As`.
+    fn list(
+        &mut self,
+        end: &str,
+        can_have_name: impl Fn(usize) -> bool,
+    ) -> Result<Vec<Expr>, FormulaError> {
         let mut items = Vec::new();
         if self.skip(end)? {
             return Ok(items);
         }
         loop {
-            items.push(self.expr()?);
+            let item = self.expr()?;
+            items.push(if can_have_name(items.len()) {
+                self.with_name(item)?
+            } else {
+                item
+            });
             if !self.skip(",")? {
                 self.expect(end)?;
                 return Ok(items);
             }
         }
+    }
+
+    /// `As Order` after an argument.
+    fn with_name(&mut self, expr: Expr) -> Parsed {
+        if self.token != Token::Word("As".to_owned()) {
+            return Ok(expr);
+        }
+        self.advance()?;
+        let (Token::Word(name) | Token::QuotedName(name)) = &self.token else {
+            return Err(self.unexpected());
+        };
+        let name = name.clone();
+        self.advance()?;
+        let at = expr.at;
+        Ok(Expr {
+            kind: ExprKind::As(Box::new(expr), name),
+            at,
+        })
     }
 
     fn fields(&mut self) -> Result<Vec<(String, Expr)>, FormulaError> {
@@ -312,7 +350,7 @@ impl Parser<'_> {
     fn call(&mut self, name: &str, at: usize) -> Result<ExprKind, FormulaError> {
         let function = functions::find(name).ok_or_else(|| unknown_function(at, name))?;
         self.advance()?;
-        let arguments = self.list(")")?;
+        let arguments = self.list(")", |index| function.can_have_name(index))?;
         function
             .check_count(arguments.len())
             .map_err(|message| FormulaError::new(FormulaErrorKind::Function, at, message))?;

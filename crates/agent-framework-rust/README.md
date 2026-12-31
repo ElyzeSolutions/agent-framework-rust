@@ -155,7 +155,8 @@ way to send requests and with ready routes. Without them (`default-features = fa
 `openai-realtime` adds live sessions with speech to `openai`.
 
 Four features compile or load a large library, so they have their own names: `duckdb-driver`, `foundry-local-sdk`, `hyperlight-wasm` and
-`monty-pool`.
+`monty-pool`. Before you use `hyperlight-wasm`, read about [the known problems in its
+dependencies](https://github.com/ElyzeSolutions/agent-framework-rust/blob/main/docs/hyperlight.md#the-known-problems).
 
 ## More
 

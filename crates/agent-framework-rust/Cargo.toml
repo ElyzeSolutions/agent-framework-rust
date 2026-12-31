@@ -263,7 +263,8 @@ openai-realtime = ["openai", "agent-framework-rust-openai/realtime"]
 
 # The driver of DuckDB. It compiles DuckDB itself, so the first build takes long.
 duckdb-driver = ["duckdb", "agent-framework-rust-duckdb/driver"]
-# Real virtual machines for `hyperlight`. The build needs more than usual: docs/hyperlight.md of the repository explains it.
+# Real virtual machines for `hyperlight`. The build needs more than usual: docs/hyperlight.md of the repository explains it,
+# and the known problems in its dependencies.
 hyperlight-wasm = ["hyperlight", "agent-framework-rust-hyperlight/wasm"]
 # The SDK of Microsoft that starts the service of Foundry Local.
 foundry-local-sdk = ["foundry-local", "agent-framework-rust-foundry-local/sdk"]

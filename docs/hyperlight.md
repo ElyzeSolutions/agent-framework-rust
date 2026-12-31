@@ -3,6 +3,11 @@
 The feature `wasm` of `agent-framework-rust-hyperlight` brings `WasmRuntime`. It runs the code of a model with Python in WebAssembly, in a
 virtual machine of Hyperlight. The feature is off by default, because the build and the computer need more than usual.
 
+> **Known problems in `wasmtime`.** The feature `wasm` brings versions of `wasmtime` with known security problems. On your computer, version
+> 44.0.3 only sends the HTTP requests of the code. Inside of the virtual machine, version 36.0.18 runs the guest. A version of
+> `hyperlight-sandbox` after 0.10.0 can end this, but on 31 December 2026 there is none. Until then, do not run code of strangers with this
+> feature, unless you accept these problems. [More about them](#the-known-problems)
+
 ```rust,ignore
 let runtime = WasmRuntime::new("/path/to/python-sandbox.aot");
 let sandboxes = Sandboxes::new(Arc::new(runtime));
@@ -73,10 +78,26 @@ a script that signs a program and runs it. Use `--test-threads 1` there, because
 
 - **One at a time on macOS.** Hyperlight 0.18 runs only one virtual machine at a moment in each process on macOS. Code in an endless loop
   keeps the other sandboxes of the process waiting until its time is over, and their time runs too. Linux has no such limit in the library.
-- **Known problems in `wasmtime`.** `hyperlight-sandbox` 0.10 uses `wasmtime-wasi-http` 44 on this computer, but only to send the HTTP requests
-  of the code. `hyperlight-wasm-runtime` 0.16 has `wasmtime` 36.0.18 inside of the virtual machine. Both versions have entries in the
-  database of RustSec. `cargo deny check advisories` shows the ones of version 44 when the feature is on, and not the ones inside of the
-  machine. Read them before you run code of strangers, and take newer versions when they come.
 - **Work of this computer for the code.** While the code waits for an HTTP answer, nobody can stop the virtual machine. After the limit of
   time and 2 more seconds, the caller gets its answer, and the next run gets a new machine. The old one goes away when the request ends.
 - **No sockets.** The code has `http_get` and `http_post`. A rule for a domain is for one host and one port.
+
+## The known problems
+
+**On your computer.** `hyperlight-sandbox` 0.10.0 uses one function of `wasmtime-wasi-http` 44.0.3 to send a request. No WebAssembly runs
+there. The database of RustSec has 37 entries for this version. [Its list](../crates/hyperlight/deny.toml) says for each one what an attacker
+needs. For 34 of them, the code with the problem does not run. The other 3 are about a wrong `Content-Length`, and Hyperlight does not check this
+header either: code in the sandbox can send a request that some servers read in a wrong way. So allow only domains whose servers you trust.
+
+**Inside of the virtual machine.** `hyperlight-wasm-runtime` 0.16.0 has a lock file of its own, with `wasmtime` 36.0.18. RustSec has 17 entries
+for it, and three for its `serde_json` 1.0.154. Some of them let WebAssembly leave its sandbox. The code of a model is Python and does not
+bring WebAssembly of its own, and behind this sandbox there is still the virtual machine. `cargo deny` does not see this version.
+
+**What ends them.** A version of `hyperlight-sandbox` that has both:
+
+- On your computer: `wasmtime-wasi-http` 48.0.12, 50.0.5, 51.0.2 or 52.0.1, or a later one.
+- In the machine: a `hyperlight-wasm-runtime` with `wasmtime` 36.0.25 or 48.0.12, or a later one. Its version 0.18.1 has 36.0.24 and 48.0.11,
+  which still have two and three entries.
+
+`cargo deny --manifest-path crates/hyperlight/Cargo.toml check` fails when there is a new problem, and also when an entry of the list is no longer
+needed.

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::{Error, ErrorKind, Message, Result, Role};
+use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_workflows::{
     AgentExecutorResponse, BoxError, Executor, HandlerResult, Memory, WorkflowData,
 };
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
 
 use super::manager::{GroupChatDecision, GroupChatManager, GroupChatState};
-use crate::conversation::{Termination, clean_conversation, shared, yield_message};
+use crate::conversation::{Termination, shared, shared_answer, yield_message};
 use crate::input::on_input;
 use crate::team::{
     Envelope, GROUP_CHAT_EVENT, GroupChatEvent, GroupChatResponseMessage, Team, TeamContext,
@@ -120,15 +120,7 @@ impl Orchestrator {
     /// A participant answered.
     async fn take_answer(&self, messages: Vec<Message>, ctx: &ChatContext) -> HandlerResult {
         let speaker = ctx.source_id()?;
-        let mut messages = clean_conversation(messages);
-        for message in &mut messages {
-            // The others must know who speaks.
-            if message.role == Role::ASSISTANT {
-                message
-                    .author_name
-                    .get_or_insert_with(|| speaker.to_owned());
-            }
-        }
+        let messages = shared_answer(messages, speaker);
         let (round, has_turn) = self.memory.with(|chat| {
             chat.add(Some(speaker.to_owned()), messages);
             let has_turn = chat.speaker.as_deref() == Some(speaker);

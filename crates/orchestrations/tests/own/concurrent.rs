@@ -13,19 +13,10 @@ use agent_framework_workflows::{
 use futures_util::StreamExt as _;
 
 use crate::common::{done, echo, outputs, pairs, streamed};
+use crate::helpers::all_run;
 
 fn texts(answer: &AgentResponse) -> Vec<String> {
     answer.messages.iter().map(Message::text).collect()
-}
-
-/// Waits until all agents run.
-async fn all_run(agents: &[&Arc<ScriptedAgent>]) {
-    let wait = async {
-        while agents.iter().any(|agent| agent.open_runs() == 0) {
-            tokio::time::sleep(Duration::from_millis(1)).await;
-        }
-    };
-    in_time(wait).await;
 }
 
 /// The run ends with the error of the agent, and the others stop. The same builder makes a new workflow without old answers.

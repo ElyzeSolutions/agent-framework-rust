@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, JsonMap, Message, Result};
 use agent_framework_workflows::{
-    AgentExecutorRequest, Context, DataType, DataTypes, Executor, WorkflowBuilder, WorkflowData,
+    AgentExecutorRequest, Context, DataTypes, Executor, WorkflowBuilder, WorkflowData,
 };
 use serde::{Deserialize, Serialize};
 
@@ -62,13 +62,14 @@ pub const GROUP_CHAT_EVENT: &str = "group_chat";
 
 macro_rules! data_types {
     ($($type:ty => $name:literal)+) => {
-        $(impl WorkflowData for $type {
-            fn data_type() -> DataType {
-                DataType::named($name)
+        $(impl agent_framework_workflows::WorkflowData for $type {
+            fn data_type() -> agent_framework_workflows::DataType {
+                agent_framework_workflows::DataType::named($name)
             }
         })+
     };
 }
+pub(crate) use data_types;
 data_types! {
     GroupChatRequestMessage => "group_chat_request_message"
     GroupChatParticipantMessage => "group_chat_participant_message"
@@ -144,12 +145,13 @@ impl Team {
     }
 
     /// Gives messages to a participant that must not answer yet.
-    pub(crate) fn tell<Y: DataTypes>(
+    pub(crate) fn tell<S: DataTypes, Y: DataTypes>(
         &self,
         name: &str,
         messages: Vec<Message>,
-        ctx: &Context<Envelope, Y>,
+        ctx: &Context<S, Y>,
     ) {
+        let ctx = ctx.cast::<Envelope, ()>();
         if self.agents.contains(name) {
             ctx.send_to(name, AgentExecutorRequest::quiet(messages));
         } else {
@@ -158,13 +160,14 @@ impl Team {
     }
 
     /// Gives the turn to a participant.
-    pub(crate) fn ask<Y: DataTypes>(
+    pub(crate) fn ask<S: DataTypes, Y: DataTypes>(
         &self,
         name: &str,
         instruction: Option<String>,
         round_index: usize,
-        ctx: &Context<Envelope, Y>,
+        ctx: &Context<S, Y>,
     ) {
+        let ctx = ctx.cast::<Envelope, ()>();
         if self.agents.contains(name) {
             let messages = instruction.map(Message::user).into_iter().collect();
             ctx.send_to(name, AgentExecutorRequest::new(messages));

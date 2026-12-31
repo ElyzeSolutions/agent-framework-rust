@@ -4,30 +4,20 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Content, Message};
 use agent_framework_orchestrations::{AgentRequestInfoResponse, SequentialBuilder};
-use agent_framework_testkit::{AgentReply, ScriptedAgent};
+use agent_framework_testkit::ScriptedAgent;
 use agent_framework_workflows::{CheckpointStorage as _, InMemoryCheckpointStorage};
 
 use crate::common::{done, echo, outputs, pairs, streamed};
+use crate::helpers::careful;
 
 /// The question of an agent stops the line. The answer of the person goes only to this agent, also after a restart.
 #[tokio::test]
 async fn a_question_of_an_agent_goes_on_in_another_process() {
-    let asks = || {
-        ScriptedAgent::new("asks", |_, request| {
-            let is_answer = |part: &Content| part.as_approval_response().is_some();
-            let mut parts = request.input.iter().flat_map(|one| &one.contents);
-            if parts.any(is_answer) {
-                return AgentReply::from("mail is sent");
-            }
-            let call = Content::function_call("call-1", "send_mail", "{}");
-            vec![Content::approval_request("ask-1", call)].into()
-        })
-    };
     let storage = Arc::new(InMemoryCheckpointStorage::new());
     let last = echo("last");
     let build = |last: &Arc<ScriptedAgent>| {
         let storage: Arc<InMemoryCheckpointStorage> = Arc::clone(&storage);
-        let builder = SequentialBuilder::new([&asks(), last]).checkpoints(storage);
+        let builder = SequentialBuilder::new([&careful("asks"), last]).checkpoints(storage);
         builder.build().unwrap()
     };
     let result = done(build(&last).run("send it".to_owned())).await;

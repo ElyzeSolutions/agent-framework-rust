@@ -5,4 +5,6 @@
 mod common;
 mod concurrent;
 mod group_chat;
+mod helpers;
+mod magentic;
 mod sequential;

@@ -2,6 +2,7 @@
 
 mod concurrent;
 mod group_chat;
+mod magentic;
 mod sequential;
 mod validation;
 

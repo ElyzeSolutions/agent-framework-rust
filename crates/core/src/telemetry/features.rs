@@ -50,6 +50,8 @@ features! {
     ORCHESTRATION_CONCURRENT = 33, "orchestration.concurrent";
     /// A group chat was built.
     ORCHESTRATION_GROUP_CHAT = 34, "orchestration.group_chat";
+    /// A Magentic team was built.
+    ORCHESTRATION_MAGENTIC = 35, "orchestration.magentic";
     /// A client for the models of Microsoft Foundry sent a request.
     FOUNDRY_CHAT_CLIENT = 48, "foundry.chat_client";
     /// A client for an agent of Microsoft Foundry sent a request.

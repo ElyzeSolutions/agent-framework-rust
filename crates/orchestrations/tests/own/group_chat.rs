@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_core::StopToken;
-use agent_framework_core::types::{AgentResponse, Content, Error, ErrorKind, Message};
+use agent_framework_core::types::{Error, ErrorKind, Message};
 use agent_framework_orchestrations::{
     AgentManager, GROUP_CHAT_EVENT, GroupChatBuilder, GroupChatEvent, GroupChatParticipantMessage,
     GroupChatRequestMessage, GroupChatResponseMessage, RoundRobinManager,
@@ -14,6 +14,7 @@ use agent_framework_workflows::{
 };
 
 use crate::common::{done, echo, outputs, pairs, streamed};
+use crate::helpers::works;
 
 const LIMIT: &str = "The group chat has reached the maximum number of rounds.";
 const SPEAK: &str = r#"{"terminate": false, "reason": "", "next_speaker": "writer"}"#;
@@ -26,15 +27,7 @@ fn turns<const N: usize>(agents: [&Arc<ScriptedAgent>; N]) -> GroupChatBuilder {
 /// Calls of tools, results and thoughts stay with the agent. The others see the texts, and who said them.
 #[tokio::test]
 async fn nobody_sees_the_private_work_of_another_agent() {
-    let works = ScriptedAgent::new("works", |_, _| {
-        let call = Content::function_call("call-1", "read_salary", r#"{"who": "Ada"}"#);
-        let result = Content::function_result("call-1", "12345");
-        AgentResponse::new(vec![
-            Message::new(agent_framework_core::types::Role::ASSISTANT, vec![call]),
-            Message::tool(vec![result]),
-            Message::assistant("I looked it up."),
-        ])
-    });
+    let works = works("works");
     let hears = echo("hears");
     let workflow = turns([&works, &hears]).max_rounds(2).build().unwrap();
     done(workflow.run("What does Ada get?".to_owned())).await;

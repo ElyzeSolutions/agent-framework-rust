@@ -92,6 +92,46 @@ new = [
   "GroupChatOrchestrationTests.cs::GroupChatOrchestrationTests::GroupChat_ToolApproval_JsonCheckpointResume_PreservesFunctionCallContentAndInvokesToolAsync",
   "GroupChatOrchestrationTests.cs::GroupChatOrchestrationTests::GroupChat_ToolApproval_Response_ConversationContinuesAsync",
   "GroupChatOrchestrationTests.cs::GroupChatOrchestrationTests::GroupChat_FunctionCall_ExternallyResolved_ConversationContinuesAsync",
+  # Magentic
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Empty_Team_Build_Throws",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Task_Completes_After_Multiple_RoundsAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::NextSpeaker_Invalid_Triggers_FinalAnswerAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::NextSpeaker_Empty_Falls_Back_To_FirstAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::RunCoordinationRound_Forwards_Participant_Reply_To_ManagerAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Participant_Receives_Prior_Participant_Response_Not_InstructionAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Task_Delegates_To_Correct_AgentAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Terminated_Context_Rejects_New_MessagesAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Initial_Plan_Emits_PlanCreatedEventAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::ProgressLedger_Updated_Event_EmittedAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::ProgressLedger_Retry_On_Parse_FailureAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::ProgressLedger_Max_Retries_Triggers_ResetAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Progress_Made_Decrements_StallCountAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Consecutive_Stalls_Trigger_ResetAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::PlanReview_Multiple_RevisionsAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::PlanReview_On_Stall_ReplanAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::PlanReview_Pending_Ignores_Unrelated_TurnsAsync",
+  "MagenticManagerTests.cs::MagenticManagerTests::Test_MagenticManager_UpdatePlanAsync",
+  "MagenticManagerTests.cs::MagenticManagerTests::Test_MagenticManager_UpdateProgressLedgerAsync",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::NextSpeakerSlot_IgnoresMissingOrMalformedReasons",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ExtractJson_FailsWhenUnbalanced",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ExtractJson_FailsWhenNoJson",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ProgressLedgerState_FailsToUpdateWhenRequiredAnswersMissing",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ProgressLedgerState_GeneratesCorrectSchema",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::DefaultPrompts_AreThePublicMagenticDefaultPrompts",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::FactsPrompt_Default_UsesOriginalEnglishHeadings_AndSubstitutesTask",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::FactsUpdateOverride_UsesAvailableLedger",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::FullTaskLedgerOverride_RendersOnlyTheRequestedContext",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::FullTaskLedgerPrompt_NeverAppendsLanguageDirective_AndSubstitutesFactsAndPlan",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::MagenticDefaultPrompts_ExposeExpectedPlaceholders",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::PlanOverrides_RenderInitialAndRevisedPlans",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::ProgressLedgerOverride_InjectsSchemaViaPlaceholder",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::ProgressLedgerPrompt_Default_HasSchemaContract_WithoutLanguageDirective",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::ProgressLedgerPrompt_WithResponseLanguage_PinsConcreteLanguage_AndPreservesSchemaContract",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::PromptOverride_ComposesWith_ResponseLanguage",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::PromptOverride_ReplacesBody_AndSubstitutesPlaceholders",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::ProsePrompt_Default_IsEnglish_WithoutLanguageDirective",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::ProsePrompt_WithResponseLanguage_PinsConcreteLanguage",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::Substitute_DoesNotReExpandInsertedContent",
 ]
 
 # The behavior of these tests is already covered by a Python test.
@@ -272,6 +312,24 @@ new = [
 "RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_ShouldTerminate_CustomFuncTerminatesEarlyAsync" = "orchestrations/tests/test_group_chat.py::TestGroupChatWorkflow::test_termination_condition_halts_conversation"
 "RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_ShouldTerminate_CustomFuncDoesNotTerminateWhenNotMetAsync" = "orchestrations/tests/test_group_chat.py::TestGroupChatWorkflow::test_termination_condition_halts_conversation"
 "RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_Constructor_ThrowsOnEmptyAgents" = "orchestrations/tests/test_group_chat.py::TestGroupChatBuilder::test_empty_participants_raises_error"
+# Magentic
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Task_Completes_When_RequestSatisfiedAsync" = "orchestrations/tests/test_magentic.py::test_magentic_final_answer_yields_response_in_non_streaming"
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::PlanSignoff_Disabled_Proceeds_ImmediatelyAsync" = "orchestrations/tests/test_magentic.py::test_magentic_final_answer_yields_response_in_non_streaming"
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::PlanReview_Approved_ProceedsAsync" = "orchestrations/tests/test_magentic.py::test_magentic_checkpoint_resume_round_trip"
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::PlanReview_Revised_Triggers_ReplanAsync" = "orchestrations/tests/test_magentic.py::test_magentic_plan_review_with_revise"
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::MaxRoundLimit_Terminates_WorkflowAsync" = "orchestrations/tests/test_magentic.py::test_magentic_limit_termination_yields_update_in_streaming"
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::MaxResetLimit_Terminates_WorkflowAsync" = "orchestrations/tests/test_magentic.py::test_magentic_stall_and_reset_reach_limits"
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::MaxStallCount_Triggers_ResetAsync" = "orchestrations/tests/test_magentic.py::test_magentic_reset_gives_participants_a_fresh_session"
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Stall_NoProgress_Increments_StallCountAsync" = "orchestrations/tests/test_magentic.py::test_magentic_reset_gives_participants_a_fresh_session"
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Instruction_Message_Sent_When_PresentAsync" = "orchestrations/tests/test_magentic.py::test_magentic_reset_gives_participants_a_fresh_session"
+"MagenticWorkflowBuilderTests.cs::MagenticWorkflowBuilderTests::Test_MagenticWorkflowBuilder_DefaultDesignationsMatchSpec" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_magentic_builder_default_only_manager_designated"
+"MagenticWorkflowBuilderTests.cs::MagenticWorkflowBuilderTests::Test_MagenticWorkflowBuilder_ExplicitDesignationsReplaceDefaults" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_magentic_builder_intermediate_output_from_designates_intermediate_workers"
+"MagenticWorkflowBuilderTests.cs::MagenticWorkflowBuilderTests::Test_MagenticWorkflowBuilder_DesignationForNonParticipantThrows" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_participant_output_config_validation"
+"MagenticWorkflowBuilderTests.cs::MagenticWorkflowBuilderTests::Test_MagenticWorkflowBuilder_ProgressLedgerOverrideWithSchema_BuildsSuccessfully" = "orchestrations/tests/test_magentic.py::test_magentic_manager_agent_with_standard_manager_options"
+"MagenticManagerTests.cs::MagenticManagerTests::Test_MagenticManager_PrepareFinalAnswerAsync" = "orchestrations/tests/test_magentic.py::test_magentic_manager_agent_with_standard_manager_options"
+"MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ExtractJson_SucceedsWhenInBlockQuote" = "orchestrations/tests/test_magentic.py::test_extract_json_reads_first_fenced_object"
+"MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ExtractJson_SucceedsWhenScanning" = "orchestrations/tests/test_magentic.py::test_extract_json_reads_first_fenced_object"
+"MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ExtractJson_SuceedsWithQuotesBrackets" = "orchestrations/tests/test_magentic.py::test_extract_json_ignores_braces_inside_strings"
 
 [[skip]]
 reason = "C# only: the test gives a null argument or an empty list. The Rust compiler refuses the first one, and `test_source_edge_group_invalid_number_of_targets` and `test_switch_case_edge_group_invalid_number_of_cases` cover the second one."
@@ -817,4 +875,52 @@ tests = [
 reason = "In .NET a manager and its host write into the same place, so the keys need a prefix. In Rust the state of the manager is one value in the state of the orchestrator."
 tests = [
   "GroupChatCheckpointContextTests.cs::GroupChatCheckpointContextTests::ManagerState_InitializesAndClearsWithoutChangingHostStateAsync",
+]
+
+[[skip]]
+reason = "Python takes one message as the task and uses its text. Rust does the same."
+tests = [
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::InitialPlan_IncludesStructuredTaskContentAsync",
+]
+
+[[skip]]
+reason = "In .NET a run can take an answer and new messages at the same time. A run in Rust takes a new message or answers, never both."
+tests = [
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::PlanReview_Response_Discards_Unrelated_Buffered_MessagesAsync",
+]
+
+[[skip]]
+reason = "Python accepts a prompt without the schema, and so does Rust: a program can write the schema into its own prompt."
+tests = [
+  "MagenticWorkflowBuilderTests.cs::MagenticWorkflowBuilderTests::Test_MagenticWorkflowBuilder_ProgressLedgerOverrideWithoutSchema_ThrowsOnBuild",
+]
+
+[[skip]]
+reason = "Reads checkpoints of an older .NET version. Rust has none."
+tests = [
+  "MagenticOrchestratorTests.cs::MagenticOrchestratorTests::Checkpoint_Without_Review_State_Preserves_Plan_ProgressAsync",
+]
+
+[[skip]]
+reason = "The Rust compiler checks which types a handler sends."
+tests = [
+  "MagenticOrchestratorTests.cs::MagenticOrchestratorTests::Test_MagenticOrchestrator_Protocol_Declares_SentMessages",
+]
+
+[[skip]]
+reason = "Trivial: a method of the builder gives the builder."
+tests = [
+  "MagenticWorkflowBuilderTests.cs::MagenticWorkflowBuilderTests::Test_MagenticWorkflowBuilder_WithPromptOverrides_ReturnsSameBuilderForChaining",
+  "MagenticWorkflowBuilderTests.cs::MagenticWorkflowBuilderTests::Test_MagenticWorkflowBuilder_WithResponseLanguage_ReturnsSameBuilderForChaining",
+]
+
+[[skip]]
+reason = "Tests an internal type of .NET with free questions and a state that changes. In Rust the answer about the progress is one value with fixed fields, which is there or not."
+tests = [
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::CustomSlot_ReadsNumericAnswers",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::FormatQuestions_PreservesMultilineGuidanceAcrossCalls",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ProgressLedgerState_IsEmptyWhenStarted",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ProgressLedgerState_IsNotEmptyWhenRestored",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ProgressLedgerState_PreservesLastValidStateUntilNextValidUpdate",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ProgressLedgerState_SwitchesToStartedWhenStateUpdates",
 ]

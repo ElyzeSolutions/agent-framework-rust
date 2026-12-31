@@ -35,6 +35,19 @@ fn is_shared(content: &Content, is_user: bool) -> bool {
     is_user && matches!(kind, "data" | "uri" | "hosted_file" | "hosted_vector_store")
 }
 
+/// The part of an answer that the others can read. They must know who speaks.
+pub(crate) fn shared_answer(messages: Vec<Message>, speaker: &str) -> Vec<Message> {
+    let mut messages = clean_conversation(messages);
+    for message in &mut messages {
+        if message.role == Role::ASSISTANT {
+            message
+                .author_name
+                .get_or_insert_with(|| speaker.to_owned());
+        }
+    }
+    messages
+}
+
 /// Yields a message of the orchestrator: in one part for the reader of a stream, else as a whole answer.
 pub(crate) fn yield_message<S: DataTypes>(
     ctx: &Context<S, (AgentResponse, AgentResponseUpdate)>,

@@ -1,11 +1,14 @@
 //! Mistakes in the choice of the outputs, the same for all builders.
 
 use agent_framework_core::types::Result;
-use agent_framework_orchestrations::{ConcurrentBuilder, GroupChatBuilder, SequentialBuilder};
+use agent_framework_orchestrations::{
+    ConcurrentBuilder, GroupChatBuilder, MagenticBuilder, SequentialBuilder,
+};
 use agent_framework_workflows::Workflow;
 
 use crate::common::echo;
 use crate::test_group_chat::each_once;
+use crate::test_magentic::FakeManager;
 
 /// Builds each orchestration with one mistake.
 macro_rules! build_all {
@@ -22,6 +25,10 @@ macro_rules! build_all {
             },
             {
                 let $builder = GroupChatBuilder::new(&agents).select(each_once);
+                $change.build()
+            },
+            {
+                let $builder = MagenticBuilder::new(&agents).manager(FakeManager::satisfied);
                 $change.build()
             },
         ];

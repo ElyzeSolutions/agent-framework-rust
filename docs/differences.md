@@ -778,6 +778,32 @@ These layers come from Microsoft.Extensions.AI for .NET. Python does not have th
 - When an image fails, the model reads that it failed, and the log has only the kind of the error.
 - The values of the run, for example headers, do not go to the image service.
 
+## Decisions
+
+Decisions are closed questions with probabilities as answers. They come from Microsoft.Extensions.AI for .NET 11.1. Python does not have
+them.
+
+**Questions and answers**
+
+- A question that makes no sense is an error when the program makes the request. .NET checks a question when it is made.
+- An answer has no raw value of the service. An embedding has none either.
+
+**A value of a Rust type**
+
+- `DecisionDefinition` names each field by its name in JSON, and the questions come from the JSON schema of the type. .NET takes a function
+  that points to a property.
+- A field for a probability or for a place on a scale must be a number with a fraction.
+- An answer that nobody gave is an error with the ids of the questions and the whole answer as details.
+- The tool of a definition gives only the value. A program that also wants the whole answer writes a tool of its own.
+
+**OpenAI**
+
+- An answer without its probability, or a scale without a score, is an error. .NET takes 0, and a program would act on it.
+- An answer without a `confidence` has none. .NET gives 0.
+- Only options that the service has go into the request (`prompt_cache_key`, `prompt_cache_options`, `safety_identifier`). A
+  `DecisionDialect` adds others.
+- A refusal of the service has a kind for clients without a chat, for example `IntegrationInvalidAuth`.
+
 ## Images, speech, files and vector stores
 
 These clients come from Microsoft.Extensions.AI for .NET. Python has only the image generation as a hosted tool of the service.
@@ -1344,6 +1370,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The arguments of a call without arguments are `{}`. Python writes `None`.
 - `server.address` is the host. The address has no user, no password and no path.
 - A list of texts, for example the reasons of the end, is a text with JSON, because `tracing` has no lists.
+  Python writes the stop texts as a list and the reasons as JSON. .NET writes both as lists since version 11.1.
 - The settings of a request are also on the span `chat`, as in .NET. Python has them only on the span of the agent.
 - The tool definitions have the tools of the run too. The work of a compaction is not inside the span `chat`.
 - A stream that the program drops counts as closed early: the span has what is known, and the time is measured without an error.

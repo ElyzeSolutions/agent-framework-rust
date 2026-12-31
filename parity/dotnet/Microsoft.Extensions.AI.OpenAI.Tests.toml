@@ -185,6 +185,26 @@ new = [
   "OpenAIRealtimeClientTests.cs::OpenAIRealtimeClientTests::CreateSessionAsync_Cancelled_Throws",
   # openai: a call of the tool `apply_patch` and its result keep their data and their place, and go back to the service as they came.
   "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ApplyPatchTool_NonStreaming",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::AsIDecisionClient_ProducesExpectedMetadata",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_MapsRequestAndResponse",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_RefusalMapsToUnansweredAnswer",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_UsesModelFromOptionsAndRawRepresentationFactory",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_MapsStateByJsonKind",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_NoStateOrContents_ThrowsWithoutCallingService",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_StateOnlyOrContentsOnly_SendsInput",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_NoModel_SendsRequestWithoutModel",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_OmittedChoiceAndScoreInstructions_SendsEmptyTextPart",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_UnsupportedContent_Throws",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_InvalidBinaryAnswer_Throws",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_NonCandidateChoice_Throws",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_MissingAnswer_IsUnanswered",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_ExtraAndDuplicateAnswers_LastAskedAnswerWins",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_ChoiceDistribution_IsPassedThroughAsReported",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_ScoreDistribution_IsPassedThroughAsReported",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_ScoreIsClampedToLevelScale",
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetDecisionAsync_ServiceError_PropagatesClientResultException",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatResponse_CompletedResponseWithoutFunctionCall_UsesStopFinishReason",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatResponse_CompletedResponseWithFunctionCall_UsesToolCallsFinishReason",
 ]
 
 # The Python test with the same behavior.
@@ -599,6 +619,7 @@ tests = [
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithMixedContent_IncludesAllContent",
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithDifferentRoles_MapsCorrectly",
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithDifferentFinishReasons_MapsCorrectly",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithNullFinishReason_OmitsFinishReasonUntilTerminalChunk",
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithMultipleUpdates_ProcessesAllCorrectly",
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithRawRepresentation_ReturnsOriginal",
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithBasicChatResponse_CreatesValidOpenAIResponse",
@@ -720,4 +741,22 @@ tests = [
 reason = "A session in Rust is connected when the program gets it. The same stop is tested where the client opens it."
 tests = [
   "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::ConnectAsync_CancelledToken_Throws",
+]
+
+[[skip]]
+reason = "The test asks the live OpenAI service. The requests and the answers have offline tests in the list `new`."
+files = [
+  "OpenAIDecisionClientIntegrationTests.cs",
+]
+
+[[skip]]
+reason = "C# only: null checks of arguments. A Rust type is never null."
+tests = [
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::AsIDecisionClient_InvalidArgs_Throws",
+]
+
+[[skip]]
+reason = "C# only: `GetService` asks a client for objects of any type. In Rust `info` says what the client is."
+tests = [
+  "OpenAIDecisionClientTests.cs::OpenAIDecisionClientTests::GetService_ReturnsExpectedServices",
 ]

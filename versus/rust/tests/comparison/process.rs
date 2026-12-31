@@ -2,10 +2,10 @@
 
 use std::process::Command;
 
-use versus::{Mode, Program, Runner, Store};
+use versus::{Program, Runner, Store};
 use versus_rust::RustRunner;
 use versus_rust::judge::outcome;
-use versus_rust::speed::{long_conversation, measure};
+use versus_rust::speed::{Framework, Plan, Work, measure, plans, stored_conversation};
 
 use crate::versus;
 
@@ -40,13 +40,33 @@ fn a_question_that_nobody_can_answer_gets_a_reason() {
 }
 
 #[test]
-fn a_long_conversation_ends_in_both_modes() {
-    let scenario = long_conversation(3);
-    for mode in [Mode::Whole, Mode::Stream] {
-        let mut program = Command::new(env!("CARGO_BIN_EXE_versus-rust"));
-        let used = measure(program.arg("talk"), &scenario, mode).unwrap();
-        assert!(used.seconds > 0.0);
+fn each_plan_of_the_measurement_works() {
+    let program = Framework::of(env!("CARGO_BIN_EXE_versus-rust").into());
+    for plan in plans() {
+        let short = Plan {
+            work: match plan.work {
+                Work::Same(_) => Work::Same(stored_conversation(40)),
+                other => other,
+            },
+            at_once: plan.at_once.min(3),
+            warm_up: 1,
+            most_runs: 3,
+            seconds: 20.0,
+            ..plan
+        };
+        let end = measure(&program, &short).unwrap();
+        assert_eq!(end.used.runs, 3, "{}", short.name);
+        let planned = short.answers.len();
+        assert!(
+            end.requests + 0.01 > f64::from(u32::try_from(planned).unwrap()),
+            "{}",
+            short.name
+        );
     }
-    let mut broken = Command::new(env!("CARGO_BIN_EXE_versus-rust"));
-    assert!(measure(broken.arg("nothing"), &scenario, Mode::Whole).is_err());
+}
+
+#[test]
+fn a_program_that_fails_is_no_measurement() {
+    let program = Framework::of("/bin/cat".into());
+    assert!(measure(&program, &plans()[0]).is_err());
 }

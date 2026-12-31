@@ -3,7 +3,7 @@
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
 use agent_framework_core::types::{Content, JsonMap};
@@ -61,6 +61,7 @@ pub(super) struct Worker {
 impl Worker {
     pub(super) fn start(runtime: Arc<dyn SandboxRuntime>, plan: Arc<Plan>) -> io::Result<Self> {
         let (sender, jobs) = channel();
+        let jobs = Queue(Mutex::new(Some(jobs)));
         let is_retired = Arc::new(AtomicBool::new(false));
         let (alive, gone) = watch::channel(());
         let retire = Retire(Arc::clone(&is_retired));
@@ -73,7 +74,7 @@ impl Worker {
                 plan,
                 open: None,
             };
-            place.work(jobs, &retire);
+            place.work(&jobs, &retire);
         })?;
         Ok(Self {
             jobs: Mutex::new(Some(sender)),
@@ -115,6 +116,25 @@ impl Worker {
     }
 }
 
+/// The runs that wait. When it closes, the ones in it go to a new sandbox at once.
+struct Queue(Mutex<Option<Receiver<Job>>>);
+
+impl Queue {
+    /// Waits for the next run. `None` when no more come.
+    fn next(&self) -> Option<Job> {
+        self.jobs().as_ref()?.recv().ok()
+    }
+
+    /// Only for the time of a run: else it waits as long as [`Queue::next`].
+    fn close(&self) {
+        *self.jobs() = None;
+    }
+
+    fn jobs(&self) -> MutexGuard<'_, Option<Receiver<Job>>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
 /// Says that the sandbox takes no more runs, also after a panic.
 struct Retire(Arc<AtomicBool>);
 
@@ -137,6 +157,13 @@ struct Open {
     folders: Option<Folders>,
 }
 
+impl Open {
+    fn restored(mut self) -> Result<Self, SandboxError> {
+        self.sandbox.restore()?;
+        Ok(self)
+    }
+}
+
 struct Place {
     runtime: Arc<dyn SandboxRuntime>,
     plan: Arc<Plan>,
@@ -144,14 +171,19 @@ struct Place {
 }
 
 impl Place {
-    fn work(mut self, jobs: Receiver<Job>, retire: &Retire) {
-        for job in &jobs {
+    fn work(mut self, jobs: &Queue, retire: &Retire) {
+        while let Some(job) = jobs.next() {
             // Its caller did not wait for it.
             if job.control.is_stopped() {
                 continue;
             }
             let _ = job.events.send(Event::Begun);
-            let (result, is_clean) = self.run(&job);
+            let give_up = || {
+                retire.now();
+                jobs.close();
+                let _ = job.events.send(Event::Done(Err(HyperlightError::Timeout)));
+            };
+            let (result, is_clean) = self.run(&job, &give_up);
             if !is_clean {
                 retire.now();
             }
@@ -163,29 +195,33 @@ impl Place {
             }
         }
         retire.now();
-        // The other runs in the queue go to a new sandbox at once.
-        drop(jobs);
+        jobs.close();
     }
 
     /// Runs one code. The second value says whether the sandbox can run another one.
-    fn run(&mut self, job: &Job) -> (Result<Report, HyperlightError>, bool) {
+    fn run(
+        &mut self,
+        job: &Job,
+        give_up: &(dyn Fn() + Sync),
+    ) -> (Result<Report, HyperlightError>, bool) {
         job.control.begin();
-        let open = match self.open.take() {
+        // A sandbox that cannot go back to its saved state is broken, and that is no fault of this run.
+        let ready = self.open.take().and_then(|open| open.restored().ok());
+        let open = match ready {
             Some(open) => Ok(open),
-            None => self.start(&job.control),
+            None => self
+                .start(&job.control, give_up)
+                .and_then(|open| open.restored().map_err(failure)),
         };
         let open = match open {
             Ok(open) => self.open.insert(open),
             Err(error) => return (Err(error), false),
         };
-        if let Err(error) = open.sandbox.restore() {
-            return (Err(failure(error)), false);
-        }
         let connected = open.host.connect(Line {
             events: job.events.clone(),
             control: Arc::clone(&job.control),
         });
-        let result = job.control.run(&mut *open.sandbox, &job.code);
+        let result = job.control.run(&mut *open.sandbox, &job.code, give_up);
         drop(connected);
         // A run that was ended is no reason for a new sandbox: the next one starts from the saved state.
         let mut is_clean = matches!(result, Ok(_) | Err(SandboxError::Interrupted));
@@ -217,14 +253,18 @@ impl Place {
     }
 
     /// Starts the sandbox and saves its state.
-    fn start(&self, control: &Control) -> Result<Open, HyperlightError> {
+    fn start(
+        &self,
+        control: &Control,
+        give_up: &(dyn Fn() + Sync),
+    ) -> Result<Open, HyperlightError> {
         let known = &self.plan.domains;
-        match self.start_with(control, known.clone()) {
+        match self.start_with(control, known.clone(), give_up) {
             Err(SandboxError::NeedsAddresses(_)) if !known.is_empty() => {
                 let domains = known
                     .iter()
                     .flat_map(|domain| ["http", "https"].map(|scheme| domain.with_scheme(scheme)));
-                self.start_with(control, domains.collect())
+                self.start_with(control, domains.collect(), give_up)
             }
             result => result,
         }
@@ -235,6 +275,7 @@ impl Place {
         &self,
         control: &Control,
         domains: Vec<AllowedDomain>,
+        give_up: &(dyn Fn() + Sync),
     ) -> Result<Open, SandboxError> {
         let failed = |error: io::Error| SandboxError::Failed(error.to_string());
         let folders = if self.plan.has_files {
@@ -259,7 +300,7 @@ impl Place {
             host,
             folders,
         };
-        control.run(&mut *open.sandbox, &self.runtime.guest().warm_up)?;
+        control.run(&mut *open.sandbox, &self.runtime.guest().warm_up, give_up)?;
         open.sandbox.save()?;
         control.check().map_err(|_| SandboxError::Interrupted)?;
         Ok(open)

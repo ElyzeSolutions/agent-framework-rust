@@ -24,6 +24,8 @@ struct Place {
     events: VecDeque<WorkflowEvent>,
     /// Open requests in the order in which they came.
     requests: Vec<RequestInfo>,
+    /// An executor ended the run.
+    halted: bool,
     waiting: Vec<Waker>,
 }
 
@@ -171,15 +173,37 @@ impl Board {
         Some(place.requests.remove(index))
     }
 
+    /// Ends the run after this round.
+    pub(crate) fn halt(&self, executor_id: Arc<str>) {
+        self.lock().halted = true;
+        self.emit(WorkflowEvent::Halted { executor_id });
+    }
+
+    /// True once when an executor ended the run.
+    pub(crate) fn take_halt(&self) -> bool {
+        std::mem::take(&mut self.lock().halted)
+    }
+
+    /// Forgets the messages and the requests that wait.
+    pub(crate) fn drop_work(&self) {
+        let mut place = self.lock();
+        place.messages.clear();
+        place.requests.clear();
+    }
+
     /// Forgets everything but the state.
     pub(crate) fn reset(&self) {
         let mut place = self.lock();
         place.messages.clear();
         place.events.clear();
         place.requests.clear();
+        place.halted = false;
     }
 
+    /// Forgets what a run that somebody dropped left for its reader.
     pub(crate) fn drop_events(&self) {
-        self.lock().events.clear();
+        let mut place = self.lock();
+        place.events.clear();
+        place.halted = false;
     }
 }

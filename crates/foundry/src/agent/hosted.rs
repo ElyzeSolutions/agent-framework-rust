@@ -162,6 +162,10 @@ impl Agent for FoundryAgent {
         self.agent.history_keys()
     }
 
+    fn keeps_state(&self) -> bool {
+        self.agent.keeps_state()
+    }
+
     fn state_ids(&self) -> Vec<StateId> {
         self.agent.state_ids()
     }

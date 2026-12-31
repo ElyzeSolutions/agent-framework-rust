@@ -89,6 +89,12 @@ pub enum Lost {
 }
 
 impl Journal {
+    /// The same store and the same rules.
+    pub(crate) fn is_like(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.store, &other.store)
+            && (self.lease, self.keep, self.attempts) == (other.lease, other.keep, other.attempts)
+    }
+
     /// Notes in this store.
     pub fn new(store: Arc<dyn JournalStore>) -> Self {
         Self {

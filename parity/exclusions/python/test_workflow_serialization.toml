@@ -1,0 +1,42 @@
+[[exclude]]
+reason = "Python finds a class by its name in the wire format. In Rust nothing is loaded by name: the executor that takes a value knows its type."
+tests = [
+  "durabletask/tests/test_workflow_serialization.py::TestResolveType::test_resolves_a_real_class",
+  "durabletask/tests/test_workflow_serialization.py::TestResolveType::test_returns_none_for_non_class_attribute",
+  "durabletask/tests/test_workflow_serialization.py::TestResolveType::test_returns_none_for_unknown_attribute",
+  "durabletask/tests/test_workflow_serialization.py::TestResolveType::test_returns_none_for_malformed_key",
+  "durabletask/tests/test_workflow_serialization.py::TestReconstructToType::test_none_returns_none",
+  "durabletask/tests/test_workflow_serialization.py::TestReconstructToType::test_already_correct_type",
+  "durabletask/tests/test_workflow_serialization.py::TestReconstructToType::test_non_dict_returns_original",
+  "durabletask/tests/test_workflow_serialization.py::TestReconstructToType::test_reconstruct_pydantic_model",
+  "durabletask/tests/test_workflow_serialization.py::TestReconstructToType::test_reconstruct_dataclass",
+  "durabletask/tests/test_workflow_serialization.py::TestReconstructToType::test_unrecognized_dict_returns_original",
+]
+
+[[exclude]]
+reason = "Python carries its objects as pickle, with their class names. In Rust a value is JSON with the name of its type, so nothing loads code."
+tests = [
+  "durabletask/tests/test_workflow_serialization.py::TestReconstructToType::test_reconstruct_from_checkpoint_markers",
+  "durabletask/tests/test_workflow_serialization.py::TestReconstructToType::test_reconstruct_strips_injected_pickle_markers",
+  "durabletask/tests/test_workflow_serialization.py::TestStripPickleMarkers::test_strips_top_level_pickle_marker",
+  "durabletask/tests/test_workflow_serialization.py::TestStripPickleMarkers::test_strips_top_level_type_marker_only",
+  "durabletask/tests/test_workflow_serialization.py::TestStripPickleMarkers::test_strips_nested_pickle_marker",
+  "durabletask/tests/test_workflow_serialization.py::TestStripPickleMarkers::test_strips_pickle_marker_in_list",
+  "durabletask/tests/test_workflow_serialization.py::TestStripPickleMarkers::test_strips_deeply_nested_marker",
+  "durabletask/tests/test_workflow_serialization.py::TestStripPickleMarkers::test_preserves_safe_dict",
+  "durabletask/tests/test_workflow_serialization.py::TestStripPickleMarkers::test_preserves_primitives",
+  "durabletask/tests/test_workflow_serialization.py::TestStripPickleMarkers::test_preserves_safe_list",
+  "durabletask/tests/test_workflow_serialization.py::TestStripPickleMarkers::test_mixed_safe_and_malicious",
+]
+
+[[exclude]]
+reason = "Pydantic models are Python classes. Own types with `serde` have the tests beside this one."
+tests = [
+  "durabletask/tests/test_workflow_serialization.py::TestSerializationRoundtrip::test_roundtrip_pydantic_model",
+]
+
+[[exclude]]
+reason = "A run without an output has an empty list in Rust, see `test_returns_none_when_no_output`."
+tests = [
+  "durabletask/tests/test_workflow_serialization.py::TestDeserializeWorkflowOutput::test_none_passes_through",
+]

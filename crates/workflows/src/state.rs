@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use agent_framework_core::finite_json;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -39,7 +40,7 @@ impl State {
     ///
     /// The value has no JSON form.
     pub fn set<T: Serialize>(&self, key: impl Into<String>, value: T) -> Result<()> {
-        let value = serde_json::to_value(value)?;
+        let value = finite_json(&value)?;
         self.lock().pending.insert(key.into(), Some(value));
         Ok(())
     }
@@ -84,12 +85,8 @@ impl State {
             let message = format!("Key '{key}' not found in state");
             return Err(Error::new(ErrorKind::InvalidValue, message));
         }
-        let mut maps = self.lock();
-        if maps.committed.contains_key(key) {
-            maps.pending.insert(key.to_owned(), None);
-        } else {
-            maps.pending.remove(key);
-        }
+        // Also for a key that is new: another executor of the round can have written it.
+        self.lock().pending.insert(key.to_owned(), None);
         Ok(())
     }
 
@@ -111,6 +108,14 @@ impl State {
                 }
             }
         }
+    }
+
+    /// All changes since the last commit. `None` marks a deleted key.
+    ///
+    /// A host that runs an executor in another process sends them back. A value that was set again to the same value is there, too.
+    #[must_use]
+    pub fn changes(&self) -> BTreeMap<String, Option<Value>> {
+        self.lock().pending.clone()
     }
 
     /// Forgets all changes since the last commit.

@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "A step without the place of its run comes from an older Python version. In Rust each step has its place."
+tests = [
+  "durabletask/tests/test_workflow_activity.py::TestExecuteWorkflowActivityHostMetadata::test_absent_host_context_yields_none",
+]

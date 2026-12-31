@@ -8,7 +8,7 @@ mod script;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use tokio::sync::Mutex;
@@ -94,6 +94,8 @@ pub struct ShellSession {
     live: Mutex<Option<Arc<Live>>>,
     /// Changes with each close, so a command that waited during a close does not start a new shell.
     closes: AtomicU64,
+    /// A command was dropped before its end.
+    has_dropped: AtomicBool,
 }
 
 /// One text for the shell.
@@ -118,6 +120,7 @@ impl ShellSession {
             turn: Mutex::default(),
             live: Mutex::default(),
             closes: AtomicU64::new(0),
+            has_dropped: AtomicBool::new(false),
         })
     }
 
@@ -146,6 +149,11 @@ impl ShellSession {
         let live = self.live.lock().await;
         let live = live.as_ref().filter(|live| live.is_running());
         live.map(|live| live.process.id())
+    }
+
+    /// Whether a command was dropped before its end. One that only waited for its turn does not count.
+    pub(super) fn has_dropped(&self) -> bool {
+        self.has_dropped.load(Ordering::Acquire)
     }
 
     /// The outputs of the shell that runs now, for example to see that a command wrote something.
@@ -340,12 +348,15 @@ impl ShellSession {
     }
 
     async fn job(&self, live: &Arc<Live>, job: Job<'_>) -> Result<ShellResult, ShellError> {
-        let mut guard = CloseOnDrop(Some(live));
+        let mut guard = CloseOnDrop {
+            live: Some(live),
+            has_dropped: &self.has_dropped,
+        };
         let result = self.finish(live, job).await;
         if result.is_err() {
             self.close_live(live).await;
         }
-        guard.0 = None;
+        guard.live = None;
         result
     }
 
@@ -420,11 +431,15 @@ fn marker() -> String {
 }
 
 /// Nobody reads the end of a command whose future is gone, so the shell cannot go on.
-struct CloseOnDrop<'a>(Option<&'a Arc<Live>>);
+struct CloseOnDrop<'a> {
+    live: Option<&'a Arc<Live>>,
+    has_dropped: &'a AtomicBool,
+}
 
 impl Drop for CloseOnDrop<'_> {
     fn drop(&mut self) {
-        if let Some(live) = self.0 {
+        if let Some(live) = self.live {
+            self.has_dropped.store(true, Ordering::Release);
             live.close_now();
         }
     }

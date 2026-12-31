@@ -108,7 +108,7 @@ impl fmt::Debug for LocalShellOptions {
 /// Runs commands on this computer with the rights of this process.
 ///
 /// Nothing keeps a command away from your files and your network. A person should read each command first, which is the default. For
-/// commands that nobody reads use [`DockerShellTool`](super::LocalShellTool).
+/// commands that nobody reads use [`DockerShellTool`](super::DockerShellTool).
 ///
 /// When the tool is dropped, its shell and everything that it started end at once. [`ShellExecutor::close`] gives them time to end.
 ///

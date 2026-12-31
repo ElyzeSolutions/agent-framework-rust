@@ -1,4 +1,3 @@
-use std::io::Read;
 use std::os::unix::fs::PermissionsExt;
 use std::sync::Mutex;
 
@@ -8,6 +7,7 @@ use tempfile::tempdir;
 
 use super::*;
 use crate::host::FakeHost;
+use crate::stdin::with_stdin;
 
 #[tokio::test]
 async fn test_stateless_echo() {
@@ -157,22 +157,11 @@ async fn test_run_stateless_adds_powershell_encoding_preamble() {
 /// A command that reads must not get what a person types into the program, for example the answer to an approval.
 #[tokio::test]
 async fn test_stateless_does_not_inherit_host_stdin() {
-    let (reader, writer) = rustix::pipe::pipe().unwrap();
-    let data = b"host stdin data that must not be read by the tool\n";
-    rustix::io::write(&writer, data).unwrap();
-    let original = rustix::io::dup(rustix::stdio::stdin()).unwrap();
-    rustix::stdio::dup2_stdin(&reader).unwrap();
-    let result = tool(stateless())
-        .run("cat", Some(Duration::from_secs(5)))
-        .await;
-    rustix::stdio::dup2_stdin(&original).unwrap();
-    let result = result.unwrap();
+    let tool = tool(stateless());
+    let time = Some(Duration::from_secs(5));
+    let result = with_stdin(tool.run("cat", time)).await.unwrap();
     assert_eq!(
         (result.exit_code, &*result.stdout, result.timed_out),
         (0, "", false)
     );
-    drop(writer);
-    let mut rest = Vec::new();
-    std::fs::File::from(reader).read_to_end(&mut rest).unwrap();
-    assert_eq!(rest, data);
 }

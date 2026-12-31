@@ -1,11 +1,17 @@
 //! The tests of the Python package `tools`.
 #![cfg(test)]
 
+#[cfg(unix)]
+mod docker;
 mod host;
 #[cfg(unix)]
 mod processes;
 #[cfg(unix)]
 mod records;
+#[cfg(unix)]
+mod stdin;
+#[cfg(unix)]
+mod test_docker_shell_tool;
 #[cfg(unix)]
 mod test_local_shell_tool;
 mod test_policy;

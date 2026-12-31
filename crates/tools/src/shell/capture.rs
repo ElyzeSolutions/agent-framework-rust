@@ -60,6 +60,17 @@ pub async fn capture(
     stderr: Option<impl AsyncRead>,
     options: CaptureOptions,
 ) -> io::Result<Captured> {
+    capture_until(process, stdout, stderr, options, process.kill(GRACE)).await
+}
+
+/// The same with another way to end the program.
+pub(super) async fn capture_until(
+    process: &Process,
+    stdout: Option<impl AsyncRead>,
+    stderr: Option<impl AsyncRead>,
+    options: CaptureOptions,
+    stop: impl Future<Output = ()>,
+) -> io::Result<Captured> {
     let mut out = OutputBuffer::new(options.limits.stdout);
     let mut err = OutputBuffer::new(options.limits.stderr);
     let exit = async {
@@ -71,35 +82,35 @@ pub async fn capture(
         let stderr = read(stderr, &mut err);
         tokio::try_join!(stdout, stderr, exit).map(drop)
     };
-    let end = wait(process, read, options).await;
-    if end.is_err() {
-        process.kill(GRACE).await;
-    }
+    let timed_out = wait(read, options, stop).await?;
     Ok(Captured {
-        timed_out: end?,
         stdout: out,
         stderr: err,
+        timed_out,
     })
 }
 
-/// Waits for the end of the outputs. After its time it ends the program, and the answer is `true`.
+/// Waits for the end of the outputs. After its time or an error it ends the program. The answer is `true` after its time.
 async fn wait(
-    process: &Process,
     read: impl Future<Output = io::Result<()>>,
     options: CaptureOptions,
+    stop: impl Future<Output = ()>,
 ) -> io::Result<bool> {
     let mut read = pin!(read);
+    let mut stop = pin!(stop);
     if let Some(result) = within(options.timeout, &mut read).await {
+        if result.is_err() {
+            stop.await;
+        }
         return result.map(|()| false);
     }
-    // The outputs are read during the kill too: a program that cannot write cannot end in order.
-    let mut kill = pin!(process.kill(GRACE));
+    // The outputs are read during the end too: a program that cannot write cannot end in order.
     let early = tokio::select! {
         result = &mut read => Some(result),
-        () = &mut kill => None,
+        () = &mut stop => None,
     };
     if let Some(result) = early {
-        kill.await;
+        stop.await;
         return result.map(|()| true);
     }
     if let Ok(result) = timeout(options.drain, read).await {

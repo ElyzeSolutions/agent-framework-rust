@@ -92,7 +92,11 @@ pub(super) async fn run_program(
     Ok(result(&captured, process.exit_code(), started.elapsed()))
 }
 
-fn result(captured: &Captured, exit_code: Option<i32>, duration: Duration) -> ShellResult {
+pub(super) fn result(
+    captured: &Captured,
+    exit_code: Option<i32>,
+    duration: Duration,
+) -> ShellResult {
     let (stdout, stdout_cut) = captured.stdout.format();
     let (stderr, stderr_cut) = captured.stderr.format();
     ShellResult {

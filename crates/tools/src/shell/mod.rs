@@ -2,6 +2,7 @@
 
 mod buffer;
 mod capture;
+mod docker;
 mod error;
 mod executor;
 mod host;
@@ -15,6 +16,7 @@ mod session;
 mod stateless;
 
 pub use buffer::OutputLimits;
+pub use docker::{DockerShellOptions, DockerShellTool, is_docker_available};
 pub use error::ShellError;
 pub use executor::{CommandHook, ShellApproval, ShellExecutor, ShellFunction, shell_function};
 pub use local::{LocalShellOptions, LocalShellTool, ShellMode};
@@ -27,6 +29,7 @@ pub use session::{SessionOptions, ShellSession};
 pub mod parts {
     pub use super::buffer::{OutputBuffer, TextBuffer, truncate_head_tail};
     pub use super::capture::{CaptureOptions, Captured, capture};
+    pub use super::docker::{command_arguments, exec_arguments, run_arguments};
     pub use super::host::{Host, ThisHost, Variables};
     pub use super::quote::{quote_posix, quote_powershell};
     pub use super::resolve::{Input, add_command_flag, is_powershell, resolve_shell};

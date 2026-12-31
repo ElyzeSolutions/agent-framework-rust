@@ -6,6 +6,7 @@ use agent_framework_orchestrations::{
 };
 use agent_framework_workflows::Workflow;
 
+use super::handoff::two;
 use crate::common::echo;
 use crate::test_group_chat::each_once;
 use crate::test_magentic::FakeManager;
@@ -29,6 +30,10 @@ macro_rules! build_all {
             },
             {
                 let $builder = MagenticBuilder::new(&agents).manager(FakeManager::satisfied);
+                $change.build()
+            },
+            {
+                let $builder = two();
                 $change.build()
             },
         ];

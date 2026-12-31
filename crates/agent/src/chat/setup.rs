@@ -23,6 +23,7 @@ use super::input;
 use super::record::ToolRecord;
 use super::source::Sources;
 use super::stopped::{LastTry, Lease, Question, SaveStoppedRuns};
+use crate::providers::with_additions;
 use crate::{ForRun, HistoryMode, Providers, RunEnd};
 
 /// The keys of the session that belong to the agent that runs. A tool finds it in the values of the run.
@@ -141,7 +142,7 @@ pub(super) async fn prepare(
     providers.before_run(&mut turn, mode).await?;
     let messages = input::conversation(&providers, &mut turn, &mut start)?;
 
-    let mut options = with_providers(&settings.options, &mut turn).merge(&request.options);
+    let mut options = with_additions(&settings.options, &mut turn).merge(&request.options);
     options.conversation_id = merged.conversation_id;
     options.extra = merged.extra;
     options.tools = all_tools(
@@ -278,19 +279,6 @@ fn inbox(session: &RunSession) -> Option<Arc<dyn MessageSource>> {
         RunSession::Caller(session) => Some(Arc::new(SessionInbox::new(session))),
         _ => None,
     }
-}
-
-/// Adds the instructions and the tools of the providers to the options of the agent.
-fn with_providers(options: &ChatOptions, turn: &mut Turn) -> ChatOptions {
-    let mut options = options.clone();
-    for more in std::mem::take(&mut turn.instructions) {
-        options.instructions = Some(match options.instructions.take() {
-            Some(known) => known.join(more),
-            None => more,
-        });
-    }
-    options.tools.append(&mut turn.tools);
-    options
 }
 
 /// All tools of the run. Two different ones with the same name are an error before the model is called.

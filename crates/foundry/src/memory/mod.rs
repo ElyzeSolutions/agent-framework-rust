@@ -12,6 +12,7 @@ use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Result, Ro
 use agent_framework_core::{BoxFuture, ContextProvider, FinishedTurn, Session, Turn};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use uuid::Uuid;
 
 pub use builder::FoundryMemoryBuilder;
 use builder::{MessageFilter, ScopeOf};
@@ -67,6 +68,9 @@ struct State {
     /// To whom all of this belongs.
     #[serde(skip_serializing_if = "Option::is_none")]
     scope: Option<String>,
+    /// Changes each time when the session forgets all of this. So late work of a run from before does not bring anything back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    record: Option<String>,
     #[serde(flatten)]
     others: JsonMap,
 }
@@ -78,20 +82,35 @@ struct Memory {
 }
 
 impl State {
-    /// Forgets all when it belongs to another person.
-    fn belongs_to(&mut self, scope: &str) {
-        if self.scope.as_deref().is_some_and(|known| known != scope) {
+    /// Forgets all when it belongs to another person. The answer is the record of this person.
+    fn belongs_to(&mut self, scope: &str) -> String {
+        if !self.is_of(scope) {
             *self = Self::default();
         }
         self.scope.get_or_insert_with(|| scope.to_owned());
+        self.record.get_or_insert_with(new_record).clone()
+    }
+
+    /// True when nothing in it is about another person.
+    fn is_of(&self, scope: &str) -> bool {
+        self.scope.as_deref().is_none_or(|known| known == scope)
     }
 }
 
+/// A name that no other record has.
+fn new_record() -> String {
+    Uuid::new_v4().simple().to_string()
+}
+
 impl Inner {
-    /// Changes what the session keeps for this person. When the session belongs to another person in the meantime, nothing changes.
-    fn keep(&self, session: &Session, scope: &str, change: impl FnOnce(&mut State)) -> Result<()> {
+    /// Changes what the session keeps in this record. When the session has another one in the meantime, for example because it belongs to
+    /// another person or somebody deleted the memories, nothing changes.
+    fn keep(&self, session: &Session, record: &str, change: impl FnOnce(&mut State)) -> Result<()> {
+        if !session.contains(&self.id) {
+            return Ok(());
+        }
         session.update(&self.id, |state: &mut State| {
-            if state.scope.as_deref() == Some(scope) {
+            if state.record.as_deref() == Some(record) {
                 change(state);
             }
         })
@@ -155,6 +174,9 @@ impl FoundryMemory {
         while let Progress::Waits = self.0.store.progress(&update).await? {
             tokio::time::sleep(interval).await;
         }
+        if !session.contains(id) {
+            return Ok(());
+        }
         session.update(id, |state: &mut State| {
             // A run in the meantime can have sent a newer one.
             state
@@ -165,14 +187,33 @@ impl FoundryMemory {
 
     /// Deletes all memories of the scope of this session. A scope without memories is no error.
     ///
+    /// The session forgets them too. When it changes to another scope in the meantime, it keeps what it has for that one.
+    ///
     /// # Errors
     ///
     /// The session has no scope, or the store refuses the request.
     pub async fn delete_memories(&self, session: &Session) -> Result<()> {
         let scope = self.scope(session)?;
+        // The session has general memories in its state. They go first, because nobody knows what the store did when somebody drops this
+        // call. After a failure the next run loads them again.
+        let id = &self.0.id;
+        let clean = |state: &mut State| {
+            if state.is_of(&scope) {
+                state.initialized = false;
+                state.static_memories.clear();
+                state.record = Some(new_record());
+            }
+        };
+        // Nobody can use a state that cannot be read, and it must not stop a deletion.
+        if session.contains(id) && session.update(id, clean).is_err() {
+            session.remove(id);
+        }
         self.0.store.delete_scope(&scope).await?;
-        // The session has general memories in its state.
-        session.remove(&self.0.id);
+        // A run in the meantime can have loaded memories that the store still had.
+        let is_of_scope = |state: &State| state.is_of(&scope);
+        if session.remove_if(id, is_of_scope).is_err() {
+            session.remove(id);
+        }
         Ok(())
     }
 
@@ -193,16 +234,15 @@ impl FoundryMemory {
             .await
     }
 
-    /// The general memories. The first run of a session loads them.
-    async fn general(&self, session: &Session, scope: &str) -> Result<Vec<String>> {
+    /// The general memories, and the record of the session that they belong to. The first run of a session loads them.
+    async fn general(&self, session: &Session, scope: &str) -> Result<(Vec<String>, String)> {
         let Inner { id, store, .. } = &*self.0;
-        let state = session.update(id, |state: &mut State| {
-            state.belongs_to(scope);
-            state.clone()
+        let (record, state) = session.update(id, |state: &mut State| {
+            (state.belongs_to(scope), state.clone())
         })?;
         if state.initialized {
             let known = state.static_memories.into_iter();
-            return Ok(known.map(|memory| memory.content).collect());
+            return Ok((known.map(|memory| memory.content).collect(), record));
         }
         let found = store.search(scope, Vec::new(), None, self.0.max_memories);
         let found = found.await.map_or_else(
@@ -212,31 +252,31 @@ impl FoundryMemory {
             },
             |found| found.memories,
         );
-        self.0.keep(session, scope, |state| {
+        self.0.keep(session, &record, |state| {
             // Also after an error, so that a broken store does not slow down each run.
             state.initialized = true;
             let memories = found.iter().cloned();
             state.static_memories = memories.map(|content| Memory { content }).collect();
         })?;
-        Ok(found)
+        Ok((found, record))
     }
 
     /// The memories that fit the new messages.
     async fn fitting(
         &self,
         session: &Session,
-        scope: &str,
+        (scope, record): (&str, &str),
         items: Vec<Value>,
     ) -> Result<Vec<String>> {
         let Inner { id, store, .. } = &*self.0;
         let previous = session.read(id, |state: Option<&State>| {
-            let state = state.filter(|state| state.scope.as_deref() == Some(scope));
+            let state = state.filter(|state| state.record.as_deref() == Some(record));
             state.and_then(|state| state.previous_search_id.clone())
         })?;
         let found = store.search(scope, items, previous, self.0.max_memories);
         let found = found.await?;
         if !found.memories.is_empty() && found.search_id.is_some() {
-            self.0.keep(session, scope, |state| {
+            self.0.keep(session, record, |state| {
                 state.previous_search_id = found.search_id;
             })?;
         }
@@ -246,14 +286,14 @@ impl FoundryMemory {
     async fn recall(&self, turn: &mut Turn) -> Result<()> {
         let session = turn.session.clone();
         let scope = self.scope(&session)?;
-        let mut memories = self.general(&session, &scope).await?;
+        let (mut memories, record) = self.general(&session, &scope).await?;
         let filter = self.0.searched.as_ref();
         let texts = turn.input.iter().filter_map(|it| text_of(it, filter));
         let items: Vec<_> = texts.map(|text| item("user", &text)).collect();
         if items.is_empty() {
             return Ok(());
         }
-        match self.fitting(&session, &scope, items).await {
+        match self.fitting(&session, (&scope, &record), items).await {
             Ok(found) => memories.extend(found),
             Err(error) => self.warn("The search for memories failed.", &error),
         }
@@ -287,13 +327,12 @@ impl FoundryMemory {
         }
         let Inner { id, store, .. } = &*self.0;
         let scope = self.scope(&turn.session)?;
-        let previous = turn.session.update(id, |state: &mut State| {
-            state.belongs_to(&scope);
-            state.previous_update_id.clone()
+        let (record, previous) = turn.session.update(id, |state: &mut State| {
+            (state.belongs_to(&scope), state.previous_update_id.clone())
         })?;
         let update = store.update(&scope, items, previous, self.0.update_delay);
         if let Some(update) = update.await? {
-            self.0.keep(&turn.session, &scope, |state| {
+            self.0.keep(&turn.session, &record, |state| {
                 state.pending_update_id = Some(update.clone());
                 state.previous_update_id = Some(update);
             })?;

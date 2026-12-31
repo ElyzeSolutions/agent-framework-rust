@@ -1,13 +1,17 @@
 //! The context providers of an agent, and the order in which they work.
 
+mod filtered;
 mod save;
 
 use std::sync::Arc;
 
 use agent_framework_core::transcript::{MessageList, Origin, Transcript};
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
-use agent_framework_core::{ContextProvider, FinishedTurn, History, Session, Turn, keys};
+use agent_framework_core::{
+    ChatOptions, ContextProvider, FinishedTurn, History, MessageFilter, Session, Turn, keys,
+};
 
+pub use filtered::FilteredProvider;
 pub use save::SavedPart;
 
 use crate::{SessionHistory, remove_finished_approvals};
@@ -223,6 +227,22 @@ impl Providers {
 
 /// Loads a history for the model. Questions about approvals that are answered already do not go to it.
 async fn load(history: &History, session: &Session) -> Result<Vec<Message>> {
-    let messages = history.store.load(session).await?;
-    Ok(remove_finished_approvals(messages))
+    let messages = remove_finished_approvals(history.store.load(session).await?);
+    Ok(MessageFilter::apply(
+        history.filter_loaded.as_ref(),
+        messages,
+    ))
+}
+
+/// Adds the instructions and the tools of the providers to these options.
+pub(crate) fn with_additions(options: &ChatOptions, turn: &mut Turn) -> ChatOptions {
+    let mut options = options.clone();
+    for more in std::mem::take(&mut turn.instructions) {
+        options.instructions = Some(match options.instructions.take() {
+            Some(known) => known.join(more),
+            None => more,
+        });
+    }
+    options.tools.append(&mut turn.tools);
+    options
 }

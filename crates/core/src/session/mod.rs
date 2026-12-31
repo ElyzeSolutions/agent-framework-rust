@@ -4,6 +4,8 @@ mod finite;
 pub mod keys;
 mod state;
 
+use std::any::Any;
+use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -37,6 +39,7 @@ struct Inner {
 struct Data {
     service_id: Option<Value>,
     state: State,
+    notes: BTreeMap<String, Arc<dyn Any + Send + Sync>>,
 }
 
 /// The form in JSON.
@@ -147,6 +150,20 @@ impl Session {
         self.lock().state.remove(key)
     }
 
+    /// Looks at a value and removes it in one step when the function says so. The answer says whether it was removed. The function must not
+    /// use the session.
+    ///
+    /// # Errors
+    ///
+    /// The value does not have the form of `T`. Then it stays as it is.
+    pub fn remove_if<T: StateValue>(
+        &self,
+        key: &str,
+        is_wanted: impl FnOnce(&T) -> bool,
+    ) -> Result<bool> {
+        self.lock().state.remove_if(key, is_wanted)
+    }
+
     /// True when the state has this key.
     #[must_use]
     pub fn contains(&self, key: &str) -> bool {
@@ -166,6 +183,17 @@ impl Session {
     #[must_use]
     pub fn revision(&self) -> u64 {
         self.lock().state.revision()
+    }
+
+    /// What a store wrote about its copy of this session, for example the version that it loaded. `place` names the copy.
+    #[must_use]
+    pub fn store_note<T: Clone + 'static>(&self, place: &str) -> Option<T> {
+        self.lock().notes.get(place)?.downcast_ref().cloned()
+    }
+
+    /// Keeps a note of a store. It belongs to this process: it is not in the JSON, and it is no change of the session.
+    pub fn set_store_note<T: Send + Sync + 'static>(&self, place: &str, note: T) {
+        self.lock().notes.insert(place.to_owned(), Arc::new(note));
     }
 
     /// Takes the session for one run. The session is free again when the lease is dropped.
@@ -218,6 +246,7 @@ impl<'de> Deserialize<'de> for Session {
         let data = Data {
             service_id: saved.service_session_id,
             state: State::from_json(saved.state),
+            ..Data::default()
         };
         Ok(Self::from_parts(saved.session_id, data))
     }

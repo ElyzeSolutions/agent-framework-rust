@@ -17,7 +17,7 @@ use super::types::{
     MAGENTIC_ORCHESTRATOR_EVENT, MagenticContext, MagenticOrchestratorEvent,
     MagenticPlanReviewRequest, MagenticPlanReviewResponse, MagenticResetSignal,
 };
-use crate::conversation::{shared_answer, yield_message};
+use crate::conversation::{from_person, shared_answer, yield_message};
 use crate::input::on_input;
 use crate::invalid;
 use crate::team::{
@@ -117,7 +117,8 @@ impl Orchestrator {
                       answer: MagenticPlanReviewResponse,
                       ctx| {
                     let one = Arc::clone(&one);
-                    async move { one.take_review(&question, answer.review, &ctx).await }
+                    let review = from_person(answer.review);
+                    async move { one.take_review(&question, review, &ctx).await }
                 },
             )
             .build()

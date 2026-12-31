@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::{AgentResponse, Content, Message, Result};
+use agent_framework_core::types::{AgentResponse, Content, JsonMap, Message, Result};
 use agent_framework_testkit::{AgentReply, ScriptedAgent, in_time};
 use agent_framework_workflows::{
     AgentContext, AgentExecutor, AgentExecutorRequest, AgentHost, CheckpointStorage as _,
@@ -97,4 +97,40 @@ async fn an_own_handler_resets_the_agent() {
     assert_eq!(host.waiting(), Vec::<Message>::new());
     in_time(workflow.run("hello".to_owned())).await.unwrap();
     assert_eq!(agent.inputs(), [["hello"]]);
+}
+
+/// An agent on another machine can ask with a text. Its id is a field that only JSON shows.
+#[tokio::test]
+async fn a_text_with_an_id_is_a_question() {
+    let question = |id: serde_json::Value| {
+        let fields = [
+            ("type", "text".into()),
+            ("text", "What is your name?".into()),
+            ("user_input_request", true.into()),
+            ("id", id),
+        ];
+        let fields = fields.map(|(name, value)| (name.to_owned(), value));
+        Content::from_json(JsonMap::from_iter(fields)).unwrap()
+    };
+    let ask = question("ask-1".into());
+    let agent = ScriptedAgent::new("remote", move |run, _| match run {
+        1 => AgentReply::from(vec![ask.clone()]),
+        _ => "done".into(),
+    });
+    let storage = Arc::new(InMemoryCheckpointStorage::new());
+    let first = in_time(workflow(&agent, &storage).run("go".to_owned()));
+    assert_eq!(first.await.unwrap().requests()[0].request_id, "ask-1");
+    // The id is still there after a restart.
+    let saved = storage.latest("turns").await.unwrap().unwrap();
+    let other = workflow(&agent, &storage);
+    let answer = other.resume().checkpoint(saved.checkpoint_id);
+    let last = in_time(answer.answer("ask-1", Content::text("Alice"))).await;
+    assert_eq!(texts(&last.unwrap().outputs::<AgentResponse>()), ["done"]);
+    assert_eq!(agent.inputs()[1], ["Alice"]);
+
+    for no_id in ["".into(), serde_json::Value::Null, 7.into()] {
+        let agent = ScriptedAgent::saying("remote", vec![question(no_id)]);
+        let failed = in_time(workflow(&agent, &storage).run("go".to_owned())).await;
+        assert!(failed.is_err());
+    }
 }

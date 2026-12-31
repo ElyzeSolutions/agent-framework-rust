@@ -75,6 +75,7 @@ pub(crate) struct Settings {
 pub(crate) enum Usual {
     None,
     Last,
+    All,
 }
 
 impl Settings {
@@ -134,6 +135,7 @@ impl Settings {
                 let mut usual: Vec<Executor> = without(&named);
                 match default_outputs {
                     Usual::None => usual.clear(),
+                    Usual::All => {}
                     Usual::Last => {
                         let last = participants.last().map(Executor::id);
                         usual.retain(|one| Some(one.id()) == last);

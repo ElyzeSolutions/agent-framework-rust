@@ -151,13 +151,13 @@ pub(crate) fn parts(entries: &[Entry]) -> impl Iterator<Item = (Place, &Entry, &
     })
 }
 
-fn at(entries: &[Entry], place: Place) -> Option<(&Entry, &Content)> {
+pub(crate) fn at(entries: &[Entry], place: Place) -> Option<(&Entry, &Content)> {
     let entry = entries.get(place.0)?;
     Some((entry, entry.message.contents.get(place.1)?))
 }
 
 /// One copy of a result of the host that a history brought. The result comes with its batch, so the model must not see it twice.
-/// More than one copy can be from older calls with the same `call_id`.
+/// It has no call, or it is the second result of an older call with the same `call_id`. More than one copy can be from older calls.
 fn replay(
     call: &CallRef,
     result: &Content,
@@ -166,7 +166,12 @@ fn replay(
 ) -> Option<Place> {
     let own = call.id.as_deref().and_then(|id| found.with_id(id));
     let own = own.into_iter().flat_map(|own| &own.results);
-    let mut places = own.chain(&found.unowned).copied();
+    let same = found
+        .occurrences
+        .iter()
+        .filter(|other| Some(other.call_id) == call.call_id.as_deref());
+    let second = same.flat_map(|other| other.results.iter().skip(1));
+    let mut places = own.chain(&found.unowned).chain(second).copied();
     places.find(|place| {
         let known = at(entries, *place);
         known.is_some_and(|(entry, content)| {

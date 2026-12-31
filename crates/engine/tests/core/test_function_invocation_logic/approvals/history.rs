@@ -75,6 +75,17 @@ async fn an_old_result_without_its_call_is_in_no_request() {
     assert_eq!(end.results(), [APPROVED, "current result"]);
 }
 
+/// A program without a history sends the whole conversation. Then an equal result can be the old one again, and the batch waits.
+#[tokio::test]
+async fn an_old_result_that_comes_again_with_its_call_is_no_answer() {
+    let batch = Batch::new(&[HOST]);
+    let old = || from_tool(vec![result("same")]);
+    let input = vec![old_call("host"), old(), old(), user(vec![batch.yes()])];
+    batch.run(Vec::new(), input).await.assert_waits();
+    let end = batch.run(vec![old_call("host"), old()], vec![old()]).await;
+    assert_eq!(end.results(), ["same", APPROVED, "same"]);
+}
+
 #[tokio::test]
 async fn test_active_mixed_pause_rejects_conflicting_host_first_idless_results() {
     for is_approval_staged in [false, true] {

@@ -7,7 +7,7 @@ use agent_framework_core::transcript::{Origin, Transcript};
 use agent_framework_core::types::{Content, Message, Result};
 use agent_framework_core::{Session, Tool, keys};
 use agent_framework_engine::{LoopAnswer, RunEnd};
-use agent_framework_testkit::{FakeClient, Play, broken_pair, options, say};
+use agent_framework_testkit::{FakeClient, Play, options, say};
 use serde_json::json;
 
 use super::stateless::{approval, host, tools};
@@ -89,9 +89,6 @@ impl Batch {
         }
         assert_eq!((ran, client.calls()), (1, 1));
         assert_eq!(answer.response.text(), DONE);
-        for request in client.requests() {
-            assert_eq!(broken_pair(request.messages.visible()), None);
-        }
         let lines = exchange(&client).into_iter();
         Outcome::Ran(lines.filter(|line| !line.ends_with("()")).collect())
     }

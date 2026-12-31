@@ -2,10 +2,10 @@
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::json::is_filled;
-use crate::protocol::{Interrupt, ResumeEntry, ResumeStatus, read_answer_list};
+use crate::protocol::{Interrupt, ResumeEntry, ResumeStatus, read_answer_list, read_question};
 
 /// One request to a server. All fields that the protocol wants are always sent.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -59,18 +59,7 @@ pub fn read_interrupts(interrupts: &Value) -> Result<Vec<Interrupt>> {
         return Err(wrong("`available_interrupts` is not a list."));
     };
     let read = |interrupt: &Value| {
-        let mut interrupt = interrupt.clone();
-        if let Some(fields) = interrupt.as_object_mut()
-            && !fields.contains_key("reason")
-        {
-            let reason = match fields.remove("type") {
-                None | Some(Value::Null) => json!("input_required"),
-                Some(kind) if kind == "request_info" => json!("input_required"),
-                Some(kind) => kind,
-            };
-            fields.insert("reason".to_owned(), reason);
-        }
-        serde_json::from_value(interrupt).map_err(|error| {
+        read_question(interrupt.clone()).map_err(|error| {
             wrong("An entry of `available_interrupts` is not a question.").with_source(error)
         })
     };

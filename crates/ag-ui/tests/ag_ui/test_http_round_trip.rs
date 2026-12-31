@@ -144,3 +144,15 @@ async fn test_text_reasoning_with_encrypted_value_sse_round_trip() {
     assert_eq!(encrypted[0]["entityId"], "reason-enc");
     assert_eq!(encrypted[0]["subtype"], "message");
 }
+
+#[tokio::test]
+async fn test_workflow_sse_round_trip() {
+    let greeter = workflow::yields(vec![workflow::say("Hello from workflow!")]);
+    let answer = send(&endpoint(greeter), &hello()).await;
+    assert_eq!(answer.status, 200);
+    let events = answer.events();
+    bookends(&events);
+    no_error(&events);
+    texts_balanced(&events);
+    has_type(&events, "STEP_STARTED");
+}

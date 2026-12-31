@@ -1,126 +1,25 @@
 //! The client below the tool loop and below an agent.
 
-use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
-
 use agent_framework_agent::ChatAgent;
 use agent_framework_compaction::{
     AgentTriggeredCompactionStrategy, SlidingWindowStrategy, TruncationStrategy, annotate,
 };
 use agent_framework_core::transcript::MessageList;
 use agent_framework_core::types::{
-    Content, ContentKind, ContinuationToken, ErrorKind, Message, Result, Role,
+    Content, ContentKind, ContinuationToken, ErrorKind, Message, Role,
 };
 use agent_framework_core::{
     Agent as _, ChatContext, ChatOptions, ChatRequest, Compaction, CompactionStrategy as _,
     Instructions, MiddlewareSet, Session, Tool, ToolChoice, from_fn,
 };
-use agent_framework_openai::client::OpenAiChatClient;
 use agent_framework_openai::request::local_shell;
 use agent_framework_testkit::{Play, Played, contents, tool};
-use agent_framework_transport::{
-    Body, BoxFuture, Transport, TransportError, TransportRequest, TransportResponse,
-};
-use http::{HeaderMap, Method, StatusCode};
+use http::Method;
 use serde_json::{Value, json};
 
+use super::script::{Script, reply, says};
 use crate::answers;
-use crate::requests::{builder, client, list, map, only, types};
-
-/// A service that gives these answers, one for each request, in the form that the request wants.
-#[derive(Clone, Default)]
-struct Script {
-    answers: Arc<Mutex<VecDeque<Value>>>,
-    seen: Arc<Mutex<Vec<TransportRequest>>>,
-}
-
-impl Script {
-    fn new(answers: impl IntoIterator<Item = Value>) -> Self {
-        Self {
-            answers: Arc::new(Mutex::new(answers.into_iter().collect())),
-            seen: Arc::default(),
-        }
-    }
-
-    fn client(&self) -> OpenAiChatClient {
-        let builder = builder().model("test-model").transport(self.clone());
-        builder.build().unwrap()
-    }
-
-    fn requests(&self) -> Vec<TransportRequest> {
-        self.seen.lock().unwrap().clone()
-    }
-
-    /// The body of each request.
-    fn bodies(&self) -> Vec<Value> {
-        let requests = self.requests();
-        let bodies = requests.iter();
-        bodies
-            .map(|request| serde_json::from_slice(&request.body).unwrap())
-            .collect()
-    }
-}
-
-/// The same answer as events: each item starts, gets its text, and ends.
-fn events(answer: &Value) -> String {
-    let mut events = Vec::new();
-    let mut start = answer.clone();
-    answers::set(&mut start, json!({"status": "in_progress", "output": []}));
-    events.push(json!({"type": "response.created", "response": start}));
-    for (index, item) in list(&answer["output"]).iter().enumerate() {
-        let mut event = |kind: &str, fields: Value| {
-            let mut event = json!({"type": kind, "output_index": index});
-            answers::set(&mut event, fields);
-            events.push(event);
-        };
-        event("response.output_item.added", json!({"item": item}));
-        if item["type"] == "function_call" {
-            let fields = json!({"item_id": item["id"], "delta": item["arguments"]});
-            event("response.function_call_arguments.delta", fields);
-        }
-        if item["type"] == "message" {
-            let text = &item["content"][0]["text"];
-            let fields = json!({"item_id": item["id"], "content_index": 0, "delta": text});
-            event("response.output_text.delta", fields);
-        }
-        event("response.output_item.done", json!({"item": item}));
-    }
-    events.push(json!({"type": "response.completed", "response": answer}));
-    answers::body(&events)
-}
-
-impl Transport for Script {
-    fn send(
-        &self,
-        request: TransportRequest,
-    ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
-        let answer = self.answers.lock().unwrap().pop_front();
-        let answer = answer.expect("the script has an answer for each request");
-        let text = if request.call.streamed {
-            events(&answer)
-        } else {
-            answer.to_string()
-        };
-        self.seen.lock().unwrap().push(request);
-        let answer = TransportResponse::new(StatusCode::OK, HeaderMap::new(), Body::full(text));
-        Box::pin(async { Ok(answer) })
-    }
-}
-
-/// An answer with this id and this output.
-fn reply(id: &str, output: Value) -> Value {
-    answers::with(json!({"id": id, "output": output}))
-}
-
-fn says(text: &str) -> Value {
-    json!({
-        "type": "message",
-        "id": "msg_done",
-        "role": "assistant",
-        "status": "completed",
-        "content": [{"type": "output_text", "text": text, "annotations": [], "logprobs": []}],
-    })
-}
+use crate::requests::{client, list, map, only, types};
 
 fn calls(call_id: &str, name: &str, arguments: Value) -> Value {
     json!({

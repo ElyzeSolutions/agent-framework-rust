@@ -157,3 +157,49 @@ fn get_streaming_response_async_background_responses_stream_resumption() {
     assert_eq!(texts(&end[1..]), "");
     assert_eq!(answer.text(), TEXT);
 }
+
+/// Only work that goes on gives a token for the next question.
+#[test]
+fn get_response_async_background_responses_polling_call() {
+    for (status, is_open) in [
+        ("queued", true),
+        ("in_progress", true),
+        ("completed", false),
+        ("cancelled", false),
+        ("failed", false),
+        ("incomplete", false),
+    ] {
+        let text = json!({"type": "output_text", "text": TEXT, "annotations": []});
+        let item = json!({"type": "message", "id": ITEM, "role": "assistant", "content": [text]});
+        let output = if is_open { json!([]) } else { json!([item]) };
+        let service = Service::with(
+            StatusCode::OK,
+            &json!({
+                "id": ID,
+                "object": "response",
+                "created_at": 1_758_712_522,
+                "status": status,
+                "background": true,
+                "model": "gpt-4o-mini-2024-07-18",
+                "output": output,
+            }),
+        );
+        let token = ContinuationToken(map(json!({"response_id": ID})));
+        let options = ChatOptions {
+            continuation_token: Some(token.clone()),
+            ..open(json!({"background": true}))
+        };
+        let request = ChatRequest::new(Vec::<Message>::new(), options);
+        let request = request.with_delivery(Delivery::Whole);
+        let answer = crate::requests::send(&client_of(&service), request).unwrap();
+
+        let sent = service.request();
+        assert_eq!(sent.method, Method::GET);
+        assert_eq!(sent.path, format!("responses/{ID}"));
+        assert!(sent.body.is_empty());
+        assert_eq!(answer.response_id.as_deref(), Some(ID), "{status}");
+        let wanted = is_open.then_some(token);
+        assert_eq!(answer.continuation_token, wanted, "{status}");
+        assert_eq!(answer.text(), if is_open { "" } else { TEXT }, "{status}");
+    }
+}

@@ -23,3 +23,8 @@ pub use client::{GeminiChatClient, GeminiChatClientBuilder};
 pub use embedding::{GeminiEmbeddingClient, GeminiEmbeddingClientBuilder};
 pub use request::RequestBody;
 pub use response::{GeminiAnswer, GeminiPart};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

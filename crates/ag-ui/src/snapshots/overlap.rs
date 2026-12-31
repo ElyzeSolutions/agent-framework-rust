@@ -111,8 +111,20 @@ impl Mark {
     }
 }
 
-/// How many messages at the start of `sent` are stored already.
+/// How many messages at the start of `sent` are new for nobody, for a request that adds to the stored conversation.
 fn known_part(stored: &[JsonMap], sent: &[JsonMap]) -> Result<usize> {
+    let known = known_messages(stored, sent)?;
+    let last = sent
+        .last()
+        .filter(|last| protocol_role(last.get("role")) == "user");
+    // The last message is a question without an id: the person asks the same again.
+    let is_new =
+        known == sent.len() && last.is_some_and(|last| first_text(last, &["id"]).is_none());
+    Ok(if is_new { known - 1 } else { known })
+}
+
+/// How many messages at the start of `sent` are stored already.
+pub(crate) fn known_messages(stored: &[JsonMap], sent: &[JsonMap]) -> Result<usize> {
     let mut contents = HashMap::new();
     let mut mark = |message: &JsonMap| -> Result<Mark> {
         let content = content_of(message.clone())?;
@@ -123,9 +135,6 @@ fn known_part(stored: &[JsonMap], sent: &[JsonMap]) -> Result<usize> {
             content: *contents.entry(content).or_insert(next),
         })
     };
-    let is_question = sent
-        .last()
-        .is_some_and(|last| protocol_role(last.get("role")) == "user");
     let stored: Vec<Mark> = stored.iter().map(&mut mark).collect::<Result<_>>()?;
     let sent: Vec<Mark> = sent.iter().map(&mut mark).collect::<Result<_>>()?;
     let Some(first) = sent.first() else {
@@ -151,10 +160,7 @@ fn known_part(stored: &[JsonMap], sent: &[JsonMap]) -> Result<usize> {
             best = best.max(same);
         }
     }
-    // The last message is a question without an id: the person asks the same again.
-    let is_new =
-        is_question && best == sent.len() && sent.last().is_some_and(|last| last.id.is_none());
-    Ok(if is_new { best - 1 } else { best })
+    Ok(best)
 }
 
 /// The content of a message without its id, with one name for each field.

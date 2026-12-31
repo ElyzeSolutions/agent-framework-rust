@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "The list of owners with weak references does not exist in Rust. Each executor and each session has its own mark, which lives as long as they do (see `Owner` in core and its tests)."
+tests = [
+    "ag-ui/tests/ag_ui/test_identity_owners.py::test_identity_owners_find_an_object_by_identity",
+    "ag-ui/tests/ag_ui/test_identity_owners.py::test_identity_owners_forget_an_object_when_it_is_collected",
+    "ag-ui/tests/ag_ui/test_identity_owners.py::test_identity_owners_do_not_keep_an_object_alive",
+    "ag-ui/tests/ag_ui/test_identity_owners.py::test_identity_owners_rebinding_keeps_one_entry_with_the_latest_owner",
+    "ag-ui/tests/ag_ui/test_identity_owners.py::test_identity_owners_ignore_an_entry_that_belongs_to_another_object",
+    "ag-ui/tests/ag_ui/test_identity_owners.py::test_identity_owners_replace_an_entry_that_belongs_to_another_object",
+    "ag-ui/tests/ag_ui/test_identity_owners.py::test_identity_owners_obsolete_cleanup_keeps_the_entry_of_a_newer_object",
+]

@@ -274,7 +274,12 @@ impl SessionStore for FoundrySessionStore {
         Box::pin(async move {
             let id = key.session_id();
             let store = self.open().await?;
-            store.delete(id, None, self.call.as_ref()).await?;
+            if !store.delete(id, None, self.call.as_ref()).await? {
+                // A caller can write the id, so the log does not get it.
+                tracing::debug!(
+                    "There is no such agent session in the state store, so nothing is deleted."
+                );
+            }
             let mut known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
             known.remove(id);
             Ok(())

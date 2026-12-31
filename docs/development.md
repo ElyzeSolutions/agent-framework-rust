@@ -9,9 +9,15 @@ cargo clippy --locked -p agent-framework-rust-hyperlight --all-targets -- -D war
 cargo test --locked
 ```
 
-The feature `wasm` of Hyperlight needs a special build: [hyperlight.md](hyperlight.md).
+`rust-toolchain.toml` names the Rust version. The checks of all features need the library of DuckDB and load the SDK of Foundry Local.
+The feature `wasm` of Hyperlight is not in them, because it needs a build of its own: [hyperlight.md](hyperlight.md).
 
-`rust-toolchain.toml` names the Rust version.
+```bash
+.github/features.sh agent-framework-rust-openai    # one crate alone, without and with its default features; without a name: each crate
+cargo deny check                                   # licences and known problems of the crates of others
+```
+
+[releasing.md](releasing.md) explains a release and the parts of a new crate.
 
 ## Rules for the code
 
@@ -19,6 +25,8 @@ The feature `wasm` of Hyperlight needs a special build: [hyperlight.md](hyperlig
 - Public items have a short description in simple English.
 - Library code does not panic. `Cargo.toml` has the lints that check this.
 - A new dependency needs a reason in the pull request.
+- A client gets its TLS library only with the feature `reqwest`. A driver, a server or an exporter has a feature or a crate of its own.
+- The tests need `agent-framework-rust-testkit`, which is not on crates.io. So they are in the repository and not in the packages.
 
 ## Tests
 

@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use agent_framework_core::types::Result;
 
 use super::bindings::Marked;
+use super::conflict::WorkflowConflict;
 use super::run::HostedWorkflowRun;
 use super::state::{Record, Status, damaged};
 
@@ -19,6 +20,13 @@ impl HostedWorkflowRun {
             return;
         }
         if let Err(error) = self.delete_old_states().await {
+            if WorkflowConflict::find(&error).is_some() {
+                // Another process did the same work. That is no problem, so nobody must look at it.
+                tracing::debug!(
+                    "Another request changed old native workflow state first; a later claim cleans it up"
+                );
+                return;
+            }
             tracing::warn!(
                 kind = ?error.kind(),
                 "Failed to reclaim superseded native workflow state; a later claim can retry cleanup"

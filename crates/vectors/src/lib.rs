@@ -7,7 +7,7 @@
 //! - [`tools`]: search, get, upsert and delete as tools for a model.
 //! - [`providers`]: a collection, a history or a memory for an agent.
 //! - [`InMemoryStore`]: a store for tests and small programs.
-//! - [`store`]: the contract for the author of a store. [`conformance`] has the tests that each store runs.
+//! - [`store`]: the contract for the author of a store. `conformance` has the tests that each store runs.
 //!
 //! ```
 //! use agent_framework_vectors::{Collection, Definition, Field, FieldType, Filter, InMemoryStore, Search};
@@ -66,3 +66,8 @@ pub use json::read_options;
 pub use key::Key;
 pub use memory::InMemoryStore;
 pub use store::{Order, SearchMode, SearchResult, SearchResults};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

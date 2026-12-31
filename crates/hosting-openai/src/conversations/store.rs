@@ -92,7 +92,8 @@ pub trait ConversationStore: Send + Sync {
     ) -> BoxFuture<'a, Result<bool>>;
 }
 
-/// Keeps the conversations that were used last in memory. They are gone with the process.
+/// Keeps the conversations that were used last in memory. They are gone with the process. A person with many conversations loses the own
+/// old ones, and not the ones of others.
 #[derive(Debug)]
 pub struct MemoryConversations {
     rows: Shelf<(Owner, String), Arc<Mutex<Row>>>,
@@ -118,7 +119,7 @@ impl MemoryConversations {
     #[must_use]
     pub fn new(limits: ShelfLimits) -> Self {
         Self {
-            rows: Shelf::new(limits),
+            rows: Shelf::new(limits).shared_by(|(owner, _): &(Owner, String)| Some(owner.clone())),
             begun: Mutex::default(),
         }
     }

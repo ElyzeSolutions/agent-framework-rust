@@ -15,7 +15,9 @@ use crate::json::{first_text, is_filled};
 pub use builder::SnapshotBuilder;
 pub use key::{ThreadKey, session_id};
 pub use overlap::extend_history;
-pub use results::place_results;
+#[cfg(feature = "workflows")]
+pub(crate) use overlap::known_messages;
+pub(crate) use results::place_results;
 pub use session::ThreadSession;
 pub(crate) use session::{question_id, run_started};
 pub use store::{MemorySnapshots, SnapshotStore, ThreadSnapshot};

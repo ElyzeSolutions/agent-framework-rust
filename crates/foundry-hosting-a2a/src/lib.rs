@@ -42,3 +42,8 @@ pub use workflow::A2AWorkflowHost;
 
 /// All that a caller learns about a failure inside.
 const FAILED: &str = "The agent could not complete the request.";
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

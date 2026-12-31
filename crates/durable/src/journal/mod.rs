@@ -21,7 +21,7 @@ pub use store::{JournalNote, JournalStore, MemoryJournal, SavedNote, TurnKey};
 pub use turn::{Left, TurnJournal};
 
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use agent_framework_core::types::Result;
@@ -32,12 +32,16 @@ use record::Record;
 
 /// How many times two workers can meet at one record before one of them waits.
 const MEETINGS: u32 = 5;
+/// A program removes old notes this often.
+const PURGE: Duration = Duration::from_hours(1);
 
 /// The notes about turns, with the rules for them. A clone uses the same store.
 #[derive(Clone)]
 pub struct Journal {
     store: Arc<dyn JournalStore>,
     clock: Arc<dyn Clock>,
+    /// The last time that this program removed old notes.
+    purged: Arc<Mutex<Option<SystemTime>>>,
     /// A worker that wrote nothing for this time is dead. Default: 60 seconds.
     pub lease: Duration,
     /// Notes stay for this time after the last write. Default: 24 hours.
@@ -87,6 +91,7 @@ impl Journal {
         Self {
             store,
             clock: Arc::new(SystemClock),
+            purged: Arc::default(),
             lease: Duration::from_mins(1),
             keep: Duration::from_hours(24),
             attempts: 10,
@@ -150,7 +155,23 @@ impl Journal {
         self.store.remove_session(session).await
     }
 
+    /// True once in an hour, for all clones together, and the first time.
+    pub(crate) fn is_purge_due(&self) -> bool {
+        let now = self.clock.wall();
+        let mut last = self.purged.lock().unwrap_or_else(PoisonError::into_inner);
+        let is_due = last.is_none_or(|last| {
+            // A clock that went back must not stop this.
+            now.duration_since(last).map_or(true, |time| time >= PURGE)
+        });
+        if is_due {
+            *last = Some(now);
+        }
+        is_due
+    }
+
     /// Removes the notes that are older than [`Journal::keep`]. A store that forgets alone does nothing here.
+    ///
+    /// A durable agent does this once in an hour.
     ///
     /// # Errors
     /// The store does not answer.

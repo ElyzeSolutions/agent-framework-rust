@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-hyperlight"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "hyperlight", "sandbox"]
+categories = ["artificial-intelligence", "virtualization"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_hyperlight"
@@ -34,9 +39,9 @@ tokio = { workspace = true, features = ["macros", "rt", "sync"] }
 tracing.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-agent.workspace = true
-agent-framework-rust-core = { workspace = true, features = ["testkit"] }
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-agent = { path = "../agent" }
+agent-framework-rust-core = { path = "../core", features = ["testkit"] }
+agent-framework-rust-testkit = { path = "../testkit" }
 base64.workspace = true
 futures-util.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util", "time"] }

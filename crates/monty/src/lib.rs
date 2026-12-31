@@ -52,3 +52,8 @@ pub mod parts {
     pub use super::texts::{describe, instructions};
     pub use agent_framework_tools::sandbox::WalkLimits;
 }
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

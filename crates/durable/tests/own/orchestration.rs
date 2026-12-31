@@ -1,6 +1,9 @@
 //! A turn that waits for a person, with a real agent, the worker and the scheduler in memory.
 
 mod decisions;
+mod emulator;
+mod ready;
+mod together;
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -50,7 +53,21 @@ fn model(rounds: usize) -> FakeClient {
             say(format!("done: {last}"))
         }
     };
-    FakeClient::new(std::iter::repeat_n(Reply::decide(rule), 20))
+    FakeClient::new(std::iter::repeat_n(Reply::decide(rule), 100))
+}
+
+/// The agent with the tool `send`, which needs an approval and writes down what it does.
+fn clerk(model: &FakeClient, sent: &Arc<Mutex<Vec<Value>>>, clock: &ManualClock) -> DurableAgent {
+    let list = Arc::clone(sent);
+    let send = tool("send", &["to"], move |arguments| {
+        list.lock().unwrap().push(json!(arguments));
+        "sent".to_owned()
+    });
+    let agent = ChatAgent::builder(model.clone())
+        .name("clerk")
+        .tools(vec![send.needs_approval()]);
+    let agent = DurableAgent::new(Arc::new(agent.build().unwrap())).unwrap();
+    agent.with_clock(Arc::new(clock.clone()))
 }
 
 /// Runs the agent with decisions. The input is the text for the agent.
@@ -75,21 +92,9 @@ fn code(
 impl Desk {
     async fn open(rounds: usize, decisions: Decisions) -> Self {
         let (model, sent) = (model(rounds), Arc::<Mutex<Vec<Value>>>::default());
-        let list = Arc::clone(&sent);
-        let send = tool("send", &["to"], move |arguments| {
-            list.lock().unwrap().push(json!(arguments));
-            "sent".to_owned()
-        });
-        let agent = ChatAgent::builder(model.clone())
-            .name("clerk")
-            .tools(vec![send.needs_approval()]);
         let clock = ManualClock::new();
-        let agent = DurableAgent::new(Arc::new(agent.build().unwrap())).unwrap();
         let mut tasks = Tasks::new();
-        agent
-            .with_clock(Arc::new(clock.clone()))
-            .register(&mut tasks)
-            .unwrap();
+        clerk(&model, &sent, &clock).register(&mut tasks).unwrap();
         tasks
             .orchestration("send", "", [], code(decisions))
             .unwrap();

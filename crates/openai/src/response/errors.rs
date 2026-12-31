@@ -62,6 +62,16 @@ pub struct Interrupted {
     pub events: usize,
 }
 
+impl Interrupted {
+    /// An answer without an id.
+    pub(crate) fn after(events: usize) -> Self {
+        Self {
+            response_id: None,
+            events,
+        }
+    }
+}
+
 /// The content filter of the service stopped a request. It is a detail of the error.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]

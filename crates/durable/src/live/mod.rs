@@ -1,8 +1,18 @@
 //! What a program sees of a turn while it runs.
+//!
+//! - [`TurnListener`]: code in the worker gets each part of an answer.
+//! - [`LiveChannel`]: other programs read the parts, can come back after a break, and can stop the turn.
 
+mod channel;
+mod memory;
 mod raw;
+mod sink;
+
+pub use channel::{LiveChannel, LiveEvent, LiveKind, LivePage};
+pub use memory::MemoryLive;
 
 pub(crate) use raw::{answer_without_raw, update_without_raw};
+pub(crate) use sink::LiveTurn;
 
 use std::fmt;
 

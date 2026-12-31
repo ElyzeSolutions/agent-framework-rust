@@ -7,16 +7,26 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-azure-storage"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "azure", "storage"]
+categories = ["artificial-intelligence", "database"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_azure_storage"
+
+[features]
+default = ["reqwest"]
+# The ready transport that sends with reqwest. Without it, the program brings a transport.
+reqwest = ["agent-framework-rust-transport/reqwest"]
 
 [dependencies]
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
 # Two saves of one session wait for each other.
 agent-framework-rust-hosting.workspace = true
-agent-framework-rust-transport.workspace = true
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
 base64.workspace = true
 # The service wants an HMAC-SHA256 on each request that uses the key of the account.
 hmac.workspace = true
@@ -28,7 +38,7 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-testkit = { path = "../testkit" }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
 
 [lints]

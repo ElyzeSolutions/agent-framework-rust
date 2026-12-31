@@ -1,0 +1,8 @@
+[[exclude]]
+reason = "The test measures the memory of a real Chromium browser that shows the web files of Microsoft, and three helpers read its list of processes. The Rust package has the same web files without a change."
+tests = [
+  "devui/tests/devui/test_ui_memory_regression.py::test_parse_posix_process_rows",
+  "devui/tests/devui/test_ui_memory_regression.py::test_parse_windows_process_rows",
+  "devui/tests/devui/test_ui_memory_regression.py::test_sample_peak_renderer_rss_mb_uses_browser_process_tree",
+  "devui/tests/devui/test_ui_memory_regression.py::test_devui_streaming_renderer_memory_is_bounded",
+]

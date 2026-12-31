@@ -3,7 +3,7 @@
 use std::fmt;
 
 use agent_framework_core::ResponseFormat;
-use agent_framework_core::types::AgentResponse;
+use agent_framework_core::types::{AgentResponse, Result};
 use serde_json::Value;
 
 /// The answer of a turn. `Debug` shows no text.
@@ -25,6 +25,17 @@ impl RunAnswer {
             value: None,
             message_count: None,
         }
+    }
+
+    /// The JSON of the framework, as an entity gives it to a caller that waits.
+    pub(crate) fn to_json(&self) -> Result<Value> {
+        let mut json = serde_json::to_value(&self.response)?;
+        if let Some(value) = &self.value
+            && let Some(json) = json.as_object_mut()
+        {
+            json.insert("value".to_owned(), value.clone());
+        }
+        Ok(json)
     }
 
     /// Fills the value when the caller asked for a form. `None`: the agent answered in another form.

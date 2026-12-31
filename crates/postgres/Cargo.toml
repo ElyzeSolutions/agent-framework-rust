@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-postgres"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "postgres", "pgvector"]
+categories = ["artificial-intelligence", "database"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_postgres"
@@ -30,8 +35,8 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-sql = { workspace = true, features = ["testing"] }
-agent-framework-rust-vectors = { workspace = true, features = ["conformance"] }
+agent-framework-rust-sql = { path = "../sql", features = ["testing"] }
+agent-framework-rust-vectors = { path = "../vectors", features = ["conformance"] }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
 
 [lints]

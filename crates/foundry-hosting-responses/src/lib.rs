@@ -22,3 +22,8 @@ pub use store::{
     FileResponses, ItemPage, MemoryResponses, ResponseOwner, ResponseStore, ServiceResponses,
 };
 pub use workflow::ResponsesWorkflowHost;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

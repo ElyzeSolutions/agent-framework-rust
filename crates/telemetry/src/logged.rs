@@ -9,7 +9,7 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{
     Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatClient, ChatOptions, ChatRequest,
-    ChatStream, ClientInfo, ResponseStream, RunRequest, StreamWatch, Tool,
+    ChatStream, ClientInfo, OwnState, ResponseStream, RunRequest, StreamWatch, Tool,
 };
 use serde_json::Value;
 use tracing::{Level, debug, error, trace};
@@ -112,6 +112,10 @@ impl Agent for LoggedAgent {
 
     fn history_keys(&self) -> Vec<String> {
         self.0.history_keys()
+    }
+
+    fn own_state(&self) -> Option<&dyn OwnState> {
+        self.0.own_state()
     }
 
     fn runs_middleware(&self) -> bool {

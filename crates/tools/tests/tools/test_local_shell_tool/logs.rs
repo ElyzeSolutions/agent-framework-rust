@@ -264,6 +264,11 @@ async fn test_shell_logging_workdir_probe_overflow_is_not_a_timeout() {
 
 #[tokio::test]
 async fn test_shell_logging_workdir_probe_preserves_pwd() {
+    // The model chose this folder, so only a program that allows private data has it in the log.
+    let test = "test_local_shell_tool::logs::test_shell_logging_workdir_probe_preserves_pwd";
+    if !in_another_process(test, &[("ENABLE_SENSITIVE_DATA", "true")]) {
+        return;
+    }
     let records = Records::start();
     let folder = tempdir().unwrap();
     let actual = folder.path().join("real");

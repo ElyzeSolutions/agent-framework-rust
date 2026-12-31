@@ -421,7 +421,11 @@ impl Agent for Holds {
 /// Most agents have the same key for their approvals. The agent inside has a session of its own, so the two never meet.
 #[tokio::test]
 async fn a_workflow_as_a_tool_shares_the_session_of_an_agent_with_the_same_approval_key() {
-    let holds: Arc<dyn Agent> = Arc::new(Holds::default());
+    let info = AgentInfo {
+        id: "holds".to_owned(),
+        ..AgentInfo::default()
+    };
+    let holds: Arc<dyn Agent> = Arc::new(Holds(info));
     let agent = WorkflowBuilder::new(&holds).build().unwrap().as_agent();
     let tool = AgentTool::new(agent.build().unwrap()).name("ask");
     let tool = tool.shares_session().build().unwrap();

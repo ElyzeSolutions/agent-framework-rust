@@ -12,6 +12,7 @@ mod function;
 mod json;
 mod limits;
 mod list;
+mod memories;
 mod output;
 mod parts;
 mod problem;
@@ -208,11 +209,11 @@ impl Tool {
         }
     }
 
-    /// The memories of the agents that the tool can start, see [`Agent::state_ids`].
+    /// The memories of the agents that the tool can start, see [`Agent::state_ids`]. Agents can be tools of each other.
     #[must_use]
     pub fn state_ids(&self) -> Vec<StateId> {
         match &self.0.runner {
-            ToolRunner::Local(body) => body.state_ids(),
+            ToolRunner::Local(body) => memories::once(self, || body.state_ids()),
             ToolRunner::Host | ToolRunner::Service(_) => Vec::new(),
         }
     }

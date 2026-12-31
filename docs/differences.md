@@ -154,6 +154,21 @@ This file lists what this version does in another way on purpose.
 - A vector has numbers of 32 bits without another choice. Python takes 64 bits.
 - The database that a program gives has its own transactions. Python writes into an open transaction of the program.
 
+**Oracle**
+
+- The driver is the one of Oracle for Rust. It has only beta versions until now. It needs no client library, so the store has no feature.
+- The builder has a method for each option that the store uses. A program that needs another option of the driver opens the connections
+  itself.
+- Connections open when an operation needs them, so `ORACLE_MIN` and the other settings for a pool of the driver mean nothing.
+  `ORACLE_MAX` is the limit.
+- `ORACLE_ACCESS_TOKEN` does not count when the program gives a password. In Python the driver gets both.
+- When two callers make the same new record at the same time, the second write starts again and replaces the record. In Python it is an
+  error.
+- Texts are compared byte by byte, also when the database has another setting. So a write to the key `a` never changes the record `A`.
+- A text that is no UUID in a filter on a field of UUIDs is an error. In Python no record is equal to it.
+- A filter like `> 2.5` on a column of whole numbers is an error, as in Python. The other stores here can answer it.
+- The error of the server has its number. Its text is there only for kinds that cannot have a value of a record in it.
+
 ## Anthropic client
 
 **Contents and answers**

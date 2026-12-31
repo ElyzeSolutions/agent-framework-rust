@@ -34,6 +34,8 @@ futures-core = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 hmac = "0.13"
 http = "1"
+# The driver of Oracle. It has no stable version yet, and a new one can change its names, so a program gets exactly this one.
+oracledb = "=26.0.0-beta.7"
 percent-encoding = "2"
 reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls", "stream"] }
 regex = "1"

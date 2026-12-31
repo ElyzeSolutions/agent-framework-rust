@@ -58,6 +58,10 @@ features! {
     MEM0 = 69, "mem0";
     /// The client of Microsoft Purview was used.
     PURVIEW = 70, "purview";
+    /// An agent was made from a definition.
+    DECLARATIVE_AGENT = 75, "declarative.agent";
+    /// A workflow was made from a definition.
+    DECLARATIVE_WORKFLOW = 76, "declarative.workflow";
     /// The memory in Azure Cosmos DB took part in a run.
     AZURE_COSMOS_MEMORY = 82, "azure_cosmos_memory";
     /// The client of NVIDIA sent a request.

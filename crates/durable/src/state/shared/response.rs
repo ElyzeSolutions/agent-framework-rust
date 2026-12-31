@@ -162,8 +162,9 @@ impl StoredResponse {
         if let Some(usage) = self.0.get("usage") {
             core.insert("usage_details".to_owned(), usage_to_core(usage)?);
         }
-        let mut response = AgentResponse::deserialize(Value::Object(core)).map_err(|error| {
-            invalid("A stored answer has no form that this program can read.").with_source(error)
+        let mut response = AgentResponse::deserialize(Value::Object(core)).map_err(|_| {
+            // The text of the error can have a part of the answer.
+            invalid("A stored answer has no form that this program can read.")
         })?;
         response.messages = messages_to_core(&self.0, Owner::Answer)?;
         if let Token::Ours(token) = self.token()? {

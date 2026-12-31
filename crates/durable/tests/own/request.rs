@@ -1,6 +1,6 @@
 mod compose;
 
-use agent_framework_durable::RunRequest;
+use agent_framework_durable::{DurableSession, RunRequest, SessionState};
 use chrono::{TimeZone, Utc};
 use serde_json::{Value, json};
 
@@ -104,12 +104,24 @@ fn a_time_is_read_with_and_without_a_zone() {
 #[test]
 fn an_error_does_not_show_the_request() {
     let request = json!({"correlationId": "id", "wait_for_response": "private"});
-    let error = RunRequest::from_json(request).unwrap_err();
-    let mut texts = format!("{error} {error:?}");
-    let mut next = std::error::Error::source(&error);
-    while let Some(source) = next {
-        texts = format!("{texts} {source} {source:?}");
-        next = source.source();
+    let request = RunRequest::from_json(request).map(drop);
+    let session = json!({"type": "session", "session_id": "s", "state": "private"});
+    let session = serde_json::from_value::<DurableSession>(session).map(drop);
+    let mut message = RunRequest::new("", "id").unwrap();
+    let context = json!({"role": "user", "contents": [{"type": "text", "text": ["private"]}]});
+    message.context_messages = Some(vec![context.as_object().unwrap().clone()]);
+    let message = SessionState::new().new_messages(&message).unwrap();
+    let errors: [Box<dyn std::error::Error>; 3] = [
+        Box::new(request.unwrap_err()),
+        Box::new(session.unwrap_err()),
+        Box::new(message.messages().unwrap_err()),
+    ];
+    for error in &errors {
+        let mut next = Some(error.as_ref());
+        while let Some(error) = next {
+            let text = format!("{error} {error:?}");
+            assert!(!text.contains("private"), "{text}");
+            next = error.source();
+        }
     }
-    assert!(!texts.contains("private"), "{texts}");
 }

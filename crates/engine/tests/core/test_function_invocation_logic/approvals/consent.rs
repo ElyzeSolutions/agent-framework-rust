@@ -66,7 +66,7 @@ async fn approved(
         return first;
     }
     let requests = asked(&first.response().messages);
-    assert!(!requests.is_empty());
+    assert_ne!(requests.len(), 0);
     let text = (!text.is_empty()).then(|| Content::text(text));
     let answers = text.into_iter().chain(requests.iter().map(yes)).collect();
     play(Some(vec![user(answers)])).run(is_streamed).await

@@ -202,7 +202,7 @@ async fn test_stateless_pause_response_ownership_scans_contents_linearly() {
         "old",
         "old result",
     )]));
-    in_time(assert_inert(messages)).await;
+    in_time(Box::pin(assert_inert(messages))).await;
 }
 
 #[tokio::test]

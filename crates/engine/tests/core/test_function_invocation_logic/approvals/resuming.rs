@@ -272,7 +272,7 @@ async fn test_second_generation_tools_preserve_middleware_on_approval_resume() {
             answer(vec![empty_call("3", "guarded_tool")]),
             say(DONE),
         ]);
-        let agent = FakeAgent::new(&client, &[first.clone()]);
+        let agent = FakeAgent::new(&client, std::slice::from_ref(&first));
         let agent = agent.middleware(middleware.clone());
         let session = Session::new();
         let first_run = agent

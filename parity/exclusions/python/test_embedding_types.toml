@@ -1,0 +1,3 @@
+[[exclude]]
+reason = "The list of embeddings cannot be null in Rust."
+tests = ["core/tests/core/test_embedding_types.py::test_generated_none_embeddings_creates_empty_list"]

@@ -27,6 +27,7 @@ use bytes::Bytes;
 pub use errors::{Interrupted, ServiceError, no_answer, service_error};
 pub use json::RawJson;
 
+pub(crate) use blocks::CODE_TOOL;
 pub(crate) use stream::read_turn;
 
 /// What the parser must know about the request and the head of its answer.
@@ -37,6 +38,8 @@ pub struct AnswerContext {
     pub headers: http::HeaderMap,
     /// The name of the tool that runs shell commands on this machine.
     pub local_shell: Option<String>,
+    /// The program has a tool with the name `code_execution_tool`. Without one, a call with this name is code for the sandbox.
+    pub has_code_tool: bool,
     /// How the events are cut.
     pub framing: Framing,
 }
@@ -47,6 +50,7 @@ impl fmt::Debug for AnswerContext {
         f.debug_struct("AnswerContext")
             .field("headers", &HeaderNames(&self.headers))
             .field("local_shell", &self.local_shell)
+            .field("has_code_tool", &self.has_code_tool)
             .field("framing", &self.framing)
             .finish()
     }

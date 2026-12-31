@@ -87,11 +87,15 @@ impl AnswerContext {
 
 /// Reads a whole body with a status of success.
 ///
-/// An answer with the state `failed`, `incomplete` or `cancelled` is a result and no error. [`AnswerFacts`] says why it ended.
+/// An answer with the state `failed`, `incomplete` or `cancelled` is a result and no error. [`AnswerFacts`] says why it ended. When it
+/// has a call for this program, it is an error, because the call must not run. A call in an answer that is not ready is only there for
+/// information.
 ///
 /// # Errors
 ///
-/// The body is not an answer of the Responses API, or an item of the computer tool breaks its rules.
+/// The body is not an answer of the Responses API, or an item of the computer tool breaks its rules. Or the answer has a call for this
+/// program and did not end as `completed`. The kind is [`ResponseInvalidated`](agent_framework_core::types::ErrorKind::ResponseInvalidated)
+/// then.
 pub fn read_body(body: &[u8], context: &AnswerContext) -> Result<ChatResponse> {
     whole::read(&RawJson(Bytes::copy_from_slice(body)), context)
 }
@@ -99,7 +103,8 @@ pub fn read_body(body: &[u8], context: &AnswerContext) -> Result<ChatResponse> {
 /// Reads the events of a body with a status of success. The final answer is all updates together.
 ///
 /// Each event gives one update at once. The stream ends with an error when the service sends one, and also when the body ends before
-/// the answer does. Such an error has [`Interrupted`] as a detail. The updates before it are not a complete answer.
+/// the answer does. Such an error has [`Interrupted`] as a detail. The updates before it are not a complete answer. A call for this program
+/// needs the state `completed`, as in [`read_body`].
 pub fn read_events(body: Body, context: AnswerContext) -> ChatStream {
     stream::read(body, reading::Reading::new(context))
 }

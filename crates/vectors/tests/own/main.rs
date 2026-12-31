@@ -2,5 +2,6 @@
 #![cfg(test)]
 
 mod faulty;
+mod history;
 mod shared_cache;
 mod test_conformance;

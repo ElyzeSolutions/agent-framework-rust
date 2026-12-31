@@ -73,7 +73,7 @@ fn input_audio_buffer_append_message_constructor_sets_content() {
 fn input_audio_buffer_append_message_properties_roundtrip() {
     let mut message = ClientMessage::append_audio(Content::data([1, 2, 3], "audio/pcm"));
     let later = Content::data([4, 5, 6], "audio/wav");
-    message.action = ClientAction::AppendAudio(later.clone());
+    message.action = ClientAction::AppendAudio(Box::new(later.clone()));
     assert_eq!(audio_of(&message), &later);
 }
 

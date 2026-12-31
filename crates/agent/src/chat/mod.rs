@@ -9,6 +9,7 @@ mod record;
 mod run;
 mod setup;
 mod source;
+mod stopped;
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -17,13 +18,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, ChatClient, ChatOptions, RunRequest, Tool,
+    Agent, AgentInfo, AgentStream, ChatClient, ChatOptions, RunRequest, Tool, ToolSource,
 };
 use agent_framework_engine::ToolLoop;
 
 pub use builder::ChatAgentBuilder;
 pub use finish::run_end;
 pub use setup::OwnKeys;
+pub use stopped::SaveStoppedRuns;
 
 use crate::{AgentTool, Providers};
 use builder::Settings;
@@ -105,6 +107,12 @@ impl ChatAgent {
         &self.0.providers
     }
 
+    /// The tool sources, for example servers with tools.
+    #[must_use]
+    pub fn tool_sources(&self) -> &[Arc<dyn ToolSource>] {
+        &self.0.settings.sources
+    }
+
     /// Opens all tool sources in their order, so that a program sees a failure at its start. Without it each source opens itself in
     /// the first run.
     ///
@@ -171,6 +179,18 @@ impl Agent for ChatAgent {
 
     fn approval_keys(&self) -> Vec<String> {
         setup::approval_keys(&self.0.settings.middleware)
+    }
+
+    fn provider_keys(&self) -> Vec<String> {
+        let providers = self.0.providers.iter();
+        providers.map(|provider| provider.id().to_owned()).collect()
+    }
+
+    fn history_keys(&self) -> Vec<String> {
+        let histories = self.0.providers.histories();
+        histories
+            .map(|history| history.store.id().to_owned())
+            .collect()
     }
 }
 

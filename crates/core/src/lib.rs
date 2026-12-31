@@ -18,6 +18,7 @@ mod cache;
 mod client;
 mod clock;
 mod compaction;
+mod confirm;
 pub mod embedding;
 mod middleware;
 mod observer;
@@ -43,6 +44,7 @@ pub use cache::CacheStore;
 pub use client::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
 pub use clock::{Clock, SystemClock};
 pub use compaction::{CompactionContext, CompactionStrategy, PreparedCompaction};
+pub use confirm::{confirm_answer, confirm_end, is_local_call};
 pub use middleware::{
     AgentContext, ChatContext, Endpoint, GateAnswer, Halt, Middleware, MiddlewareFuture,
     MiddlewareSet, Next, Stage, ToolCall, ToolGate, from_fn,
@@ -54,7 +56,7 @@ pub use options::{
 pub use progress::{Progress, ProgressReader};
 pub use provider::{
     Checkpoint, ContextProvider, FinishedTurn, History, HistoryBudget, HistoryStore, LoadedHistory,
-    SaveContext, Turn,
+    SaveContext, Turn, stored_json,
 };
 pub use run::{
     CallPurpose, FinalReason, MessageSource, ModelCallInfo, PartialRun, RunControl, RunLimits,

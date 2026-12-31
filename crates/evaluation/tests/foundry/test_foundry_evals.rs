@@ -1,5 +1,7 @@
 //! `tests/test_foundry_evals.py`: the results.
 
+mod workflows;
+
 use agent_framework_evaluation::{EvalResults, ResultCounts, RunStatus};
 
 fn counted(passed: u64, failed: u64, errored: u64) -> EvalResults {

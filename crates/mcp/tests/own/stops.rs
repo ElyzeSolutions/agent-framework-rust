@@ -183,3 +183,124 @@ async fn a_stop_ends_the_tools_that_load_others() {
     };
     assert_eq!(error.kind(), ErrorKind::Cancelled);
 }
+
+/// Starts a call that waits at the door, and stops to wait for the end of the server.
+async fn close_and_go_away(server: &McpServer, gate: &Gate) -> tokio::task::JoinHandle<()> {
+    let call = {
+        let server = server.clone();
+        tokio::spawn(async move {
+            let values = Values::new();
+            let call = server.call_tool("a", JsonMap::new(), &values);
+            call.await.unwrap();
+        })
+    };
+    in_time(gate.arrival()).await;
+    tokio::select! {
+        biased;
+        () = server.close() => panic!("close must wait for the call"),
+        () = settle() => {}
+    }
+    call
+}
+
+fn closes(fake: &FakeServer) -> Vec<String> {
+    let log = fake.log().into_iter();
+    log.filter(|line| line.starts_with("close ")).collect()
+}
+
+#[tokio::test]
+async fn a_link_closes_after_its_call_also_when_nobody_waits_for_it() {
+    let gate = Gate::new();
+    let fake = slow("tools/call", &gate);
+    let server = fake.server();
+    let call = close_and_go_away(&server, &gate).await;
+    assert!(closes(&fake).is_empty(), "the call still runs");
+    gate.open();
+    in_time(call).await.unwrap();
+    settle().await;
+    assert_eq!(closes(&fake), ["close 1"]);
+}
+
+#[tokio::test]
+async fn a_second_close_waits_for_the_first_one() {
+    let gate = Gate::new();
+    let fake = slow("tools/call", &gate);
+    let server = fake.server();
+    let call = close_and_go_away(&server, &gate).await;
+    let second = {
+        let server = server.clone();
+        tokio::spawn(async move { server.close().await })
+    };
+    settle().await;
+    assert!(!second.is_finished(), "the call still runs");
+    gate.open();
+    in_time(second).await.unwrap();
+    assert_eq!(closes(&fake), ["close 1"]);
+    in_time(call).await.unwrap();
+}
+
+/// A program can use the server again while the old link waits for its last call.
+#[tokio::test]
+async fn the_end_of_an_old_link_leaves_the_new_one_alone() {
+    let gate = Gate::new();
+    let fake = slow("tools/call", &gate);
+    let server = fake.server();
+    let call = close_and_go_away(&server, &gate).await;
+    let values = Values::new();
+    let again = server.call_tool("a", JsonMap::new(), &values);
+    in_time(again).await.unwrap();
+    gate.open();
+    in_time(call).await.unwrap();
+    settle().await;
+    assert_eq!(closes(&fake), ["close 1"]);
+    assert!(server.is_connected(&values).await.unwrap());
+    in_time(server.close()).await;
+    assert_eq!(closes(&fake), ["close 1", "close 2"]);
+}
+
+/// The first person has a call that does not end. The other connections must not wait for it.
+#[tokio::test]
+async fn one_slow_person_does_not_keep_the_other_links_open() {
+    let gate = Gate::new();
+    let fake = slow("tools/call", &gate);
+    let server = fake.builder().credentials(crate::sign_in());
+    let server = server.build().unwrap();
+    let call = {
+        let server = server.clone();
+        tokio::spawn(async move {
+            let values = crate::run_of("ann-1");
+            let call = server.call_tool("a", JsonMap::new(), &values);
+            call.await.unwrap();
+        })
+    };
+    in_time(gate.arrival()).await;
+    for token in ["ben-1", "cat-1"] {
+        server.connect(&crate::run_of(token)).await.unwrap();
+    }
+    tokio::select! {
+        biased;
+        () = server.close() => panic!("close must wait for the call"),
+        () = settle() => {}
+    }
+    let mut closed = closes(&fake);
+    closed.sort();
+    assert_eq!(closed, ["close 2", "close 3"]);
+    gate.open();
+    in_time(call).await.unwrap();
+    settle().await;
+    assert_eq!(closes(&fake).len(), 3);
+}
+
+#[tokio::test]
+async fn a_server_that_says_goodbye_is_not_asked_again() {
+    let gate = Gate::new();
+    let fake = slow("tools/call", &gate);
+    let server = fake.server();
+    let call = close_and_go_away(&server, &gate).await;
+    fake.tell(agent_framework_mcp::Notice::ToolsChanged);
+    gate.open();
+    in_time(call).await.unwrap();
+    settle().await;
+    assert_eq!(fake.connects(), 1);
+    assert_eq!(closes(&fake), ["close 1"]);
+}

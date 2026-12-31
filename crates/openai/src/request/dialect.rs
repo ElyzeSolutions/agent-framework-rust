@@ -25,7 +25,8 @@ pub trait Dialect: Send + Sync {
         None
     }
 
-    /// Changes the JSON of a tool that the service runs. It runs one time for each tool.
+    /// Changes the JSON of a tool that the service runs. It runs one time for each tool, also for a tool of the open option `tools`,
+    /// which can be a function.
     ///
     /// # Errors
     ///

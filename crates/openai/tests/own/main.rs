@@ -21,6 +21,7 @@ mod completion_streams;
 )]
 #[path = "../common/completions.rs"]
 mod completions;
+mod confirmed_calls;
 mod credentials;
 #[path = "../common/embeddings.rs"]
 mod embeddings;

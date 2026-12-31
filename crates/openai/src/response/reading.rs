@@ -1,6 +1,7 @@
 //! One streamed answer of the Responses API: the parser of its events, and all of its updates.
 
 use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Result};
+use agent_framework_core::{confirm_end, is_local_call};
 
 use super::AnswerContext;
 use super::collector::Collector;
@@ -42,6 +43,11 @@ impl ReadEvents for Reading {
     }
 
     fn finish(self) -> Result<ChatResponse> {
-        self.collector.finish(&self.parser.addresses)
+        let response = self.collector.finish(&self.parser.addresses)?;
+        let mut contents = response.messages.iter().flat_map(|it| &it.contents);
+        if contents.any(is_local_call) {
+            confirm_end(self.parser.end_reason.as_ref(), false)?;
+        }
+        Ok(response)
     }
 }

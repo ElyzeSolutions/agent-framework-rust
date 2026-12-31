@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Error, ErrorKind, Result};
 use tracing::warn;
 
 use super::Executor;
@@ -26,9 +26,16 @@ pub(super) struct Scope {
 pub(super) struct Done {
     sent: Vec<DataValue>,
     yielded: Vec<DataValue>,
+    /// A mistake that a method without a result found. The execution fails with it.
+    mistake: Option<Error>,
 }
 
 impl Done {
+    /// The result of the handler, or the first mistake that it did not see.
+    pub(super) fn result(&mut self, handler: Result<()>) -> Result<()> {
+        handler.and_then(|()| self.mistake.take().map_or(Ok(()), Err))
+    }
+
     pub(super) fn all(mut self) -> Vec<DataValue> {
         self.sent.append(&mut self.yielded);
         self.sent
@@ -130,7 +137,7 @@ impl Scope {
         self.write(|_| self.board.emit(event));
     }
 
-    pub(super) fn ask(&self, id: String, question: DataValue, answer: DataType) {
+    pub(super) fn ask(&self, id: &str, question: DataValue, answer: DataType) {
         if !self.executor.can_answer(question.data_type(), &answer) {
             warn!(
                 executor_id = %self.id,
@@ -140,14 +147,21 @@ impl Scope {
                 question.data_type(),
             );
         }
-        self.write(|_| {
-            self.board.ask(RequestInfo {
-                request_id: id,
+        self.write(|done| {
+            let is_new = self.board.ask(RequestInfo {
+                request_id: id.to_owned(),
                 source_executor_id: self.id.to_string(),
                 data: question,
                 response_type: answer,
             });
+            if !is_new {
+                done.mistake.get_or_insert_with(|| already_open(id));
+            }
         });
+    }
+
+    pub(super) fn is_open(&self, request_id: &str) -> bool {
+        self.board.is_open(request_id)
     }
 
     pub(super) async fn flush(&self) {
@@ -155,6 +169,13 @@ impl Scope {
             std::future::poll_fn(|context| self.board.poll_read(context)).await;
         }
     }
+}
+
+fn already_open(id: &str) -> Error {
+    let text = format!(
+        "A request with the ID '{id}' is still open. A second question needs an ID of its own."
+    );
+    Error::new(ErrorKind::InvalidValue, text)
 }
 
 /// Closes the scope also when the execution is dropped in the middle.

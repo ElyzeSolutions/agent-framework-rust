@@ -2,7 +2,8 @@
 
 use std::fmt;
 
-use agent_framework_core::types::{ChatResponse, Content, Message, Raw, Result, Role};
+use agent_framework_core::is_local_call;
+use agent_framework_core::types::{ChatResponse, Message, Raw, Result, Role};
 use http::StatusCode;
 
 use super::errors::{failed, invalidated, read_error, unreadable};
@@ -29,10 +30,9 @@ pub(super) fn read(json: &RawJson, context: &AnswerContext) -> Result<ChatRespon
         Some(serde_json::Value::Array(list)) => list,
         _ => Vec::new(),
     };
-    let shell = context.local_shell.as_deref();
     let contents: Vec<_> = list
         .into_iter()
-        .map(|block| blocks::whole(block, shell))
+        .map(|block| blocks::whole(block, context))
         .collect();
     if answer.text("stop_reason") != Some("tool_use") && contents.iter().any(is_local_call) {
         return Err(invalidated());
@@ -48,12 +48,6 @@ pub(super) fn read(json: &RawJson, context: &AnswerContext) -> Result<ChatRespon
         raw: Raw::new(json.clone()),
         ..ChatResponse::default()
     })
-}
-
-/// A call that this program must run. It must be complete.
-pub(super) fn is_local_call(content: &Content) -> bool {
-    let call = content.as_function_call();
-    call.is_some_and(|call| !call.informational_only)
 }
 
 #[derive(Debug)]

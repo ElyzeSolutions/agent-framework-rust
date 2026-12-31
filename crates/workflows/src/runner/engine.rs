@@ -9,6 +9,7 @@ use tracing::{info, warn};
 
 use super::{EdgeRunner, RunnerContext};
 use crate::checkpoint::checkpoint_error;
+use crate::run::SESSION;
 use crate::{CheckpointStorage, RunState, WorkflowCheckpoint, WorkflowGraph, WorkflowMessage};
 
 const EXECUTOR_STATE: &str = "_executor_state";
@@ -34,6 +35,8 @@ pub(crate) struct Progress {
     pub(crate) last_checkpoint: Option<String>,
     /// The last checkpoint before this run began.
     pub(crate) baseline: Option<String>,
+    /// The session of an agent that got the open questions.
+    pub(crate) owner: Option<String>,
     /// The checkpoint that this run restored.
     pub(crate) restored: Option<String>,
 }
@@ -61,6 +64,7 @@ impl Engine {
                 iteration: 0,
                 last_checkpoint: None,
                 baseline: None,
+                owner: None,
                 restored: None,
             }),
         })
@@ -112,7 +116,13 @@ impl Engine {
             let id = request.request_id.clone();
             checkpoint.pending_request_info_events.insert(id, request);
         }
-        checkpoint.iteration_count = self.progress().iteration;
+        let progress = self.progress();
+        checkpoint.iteration_count = progress.iteration;
+        if let Some(owner) = &progress.owner {
+            let owner = owner.as_str().into();
+            checkpoint.metadata.insert(SESSION.to_owned(), owner);
+        }
+        drop(progress);
         Ok(checkpoint)
     }
 
@@ -193,7 +203,9 @@ impl Engine {
             context.send(message);
         }
         for request in checkpoint.pending_request_info_events.into_values() {
-            context.board.ask(request);
+            if !context.board.ask(request) {
+                return Err(checkpoint_error("Two open requests have the same ID."));
+            }
         }
         let mut progress = self.progress();
         progress.iteration = checkpoint.iteration_count;

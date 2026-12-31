@@ -41,3 +41,22 @@ reason = "The test gives the tools as an iterator that can be read only one time
 tests = [
     "core/tests/core/test_middleware_with_agent.py::test_losing_run_tool_route_is_never_iterated",
 ]
+
+[[exclude]]
+reason = "In Python a check of an answer can run after the reader has seen the updates, and a warning says so. In Rust the check is a part of the method that holds the updates back, so this mistake cannot happen."
+tests = [
+    "core/tests/core/test_middleware_with_agent.py::TestChatAgentStreamingMiddleware::test_result_gate_without_buffer_logs_warning",
+    "core/tests/core/test_middleware_with_agent.py::TestChatAgentStreamingMiddleware::test_result_gate_attached_directly_to_stream_logs_warning",
+]
+
+[[exclude]]
+reason = "A context provider gives its middleware to `Turn::add_chat_middleware` or `Turn::add_tool_middleware`. The compiler refuses a middleware around a run."
+tests = [
+    "core/tests/core/test_middleware_with_agent.py::TestChatAgentMultipleMiddlewareOrdering::test_provider_added_agent_middleware_is_rejected",
+]
+
+[[exclude]]
+reason = "Python has two places for the tools of a run, a parameter and an option, and the parameter wins. In Rust a run has only one list."
+tests = [
+    "core/tests/core/test_middleware_with_agent.py::test_named_tools_parameter_wins_over_options_tools_entry",
+]

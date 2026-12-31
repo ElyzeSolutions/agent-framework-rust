@@ -29,7 +29,7 @@ pub enum ClientAction {
     /// Let the model answer now.
     Respond(Box<RealtimeResponseOptions>),
     /// Add sound to what the person says.
-    AppendAudio(Content),
+    AppendAudio(Box<Content>),
     /// The turn of the person ends here. It is only for a session without voice detection.
     CommitAudio,
     /// An event of the service that this version does not know, as it is.
@@ -79,7 +79,7 @@ impl ClientMessage {
     /// Adds sound to what the person says.
     #[must_use]
     pub fn append_audio(audio: Content) -> Self {
-        ClientAction::AppendAudio(audio).into()
+        ClientAction::AppendAudio(Box::new(audio)).into()
     }
 
     /// Ends the turn of the person.

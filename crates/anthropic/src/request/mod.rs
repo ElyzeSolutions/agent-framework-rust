@@ -16,9 +16,11 @@ mod marks;
 mod messages;
 mod options;
 mod reasoning;
+mod schema;
 mod tools;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Result};
 use agent_framework_core::{ChatOptions, ChatRequest, Instructions};
@@ -38,7 +40,7 @@ pub(crate) const MCP_BETA: &str = "mcp-client-2025-04-04";
 /// The body of a request before it is written.
 ///
 /// It is written as one JSON object with `fields`, `tools` and `messages`.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 #[non_exhaustive]
 pub struct RequestBody {
     /// All fields besides the two lists.
@@ -49,6 +51,19 @@ pub struct RequestBody {
     pub messages: Vec<Value>,
     /// The names of the beta features that the request uses. They go into a header, and at Amazon Bedrock into the body.
     pub betas: BTreeSet<String>,
+}
+
+/// The body can hold data of people and the token of an MCP server, so only names and sizes are shown.
+impl fmt::Debug for RequestBody {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let fields: Vec<_> = self.fields.keys().collect();
+        f.debug_struct("RequestBody")
+            .field("fields", &fields)
+            .field("tools", &self.tools.len())
+            .field("messages", &self.messages.len())
+            .field("betas", &self.betas)
+            .finish()
+    }
 }
 
 impl RequestBody {

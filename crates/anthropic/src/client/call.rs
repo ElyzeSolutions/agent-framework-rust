@@ -3,12 +3,13 @@
 //! The service pauses an answer that takes long (`pause_turn`). Then the client sends the answer back, and the service goes on. The
 //! caller sees one answer.
 
+use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::types::{ChatResponse, FinishReason, Result, UsageDetails};
 use agent_framework_core::{ChatOptions, ChatRequest, ChatStream, Delivery};
-use agent_framework_transport::{CallInfo, TransportRequest, TransportResponse};
+use agent_framework_transport::{CallInfo, HeaderNames, TransportRequest, TransportResponse};
 use http::Method;
 use http::header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
 use serde_json::Value;
@@ -22,8 +23,16 @@ const LONGEST_ERROR: usize = 1024 * 1024;
 const PAUSED: &str = "pause_turn";
 
 /// Headers for one call. Put them into the values of the run: `Values::new().with(ExtraHeaders(headers))`.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct ExtraHeaders(pub HeaderMap);
+
+/// A value can be a credential, so only the names are shown.
+impl fmt::Debug for ExtraHeaders {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let names = HeaderNames(&self.0);
+        f.debug_tuple("ExtraHeaders").field(&names).finish()
+    }
+}
 
 /// One call with all its requests.
 struct Call {

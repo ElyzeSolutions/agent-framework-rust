@@ -12,7 +12,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Result, ShownUri};
 use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo};
 use agent_framework_transport::Transport;
 use serde::Serialize;
@@ -55,8 +55,8 @@ struct Inner {
     most_pauses: u32,
 }
 
-/// The settings that a client found. There is no secret in them, so a program can log them.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// The settings that a client found. `Debug` shows no secret, so a program can log them.
+#[derive(Clone, PartialEq, Eq, Serialize)]
 #[non_exhaustive]
 pub struct Service {
     /// The name of the provider for traces: `anthropic`, `azure.ai.foundry`, `aws.bedrock` or `google.vertex.ai`.
@@ -72,6 +72,27 @@ pub struct Service {
     /// The names of the headers that the program gave. A value can be a secret.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub header_names: Vec<String>,
+}
+
+/// An address can have a user or a query, and these can be a secret.
+impl fmt::Debug for Service {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Without `..`, so that nobody forgets a new field.
+        let Self {
+            provider,
+            model,
+            url,
+            api_version,
+            header_names,
+        } = self;
+        f.debug_struct("Service")
+            .field("provider", provider)
+            .field("model", model)
+            .field("url", &url.as_deref().map(ShownUri))
+            .field("api_version", api_version)
+            .field("header_names", header_names)
+            .finish()
+    }
 }
 
 impl AnthropicClient {
@@ -108,7 +129,7 @@ impl AnthropicClient {
         Self::builder().build()
     }
 
-    /// The settings that the client found. There is no secret in them.
+    /// The settings that the client found. An address with a password keeps it here, and `Debug` hides it.
     #[must_use]
     pub fn service(&self) -> &Service {
         &self.0.service

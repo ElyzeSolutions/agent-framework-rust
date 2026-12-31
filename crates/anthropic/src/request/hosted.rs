@@ -1,6 +1,6 @@
 //! Tools that the service has, and the tool that runs its shell commands on this machine.
 
-use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::types::{Error, ErrorKind, Result, ShownUri};
 use agent_framework_core::{Tool, ToolRunner};
 
 use super::item::Item;
@@ -96,7 +96,7 @@ impl std::fmt::Debug for McpServer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("McpServer")
             .field("name", &self.name)
-            .field("url", &self.url)
+            .field("url", &ShownUri(&self.url))
             .field("allowed_tools", &self.allowed_tools)
             .finish_non_exhaustive()
     }

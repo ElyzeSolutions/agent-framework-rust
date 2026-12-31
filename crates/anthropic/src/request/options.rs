@@ -6,7 +6,8 @@ use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{ChatOptions, ResponseFormat};
 use serde_json::Value;
 
-use super::item::{not_empty, wrong};
+use super::item::{Item, not_empty, wrong};
+use super::schema;
 
 /// The service wants a limit in each request.
 const DEFAULT_MAX_TOKENS: u32 = 1024;
@@ -152,7 +153,7 @@ pub(super) fn betas(options: &ChatOptions, client: &[String]) -> Result<BTreeSet
 
 /// Adds the form of the answer to `output_config`. Other fields there, for example `effort`, stay.
 pub(super) fn add_format(options: &ChatOptions, fields: &mut JsonMap) -> Result<()> {
-    let schema = match (
+    let own = match (
         &options.response_format,
         options.extra.get("response_format"),
     ) {
@@ -174,7 +175,7 @@ pub(super) fn add_format(options: &ChatOptions, fields: &mut JsonMap) -> Result<
     let Value::Object(config) = config else {
         return Err(wrong("output_config must be a mapping."));
     };
-    let format = super::item::Item::new("json_schema").with("schema", closed(schema));
+    let format = Item::new("json_schema").with("schema", schema::closed(own)?);
     config.insert("format".to_owned(), format.into());
     Ok(())
 }
@@ -197,36 +198,4 @@ fn open_schema(format: &JsonMap) -> Result<Option<Value>> {
 
 fn no_schema() -> agent_framework_core::types::Error {
     wrong("Anthropic writes JSON only for a schema. Give a response format with a JSON schema.")
-}
-
-/// The service wants that no object of the schema allows other fields.
-fn closed(mut schema: Value) -> Value {
-    close_objects(&mut schema);
-    if let Value::Object(root) = &mut schema {
-        root.insert("additionalProperties".to_owned(), false.into());
-    }
-    schema
-}
-
-fn close_objects(schema: &mut Value) {
-    let Value::Object(fields) = schema else {
-        return;
-    };
-    if fields.get("type").and_then(Value::as_str) == Some("object") {
-        fields
-            .entry("additionalProperties")
-            .or_insert(Value::Bool(false));
-    }
-    for (key, value) in fields.iter_mut() {
-        match (key.as_str(), value) {
-            ("properties" | "$defs" | "definitions", Value::Object(all)) => {
-                all.values_mut().for_each(close_objects);
-            }
-            ("anyOf" | "allOf" | "oneOf" | "prefixItems", Value::Array(all)) => {
-                all.iter_mut().for_each(close_objects);
-            }
-            ("items", value) => close_objects(value),
-            _ => {}
-        }
-    }
 }

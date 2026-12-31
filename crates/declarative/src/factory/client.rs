@@ -36,6 +36,8 @@ impl ClientRequest {
     }
 
     /// The address of the service, when the definition or its connection has one.
+    ///
+    /// A definition from outside can name any server. Never send a key of the program there before you checked the address.
     #[must_use]
     pub fn endpoint(&self) -> Option<&str> {
         self.has_read_endpoint.set(true);

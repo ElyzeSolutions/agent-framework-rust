@@ -210,7 +210,8 @@ fn headers(pairs: &[(String, String)]) -> Result<HeaderMap> {
     };
     let headers = pairs.iter().map(|(name, value)| {
         let key = HeaderName::from_bytes(name.as_bytes()).map_err(|_| wrong(name))?;
-        let value = HeaderValue::from_str(value).map_err(|_| wrong(name))?;
+        let mut value = HeaderValue::from_str(value).map_err(|_| wrong(name))?;
+        value.set_sensitive(true);
         Ok((key, value))
     });
     let headers = headers.collect::<Result<HeaderMap>>()?;

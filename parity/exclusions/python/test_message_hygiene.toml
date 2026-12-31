@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "Python runs an approved tool in the AG-UI package and moves the result out of the message of the person. In Rust the engine runs it and writes the result as a message of a tool, so nothing must be moved."
+tests = [
+    "ag-ui/tests/ag_ui/test_message_hygiene.py::test_convert_approval_results_to_tool_messages",
+    "ag-ui/tests/ag_ui/test_message_hygiene.py::test_convert_approval_results_preserves_other_user_content",
+    "ag-ui/tests/ag_ui/test_message_hygiene.py::test_convert_approval_results_marks_only_exact_backend_rejection",
+]

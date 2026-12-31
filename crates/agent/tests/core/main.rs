@@ -8,5 +8,7 @@ mod support;
 mod test_agents;
 mod test_as_tool_kwargs_propagation;
 mod test_filesystem;
+mod test_function_invocation_layout;
+mod test_function_invocation_logic;
 mod test_middleware_with_agent;
 mod test_sessions;

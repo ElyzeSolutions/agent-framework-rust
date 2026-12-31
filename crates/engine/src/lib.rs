@@ -15,12 +15,14 @@
 //! | `recovery` | What the session keeps when a run fails, and the requests that give results to a service |
 //! | `late` | Messages that arrive while the run works |
 //! | `injection` | Such messages in the session |
+//! | `compacted` | What compaction decided about the new messages, for a store |
 //! | `chain` | Runs a chain of middleware and gives its reply |
 
 mod approvals;
 mod batch;
 mod budget;
 mod chain;
+mod compacted;
 mod config;
 mod contents;
 mod drive;

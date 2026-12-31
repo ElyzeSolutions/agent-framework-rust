@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod chat;
+mod compaction;
 mod files;
 mod histories;
 mod middleware;

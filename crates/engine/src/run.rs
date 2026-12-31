@@ -1,5 +1,6 @@
 //! The state of one run, in memory. What must survive the run is in the session.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -91,6 +92,8 @@ pub(crate) struct Run {
     pub(crate) conversation: Transcript,
     /// The new messages of this run, for the caller.
     pub(crate) made: Vec<Arc<Message>>,
+    /// Which messages of the conversation are in `made`, and where.
+    pub(crate) made_places: crate::compacted::MadePlaces,
     /// Results that no accepted model call has carried yet.
     pub(crate) fresh_results: Vec<Content>,
     /// What the run needs for its record in the session.
@@ -158,6 +161,7 @@ impl Run {
             failed_batches: 0,
             conversation,
             made: Vec::new(),
+            made_places: HashMap::new(),
             fresh_results: Vec::new(),
             kept,
             usage: Usage::default(),
@@ -185,7 +189,12 @@ impl Run {
             self.conversation.clear();
         }
         for message in crate::recovery::next_input(&response, &messages) {
-            self.conversation.push(message, Origin::Run);
+            // A message that is only for the service is none of the new ones.
+            let place = messages.iter().position(|one| Arc::ptr_eq(one, &message));
+            let key = self.conversation.push(message, Origin::Run);
+            if let Some(place) = place {
+                self.made_places.insert(key, self.made.len() + place);
+            }
         }
         self.made.extend(messages);
         self.last = response;
@@ -222,6 +231,7 @@ impl Run {
             response,
             end,
             conversation: self.conversation,
+            made_places: self.made_places,
         }
     }
 

@@ -135,4 +135,6 @@ pub struct LoopAnswer {
     pub end: RunEnd,
     /// The conversation as the last model call got it, with all decisions of compaction. It does not have the last answer.
     pub conversation: Transcript,
+    /// Which messages of the conversation are new ones of the answer.
+    pub(crate) made_places: crate::compacted::MadePlaces,
 }

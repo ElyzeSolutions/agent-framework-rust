@@ -1,8 +1,8 @@
 //! From the answer of the tool loop to the answer of the agent, and the save after a good run.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
-use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Raw, Result, Role};
+use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Message, Raw, Result, Role};
 use agent_framework_core::{AgentInfo, AgentStream, BoxFuture, RunLease, StreamWatch, Turn};
 use agent_framework_engine::{LoopAnswer, LoopStream, SaveGate, run_saved};
 
@@ -57,6 +57,8 @@ impl Finish {
             is_live,
         } = self;
         let is_recorded = record.is_some();
+        let compacted = Compacted::default();
+        let slot = Arc::clone(&compacted);
         let writer = agent.clone();
         let stream = stream.convert(
             move |update| {
@@ -68,6 +70,11 @@ impl Finish {
                 update
             },
             move |answer| {
+                if let Some(mut messages) = answer.compacted_messages() {
+                    name_authors(&agent, &mut messages);
+                    // Nobody else writes here.
+                    let _ = slot.set(messages);
+                }
                 let mut answer = answer_of(&agent, answer);
                 if hides_response_id {
                     answer.response_id = None;
@@ -78,7 +85,10 @@ impl Finish {
                 answer
             },
         );
-        let stream = stream.watch(SaveAtEnd(Some(save)));
+        let stream = stream.watch(SaveAtEnd {
+            save: Some(save),
+            compacted,
+        });
         if is_recorded && is_live {
             with_last_update(stream)
         } else {
@@ -92,24 +102,35 @@ fn answer_of(agent: &AgentInfo, answer: LoopAnswer) -> AgentResponse {
     let mut response = AgentResponse::from(answer.response);
     response.agent_id = Some(agent.id.to_string());
     response.raw.append(Raw::new(answer.end));
+    name_authors(agent, &mut response.messages);
+    response
+}
+
+fn name_authors(agent: &AgentInfo, messages: &mut [Message]) {
     let name = agent.name.as_deref().unwrap_or(UNNAMED);
-    for message in &mut response.messages {
+    for message in messages {
         // A message that a person wrote while the agent worked stays the one of the person.
         if message.role != Role::USER && message.author_name.is_none() {
             message.author_name = Some(name.to_owned());
         }
     }
-    response
 }
 
-struct SaveAtEnd(Option<Save>);
+/// The messages of the answer with the decisions of compaction. A history gets these, and the caller gets the answer without them.
+type Compacted = Arc<OnceLock<Vec<Message>>>;
+
+struct SaveAtEnd {
+    save: Option<Save>,
+    compacted: Compacted,
+}
 
 impl StreamWatch<AgentResponseUpdate, AgentResponse> for SaveAtEnd {
     fn end(&mut self, end: Result<AgentResponse>) -> BoxFuture<'_, Result<AgentResponse>> {
-        let save = self.0.take();
+        let save = self.save.take();
+        let compacted = self.compacted.get().cloned();
         Box::pin(async move {
             match (end, save) {
-                (Ok(answer), Some(save)) => save.after_run(answer).await,
+                (Ok(answer), Some(save)) => save.after_run(answer, compacted).await,
                 // After an error nothing is saved, so the caller can send the same input again. The session is free now.
                 (end, _) => end,
             }
@@ -119,7 +140,11 @@ impl StreamWatch<AgentResponseUpdate, AgentResponse> for SaveAtEnd {
 
 impl Save {
     /// Runs the providers and saves the history.
-    async fn after_run(self, answer: AgentResponse) -> Result<AgentResponse> {
+    async fn after_run(
+        self,
+        mut answer: AgentResponse,
+        compacted: Option<Vec<Message>>,
+    ) -> Result<AgentResponse> {
         let Self {
             providers,
             turn,
@@ -129,6 +154,7 @@ impl Save {
             gate,
             lease,
         } = self;
+        let shown = compacted.map(|messages| std::mem::replace(&mut answer.messages, messages));
         let turn = Arc::new(turn.finish(answer));
         let saved = Arc::clone(&turn);
         let work = async move {
@@ -155,6 +181,11 @@ impl Save {
         }
         // Also when the saves still wait: the middleware that holds them can start the run again.
         drop(lease);
-        Ok(Arc::try_unwrap(turn).map_or_else(|turn| turn.answer.clone(), |turn| turn.answer))
+        let mut answer =
+            Arc::try_unwrap(turn).map_or_else(|turn| turn.answer.clone(), |turn| turn.answer);
+        if let Some(messages) = shown {
+            answer.messages = messages;
+        }
+        Ok(answer)
     }
 }

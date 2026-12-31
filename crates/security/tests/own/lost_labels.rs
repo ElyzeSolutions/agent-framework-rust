@@ -169,7 +169,6 @@ async fn shortened(tracker: &LabelTracker, tool: Tool, arguments: Value) -> Labe
 
 /// `ResultLabels` says that such a content counts as one of a stranger.
 #[tokio::test]
-#[ignore = "L3: a middleware that changes a content removes the label of the tool"]
 async fn a_changed_content_keeps_the_label_that_its_tool_gave_it() {
     let schema = json!({"type": "object"});
     let reads = Tool::with_schema("reads", "", schema, |_: JsonMap, context: ToolContext| {
@@ -185,7 +184,6 @@ async fn a_changed_content_keeps_the_label_that_its_tool_gave_it() {
 }
 
 #[tokio::test]
-#[ignore = "L3: a middleware that changes a content removes the persons of a variable"]
 async fn a_changed_content_of_a_variable_keeps_its_confidentiality() {
     let tracker = LabelTracker::new();
     let secret = Label::new(Integrity::Trusted, Confidentiality::UserIdentity);

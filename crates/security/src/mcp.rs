@@ -273,7 +273,7 @@ impl ServerGuard for McpLabels {
                 claim.map_or_else(|| label.clone(), |claim| claim::restrict(&label, &claim));
             properties.insert(SECURITY_LABEL.to_owned(), json!(label));
             if let Some(security) = security.filter(|_| is_own && is_authority) {
-                security.labels.set_foreign(content, label);
+                security.labels.set(content, label);
             }
         }
         let Some(security) = security else { return };

@@ -1,12 +1,29 @@
 use std::sync::{Arc, Mutex};
 
+use agent_framework_agent::ChatAgent;
 use agent_framework_bedrock::{BedrockChatClient, BedrockEmbeddingClient, Credentials, Session};
 use agent_framework_core::embedding::{EmbeddingClientExt as _, EmbeddingOptions};
-use agent_framework_core::{Environment, Secret};
+use agent_framework_core::{AgentExt as _, Environment, Secret};
 use agent_framework_transport::{Transport, TransportRequest};
 use serde_json::json;
 
 use crate::service::{Service, hello, in_time, ok, says_hi, whole};
+
+/// The agent sends its instructions and the message with this client.
+#[tokio::test]
+async fn test_agent_accepts_bedrock_chat_client() {
+    let service = Service::json(says_hi());
+    let builder = BedrockChatClient::builder().environment(Environment::empty());
+    let builder = builder.model("test-model").transport(service.clone());
+    let agent = ChatAgent::builder(builder.build().unwrap()).instructions("test agent");
+    let agent = agent.build().unwrap();
+    let answer = in_time(agent.run("hello").into_future()).await.unwrap();
+    assert_ne!(answer.text(), "");
+    let calls = service.calls();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0]["modelId"], "test-model");
+    assert_eq!(calls[0]["system"], json!([{"text": "test agent"}]));
+}
 
 /// A client closes its own connection when it goes away. A connection of the program stays open.
 #[tokio::test]

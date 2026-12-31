@@ -41,7 +41,7 @@ async fn the_middleware_for_the_screen_gives_no_warning() {
 }
 
 fn surfaces() -> A2ui {
-    A2ui::new(Arc::new(FakeClient::new([])))
+    A2ui::new(Arc::new(FakeClient::default()))
 }
 
 #[test]

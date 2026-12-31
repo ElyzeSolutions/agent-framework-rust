@@ -47,7 +47,7 @@ impl Agent for CustomLoop {
                 };
                 tool.invoke(arguments, context).await.unwrap();
                 let answer = AgentResponse::new(vec![Message::assistant("custom outer answer")]);
-                let answer = finish_run(&providers, turn.finish(answer)).await?;
+                let answer = finish_run(&providers, turn, Ok(answer)).await?;
                 Ok(AgentStream::from_response(answer))
             })
         })

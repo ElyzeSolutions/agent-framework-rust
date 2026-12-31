@@ -202,7 +202,7 @@ impl Executor {
     pub fn state_ids(&self) -> Vec<StateId> {
         let mut all = vec![self.0.state.clone()];
         all.extend_from_slice(&self.0.held_state);
-        all.extend(self.agents().flat_map(|agent| agent.state_ids()));
+        all.extend(self.agents().flat_map(Agent::state_ids));
         all.extend(self.workflow().map_or_default(Workflow::state_ids));
         // Two executors can have one session, and it has the whole conversation.
         let session = self.0.session.as_ref();

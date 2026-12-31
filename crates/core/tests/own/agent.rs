@@ -110,7 +110,7 @@ fn an_agent_names_the_memories_of_the_agents_behind_its_tools() {
     let inner = Keeper(AgentInfo::default(), Vec::new(), vec![second.clone()]);
     let middle = Keeper(AgentInfo::default(), vec![asks(inner)], vec![first.clone()]);
     // A changed copy of the tool still starts the same agent.
-    let tool = asks(middle).parse_result(|value| value);
+    let tool = asks(middle).with_result_parser(|value| value);
     let outer = Holder(AgentInfo::default(), vec![tool]);
     assert_eq!(outer.state_ids(), [first, second]);
     assert!(outer.keeps_state());

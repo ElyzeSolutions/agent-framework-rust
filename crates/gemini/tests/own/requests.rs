@@ -288,3 +288,18 @@ fn two_calls_at_the_same_time_keep_their_answers() {
         );
     });
 }
+
+#[test]
+fn a_tool_shows_no_key() {
+    use agent_framework_gemini::tools::{MapsGrounding, McpServer};
+    let mut server = McpServer::new("https://user:key-1@tools.example.com/mcp?token=key-2");
+    server.headers = vec![("x-api-key".to_owned(), "key-3".to_owned())];
+    let auth = json!({"apiKeyConfig": {"apiKeyString": "key-4"}});
+    let maps = MapsGrounding {
+        auth_config: auth.as_object().cloned(),
+        ..MapsGrounding::default()
+    };
+    let shown = format!("{server:?} {maps:?}");
+    assert!(!shown.contains("key-"), "{shown}");
+    assert!(shown.contains("tools.example.com"), "{shown}");
+}

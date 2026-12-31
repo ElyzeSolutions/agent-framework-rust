@@ -4,7 +4,7 @@ use std::fmt;
 use std::time::Duration;
 
 use agent_framework_core::Tool;
-use agent_framework_core::types::JsonMap;
+use agent_framework_core::types::{JsonMap, ShownUri};
 use serde_json::{Map, Value, json};
 
 /// A tool with one field. A setting without a value is left out.
@@ -104,12 +104,12 @@ impl McpServer {
     }
 }
 
-/// A header can hold a key, so only the names are shown.
+/// A header and the address can hold a key, so only the names and the plain address are shown.
 impl fmt::Debug for McpServer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let names: Vec<_> = self.headers.iter().map(|(name, _)| name).collect();
         f.debug_struct("McpServer")
-            .field("url", &self.url)
+            .field("url", &ShownUri(&self.url))
             .field("name", &self.name)
             .field("headers", &names)
             .finish_non_exhaustive()
@@ -169,12 +169,22 @@ impl From<FileSearch> for Tool {
 }
 
 /// The model uses Google Maps.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct MapsGrounding {
     /// The answer has a token that shows a map.
     pub enable_widget: Option<bool>,
     /// How Google signs in at the Maps API, as JSON of the REST API. Only at Vertex AI.
     pub auth_config: Option<JsonMap>,
+}
+
+/// The sign-in can hold a key, so it is not shown.
+impl fmt::Debug for MapsGrounding {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("MapsGrounding")
+            .field("enable_widget", &self.enable_widget)
+            .field("has_auth_config", &self.auth_config.is_some())
+            .finish()
+    }
 }
 
 impl From<MapsGrounding> for Tool {

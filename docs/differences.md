@@ -235,6 +235,8 @@ This file lists what this version does in another way on purpose.
 - The sign-in at Google Cloud is a part of the crate. It knows a service account, the login of a person and the metadata server. For
   each other kind it says so, and a program gives its own `BearerToken`.
 - `{"type": "text"}` as a response format asks for a text. Python asks for JSON.
+- The same continuation token twice, without anything new, is an error, because the client would ask without end. A stream without an event
+  is an error too: it is the page of a gateway and no answer.
 
 ## Ollama client
 
@@ -257,3 +259,4 @@ This file lists what this version does in another way on purpose.
 - An error for a wrong field names the field, and not the value, because it can be a word of a person.
 - An error inside of a stream ends the call with this error. Python says that the answer has a wrong form.
 - `{"type": "text"}` as a response format asks for a text. Python sends it as a schema.
+- A gateway can answer a streamed request with one JSON body. The client reads it. A stream without an event is an error, not an empty answer.

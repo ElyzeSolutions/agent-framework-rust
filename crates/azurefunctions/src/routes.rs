@@ -3,7 +3,7 @@
 use std::io;
 use std::path::Path;
 
-use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
+use percent_encoding::{AsciiSet, CONTROLS, percent_decode_str, utf8_percent_encode};
 use serde_json::Value;
 
 /// The folder of the app, as the host names it.
@@ -108,7 +108,7 @@ impl WorkflowRoutes {
     /// The addresses below the server that got this request. The host used its own prefix in it.
     #[must_use]
     pub fn of_request(url: &str, workflow: &str) -> Self {
-        let (server, prefix) = split_request_url(url);
+        let (server, prefix) = split(url, Some(workflow));
         Self::new(&server, &prefix, workflow)
     }
 
@@ -139,8 +139,15 @@ fn part(text: &str) -> impl std::fmt::Display + '_ {
 /// The server and the prefix of the address of a request to a workflow.
 ///
 /// The query is not in the result: it can have the key of the function. An address without a server comes back without its query.
+///
+/// A prefix can have the word `workflow` too, so the end of the address decides. [`WorkflowRoutes::of_request`] also knows the name of the
+/// workflow, and so it is right for each name.
 #[must_use]
 pub fn split_request_url(url: &str) -> (String, RoutePrefix) {
+    split(url, None)
+}
+
+fn split(url: &str, workflow: Option<&str>) -> (String, RoutePrefix) {
     let url = url.split(['?', '#']).next().unwrap_or_default();
     let parts = url.split_once("://").and_then(|(scheme, rest)| {
         let end = rest.find('/').unwrap_or(rest.len());
@@ -152,6 +159,29 @@ pub fn split_request_url(url: &str) -> (String, RoutePrefix) {
     let Some((server, path)) = parts else {
         return (url.trim_end_matches('/').to_owned(), RoutePrefix::new(""));
     };
-    let prefix = path.find("/workflow/").and_then(|end| path.get(..end));
+    // A program can have a route of its own, with another end.
+    let first = || path.find("/workflow/").and_then(|end| path.get(..end));
+    let prefix = before_route(path, workflow).or_else(first);
     (server, RoutePrefix::new(prefix.unwrap_or_default()))
+}
+
+/// The part of a path before `workflow/{name}/run`, `.../status/{id}` or `.../respond/{id}/{question}`. The host finds these words
+/// without a look at the case.
+fn before_route<'a>(path: &'a str, workflow: Option<&str>) -> Option<&'a str> {
+    let path = path.trim_end_matches('/');
+    let is_name = |part: &str| {
+        workflow.is_none_or(|name| {
+            let part = percent_decode_str(part).decode_utf8_lossy();
+            part.eq_ignore_ascii_case(name)
+        })
+    };
+    let mut forms = [("respond", 2), ("status", 1), ("run", 0)].into_iter();
+    forms.find_map(|(word, ids)| {
+        // From the end: the ids, the word, the name, `workflow`, and all that is before it.
+        let mut parts = path.rsplitn(ids + 4, '/').skip(ids);
+        let is_form = parts.next()?.eq_ignore_ascii_case(word)
+            && is_name(parts.next()?)
+            && parts.next()?.eq_ignore_ascii_case("workflow");
+        parts.next().filter(|_| is_form)
+    })
 }

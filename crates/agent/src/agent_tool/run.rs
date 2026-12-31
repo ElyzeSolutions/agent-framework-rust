@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{AgentResponse, Content, ContentKind, JsonMap, Result};
 use agent_framework_core::{
-    Agent, AgentInfo, BoxFuture, RunRequest, Session, ToolBody, ToolContext, ToolError,
+    Agent, AgentInfo, BoxFuture, RunRequest, Session, ToolBody, ToolContext, ToolError, Values,
 };
 use futures_util::StreamExt as _;
 use serde_json::Value;
@@ -89,12 +89,7 @@ impl Delegate {
         let mut request = RunRequest::new(task.unwrap_or_default());
         request.session = Some(session);
         request.stop = context.stop.clone();
-        request.values = context.values.clone();
-        // These are facts about the outer run.
-        let values = request.values.typed_mut();
-        values.remove::<OwnKeys>();
-        values.remove::<AgentInfo>();
-        values.remove::<RunEnd>();
+        request.values = child_values(&context.values);
         let mut stream = self.agent.respond(request);
         if let Some(show) = &self.on_update {
             let context = Arc::new(context);
@@ -133,6 +128,17 @@ impl Delegate {
         }
         Err(ToolError::NeedsInput(others))
     }
+}
+
+/// The values of the program for an agent that a tool starts. Facts about the outer run stay out.
+#[must_use]
+pub fn child_values(outer: &Values) -> Values {
+    let mut values = outer.clone();
+    let typed = values.typed_mut();
+    typed.remove::<OwnKeys>();
+    typed.remove::<AgentInfo>();
+    typed.remove::<RunEnd>();
+    values
 }
 
 /// The name of the tool that waits for an approval.

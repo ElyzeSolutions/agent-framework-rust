@@ -10,6 +10,7 @@ use agent_framework_core::{Agent, BoxFuture, Tool, ToolContext, ToolRunner, Tool
 use serde_json::json;
 
 use run::Delegate;
+pub use run::child_values;
 
 type OnUpdate =
     Arc<dyn Fn(AgentResponseUpdate, Arc<ToolContext>) -> BoxFuture<'static, ()> + Send + Sync>;

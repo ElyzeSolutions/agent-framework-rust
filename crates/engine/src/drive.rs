@@ -26,6 +26,7 @@ pub(crate) async fn drive(mut run: Run, out: Out) -> Result<LoopAnswer> {
         }
         Err(error) => Err(error),
     };
+    run.close_record(end.is_ok());
     match end {
         Ok(end) => Ok(run.finish(end)),
         Err(error) => Err(run.fail(error)),
@@ -48,6 +49,7 @@ async fn rounds(run: &mut Run, out: &Out) -> Result<RunEnd> {
     if let Start::End(end) = Box::pin(run.resolve_input(out)).await? {
         return Ok(end);
     }
+    run.record_resumed()?;
     if !run.has_no_tool_choice() {
         run.check_limits();
     }
@@ -92,6 +94,7 @@ async fn last_answer(
         _ => None,
     };
     if run.close_late_messages(limit.is_some()).await? {
+        run.record_answer(&response)?;
         run.go_on_for_late(response);
         return Ok(None);
     }
@@ -110,6 +113,7 @@ async fn run_calls(
         Ok(sorted) => sorted,
         Err(error) => return Err(run.abort_unknown(response, calls, error).await),
     };
+    run.keep_answer_of_batch(&response);
     let done = run.execute(steps).await;
     if let Some(error) = done.failure {
         return Err(run.abort(response, done.calls, error).await);

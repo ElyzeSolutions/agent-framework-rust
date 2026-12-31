@@ -8,6 +8,7 @@ mod later_turns;
 mod limits;
 mod middleware;
 mod question;
+mod recovery;
 mod requests;
 mod rules;
 mod stop;

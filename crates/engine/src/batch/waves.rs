@@ -46,7 +46,7 @@ impl Run {
             .refuse_calls_without_place(&mut waiting, &mut calls)
             .await;
         if failure.is_none() {
-            failure = self.open_batch(&waiting).err();
+            failure = self.open_batch(&calls).err();
         }
         if failure.is_none() {
             failure = run_waves(&scope, waiting, &tracks).await;

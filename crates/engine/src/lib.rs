@@ -44,6 +44,9 @@ pub use chain::{Replies, run_middleware};
 pub use config::LoopConfig;
 pub use contents::answer_to;
 pub use injection::{SessionInbox, enqueue_messages, pending_messages};
-pub use recovery::LOCAL_HISTORY_CONVERSATION;
+pub use recovery::{
+    CallHistory, HeldSaves, LOCAL_HISTORY_CONVERSATION, NamedMessages, RequestKeys, RunInput,
+    SaveEachCall, SaveGate, SavedCall, run_saved,
+};
 pub use request::{HistoryOwner, LoopAnswer, LoopRequest, LoopStream, RunEnd, RunSession};
 pub use tool_loop::ToolLoop;

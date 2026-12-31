@@ -121,51 +121,53 @@ impl Sampler {
         }
     }
 
-    pub(crate) async fn answer(&self, request: JsonMap) -> Result<JsonMap, McpError> {
+    /// Answers a request, and tells the program why when there is no answer.
+    pub(crate) async fn answer(&self, request: JsonMap) -> Result<JsonMap, NoAnswer> {
+        let result = self.ask_model(request).await;
+        if let Err(NoAnswer {
+            cause: Some(cause), ..
+        }) = &result
+        {
+            tracing::warn!(
+                server = self.server,
+                kind = ?cause.kind(),
+                "an MCP server got no message of the model"
+            );
+            let settings = self.settings.as_ref();
+            if let Some(tell) = settings.and_then(|settings| settings.on_failure.as_ref()) {
+                tell(cause);
+            }
+        }
+        result
+    }
+
+    async fn ask_model(&self, request: JsonMap) -> Result<JsonMap, NoAnswer> {
         let Some(settings) = &self.settings else {
-            return Err(McpError::rpc(
-                INTERNAL_ERROR,
-                "No chat client available. Please set a chat client.",
-            ));
+            return Err(NoAnswer {
+                code: INTERNAL_ERROR,
+                text: "No chat client available. Please set a chat client.",
+                cause: None,
+            });
         };
         tracing::warn!(
             server = self.server,
             "an MCP server asks for a message of the model"
         );
         if !self.count(settings.max_requests) {
-            return Err(refused(
+            return Err(NoAnswer::refused(
                 "Sampling rate limit exceeded for this MCP session.",
             ));
         }
-        self.approve(settings, &request).await?;
-        let (messages, options) =
-            convert::request(&request, settings.max_tokens).map_err(|error| {
-                self.tell(settings, &error);
-                McpError::rpc(INTERNAL_ERROR, "Failed to read the sampling request.")
-            })?;
+        approve(settings, &request).await?;
+        let failed = |text| move |cause| NoAnswer::failed(text, cause);
+        let (messages, options) = convert::request(&request, settings.max_tokens)
+            .map_err(failed("Failed to read the sampling request."))?;
         let answer = settings.client.respond(ChatRequest::new(messages, options));
-        let answer = answer.finish().await;
-        let answer = answer.map_err(|error| {
-            self.tell(settings, &error);
-            McpError::rpc(INTERNAL_ERROR, NO_CONTENT)
-        })?;
+        let answer = answer.finish().await.map_err(failed(NO_CONTENT))?;
         convert::answer(&answer).map_err(|text| {
-            let error = Error::new(ErrorKind::ChatClientInvalidResponse, text);
-            self.tell(settings, &error);
-            McpError::rpc(INTERNAL_ERROR, text)
+            let cause = Error::new(ErrorKind::ChatClientInvalidResponse, text);
+            NoAnswer::failed(text, cause)
         })
-    }
-
-    /// Tells the program why there is no answer. The server never gets the text of the cause.
-    fn tell(&self, settings: &Sampling, cause: &Error) {
-        tracing::warn!(
-            server = self.server,
-            kind = ?cause.kind(),
-            "an MCP server got no message of the model"
-        );
-        if let Some(tell) = &settings.on_failure {
-            tell(cause);
-        }
     }
 
     /// Counts a request. `false`: the limit is reached.
@@ -176,28 +178,66 @@ impl Sampler {
             .try_update(Ordering::AcqRel, Ordering::Acquire, next)
             .is_ok()
     }
+}
 
-    async fn approve(&self, settings: &Sampling, request: &JsonMap) -> Result<(), McpError> {
-        let Some(approval) = &settings.approval else {
-            return Err(refused(
-                "Sampling request denied. MCP sampling is disabled by default for untrusted servers; provide a \
-                 'sampling_approval_callback' that approves the request to enable it.",
-            ));
-        };
-        let is_approved = approval.approve(request).await.unwrap_or_else(|error| {
-            // The answer for the server is the same as for a no.
-            self.tell(settings, &error);
-            false
-        });
-        if is_approved {
-            return Ok(());
-        }
-        Err(refused(
-            "Sampling request denied by the 'sampling_approval_callback'.",
-        ))
+async fn approve(settings: &Sampling, request: &JsonMap) -> Result<(), NoAnswer> {
+    let Some(approval) = &settings.approval else {
+        return Err(NoAnswer::refused(
+            "Sampling request denied. MCP sampling is disabled by default for untrusted servers; provide a \
+             'sampling_approval_callback' that approves the request to enable it.",
+        ));
+    };
+    let no = NoAnswer::refused("Sampling request denied by the 'sampling_approval_callback'.");
+    match approval.approve(request).await {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(no),
+        // The answer for the server is the same as for a no.
+        Err(cause) => Err(NoAnswer {
+            cause: Some(cause),
+            ..no
+        }),
     }
 }
 
-fn refused(text: &str) -> McpError {
-    McpError::rpc(INVALID_REQUEST, text)
+/// Why a server gets no message. The text for the server is fixed in this program, so it can never have a part of the cause.
+#[derive(Debug)]
+pub(crate) struct NoAnswer {
+    code: i64,
+    text: &'static str,
+    cause: Option<Error>,
+}
+
+impl NoAnswer {
+    const fn refused(text: &'static str) -> Self {
+        Self {
+            code: INVALID_REQUEST,
+            text,
+            cause: None,
+        }
+    }
+
+    const fn failed(text: &'static str, cause: Error) -> Self {
+        Self {
+            code: INTERNAL_ERROR,
+            text,
+            cause: Some(cause),
+        }
+    }
+
+    /// What goes to the server.
+    pub(crate) fn for_server(&self) -> McpError {
+        McpError::rpc(self.code, self.text)
+    }
+
+    /// The error of a call of the program that needed the message. It has the cause, so it must not go to the server.
+    pub(crate) fn for_program(&self) -> McpError {
+        let cause = self.cause.as_ref().map(Error::message);
+        match cause.filter(|cause| *cause != self.text) {
+            None => self.for_server(),
+            Some(cause) => {
+                let text = self.text.trim_end_matches('.');
+                McpError::rpc(self.code, format!("{text}: {cause}"))
+            }
+        }
+    }
 }

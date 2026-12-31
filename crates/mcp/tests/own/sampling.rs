@@ -7,7 +7,7 @@ use agent_framework_core::{BoxFuture, Values};
 use agent_framework_mcp::{McpError, Sampling, SamplingApproval};
 use serde_json::json;
 
-use crate::support::fake::FakeServer;
+use crate::support::fake::{FakeServer, tool};
 use crate::support::model::FakeModel;
 use crate::support::record::Recorder;
 
@@ -90,4 +90,25 @@ async fn a_no_has_no_cause() {
     let (text, causes) = ask(Sampling::new(model.client()).approve_with(no)).await;
     assert!(text.contains("denied"), "{text}");
     assert!(causes.is_empty());
+}
+
+/// The server asks in place of a result. The call of the program ends then, and the server gets no answer at all.
+#[tokio::test]
+async fn a_call_that_needs_the_message_has_the_cause_in_its_error() {
+    let fake = FakeServer::new().with_tools([tool("a")]);
+    let question =
+        json!({"method": "sampling/createMessage", "params": {"messages": [], "maxTokens": 10}});
+    let asks = json!({"resultType": "input_required", "inputRequests": {"q": question}});
+    let fake = fake.on("tools/call", move |_| Ok(asks.clone()));
+    let model = FakeModel::failing(Error::new(ErrorKind::ChatClient, "the account is locked"));
+    let sampling = Sampling::new(model.client()).approve_with(yes);
+    let server = fake.builder().sampling(sampling).build().unwrap();
+    let values = Values::new();
+    let error = server.call_tool("a", JsonMap::new(), &values).await;
+    let error = error.unwrap_err();
+    assert_eq!(
+        error.message(),
+        "Failed to get chat message content: the account is locked"
+    );
+    assert_eq!(fake.count("tools/call"), 1);
 }

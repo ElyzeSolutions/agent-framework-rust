@@ -242,7 +242,13 @@ impl LineLimit {
 
 impl McpHost for Host {
     fn sample(&self, request: JsonMap) -> BoxFuture<'_, Result<JsonMap, McpError>> {
-        Box::pin(self.sampler.answer(request))
+        let answer = self.sampler.answer(request);
+        Box::pin(async { answer.await.map_err(|failure| failure.for_server()) })
+    }
+
+    fn sample_for_call(&self, request: JsonMap) -> BoxFuture<'_, Result<JsonMap, McpError>> {
+        let answer = self.sampler.answer(request);
+        Box::pin(async { answer.await.map_err(|failure| failure.for_program()) })
     }
 
     fn notice(&self, notice: Notice) {

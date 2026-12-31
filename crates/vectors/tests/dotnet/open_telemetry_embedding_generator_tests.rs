@@ -1,6 +1,7 @@
 use agent_framework_types::{Error, ErrorKind, UsageDetails};
 use agent_framework_vectors::embedding::{
-    EmbeddingClientExt, EmbeddingClientInfo, EmbeddingOptions, Embeddings, TelemetryContent,
+    EmbeddingClientExt, EmbeddingClientInfo, EmbeddingLayers, EmbeddingOptions, Embeddings,
+    TelemetryContent,
 };
 use serde_json::{Value, json};
 use tracing::Level;

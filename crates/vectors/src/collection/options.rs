@@ -5,10 +5,10 @@ use std::collections::BTreeMap;
 use agent_framework_types::{Content, JsonMap};
 use serde_json::Value;
 
+use crate::Vector;
 use crate::embedding::EmbeddingOptions;
 use crate::filter::Filter;
 use crate::store::{Order, SearchMode};
-use crate::vector::Vector;
 
 /// Which vectors the framework makes in an upsert.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

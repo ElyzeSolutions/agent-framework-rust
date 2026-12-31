@@ -7,6 +7,7 @@
 //! - [`Middleware`]: code around a run, a model call or a tool call.
 //! - [`ContextProvider`]: adds messages, instructions and tools to a run, and learns from its answer.
 //! - [`Agent`]: something that can run.
+//! - [`embedding`]: texts and images as vectors.
 //!
 //! Each border is a small trait. So a part can change without the others, and a test can replace each part.
 
@@ -14,6 +15,7 @@ mod agent;
 mod client;
 mod clock;
 mod compaction;
+pub mod embedding;
 mod middleware;
 mod observer;
 mod options;

@@ -1,11 +1,16 @@
 //! `test_embedding_types.py`.
 
-use agent_framework_types::{JsonMap, UsageDetails};
-use agent_framework_vectors::Vector;
-use agent_framework_vectors::embedding::{Embedding, EmbeddingOptions, Embeddings};
-use serde_json::json;
+use agent_framework_core::embedding::Vector;
+use agent_framework_core::embedding::{Embedding, EmbeddingOptions, Embeddings};
+use agent_framework_core::types::{JsonMap, UsageDetails};
+use serde_json::{Value, json};
 
-use crate::support::object;
+fn object(value: Value) -> JsonMap {
+    match value {
+        Value::Object(map) => map,
+        other => panic!("{other} is not an object"),
+    }
+}
 
 /// Five embeddings, each with its number as the vector.
 fn five() -> Embeddings {

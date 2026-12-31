@@ -4,9 +4,9 @@ use std::fmt;
 
 use agent_framework_types::Content;
 
+use crate::Vector;
 use crate::definition::{Definition, Field, VectorField};
 use crate::filter::Condition;
-use crate::vector::Vector;
 
 /// The kind of a search.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]

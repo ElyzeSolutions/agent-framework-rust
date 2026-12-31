@@ -1,5 +1,5 @@
-use agent_framework_vectors::Vector;
-use agent_framework_vectors::embedding::Embedding;
+use agent_framework_core::embedding::Embedding;
+use agent_framework_core::embedding::Vector;
 use serde_json::{Value, json};
 
 /// .NET writes a whole number without a point. Both forms are the same number in JSON.

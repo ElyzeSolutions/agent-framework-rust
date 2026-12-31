@@ -1,5 +1,5 @@
-use agent_framework_vectors::Vector;
-use agent_framework_vectors::embedding::{Embedding, Embeddings};
+use agent_framework_core::embedding::Vector;
+use agent_framework_core::embedding::{Embedding, Embeddings};
 
 #[test]
 fn add_range() {

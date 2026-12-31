@@ -189,7 +189,7 @@ async fn test_create_search_tool_enforces_paging_limits_and_result_cap() {
         .unwrap();
     let (path, text) = call_error(&tool, json!({"query": "records", "category": "other"})).await;
     assert!(
-        path == "category" && text.contains("does not match"),
+        path == "category" && text.contains("must be one of"),
         "{text}"
     );
 }
@@ -250,7 +250,7 @@ async fn test_search_protocol_and_tool_factory_only_require_search() {
     assert_eq!(tool.name(), "search");
     let arguments = object(json!({"query": "query"}));
     let found = tool.invoke(arguments, ToolContext::default()).await;
-    assert_eq!(found.unwrap(), []);
+    assert_eq!(found.unwrap(), [Content::text("[]")]);
 }
 
 /// The rules for a filter hold also when nobody knows the fields.

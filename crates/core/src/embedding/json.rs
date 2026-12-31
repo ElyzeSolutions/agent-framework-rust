@@ -8,10 +8,7 @@ use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
-use super::Embedding;
-use crate::bits::Bits;
-use crate::definition::Element;
-use crate::vector::Vector;
+use super::{Bits, Element, Embedding, Vector};
 
 #[derive(Serialize, Deserialize)]
 struct Form {

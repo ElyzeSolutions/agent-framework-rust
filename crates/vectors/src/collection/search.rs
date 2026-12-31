@@ -8,10 +8,10 @@ use agent_framework_types::{Error, ErrorKind, Result};
 use super::codec::{decode, fit};
 use super::embed::{check_answer, options_for};
 use super::{Collection, Record, Search, check_top, wrap};
+use crate::Vector;
 use crate::definition::{Definition, Field, VectorField};
 use crate::filter::to_condition;
 use crate::store::{RawSearch, SearchMode, SearchResult, SearchResults};
-use crate::vector::Vector;
 
 /// Something that a search tool can search: a [`Collection`], or an own type.
 pub trait VectorSearch<T>: Send + Sync {

@@ -405,7 +405,3 @@ pub fn assert_error<T>(result: Result<T>, kind: ErrorKind, part: &str) {
     assert!(text.contains(part), "'{text}' must contain '{part}'");
     assert_eq!(error.kind(), kind, "{text}");
 }
-
-pub fn texts<const N: usize>(texts: [&str; N]) -> [Content; N] {
-    texts.map(Content::text)
-}

@@ -48,6 +48,7 @@ pub use schema::schema_of;
 pub use source::ToolSource;
 pub use spec::{ToolEffect, ToolGroup, ToolVisibility};
 
+use crate::agent::of_inner;
 use crate::{Agent, BoxFuture, StateId};
 use trace::Trace;
 
@@ -87,7 +88,7 @@ pub trait ToolBody: Send + Sync {
 
     /// The memories of the agents that the tool can start, see [`Agent::state_ids`]. A tool with other tools inside gives theirs.
     fn state_ids(&self) -> Vec<StateId> {
-        self.agent().map_or_default(Agent::state_ids)
+        self.agent().map_or_default(of_inner)
     }
 }
 

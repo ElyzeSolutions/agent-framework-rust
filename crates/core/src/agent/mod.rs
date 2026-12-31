@@ -18,6 +18,7 @@ pub use own_state::{OwnState, Owner};
 pub use run::{AgentExt, Run};
 pub use setup::{AgentSetup, HistorySetup};
 pub use state::StateId;
+pub(crate) use state::of_inner;
 #[cfg(feature = "schema")]
 pub use typed::{TypedAnswer, TypedRun};
 

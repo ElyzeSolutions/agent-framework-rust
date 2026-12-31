@@ -1,6 +1,6 @@
 //! The friendly way to run an agent, and the notebook of a run.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Content, JsonMap, Message};
 use agent_framework_core::{
@@ -179,4 +179,54 @@ fn compaction_can_put_a_message_between_two_of_one_provider() {
             "compaction: d"
         ]
     );
+}
+
+/// Gets its tools later, so two agents can have each other.
+struct Late(AgentInfo, Mutex<Vec<Tool>>, StateId);
+
+impl Agent for Late {
+    fn info(&self) -> &AgentInfo {
+        &self.0
+    }
+
+    fn tools(&self) -> Vec<Tool> {
+        self.1.lock().unwrap().clone()
+    }
+
+    fn respond(&self, _: RunRequest) -> AgentStream {
+        ResponseStream::generate(|_| async { Ok(AgentResponse::default()) })
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        let tools = self.tools();
+        let tools = tools.iter().flat_map(Tool::state_ids);
+        [self.2.clone()].into_iter().chain(tools).collect()
+    }
+}
+
+#[test]
+fn two_agents_that_have_each_other_name_both_memories() {
+    let [first, second] = [(); 2].map(|()| {
+        let info = AgentInfo::default();
+        Arc::new(Late(info, Mutex::default(), StateId::new()))
+    });
+    let starts = |agent: &Arc<Late>| {
+        let agent: Arc<dyn Agent> = Arc::<Late>::clone(agent);
+        Tool::from_body(
+            "ask",
+            "Asks an agent.",
+            json!({"type": "object"}),
+            Starts(agent),
+        )
+    };
+    first.1.lock().unwrap().push(starts(&second));
+    second.1.lock().unwrap().push(starts(&first));
+    for agent in [&first, &second] {
+        // The second time is the same: nothing stays open after a search.
+        for _ in 0..2 {
+            let ids = agent.state_ids();
+            assert!(ids.contains(&first.2) && ids.contains(&second.2));
+        }
+    }
+    first.1.lock().unwrap().clear();
 }

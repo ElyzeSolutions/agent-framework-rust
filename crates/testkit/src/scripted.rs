@@ -9,6 +9,7 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Content, Error, Message, Role,
 };
 use agent_framework_core::{Agent, AgentInfo, AgentStream, Emitter, RunRequest};
+use tokio::sync::Semaphore;
 
 use crate::in_time;
 
@@ -25,6 +26,8 @@ pub enum Act {
     Break(Vec<AgentResponseUpdate>, Error),
     /// Gives these updates and works then until somebody stops it.
     Wait(Vec<AgentResponseUpdate>),
+    /// Gives these updates, waits until the test adds a permit, and does this act then.
+    Gate(Vec<AgentResponseUpdate>, Arc<Semaphore>, Box<Act>),
     /// Gives this update again and again.
     Endless(Box<AgentResponseUpdate>),
     /// Panics.
@@ -173,6 +176,14 @@ impl Agent for ScriptedAgent {
         let mut stream = AgentStream::generate(|out| async move {
             state.open.fetch_add(1, Ordering::SeqCst);
             let _open = Open(Arc::clone(&state));
+            let mut act = act;
+            while let Act::Gate(updates, gate, next) = act {
+                send(&state, &out, &updates).await;
+                if let Ok(permit) = gate.acquire().await {
+                    permit.forget();
+                }
+                act = *next;
+            }
             match act {
                 Act::Say(answer) => Ok(*answer),
                 Act::Stream(updates) => {
@@ -195,7 +206,7 @@ impl Agent for ScriptedAgent {
                     send(&state, &out, std::slice::from_ref(&*update)).await;
                 },
                 Act::Panic => panic!("the test agent panics"),
-                Act::Decide(_) => Ok(AgentResponse::default()),
+                Act::Decide(_) | Act::Gate(..) => Ok(AgentResponse::default()),
             }
         });
         stream.follow(&stop);

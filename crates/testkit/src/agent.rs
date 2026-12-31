@@ -86,23 +86,32 @@ impl FakeAgent {
     }
 
     /// Runs one turn with this request.
-    pub async fn play_request(&self, mut request: RunRequest, is_streamed: bool) -> AgentPlayed {
-        request.delivery = if is_streamed {
-            Delivery::Streamed
-        } else {
-            Delivery::Whole
-        };
-        let mut stream = self.respond(request);
-        let mut updates = Vec::new();
-        let end = in_time(async {
-            while let Some(update) = stream.next().await {
-                updates.push(update?);
-            }
-            stream.finish().await
-        });
-        let end = end.await;
-        AgentPlayed { updates, end }
+    pub async fn play_request(&self, request: RunRequest, is_streamed: bool) -> AgentPlayed {
+        play_agent(self, request, is_streamed).await
     }
+}
+
+/// Runs an agent one time and reads all that it gives.
+pub async fn play_agent(
+    agent: &dyn Agent,
+    mut request: RunRequest,
+    is_streamed: bool,
+) -> AgentPlayed {
+    request.delivery = if is_streamed {
+        Delivery::Streamed
+    } else {
+        Delivery::Whole
+    };
+    let mut stream = agent.respond(request);
+    let mut updates = Vec::new();
+    let end = in_time(async {
+        while let Some(update) = stream.next().await {
+            updates.push(update?);
+        }
+        stream.finish().await
+    });
+    let end = end.await;
+    AgentPlayed { updates, end }
 }
 
 impl AgentPlayed {

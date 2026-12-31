@@ -13,7 +13,7 @@ use rmcp::model::{CallToolResult, ErrorData, ListToolsResult, Tool};
 use serde_json::{Value, json};
 
 use crate::error::failed;
-use crate::schema::Schema;
+use crate::schema::{Schema, tool_name};
 use crate::{mcp_from_run, mcp_to_run};
 
 /// An agent as one tool of a server. A clone is the same tool.
@@ -119,7 +119,7 @@ impl AgentMcpToolBuilder {
         let wrong = |text: String| Error::new(ErrorKind::InvalidValue, text);
         let name = match (self.name, self.state.given_name()) {
             (Some(name), _) => name,
-            (None, Some(agent)) => tool_name(agent),
+            (None, Some(agent)) => tool_name(agent, "agent"),
             (None, None) => {
                 let text = "MCP tool name requires either an override or an agent name.";
                 return Err(wrong(text.into()));
@@ -177,21 +177,6 @@ impl AgentMcpToolBuilder {
             input_schema: Arc::new(schema),
         })))
     }
-}
-
-/// The name of an agent without the signs that the name of a tool must not have.
-fn tool_name(agent: &str) -> String {
-    let mut name = String::with_capacity(agent.len());
-    for sign in agent.chars() {
-        if sign.is_ascii_alphanumeric() || "_.-".contains(sign) {
-            name.push(sign);
-        } else if !name.ends_with('\0') {
-            name.push('\0');
-        }
-    }
-    let name = name.replace('\0', "_");
-    let name = name.trim_matches('_');
-    if name.is_empty() { "agent" } else { name }.to_owned()
 }
 
 impl AgentMcpTool {

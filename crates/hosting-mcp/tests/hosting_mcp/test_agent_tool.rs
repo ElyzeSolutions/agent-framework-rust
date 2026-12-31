@@ -3,7 +3,7 @@
 mod errors;
 mod pauses;
 mod schema;
-mod validation;
+pub mod validation;
 
 use std::sync::Arc;
 

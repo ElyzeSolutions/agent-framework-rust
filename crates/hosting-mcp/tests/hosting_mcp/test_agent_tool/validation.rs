@@ -12,7 +12,7 @@ use agent_framework_hosting_mcp::rmcp::model::{
 use agent_framework_hosting_mcp::rmcp::service::{
     ClientLifecycleMode, ClientServiceExt as _, RoleClient, RunningService, ServiceError,
 };
-use agent_framework_hosting_mcp::{AgentMcpServer, AgentMcpTool, McpOwnerRule};
+use agent_framework_hosting_mcp::{AgentMcpServer, AgentMcpTool, McpOwnerRule, McpTool};
 use agent_framework_testkit::in_time;
 use serde_json::{Value, json};
 
@@ -115,16 +115,16 @@ fn tool(state: AgentState, has_session: bool) -> AgentMcpTool {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Way {
+pub enum Way {
     Direct,
     /// The client asks which version the server has.
     Auto,
     Legacy,
 }
 
-type Client = RunningService<RoleClient, ()>;
+pub type Client = RunningService<RoleClient, ()>;
 
-async fn connect(tool: AgentMcpTool, way: Way) -> (Client, impl Drop + use<>) {
+pub async fn connect(tool: impl Into<McpTool>, way: Way) -> (Client, impl Drop + use<>) {
     let server = AgentMcpServer::new([tool], McpOwnerRule::new(|_| Some(ana()))).unwrap();
     let (here, there) = tokio::io::duplex(64 * 1024);
     let task = tokio::spawn(async move {

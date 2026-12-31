@@ -1,7 +1,7 @@
 //! Values of a record with their meaning: a text in a date field is a date.
 
 mod decimal;
-mod time;
+pub(crate) mod time;
 
 use std::cmp::Ordering;
 

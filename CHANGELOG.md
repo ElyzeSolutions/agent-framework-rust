@@ -11,6 +11,7 @@
 - Policies of Microsoft Purview as a middleware for an agent and for model calls. A forbidden prompt does not reach the model, and a forbidden answer does not reach the reader.
 - Documents, images, sound and videos for every model, read by Azure Content Understanding: as a text with fields and pages in the context, or in a store for search.
 - Live texts of the Responses API say what they are for, where they belong and where they end. Texts and function calls that come only at the end of a stream arrive, and a stream in the background can go on after each event.
+- Vector stores in PostgreSQL with `pgvector`, in SQL Server 2025, in Oracle AI Database 26ai, and in DuckDB behind a feature, on one shared crate for SQL databases.
 - Spans, measurements and log lines for agents, model calls and tools, with the names of the GenAI conventions of OpenTelemetry. Private texts are only there when the program allows it.
 - Requests to the model name the framework in `User-Agent`. Requests to Azure also say which features the process used. Two variables switch it off, the same ones as in Python.
 - Amazon Bedrock: a chat client of the Converse API with streams, tools, images, reasoning and structured answers, and an embedding client of the Titan models. Requests are signed with keys of the environment or of your own source, or use an API key.

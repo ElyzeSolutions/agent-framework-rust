@@ -14,6 +14,11 @@ pub(crate) struct Moment {
 }
 
 impl Moment {
+    /// Nanoseconds since 1970 in UTC. `None` for a time without a zone.
+    pub(crate) fn utc_nanos(&self) -> Option<i128> {
+        self.has_zone.then_some(self.nanos)
+    }
+
     /// A time with a zone and a time without one have no order.
     pub(super) fn compare(&self, other: &Self) -> Option<Ordering> {
         (self.has_zone == other.has_zone).then(|| self.nanos.cmp(&other.nanos))
@@ -30,7 +35,7 @@ fn is_between(value: i128, from: i128, to: i128) -> Option<i128> {
 }
 
 /// `2026-10-16` as the number of days since 1970.
-pub(super) fn parse_date(text: &str) -> Option<i128> {
+pub(crate) fn parse_date(text: &str) -> Option<i128> {
     let mut parts = text.split('-');
     let year = number(parts.next()?, 4)?;
     let month = is_between(number(parts.next()?, 2)?, 1, 12)?;
@@ -87,7 +92,7 @@ pub(super) fn parse_time(text: &str) -> Option<Moment> {
 }
 
 /// `2026-10-16T01:00:00Z`.
-pub(super) fn parse_date_time(text: &str) -> Option<Moment> {
+pub(crate) fn parse_date_time(text: &str) -> Option<Moment> {
     let (date, time) = text.split_once(['T', 't', ' '])?;
     let time = parse_time(time)?;
     Some(Moment {

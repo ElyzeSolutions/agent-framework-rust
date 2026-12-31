@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use agent_framework_core::StopToken;
-use agent_framework_core::types::{Content, ErrorKind};
+use agent_framework_core::types::{Content, ErrorKind, Result};
 use agent_framework_hosting::AgentState;
 use agent_framework_hosting_mcp::{AgentMcpTool, AgentMcpToolBuilder};
 use agent_framework_testkit::{Act, ActingAgent, agent_update, in_time};
@@ -185,4 +185,23 @@ async fn a_panic_of_the_agent_is_a_failed_call() {
         result["content"][0]["text"],
         Value::from("Error executing tool agent")
     );
+}
+
+/// The function of the program can wait for another server, and the caller does not want to wait with it.
+#[tokio::test]
+async fn a_call_stops_while_the_agent_is_made() {
+    let state = AgentState::from_factory_each_time("agent", || {
+        std::future::pending::<Result<ActingAgent>>()
+    });
+    let tool = AgentMcpTool::builder(state).build().unwrap();
+    let stop = StopToken::new();
+    let owner = ana();
+    let given = arguments(&json!({"task": "hello"}));
+
+    let run = tool.call_tool(&owner, "agent", given, &stop);
+    let stopper = async { stop.stop("enough") };
+    let (end, ()) = in_time(async { tokio::join!(run, stopper) }).await;
+
+    let result = serde_json::to_value(end.unwrap()).unwrap();
+    assert_eq!(result["content"][0]["text"], "Error executing tool agent");
 }

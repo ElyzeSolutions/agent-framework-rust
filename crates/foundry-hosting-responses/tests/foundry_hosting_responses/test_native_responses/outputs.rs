@@ -11,7 +11,7 @@ use serde_json::json;
 use crate::support::cites::{assistant, cited, url, url_note};
 use crate::support::flows::{Flows, broken, flow, says, texts};
 use crate::support::graphs::{chunk, say};
-use crate::support::{Caller, local, text};
+use crate::support::{local, text};
 
 #[tokio::test]
 async fn test_private_executor_error_never_reaches_wire_or_native_logs() {
@@ -100,17 +100,4 @@ async fn test_streaming_framework_output_keeps_occurrence_relative_citation_offs
     assert_eq!(parts.len(), 1);
     assert_eq!(parts[0]["text"], "See Python");
     assert_eq!(parts[0]["annotations"], json!([url(4, 10)]));
-}
-
-/// A caller without a name is not the user who has the conversation.
-#[tokio::test]
-async fn an_unknown_caller_has_a_state_of_its_own() {
-    let flows = Flows::counting();
-    let known = flows.caller().say(json!({"text": "one"}).to_string()).await;
-    let nobody = Caller::local(flows.host());
-    let more = json!({"previous_response_id": known.id()});
-    let ticket = json!({"text": "two"}).to_string();
-    let reply = nobody.say_with(&ticket, false, more).await;
-    assert_eq!(reply.answer()["status"], "failed");
-    assert_eq!(reply.answer()["output"], json!([]));
 }

@@ -10,7 +10,6 @@ mod tools;
 
 use std::collections::BTreeMap;
 
-use agent_framework_core::Session;
 use agent_framework_core::types::{Content, ContentKind, JsonMap, Message, Role};
 use serde_json::Value;
 
@@ -61,7 +60,7 @@ fn objects<'a>(item: &'a JsonMap, key: &str) -> Result<impl Iterator<Item = Resu
 
 /// What the session knows about the questions of the agent.
 #[derive(Debug, Default)]
-pub(crate) struct Questions<'a> {
+pub(crate) struct Questions {
     /// The open questions in the order of the agent.
     pub(crate) open: Vec<Content>,
     /// The id of the agent for each id of the caller.
@@ -70,10 +69,9 @@ pub(crate) struct Questions<'a> {
     pub(crate) answered: BTreeMap<String, String>,
     /// The words for an item in an error: from the caller, or from the store.
     pub(crate) is_stored: bool,
-    pub(crate) session: Option<&'a Session>,
 }
 
-impl Questions<'_> {
+impl Questions {
     fn open(&self, id: &str) -> Result<(&str, &Content)> {
         let native = self.ids.get(id);
         let found = native.and_then(|native| {
@@ -111,7 +109,7 @@ pub(crate) fn not_open(id: &str) -> Failure {
 /// see the calls before their results. A call that runs at the provider comes only when `with_hosted`.
 pub(crate) fn input_messages(
     items: &[JsonMap],
-    questions: &Questions<'_>,
+    questions: &Questions,
     with_hosted: bool,
 ) -> Result<Vec<Message>> {
     let mut messages = Vec::with_capacity(items.len() + 1);
@@ -153,7 +151,7 @@ pub(crate) fn history_messages(
 }
 
 /// The message for one item.
-fn message(item: &JsonMap, questions: &Questions<'_>) -> Result<Message> {
+fn message(item: &JsonMap, questions: &Questions) -> Result<Message> {
     let assistant = |contents| Ok(Message::new(Role::ASSISTANT, contents));
     match kind_of(item) {
         "message" | "output_message" => parts::message(item),

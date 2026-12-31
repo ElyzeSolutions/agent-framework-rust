@@ -291,3 +291,16 @@ fn many_summaries_keep_their_places() {
         );
     }
 }
+
+/// Middleware knows a message by its key, so a key must never come a second time.
+#[test]
+fn a_run_that_starts_again_gives_no_old_key() {
+    let mut run = Transcript::new();
+    let old = run.push(Message::user("one"), Origin::Input);
+    let list = run.for_call();
+    run.clear();
+    run.extend(list);
+    let late = run.push(Message::user("two"), Origin::Late);
+    let again = run.entries()[0].key().unwrap();
+    assert!(old != again && old != late && again != late);
+}

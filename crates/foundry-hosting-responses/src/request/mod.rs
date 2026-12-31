@@ -252,6 +252,7 @@ impl InputFilter {
             kept.push(message);
         }
         if lost_messages + lost_contents > 0 {
+            // Safe in a log: `lost_messages` and `lost_contents` are numbers.
             tracing::warn!(
                 "Responses input filtering removed messages={lost_messages}, content_items={lost_contents}."
             );

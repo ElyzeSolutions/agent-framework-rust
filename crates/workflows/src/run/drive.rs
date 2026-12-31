@@ -8,7 +8,7 @@ use agent_framework_core::{Emitter, ResponseStream};
 use serde_json::Value;
 use tracing::warn;
 
-use super::{Runs, SESSION, WorkflowResult, WorkflowRun, WorkflowStream};
+use super::{Caller, Runs, SESSION, WorkflowResult, WorkflowRun, WorkflowStream};
 use crate::agent::RUN_VALUES;
 use crate::board::RunFacts;
 use crate::runner::{Progress, RunnerContext, restore_error};
@@ -27,7 +27,7 @@ impl Runs for Workflow {
         let stop = run.stop.clone();
         let mut stream = ResponseStream::generate(move |out| async move {
             run.check()?;
-            let turn = Turn::take(&run.workflow)?;
+            let turn = Turn::take(&run.workflow, &run.caller)?;
             let mut result = WorkflowResult::default();
             let mut asked = false;
             // The inner stream shows all events of the workflow. This part copies them for the result.
@@ -61,17 +61,40 @@ impl Runs for Workflow {
     }
 }
 
+const BUSY: &str =
+    "Workflow is already running; concurrent runs are not allowed on the same instance.";
+
+/// One agent works with the workflow. It looks at the state before its run and after it, so nobody else can run in between.
+pub struct Hold(Workflow);
+
+impl Hold {
+    pub(crate) fn take(workflow: &Workflow) -> Result<Self> {
+        let mut progress = workflow.0.engine.progress();
+        if progress.running || progress.held {
+            return Err(Error::new(ErrorKind::Workflow, BUSY));
+        }
+        progress.held = true;
+        drop(progress);
+        Ok(Self(workflow.clone()))
+    }
+}
+
+impl Drop for Hold {
+    fn drop(&mut self) {
+        self.0.0.engine.progress().held = false;
+    }
+}
+
 /// A workflow has one run at a time. The turn ends also when the run is dropped.
 pub(crate) struct Turn(Workflow);
 
 impl Turn {
-    pub(crate) fn take(workflow: &Workflow) -> Result<Self> {
+    pub(crate) fn take(workflow: &Workflow, caller: &Caller) -> Result<Self> {
         let mut progress = workflow.0.engine.progress();
-        if progress.running {
-            return Err(Error::new(
-                ErrorKind::Workflow,
-                "Workflow is already running; concurrent runs are not allowed on the same instance.",
-            ));
+        // Only an agent runs for a session, and it holds the workflow.
+        let is_holder = matches!(caller, Caller::Session(_));
+        if progress.running || (progress.held && !is_holder) {
+            return Err(Error::new(ErrorKind::Workflow, BUSY));
         }
         progress.running = true;
         let Progress {

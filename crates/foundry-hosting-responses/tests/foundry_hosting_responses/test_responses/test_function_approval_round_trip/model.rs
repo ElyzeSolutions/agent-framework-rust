@@ -1,10 +1,8 @@
 //! An agent whose model wants to use a tool that needs a yes.
 
-use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_foundry_hosting_responses::HistorySource;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use super::state;
 use crate::support::approvals::{Guarded, decide, pending};
 use crate::support::models::kept;
 use crate::support::{Caller, Reply, contents_of, types};
@@ -92,42 +90,4 @@ async fn test_native_approval_usage_preserves_resume_and_history() {
             }
         }
     }
-}
-
-/// The same answer to the first response, after it was used one time. This is a fork, and the tool must not run a second time.
-#[tokio::test]
-async fn an_answer_counts_one_time_also_for_the_first_response() {
-    let guarded = Guarded::new(&["/safe"]);
-    let (host, sessions) = kept(guarded.agent.clone(), HistorySource::Host);
-    let caller = Caller::local(host);
-    let first = caller.say("Hello", false).await;
-    let yes = decide(&first.question(), true);
-    caller
-        .reply_to(&first, vec![yes.clone()], false)
-        .await
-        .complete();
-    let before = state(&sessions, &first.id());
-    let again = caller.reply_to(&first, vec![yes], false).await;
-    assert_eq!(again.answer()["status"], "failed");
-    guarded.assert_ran(&["/safe"], 2);
-    assert_eq!(state(&sessions, &first.id()), before);
-}
-
-#[tokio::test]
-async fn a_failed_run_does_not_open_the_question_again() {
-    let guarded = Guarded::new(&["/safe"]);
-    let (host, sessions) = kept(guarded.agent.clone(), HistorySource::Host);
-    let caller = Caller::local(host);
-    let first = caller.say("Hello", false).await;
-    sessions.fail_save(Some(Error::new(ErrorKind::Storage, "storage unavailable")));
-    let yes = decide(&first.question(), true);
-    let failed = caller.reply_to(&first, vec![yes.clone()], false).await;
-    assert_eq!(failed.answer()["status"], "failed");
-    // The host must close the question before the run, and it could not.
-    guarded.assert_ran(&[], 1);
-    sessions.fail_save(None);
-    caller.reply_to(&first, vec![yes], false).await.complete();
-    guarded.assert_ran(&["/safe"], 2);
-    let used = json!(sessions.saved().len());
-    assert!(used.as_u64().unwrap() > 1);
 }

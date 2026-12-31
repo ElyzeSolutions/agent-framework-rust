@@ -2,7 +2,7 @@
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 
-use crate::run::Turn;
+use crate::run::{Caller, Turn};
 use crate::{RunState, Workflow, WorkflowCheckpoint};
 
 fn refuse(text: &str) -> Result<()> {
@@ -61,7 +61,7 @@ impl Workflow {
     ///
     /// The workflow runs now, or the checkpoint does not fit it. After a failure in the middle, build the workflow again.
     pub async fn restore(&self, checkpoint: WorkflowCheckpoint) -> Result<()> {
-        let _turn = Turn::take(self)?;
+        let _turn = Turn::take(self, &Caller::Program)?;
         self.take_back(checkpoint).await?;
         self.0.engine.progress().status = if self.open_requests().is_empty() {
             RunState::Idle

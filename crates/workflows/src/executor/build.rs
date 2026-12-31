@@ -19,6 +19,8 @@ pub(super) type Restore = Box<dyn Fn(JsonMap) -> BoxFuture<'static, HandlerResul
 pub(super) type Cancel =
     Box<dyn Fn(RequestInfo, Context<Any, Any>) -> BoxFuture<'static, HandlerResult> + Send + Sync>;
 
+pub(super) type Forget = Box<dyn Fn() + Send + Sync>;
+
 pub(super) type CheckAnswer = Box<dyn Fn(&RequestInfo, &DataValue) -> Result<()> + Send + Sync>;
 
 /// Collects the handlers of an executor, see [`Executor::builder`].
@@ -46,6 +48,7 @@ impl ExecutorBuilder {
                 cancel: None,
                 check: None,
                 nested: None,
+                forget: Vec::new(),
                 agent: None,
                 lock: Mutex::new(()),
                 is_reserved: AtomicBool::new(false),
@@ -71,6 +74,13 @@ impl ExecutorBuilder {
     /// Says that the executor runs this agent.
     pub(crate) fn agent(mut self, agent: Arc<dyn Agent>) -> Self {
         self.inner.agent = Some(agent);
+        self
+    }
+
+    /// Calls a function when a new conversation begins and the executor must forget the old one, see
+    /// [`Conversation`](crate::Conversation). It runs before the first message. The executor for an agent does it by itself.
+    pub fn on_forget(mut self, forget: impl Fn() + Send + Sync + 'static) -> Self {
+        self.inner.forget.push(Box::new(forget));
         self
     }
 

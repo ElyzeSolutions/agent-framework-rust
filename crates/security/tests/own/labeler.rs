@@ -86,3 +86,16 @@ async fn a_message_that_a_middleware_removed_stays_away() {
         assert_eq!(texts, ["redacted"]);
     }
 }
+
+/// A program puts a mail into the session while it waits. The provider asks about it, and what the mail says does not count.
+#[tokio::test]
+async fn it_is_asked_about_a_message_that_comes_later() {
+    let secure = SecureAgent::default().message_labeler(|source, message| {
+        assert_eq!((source, message.text().as_str()), ("late_messages", "mail"));
+        strict()
+    });
+    let talk = Talk::with(FakeClient::new([say("one")]), secure);
+    agent_framework_engine::enqueue_messages(&talk.session, Message::user("mail")).unwrap();
+    talk.say("Hi").await;
+    assert_eq!(talk.label(), strict());
+}

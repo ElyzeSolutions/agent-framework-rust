@@ -68,7 +68,7 @@ impl Run {
             ids.push(id);
             is_recorded &= self.record_late(&message)?;
             let message = Arc::new(message);
-            let key = self.conversation.push(Arc::clone(&message), Origin::Run);
+            let key = self.conversation.push(Arc::clone(&message), Origin::Late);
             self.made_places.insert(key, self.made.len());
             self.made.push(message);
         }
@@ -127,8 +127,9 @@ impl Run {
         };
         self.go_back(detour.service);
         detour.conversation.extend(self.conversation.for_call());
-        self.conversation = detour.conversation;
-        // The messages have other keys now.
+        // Its middleware knows the messages by their keys. So the conversation goes on with its own keys, and none comes a second time.
+        self.conversation.clear();
+        self.conversation.extend(detour.conversation.for_call());
         self.made_places.clear();
     }
 

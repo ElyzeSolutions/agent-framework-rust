@@ -12,3 +12,4 @@ mod support;
 mod test_native_responses;
 mod test_request;
 mod test_responses;
+mod test_responses_int;

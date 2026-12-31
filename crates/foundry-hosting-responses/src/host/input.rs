@@ -188,7 +188,6 @@ impl Reader<'_> {
             .collect();
         let mut questions = Questions {
             answered: decisions::answered(session)?,
-            session,
             ..Questions::default()
         };
         let mut decided = Vec::new();

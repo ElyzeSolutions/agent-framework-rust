@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "It tests how pytest repeats a failed test. Each Rust test makes its own folder."
+tests = [
+  "foundry_hosting/tests/foundry_hosting/test_conftest.py::test_state_root_is_isolated_and_cleaned_per_attempt",
+]

@@ -48,7 +48,7 @@ impl Transcript {
         key
     }
 
-    /// Forgets all messages. The loop does it when the service keeps the conversation.
+    /// Forgets all messages. The loop does it when the service keeps the conversation. No later message gets the key of an old one.
     pub fn clear(&mut self) {
         self.entries.clear();
     }

@@ -1,5 +1,6 @@
 //! One run: from the session to the last event.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use agent_framework_agent::SessionKey;
@@ -7,8 +8,9 @@ use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{
     Agent, AgentStream, ChatOptions, RunRequest, Session, StopToken, Values,
 };
-use agent_framework_hosting::{AgentState, OpenSession, Outlet, Owner, new_id};
+use agent_framework_hosting::{AgentState, OpenSession, Outlet, Owner, new_id, unless_stopped};
 use futures_util::StreamExt as _;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::approvals::remember;
@@ -19,8 +21,18 @@ use crate::page::Page;
 use crate::responses::stream::Ending;
 use crate::responses::{ResponseEvent, ResponseEvents};
 
-/// The last item of the conversation that the agent knows. The line in front hides the key from an inner agent.
-const KNOWN: &str = "_hosting_openai.known_item";
+/// What the agent knows of its conversation. The line in front hides the key from an inner agent.
+const KNOWN: &str = "_hosting_openai.known_items";
+
+/// The items that an agent knows. Their places alone do not say it: an item can come while the agent works, and then it is in front of
+/// the answer.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct Known {
+    /// The agent knows all items up to this one.
+    up_to: Option<String>,
+    /// The ids of all items that the agent knows.
+    ids: BTreeSet<String>,
+}
 
 /// Which session the run needs.
 #[derive(Debug, Clone)]
@@ -97,19 +109,21 @@ impl Job {
         events: &mut ResponseEvents,
         reader: &Reader,
     ) -> Result<Ending> {
-        let mut messages = self.news(session.session()).await?;
+        let news = unless_stopped(&self.stop, self.news(session.session()));
+        let (mut messages, known) = news.await?;
         messages.extend(self.messages);
         let request = RunRequest {
             options: self.options,
             values: self.values,
             ..RunRequest::new(messages)
         };
-        let agent = self.agent.agent().await?;
+        let agent = unless_stopped(&self.stop, self.agent.agent()).await?;
         let (talk, input) = (self.talk.as_ref(), self.input);
+        let from = self.key.session_id();
         let read = async |run: AgentStream| {
-            let ending = follow(run, session.session(), events, reader).await?;
+            let ending = follow(run, session.session(), from, events, reader).await?;
             if let Some(talk) = talk {
-                write(talk, session.session(), input, &ending).await?;
+                write(talk, session.session(), known, input, &ending).await?;
             }
             Ok(ending)
         };
@@ -124,55 +138,61 @@ impl Job {
         end
     }
 
-    /// The items that came into the conversation without this agent, as messages.
-    async fn news(&self, session: &Session) -> Result<Vec<Message>> {
+    /// The items that came into the conversation without this agent, as messages, and what the agent knows with them.
+    async fn news(&self, session: &Session) -> Result<(Vec<Message>, Known)> {
         let Some(talk) = &self.talk else {
-            return Ok(Vec::new());
+            return Ok((Vec::new(), Known::default()));
         };
-        let known: Option<String> = session.get(KNOWN)?;
-        if let Some(known) = &known
-            && talk
-                .store
-                .item(&talk.owner, &talk.id, known)
-                .await?
-                .is_none()
-        {
-            // Somebody deleted the item, so nobody can say what is new. The session has the messages of all runs.
-            return Ok(Vec::new());
-        }
-        let mut page = Page::oldest_first(known);
+        let mut known: Known = session.get(KNOWN)?.unwrap_or_default();
         let mut items = Vec::new();
-        while let Some(part) = talk.store.items(&talk.owner, &talk.id, &page).await? {
-            page.after = part.items.last().map(|item| id_of(item).to_owned());
-            items.extend(part.items);
+        loop {
+            // When somebody deleted this item, the page begins with the oldest one, and the ids say what is new.
+            let page = Page::oldest_first(known.up_to.clone());
+            let Some(part) = talk.store.items(&talk.owner, &talk.id, &page).await? else {
+                break;
+            };
+            for item in part.items {
+                let id = id_of(&item).to_owned();
+                known.up_to = Some(id.clone());
+                if known.ids.insert(id) {
+                    items.push(item);
+                }
+            }
             if !part.has_more {
                 break;
             }
         }
-        Ok(messages_of(&items))
+        Ok((messages_of(&items), known))
     }
 }
 
 async fn follow(
     mut run: AgentStream,
     session: &Session,
+    from: &str,
     events: &mut ResponseEvents,
     reader: &Reader,
 ) -> Result<Ending> {
     while let Some(update) = run.next().await {
         let update = update?;
-        remember(session, &update.contents)?;
+        remember(session, from, &update.contents)?;
         reader.tell(events.update(&update)?).await;
     }
     let answer = run.finish().await?;
     for message in &answer.messages {
-        remember(session, &message.contents)?;
+        remember(session, from, &message.contents)?;
     }
     events.conclude(&answer)
 }
 
 /// Adds the input and the output of a run to its conversation.
-async fn write(talk: &Talk, session: &Session, input: Vec<Value>, ending: &Ending) -> Result<()> {
+async fn write(
+    talk: &Talk,
+    session: &Session,
+    mut known: Known,
+    input: Vec<Value>,
+    ending: &Ending,
+) -> Result<()> {
     let (_, answer) = ending;
     let mut items = input;
     if let Some(Value::Array(output)) = answer.get("output") {
@@ -189,13 +209,14 @@ async fn write(talk: &Talk, session: &Session, input: Vec<Value>, ending: &Endin
             }
         }
     }
-    let last = items.last().map(|item| id_of(item).to_owned());
+    // Other items can be in front of these, so the next run looks at this place again.
+    known
+        .ids
+        .extend(items.iter().map(|item| id_of(item).to_owned()));
     if !talk.store.add(&talk.owner, &talk.id, items).await? {
         let text = "The conversation was deleted while the agent worked.";
         return Err(Error::new(ErrorKind::Storage, text));
     }
-    if let Some(last) = last {
-        session.set(KNOWN, last);
-    }
+    session.set(KNOWN, known);
     Ok(())
 }

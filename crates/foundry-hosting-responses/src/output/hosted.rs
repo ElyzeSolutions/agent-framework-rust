@@ -100,6 +100,7 @@ impl Output {
             other => {
                 self.close(false);
                 let kind = other.type_name();
+                // Safe in a log: `kind` is the name of a type of the framework.
                 tracing::warn!(
                     "Content type '{kind}' is not supported yet. This is usually safe to ignore."
                 );

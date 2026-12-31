@@ -98,7 +98,8 @@ impl Record {
     }
 }
 
-/// Ends the events of an answer whose run panicked, so that no reader waits for ever.
+/// Ends the events of an answer whose task goes away before its last event, so that no reader waits for ever. A run that fails or
+/// panics has a last event.
 pub(super) struct EndAtDrop(pub(super) Arc<Record>);
 
 impl Drop for EndAtDrop {

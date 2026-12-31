@@ -5,27 +5,13 @@ use std::sync::{Arc, Mutex};
 use agent_framework_core::types::AgentResponse;
 use agent_framework_core::{ChatOptions, Session};
 use agent_framework_foundry_hosting::ParsedAgentRequest;
-use agent_framework_foundry_hosting_responses::ResponsesHost;
-use agent_framework_testkit::Act;
 use serde_json::{Value, json};
 
-use super::{
-    ID, TOKEN, WORK, Work, assert_done, assert_failed, keep_thread, later, reason, start, texts,
-};
+use super::{ID, TOKEN, WORK, Work, assert_done, assert_failed, later, lose, reason, texts};
 use crate::support::Caller;
 use crate::support::crash::crash;
 
 const PARENT: &str = "caresp_0123456789abcdef00parnt0parnt0parnt0parnt0parnt012";
-
-/// Loses a server with this host at the first moment when `is_time` is true.
-async fn lose(work: &Work, host: ResponsesHost, more: Value, is_time: fn(&Work) -> bool) {
-    let seen = work.clone();
-    let work = move || async move {
-        let caller = Caller::local(host).with_header("x-agent-response-id", ID);
-        start(&caller, more).await;
-    };
-    crash(work, move || is_time(&seen)).await;
-}
 
 #[tokio::test(start_paused = true)]
 async fn test_provider_recovery_without_saved_token_does_not_restart_job() {
@@ -174,24 +160,4 @@ async fn test_provider_recovery_keeps_checkpointed_output_once() {
             assert_eq!(work.agent.requests().len(), 2);
         }
     }
-}
-
-/// Without `recover_background` a lost answer says that it failed, and the work does not start again.
-#[tokio::test(start_paused = true)]
-async fn an_answer_without_recovery_fails_after_a_restart() {
-    let work = Work::new(Act::decide(|request| {
-        keep_thread(request);
-        Act::Wait(vec![])
-    }));
-    let host = || {
-        crate::support::host(&work.agent)
-            .history(agent_framework_foundry_hosting_responses::HistorySource::Agent)
-            .sessions(Arc::new(work.sessions.clone()))
-            .responses(Arc::clone(&work.store))
-    };
-    lose(&work, host(), json!({}), |work| work.agent.open_runs() == 1).await;
-    let answer = Caller::local(host()).until_done(ID).await;
-    assert_failed(&answer, "An internal server error occurred.");
-    assert_eq!(work.agent.requests().len(), 1);
-    assert_eq!(work.sessions.state(ID, WORK), None);
 }

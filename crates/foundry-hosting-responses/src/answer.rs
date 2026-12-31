@@ -415,9 +415,4 @@ impl Answer {
         let status = self.object.get("status").and_then(Value::as_str);
         status.unwrap_or("in_progress")
     }
-
-    /// How many items the output has.
-    pub(crate) fn output_len(&self) -> usize {
-        self.items.len()
-    }
 }

@@ -21,6 +21,7 @@ tokio = { workspace = true, features = ["rt", "sync", "time"] }
 tracing.workspace = true
 # macOS treats `é` as one letter and as two as the same name. Such folders must share a lock.
 unicode-normalization = "0.1"
+uuid.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 # It opens each folder of a path from the one before it, and never follows a link. The standard library cannot do that.

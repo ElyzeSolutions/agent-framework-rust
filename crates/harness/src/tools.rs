@@ -34,6 +34,21 @@ pub(crate) fn list_of(items: &Value) -> Value {
     json!({"type": "array", "items": items})
 }
 
+/// The same with a hint for the model.
+pub(crate) fn list_with_hint(items: &Value, description: &str) -> Value {
+    json!({"type": "array", "items": items, "description": description})
+}
+
+/// The schema of a value with a hint for the model.
+pub(crate) fn hint(kind: &str, description: &str) -> Value {
+    json!({"type": kind, "description": description})
+}
+
+/// The same for a value that can be null.
+pub(crate) fn hint_or_null(kind: &str, description: &str) -> Value {
+    json!({"type": [kind, "null"], "description": description})
+}
+
 /// The input of a tool without arguments.
 #[derive(serde::Deserialize)]
 pub(crate) struct NoInput {}

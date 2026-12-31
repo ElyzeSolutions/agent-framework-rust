@@ -1,6 +1,6 @@
 //! Small parts for the tests of providers.
 
-use agent_framework_core::types::{Content, JsonMap};
+use agent_framework_core::types::{Content, JsonMap, Message};
 use agent_framework_core::{ContextProvider, Instructions, Session, Tool, ToolError, Turn};
 use serde_json::Value;
 
@@ -34,7 +34,7 @@ pub fn instructions(turn: &Turn) -> String {
 /// The texts of the messages that the providers added.
 pub fn messages(turn: &Turn) -> Vec<String> {
     let lists = turn.context().iter().map(|(_, list)| list);
-    lists.flatten().map(|message| message.text()).collect()
+    lists.flatten().map(Message::text).collect()
 }
 
 /// Calls a tool as a model does.
@@ -54,13 +54,4 @@ pub async fn call(turn: &Turn, name: &str, arguments: Value) -> String {
 /// Calls a tool that answers with JSON.
 pub async fn call_json(turn: &Turn, name: &str, arguments: Value) -> Value {
     serde_json::from_str(&call(turn, name, arguments).await).unwrap()
-}
-
-/// The text of the error of a tool that failed.
-pub fn failure<T>(result: Result<T, ToolError>) -> String {
-    match result {
-        Err(ToolError::Failed(error)) => error.to_string(),
-        Err(other) => panic!("The tool ended in another way: {other:?}"),
-        Ok(_) => panic!("The tool did not fail."),
-    }
 }

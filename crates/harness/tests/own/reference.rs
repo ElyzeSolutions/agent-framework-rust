@@ -1,7 +1,10 @@
 //! The texts and the schemas for the model are the ones of Python.
 
+use std::sync::Arc;
+
 use agent_framework_core::{ContextProvider, Instructions, Turn};
-use agent_framework_harness::{ModeProvider, TodoProvider};
+use agent_framework_harness::files::MemoryFileStore;
+use agent_framework_harness::{FileAccessProvider, FileMemoryProvider, ModeProvider, TodoProvider};
 use serde_json::{Map, Value, json};
 
 /// Removes what only the tool of Python for schemas adds: titles, defaults, names of classes and references to them.
@@ -82,4 +85,16 @@ async fn the_todo_list_looks_the_same_to_a_model() {
 #[tokio::test]
 async fn the_modes_look_the_same_to_a_model() {
     same(&ModeProvider::new(), "mode").await;
+}
+
+#[tokio::test]
+async fn file_access_looks_the_same_to_a_model() {
+    let store = Arc::new(MemoryFileStore::new());
+    same(&FileAccessProvider::new(store), "file_access").await;
+}
+
+#[tokio::test]
+async fn file_memory_looks_the_same_to_a_model() {
+    let store = Arc::new(MemoryFileStore::new());
+    same(&FileMemoryProvider::new(store), "file_memory").await;
 }

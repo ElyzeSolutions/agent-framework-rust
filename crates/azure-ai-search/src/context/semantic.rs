@@ -4,6 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::embedding::{EmbeddingClient, EmbeddingOptions};
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::{BoxFuture, ContextProvider, Turn};
 use agent_framework_types::{Content, Error, ErrorKind, JsonMap, Message, Result};
 use futures_util::lock::Mutex;
@@ -205,6 +206,7 @@ impl ContextProvider for AzureSearchContext {
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
+            mark_feature_used(features::AZURE_AI_SEARCH);
             let talk = turn.input.iter().filter(|message| is_talk(message));
             let question: Vec<_> = talk.filter_map(text_of).collect();
             if question.is_empty() {

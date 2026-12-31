@@ -18,3 +18,17 @@ mod test_parse_references_to_annotations;
 mod test_prepare_messages_for_kb_search;
 mod test_preview_feature_gating;
 mod test_semantic_search;
+
+use agent_framework_core::telemetry::FreshProcess;
+
+use crate::support::context::{documents, run_with, semantic};
+
+#[tokio::test]
+async fn test_before_run_marks_azure_ai_search_used() {
+    let process = FreshProcess::start();
+    let provider = semantic(&documents(Vec::new())).build().unwrap();
+    assert_eq!(process.token(), None);
+    assert_eq!(run_with(&provider, Vec::new()).await.unwrap().len(), 0);
+    // The bit 65 alone.
+    assert_eq!(process.token().as_deref(), Some("v1.20000000000000000"));
+}

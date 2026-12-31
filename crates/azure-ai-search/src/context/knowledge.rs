@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::fmt;
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::{BoxFuture, ContextProvider, Turn, exactly_one};
 use agent_framework_types::{Content, Message, Result};
 use agent_framework_vectors::store::http::Call;
@@ -259,6 +260,7 @@ impl ContextProvider for KnowledgeBaseContext {
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
+            mark_feature_used(features::AZURE_AI_SEARCH);
             let sees_images = self.0.effort != RetrievalEffort::Minimal;
             let is_question = |message: &&Message| {
                 is_talk(message)

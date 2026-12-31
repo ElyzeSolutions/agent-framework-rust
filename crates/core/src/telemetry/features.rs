@@ -50,6 +50,8 @@ features! {
     ANTHROPIC = 57, "anthropic";
     /// A client of Amazon Bedrock sent a request.
     BEDROCK = 58, "bedrock";
+    /// A provider that searches in Azure AI Search took part in a run.
+    AZURE_AI_SEARCH = 65, "azure_ai_search";
     /// A store in Azure Cosmos DB was used.
     AZURE_COSMOS = 66, "azure_cosmos";
     /// The provider of Azure Content Understanding took part in a run.

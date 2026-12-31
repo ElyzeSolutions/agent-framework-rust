@@ -124,7 +124,7 @@ impl Writer<'_> {
             self.tools,
             self.dialect,
         )?;
-        tools.extend(tool_list(open)?);
+        tools.extend(tool_list(open, Some(self.dialect))?);
         options::add_choice(&mut fields, options.tool_choice.as_ref(), !tools.is_empty())?;
         add_format(options, &mut fields)?;
         let mut body = RequestBody {
@@ -153,7 +153,7 @@ fn add_extra_body(options: &ChatOptions, body: &mut RequestBody) -> Result<()> {
         Some(_) => return Err(search::wrong("extra_body must be a mapping.")),
     };
     if let Some(tools) = more.remove("tools") {
-        body.tools = tool_list(Some(&tools))?;
+        body.tools = tool_list(Some(&tools), None)?;
     }
     match more.remove("input") {
         None => {}
@@ -169,11 +169,15 @@ fn add_extra_body(options: &ChatOptions, body: &mut RequestBody) -> Result<()> {
     Ok(())
 }
 
-/// Tools that are in the form of the service already.
-fn tool_list(tools: Option<&Value>) -> Result<Vec<RawJson>> {
+/// Tools that are in the form of the service already. A dialect can still change them.
+fn tool_list(tools: Option<&Value>, dialect: Option<&dyn Dialect>) -> Result<Vec<RawJson>> {
+    let write = |tool: &Value| match (tool, dialect) {
+        (Value::Object(tool), Some(dialect)) => RawJson::new(&dialect.service_tool(tool.clone())?),
+        _ => RawJson::new(tool),
+    };
     match tools {
         None | Some(Value::Null) => Ok(Vec::new()),
-        Some(Value::Array(tools)) => tools.iter().map(RawJson::new).collect(),
+        Some(Value::Array(tools)) => tools.iter().map(write).collect(),
         Some(_) => Err(search::wrong("tools must be a list.")),
     }
 }

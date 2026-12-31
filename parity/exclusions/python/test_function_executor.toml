@@ -1,0 +1,62 @@
+[[exclude]]
+reason = "The compiler refuses a function with a wrong form."
+tests = [
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_validation_errors",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_single_parameter_validation",
+]
+
+[[exclude]]
+reason = "A handler in Rust has one form: an async function with a message and a context, and its author gives the id."
+tests = [
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_executor_decorator_without_id",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_executor_decorator_without_parentheses",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_single_parameter_function",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_single_parameter_can_handle",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_single_parameter_execution",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_sync_function_basic",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_sync_function_with_context",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_sync_function_can_handle",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_sync_function_validation",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_mixed_sync_async_decorator",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_sync_function_in_workflow",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_sync_function_thread_execution",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_executor_rejects_staticmethod",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_executor_rejects_classmethod",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_async_staticmethod_detection_behavior",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_explicit_types_with_single_param_function",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_explicit_types_with_sync_function",
+]
+
+[[exclude]]
+reason = "Rust has no annotations that are read at run time. The compiler knows the types of each handler, so there is no second way to name them and no type variable without a type."
+tests = [
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_with_explicit_input_type",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_with_explicit_output_type",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_with_explicit_input_and_output_types",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_with_explicit_union_input_type",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_with_explicit_union_output_type",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_explicit_types_precedence_over_introspection",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_fallback_to_introspection_when_no_explicit_types",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_partial_explicit_types",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_explicit_input_type_allows_no_message_annotation",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_explicit_types_with_id",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_function_executor_constructor_with_explicit_types",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_explicit_union_types_via_typing_union",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_with_string_forward_reference_input_type",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_with_string_forward_reference_union",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_with_string_forward_reference_output_type",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_with_explicit_workflow_output_type",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_with_explicit_workflow_output_type_precedence",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_with_all_explicit_types",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_with_union_workflow_output_type",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_with_string_forward_reference_workflow_output_type",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_with_string_forward_reference_union_workflow_output_type",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_executor_fallback_to_introspection_for_workflow_output_type",
+    "core/tests/workflow/test_function_executor.py::TestExecutorExplicitTypes::test_function_executor_constructor_with_workflow_output_type",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutorTypeVarRejection::test_function_executor_rejects_unresolved_typevar",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutorTypeVarRejection::test_function_executor_rejects_typevar_with_context",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutorTypeVarRejection::test_function_executor_explicit_input_bypasses_typevar_check",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutorTypeVarRejection::test_function_executor_allows_concrete_types",
+    "core/tests/workflow/test_function_executor.py::TestFunctionExecutorTypeVarRejection::test_function_executor_error_recommends_explicit_types",
+    "core/tests/workflow/test_function_executor.py::test_function_executor_rejects_bounded_typevar_in_message_annotation",
+]

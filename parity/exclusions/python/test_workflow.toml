@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The input of a run is always the data itself, so there is no message around it to remove."
+tests = [
+    "core/tests/workflow/test_workflow.py::test_run_unwraps_workflow_message_input",
+]

@@ -8,6 +8,7 @@ use agent_framework_core::BoxFuture;
 use agent_framework_core::embedding::{
     Embedding, EmbeddingClient, EmbeddingClientInfo, EmbeddingOptions, Embeddings, Vector,
 };
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Content, Error, ErrorKind, Result, UsageDetails};
 use agent_framework_transport::TransportRequest;
 use http::Method;
@@ -152,6 +153,7 @@ impl CohereEmbeddingClient {
         request.headers.insert(CONTENT_TYPE, JSON);
         request.headers.insert(ACCEPT, JSON);
         request.call.model = Some(model.into());
+        mark_feature_used(features::COHERE);
         let answer = self.0.connection.transport.send(request).await;
         let answer = answer.map_err(answer::failed)?;
         if !answer.status.is_success() {

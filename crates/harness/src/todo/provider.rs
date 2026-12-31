@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Message, Result};
 use agent_framework_core::{BoxFuture, ContextProvider, Json, Session, Tool, ToolError, Turn};
 use serde::{Deserialize, Serialize};
@@ -111,6 +112,7 @@ impl ContextProvider for TodoProvider {
     }
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::TODO_PROVIDER);
         Box::pin(async move {
             let list = self.list(&turn.session);
             let items = list.load().await?;

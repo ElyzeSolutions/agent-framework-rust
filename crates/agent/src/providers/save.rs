@@ -3,9 +3,10 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::{Message, Result};
-use agent_framework_core::{History, SaveContext, Session};
+use agent_framework_core::{History, SaveContext, Session, keys};
 
 use super::Providers;
+use crate::history::without_deferred_results;
 
 /// The messages of a run or of one model call.
 #[derive(Debug, Clone, Copy, Default)]
@@ -56,7 +57,12 @@ impl Providers {
             messages.extend_from_slice(part.input);
         }
         if history.save_answers {
-            messages.extend_from_slice(part.answer);
+            // A store that is only written, for example for an audit, gets the whole answer.
+            if history.load && history.save_input && session.contains(keys::DEFERRED_RESULTS) {
+                messages.extend(without_deferred_results(part.answer));
+            } else {
+                messages.extend_from_slice(part.answer);
+            }
         }
         if !messages.is_empty() {
             history.store.save(session, &messages).await?;

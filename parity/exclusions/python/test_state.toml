@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The state holds JSON, so a secret must not go into it."
+tests = [
+    "core/tests/workflow/test_state.py::TestStateBasicOperations::test_set_and_get_secret_string",
+]

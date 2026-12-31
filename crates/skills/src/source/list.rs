@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use agent_framework_core::BoxFuture;
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::Result;
 use tracing::warn;
 
@@ -30,6 +31,7 @@ impl SkillsSource for InMemorySkillsSource {
         &'a self,
         _context: &'a SkillsSourceContext,
     ) -> BoxFuture<'a, Result<Vec<Arc<dyn Skill>>>> {
+        mark_feature_used(features::IN_MEMORY_SKILLS_SOURCE);
         Box::pin(std::future::ready(Ok(self.skills.clone())))
     }
 }

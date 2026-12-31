@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{FreshProcess, PRODUCT, mark_feature_used};
 use agent_framework_openai::client::{
     AZURE_SCOPE, CredentialError, Environment, OpenAiChatClient, OpenAiChatClientBuilder,
     TokenCredential, token_from,
@@ -262,4 +263,26 @@ fn test_ensure_async_token_provider_wraps_async_provider() {
         Ok("async-token".to_owned())
     }));
     assert_eq!(token, "Bearer async-token");
+}
+
+#[test]
+fn test_feature_usage_hook_stamps_approved_origin_and_strips_custom_origin() {
+    let _process = FreshProcess::start();
+    mark_feature_used(0);
+    let agent = |endpoint: &str, own: &'static str| {
+        let mut headers = HeaderMap::new();
+        headers.insert("user-agent", HeaderValue::from_static(own));
+        let builder = from(Environment::empty()).api_key("key").base_url(endpoint);
+        let (_, request) = sent(builder.headers(headers));
+        let agent = request.headers["user-agent"].to_str().unwrap();
+        agent.to_owned()
+    };
+    let approved = agent("https://resource.openai.azure.com/openai/v1", "sdk/1.0");
+    let token = "(feat=v1.100000000000001)";
+    assert_eq!(approved, format!("{PRODUCT} sdk/1.0 {token}"));
+    let gateway = "https://customer-gateway.example.com/v1";
+    assert_eq!(
+        agent(gateway, "sdk/1.0 (feat=v1.1)"),
+        format!("{PRODUCT} sdk/1.0")
+    );
 }

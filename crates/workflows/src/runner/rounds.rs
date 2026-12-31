@@ -1,0 +1,122 @@
+//! Round after round, until no message waits.
+
+use std::task::Poll;
+
+use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::{BoxFuture, Emitter};
+use futures_util::future::try_join_all;
+use tracing::debug;
+
+use super::{Engine, RunnerContext};
+use crate::{WorkflowEvent, WorkflowMessage};
+
+impl Engine {
+    /// Runs all rounds. `after_round` saves the checkpoint.
+    pub(crate) async fn run<'a>(
+        &self,
+        context: &RunnerContext,
+        out: &Emitter<WorkflowEvent>,
+        after_round: &(dyn Fn() -> BoxFuture<'a, ()> + Send + Sync + 'a),
+    ) -> Result<()> {
+        forward(context, out).await;
+        loop {
+            let round = self.progress().iteration + 1;
+            if round > self.max_iterations {
+                break;
+            }
+            out.send(WorkflowEvent::SuperstepStarted { iteration: round })
+                .await;
+            // Also a run that somebody drops in the middle of a round leaves no change.
+            let undo = Undo(Some(context));
+            let result = self.round(context, out).await;
+            // The reader sees what happened before the failure.
+            forward(context, out).await;
+            result?;
+            undo.keep();
+            self.progress().iteration = round;
+            context.state().commit();
+            after_round().await;
+            out.send(WorkflowEvent::SuperstepCompleted { iteration: round })
+                .await;
+            if !context.board.has_messages() {
+                return Ok(());
+            }
+        }
+        if context.board.has_messages() {
+            let text = format!(
+                "Runner did not converge after {} iterations.",
+                self.max_iterations
+            );
+            return Err(Error::new(ErrorKind::WorkflowConvergence, text));
+        }
+        Ok(())
+    }
+
+    /// Delivers all messages that wait, and shows events while the executors work.
+    async fn round(&self, context: &RunnerContext, out: &Emitter<WorkflowEvent>) -> Result<()> {
+        let mut work = std::pin::pin!(self.deliver_all(context));
+        loop {
+            // The events come first, so each one reaches the reader before the work goes on.
+            forward(context, out).await;
+            let step = std::future::poll_fn(|task| {
+                if let Poll::Ready(result) = work.as_mut().poll(task) {
+                    return Poll::Ready(Some(result));
+                }
+                context.board.poll_event(task).map(|()| None)
+            });
+            if let Some(result) = step.await {
+                return result;
+            }
+        }
+    }
+
+    async fn deliver_all(&self, context: &RunnerContext) -> Result<()> {
+        let mut sources: Vec<(String, Vec<WorkflowMessage>)> = Vec::new();
+        for message in context.take_messages() {
+            let source = &message.source_id;
+            match sources.iter_mut().find(|(known, _)| known == source) {
+                Some((_, messages)) => messages.push(message),
+                None => sources.push((source.clone(), vec![message])),
+            }
+        }
+        let mut lanes = Vec::new();
+        for (source, messages) in &sources {
+            let Some(places) = self.by_source.get(source) else {
+                debug!("No outgoing edges found for executor {source}; dropping messages.");
+                continue;
+            };
+            let edges = places.iter().filter_map(|place| self.edges.get(*place));
+            lanes.extend(edges.map(|edge| async move {
+                // The messages of one source stay in order at each group of edges.
+                for message in messages {
+                    edge.deliver(message.clone(), context).await?;
+                }
+                Ok::<_, Error>(())
+            }));
+        }
+        try_join_all(lanes).await?;
+        Ok(())
+    }
+}
+
+async fn forward(context: &RunnerContext, out: &Emitter<WorkflowEvent>) {
+    while let Some(event) = context.board.next_event() {
+        out.send(event).await;
+    }
+}
+
+struct Undo<'a>(Option<&'a RunnerContext>);
+
+impl Undo<'_> {
+    fn keep(mut self) {
+        self.0 = None;
+    }
+}
+
+impl Drop for Undo<'_> {
+    fn drop(&mut self) {
+        if let Some(context) = self.0 {
+            context.state().discard();
+        }
+    }
+}

@@ -12,14 +12,17 @@ mod messages;
 mod options;
 mod parts;
 mod tools;
+mod unknown;
 mod usage;
 
 use std::fmt;
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::names;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery, Tool};
 use serde_json::Value;
+use tracing::Span;
 
 pub use body::CompletionBody;
 pub use dialect::{CompletionDialect, ReasoningField};
@@ -171,6 +174,8 @@ impl Inner {
         // The messages can be large, and the answer can take minutes.
         drop((request, body));
         self.dialect.before_request(model.as_deref()).await?;
+        // Only the span of a request to a model has this field. Any other span ignores it.
+        Span::current().record(names::OPENAI_API_TYPE, "chat_completions");
         let explain = |error| self.dialect.explain(error);
         let answer = sender.send(out).await.map_err(explain)?;
         if streamed {

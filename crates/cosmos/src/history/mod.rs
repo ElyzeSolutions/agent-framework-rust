@@ -11,6 +11,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{BoxFuture, Clock, HistoryStore, Session};
 use serde_json::Value;
@@ -227,6 +228,7 @@ impl HistoryStore for CosmosHistory {
     }
 
     fn load<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Result<Vec<Message>>> {
+        mark_feature_used(features::AZURE_COSMOS);
         Box::pin(self.read_messages(session))
     }
 
@@ -235,6 +237,7 @@ impl HistoryStore for CosmosHistory {
         session: &'a Session,
         messages: &'a [Message],
     ) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::AZURE_COSMOS);
         Box::pin(self.write_messages(session, messages))
     }
 }

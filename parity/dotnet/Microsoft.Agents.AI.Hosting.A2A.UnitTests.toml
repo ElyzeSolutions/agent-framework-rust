@@ -1,0 +1,272 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  # a2a: the agent finds the metadata and the configuration of the request in the values of its run, as `A2ARequest`.
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenMetadataIsNull_PassesEmptyOptionsToRunStreamingAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenMetadataIsNonEmpty_PassesOptionsWithAdditionalPropertiesToRunAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenConfigurationIsProvided_ForwardsConfigurationToRunAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenConfigurationAndMetadataAreProvided_ForwardsBothToRunAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenConfigurationRequestsImmediateReturn_DoesNotSetAllowBackgroundResponsesAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WithMetadata_PassesOptionsWithAdditionalPropertiesAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WithNullMetadata_PassesEmptyOptionsAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WithConfiguration_PassesOptionsWithConfigurationAsync",
+  # a2a: answers without a task, and the function that chooses. In Rust tasks are the default, as in Python.
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenResponseHasAdditionalProperties_ReturnsMessageWithMetadataAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenResponseHasEmptyAdditionalProperties_ReturnsMessageWithNullMetadataAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_DynamicMode_WithFalseCallback_ReturnsMessageAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_DynamicMode_WithTrueCallback_ReturnsTaskAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenMessageHasContextId_UsesProvidedContextIdAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::MessageMode_WithTaskOperation_ThrowsUnsupportedOperationAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WithReferenceTaskIds_ThrowsNotSupportedExceptionAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenContextIdIsNull_GeneratesContextIdAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_DynamicMode_DelegateReceivesRequestContextAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_EnqueuesSingleAggregatedMessageAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenReturnMessageModeAndReturnImmediatelyTrue_ReturnsMessageAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenReturnMessageModeAndReturnImmediatelyFalse_ReturnsMessageAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WithReferenceTaskIds_ThrowsNotSupportedExceptionAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WhenContextIdIsNull_GeneratesContextIdAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_UsesProvidedContextIdAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_ResponseIdIsUsedAsMessageIdAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WhenResponseIdIsNull_GeneratesMessageIdAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WithResponseAdditionalProperties_ReturnsMessageWithMetadataAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WithNullAdditionalProperties_ReturnsMessageWithNullMetadataAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_DynamicMode_WhenCallbackThrows_PropagatesExceptionAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_OnContinuation_DoesNotInvokeDynamicModeCallbackAsync",
+  # a2a: answers as a task: streamed for a caller that does not wait, else whole. The properties of an answer go to its last artifact.
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenReturnTaskModeAndReturnImmediatelyTrue_StreamsTaskUpdatesAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_OnContinuation_WhenComplete_EmitsArtifactAndCompletedAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_OnContinuation_WithoutHistory_EmitsWorkingStatusAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenReturnTaskModeAndReturnImmediatelyFalse_ReturnsCompletedTaskAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenAggregatedTaskHasNoOutput_CompletesWithoutArtifactAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenAggregatingTaskUpdates_PreservesArtifactMetadataAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenAggregatedTaskEmissionIsCanceled_CancelsTaskAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenAggregatedTaskEmissionFails_FailsTaskAsync",
+  # a2a: the session is loaded before a run and saved after it, also when the run failed or the caller went away.
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_OnContinuation_WhenOperationCancelled_DoesNotEmitFailedAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_SavesSessionAfterProcessingAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WhenNoUpdates_EnqueuesEmptyMessageAndSavesSessionAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_CancellationTokenIsPropagatedToRunStreamingAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::Handler_WithCustomSessionStore_UsesProvidedSessionStoreAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_NonStreaming_WhenRunSucceedsAndSaveFails_PropagatesSaveFailureAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_NonStreaming_WhenRunStreamingAsyncThrows_SavesSessionWithUncancelledTokenAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WhenRunStreamingAsyncThrows_SavesSessionWithUncancelledTokenAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_OnContinuation_WhenRunAsyncThrows_SavesSessionWithUncancelledTokenAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_NonStreaming_SavesSessionWithUncancelledTokenAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_SavesSessionWithUncancelledTokenAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WithIsolationKeyProvider_ScopesSessionKeyToAgentAndCallerAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_OnContinuation_SavesSessionWithUncancelledTokenAsync",
+  # a2a: a streamed answer: each message is one artifact, and its last part has a mark. In Rust the marks are a setting (`ArtifactWriter::with_last_marks`), because each part must wait for the next one.
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WhenReturnTaskMode_StreamsTaskUpdatesAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WithoutMessageId_ContinuesCurrentArtifactAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WithoutMessageIds_StreamsSingleArtifactAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WithEmptyMessageIds_StreamsSingleArtifactAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WhenCancellationRequested_CancelsTaskAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WhenAgentThrows_FailsTaskAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WhenMessageIdChanges_FinalizesPreviousArtifactImmediatelyAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WhenMessageIdReappears_UsesDistinctArtifactIdAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WithNoUpdates_CompletesTaskAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WithOnlyContentlessUpdates_CompletesTaskWithoutArtifactsAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WhenContentlessUpdateChangesMessageId_FinalizesPreviousArtifactAsync",
+  # a2a: both bindings over HTTP.
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2A_DefaultHandler_SendsMessagesWithoutResolvingTaskStoreAsync",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2A_DefaultHandler_RejectsTaskOperationsBeforeInvokingAgentAsync",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2A_WithServerOptions_RejectsUnsupportedRequestsBeforeInvokingHandlerAsync",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2A_WithServerOptions_AcceptsTextAndExplicitlyEnabledStreamingAsync",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AHttpJson_WithAgentBuilder_MapsProtocolEndpoints",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AHttpJson_MultipleAgents_Succeeds",
+  # a2a: the settings of a server.
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithIsolationKeyProvider_TaskStoreReceivesScopedIdsAsync",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithServerOptions_RejectsUnsupportedRequestsAsync",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithServerOptions_DoesNotChangeOtherRegistrationsDefaultsAsync",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithNewRequest_ReturnsAggregatedMessageAsync",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithEmptyAgentResponse_ReturnsEmptyMessageAsync",
+  # a2a: the names and the equality of the three kinds of answers.
+  "AgentRunModeTests.cs::AgentRunModeTests::Equals_ReturnMessage_AreEqual",
+  "AgentRunModeTests.cs::AgentRunModeTests::Equals_ReturnTask_AreEqual",
+  "AgentRunModeTests.cs::AgentRunModeTests::Equals_DifferentModes_AreNotEqual",
+  "AgentRunModeTests.cs::AgentRunModeTests::ToString_ReturnsExpectedValues",
+  "AgentRunModeTests.cs::AgentRunModeTests::Equals_ReturnTaskWhen_DifferentDelegates_AreNotEqual",
+  "AgentRunModeTests.cs::AgentRunModeTests::Equals_ReturnTaskWhen_SameDelegate_AreEqual",
+  # a2a: the store sees each id with the name of the caller in front of it.
+  "IsolationKeyScopedTaskStoreTests.cs::IsolationKeyScopedTaskStoreTests::GetTaskAsync_ScopesTaskIdWithIsolationKeyAsync",
+  "IsolationKeyScopedTaskStoreTests.cs::IsolationKeyScopedTaskStoreTests::SaveTaskAsync_ScopesTaskIdAndContextIdWithIsolationKeyAsync",
+  "IsolationKeyScopedTaskStoreTests.cs::IsolationKeyScopedTaskStoreTests::GetTaskAsync_UnscopesContextIdOnReadAsync",
+  "IsolationKeyScopedTaskStoreTests.cs::IsolationKeyScopedTaskStoreTests::GetTaskAsync_DifferentTenantsGetDifferentScopedIdsAsync",
+  "IsolationKeyScopedTaskStoreTests.cs::IsolationKeyScopedTaskStoreTests::ListTasksAsync_ScopesContextIdFilterAsync",
+  "IsolationKeyScopedTaskStoreTests.cs::IsolationKeyScopedTaskStoreTests::ListTasksAsync_NullContextId_DoesNotScopeFilterAsync",
+  "IsolationKeyScopedTaskStoreTests.cs::IsolationKeyScopedTaskStoreTests::ListTasksAsync_NoContextIdFilter_ExcludesOtherTenantsTasksAsync",
+  "IsolationKeyScopedTaskStoreTests.cs::IsolationKeyScopedTaskStoreTests::ListTasksAsync_WithContextIdFilter_ReturnsOwnTasksAsync",
+  "IsolationKeyScopedTaskStoreTests.cs::IsolationKeyScopedTaskStoreTests::GetTaskAsync_StrictMode_NullKey_ThrowsAsync",
+  "IsolationKeyScopedTaskStoreTests.cs::IsolationKeyScopedTaskStoreTests::GetTaskAsync_NoKeyProvider_NonStrict_PassesThroughAsync",
+  "IsolationKeyScopedTaskStoreTests.cs::IsolationKeyScopedTaskStoreTests::GetTaskAsync_EscapesColonsInIsolationKeyAsync",
+  "IsolationKeyScopedTaskStoreTests.cs::IsolationKeyScopedTaskStoreTests::GetTaskAsync_EscapesBackslashesInIsolationKeyAsync",
+]
+
+# The Python test with the same behavior.
+[same]
+"A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_OnContinuation_WhenAgentThrows_EmitsFailedStatusAsync" = "a2a/tests/test_a2a_executor.py::TestA2AExecutorExecute::test_execute_handles_generic_exception"
+"A2AAgentHandlerTests.cs::A2AAgentHandlerTests::CancelAsync_EmitsCanceledStatusAsync" = "a2a/tests/test_a2a_executor.py::TestA2AExecutorCancel::test_cancel_method_completes"
+"Converters/MessageConverterTests.cs::MessageConverterTests::ToChatMessages_SendMessageRequest_WithValidTextMessage_ReturnsCorrectChatMessage" = "a2a/tests/test_a2a_executor.py::TestA2AExecutorExecute::test_execute_passes_query_to_run"
+"Converters/MessageConverterTests.cs::MessageConverterTests::ToParts_EmptyList_ReturnsEmptyList" = "a2a/tests/test_a2a_executor.py::TestA2AExecutorHandleEvents::test_ignore_messages_with_no_contents"
+"Converters/MessageConverterTests.cs::MessageConverterTests::ToParts_WithTextContent_ReturnsTextPart" = "a2a/tests/test_a2a_executor.py::TestA2AExecutorHandleEvents::test_handle_text_content"
+"Converters/MessageConverterTests.cs::MessageConverterTests::ToParts_AgentResponseUpdate_WithNoContents_ReturnsEmptyList" = "a2a/tests/test_a2a_executor.py::TestA2AExecutorHandleEvents::test_ignore_messages_with_no_contents"
+"Converters/MessageConverterTests.cs::MessageConverterTests::ToParts_AgentResponseUpdate_WithTextContent_ReturnsTextPart" = "a2a/tests/test_a2a_executor.py::TestA2AExecutorHandleEvents::test_handle_agent_response_update_first_time"
+"Converters/MessageConverterTests.cs::MessageConverterTests::ToParts_AgentResponseUpdate_WithMultipleContents_ReturnsAllParts" = "a2a/tests/test_a2a_executor.py::TestA2AExecutorHandleEvents::test_handle_multiple_text_contents"
+"Converters/MessageConverterTests.cs::MessageConverterTests::ToParts_AgentResponseUpdate_WithUnsupportedContent_FiltersOutNulls" = "a2a/tests/test_a2a_executor.py::TestA2AExecutorHandleEvents::test_handle_unsupported_content_type"
+
+[[skip]]
+reason = "C# only: a check for null arguments, or for the name of an agent in the container. In Rust an argument cannot be null, and there is no container."
+tests = [
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AHttpJson_WithAgentBuilder_NullEndpoints_ThrowsArgumentNullException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AHttpJson_WithAgentBuilder_NullAgentBuilder_ThrowsArgumentNullException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AHttpJson_WithAgentName_NullEndpoints_ThrowsArgumentNullException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AJsonRpc_WithAgentName_NullEndpoints_ThrowsArgumentNullException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AHttpJson_WithAgentName_NullAgentName_ThrowsArgumentNullException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AHttpJson_WithAgentName_EmptyAgentName_ThrowsArgumentException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AHttpJson_NullPath_ThrowsArgumentNullException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::AddA2AServer_NullServices_ThrowsArgumentNullException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::AddA2AServer_NullAgentName_ThrowsArgumentNullException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::AddA2AServer_EmptyAgentName_ThrowsArgumentException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::AddA2AServer_NullAgentBuilder_ThrowsArgumentNullException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AHttpJson_WithAIAgent_NullAgent_ThrowsArgumentNullException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AHttpJson_WithAIAgent_NullName_ThrowsArgumentException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AHttpJson_WithAIAgent_WhitespaceName_ThrowsArgumentException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AJsonRpc_WithAIAgent_NullAgent_ThrowsArgumentNullException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AJsonRpc_WithAIAgent_NullName_ThrowsArgumentException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AJsonRpc_WithAIAgent_WhitespaceName_ThrowsArgumentException",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithNullAgentName_ThrowsArgumentException",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithWhitespaceAgentName_ThrowsArgumentException",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithNullServices_ThrowsArgumentNullException",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithNullAgent_ThrowsArgumentNullException",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithAgent_NullName_ThrowsArgumentNullException",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithAgent_WhitespaceName_ThrowsArgumentException",
+  "AgentRunModeTests.cs::AgentRunModeTests::ReturnTaskWhen_NullDelegate_ThrowsArgumentNullException",
+  "Converters/MessageConverterTests.cs::MessageConverterTests::ToChatMessages_SendMessageRequest_Null_ReturnsEmptyCollection",
+  "Converters/MessageConverterTests.cs::MessageConverterTests::ToParts_NullList_ReturnsEmptyList",
+  "IsolationKeyScopedTaskStoreTests.cs::IsolationKeyScopedTaskStoreTests::Constructor_NullInnerStore_ThrowsArgumentNullException",
+]
+
+[[skip]]
+reason = "In Rust the properties of an answer are a map that can be empty, never null. The test with empty properties is in `new`."
+tests = [
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenResponseHasNullAdditionalProperties_ReturnsMessageWithNullMetadataAsync",
+]
+
+[[skip]]
+reason = "Rust counts no use of features in this crate, and neither does the Python package."
+tests = [
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_MarksHostedAgentFeatureUsedAsync",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AJsonRpc_MarksFeatureUsed",
+]
+
+[[skip]]
+reason = "Python differs: a request without a message is an error, and the agent does not run (test_execute_raises_error_when_message_missing). Over HTTP the protocol refuses it before."
+tests = [
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_WhenMessageIsNull_SucceedsWithEmptyMessagesAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WhenMessageIsNull_SucceedsWithEmptyMessagesAsync",
+  "Converters/MessageConverterTests.cs::MessageConverterTests::ToChatMessages_SendMessageRequest_WithNullMessage_ReturnsEmptyCollection",
+]
+
+[[skip]]
+reason = "Python differs: the agent gets one message without contents. .NET gives it no message."
+tests = [
+  "Converters/MessageConverterTests.cs::MessageConverterTests::ToChatMessages_SendMessageRequest_WithMessageWithoutParts_ReturnsEmptyCollection",
+]
+
+[[skip]]
+reason = "Python differs: a run that ends with a cancellation gives a canceled task, whoever canceled it (test_execute_handles_cancelled_error)."
+tests = [
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_Streaming_WhenAgentThrowsOperationCanceledWithoutCancellation_FailsTaskAsync",
+]
+
+[[skip]]
+reason = "C# only: a token for cancellation as a parameter. In Rust a call that nobody waits for is dropped, and the tests about a caller that goes away cover it."
+tests = [
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_OnContinuation_WhenAgentThrowsWithCancelledToken_StillEmitsFailedStatusAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::ExecuteAsync_DynamicMode_CancellationTokenIsPropagatedToCallbackAsync",
+]
+
+[[skip]]
+reason = "Python differs: without a store the server keeps no session. Each run gets a new one with the id of the conversation, for an agent with a history outside. .NET keeps sessions in memory without a limit."
+tests = [
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::Handler_WithNullSessionStore_UsesInMemorySessionStoreAndExecutesSuccessfullyAsync",
+  "A2AAgentHandlerTests.cs::A2AAgentHandlerTests::Handler_WithNullSessionStore_SessionIsPersistedAcrossCallsAsync",
+]
+
+[[skip]]
+reason = "Python differs: messages of a user in the answer of an agent stay inside (test_ignore_user_messages)."
+tests = [
+  "Converters/MessageConverterTests.cs::MessageConverterTests::ToParts_WithMultipleMessages_ReturnsAllParts",
+]
+
+[[skip]]
+reason = "C# only: options of the JSON library for the types of two libraries. In Rust each type has its own JSON form, with tests in its own crate."
+tests = [
+  "Converters/MessageConverterTests.cs::MessageConverterTests::HostingJsonOptions_RoundTripProtocolMessageAndAgentResponse",
+]
+
+[[skip]]
+reason = "The task store of the SDK for Rust cannot delete a task."
+tests = [
+  "IsolationKeyScopedTaskStoreTests.cs::IsolationKeyScopedTaskStoreTests::DeleteTaskAsync_ScopesTaskIdWithIsolationKeyAsync",
+]
+
+[[skip]]
+reason = "The same rule as GetTaskAsync_NoKeyProvider_NonStrict_PassesThroughAsync, which is in `new`. A Rust server has a rule for the name of the caller, and then a name is required, or it has none."
+tests = [
+  "IsolationKeyScopedTaskStoreTests.cs::IsolationKeyScopedTaskStoreTests::GetTaskAsync_NonStrictMode_NullKey_PassesThroughAsync",
+]
+
+[[skip]]
+reason = "C# only: equality with null, and through the type of all objects."
+tests = [
+  "AgentRunModeTests.cs::AgentRunModeTests::Equals_Null_ReturnsFalse",
+  "AgentRunModeTests.cs::AgentRunModeTests::Equals_BothNull_AreEqual",
+  "AgentRunModeTests.cs::AgentRunModeTests::Equals_WithObjectParameter_WorksCorrectly",
+]
+
+[[skip]]
+reason = "Rust has no dependency injection container: the program builds the server from its parts and keeps it. These tests register an agent, a store or a handler by a name and find it again."
+tests = [
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithAgentName_ResolvesKeyedA2AServerAsync",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithAgentInstance_ResolvesKeyedA2AServerAsync",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithNoCustomStores_FallsBackToNoopSessionStoreDefaultAsync",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithCustomAgentSessionStore_ResolvesSuccessfullyAsync",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithCustomAgentHandler_ResolvesSuccessfullyAsync",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithConfigureOptions_InvokesCallbackAsync",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithNullConfigureOptions_ResolvesSuccessfullyAsync",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AHttpJson_WithAgentName_DefaultConfiguration_Succeeds",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AJsonRpc_WithAgentBuilder_DefaultConfiguration_Succeeds",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AJsonRpc_WithAgentName_DefaultConfiguration_Succeeds",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::AddA2AServer_WithCustomOptions_Succeeds",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AHttpJson_WithoutAddA2AServer_ThrowsInvalidOperationException",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AJsonRpc_WithoutAddA2AServer_ThrowsInvalidOperationException",
+]
+
+[[skip]]
+reason = "Rust has no container that finds a handler. A program with its own handler gives it to a server of the SDK, which is here again as the module `server`."
+tests = [
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithCustomHandler_CustomHandlerIsInvokedOnRequestAsync",
+]
+
+[[skip]]
+reason = "The Rust server always puts the name of the caller in front of the ids by itself, so the program gives it the plain store. A store with a name already is one of another place, not a mistake that the server can see."
+tests = [
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithAlreadyWrappedTaskStore_DoesNotDoubleWrapAsync",
+]
+
+[[skip]]
+reason = "The same rule as a test in `new`, through the container of .NET: ExecuteAsync_WhenMessageHasContextId_UsesProvidedContextIdAsync, MapA2A_DefaultHandler_SendsMessagesWithoutResolvingTaskStoreAsync, Handler_WithCustomSessionStore_UsesProvidedSessionStoreAsync and AddA2AServer_WithNewRequest_ReturnsAggregatedMessageAsync."
+tests = [
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithHostBuilder_UsesRequestedContextWithoutTaskAsync",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithDefaultHandler_DoesNotResolveTaskStoreAsync",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithCustomSessionStore_NoHandler_SessionStoreIsUsedOnRequestAsync",
+  "A2AServerServiceCollectionExtensionsTests.cs::A2AServerServiceCollectionExtensionsTests::AddA2AServer_WithNoCustomStores_DefaultStoresProcessRequestSuccessfullyAsync",
+]
+
+[[skip]]
+reason = "The same rule as MapA2AHttpJson_MultipleAgents_Succeeds, which is in `new`: both bindings of an agent at a path that the program chooses. The router of the program checks its paths."
+tests = [
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AHttpJson_And_MapA2AJsonRpc_SameAgent_Succeeds",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AHttpJson_WithCustomPath_AcceptsValidPath",
+  "A2AEndpointRouteBuilderExtensionsTests.cs::A2AEndpointRouteBuilderExtensionsTests::MapA2AHttpJson_WhitespacePath_ThrowsArgumentException",
+]

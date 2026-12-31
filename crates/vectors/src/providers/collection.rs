@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::{BoxFuture, ContextProvider, Tool, Turn};
 use agent_framework_types::{Error, ErrorKind, Result};
 
@@ -74,6 +75,7 @@ impl ContextProvider for CollectionProvider {
     }
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::VECTOR_COLLECTION_CONTEXT_PROVIDER);
         Box::pin(async move {
             for text in &self.instructions {
                 turn.add_instructions(text.as_str());

@@ -14,6 +14,7 @@ use agent_framework_workflows::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::account::with_container;
 use crate::support::logs::logs_of;
 use crate::support::{Fake, Seen, Trouble};
 
@@ -308,11 +309,17 @@ async fn test_round_trip_preserves_data() {
     assert_eq!(json(&loaded), json(&one));
 }
 
-/// Run it with `--ignored` and the variables `AZURE_COSMOS_*` of an account or an emulator. It leaves one checkpoint in the container.
+/// Run it with `--ignored` and the variables `AZURE_COSMOS_*` of an account or an emulator. The database must exist. The name of the
+/// container is only the start of the name of a new one.
 #[tokio::test]
 #[ignore = "needs an Azure Cosmos DB account or its emulator"]
 async fn test_cosmos_checkpoint_storage_roundtrip_with_emulator() {
-    let storage = CosmosCheckpointStorage::builder().build().unwrap();
+    with_container(roundtrip).await;
+}
+
+async fn roundtrip(container: String) {
+    let storage = CosmosCheckpointStorage::builder().container(container);
+    let storage = storage.build().unwrap();
     let workflow = uuid::Uuid::new_v4().to_string();
     let named = |id: &str, previous: Option<&str>, timestamp: &str| {
         let mut one = at(&format!("{workflow}-{id}"), previous, timestamp);

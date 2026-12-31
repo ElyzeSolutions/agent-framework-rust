@@ -412,6 +412,7 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - All pages of a list together have two minutes (`McpServerBuilder::discovery_timeout`), then the error is `McpError::DiscoveryTimedOut` and
   the old list stays. Python has a limit only for each request. The time for the connection does not count.
 - `max_result_chars` limits the text for the model of a result, a prompt and an error.
+- The list of tools that the model loaded is in the session under a key of the framework (`_mcp.loaded.<server>`), so a screen cannot write it.
 - The complete result for the program is a property of the function result, not a mark on its contents. After a pause for an approval, its
   limit for the run starts new. In Python the used part is stored in the session.
 - A wrong setting is an error when the server is built, not at the first use.
@@ -1216,6 +1217,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - An agent that keeps the state of its conversation itself, for example a workflow as an agent, is an error: all callers would share it. In
   Python they do.
+- An agent that has such an agent as a tool, in a wrapper or behind a context provider is an error too.
+- A cancel stops only the runs of the caller, also when two callers have a task with the same id.
 - Each message of the agent is an artifact of the task, also when the agent does not stream. Python writes status messages, and a server
   that does not keep the history of states loses them.
 - When the agent fails, the caller gets a general text, and the log has the reason. Python sends the text of the error. The program can
@@ -1329,6 +1332,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 ## Local shell and shell in a container
 
+- A persistent shell counts as a memory of its agent, because its folder and its variables stay. So a server for several people refuses
+  the agent.
+- The log does not show a folder that the model chose.
 - When the working directory of a persistent shell is gone, a command does not run and has the exit code 1. Python runs it in the
   directory where the shell is, with the exit code 0, so a command that deletes files can hit another folder.
 - `LocalShellOptions::inherit` names the variables that the local shell gets from the program. Without a list it gets all of them, as in
@@ -1608,6 +1614,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   a workflow with an executor of an earlier one is refused, also when it is in a workflow inside of it.
 - `AgentState` refuses a workflow as an agent, as in Python, because it keeps the state of its conversation. Python also refuses a function
   that makes a new one for each request. Here this is allowed, because nothing is shared.
+- The new agent for each request must really be new. When it brings a memory of an earlier one along, for example the same workflow behind
+  a tool, the request is refused. The same is true for a new workflow around such an agent.
 - A workflow of a server needs a name, because its checkpoints belong to the name.
 - Only the newest checkpoint of a conversation stays.
 - After a failed turn the conversation is as before it. A stopped turn is finished at the next turn. A tool of the lost round can run again,
@@ -1888,6 +1896,7 @@ framework, so a .NET program cannot read it.
 - The same protocol a second time is an error. In .NET the second one with the same agent changes nothing.
 - A host for agents refuses a workflow also when another agent is around it. .NET runs it and says with its readiness that the state is
   not safe.
+- It also refuses an agent that has such an agent as a tool or behind a context provider.
 
 **What the Foundry hosts keep**
 
@@ -1997,6 +2006,7 @@ framework, so a .NET program cannot read it.
 ## Durable agents
 
 - An agent that keeps the state of its conversation itself, for example a workflow as an agent, is an error: all conversations would share it.
+- An agent that has such an agent as a tool, in a wrapper or behind a context provider is an error too.
 
 **The end of a conversation**
 

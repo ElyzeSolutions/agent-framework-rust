@@ -1,0 +1,4 @@
+whole.turns[0].session.state.tool_approval.pending_mixed_pause_batch.deferred_budget_state: expected nothing, got {"attempt_count":1,"elapsed_seconds":"<time>","paused_at":"<time>","total_function_calls":0}
+whole.turns[1].session.state.tool_approval.pending_mixed_pause_batch.deferred_budget_state: expected nothing, got {"attempt_count":1,"elapsed_seconds":"<time>","paused_at":"<time>","total_function_calls":0}
+stream.turns[0].session.state.tool_approval.pending_mixed_pause_batch.deferred_budget_state: expected nothing, got {"attempt_count":1,"elapsed_seconds":"<time>","paused_at":"<time>","total_function_calls":0}
+stream.turns[1].session.state.tool_approval.pending_mixed_pause_batch.deferred_budget_state: expected nothing, got {"attempt_count":1,"elapsed_seconds":"<time>","paused_at":"<time>","total_function_calls":0}

@@ -1,0 +1,11 @@
+stream.turns[0].session.state.in_memory: expected {"_agent_framework_service_history_coverage":{"fingerprint":"6dc4fa735d79fc57e8986546a21a0d3f027c6cb023ac1cf2aca537545b06ea5f","identity":"[[\"continuation_toke... (691 characters), got nothing #842f314d9de49a32
+stream.turns[1].requests[0].body.input[0].content[0].text: expected "Tell a story.", got "Short, please."
+stream.turns[1].requests[0].body.input[1]: expected {"content":[{"annotations":[],"logprobs":[],"text":"Once upon ","type":"output_text"}],"role":"assistant","type":"message"}, got nothing
+stream.turns[1].requests[0].body.input[2]: expected {"content":[{"text":"Short, please.","type":"input_text"}],"role":"user","type":"message"}, got nothing
+stream.turns[1].session.state.in_memory.messages[0].contents[0].text: expected "Tell a story.", got "Short, please."
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.core.stream_part_id: expected "[\"openai\",\"msg_1_0\",\"content_index\",0]", got "[\"openai\",\"msg_2_0\",\"content_index\",0]"
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.openai.item_id: expected "msg_1_0", got "msg_2_0"
+stream.turns[1].session.state.in_memory.messages[1].contents[0].text: expected "Once upon ", got "The end."
+stream.turns[1].session.state.in_memory.messages[1].message_id: expected "msg_1_0", got "msg_2_0"
+stream.turns[1].session.state.in_memory.messages[2]: expected {"additional_properties":{},"contents":[{"additional_properties":{},"text":"Short, please.","type":"text"}],"role":"user","type":"message"}, got nothing
+stream.turns[1].session.state.in_memory.messages[3]: expected {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"core":{"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index... (339 characters), got nothing #109b695b899ccf08

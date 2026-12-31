@@ -1,6 +1,8 @@
 //! What the caller sends in a turn.
 
-use agent_framework_core::types::{Arguments, Content, Error, JsonMap, Message, Role};
+use agent_framework_core::types::{
+    Arguments, Content, Error, JsonMap, Letters, Message, Role, spaced_json,
+};
 use serde_json::Value;
 use versus::{Approval, Decision, Turn};
 
@@ -62,7 +64,12 @@ fn decide(entry: &Approval, requests: &[Content]) -> Result<Content, Failure> {
     if let Some(changed) = &entry.changed_arguments {
         let call = request.function_call.as_function_call_mut();
         let call = call.ok_or("only the arguments of a function can change")?;
-        call.arguments = Some(Arguments::Text(Value::Object(changed.clone()).to_string()));
+        let changed = Value::Object(changed.clone());
+        call.arguments = Some(Arguments::Text(spaced_json(
+            &changed,
+            Letters::Ascii,
+            false,
+        )));
     }
     if let Some(forged) = &entry.forged_id {
         request.id.clone_from(forged);

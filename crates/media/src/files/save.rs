@@ -13,7 +13,14 @@ use crate::extension_of;
 /// The longest name that the usual file systems take, in bytes.
 const LONGEST_NAME: usize = 255;
 
-pub(super) async fn save(mut file: FileDownload, id: &str, path: &Path) -> Result<PathBuf> {
+impl FileDownload {
+    /// Writes the file. In a folder it gets its own name, or `id` when it has none.
+    pub(crate) async fn save(self, id: &str, path: &Path) -> Result<PathBuf> {
+        save(self, id, path).await
+    }
+}
+
+async fn save(mut file: FileDownload, id: &str, path: &Path) -> Result<PathBuf> {
     let is_folder =
         path.as_os_str().is_empty() || fs::metadata(path).await.is_ok_and(|found| found.is_dir());
     let path = if is_folder {

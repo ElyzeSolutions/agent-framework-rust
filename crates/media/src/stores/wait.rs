@@ -25,6 +25,11 @@ pub(super) async fn until_ready(
         if store.is_ready() {
             return Ok(store);
         }
-        tokio::time::sleep(pause.max(SHORTEST_PAUSE)).await;
+        let sleep = tokio::time::sleep(pause.max(SHORTEST_PAUSE));
+        let sleep = async {
+            sleep.await;
+            Ok(())
+        };
+        options.call.stop.guard(sleep).await?;
     }
 }

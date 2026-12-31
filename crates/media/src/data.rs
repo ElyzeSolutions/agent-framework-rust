@@ -1,11 +1,12 @@
 //! The bytes of a file with its name.
 
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use agent_framework_core::types::{Content, Error, ErrorKind, Result, detect_media_type};
 use bytes::Bytes;
 
+use crate::files::FileDownload;
 use crate::media_type_of;
 
 /// A file in memory. A clone shares the bytes.
@@ -61,6 +62,19 @@ impl FileData {
             Some(name) => data.with_name(name.to_string_lossy()),
             None => data,
         })
+    }
+
+    /// Writes the file to this computer and gives its path. In a folder, or with an empty path, the file gets its own name, or a random one
+    /// with the ending of its media type. The name never leads out of the folder. A caller who drops this future leaves no file behind.
+    ///
+    /// # Errors
+    ///
+    /// There is a file at this place already, or it cannot be written.
+    pub async fn save(self, path: impl AsRef<Path>) -> Result<PathBuf> {
+        let random = uuid::Uuid::new_v4().simple().to_string();
+        FileDownload::from_data(self)
+            .save(&random, path.as_ref())
+            .await
     }
 
     /// The bytes of a `data` part of a message.

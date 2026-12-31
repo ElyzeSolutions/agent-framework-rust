@@ -204,7 +204,7 @@ pub trait FileClientExt: FileClient {
     ) -> BoxFuture<'a, Result<PathBuf>> {
         Box::pin(async move {
             check_id(id)?;
-            save::save(self.download(id, options).await?, id, path).await
+            self.download(id, options).await?.save(id, path).await
         })
     }
 }

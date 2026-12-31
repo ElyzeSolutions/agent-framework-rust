@@ -2,7 +2,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use agent_framework_core::BoxFuture;
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{ErrorKind, Result};
 use agent_framework_media::stores::{
     FileCounts, NewVectorStore, StoreFile, StoreFileList, StoreList, StoreOptions, StoredFile,
     VectorStore, VectorStoreClient, VectorStoreClientExt as _,
@@ -103,4 +103,24 @@ async fn the_wait_ends_when_the_store_is_gone() {
     for last in [None, Some(expired)] {
         wait(vec![Some(store(1, 0)), last]).await.unwrap_err();
     }
+}
+
+/// The pause can be long, so the wait does not sleep to its end.
+#[tokio::test(start_paused = true)]
+async fn a_stop_ends_the_wait() {
+    let client = Answers(ServiceInfo::default(), Mutex::new(vec![Some(store(1, 0))]));
+    let options = StoreOptions {
+        limit: Some(7),
+        ..StoreOptions::default()
+    };
+    let stop = options.call.stop.clone();
+    let start = tokio::time::Instant::now();
+    let wait = client.wait_until_ready("vs-1", Duration::from_secs(60), options);
+    let person = async {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        stop.stop("the person left");
+    };
+    let (end, ()) = futures_util::future::join(wait, person).await;
+    assert_eq!(end.unwrap_err().kind(), ErrorKind::Cancelled);
+    assert_eq!(start.elapsed(), Duration::from_secs(1));
 }

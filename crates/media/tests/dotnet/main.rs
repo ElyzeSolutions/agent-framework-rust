@@ -4,6 +4,7 @@
 mod configure_options_image_generator_tests;
 mod configure_options_speech_to_text_client_tests;
 mod configure_options_text_to_speech_client_tests;
+mod data_content_tests;
 mod delegating_hosted_file_client_tests;
 mod delegating_image_generator_tests;
 mod delegating_speech_to_text_client_tests;
@@ -11,6 +12,7 @@ mod delegating_text_to_speech_client_tests;
 mod hosted_file_client_builder_tests;
 mod hosted_file_client_extensions_tests;
 mod hosted_file_client_options_tests;
+mod hosted_file_content_tests;
 mod hosted_file_download_stream_tests;
 mod image_generation_options_tests;
 mod image_generation_response_tests;

@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_core::BoxFuture;
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_types::{Error, ErrorKind, Result};
 
 use super::codec::{decode, fit};
@@ -54,6 +55,7 @@ impl<T: Record> Collection<T> {
     ///
     /// The search has a mistake, the store cannot do it, or the embedding client or the store failed.
     pub async fn search(&self, search: Search) -> Result<SearchResults<T>> {
+        mark_feature_used(features::VECTOR_STORES);
         let include_vectors = search.include_vectors;
         let provider_options = search.provider_options.clone();
         let request = self.to_raw(search).await;

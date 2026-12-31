@@ -16,6 +16,7 @@ mod agent_mcp_skill_tests;
 mod agent_mcp_skills_discovery_selection_tests;
 mod agent_mcp_skills_serialization_tests;
 mod agent_mcp_skills_tests;
+mod feature_usage_activation_tests;
 mod json_element_comparer_tests;
 mod list_agent_tools_with_tasks_tests;
 mod mcp_cache_tests;

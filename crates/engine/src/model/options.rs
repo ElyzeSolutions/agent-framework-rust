@@ -62,16 +62,11 @@ fn keep_tools(tools: &LiveTools, given: &[Tool], now: &[Tool]) -> Result<()> {
     if is_equal {
         return Ok(());
     }
-    let gone: Vec<&str> = given
-        .iter()
-        .filter(|tool| !has(now, tool))
-        .map(Tool::name)
-        .collect();
+    let gone = given.iter().filter(|tool| !has(now, tool));
+    let gone: Vec<&str> = gone.map(Tool::name).collect();
     tools.remove(&gone);
-    let new: Vec<Tool> = now
-        .iter()
-        .filter(|tool| !has(given, tool))
-        .cloned()
-        .collect();
+    // Tools of the service have no name, so all of them went with one of them.
+    let is_missing = |tool: &&Tool| !has(given, tool) || gone.contains(&tool.name());
+    let new: Vec<Tool> = now.iter().filter(is_missing).cloned().collect();
     tools.add(&new)
 }

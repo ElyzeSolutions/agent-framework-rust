@@ -3,7 +3,7 @@
 
 use agent_framework_core::types::JsonMap;
 use agent_framework_core::{
-    ChatContext, ChatOptions, MiddlewareSet, Session, ToolChoice, ToolMode, from_fn,
+    ChatContext, ChatOptions, MiddlewareSet, Session, Tool, ToolChoice, ToolMode, from_fn,
 };
 use agent_framework_testkit::{FakeClient, Play, TestAgent, answer, options, say};
 use serde_json::json;
@@ -71,12 +71,24 @@ async fn a_change_of_the_tools_stays() {
     play.whole().await.unwrap();
     assert_eq!((work.call_count(), added.call_count()), (0, 1));
     let sent = client.requests().pop().unwrap().options;
-    let names: Vec<&str> = sent
-        .tools
-        .iter()
-        .map(agent_framework_core::Tool::name)
-        .collect();
+    let names: Vec<&str> = sent.tools.iter().map(Tool::name).collect();
     assert_eq!(names, ["added"]);
+}
+
+/// Tools of the service have no name.
+#[tokio::test]
+async fn one_tool_of_the_service_goes_alone() {
+    let client = two_rounds();
+    let service = |kind: &str| Tool::service(json!({"type": kind}).as_object().unwrap().clone());
+    let tools = [gives("work", "ok"), service("search"), service("code")];
+    let change = first(|options| {
+        options.tools.remove(1);
+    });
+    let play = Play::new(&client, options(&tools)).middleware(change);
+    play.whole().await.unwrap();
+    let sent = client.requests().pop().unwrap().options.tools;
+    assert_eq!(sent.len(), 2);
+    assert!(sent[0].is_same(&tools[0]) && sent[1].is_same(&tools[2]));
 }
 
 /// `required` is for the first request only. Middleware that changes another option does not bring it back.

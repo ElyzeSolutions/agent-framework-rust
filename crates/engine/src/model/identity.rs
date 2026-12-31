@@ -157,8 +157,11 @@ impl Marker {
 impl Known {
     fn look_at(&self, call: &FunctionCall, replaces: bool) -> Part {
         let has_name = !call.name.is_empty();
-        if call.id.is_some() {
-            return Part::Next;
+        if let Some(id) = &call.id {
+            let is_again = *id == self.id
+                && self.arguments.is_complete
+                && matches!(&call.arguments, Some(Arguments::Text(text)) if self.arguments.is_equal(text));
+            return if is_again { Part::Repeated } else { Part::Next };
         }
         if has_name && !self.name.is_empty() && self.name != call.name {
             return Part::Other;

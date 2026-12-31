@@ -119,6 +119,35 @@ This file lists what this version does in another way on purpose.
 - An id that the caller wrote is short and without line ends in the log.
 - A call that waits for the caller a second time, because its tool changed, is once in the request. Python sends it two times.
 
+## Calls, results and the observer
+
+**Two things that look equal**
+
+- A result closes the call that its framework id names. Python looks only at the `call_id`, so with two calls under one `call_id` it can
+  run the finished one again.
+- Arguments behind complete arguments are a second call, also when the name, the `call_id` and the arguments are equal. Python makes
+  one call of both. A finished call that a service says again stays one call: its part has `MergeMode::Replace` or the same framework
+  id, or it repeats arguments that came in several parts.
+- A result about an unknown tool has the framework id of its call. Python leaves the id out.
+- After a failed run, a result or a decision goes away only when the session has the result of the same call. Python also drops the one
+  of another call with the same `call_id`.
+- Each message that waits beside a partial answer takes the place of one equal message, so two equal ones
+  stay two. Python does not keep them.
+- A request that only gives results has no result that came from the service itself.
+
+**When the observer stops the run**
+
+- The run takes an answer over before the observer hears of its end. So a stop there never sends results a second time.
+- The calls of an answer that a service or a history has are in the session before the first tool starts. After a stop, a drop or a
+  crash, the next run says that these calls did not run.
+- Each start that the observer heard of has an end, also when the observer stops the run at the start.
+
+**Options of a request**
+
+- A change of the options in chat middleware holds for all later requests of the run, as in Python. In Python this is not so when
+  middleware sets a new map of options. Here there is no difference between the two. A tool that middleware adds can run, and a tool
+  that it removes cannot.
+
 ## Late messages and progress
 
 - A late message stays in the session until an answer carries it, a history has it, or the run ends well. After a drop or an error the

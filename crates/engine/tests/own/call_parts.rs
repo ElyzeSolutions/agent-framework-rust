@@ -31,6 +31,11 @@ fn part(name: &str, arguments: &str) -> Content {
     Content::function_call("same", name, arguments)
 }
 
+fn with_id(mut content: Content) -> Content {
+    content.as_function_call_mut().unwrap().id = Some("own".to_owned());
+    content
+}
+
 /// Sends these parts, one update each. The answer is what the tool got, and the calls that the reader has at the end.
 async fn run(parts: Vec<Content>) -> (Vec<Value>, Vec<FunctionCall>) {
     let (tool, seen) = records("work");
@@ -92,6 +97,7 @@ async fn a_finished_call_that_comes_again_is_one_call() {
             whole(),
         ],
         vec![whole(), whole().with_merge_mode(MergeMode::Replace)],
+        vec![with_id(whole()), with_id(whole())],
         vec![
             part("work", r#"{"a""#),
             whole().with_merge_mode(MergeMode::Replace),

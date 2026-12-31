@@ -323,3 +323,24 @@ async fn a_result_of_the_host_without_an_id_is_sent_one_time_after_a_failure() {
     sent.sort_unstable();
     assert_eq!(sent, [("1", "yes"), ("2", "from the host")]);
 }
+
+/// The history lost an old call and has its result. The result does not answer a new call with the same `call_id`, so the new call
+/// still waits, and the model does not see it.
+#[tokio::test]
+async fn an_old_result_does_not_answer_a_call_that_waits() {
+    let work = gives("work", "ok").needs_approval();
+    let client = FakeClient::new([answer(vec![call("shared", "work")]), say("done")]);
+    let agent = TestAgent::with_history(&client, std::slice::from_ref(&work));
+    let session = Session::new();
+    agent.run(&session, ["go"], false).await.end.unwrap();
+    let old = named(Content::function_result("shared", "old"), "old");
+    let mut messages = agent_framework_testkit::saved_history(&session);
+    messages.push(Message::tool(vec![old]));
+    session.set(keys::HISTORY, json!({ "messages": messages }));
+    agent.run(&session, ["what now"], false).await.end.unwrap();
+    let sent = client.requests().pop().unwrap();
+    let parts = contents(sent.messages.visible());
+    assert!(parts.iter().all(|one| one.as_function_call().is_none()));
+    let waiting = agent_framework_engine::pending_approvals(&session).unwrap();
+    assert_eq!((waiting.len(), work.call_count()), (1, 0));
+}

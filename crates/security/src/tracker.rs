@@ -209,6 +209,7 @@ impl LabelTracker {
             known: &preflight.security.labels,
             guidance: &preflight.policy.guidance,
             hides: self.hides,
+            before: &preflight.labels.context,
         };
         // Nobody may see a result without a label, also when the state cannot be read now.
         let output = call.output.take();
@@ -251,7 +252,7 @@ fn settle(
                 !is_consent && content.as_approval_request().is_none()
             };
             if contents.iter().any(is_seen) {
-                labeler.scope.restrict(labeler.usual).map_err(end_of)?;
+                labeler.restrict(labeler.usual).map_err(end_of)?;
             }
             return Ok((None, Err(ToolError::NeedsInput(contents))));
         }

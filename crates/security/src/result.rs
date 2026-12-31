@@ -33,6 +33,8 @@ pub(crate) struct Labeler<'a> {
     /// Texts of the program that go behind the result.
     pub(crate) guidance: &'a [String],
     pub(crate) hides: bool,
+    /// The conversation before the call. A tool of the program can lose the state while it runs.
+    pub(crate) before: &'a Label,
 }
 
 impl Labeler<'_> {
@@ -44,7 +46,7 @@ impl Labeler<'_> {
         for content in contents {
             let (content, label, is_exposed) = self.one(content);
             let may_hide = self.hides && !is_exposed && !label.is_trusted();
-            if may_hide && self.scope.context_label()?.is_trusted() {
+            if may_hide && self.before.is_trusted() && self.scope.context_label()?.is_trusted() {
                 shown.push(self.hide(&content, &label)?);
             } else {
                 shown.push(with_label(content, &label));
@@ -71,8 +73,15 @@ impl Labeler<'_> {
             integrity: combine(&visible).integrity,
             ..result.only_facts()
         };
-        self.scope.restrict(&exposed)?;
+        self.restrict(&exposed)?;
         Ok((shown, result))
+    }
+
+    /// Joins a label into the one of the conversation, also when a tool lost the state.
+    pub(crate) fn restrict(&self, label: &Label) -> Result<()> {
+        self.scope
+            .restrict(&combine([self.before, label]))
+            .map(drop)
     }
 
     /// The content without marks, its label, and whether the framework shows it to the model on purpose.

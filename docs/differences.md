@@ -1442,6 +1442,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A wrong protocol, compression, time, address or certificate is an error at the start.
 - The extension of VS Code gets no headers. Python sends it the ones of the environment.
 - No request follows a redirect, so a header with a key stays with its service.
+- With HTTP, the log lines of the OpenTelemetry library have only the scheme, the host and the port of the address. The rest can hold a key.
 - The program can also give own certificates as texts (`otlp_certificate`, `otlp_identity`). The files of `OTEL_EXPORTER_OTLP_CERTIFICATE`,
   `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` and `OTEL_EXPORTER_OTLP_CLIENT_KEY` are read one time, at the start.
 - What the program says about headers and compression wins over the variables of the process, also when it says "none".

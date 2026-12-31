@@ -771,6 +771,7 @@ dependencies = [
  "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",
  "async-trait",
+ "base64 0.22.1",
  "flate2",
  "http",
  "opentelemetry",
@@ -6261,6 +6262,7 @@ dependencies = [
  "js-sys",
  "pin-project-lite",
  "thiserror",
+ "tracing",
 ]
 
 [[package]]

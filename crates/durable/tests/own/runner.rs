@@ -150,7 +150,7 @@ async fn many_items_at_once_leave_threads_for_their_code() {
     };
     tasks.activity("read", "", handler).unwrap();
     let runner = Runner::new(Arc::new(tasks));
-    let all = (0..700).map(|_| runner.activity("read", "run-1", Value::Null));
+    let all = (0..700).map(|_| runner.activity("read", "", "run-1", Value::Null));
     let all = in_time(futures_util::future::join_all(all)).await;
     assert!(all.into_iter().all(|one| one.unwrap() == json!("read")));
 }
@@ -205,7 +205,7 @@ async fn a_dropped_request_keeps_its_place_until_its_work_ends() {
     let runner = Runner::new(Arc::new(tasks));
     let request = tokio::spawn({
         let runner = runner.clone();
-        async move { runner.activity("slow", "run-1", Value::Null).await }
+        async move { runner.activity("slow", "", "run-1", Value::Null).await }
     });
     in_time(started.notified()).await;
     request.abort();

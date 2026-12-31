@@ -1,4 +1,6 @@
-//! `packages/hosting-a2a/tests/hosting_a2a/test_adapters.py`. The cards of workflows wait for the crate of the workflows.
+//! `packages/hosting-a2a/tests/hosting_a2a/test_adapters.py`.
+
+mod workflows;
 
 use agent_framework_a2a::protocol::{
     AgentCapabilities, AgentInterface, AgentSkill, Message as WireMessage, Part, Role,

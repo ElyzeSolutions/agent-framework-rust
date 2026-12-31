@@ -4,7 +4,7 @@ This folder compares our tests with the tests of Microsoft Agent Framework. Each
 reason why it does not apply. The tool shows what is missing.
 
 ```bash
-cargo run -p parity -- check     # find mistakes: wrong names, reasons without a test, ignored tests without a reason
+cargo run -p parity -- check     # find mistakes: wrong names, reasons without a test, ignored tests without a reason, private log lines
 cargo run -p parity -- report    # show each file: total, out of scope, excluded, written, conditional, open
 ```
 
@@ -84,6 +84,31 @@ reason = "Embeddings are not in version 1."
 files = ["EmbeddingTests.cs"]
 tests = ["AgentTests.cs::AgentTests::Method_WithNull_Throws"]
 ```
+
+## Log lines
+
+`check` also reads the log lines of all crates: `trace!`, `debug!`, `info!`, `warn!`, `error!` and `event!` below `crates/*/src`. The text
+of an error can repeat what a person, a model, a tool or a service wrote, so a line has it only when the program allows private data.
+Write one of these:
+
+```rust
+use agent_framework_core::telemetry::{Telemetry, log_private, log_text};
+
+// The kind of the error, and the status, the code and the request id of a service. The text follows when the switch is on.
+warn!(error = %log_text(&error), "the session was not saved");
+// A text that is no error: `<hidden>` when the switch is off.
+debug!(answer = %log_private(&answer), "the service said more");
+// A run can have its own switches. Use them where the values of the run are at hand.
+warn!(error = %Telemetry::of(&turn.values).log_text(&error), "the search failed");
+// Safe in a log: `left` is a number of tokens.
+info!(left, "the request is smaller now");
+```
+
+A value needs nothing when its own name shows that it is a fact, for example `count`, `status`, `kind`, `tool`, `run_id`, `is_new` or
+`items.len()`. The lists are in `src/log_lines/value.rs`. Everything else is a problem until a comment says why it is safe. The comment
+names the word, and it stands above the line or inside of it.
+
+An attribute `#[instrument]` needs `skip_all`, and it has neither `err` nor `ret`: they write arguments, errors and results.
 
 ## The report
 

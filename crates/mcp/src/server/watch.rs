@@ -33,7 +33,7 @@ impl Core {
             if let Err(error) = core.reload(&connection, &[kind]).await {
                 tracing::warn!(
                     server = core.settings.name,
-                    cause = core.trace.log_text(&error),
+                    cause = %core.trace.log_text(&error),
                     "the list of the MCP server did not load again, the old one stays"
                 );
             }

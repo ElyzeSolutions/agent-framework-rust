@@ -79,6 +79,18 @@ impl TempFolder {
     pub fn storage(&self) -> Arc<dyn CheckpointStorage> {
         Arc::new(FileCheckpointStorage::new(&self.0).unwrap())
     }
+
+    /// The names of all JSON files, without the end of the name.
+    pub fn files(&self) -> Vec<String> {
+        let files = std::fs::read_dir(&self.0).unwrap();
+        let files = files.map(|file| file.unwrap().path());
+        let files = files.filter(|path| path.extension().is_some_and(|end| end == "json"));
+        let mut names: Vec<String> = files
+            .map(|path| path.file_stem().unwrap().to_str().unwrap().to_owned())
+            .collect();
+        names.sort();
+        names
+    }
 }
 
 impl Drop for TempFolder {

@@ -5,6 +5,7 @@ use a2a::{
     StreamResponse, SubscribeToTaskRequest, Task, error_code,
 };
 use a2a_client::{A2AClient, Transport};
+use agent_framework_core::telemetry::log_private;
 use agent_framework_core::types::{Error, ErrorKind, Result, ShownUri};
 use futures_util::StreamExt as _;
 use futures_util::stream::{self, BoxStream};
@@ -82,7 +83,7 @@ impl Items {
                 tracing::warn!("Streaming continuation failed; fetching the task instead.");
                 tracing::trace!(
                     task_id,
-                    error = error.message,
+                    error = %log_private(&error.message),
                     "the agent refused to stream"
                 );
                 // The old connection ends before the new call.

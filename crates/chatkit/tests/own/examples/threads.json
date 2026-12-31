@@ -1,0 +1,111 @@
+[
+ {
+  "created_at": "2026-01-02T03:04:05.678901",
+  "id": "thr_1",
+  "items": {
+   "data": [],
+   "has_more": false
+  },
+  "metadata": {},
+  "status": {
+   "type": "active"
+  }
+ },
+ {
+  "allowed_image_domains": [
+   "example.com"
+  ],
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "thr_2",
+  "items": {
+   "after": "u2",
+   "data": [
+    {
+     "attachments": [],
+     "content": [],
+     "created_at": "2026-01-02T03:04:05.678901",
+     "id": "u1",
+     "inference_options": {},
+     "thread_id": "thr_1",
+     "type": "user_message"
+    },
+    {
+     "attachments": [
+      {
+       "id": "atc_1",
+       "metadata": {
+        "k": "v"
+       },
+       "mime_type": "application/pdf",
+       "name": "a.pdf",
+       "thread_id": "thr_1",
+       "type": "file",
+       "upload_descriptor": {
+        "headers": {
+         "x": "y"
+        },
+        "method": "PUT",
+        "url": "https://example.com/up"
+       }
+      },
+      {
+       "id": "atc_2",
+       "mime_type": "image/png",
+       "name": "a.png",
+       "preview_url": "https://example.com/a.png",
+       "type": "image"
+      }
+     ],
+     "content": [
+      {
+       "text": "Ask ",
+       "type": "input_text"
+      },
+      {
+       "data": {
+        "name": "John"
+       },
+       "group": "people",
+       "id": "tag_1",
+       "interactive": true,
+       "text": "john",
+       "type": "input_tag"
+      }
+     ],
+     "created_at": "2026-01-02T03:04:05Z",
+     "id": "u2",
+     "inference_options": {
+      "model": "m",
+      "tool_choice": {
+       "id": "search"
+      }
+     },
+     "quoted_text": "quote",
+     "thread_id": "thr_1",
+     "type": "user_message"
+    }
+   ],
+   "has_more": true
+  },
+  "metadata": {
+   "k": 1
+  },
+  "status": {
+   "reason": "r",
+   "type": "locked"
+  },
+  "title": "Title"
+ },
+ {
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "thr_3",
+  "items": {
+   "data": [],
+   "has_more": false
+  },
+  "metadata": {},
+  "status": {
+   "type": "closed"
+  }
+ }
+]

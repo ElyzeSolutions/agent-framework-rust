@@ -394,6 +394,12 @@ impl Content {
         self.kind.type_name()
     }
 
+    /// A field of the JSON that this type does not have, for example the `id` of a text that is a question of another agent.
+    #[must_use]
+    pub fn unknown_field(&self, name: &str) -> Option<&Value> {
+        self.unknown.get(name)
+    }
+
     /// The text of a `text` part.
     #[must_use]
     pub fn as_text(&self) -> Option<&str> {

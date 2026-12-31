@@ -134,6 +134,7 @@ impl<'a> Planner<'a> {
             _ => {}
         }
         if action::known_kind(kind).is_none() {
+            // Safe in a log: `id_of` and `kinds` give names of the definition and of this crate.
             tracing::warn!(
                 kind,
                 action = id_of(action),

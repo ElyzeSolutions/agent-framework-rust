@@ -151,13 +151,20 @@ impl InlineSkillScript {
                 "Inline script '{name}' requires keyword arguments (dict), but received a list. Array-style arguments are only \
                  supported for file-based scripts."
             ),
-            _ => format!(
+            Value::String(_) => format!(
                 "Inline script '{name}' received string arguments that were not converted to a dict. Configure an \
                  'argument_parser' to convert string-encoded arguments into named keyword arguments."
             ),
+            Value::Number(_) => no_names(name, "number"),
+            Value::Bool(_) => no_names(name, "boolean"),
         };
         Err(ToolError::Failed(Error::new(ErrorKind::InvalidType, text)))
     }
+}
+
+/// The text for a value that no parser is made for.
+fn no_names(script: &str, kind: &str) -> String {
+    format!("Inline script '{script}' requires keyword arguments (dict), but received a {kind}.")
 }
 
 /// Refuses names that the schema does not have. A lost argument would be a silent error of the model.

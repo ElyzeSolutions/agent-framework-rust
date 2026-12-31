@@ -19,6 +19,7 @@ pub(super) fn part(role: &Role, content: &Content) -> Result<Option<Value>> {
     };
     if item.is_none() {
         let content = content.type_name();
+        // Safe in a log: `content` is the name of a type.
         tracing::debug!(content, "the service has no form for this content");
     }
     Ok(item.map(|item| with_breakpoint(item, content).into()))

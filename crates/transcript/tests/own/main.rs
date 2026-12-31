@@ -44,6 +44,25 @@ fn a_change_for_one_call_never_changes_the_run() {
     assert_eq!(texts_of(run.entries()), ["a", "b", "c"]);
 }
 
+/// The ids of the messages that are gone stay known: a message that comes later must not get one of them.
+#[test]
+fn entries_that_a_call_does_not_keep_are_gone_from_it() {
+    let mut call = run(&["a", "b", "c", "d"]).for_call();
+    let id = |entry: &Entry| entry.message.message_id.clone();
+    let gone: Vec<_> = [0, 2]
+        .iter()
+        .filter_map(|n| id(&call.entries()[*n]))
+        .collect();
+    let mut seen = Vec::new();
+    call.retain(|entry| {
+        seen.push(entry.message.text());
+        !matches!(seen.last().map(String::as_str), Some("a" | "c"))
+    });
+    assert_eq!(seen, ["a", "b", "c", "d"]);
+    assert_eq!(texts(call.visible()), ["b", "d"]);
+    assert_eq!(call.removed_ids().collect::<Vec<_>>(), gone);
+}
+
 #[test]
 fn a_message_that_takes_the_place_of_another_one_says_so() {
     let run = run(&["a", "b"]);

@@ -6,6 +6,7 @@
 use std::error::Error as StdError;
 
 use agent_framework_core::Secret;
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_transport::BoxFuture;
 
@@ -130,7 +131,10 @@ pub async fn acquire_token(sign_in: &dyn SignIn, request: &TokenRequest) -> Resu
         match sign_in.silent(app, account).await {
             Ok(Some(token)) if !token.is_empty() => return Ok(token),
             Ok(_) => tracing::debug!("There is no saved token. The person must sign in."),
-            Err(error) => tracing::warn!(%error, "The saved sign-in gave no token."),
+            Err(error) => {
+                let error = Error::other(error);
+                tracing::warn!(error = %log_text(&error), "The saved sign-in gave no token.");
+            }
         }
     }
     let token = sign_in.interactive(app).await;

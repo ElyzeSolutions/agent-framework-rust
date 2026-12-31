@@ -206,3 +206,26 @@ async fn review_each_run_needs_its_own_end() {
     assert_eq!(note.call_count(), 0);
     assert_eq!(result.unwrap_err().kind(), ErrorKind::ResponseInvalidated);
 }
+
+/// Many events, or one that never ends.
+#[tokio::test]
+async fn an_answer_has_a_longest_length() {
+    let text = json!({"type": "TEXT_MESSAGE_CONTENT", "messageId": "m", "delta": "a".repeat(300)});
+    let endless = HttpReply::status(StatusCode::OK, format!("data: {}", "a".repeat(2_000)));
+    let many = vec![text; 5];
+    for (reply, limit, is_good) in [
+        (sends(&many), 1_000, false),
+        (endless, 1_000, false),
+        (sends(&many), 5_000, true),
+    ] {
+        let transport = FakeTransport::new().otherwise(reply);
+        let client = AgUiChatClient::builder("https://example.test/run").max_answer(limit);
+        let client = client.transport(transport).build().unwrap();
+        let request = ChatRequest::new(vec!["go".into()], ChatOptions::default());
+        let answer = in_time(client.respond(request).finish()).await;
+        assert_eq!(answer.is_ok(), is_good);
+        if let Err(error) = answer {
+            assert_eq!(error.kind(), ErrorKind::ChatClientInvalidResponse);
+        }
+    }
+}

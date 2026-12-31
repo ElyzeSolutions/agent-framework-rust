@@ -32,6 +32,12 @@ azure-sdk-for-python, azure-ai-contentunderstanding
   Copyright (c) Microsoft Corporation. MIT License, licenses/azure-sdk-for-python.txt
   The text for a model in crates/contentunderstanding/src/render
 
+openai-chatkit
+  https://github.com/openai/chatkit-python
+  Version 1.6.6
+  Copyright 2025 OpenAI. Apache License 2.0, LICENSE
+  The names and the forms of the JSON types in crates/chatkit/src/types
+
 This project also contains test inputs of another project.
 
 T3 Code

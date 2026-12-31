@@ -196,6 +196,26 @@ impl From<ChatResponse> for AgentResponse {
     }
 }
 
+impl From<AgentResponse> for ChatResponse {
+    /// For a program that wants the answer of an agent in the form of a model. The id of the agent has no place there.
+    fn from(response: AgentResponse) -> Self {
+        Self {
+            messages: response.messages,
+            response_id: response.response_id,
+            conversation_id: None,
+            model: response.model,
+            created_at: response.created_at,
+            finish_reason: response.finish_reason,
+            usage_details: response.usage_details,
+            continuation_token: response.continuation_token,
+            additional_properties: response.additional_properties,
+            unmeasured_usage_counts: response.unmeasured_usage_counts,
+            operation_state: response.operation_state,
+            raw: response.raw,
+        }
+    }
+}
+
 /// An answer with one message.
 impl From<Message> for ChatResponse {
     fn from(message: Message) -> Self {

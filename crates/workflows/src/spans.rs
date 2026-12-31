@@ -237,6 +237,7 @@ impl Work {
             }
             Err(error) => {
                 let message = telemetry.is_sensitive().then(|| error.to_string());
+                // Safe in a log: `message` is here only when the switch for private data is on.
                 tracing::info!(
                     target: SPAN_EVENTS,
                     parent: span,
@@ -256,6 +257,7 @@ impl Work {
         };
         if let Some((span, telemetry)) = &self.0 {
             let message = telemetry.is_sensitive().then(|| error.to_string());
+            // Safe in a log: `message` is here only when the switch for private data is on.
             tracing::info!(
                 target: SPAN_EVENTS,
                 parent: span,

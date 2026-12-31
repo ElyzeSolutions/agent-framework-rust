@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use agent_framework_agent::ChatAgentBuilder;
 use agent_framework_core::types::{Error, ErrorKind, Result, Role};
-use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo, Session};
+use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo, Session, keys};
 use agent_framework_openai::client::OpenAiChatClient;
 use agent_framework_openai::request::RequestBody;
 use agent_framework_transport::Transport;
@@ -36,11 +36,11 @@ use crate::project::{FoundryProject, call};
 
 /// The key of a session with the handle of a hosted agent. The handle names a machine of the service with files on it, so only the
 /// service may give it. Never take it from a request of a user.
-pub const HOSTED_SESSION_KEY: &str = "foundry_hosted_agent_session_id";
+pub const HOSTED_SESSION_KEY: &str = keys::HOSTED_SESSION;
 
 /// The key of a session with the user for whom a hosted agent works, see [`HostedSession`]. The service trusts it, so only your program may
 /// set it. Never take it from a request of a user.
-pub const USER_IDENTITY_KEY: &str = "foundry_hosted_agent_user_identity";
+pub const USER_IDENTITY_KEY: &str = keys::HOSTED_USER;
 
 /// The field of a request and of an answer with the same handle.
 const HOSTED_SESSION: &str = "agent_session_id";

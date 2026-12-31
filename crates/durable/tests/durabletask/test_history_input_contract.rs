@@ -98,9 +98,13 @@ async fn test_public_agent_inputs_keep_revisions_through_json_cold_replay() {
             let client = FakeClient::new(["ack", "ack", "done"].map(say));
             let mut host = Host::new(chat(&client));
             for (turn, revision) in [&first, &second].into_iter().enumerate() {
+                // Python sends the results without their calls. A service refuses that, so the model would not get them here.
+                let call_id = if is_nested { "outer" } else { "call" };
+                let call = json!({"type": "function_call", "call_id": call_id, "name": "work", "arguments": "{}"});
+                let ask = json!({"role": "assistant", "message_id": format!("ask{turn}"), "contents": [call]});
                 let request = json!({
                     "message": "", "correlationId": format!("c{turn}"),
-                    "contextMessages": [message(&content(revision, is_nested))],
+                    "contextMessages": [ask, message(&content(revision, is_nested))],
                 });
                 host.run(request).await;
             }

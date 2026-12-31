@@ -51,6 +51,7 @@ pub(super) fn enforce(
         remove(history, &places);
         record::write(data, removed, now)
     })?;
+    // Safe in a log: `removed`, `copied` and `budget` are numbers.
     tracing::warn!(
         removed,
         bytes = sizes.get(last).copied(),

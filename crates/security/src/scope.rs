@@ -108,6 +108,7 @@ impl Scope {
             Ok((old, new))
         })?;
         if (old.integrity, old.confidentiality) != (new.integrity, new.confidentiality) {
+            // Safe in a log: `integrity` and `confidentiality` are words of this crate.
             tracing::info!(
                 integrity = new.integrity.as_str(),
                 confidentiality = new.confidentiality.as_str(),

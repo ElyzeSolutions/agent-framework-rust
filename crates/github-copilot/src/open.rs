@@ -1,5 +1,6 @@
 //! A conversation that a run has open. It closes in every case, also when nobody reads the run any more.
 
+use agent_framework_core::telemetry::log_text;
 use std::sync::Arc;
 
 use agent_framework_program::GRACE;
@@ -60,10 +61,13 @@ impl Drop for Open {
 async fn end(session: &Session, works: bool) {
     let steps = async {
         if works && let Err(error) = session.abort().await {
-            tracing::debug!("GitHub Copilot did not stop its work: {error}");
+            tracing::debug!("GitHub Copilot did not stop its work: {}", log_text(&error));
         }
         if let Err(error) = session.disconnect().await {
-            tracing::debug!("GitHub Copilot did not close the conversation: {error}");
+            tracing::debug!(
+                "GitHub Copilot did not close the conversation: {}",
+                log_text(&error)
+            );
         }
     };
     if timeout(GRACE, steps).await.is_err() {

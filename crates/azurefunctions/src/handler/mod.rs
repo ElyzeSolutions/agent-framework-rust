@@ -80,7 +80,7 @@ impl AppHandler {
             Err(error) => Err(error),
         };
         let outcome = done.unwrap_or_else(|error| {
-            // `function` is a name that the app has: another one did not come here.
+            // Safe in a log: `function` is a name that the app has. Another one did not come here.
             tracing::error!(function, kind = ?error.kind(), "a function failed");
             Outcome::Failed
         });

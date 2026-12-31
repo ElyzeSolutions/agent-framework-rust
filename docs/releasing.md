@@ -13,7 +13,8 @@ repository (`publish = false`).
    cargo update --workspace
    ```
 
-2. Rename `## Unreleased` in `CHANGELOG.md` to `## 0.2.0`, and add a new empty `## Unreleased` above it.
+2. Rename `## Unreleased` in `CHANGELOG.md` to `## 0.2.0`, and add a new empty `## Unreleased` above it. The heading has only the
+   version, because the workflow looks for this line. The date goes below it: `Released on 2027-01-31.`
 3. Run the tests with real servers again, on a machine with Docker and about 30 GB of free disk. Commit the new file in `parity/results`:
 
    ```bash

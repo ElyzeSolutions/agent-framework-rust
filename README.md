@@ -32,8 +32,9 @@ which a new user reads them.
 
 ## Goals
 
-- **Same behavior.** Microsoft's own tests for Python and .NET are the measure. Each of them has a Rust test with the same
-  name, or a written reason why it does not apply. [parity](parity/README.md) shows the state.
+- **Same behavior.** Microsoft's own tests for Python and .NET are the measure. About 14,700 of the 17,300 tests for Python have a Rust
+  test with the same name, and each other one has a written reason. Each of the 11,000 tests for .NET has a Rust test, says the same as
+  a test for Python, or has a written reason why it does not apply. [parity](parity/README.md) shows the state.
 - **Live answers.** Text, tool calls and results arrive while they happen, through every layer.
 - **Safe approvals.** An approval counts once, and only for the exact call that the session recorded.
 - **Small parts.** One package with a [feature for each part](crates/agent-framework-rust/README.md#features): take only what you need.

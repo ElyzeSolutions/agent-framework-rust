@@ -1,7 +1,7 @@
 # Parity
 
 This folder compares our tests with the tests of Microsoft Agent Framework. Each test of Microsoft gets a Rust test, or a written
-reason why it does not apply. The tool shows what is missing.
+reason why it does not apply. A test for .NET can also name the test for Python that says the same. The tool shows what is missing.
 
 ```bash
 cargo run -p parity -- check     # find mistakes: wrong names, reasons without a test, ignored tests without a reason, private log lines and spans

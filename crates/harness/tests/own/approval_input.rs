@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use agent_framework_core::types::{Content, Error, ErrorKind, Message};
+use agent_framework_core::types::{Content, Error, ErrorKind, Message, Role};
 use agent_framework_core::{
     AgentContext, AgentExt as _, Halt, MiddlewareSet, StopToken, Tool, ToolError, from_fn,
 };
@@ -263,4 +263,35 @@ async fn a_stopped_run_has_the_text_once() {
             }
         }
     }
+}
+
+/// A host that keeps the history sends the whole conversation each time. Then the calls are in the input, the answers belong behind
+/// them, and no message comes two times.
+#[tokio::test]
+async fn answers_to_calls_of_the_input_stand_behind_the_calls() {
+    for is_streamed in [false, true] {
+        let tools = [guarded("a", "a"), guarded("b", "b")];
+        let talk = Talk::new(tools.clone(), ToolApproval::new()).streamed(is_streamed);
+        talk.calls(both());
+        let a = approvals(&talk.run("go").await).remove(0);
+        talk.session.remove("in_memory");
+        let mut whole = vec![Message::user("go"), said(&a)];
+        whole.push(user(vec![no(&a), text("one")]));
+        let b = approvals(&talk.run(whole.clone()).await).remove(0);
+        assert_eq!(names(std::slice::from_ref(&b)), ["b"]);
+        talk.session.remove("in_memory");
+        whole.extend([said(&b), user(vec![yes(&b), text("two")])]);
+        talk.says("done");
+        talk.goes(whole).await;
+        let result = "function_result";
+        let expected = ["go", "one", result, result, "two"];
+        assert_eq!(parts(&talk.last_request()), expected);
+        assert_eq!(tools.map(|tool| tool.call_count()), [0, 1]);
+        is_empty(&talk);
+    }
+}
+
+/// The message of the assistant with this request.
+fn said(request: &Content) -> Message {
+    Message::new(Role::ASSISTANT, vec![request.clone()])
 }

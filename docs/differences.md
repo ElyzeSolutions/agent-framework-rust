@@ -600,6 +600,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - A request goes out of the queue only when the caller gets it. When a run stops before it used the answers, they stay in the session.
 - What a person writes beside an answer, or in the place of one, waits in the session while another request is open: text, files and whole
   messages. The model gets it one time, behind the results and in the written order. Python loses it.
+- When the input has the calls too, because the program sends the whole conversation each time, the answers stand directly behind the
+  calls. Python puts them before the conversation, and a service refuses a result before its call.
 - A second run of a session that has an active run is an error. It cannot take the answers of the first one.
 - The tokens of the answer are the ones of all automatic runs, also when the run is not streamed. Python gives only the last ones.
 - The history has each approval request that the model caused, also one that a rule approved or that waits in the queue. Python leaves
@@ -1951,6 +1953,13 @@ framework, so a .NET program cannot read it.
 - A host for agents refuses a workflow also when another agent is around it. .NET runs it and says with its readiness that the state is
   not safe.
 - It also refuses an agent that has such an agent as a tool or behind a context provider.
+- The reason of an internal error is only in the log. Python can send it to the caller in a header.
+- A doubled header for the identity is an error with the status 400. The id of a request has at most 256 letters. An id of an answer has
+  plain letters only.
+- A panic in a request gives the status 500. A step of the shutdown that fails or hangs does not stop the next steps.
+- The routes for snapshots are only there in the service. The state store takes its address and its login one time, when it connects.
+- The server sets up no export of telemetry. The program does it with the crate `opentelemetry`.
+- An attachment with a host name that is not ASCII is refused, because two names can look the same.
 
 **What the Foundry hosts keep**
 
@@ -1962,6 +1971,42 @@ framework, so a .NET program cannot read it.
 - A state of a workflow that another container has changed or deleted during the cleanup is a line for `debug` and no warning.
 - `bind_hosted_user` writes the user into a new session and refuses the session for another user later. It comes from .NET. The error has
   no name of a user.
+
+- Only a read is tried again. A repeated write could hide the change of another container.
+- Checkpoints have JSON only, so there is no pickle and no list of allowed types.
+- The id of a deleted answer is not free again, and a deleted answer leaves its conversation. In Python a new answer with this id in another
+  conversation also shows its texts in the old one.
+- The memory store has a limit, also for conversations. The file store writes an unusual id as a hash, so an id never names a place in the file system.
+
+**The Responses host in Foundry**
+
+- The last event comes after the save. So a caller that has read "completed" can go on at once. In Python the save can still fail then.
+- An answer whose container ended goes on, or fails, at the next request of its user, not when the new container starts: only the request
+  says who the user is. There is no checkpoint inside of an answer that the provider makes in the background.
+- Before a run for an approval, the host saves that the question has its answer. So after a crash the same answer cannot run the tool
+  again.
+- A failed consent during the run is a pause too, and not an error. The log has neither the place nor the link of a consent.
+- A request in the service without a user stores nothing.
+- `response_id` and `agent_reference` of an input item come from the host only. Python keeps the ones of the caller.
+- With `HistorySource::Host`, the normal history of an agent in the session is accepted, and the host takes it out of the session.
+  Python refuses the agent.
+- The events of an answer for a replay have at most 8 MiB, and the host keeps 128 answers.
+- Notes that a caller writes into `metadata._internal_metadata` are not read.
+- A forced argument in a question is shown as "set by the program". An agent that gives its text only at the end still reaches the caller.
+
+**Workflows in the Responses host**
+
+- Only the workflow and its executors must be new for each request. Agents, clients and tools can be shared.
+- A checkpoint that cannot be saved makes the turn fail, because the next turn would start from an old state.
+- A turn with options that are more than plain values cannot go on in another container.
+- Of two servers with the same conversation, the second one gets `conversation_locked`. A request that finds a conversation without its
+  last record waits one second before it blocks the conversation.
+- Two open questions with the same content are told apart by their id. Two with the same id make the turn fail.
+- The links for a consent are checked inside of a structured output too.
+- Damaged notes of the last answer are refused before the turn takes the conversation. In Python the conversation is closed then.
+- What the caller saw of a complete round stays in the answer when a later round fails.
+- A structured output has the JSON form of the framework.
+- A turn that saves its last round while the server ends is complete. In Python it waits for the next request.
 
 **The Responses host in Foundry and .NET**
 

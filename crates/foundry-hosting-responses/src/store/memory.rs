@@ -32,6 +32,7 @@ struct All {
 struct Answer {
     /// `None` after a delete. The items stay for the answers that go on from here.
     response: Option<JsonMap>,
+    conversation: Option<String>,
     history: Vec<String>,
     input: Vec<String>,
     output: Vec<String>,
@@ -39,7 +40,12 @@ struct Answer {
 
 impl fmt::Debug for MemoryResponses {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("MemoryResponses")
+        let all = self.all();
+        f.debug_struct("MemoryResponses")
+            .field("answers", &all.answers.len())
+            .field("items", &all.items.len())
+            .field("conversations", &all.conversations.len())
+            .finish_non_exhaustive()
     }
 }
 
@@ -87,14 +93,24 @@ impl All {
         for item in answer.input.into_iter().chain(answer.output) {
             self.items.remove(&(user.clone(), item));
         }
-        let conversation = answer.response.as_ref().and_then(conversation_of);
-        if let Some(conversation) = conversation {
-            let key = (user, conversation.to_owned());
-            if let Some(ids) = self.conversations.get_mut(&key) {
-                ids.retain(|known| *known != id);
-                if ids.is_empty() {
-                    self.conversations.remove(&key);
-                }
+        self.leave_conversation(user, &id, answer.conversation);
+    }
+
+    /// Takes an answer out of the list of its conversation. An empty list goes.
+    fn leave_conversation(
+        &mut self,
+        user: Option<Arc<str>>,
+        id: &str,
+        conversation: Option<String>,
+    ) {
+        let Some(conversation) = conversation else {
+            return;
+        };
+        let key = (user, conversation);
+        if let Some(ids) = self.conversations.get_mut(&key) {
+            ids.retain(|known| known != id);
+            if ids.is_empty() {
+                self.conversations.remove(&key);
             }
         }
     }
@@ -123,28 +139,27 @@ impl MemoryResponses {
     ) -> StoreResult<()> {
         let mut all = self.all();
         let id = id_of(&response).to_owned();
-        if all.live(owner, &id).is_some() {
+        let key = key(owner, &id);
+        // The id of a deleted answer is not free again, because its items can still be a part of other answers.
+        if all.answers.contains_key(&key) {
             return Err(exists());
         }
         let input = all.keep(owner, input);
         let output = all.keep(owner, output_of(&response));
-        if let Some(conversation) = conversation_of(&response) {
-            let ids = all.conversations.entry(key(owner, conversation));
-            let ids = ids.or_default();
-            if !ids.contains(&id) {
-                ids.push(id.clone());
-            }
+        let conversation = conversation_of(&response).map(str::to_owned);
+        if let Some(conversation) = conversation.clone() {
+            let conversation = (owner.user.clone(), conversation);
+            all.conversations.entry(conversation).or_default().push(id);
         }
         let answer = Answer {
             response: Some(response),
+            conversation,
             history,
             input,
             output,
         };
-        let key = key(owner, &id);
-        if all.answers.insert(key.clone(), answer).is_none() {
-            all.order.push_back(key);
-        }
+        all.answers.insert(key.clone(), answer);
+        all.order.push_back(key);
         while all.answers.len() > self.largest {
             all.drop_oldest();
         }
@@ -221,7 +236,13 @@ impl ResponseStore for MemoryResponses {
         Box::pin(async move {
             let mut all = self.all();
             let answer = all.answers.get_mut(&key(owner, id));
-            Ok(answer.is_some_and(|answer| answer.response.take().is_some()))
+            let Some(answer) = answer.filter(|answer| answer.response.is_some()) else {
+                return Ok(false);
+            };
+            answer.response = None;
+            let conversation = answer.conversation.take();
+            all.leave_conversation(owner.user.clone(), id, conversation);
+            Ok(true)
         })
     }
 

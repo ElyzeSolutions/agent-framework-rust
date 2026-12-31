@@ -12,7 +12,9 @@ use std::sync::Arc;
 use agent_framework_core::types::ErrorKind;
 use agent_framework_mcp::{McpError, McpSkillCatalog, McpSkillsSource};
 use agent_framework_skills::{Skill, SkillsSource, SkillsSourceContext};
+use agent_framework_testkit::sensitive_values;
 
+use crate::support::record::Recorder;
 use crate::{Token, run_of, sign_in, token};
 use kit::{Shop, entry, entry_with, list, list_for, load, text};
 
@@ -159,4 +161,33 @@ async fn the_program_chooses_the_documents_of_an_archive() {
     }
     let error = source().archive_depth(0).err().unwrap();
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
+}
+
+/// The log always says what is wrong. What the server wrote follows only when the run may tell private data.
+#[tokio::test]
+async fn the_log_hides_the_words_of_a_server_about_a_wrong_archive() {
+    let private = "diagnosis of a person";
+    let archive = index::zip(&[
+        ("SKILL.md", index::ARCHIVE_SKILL_MD.as_bytes()),
+        (&format!("../{private}.md"), b"x"),
+    ]);
+    let wrong_type = index::archive_server_with(&index::archive_entry(), b"xx", private);
+    for (fake, words) in [
+        (index::archive_server(&archive), "attempts to escape"),
+        (wrong_type, "unsupported archive media type"),
+    ] {
+        for is_sensitive in [false, true] {
+            let mut context = SkillsSourceContext::default();
+            if is_sensitive {
+                context.values = sensitive_values();
+            }
+            let (recorder, _guard) = Recorder::start();
+            let skills = index::source(&fake).skills(&context).await.unwrap();
+            assert!(skills.is_empty());
+            let line = recorder.warnings().concat();
+            assert!(line.contains(words), "{line}");
+            assert_eq!(line.contains(private), is_sensitive, "{line}");
+            assert_eq!(line.contains("<hidden>"), !is_sensitive, "{line}");
+        }
+    }
 }

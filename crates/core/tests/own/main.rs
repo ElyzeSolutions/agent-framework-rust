@@ -9,6 +9,7 @@ mod exposed_tools;
 mod facts;
 mod history;
 mod late;
+mod log_text;
 #[path = "../core/test_types/logs.rs"]
 mod logs;
 mod middleware;

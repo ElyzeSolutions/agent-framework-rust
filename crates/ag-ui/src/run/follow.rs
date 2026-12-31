@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, ChatResponseUpdate, Content, ContentKind, Error, ErrorKind,
     JsonMap, Message, Result,
@@ -332,7 +333,7 @@ impl Live {
         question.siblings = record::siblings(&self.session.session, &request.id);
         question.server_label = server_label(&request.function_call);
         if let Err(error) = self.work.agent.0.approvals.ask(question) {
-            tracing::error!(%error, "an approval request was not kept; nobody can answer it");
+            tracing::error!(error = %log_text(&error), "an approval request was not kept; nobody can answer it");
         }
     }
 

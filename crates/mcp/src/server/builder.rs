@@ -261,6 +261,7 @@ impl McpServerBuilder {
             return Err(wrong_setting(text));
         }
         if let Some(warning) = settings.approval.warning() {
+            // Safe in a log: `warning` is a text of this crate.
             tracing::warn!(server = settings.name, "{warning}");
         }
         let has_given_link = matches!(self.source, Source::Link(_));

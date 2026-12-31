@@ -60,14 +60,10 @@ impl Run {
             Err(error) => {
                 self.record_unsent(Input::default(), &results, late);
                 let kind = error.kind();
-                let text = format!(
+                tracing::warn!(
+                    error = %self.setup.log_text(&error),
                     "Failed to settle dangling function calls on the service-managed conversation ({kind:?}); the next request over this conversation may be rejected by the service."
                 );
-                if self.setup.config.logs_private_data {
-                    tracing::warn!(%error, "{text}");
-                } else {
-                    tracing::warn!("{text}");
-                }
             }
         }
     }

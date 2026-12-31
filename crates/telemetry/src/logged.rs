@@ -109,7 +109,7 @@ impl Agent for LoggedAgent {
 
 /// Writes about one request or one run. When it is dropped before the end, somebody stopped the work.
 pub(crate) struct Watch {
-    work: &'static str,
+    work_name: &'static str,
     has_content: bool,
     is_over: bool,
 }
@@ -153,18 +153,19 @@ impl Told for AgentResponse {
 
 impl Watch {
     pub(crate) fn start(
-        work: &'static str,
+        work_name: &'static str,
         telemetry: &Telemetry,
         input: impl FnOnce() -> String,
     ) -> Self {
         let has_content = telemetry.is_sensitive() && tracing::enabled!(Level::TRACE);
         if has_content {
-            trace!(messages = input(), "{work}: started.");
+            // Safe in a log: `input` runs only when the switch for private data is on.
+            trace!(messages = input(), "{work_name}: started.");
         } else {
-            debug!("{work}: started.");
+            debug!("{work_name}: started.");
         }
         Self {
-            work,
+            work_name,
             has_content,
             is_over: false,
         }
@@ -181,23 +182,24 @@ impl Watch {
     /// The work is done, and this many things came out.
     pub(crate) fn counted(&mut self, count: usize) {
         self.is_over = true;
-        debug!(count, "{}: completed.", self.work);
+        debug!(count, "{}: completed.", self.work_name);
     }
 
     pub(crate) fn failed(&mut self, error: &Error) {
         self.is_over = true;
-        let work = self.work;
+        let work_name = self.work_name;
         if error.kind() == ErrorKind::Cancelled {
-            debug!("{work}: canceled.");
+            debug!("{work_name}: canceled.");
             return;
         }
         let name = error_name(error);
         // The text of an error can hold private data.
         let text = self.has_content.then(|| error.to_string());
+        // Safe in a log: `text` is here only when the switch for private data is on.
         error!(
             { names::ERROR_TYPE } = name,
             error = text,
-            "{work}: failed."
+            "{work_name}: failed."
         );
     }
 }
@@ -205,19 +207,24 @@ impl Watch {
 impl<U: Told + Send + 'static, F: Told + Send + 'static> StreamWatch<U, F> for Watch {
     fn update(&mut self, update: U) -> BoxFuture<'_, Result<U>> {
         if self.has_content {
-            trace!(update = update.told(), "{}: received a part.", self.work);
+            // Safe in a log: `told` runs only when the switch for private data is on.
+            trace!(
+                update = update.told(),
+                "{}: received a part.", self.work_name
+            );
         }
         Box::pin(std::future::ready(Ok(update)))
     }
 
     fn end(&mut self, end: Result<F>) -> BoxFuture<'_, Result<F>> {
         self.is_over = true;
-        let work = self.work;
+        let work_name = self.work_name;
         match &end {
             Ok(answer) if self.has_content => {
-                trace!(messages = answer.told(), "{work}: completed.");
+                // Safe in a log: `told` runs only when the switch for private data is on.
+                trace!(messages = answer.told(), "{work_name}: completed.");
             }
-            Ok(_) => debug!("{work}: completed."),
+            Ok(_) => debug!("{work_name}: completed."),
             Err(error) => self.failed(error),
         }
         Box::pin(std::future::ready(end))
@@ -227,7 +234,7 @@ impl<U: Told + Send + 'static, F: Told + Send + 'static> StreamWatch<U, F> for W
 impl Drop for Watch {
     fn drop(&mut self) {
         if !self.is_over {
-            debug!("{}: canceled.", self.work);
+            debug!("{}: canceled.", self.work_name);
         }
     }
 }

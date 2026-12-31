@@ -291,6 +291,7 @@ impl Book {
         let Ok(approval) = self.get(id) else {
             return;
         };
+        // Safe in a log: `event` and `owner` are words of this crate.
         tracing::info!(
             approval_event = event,
             approval_id = id.0,

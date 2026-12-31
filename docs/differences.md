@@ -664,6 +664,10 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 **What a program does**
 
+- A log line has the text of an error only when the switch for private data is on. Without it, the line has the kind of the error, and
+  the status, the code and the request id of a service, for example `ChatClient (status 429, code rate_limit_exceeded)`. Python writes
+  the text in most places, and the text can repeat a message of a person or a result of a tool. `LoopConfig::logs_private_data` and
+  `McpServerBuilder::traces_sensitive_data` allow it for one loop and one server.
 - A wrong value of a switch in the environment of the process counts as off, with a warning. It does not stop the program.
 - An embedding client tells nothing by itself. The program puts an `ObservedEmbeddingClient` around it.
 - `observes_requests` in the settings of the tool loop switches off the spans of the requests, for a client with spans of its own.

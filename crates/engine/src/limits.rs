@@ -43,6 +43,7 @@ impl Run {
         } else {
             return;
         };
+        // Safe in a log: `reason` is a word of this crate.
         tracing::info!(?reason, calls, "a limit of the run is reached");
         self.limit = Some(reason);
         self.budget.is_truncated = true;

@@ -67,6 +67,7 @@ pub(crate) fn take_answers(input: Vec<Message>, session: Option<&Session>) -> Re
         .len()
         .saturating_sub(usize::from(approved.is_some()));
     if refused > 0 {
+        // Safe in a log: `refused` is a number.
         tracing::warn!(
             "Ignored {refused} approval responses that match no request that waits in the session."
         );

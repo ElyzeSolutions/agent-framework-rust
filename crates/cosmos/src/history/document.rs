@@ -2,6 +2,7 @@
 
 use std::fmt::Write;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{JsonMap, Message};
 use serde::Deserialize;
 use serde_json::Value;
@@ -161,7 +162,7 @@ pub(super) fn read_message(document: &Value) -> Option<Message> {
     };
     Message::deserialize(message)
         .inspect_err(|error| {
-            tracing::warn!(%error, "Failed to deserialize message from Cosmos DB item.");
+            tracing::warn!(error = %log_text(error), "Failed to deserialize message from Cosmos DB item.");
         })
         .ok()
 }

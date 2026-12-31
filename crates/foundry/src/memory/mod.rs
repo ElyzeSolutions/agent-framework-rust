@@ -7,15 +7,15 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::telemetry::{Telemetry, features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Result, Role};
-use agent_framework_core::{BoxFuture, ContextProvider, FinishedTurn, Session, Turn};
+use agent_framework_core::{BoxFuture, ContextProvider, FinishedTurn, Session, Turn, Values};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 pub use builder::FoundryMemoryBuilder;
 use builder::{MessageFilter, ScopeOf};
-use store::{Progress, Store, for_log};
+use store::{Progress, Store};
 
 /// Gives an agent the memories of a memory store in a Foundry project, and lets the store learn from each run.
 ///
@@ -194,7 +194,12 @@ impl FoundryMemory {
     }
 
     /// The general memories. The first run of a session loads them.
-    async fn general(&self, session: &Session, scope: &str) -> Result<Vec<String>> {
+    async fn general(
+        &self,
+        session: &Session,
+        scope: &str,
+        values: &Values,
+    ) -> Result<Vec<String>> {
         let Inner { id, store, .. } = &*self.0;
         let state = session.update(id, |state: &mut State| {
             state.belongs_to(scope);
@@ -207,7 +212,7 @@ impl FoundryMemory {
         let found = store.search(scope, Vec::new(), None, self.0.max_memories);
         let found = found.await.map_or_else(
             |error| {
-                self.warn("The general memories are not there.", &error);
+                self.warn("The general memories are not there.", &error, values);
                 Vec::new()
             },
             |found| found.memories,
@@ -246,7 +251,7 @@ impl FoundryMemory {
     async fn recall(&self, turn: &mut Turn) -> Result<()> {
         let session = turn.session.clone();
         let scope = self.scope(&session)?;
-        let mut memories = self.general(&session, &scope).await?;
+        let mut memories = self.general(&session, &scope, &turn.values).await?;
         let filter = self.0.searched.as_ref();
         let texts = turn.input.iter().filter_map(|it| text_of(it, filter));
         let items: Vec<_> = texts.map(|text| item("user", &text)).collect();
@@ -255,7 +260,7 @@ impl FoundryMemory {
         }
         match self.fitting(&session, &scope, items).await {
             Ok(found) => memories.extend(found),
-            Err(error) => self.warn("The search for memories failed.", &error),
+            Err(error) => self.warn("The search for memories failed.", &error, &turn.values),
         }
         memories.retain(|memory| !memory.trim().is_empty());
         if !memories.is_empty() {
@@ -301,9 +306,10 @@ impl FoundryMemory {
         Ok(())
     }
 
-    fn warn(&self, what: &str, error: &Error) {
-        let (store, error) = (self.store_name(), for_log(error));
-        tracing::warn!(store, error, "{what}");
+    fn warn(&self, what: &str, error: &Error, values: &Values) {
+        let store = self.store_name();
+        // Safe in a log: `what` is a text of this file.
+        tracing::warn!(store, error = %Telemetry::of(values).log_text(error), "{what}");
     }
 }
 
@@ -327,7 +333,7 @@ impl ContextProvider for FoundryMemory {
         Box::pin(async move {
             mark_feature_used(features::FOUNDRY_MEMORY);
             if let Err(error) = self.recall(turn).await {
-                self.warn("The run has no memories.", &error);
+                self.warn("The run has no memories.", &error, &turn.values);
             }
             Ok(())
         })
@@ -336,7 +342,11 @@ impl ContextProvider for FoundryMemory {
     fn after_run<'a>(&'a self, turn: &'a FinishedTurn) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             if let Err(error) = self.learn(turn).await {
-                self.warn("The store cannot learn from this run.", &error);
+                self.warn(
+                    "The store cannot learn from this run.",
+                    &error,
+                    &turn.values,
+                );
             }
             Ok(())
         })

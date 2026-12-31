@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Content, FunctionCall, JsonMap, Message, Result};
 use agent_framework_core::{Session, keys};
 use serde_json::{Value, json};
@@ -175,11 +176,13 @@ pub(super) fn keep(session: &Session, store: &ApprovalStore, thread: &ApprovalTh
     match session.get::<JsonMap>(keys::APPROVALS) {
         Ok(Some(record)) => {
             if let Err(error) = store.save_session(thread, record) {
-                tracing::error!(%error, "the approvals of a session were not kept");
+                tracing::error!(error = %log_text(&error), "the approvals of a session were not kept");
             }
         }
         Ok(None) => store.remove_session(thread),
-        Err(error) => tracing::error!(%error, "the approvals of a session cannot be read"),
+        Err(error) => {
+            tracing::error!(error = %log_text(&error), "the approvals of a session cannot be read");
+        }
     }
 }
 

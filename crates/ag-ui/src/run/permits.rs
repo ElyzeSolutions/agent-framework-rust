@@ -5,6 +5,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Content, Error, ErrorKind};
 use agent_framework_core::{ChatContext, Halt, MiddlewareSet, ToolCall, ToolError, from_fn};
 
@@ -205,7 +206,7 @@ impl Permits {
             return false;
         };
         if let Err(error) = self.0.store.ask_again(&held.permit, request_id) {
-            tracing::warn!(%error, "a second question about a call has no place in the store");
+            tracing::warn!(error = %log_text(&error), "a second question about a call has no place in the store");
             self.0.store.recover(&held.permit);
         }
         true
@@ -323,10 +324,10 @@ impl Shared {
         if status == Some(ApprovalStatus::Claimed)
             && let Err(error) = self.store.begin(&held.permit, held.permit.owner)
         {
-            tracing::warn!(%error, "an approval did not start");
+            tracing::warn!(error = %log_text(&error), "an approval did not start");
         }
         if let Err(error) = self.store.settle(&held.permit, vec![content.detached()]) {
-            tracing::warn!(%error, "the result of an approved call was not kept");
+            tracing::warn!(error = %log_text(&error), "the result of an approved call was not kept");
             self.store.recover(&held.permit);
         }
     }

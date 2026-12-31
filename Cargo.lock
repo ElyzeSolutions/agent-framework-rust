@@ -357,6 +357,7 @@ dependencies = [
  "agent-framework-rust-core",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transcript",
+ "agent-framework-rust-transport",
  "agent-framework-rust-types",
  "base64 0.22.1",
  "futures-core",
@@ -2932,6 +2933,7 @@ dependencies = [
 name = "parity"
 version = "0.1.0"
 dependencies = [
+ "proc-macro2",
  "serde",
  "serde_json",
  "syn 3.0.14",

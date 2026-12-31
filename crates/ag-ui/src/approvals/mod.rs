@@ -184,6 +184,7 @@ impl ApprovalStore {
             return Self::ask_known(&mut book, id, question);
         }
         if book.count(first.scope()) >= self.limits.max {
+            // Safe in a log: `Full` has a fixed text.
             tracing::warn!(
                 approval_event = "capacity_failure",
                 "{}",

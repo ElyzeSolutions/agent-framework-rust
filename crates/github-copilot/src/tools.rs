@@ -160,6 +160,7 @@ impl OwnTool {
             }
         }
         if dropped > 0 {
+            // Safe in a log: `dropped` is a number.
             tracing::warn!(
                 "GitHub Copilot does not support rich tool content; dropping {dropped} non-text item(s) from '{}'.",
                 self.tool.name()

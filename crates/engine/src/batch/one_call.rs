@@ -273,7 +273,7 @@ fn finish(
             (refused, ToolStatus::Refused)
         }
         other => {
-            let content = result::failed(call, &result::text_of(&other), config);
+            let content = result::failed(call, &other, config);
             (ended(vec![content], After::Next), ToolStatus::Failed)
         }
     }

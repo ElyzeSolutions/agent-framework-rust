@@ -36,7 +36,7 @@ impl Run {
             calls.into_iter().partition(|slot| slot.is_known);
         let results = results_of(calls, is_stop);
         if let Err(problem) = self.record_replay(&results) {
-            tracing::error!(error = %problem, "The results of tools could not go into the session.");
+            tracing::error!(error = %self.setup.log_text(&problem), "The results of tools could not go into the session.");
         }
         self.made.push(Arc::new(Message::tool(results.clone())));
         let known = known.into_iter().filter_map(|slot| slot.ended);

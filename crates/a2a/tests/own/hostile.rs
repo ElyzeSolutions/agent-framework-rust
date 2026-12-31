@@ -61,12 +61,13 @@ async fn the_log_has_no_message() {
     context.metadata = crate::remote::metadata(json!({"key": "My secret"}));
     events(&executor, context).await;
     let lines = logs.lines();
+    assert!(lines.iter().any(|(_, line)| line.contains("error=Agent")));
+    let private = ["secret", "The model is away"];
     assert!(
         lines
             .iter()
-            .any(|(_, line)| line.contains("The model is away"))
+            .all(|(_, line)| !private.iter().any(|text| line.contains(text)))
     );
-    assert!(lines.iter().all(|(_, line)| !line.contains("secret")));
 }
 
 /// Each part waits for the next one, so a writer with marks holds only one.

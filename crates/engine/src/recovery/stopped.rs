@@ -6,6 +6,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{
     ChatResponse, ChatResponseUpdate, Content, Message, Result, Role,
 };
@@ -119,7 +120,7 @@ impl StoppedRun {
         if let Some(note) = note
             && let Err(error) = note.write(self.0.author.as_deref())
         {
-            tracing::error!(%error, "The question and the answer of a stopped run could not go into the session.");
+            tracing::error!(error = %log_text(&error), "The question and the answer of a stopped run could not go into the session.");
         }
         drop(lease);
         has_note

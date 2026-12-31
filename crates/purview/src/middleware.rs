@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{AgentResponse, ChatResponse, Message, Raw, Result};
 use agent_framework_core::{
     AgentContext, AgentStream, ChatContext, ChatStream, Halt, Middleware, MiddlewareFuture, Next,
@@ -66,10 +67,12 @@ impl Guard {
         activity: Activity,
         session_id: Option<&str>,
         user_id: Option<&str>,
+        telemetry: &Telemetry,
     ) -> Result<Verdict> {
         let verdict = self.check.check(messages, &activity, session_id, user_id);
         verdict.await.or_else(|failure| {
-            error!(error = %failure, activity = activity.as_str(), "the policy check failed");
+            // Safe in a log: `activity` is a word of this crate.
+            error!(error = %telemetry.log_text(&failure), activity = activity.as_str(), "the policy check failed");
             let is_allowed = match PurviewFailure::of(&failure) {
                 Some(PurviewFailure::PaymentRequired) => self.settings.ignore_payment_required,
                 _ => self.settings.ignore_failures,
@@ -83,12 +86,19 @@ impl Guard {
         messages: &[Message],
         session_id: Option<&str>,
         user_id: Option<&str>,
+        telemetry: &Telemetry,
     ) -> Result<bool> {
         if messages.is_empty() {
             return Ok(false);
         }
         let messages: Vec<_> = messages.iter().collect();
-        let verdict = self.check(&messages, Activity::DOWNLOAD_TEXT, session_id, user_id);
+        let verdict = self.check(
+            &messages,
+            Activity::DOWNLOAD_TEXT,
+            session_id,
+            user_id,
+            telemetry,
+        );
         Ok(verdict.await?.is_blocked)
     }
 
@@ -109,10 +119,17 @@ impl Middleware<AgentContext> for PurviewPolicyMiddleware {
     ) -> MiddlewareFuture<'a, AgentContext> {
         Box::pin(async move {
             let guard = &self.0;
+            let telemetry = Telemetry::of(&context.request.values).clone();
             let session = context.request.session.clone();
             let before = session_id(session.as_ref(), &context.request.input);
             let input: Vec<_> = context.request.input.iter().collect();
-            let verdict = guard.check(&input, Activity::UPLOAD_TEXT, before.as_deref(), None);
+            let verdict = guard.check(
+                &input,
+                Activity::UPLOAD_TEXT,
+                before.as_deref(),
+                None,
+                &telemetry,
+            );
             let verdict = verdict.await?;
             if verdict.is_blocked {
                 let answer = AgentResponse::new(guard.blocked_prompt());
@@ -132,6 +149,7 @@ impl Middleware<AgentContext> for PurviewPolicyMiddleware {
                     &answer.messages,
                     session.as_deref(),
                     verdict.user_id.as_deref(),
+                    &telemetry,
                 );
                 if !is_blocked.await? {
                     // The updates are made again of the answer that was checked, because they can be different from it.
@@ -157,9 +175,16 @@ impl Middleware<ChatContext> for PurviewChatPolicyMiddleware {
     ) -> MiddlewareFuture<'a, ChatContext> {
         Box::pin(async move {
             let guard = &self.0;
+            let telemetry = Telemetry::of(&context.request.values).clone();
             let before = context.request.options.conversation_id.clone();
             let messages: Vec<_> = context.request.messages.visible().collect();
-            let verdict = guard.check(&messages, Activity::UPLOAD_TEXT, before.as_deref(), None);
+            let verdict = guard.check(
+                &messages,
+                Activity::UPLOAD_TEXT,
+                before.as_deref(),
+                None,
+                &telemetry,
+            );
             let verdict = verdict.await?;
             if verdict.is_blocked {
                 let answer = ChatResponse::new(guard.blocked_prompt());
@@ -177,6 +202,7 @@ impl Middleware<ChatContext> for PurviewChatPolicyMiddleware {
                     &answer.messages,
                     session.as_deref(),
                     verdict.user_id.as_deref(),
+                    &telemetry,
                 );
                 if !is_blocked.await? {
                     return Ok(Some(answer));

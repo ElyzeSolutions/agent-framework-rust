@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::Content;
 
 use super::book::Book;
@@ -39,7 +40,11 @@ impl ApprovalStore {
         let checked = check_cancelled(&book, thread, cancelled)
             .and_then(|closed| Ok((closed, check_all(&book, thread, decisions)?)));
         let ((closed, closed_before), checked) = checked.inspect_err(|error| {
-            tracing::info!(approval_event = "authority_failure", "{error}");
+            tracing::info!(
+                approval_event = "authority_failure",
+                error = %log_text(error),
+                "the answer does not fit the open questions"
+            );
         })?;
         let mut decided = Decided::default();
         for decision in checked {

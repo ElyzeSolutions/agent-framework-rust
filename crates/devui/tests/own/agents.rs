@@ -72,6 +72,25 @@ async fn an_answer_counts_once_and_for_the_call_of_the_question() {
     );
 }
 
+/// The program sets the argument `path`, so the value of the model does not count.
+#[tokio::test]
+async fn a_person_sees_which_argument_the_program_sets() {
+    let forced = question("q1", "/tmp/a").with_forced_arguments(["path"]);
+    let update = agent_update(Some("msg-1"), vec![forced]);
+    let agent = ActingAgent::new(Act::Stream(vec![update])).then(Act::say("done"));
+    let site = site(&agent);
+    let events = site.run("agent", json!("delete it")).await;
+    let shown =
+        of_type(&events, "response.function_approval.requested")[0]["function_call"].clone();
+    assert_eq!(shown["arguments"]["path"], "set by the program");
+    // The screen sends back what it showed.
+    let mut answer = yes("q1");
+    answer[0]["content"][0]["function_call"] = shown;
+    site.run("agent", answer).await;
+    let recorded = ("delete_file".to_owned(), json!("/tmp/a"));
+    assert_eq!(answers(&agent), [recorded]);
+}
+
 #[tokio::test]
 async fn an_answer_counts_only_in_its_conversation() {
     let agent = ActingAgent::new(asks("q1", "/tmp/a")).then(Act::say("done"));

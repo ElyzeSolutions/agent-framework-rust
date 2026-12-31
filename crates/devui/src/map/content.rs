@@ -218,7 +218,9 @@ impl Mapper {
     }
 
     fn push_question(&mut self, content: &Content, request: &ApprovalRequest) {
-        let call = show_call(request);
+        // An argument that the program sets has a note here, and not the value of the model.
+        let shown = content.shown_call();
+        let call = show_call(shown.as_deref().unwrap_or(&request.function_call));
         let mut event = json!({
             "type": "response.function_approval.requested",
             "request_id": request.id,
@@ -246,8 +248,8 @@ impl Mapper {
 }
 
 /// The call of a question for the screen: a function of the program, or a tool of a server.
-fn show_call(request: &ApprovalRequest) -> Value {
-    match &request.function_call.kind {
+fn show_call(call: &Content) -> Value {
+    match &call.kind {
         ContentKind::FunctionCall(call) => json!({
             "id": call.call_id,
             "occurrence_id": call.id,

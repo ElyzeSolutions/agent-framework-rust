@@ -80,6 +80,42 @@ This file lists what this version does in another way on purpose.
 - A value that is larger than the whole cache is not kept. In Python it stays and removes all others.
 - An id of a conversation that a header cannot have gets a new id for the request.
 
+## Azure Content Understanding
+
+**Requests**
+
+- `ContentUnderstandingClient` writes the requests itself, so the library of the service is not necessary. The credential goes only to the
+  endpoint of the program, also when the service names another address for a result.
+- The state of a session keeps the id of an analysis. Python keeps a token of its library, which only Python can read. An analysis that
+  Python started and that is not ready fails here with a reason, and the person can send the file again.
+- `content_range` also works for a file inside of the message. Python uses it only for an address.
+- A short failure while the client waits for a result does not end the analysis.
+
+**A run**
+
+- Several files are read at the same time (up to 4), so their waiting times do not add up.
+- The state changes at the end of all work. After a run that somebody stopped, the person can send the same file again.
+- After a failure, the name of a file is free again. Python refuses the same name for the rest of the session.
+- A media type can have parameters, capital letters or an older name (`audio/x-wav`). A file name also comes from the content itself.
+- A name has no hidden letters, for example letters that change the direction of the text.
+- An error shows the code and the message of the service, but not the query of an address, because it can be the key of a file. The log
+  has no name of a file and no message.
+- `list_documents` sorts the files by name.
+
+**Store for search**
+
+- When the time ends after the upload of a file, a later run waits for the index and does not upload the file again.
+- A file that the store cannot index is an error. Python says that the model can search in it.
+- The model learns when a late file is in the store, and when a late upload failed.
+- A file without text is not in the store. The model gets its fields and learns that there is no text. Python tells it to ask again in a
+  moment.
+- `ContentUnderstandingProvider::close` tries each file. Python stops at the first one that fails.
+
+**Text for the model**
+
+- The form is the one of `to_llm_input` in `azure-ai-contentunderstanding` 1.2.0b3. A text that YAML would read in another way gets quotes
+  in more cases, for example one that ends with a colon.
+
 ## OpenAI Responses client
 
 **Live texts**

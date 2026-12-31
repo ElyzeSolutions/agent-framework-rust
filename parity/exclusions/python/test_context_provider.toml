@@ -13,3 +13,15 @@ tests = [
 [[exclude]]
 reason = "The test gives a cadence with a value of a wrong type. In Rust the cadence has typed fields, so there is nothing to parse."
 tests = ["azure-cosmos-memory/tests/test_context_provider.py::TestInit::test_supplied_client_does_not_parse_cadence"]
+
+[[exclude]]
+reason = "The Python packages count which parts of the framework a program loads. The Rust version counts nothing. A client is always there, and an own test proves that a failed request does not stop the run."
+tests = ["azure-contentunderstanding/tests/cu/test_context_provider.py::TestErrorHandling::test_lazy_initialization_on_before_run"]
+
+[[exclude]]
+reason = "Rust closes the connections when the last copy of the client is dropped, so nobody opens or closes a client."
+tests = [
+  "azure-contentunderstanding/tests/cu/test_context_provider.py::TestAsyncContextManager::test_aenter_returns_self",
+  "azure-contentunderstanding/tests/cu/test_context_provider.py::TestAsyncContextManager::test_aexit_closes_client",
+  "azure-contentunderstanding/tests/cu/test_context_provider.py::TestCloseCancel::test_close_cleans_up",
+]

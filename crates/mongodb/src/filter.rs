@@ -10,8 +10,8 @@ use mongodb::bson::raw::CString;
 use mongodb::bson::{Bson, Document, Regex, doc};
 use serde_json::Value;
 
-use crate::driver::{plain_bson, to_bson};
-use crate::schema::{name_of, object_id};
+use crate::driver::{name_of, plain_bson, refuse_objects, to_bson};
+use crate::schema::object_id;
 use crate::{STORE, unsupported, wrong};
 
 /// The field of a condition. A search and a list have the same rules for it.
@@ -138,19 +138,8 @@ fn field(condition: &FieldCondition) -> Result<Document> {
     })
 }
 
-/// The server compares two objects with the order of their names, and JSON has no such order.
-fn refuse_objects(value: &Value) -> Result<()> {
-    match value {
-        Value::Object(_) => unsupported(
-            "MongoDB filters do not compare objects, because the server compares the order of their names too.",
-        ),
-        Value::Array(items) => items.iter().try_for_each(refuse_objects),
-        _ => Ok(()),
-    }
-}
-
 fn equal(value: &Value, ty: &FieldType, path: &str, guard: Document) -> Result<Document> {
-    refuse_objects(value)?;
+    refuse_objects(STORE, value)?;
     let Some(value) = to_bson(value, ty)? else {
         return Ok(never());
     };
@@ -158,7 +147,9 @@ fn equal(value: &Value, ty: &FieldType, path: &str, guard: Document) -> Result<D
 }
 
 fn one_of(values: &[Value], ty: &FieldType, path: &str, guard: Document) -> Result<Document> {
-    values.iter().try_for_each(refuse_objects)?;
+    values
+        .iter()
+        .try_for_each(|value| refuse_objects(STORE, value))?;
     let values = fitting(values, ty)?;
     Ok(doc! { "$and": [guard, { "$in": [path, literal(values)] }] })
 }
@@ -242,7 +233,7 @@ fn items(values: &[Value], condition: &FieldCondition) -> Result<Vec<Bson>> {
         ));
     }
     let item = |value: &Value| {
-        refuse_objects(value)?;
+        refuse_objects(STORE, value)?;
         match to_bson(value, condition.item_type())? {
             Some(value) => Ok(value),
             None => plain_bson(value),

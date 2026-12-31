@@ -5,6 +5,7 @@
 mod connection;
 mod error;
 mod keys;
+mod record;
 mod value;
 mod write;
 
@@ -13,5 +14,8 @@ pub use error::MongoError;
 pub use keys::{
     collection_exists, create_collection, delete_collection, delete_keys, read_all, read_keys,
 };
-pub use value::{Encoded, encode, from_bson, plain_bson, to_bson};
+pub use record::{ID, decode_record, encode_record, name_of, take_score, vector_to_bson};
+pub use value::{
+    Encoded, LARGEST_DOCUMENT, encode, from_bson, plain_bson, refuse_objects, to_bson,
+};
 pub use write::{Writes, replace_all};

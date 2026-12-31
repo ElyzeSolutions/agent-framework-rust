@@ -17,7 +17,7 @@ pub fn missing_setting(prefix: &str, name: &str) -> Error {
     Error::new(ErrorKind::SettingNotFound, text)
 }
 
-/// Reads a connection string and makes a client of it. `change` can set more options.
+/// Reads a connection string and makes a client of it. `change` can set more options, or refuse some.
 ///
 /// It asks the DNS for an address with `mongodb+srv`. The first operation connects.
 ///
@@ -27,11 +27,11 @@ pub fn missing_setting(prefix: &str, name: &str) -> Error {
 pub async fn connect(
     store: &str,
     uri: &Secret,
-    change: impl FnOnce(&mut ClientOptions),
+    change: impl FnOnce(&mut ClientOptions) -> Result<()>,
 ) -> Result<Client> {
     let failed = |error| MongoError::of_driver(store, error);
     let options = ClientOptions::parse(uri.expose()).await;
     let mut options = options.map_err(failed)?;
-    change(&mut options);
+    change(&mut options)?;
     Ok(Client::with_options(options).map_err(failed)?)
 }

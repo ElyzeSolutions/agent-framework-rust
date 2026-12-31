@@ -12,7 +12,7 @@ use mongodb::bson::{Binary, Bson, DateTime, Document};
 use serde_json::{Number, Value, json};
 
 /// The most bytes of a document.
-const LARGEST_DOCUMENT: usize = 16 * 1024 * 1024;
+pub const LARGEST_DOCUMENT: usize = 16 * 1024 * 1024;
 
 /// The first float that is too big for a whole number.
 const LIMIT: f64 = 9_223_372_036_854_775_808.0;
@@ -124,6 +124,27 @@ pub fn plain_bson(value: &Value) -> Result<Bson> {
             Bson::Document(document)
         }
     })
+}
+
+/// The server compares two objects with the order of their names, and JSON has no such order. So a filter must not have one.
+///
+/// # Errors
+///
+/// The value is an object or a list with one.
+pub fn refuse_objects(store: &str, value: &Value) -> Result<()> {
+    match value {
+        Value::Object(_) => Err(Error::new(
+            ErrorKind::Unsupported,
+            format!(
+                "{store} filters do not compare objects, because the server compares the order of their names too."
+            ),
+        )),
+        Value::Array(items) => {
+            let mut items = items.iter();
+            items.try_for_each(|item| refuse_objects(store, item))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// The JSON form of a value of a field with this type.

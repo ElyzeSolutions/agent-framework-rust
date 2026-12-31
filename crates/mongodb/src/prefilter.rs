@@ -5,9 +5,9 @@ use agent_framework_vectors::store::{Condition, FieldCondition, Test};
 use mongodb::bson::{Bson, Document, doc};
 use serde_json::Value;
 
-use crate::driver::to_bson;
+use crate::driver::{ID, name_of, to_bson};
 use crate::filter::{field_of, fitting, ordered};
-use crate::schema::{ID, can_filter, name_of};
+use crate::schema::can_filter;
 use crate::unsupported;
 
 /// The whole condition.

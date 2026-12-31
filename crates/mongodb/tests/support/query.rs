@@ -85,7 +85,33 @@ fn field(value: Option<&Bson>, test: &Bson) -> Fits {
                 let wanted = wanted.as_array().ok_or("$all needs an array")?;
                 !wanted.is_empty() && wanted.iter().all(|wanted| is_equal(value, wanted))
             }
+            "$elemMatch" => {
+                let mut found = false;
+                for item in value.and_then(Bson::as_array).into_iter().flatten() {
+                    found |= item_fits(item, wanted)?;
+                }
+                found
+            }
             other => return Err(format!("the fake server does not know {other}")),
+        };
+        if !fits {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// An item of a list is one value: a list in the list is not opened.
+fn item_fits(item: &Bson, test: &Bson) -> Fits {
+    let test = test.as_document().ok_or("$elemMatch needs a document")?;
+    for (operator, wanted) in test {
+        let fits = match operator.as_str() {
+            "$eq" => equal(item, wanted),
+            "$in" => {
+                let wanted = wanted.as_array().ok_or("$in needs an array")?;
+                wanted.iter().any(|wanted| equal(item, wanted))
+            }
+            other => return Err(format!("the fake server does not know {other} for an item")),
         };
         if !fits {
             return Ok(false);

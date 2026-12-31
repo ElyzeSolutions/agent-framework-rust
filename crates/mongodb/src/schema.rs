@@ -9,12 +9,11 @@ use serde::Deserialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+use crate::driver::ID;
 use crate::{STORE, unsupported, wrong};
 
 /// The name of the option of a vector field that holds the options of this store.
 const OPTIONS: &str = "mongodb";
-/// The key of each document.
-pub(crate) const ID: &str = "_id";
 /// The search puts the score here, beside the fields of the document.
 pub(crate) const SCORE: &str = "__af_vector_search_score";
 const MOST_DIMENSIONS: usize = 8192;
@@ -54,15 +53,6 @@ pub(crate) fn capabilities() -> Capabilities {
             Metric::DotProduct,
             Metric::EuclideanDistance,
         ])
-}
-
-/// The name of a field in the documents.
-pub(crate) fn name_of(field: &Field) -> &str {
-    if field.is_key() {
-        ID
-    } else {
-        field.storage_name()
-    }
 }
 
 /// The types that a vector index can filter.

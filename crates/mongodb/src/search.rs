@@ -1,15 +1,12 @@
 //! The pipeline of a vector search.
 
 use agent_framework_types::{JsonMap, Result};
-use agent_framework_vectors::store::{
-    NumberRange, RawSearch, SearchMode, SearchResult, StoredRecord,
-};
+use agent_framework_vectors::store::{RawSearch, SearchMode, SearchResult, StoredRecord};
 use agent_framework_vectors::{Definition, read_options};
-use mongodb::bson::{Bson, Document, doc};
+use mongodb::bson::{Document, doc};
 use serde::Deserialize;
-use serde_json::Value;
 
-use crate::driver::{MongoError, plain_bson};
+use crate::driver::{decode_record, take_score, vector_to_bson};
 use crate::schema::{SCORE, VectorPlace};
 use crate::{STORE, prefilter, record, unsupported, wrong};
 
@@ -91,7 +88,7 @@ pub(crate) fn pipeline(
     let mut search = doc! {
         "index": &place.index,
         "path": &place.name,
-        "queryVector": numbers(vector)?,
+        "queryVector": vector_to_bson(STORE, vector)?,
         "limit": window,
     };
     match candidates {
@@ -119,36 +116,13 @@ pub(crate) fn pipeline(
     Ok(stages)
 }
 
-/// The numbers of a vector, all as floats.
-pub(crate) fn numbers(vector: &agent_framework_vectors::Vector) -> Result<Bson> {
-    let all = NumberRange {
-        smallest: f64::MIN,
-        biggest: f64::MAX,
-        is_whole: false,
-    };
-    match all.encode(vector, STORE)? {
-        Value::Array(numbers) => {
-            let numbers = numbers.iter().filter_map(Value::as_f64);
-            Ok(Bson::Array(numbers.map(Bson::Double).collect()))
-        }
-        other => plain_bson(&other),
-    }
-}
-
 /// Reads one match.
 pub(crate) fn result(
     mut document: Document,
     definition: &Definition,
     vectors: bool,
 ) -> Result<SearchResult<StoredRecord>> {
-    let score = match document.remove(SCORE) {
-        Some(Bson::Double(score)) => Some(score),
-        Some(Bson::Int32(score)) => Some(f64::from(score)),
-        _ => None,
-    };
-    let Some(score) = score.filter(|score| score.is_finite()) else {
-        return Err(MongoError::invalid(STORE, "has a match without a finite score").into());
-    };
-    let record = record::decode(document, definition, vectors)?;
+    let score = take_score(STORE, &mut document, SCORE)?;
+    let record = decode_record(STORE, document, definition, vectors)?;
     Ok(SearchResult::new(record, score))
 }

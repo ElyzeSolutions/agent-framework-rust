@@ -39,6 +39,7 @@ impl MongoStore {
             if app_name.is_some() {
                 options.app_name = app_name;
             }
+            Ok(())
         });
         Ok(Self::new(client.await?.database(database)))
     }

@@ -13,9 +13,9 @@ use mongodb::bson::{Bson, Document, doc};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::driver::{self, Writes};
+use crate::driver::{self, ID, Writes, name_of};
 use crate::index::{self, VectorIndex};
-use crate::schema::{self, ID, VectorPlace, can_filter, name_of, object_id};
+use crate::schema::{self, VectorPlace, can_filter, object_id};
 use crate::{STORE, filter, no_options, record, search, unsupported, wrong};
 
 /// The server takes more, but one command with so many records already takes some time.
@@ -93,7 +93,7 @@ impl MongoCollection {
     fn decode(&self, documents: Vec<Document>, vectors: bool) -> Result<Vec<StoredRecord>> {
         let documents = documents.into_iter();
         documents
-            .map(|document| record::decode(document, &self.definition, vectors))
+            .map(|document| driver::decode_record(STORE, document, &self.definition, vectors))
             .collect()
     }
 

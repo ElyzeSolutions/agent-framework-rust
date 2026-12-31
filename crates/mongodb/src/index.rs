@@ -9,8 +9,8 @@ use mongodb::{Collection, SearchIndexModel, SearchIndexType};
 use serde::Deserialize;
 use tokio::time::{Instant, sleep};
 
-use crate::driver::{MongoError, read_all};
-use crate::schema::{ID, VectorPlace};
+use crate::driver::{ID, MongoError, read_all};
+use crate::schema::VectorPlace;
 use crate::{STORE, wrong};
 
 const PATIENCE: f64 = 120.0;

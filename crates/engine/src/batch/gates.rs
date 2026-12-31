@@ -25,7 +25,7 @@ pub(super) fn ask(calls: &[Content], run: &Run) -> Vec<Option<Answered>> {
     let ask = |call: &Content| {
         let name = name_of(call);
         let tool = find(name, &tools).or_else(|| find(name, host_tools))?;
-        let prepared = prepare(&context, call, tool, false);
+        let prepared = prepare(&context, call, tool, None);
         let (content, is_refused) = match first_answer(run, &prepared.call) {
             GateAnswer::Pass => return None,
             GateAnswer::Answer(contents) => (result::of(call, contents), false),

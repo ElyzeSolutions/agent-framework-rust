@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The Rust compiler refuses a function that gives no manager."
+tests = [
+  "orchestrations/tests/test_group_chat.py::test_group_chat_orchestrator_factory_invalid_return_type",
+]

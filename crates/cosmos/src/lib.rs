@@ -1,14 +1,16 @@
-//! Chat history, memory and checkpoints in Azure Cosmos DB for Agent Framework for Rust.
+//! Chat history, memory, checkpoints and vectors in Azure Cosmos DB for Agent Framework for Rust.
 //!
 //! - [`CosmosHistory`] keeps the messages of conversations. The Python version reads and writes the same documents.
 //! - [`CosmosMemory`] gives an agent what it learned about a person in other conversations.
-//! - `CosmosCheckpointStorage`, with the feature `checkpoints`, keeps the checkpoints of workflows.
+//! - [`CosmosStore`] keeps records with vectors, for the collections of `agent-framework-rust-vectors` (feature `vectors`).
+//! - `CosmosCheckpointStorage` keeps the checkpoints of workflows (feature `checkpoints`).
 //!
-//! All use the traits [`CosmosClient`] and [`Container`]. [`RestClient`] is the ready implementation.
+//! All of them use the traits [`CosmosClient`] and [`Container`]. [`RestClient`] is the ready implementation.
 //!
 //! The id of a session and the id of a user choose a partition. They are not a proof of a right: the program checks who asks before
 //! it opens a session.
 
+mod ascii;
 #[cfg(feature = "checkpoints")]
 mod checkpoint;
 mod client;
@@ -21,12 +23,15 @@ mod limits;
 mod memory;
 mod owner;
 mod rest;
+#[cfg(feature = "vectors")]
+mod vectors;
 
 pub use agent_framework_core::Environment;
 #[cfg(feature = "checkpoints")]
 pub use checkpoint::{CosmosCheckpointStorage, CosmosCheckpointStorageBuilder};
 pub use client::{
-    Container, ContainerSpec, CosmosClient, ItemResult, Operation, PartitionKey, Query, Scope,
+    Answer, Container, ContainerSpec, CosmosClient, ItemResult, Operation, PartitionKey, Query,
+    RowOrder, Rows, Scope,
 };
 pub use error::{CosmosError, CosmosErrorKind};
 pub use history::{CosmosHistory, CosmosHistoryBuilder};
@@ -39,5 +44,8 @@ pub use owner::Owner;
 pub use rest::{
     AccountKey, COSMOS_SCOPE, Credential, RestClient, SignedTransport, TokenCredential,
 };
+
+#[cfg(feature = "vectors")]
+pub use vectors::{CosmosSettings, CosmosStore};
 
 use agent_framework_core::telemetry::PRODUCT;

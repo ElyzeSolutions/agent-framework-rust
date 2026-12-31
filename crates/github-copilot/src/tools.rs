@@ -9,7 +9,7 @@ use agent_framework_core::types::{
 use agent_framework_core::{Tool, ToolError, ToolRunner};
 use async_trait::async_trait;
 use copilot_sdk::tool::{ToolHandler, try_tool_parameters};
-use copilot_sdk::{ToolInvocation, ToolResult, ToolResultExpanded};
+use copilot_sdk::{SessionId, ToolInvocation, ToolResult, ToolResultExpanded};
 use futures_util::FutureExt;
 use serde_json::Value;
 use tracing::Instrument;
@@ -85,6 +85,7 @@ fn failure(text: impl Into<String>, error: impl Into<String>) -> ToolResultExpan
 impl OwnTool {
     async fn run(&self, invocation: ToolInvocation) -> ToolResultExpanded {
         let name = self.tool.name();
+        let session = invocation.session_id;
         let id = invocation.tool_call_id;
         let arguments = match invocation.arguments {
             Value::Object(arguments) => arguments,
@@ -94,7 +95,7 @@ impl OwnTool {
                 return failure(format!("Error: {text}"), text);
             }
         };
-        if self.tool.spec().needs_approval && !self.may_run(&id, &arguments).await {
+        if self.tool.spec().needs_approval && !self.may_run(session, &id, &arguments).await {
             tracing::info!("Denying execution of tool '{name}' (approval_mode='always_require').");
             let text = format!(
                 "Tool '{name}' requires human approval (approval_mode='always_require') and the request was denied."
@@ -121,14 +122,15 @@ impl OwnTool {
         }
     }
 
-    async fn may_run(&self, id: &str, arguments: &JsonMap) -> bool {
+    async fn may_run(&self, session: SessionId, id: &str, arguments: &JsonMap) -> bool {
         let name = self.tool.name();
         let callback = match &self.desk.guard {
             // The functions of the caller had this call before.
             Guard::Caller => return true,
             Guard::Person => {
-                return self.desk.permissions.is_some()
-                    || self.desk.take_allowed(name, id, arguments);
+                // Copilot can start a call without a question. Then the function for permissions hears of it here.
+                return self.desk.take_allowed(name, id, arguments)
+                    || self.desk.ask_about(session, name, id, arguments).await;
             }
             Guard::Callback(callback) => callback,
         };

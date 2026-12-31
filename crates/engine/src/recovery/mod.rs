@@ -70,6 +70,10 @@ pub(crate) fn next_input(response: &ChatResponse, messages: &[Arc<Message>]) -> 
 impl Run {
     /// The next request continues the conversation of this answer. An answer without a conversation id changes nothing.
     pub(crate) fn follow_service(&mut self, response: &ChatResponse) {
+        if response.continuation_token.is_none() {
+            // The work behind the token is finished. A request with it would get the same answer again, and not send the results.
+            self.options.continuation_token = None;
+        }
         let Some(id) = &response.conversation_id else {
             return;
         };

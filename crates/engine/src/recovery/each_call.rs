@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::transcript::{Entry, MessageList, Origin};
 use agent_framework_core::types::{
-    ChatResponse, ChatResponseUpdate, Error, ErrorKind, Message, Result,
+    ChatResponse, ChatResponseUpdate, Error, ErrorKind, Message, Result, Role,
 };
 use agent_framework_core::{
     BoxFuture, ChatContext, Middleware, MiddlewareFuture, Next, Session, StreamWatch, keys,
@@ -17,6 +17,7 @@ use super::{LOCAL_HISTORY_CONVERSATION, settlement};
 
 const REAL_ID: &str = "require_per_service_call_history_persistence cannot be used when the chat client returns a real conversation_id.";
 const REAL_CONVERSATION: &str = "require_per_service_call_history_persistence cannot be used with an existing service-managed conversation.";
+const NO_HISTORY: &str = "require_per_service_call_history_persistence is enabled, but the agent has no history. Chat history will not be persisted.";
 const NO_ID: &str = "require_per_service_call_history_persistence is enabled with a chat client that stores history server-side, but the client returned no conversation_id; cross-turn history may not resume. Set store=False to load and resume from the history instead.";
 
 /// Messages with the id of the history or of the provider that gave them.
@@ -24,6 +25,11 @@ pub type NamedMessages = (Arc<str>, Vec<Message>);
 
 /// The histories of an agent, for a run that saves after each model call.
 pub trait CallHistory: Send + Sync {
+    /// True when there is no history at all. Then nothing is loaded or saved, and a warning in each run says so.
+    fn is_empty(&self) -> bool {
+        false
+    }
+
     /// The ids of the histories that the model is meant to read. When the service keeps the conversation, nothing reads them, and a
     /// warning says so.
     fn read_ids(&self) -> Vec<Arc<str>>;
@@ -73,6 +79,10 @@ struct Progress {
     results: Vec<String>,
     /// Messages that wait behind the gate. The next model call needs them, and no history has them yet.
     waiting: Vec<Waiting>,
+    /// What context providers gave this run. Each model call needs it, and a history usually does not save it.
+    context: Vec<Entry>,
+    /// The messages of the first model call, without results. They say where the run starts in a loaded history.
+    start: Vec<Message>,
 }
 
 struct Waiting {
@@ -138,6 +148,7 @@ impl SaveEachCall {
         let id: Arc<str> = keys::HISTORY.into();
         let waiting = self.shared.waiting_messages().into_iter();
         entries.extend(waiting.map(|one| Entry::new(one, Origin::History(Arc::clone(&id)))));
+        self.shared.add_context(&mut entries);
         let list = &mut context.request.messages;
         let mut new = Vec::new();
         for entry in std::mem::take(list.entries_mut()) {
@@ -160,6 +171,12 @@ impl Middleware<ChatContext> for SaveEachCall {
         next: Next<'a, ChatContext>,
     ) -> MiddlewareFuture<'a, ChatContext> {
         Box::pin(async move {
+            if self.shared.history.is_empty() {
+                if context.request.call.index <= 1 {
+                    tracing::warn!("{NO_HISTORY}");
+                }
+                return next.run(context).await;
+            }
             if self.service_keeps {
                 if context.request.call.index <= 1 {
                     self.warn_of_unread();
@@ -167,6 +184,8 @@ impl Middleware<ChatContext> for SaveEachCall {
             } else {
                 if context.request.call.index > 1 {
                     self.load(context).await?;
+                } else {
+                    self.shared.keep_context(&context.request.messages);
                 }
                 let options = &mut context.request.options;
                 let id = options.conversation_id.take();
@@ -205,6 +224,12 @@ fn sent(messages: &MessageList) -> SavedCall {
         }
     }
     call
+}
+
+/// A history can give a message back in another form. Its role and its contents stay.
+fn is_same(one: &Message, other: &Message) -> bool {
+    let contents = |message: &Message| serde_json::to_value(&message.contents).ok();
+    one.role == other.role && contents(one) == contents(other)
 }
 
 fn is_summary(entry: &Entry) -> bool {
@@ -262,7 +287,45 @@ impl Saver {
 }
 
 impl Shared {
+    /// Before the first model call.
+    fn keep_context(&self, messages: &MessageList) {
+        let entries = messages.entries().iter();
+        let context = entries.filter_map(|entry| match &entry.origin {
+            // The next calls must not save it again.
+            Origin::Context(id) => {
+                let mut entry = entry.clone();
+                entry.origin = Origin::History(Arc::clone(id));
+                Some(entry)
+            }
+            _ => None,
+        });
+        self.progress().context = context.collect();
+    }
+
+    /// Puts the context of the run where the first model call had it: behind the older messages, and before the ones of this run. So
+    /// it never stands between a call and its result.
+    fn add_context(&self, history: &mut Vec<Entry>) {
+        let progress = self.progress();
+        let is_known =
+            |message: &Message| history.iter().any(|entry| is_same(&entry.message, message));
+        let context = progress.context.iter();
+        let context: Vec<Entry> = context
+            .filter(|entry| !is_known(&entry.message))
+            .cloned()
+            .collect();
+        if context.is_empty() {
+            return;
+        }
+        let place_of = |start: &Message| {
+            let mut entries = history.iter();
+            entries.rposition(|entry| is_same(&entry.message, start))
+        };
+        let place = progress.start.iter().find_map(place_of).unwrap_or(0);
+        history.splice(place..place, context);
+    }
+
     async fn save(shared: &Arc<Self>, call: SavedCall) -> Result<()> {
+        shared.keep_start(&call);
         let Some(gate) = &shared.gate else {
             return shared.save_now(&call).await;
         };
@@ -297,6 +360,15 @@ impl Shared {
             progress.results.clear();
         }
         Ok(())
+    }
+
+    fn keep_start(&self, call: &SavedCall) {
+        let mut progress = self.progress();
+        if progress.start.is_empty() && !progress.context.is_empty() {
+            let messages = call.input.iter().chain(&call.response.messages);
+            let messages = messages.filter(|message| message.role != Role::TOOL);
+            progress.start = messages.cloned().collect();
+        }
     }
 
     /// The messages behind the gate that no history has yet.

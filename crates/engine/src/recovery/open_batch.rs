@@ -23,6 +23,9 @@ pub(super) struct OpenBatch {
     #[serde(default)]
     pub(super) messages: Vec<Message>,
     pub(super) calls: Vec<OpenCall>,
+    /// Messages that came after the results, and that the service has not accepted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) later: Vec<Message>,
 }
 
 /// One call of the batch.
@@ -100,6 +103,16 @@ pub(super) fn end(session: &Session, call: &Content, contents: &[Content]) -> Re
     change(session, call, |open| open.results = results)
 }
 
+/// A message came after the calls. Without an open batch there is nothing to keep it with.
+pub(super) fn add_later(session: &Session, message: &Message) -> Result<()> {
+    if !session.contains(keys::OPEN_BATCH) {
+        return Ok(());
+    }
+    session.update(keys::OPEN_BATCH, |batch: &mut OpenBatch| {
+        batch.later.push(message.clone());
+    })
+}
+
 fn is_same(one: &Content, other: &Content) -> bool {
     let (ContentKind::FunctionCall(one), ContentKind::FunctionCall(other)) =
         (&one.kind, &other.kind)
@@ -134,6 +147,7 @@ pub(super) fn close(session: &Session) -> Result<()> {
         let results = batch.calls.into_iter().flat_map(OpenCall::into_results);
         let mut made = batch.messages;
         made.push(Message::tool(results.collect()));
+        made.extend(batch.later);
         let input = Input {
             messages: batch.input_messages,
             keys: batch.request_keys,

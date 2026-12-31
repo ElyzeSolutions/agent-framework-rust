@@ -42,7 +42,7 @@ impl HistoryStore for SessionLog {
 
 /// The messages of the history in the session.
 #[must_use]
-pub fn history(session: &Session) -> Vec<Message> {
+pub fn saved_history(session: &Session) -> Vec<Message> {
     let read = session.read(keys::HISTORY, |log: Option<&Log>| {
         log.map(|log| log.messages.clone())
     });

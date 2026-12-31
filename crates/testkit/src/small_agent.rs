@@ -154,8 +154,10 @@ impl TestAgent {
             let messages = messages.iter().cloned();
             entries.extend(messages.map(|message| Entry::new(message, origin.clone())));
         }
+        // Only a history can have the messages of a failed run.
         let known: Vec<_> = entries
             .iter()
+            .filter(|entry| matches!(entry.origin, Origin::History(_)))
             .map(|entry| Arc::clone(&entry.message))
             .collect();
         let mut start = start;
@@ -164,7 +166,7 @@ impl TestAgent {
         let input = turn.input.iter().cloned();
         entries.extend(input.map(|message| Entry::new(message, Origin::Input)));
         let mut middleware = self.middleware.clone();
-        if saves_each_call {
+        if self.saves_each_call {
             let own = SaveEachCall::new(Arc::new(histories), session.clone(), service_keeps);
             let own = match &self.gate {
                 Some(gate) => own.with_gate(gate.clone()),
@@ -335,6 +337,10 @@ impl Histories {
 }
 
 impl CallHistory for Histories {
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     fn read_ids(&self) -> Vec<Arc<str>> {
         let readable = self.0.iter().filter(|history| history.load);
         readable.map(|history| history.store.id().into()).collect()

@@ -4,7 +4,7 @@ use agent_framework_core::types::{Content, ErrorKind, Message, Result, Role};
 use agent_framework_core::{BoxFuture, ContextProvider, Session, Turn, keys};
 use agent_framework_engine::RunInput;
 use agent_framework_testkit::{
-    FakeClient, Fault, Requests, StrictPairs, TestAgent, describe, history, reloaded, say,
+    FakeClient, Fault, Requests, StrictPairs, TestAgent, describe, reloaded, saved_history, say,
 };
 use serde_json::{Value, json};
 
@@ -79,7 +79,7 @@ async fn test_retry_does_not_send_the_failed_input_twice() {
                 expected.extend(new);
                 assert_eq!(describe(requests.last().messages.visible()), expected);
                 expected.push("assistant:text:done");
-                assert_eq!(describe(&history(&session)), expected);
+                assert_eq!(describe(&saved_history(&session)), expected);
             }
         }
     }
@@ -155,7 +155,7 @@ async fn test_a_repeat_of_an_older_runs_message_is_new_input() {
         ];
         assert_eq!(seen(&requests, 0), expected);
         expected.push("assistant:text:done");
-        assert_eq!(describe(&history(&session)), expected);
+        assert_eq!(describe(&saved_history(&session)), expected);
     }
 }
 
@@ -187,7 +187,7 @@ async fn test_retry_chain_does_not_repeat_the_original_request() {
         ]);
         assert_eq!(seen(&requests, 0), expected);
         expected.push("assistant:text:done");
-        assert_eq!(describe(&history(&session)), expected);
+        assert_eq!(describe(&saved_history(&session)), expected);
         assert_eq!(lookup.call_count(), 2);
     }
 }
@@ -216,7 +216,7 @@ async fn test_retry_that_recorded_nothing_keeps_its_new_text() {
         expected.push("user:text:extra");
         assert_eq!(seen(&requests, 0), expected);
         expected.push("assistant:text:done");
-        assert_eq!(describe(&history(&session)), expected);
+        assert_eq!(describe(&saved_history(&session)), expected);
         assert_eq!(lookup.call_count(), 1);
     }
 }

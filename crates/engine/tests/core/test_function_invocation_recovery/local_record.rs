@@ -2,8 +2,8 @@
 
 use agent_framework_core::{Session, keys};
 use agent_framework_testkit::{
-    FakeClient, Fault, Requests, StrictPairs, TestAgent, describe, history, recorded_results,
-    reloaded, say,
+    FakeClient, Fault, Requests, StrictPairs, TestAgent, describe, recorded_results, reloaded,
+    saved_history, say,
 };
 
 use super::{ABORT_RESULT, IN_JSON, NOTHING, assert_failed, call, calls, lookup, refuses};
@@ -30,7 +30,7 @@ async fn test_recorded_result_survives_session_serialization() {
             "tool:function_result:c1",
             "assistant:text:done",
         ];
-        assert_eq!(describe(&history(&session)), expected);
+        assert_eq!(describe(&saved_history(&session)), expected);
         assert!(!session.contains(keys::SETTLEMENT));
     }
 }

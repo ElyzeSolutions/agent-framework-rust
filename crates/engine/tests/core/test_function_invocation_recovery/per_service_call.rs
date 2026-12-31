@@ -3,8 +3,8 @@
 use agent_framework_core::types::{Message, Result};
 use agent_framework_core::{BoxFuture, History, HistoryStore, Session, keys};
 use agent_framework_testkit::{
-    FakeClient, Fault, Requests, StrictPairs, TestAgent, contents, describe, history,
-    recorded_results, say,
+    FakeClient, Fault, Requests, StrictPairs, TestAgent, contents, describe, recorded_results,
+    saved_history, say,
 };
 
 use super::{NOTHING, assert_failed, calls, halts, lookup};
@@ -120,7 +120,7 @@ async fn test_per_service_history_retry_after_a_later_tool_batch_does_not_repeat
             "tool:function_result:c2",
             "assistant:text:done",
         ];
-        assert_eq!(describe(&history(&session)), expected);
+        assert_eq!(describe(&saved_history(&session)), expected);
         assert!(!session.contains(keys::SETTLEMENT));
     }
 }

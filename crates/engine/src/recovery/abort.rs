@@ -68,10 +68,10 @@ impl Run {
 
     async fn settle_abort(&mut self, results: Vec<Content>, sends: bool) {
         if sends {
-            self.settle_results(results).await;
+            self.settle_results(results, Vec::new()).await;
         } else if self.service_conversation().is_some() {
             // A stop sends nothing more. The next run sends the results first.
-            self.record_unsent(Input::default(), &results);
+            self.record_unsent(Input::default(), &results, Vec::new());
         }
     }
 

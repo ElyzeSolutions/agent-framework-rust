@@ -28,7 +28,8 @@ pub(crate) struct Kept {
     keys: RequestKeys,
     /// The answer whose calls run next. Without it, the calls are of an earlier run, and a history or the service has them.
     answer: Option<Vec<Message>>,
-    /// Late messages that wait for the first segment of this run.
+    /// Late messages that are nowhere else. With a history of the program they wait for the first segment of this run. Else they wait
+    /// until a request that has them is accepted.
     late: Vec<Message>,
     /// The input has results of the caller that no accepted request has carried. The caller can send them again, so a request without
     /// them would leave their calls open.
@@ -176,21 +177,36 @@ impl Run {
 
     /// The run took a late message. Its source forgets it now, so the record must have it.
     pub(crate) fn record_late(&mut self, message: &Message) -> Result<()> {
-        let Some(session) = self.setup.record_session() else {
-            return Ok(());
+        let is_recorded = if let Some(session) = self.setup.record_session() {
+            settlement::add_later(session, message)?
+        } else {
+            if let Some(session) = self.setup.caller_session() {
+                open_batch::add_later(session, message)?;
+            }
+            false
         };
-        if !settlement::add_later(session, message)? {
+        if !is_recorded {
             self.kept.late.push(message.clone());
         }
         Ok(())
     }
 
-    /// The service did not take these results. The next run must send them, with the input that no request has carried.
-    pub(super) fn record_unsent(&mut self, input: Input, results: &[Content]) {
+    /// The late messages that a service has not accepted. A history of the program does not need them: its record has them.
+    pub(super) fn take_late(&mut self) -> Vec<Message> {
+        if self.setup.history == HistoryOwner::Program {
+            return Vec::new();
+        }
+        std::mem::take(&mut self.kept.late)
+    }
+
+    /// The service did not take these results. The next run must send them, with the input that no request has carried, and with the
+    /// messages that came after them.
+    pub(super) fn record_unsent(&mut self, input: Input, results: &[Content], late: Vec<Message>) {
         let Some(session) = self.setup.caller_session() else {
             return;
         };
-        let made = vec![Message::tool(results.to_vec())];
+        let mut made = vec![Message::tool(results.to_vec())];
+        made.extend(late);
         let written = settlement::add(session, input, made);
         if written.is_ok() {
             open_batch::remove(session);
@@ -213,9 +229,13 @@ impl Run {
         if self.setup.history == HistoryOwner::Program {
             return Ok(());
         }
+        self.kept.late.clear();
         open_batch::remove(session);
         let entries = self.conversation.entries().iter();
-        settlement::forget(session, entries.map(|entry| &*entry.message))
+        settlement::forget(session, entries.map(|entry| &*entry.message))?;
+        // A save after this call can have emptied the record. Its marks are only for a history that the model reads. The service gets
+        // each text that the caller sends.
+        settlement::drop_empty(session)
     }
 
     /// The service took a request, and then the save of the call failed. That is no failure of the model: the conversation goes on from
@@ -233,7 +253,7 @@ impl Run {
             .map(|call| result::none(call, NoResult::NotStarted));
         let results: Vec<_> = results.collect();
         if !results.is_empty() {
-            self.record_unsent(Input::default(), &results);
+            self.record_unsent(Input::default(), &results, Vec::new());
         }
         true
     }

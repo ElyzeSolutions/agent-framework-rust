@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use agent_framework_core::Session;
 use agent_framework_core::types::{ErrorKind, Result};
 use agent_framework_engine::SaveGate;
-use agent_framework_testkit::{FakeClient, TestAgent, history, say};
+use agent_framework_testkit::{FakeClient, TestAgent, saved_history, say};
 
 /// No save.
 const NONE: [&str; 0] = [];
@@ -152,10 +152,14 @@ async fn test_suspension_makes_nested_persistence_inline() {
     let gate = SaveGate::new();
     let mut held = gate.hold().unwrap();
     let (own, nested) = run_with_nested(&gate, false).await;
-    assert_eq!(history(&nested).len(), 2, "the inner agent saves at once");
-    assert_eq!(history(&own).len(), 0);
+    assert_eq!(
+        saved_history(&nested).len(),
+        2,
+        "the inner agent saves at once"
+    );
+    assert_eq!(saved_history(&own).len(), 0);
     held.release().await.unwrap();
-    assert_eq!(history(&own).len(), 4);
+    assert_eq!(saved_history(&own).len(), 4);
 }
 
 #[tokio::test]
@@ -167,9 +171,9 @@ async fn test_bound_gate_defers_only_its_owner_run() {
     let other = Session::new();
     sibling.run(&other, ["hi"], true).await.end.unwrap();
     let (own, _) = run_with_nested(&gate, true).await;
-    assert_eq!(history(&other).len(), 2);
+    assert_eq!(saved_history(&other).len(), 2);
     drop(held);
-    assert_eq!(history(&own).len(), 0, "nobody allowed the output");
+    assert_eq!(saved_history(&own).len(), 0, "nobody allowed the output");
 }
 
 /// A program with a loop of its own uses the gate directly. Only what it gives to the gate waits.
@@ -179,7 +183,7 @@ async fn test_unbound_gate_defers_only_identity_less_persists() {
     let mut held = gate.hold().unwrap();
     gate.save(saves.save("custom-own")).await.unwrap();
     let (_, nested) = run_with_nested(&SaveGate::new(), false).await;
-    assert_eq!(history(&nested).len(), 2);
+    assert_eq!(saved_history(&nested).len(), 2);
     assert_eq!(saves.done(), NONE);
     held.release().await.unwrap();
     assert_eq!(saves.done(), ["custom-own"]);
@@ -196,7 +200,7 @@ async fn test_bind_owner_accepts_every_adopted_identity() {
     for _ in 0..2 {
         agent.run(&session, ["go"], false).await.end.unwrap();
     }
-    assert_eq!(history(&session).len(), 0);
+    assert_eq!(saved_history(&session).len(), 0);
     drop(held);
-    assert_eq!(history(&session).len(), 0);
+    assert_eq!(saved_history(&session).len(), 0);
 }

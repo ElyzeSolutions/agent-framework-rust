@@ -5,8 +5,8 @@ use agent_framework_core::types::Content;
 use agent_framework_core::types::{JsonMap, Message};
 use agent_framework_core::{Session, ToolContext, keys};
 use agent_framework_testkit::{
-    FakeClient, Inbox, Reply, TestAgent, describe, history, recorded_results, reloaded, results,
-    say, update,
+    FakeClient, Inbox, Reply, TestAgent, describe, recorded_results, reloaded, results,
+    saved_history, say, update,
 };
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
@@ -88,7 +88,7 @@ async fn a_drop_keeps_the_result_of_the_tool_that_ended() {
         assert!(!session.contains(keys::SETTLEMENT));
         if conversation.is_none() {
             expected.push("assistant:text:done");
-            assert_eq!(describe(&history(&session)), expected);
+            assert_eq!(describe(&saved_history(&session)), expected);
         }
     }
 }

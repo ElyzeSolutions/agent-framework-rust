@@ -4,8 +4,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use agent_framework_core::Values;
+use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use serde_json::Value;
+use tracing::Span;
 
 use crate::{RemoteKind, RemoteTool};
 
@@ -165,7 +167,7 @@ fn forced_value<'a>(name: &str, argument: &str, values: &'a Values) -> Result<&'
     })
 }
 
-/// Gives the trace context of now as keys and texts, for example `traceparent`. The program connects its tracing library here.
+/// Gives the trace context of now as keys and texts, for example `traceparent`. Without it, the place of the span of the call goes out.
 pub(crate) type TraceContext = Arc<dyn Fn() -> Vec<(String, String)> + Send + Sync>;
 
 /// The `_meta` of a call. The later part wins: values of the program, trace context, `_meta` of the tool from its list. Some servers
@@ -173,6 +175,7 @@ pub(crate) type TraceContext = Arc<dyn Fn() -> Vec<(String, String)> + Send + Sy
 pub(crate) fn meta(
     values: &Values,
     trace: Option<&TraceContext>,
+    span: &Span,
     tool: Option<&RemoteTool>,
 ) -> Result<Option<JsonMap>> {
     let mut meta = match values.json(META) {
@@ -187,6 +190,8 @@ pub(crate) fn meta(
     if let Some(trace) = trace {
         let entries = trace().into_iter();
         meta.extend(entries.map(|(key, value)| (key, Value::String(value))));
+    } else if let Some(place) = Telemetry::of(values).sink().trace_context(span) {
+        meta.insert("traceparent".to_owned(), Value::String(place.traceparent));
     }
     if let Some(of_tool) = tool.and_then(RemoteTool::meta) {
         meta.extend(

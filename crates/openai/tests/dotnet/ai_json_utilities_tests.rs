@@ -1,9 +1,9 @@
 //! `AIJsonUtilitiesTests.cs`, for the schemas of typed answers.
 
-use agent_framework_core::{ChatOptions, JsonSchemaFormat, ResponseFormat};
+use agent_framework_core::{ChatOptions, ResponseFormat};
 use serde_json::{Value, json};
 
-use crate::requests::{body_of, client, hello};
+use crate::requests::body_of;
 
 /// The schema as the service gets it.
 fn sent(schema: Value) -> Value {
@@ -40,29 +40,7 @@ fn transform_json_schema_disallow_additional_properties() {
     assert_eq!(schema["$defs"]["named"]["additionalProperties"], false);
 }
 
-/// The other half of that test: the rule of the caller stays. The service refuses such an object in the strict mode, so there it is an
-/// error before the request, and without that mode the schema goes out as it is.
-#[test]
-fn transform_json_schema_disallow_additional_properties_keeps_the_rule_of_the_caller() {
-    let schema = json!({
-        "type": "object",
-        "properties": {
-            "counts": {"type": "object", "additionalProperties": {"type": "integer"}},
-        },
-    });
-    let options = |strict| ChatOptions {
-        response_format: Some(ResponseFormat::JsonSchema(JsonSchemaFormat {
-            name: "answer".to_owned(),
-            schema: schema.clone().into(),
-            strict,
-            description: None,
-        })),
-        ..ChatOptions::default()
-    };
-    let error = client().prepare(&hello(options(true))).unwrap_err();
-    assert!(error.message().contains("'properties.counts'"), "{error}");
-    assert_eq!(body_of(options(false))["text"]["format"]["schema"], schema);
-}
+// The field `counts` of that test, with a rule of the caller, is in `own/typed_answers.rs`: the service refuses it in the strict mode.
 
 #[test]
 fn transform_json_schema_require_all_properties() {

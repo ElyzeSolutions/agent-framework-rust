@@ -249,6 +249,7 @@ fn an_object_that_is_open_on_purpose_is_never_strict() {
         named.strict = false;
         let body = body_of(with(ResponseFormat::JsonSchema(named)));
         assert_eq!(body["text"]["format"]["strict"], false);
+        assert_eq!(body["text"]["format"]["schema"], schema);
         // Nobody asked for the strict mode.
         let open = ResponseFormat::Other(crate::requests::map(schema));
         let format = &body_of(with(open))["text"]["format"];

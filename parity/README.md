@@ -128,6 +128,23 @@ Save both outputs of `cargo test`, because the names of the test targets are in 
 
 The numbers are not reliable while `check` finds a problem. The report says so on standard error, in Markdown and in JSON.
 
+## Take a new version of Microsoft
+
+```bash
+cargo run -p parity -- news
+```
+
+It asks the repositories in `sources.toml` for their newest version and shows in Markdown which tests are new or gone, and which
+packages are new. It fails when there is news. The workflow `Upstream` does this each week and writes one issue.
+
+1. Set `tag` and `revision` in `sources.toml`, and write a new package into `packages` or into a comment.
+2. Update the lists, as below.
+3. Run `check`. It shows each answer in `exclusions/` and `dotnet/` that has no test any more.
+4. Run `report --list` and port the open tests.
+5. Change the revision in `NOTICE`.
+
+A project without versions has a branch as its `tag`. `revision` always decides what we compare with.
+
 ## Update the lists
 
 ```bash

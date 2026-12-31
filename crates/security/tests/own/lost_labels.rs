@@ -103,7 +103,6 @@ async fn work_of_the_service_in_a_dropped_run_makes_the_conversation_untrusted()
 
 /// A panic often shows the value that the tool could not use.
 #[tokio::test]
-#[ignore = "L2: the text of a panic goes around the tracker"]
 async fn the_text_of_a_panic_is_not_shown() {
     let schema = json!({"type": "object"});
     let breaks = Tool::with_schema(

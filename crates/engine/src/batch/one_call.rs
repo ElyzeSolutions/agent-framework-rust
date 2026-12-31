@@ -18,6 +18,9 @@ use super::waves::counts;
 use super::{After, Ended, Executable, result};
 use crate::run::Setup;
 
+/// The error of a call whose middleware panicked.
+const BROKEN: &str = "A middleware of the tool panicked.";
+
 /// What all calls of a batch share.
 pub(super) struct Scope {
     pub(super) setup: Arc<Setup>,
@@ -69,7 +72,10 @@ impl Endpoint<ToolCall> for Body {
     fn call<'a>(&'a self, call: &'a mut ToolCall) -> MiddlewareFuture<'a, ToolCall> {
         Box::pin(async move {
             self.approved.check(&call.arguments)?;
-            call.run_tool(self.checked.as_ref()).await
+            // A tool that panics is a tool that failed. The middleware sees this error as each other one, so it can hide the text.
+            let work = AssertUnwindSafe(call.run_tool(self.checked.as_ref()));
+            let end = work.catch_unwind().await;
+            end.unwrap_or_else(|panic| Err(ToolError::message(panic_text(&*panic))))
         })
     }
 }
@@ -154,10 +160,10 @@ async fn run_call(
     };
     let next = Next::new(&scope.setup.tool_middleware, &body);
     let properties = state.call.context.result_properties.clone();
-    // A tool that panics is a tool that failed. The other calls and the run go on.
+    // A middleware can panic too. The other calls and the run go on. No middleware can hide this text, so it says nothing.
     let end = AssertUnwindSafe(next.run(&mut state.call));
     let end = end.catch_unwind().await;
-    let end = end.unwrap_or_else(|panic| Err(ToolError::message(panic_text(&*panic))));
+    let end = end.unwrap_or_else(|_| Err(ToolError::message(BROKEN)));
     let new_request = body.approved.check_end(&state.call, &end);
     let end = new_request.map_or(end, |request| Err(ToolError::EndRun(Some(vec![request]))));
     if matches!(&end, Err(ToolError::EndRun(Some(own))) if own.iter().any(is_replacement)) {

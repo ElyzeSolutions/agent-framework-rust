@@ -2,6 +2,7 @@
 
 mod record;
 mod search;
+mod times;
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -18,13 +19,14 @@ use agent_framework_types::{Content, Error, ErrorKind, Message, Result};
 pub use record::ContentsFormat;
 use record::{HistoryRecord, definition};
 pub use search::HistorySearch;
+use times::Times;
 
 use super::ready::Ready;
 use crate::Vector;
 use crate::collection::{Collection, List, UpsertOptions, wrap};
 use crate::embedding::{EmbeddingClient, EmbeddingOptions};
 use crate::filter::Filter;
-use crate::store::VectorStore;
+use crate::store::{Order, VectorStore};
 
 const PAGE: usize = 1000;
 
@@ -43,6 +45,10 @@ fn wrong_answer(message: impl Into<String>) -> Error {
 /// needs separate rights in the database.
 ///
 /// Saving the same message again writes the same record, when the message has an id. The records have the form of the Python version.
+///
+/// A save puts its messages behind all messages that are there, also when a clock is wrong or does not go. For that it reads the
+/// newest record. A store that cannot order its records reads the whole session instead. Two programs that save to one session at the
+/// same moment can mix their messages; the saves of one `VectorHistory` never mix.
 ///
 /// ```
 /// use agent_framework_core::History;
@@ -68,6 +74,7 @@ struct Inner {
     clock: Arc<dyn Clock>,
     collection: Collection<HistoryRecord>,
     ready: Ready,
+    times: Times,
 }
 
 impl fmt::Debug for VectorHistory {
@@ -183,6 +190,27 @@ impl VectorHistory {
         Ok(records)
     }
 
+    /// The time of the newest message.
+    async fn newest(&self, session: &Session) -> Result<Option<i64>> {
+        let newest = List::new()
+            .filter(self.scope(session))
+            .order_by("created_at", Order::Descending)
+            .top(1);
+        let records = match self.0.collection.list(newest).await {
+            // Not each store can order its records.
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    ErrorKind::Unsupported | ErrorKind::InvalidValue
+                ) =>
+            {
+                self.records(session).await?
+            }
+            records => records?,
+        };
+        Ok(records.iter().map(|record| record.created_at).max())
+    }
+
     async fn embed(&self, inputs: Vec<String>) -> Result<Vec<Vector>> {
         let Some((client, options)) = &self.0.embedding else {
             return Ok(Vec::new());
@@ -211,8 +239,15 @@ impl VectorHistory {
         }
         inner.ready.ensure(&inner.collection).await?;
         let mut records = Vec::with_capacity(messages.len());
+        let mut ids: HashMap<&str, usize> = HashMap::new();
         for message in messages {
-            records.push(HistoryRecord::new(inner, session, message)?);
+            let id = message.message_id.as_deref().filter(|id| !id.is_empty());
+            let before = id.map_or(0, |id| {
+                let count = ids.entry(id).or_default();
+                *count += 1;
+                *count - 1
+            });
+            records.push(HistoryRecord::new(inner, session, message, before)?);
         }
         let known = inner
             .collection
@@ -220,7 +255,19 @@ impl VectorHistory {
             .await?;
         let known: HashMap<_, _> = known.iter().map(|record| (&record.id, record)).collect();
         // Each message gets its own time, so the order of the messages stays.
-        let times = unix_nanos(inner.clock.wall())..;
+        let has_new = records.iter().any(|record| !known.contains_key(&record.id));
+        let newest = if has_new {
+            self.newest(session).await?
+        } else {
+            None
+        };
+        let times = inner
+            .times
+            .take(unix_nanos(inner.clock.wall()), newest, records.len());
+        let times = times.ok_or_else(|| {
+            let text = "The newest message of this history is in the far future, so no message can come after it.";
+            Error::new(ErrorKind::Storage, text)
+        })?;
         for (record, time) in records.iter_mut().zip(times) {
             record.modified_at = time;
             record.created_at = known.get(&record.id).map_or(time, |known| known.created_at);
@@ -381,6 +428,7 @@ impl VectorHistoryBuilder<'_> {
             clock: self.clock,
             collection,
             ready: Ready::default(),
+            times: Times::default(),
         })))
     }
 }

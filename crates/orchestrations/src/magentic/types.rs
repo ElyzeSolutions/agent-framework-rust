@@ -102,7 +102,7 @@ impl MagenticPlanReviewRequest {
 /// The answer of a person to a plan.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct MagenticPlanReviewResponse {
-    /// What the manager must change. Without any message, the plan is good.
+    /// What the manager must change. Without any message, the plan is good. They are messages of a user, whatever their role says.
     pub review: Vec<Message>,
 }
 

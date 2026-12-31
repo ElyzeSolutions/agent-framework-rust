@@ -5,6 +5,8 @@
 mod common;
 mod concurrent;
 mod group_chat;
+mod handoff;
 mod helpers;
 mod magentic;
+mod person;
 mod sequential;

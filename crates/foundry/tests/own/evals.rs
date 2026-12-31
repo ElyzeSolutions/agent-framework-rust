@@ -163,6 +163,17 @@ fn pages_without_an_end_are_read_once() {
     }
 }
 
+/// The service always has a new place for the next page.
+#[test]
+fn the_number_of_pages_has_a_limit() {
+    let page = |place: u32| json!({"has_more": true, "last_id": place.to_string(), "data": [{"id": "", "status": "pass"}]});
+    let runs = Runs::new([completed(1)], (0..1200).map(page));
+    let results = evaluate(&runs.evals().build().unwrap(), &[item()]).unwrap();
+    assert_eq!(results.items.len(), 1000);
+    let error = results.error.unwrap();
+    assert!(error.contains("more pages than the limit"), "{error}");
+}
+
 #[test]
 fn an_id_of_the_service_cannot_change_the_path() {
     let page = json!({"has_more": true, "last_id": "../x?y=1&z#", "data": []});

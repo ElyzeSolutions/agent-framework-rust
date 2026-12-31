@@ -60,6 +60,8 @@ features! {
     ORCHESTRATION_GROUP_CHAT = 34, "orchestration.group_chat";
     /// A Magentic team was built.
     ORCHESTRATION_MAGENTIC = 35, "orchestration.magentic";
+    /// A team with handoffs was built.
+    ORCHESTRATION_HANDOFF = 36, "orchestration.handoff";
     /// A client for the models of Microsoft Foundry sent a request.
     FOUNDRY_CHAT_CLIENT = 48, "foundry.chat_client";
     /// A client for an agent of Microsoft Foundry sent a request.
@@ -118,6 +120,12 @@ features! {
     HYPERLIGHT = 81, "hyperlight";
     /// The memory in Azure Cosmos DB took part in a run.
     AZURE_COSMOS_MEMORY = 82, "azure_cosmos_memory";
+    /// A server ran an agent for its callers.
+    HOSTING = 83, "hosting";
+    /// A server gave an agent as a tool of MCP.
+    HOSTING_MCP = 85, "hosting.mcp";
+    /// A server answered with the APIs of `OpenAI`.
+    HOSTING_RESPONSES = 86, "hosting.responses";
     /// The client of NVIDIA sent a request.
     NVIDIA = 89, "nvidia";
     /// The client of Cohere sent a request.

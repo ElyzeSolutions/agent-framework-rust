@@ -1,11 +1,12 @@
-//! The order of the messages before the first model call.
+//! The order of the messages before a model call that starts with a history.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use agent_framework_core::transcript::Entry;
+use agent_framework_core::transcript::{Entry, Transcript};
 use agent_framework_core::types::{Content, ContentKind, Message, Role};
 
+use crate::approvals::clean;
 use crate::run::Run;
 
 /// What a service sees in a message.
@@ -23,13 +24,19 @@ enum Kind {
 }
 
 impl Run {
-    /// Puts each result directly behind its call. Services refuse a message between the two, and a turn with a text next to an
-    /// approval makes one. It only changes the order, and only for the model.
+    /// Before the first model call.
     pub(crate) fn arrange_input(&mut self) {
-        self.drop_answered_requests();
-        split_host_results(self.conversation.entries_mut());
-        put_results_behind_calls(self.conversation.entries_mut());
+        arrange(&mut self.conversation);
     }
+}
+
+/// Makes a conversation that a service accepts. Requests that have an answer are nothing for the model, and open ones would be calls
+/// without a result. Each result goes directly behind its call: services refuse a message between the two, and a turn with a text next
+/// to an approval makes one. It changes only what the model sees.
+pub(crate) fn arrange(conversation: &mut Transcript) {
+    clean(conversation);
+    split_host_results(conversation.entries_mut());
+    put_results_behind_calls(conversation.entries_mut());
 }
 
 fn kind_of(entry: &Entry) -> Kind {

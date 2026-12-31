@@ -1,5 +1,6 @@
 //! The questions of an agent to the outside, and their answers.
 
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
 use agent_framework_core::Session;
@@ -21,16 +22,25 @@ fn invalid(text: impl Into<String>) -> Error {
 }
 
 /// The id of a question. The answer comes back with it.
-fn id_of(question: &Content) -> Option<&str> {
+///
+/// A question can also be a text, for example of an agent on another machine. A text has its id only in JSON.
+fn id_of(question: &Content) -> Option<Cow<'_, str>> {
     let id = match &question.kind {
         ContentKind::ApprovalRequest(request) => Some(request.id.as_str()),
         ContentKind::ComputerCall(call) => Some(call.id.as_str()),
         ContentKind::ConsentRequest(request) => request.id.as_deref(),
         ContentKind::FunctionCall(call) => call.id.as_deref(),
         ContentKind::Other(other) => other.fields.get("id").and_then(|id| id.as_str()),
+        _ if question.user_input_request => {
+            let id = question.to_json().remove("id")?;
+            return id
+                .as_str()
+                .filter(|id| !id.is_empty())
+                .map(|id| id.to_owned().into());
+        }
         _ => None,
     };
-    id.filter(|id| !id.is_empty())
+    id.filter(|id| !id.is_empty()).map(Cow::Borrowed)
 }
 
 /// Looks at an answer before the workflow takes it. Only the result of a computer has rules: a person must confirm each check.
@@ -70,7 +80,7 @@ struct Batch {
 fn batch_with_computer(answer: &AgentResponse, ids: &HashSet<&str>) -> Result<Batch> {
     let asked = |content: &Content| {
         let id = id_of(content).filter(|_| content.user_input_request);
-        id.is_some_and(|id| ids.contains(id))
+        id.is_some_and(|id| ids.contains(&*id))
     };
     let mut messages = answer.messages.iter().skip_while(|message| {
         let mut contents = message.contents.iter();
@@ -98,7 +108,7 @@ fn batch_with_computer(answer: &AgentResponse, ids: &HashSet<&str>) -> Result<Ba
             continue;
         };
         if asked(content) {
-            batch.order.push(id.to_owned());
+            batch.order.push(id.into_owned());
             continue;
         }
         let call = content.as_function_call();
@@ -107,7 +117,7 @@ fn batch_with_computer(answer: &AgentResponse, ids: &HashSet<&str>) -> Result<Ba
             .and_then(|call| results.get_mut(call.call_id.as_str()))
             .and_then(VecDeque::pop_front);
         if let Some(result) = result {
-            batch.order.push(id.to_owned());
+            batch.order.push(id.into_owned());
             batch.results.push(result.clone());
         }
     }
@@ -150,15 +160,16 @@ impl AgentHost {
     ) -> Result<()> {
         let has_computer = questions.iter().any(waits_for_computer);
         let mut memory = self.0.memory();
-        let mut seen: HashSet<&str> = memory.order.iter().map(String::as_str).collect();
+        let mut seen: HashSet<String> = memory.order.iter().cloned().collect();
         let mut named = Vec::with_capacity(questions.len());
         for question in questions {
             let id = id_of(question)
                 .ok_or_else(|| invalid("User input requests must have non-empty IDs."))?;
-            if !seen.insert(id) || ctx.is_open_request(id) {
+            let id = id.into_owned();
+            if !seen.insert(id.clone()) || ctx.is_open_request(&id) {
                 return Err(invalid(format!("Duplicate user input request ID: {id}")));
             }
-            named.push((id.to_owned(), question));
+            named.push((id, question));
         }
         let batch = if has_computer {
             batch_with_computer(answer, &named.iter().map(|(id, _)| id.as_str()).collect())?
@@ -186,10 +197,10 @@ impl AgentHost {
     ) -> Result<()> {
         let is_done = {
             let mut memory = self.0.memory();
-            let id = id_of(question).filter(|id| memory.requests.remove(*id).is_some());
+            let id = id_of(question).filter(|id| memory.requests.remove(&**id).is_some());
             let id =
                 id.ok_or_else(|| invalid("Response must match a pending user input request ID."))?;
-            memory.queue(id, answer)?;
+            memory.queue(&id, answer)?;
             memory.requests.is_empty()
         };
         if is_done {

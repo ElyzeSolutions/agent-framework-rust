@@ -1,5 +1,6 @@
 //! The provider that puts the security into an agent.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::Arc;
 
@@ -9,6 +10,7 @@ use agent_framework_core::{
     BoxFuture, ContextProvider, FinishedTurn, MiddlewareSet, Session, Tool, Turn,
 };
 
+use crate::memory::hashes;
 use crate::replay::Reader;
 use crate::run_watch::{RunWatch, Sources};
 use crate::{Label, LabelTracker, PolicyEnforcer, SECURITY_INSTRUCTIONS, Scope};
@@ -146,10 +148,11 @@ impl SecureAgent {
         if !scope.has_label()? {
             return Ok(());
         }
-        let mut reader = Reader::new(&scope, session)?;
-        reader.cover(messages)?;
-        let news = reader.news;
-        scope.learn_more(news).map(drop)
+        let mut covered = BTreeSet::new();
+        for message in messages {
+            covered.extend(hashes(message)?);
+        }
+        scope.cover(covered)
     }
 }
 

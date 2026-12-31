@@ -1344,7 +1344,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **All parts**
 
 - A program gives a `RedisConnection` to each part. It closes when nobody uses it any more. Unknown options in the address are an error.
-- An error has the code of the server. The words of the server are only in its source, because they can repeat a part of the command.
+- An error has the code of the server. The words of the server are only in its source, because they can repeat a part of the command. When
+  the connection does not open, the words are in no place: that command has the password.
 - Redis Search needs database 0 and the protocol RESP2. Another connection is refused at the start.
 
 **History**

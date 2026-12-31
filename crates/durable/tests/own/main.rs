@@ -18,4 +18,5 @@ mod turn;
 mod workflow;
 mod workflow_halts;
 mod workflow_questions;
+mod workflow_room;
 mod workflow_watch;

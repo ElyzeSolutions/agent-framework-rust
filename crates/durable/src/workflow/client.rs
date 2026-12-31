@@ -192,6 +192,10 @@ impl WorkflowClient {
 
     /// The open requests of a run and of the workflows inside of it. The id of each one is for [`answer`](Self::answer).
     ///
+    /// The status has a limit, see [`StatusLimit`](super::StatusLimit). A question that has no room there has
+    /// [`CutData`](super::CutData) in its place. When there are more requests than the status can hold at all, the others come when some
+    /// have their answers.
+    ///
     /// # Errors
     ///
     /// The scheduler did not answer.
@@ -252,11 +256,11 @@ impl WorkflowClient {
             let Some(hop) = split_request_id(rest) else {
                 break;
             };
+            let shown = shown(&state);
             let runs = shown.subworkflows.get(hop.executor);
             let runs = runs.is_some_and(|runs| runs.contains_key(&hop.ordinal.to_string()));
-            let child = if runs {
+            let child = if runs || shown.subworkflows_hidden > 0 {
                 self.child(&state, hop.executor, hop.ordinal).await?
-            let shown = shown(&state);
             } else {
                 None
             };

@@ -7,10 +7,8 @@ use agent_framework_workflows::{RequestInfo, WorkflowEvent};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::room::{Fit, StatusLimit};
 use super::wire::Inside;
-
-/// The scheduler saves the status with each turn, and it has a limit for one. So only the last events stay.
-const MOST_BYTES: usize = 512 * 1024;
 
 /// What a workflow does now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -50,9 +48,15 @@ pub(super) struct Shown {
     pub(super) events: Option<Vec<RoundEvent>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) pending_requests: Vec<RequestInfo>,
+    /// How many open requests have no room.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub(super) requests_hidden: usize,
     /// The inner workflows that run now.
     #[serde(skip_serializing_if = "Inside::is_empty")]
     pub(super) subworkflows: Inside,
+    /// How many inner workflows have no room.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub(super) subworkflows_hidden: usize,
 }
 
 #[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
@@ -67,6 +71,8 @@ pub(super) struct Progress {
     pub(super) iteration: usize,
     /// `false`: the status has no events, because the host has little room for it.
     shows_events: bool,
+    limit: StatusLimit,
+    /// Only the last ones stay.
     events: VecDeque<Value>,
     bytes: usize,
     dropped: usize,
@@ -75,9 +81,10 @@ pub(super) struct Progress {
 }
 
 impl Progress {
-    pub(super) fn new(shows_events: bool) -> Self {
+    pub(super) fn new(shows_events: bool, limit: StatusLimit) -> Self {
         Self {
             shows_events,
+            limit,
             ..Self::default()
         }
     }
@@ -91,12 +98,12 @@ impl Progress {
             event,
         };
         let event = serde_json::to_value(event).map_err(Error::other)?;
-        self.bytes += size(&event);
+        self.bytes = self.bytes.saturating_add(self.limit.item(&event));
         self.events.push_back(event);
-        while self.bytes > MOST_BYTES
+        while self.bytes > self.limit.room()
             && let Some(old) = self.events.pop_front()
         {
-            self.bytes = self.bytes.saturating_sub(size(&old));
+            self.bytes = self.bytes.saturating_sub(self.limit.item(&old));
             self.dropped += 1;
         }
         Ok(())
@@ -107,7 +114,7 @@ impl Progress {
         let mut left = self.bytes;
         let is_too_much = |event: &&Value| {
             let is_too_much = left > room;
-            left = left.saturating_sub(size(event));
+            left = left.saturating_sub(self.limit.item(event));
             is_too_much
         };
         self.events.iter().take_while(is_too_much).count()
@@ -117,40 +124,28 @@ impl Progress {
         let mut status = json!({ "state": self.phase });
         if let Value::Object(fields) = &mut status {
             let mut add = |name: &str, value: Value| fields.insert(name.to_owned(), value);
-            // Each request was JSON already when it came out of its step.
-            let requests = json!(self.requests);
+            let fit = Fit::new(self.limit, &self.requests, &self.inside);
             if self.shows_events {
-                let hidden = self.hidden(MOST_BYTES.saturating_sub(size(&requests)));
+                let hidden = self.hidden(fit.left);
                 if self.dropped + hidden > 0 {
                     add("events_dropped", (self.dropped + hidden).into());
                 }
                 let events = self.events.iter().skip(hidden);
                 add("events", events.cloned().collect());
             }
-            if !self.requests.is_empty() {
-                add("pending_requests", requests);
+            if !fit.requests.is_empty() {
+                add("pending_requests", fit.requests.into());
             }
-            if !self.inside.is_empty() {
-                add("subworkflows", json!(self.inside));
+            if fit.requests_hidden > 0 {
+                add("requests_hidden", fit.requests_hidden.into());
+            }
+            if !fit.inside.is_empty() {
+                add("subworkflows", json!(fit.inside));
+            }
+            if fit.inside_hidden > 0 {
+                add("subworkflows_hidden", fit.inside_hidden.into());
             }
         }
         status
-    }
-}
-
-/// About the length of the JSON text. It does not count each escape.
-fn size(value: &Value) -> usize {
-    match value {
-        Value::Null | Value::Bool(_) => 5,
-        Value::Number(_) => 20,
-        Value::String(text) => text.len() + 3,
-        Value::Array(items) => items.iter().map(size).sum::<usize>() + 2,
-        Value::Object(fields) => {
-            let fields = fields.iter();
-            fields
-                .map(|(name, value)| name.len() + 4 + size(value))
-                .sum::<usize>()
-                + 2
-        }
     }
 }

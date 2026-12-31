@@ -7,6 +7,7 @@ use std::sync::Arc;
 use agent_framework_core::Agent;
 use agent_framework_core::types::Result;
 use agent_framework_durable::names::{orchestration_name, scoped_executor_id};
+use agent_framework_durable::workflow::StatusLimit;
 use agent_framework_durable::{AddressVersion, DurableWorkflow, Tasks};
 use agent_framework_workflows::{DataValue, Executor, Workflow};
 
@@ -124,6 +125,9 @@ fn generations(options: &WorkflowOptions, app: &AppSettings) -> Vec<AddressVersi
     std::iter::once(app.address_version).chain(old).collect()
 }
 
+/// The host ends a run whose status is larger.
+const HOST_STATUS: StatusLimit = StatusLimit::Utf16(16 * 1024);
+
 /// The durable forms of the workflow for the worker of the app, one for each generation of names.
 pub(super) fn durable(
     make: impl Fn() -> Result<Workflow> + Send + Sync + 'static,
@@ -135,8 +139,8 @@ pub(super) fn durable(
     check_name(&workflow, app)?;
     let durable = DurableWorkflow::new(make)?
         .with_version(options.version.as_str())
-        // The host refuses a status with more than 16 KB.
-        .without_events();
+        .without_events()
+        .with_status_limit(HOST_STATUS);
     let configure = options.configure.as_ref();
     let configure = configure
         .or(app.workflow_agents.as_ref())

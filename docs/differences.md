@@ -2309,7 +2309,10 @@ framework, so a .NET program cannot read it.
   inner workflows, and at last the outputs or the error. Python has only the events.
 - The result of a run has its outputs and not all its events, as in Python. The status keeps the last events. When a reader comes too late,
   it gets a warning with the number of lost events. .NET keeps all events in the result.
-- Open requests count in the 512 KiB of the status, so events make room for them. In Python they come on top.
+- Open requests count in the 512 KiB of the status, so events make room for them. In Python they come on top. When the requests alone are
+  too large, the largest ones have `CutData` in the place of their question: its type, its size and the first 200 characters of a text.
+  The run still has the whole question and takes the answer. The status shows how many requests or inner runs have no room at all, and
+  they come back when others are done. `DurableWorkflow::with_status_limit` sets another limit.
 - An unknown instance is an error of the stream. .NET gives an empty stream, and Python waits.
 - `Context::halt` ends a durable run after its round, as in .NET, also from an inner workflow. The outputs of the round count, and an open
   request closes. An inner run that still works goes on alone, because an orchestration cannot stop another one.
@@ -2471,8 +2474,9 @@ framework, so a .NET program cannot read it.
 - An answer to a question that the run did not ask yet waits for the question, as in Python. .NET refuses it. An answer after the end
   has the status 409, as in Python. .NET has 400.
 - The status and the answer to a question are always JSON. Only the start gives a text to a caller that wants one.
-- A status shows no events, because the host refuses more than 16 KB. An approval in it says which arguments the program sets, and does
-  not show what the model wrote there.
+- A status shows no events, because the host ends a run whose status has more than 16 KiB in UTF-16. When the open questions are larger,
+  the status keeps their ids and cuts their data (`CutData`), so a caller can still answer. In Python the run fails. An approval in the
+  status says which arguments the program sets, and does not show what the model wrote there.
 - The agents of a workflow have no route and no tool, and `health` does not name them. `AppSettings::workflow_agents` and
   `WorkflowOptions::configure` have their durable settings.
 - A workflow is a tool of the MCP server only with `WorkflowOptions::mcp_tool`. When the time is over, for example because a person must

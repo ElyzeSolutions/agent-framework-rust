@@ -10,6 +10,7 @@ use agent_framework_workflows::{SubWorkflow, SubWorkflowRequest, Workflow, Workf
 use super::flow::{self, Plan};
 use super::part::{Part, Taken};
 use super::replay;
+use super::room::StatusLimit;
 use super::step::{ExecutorStep, Make};
 use crate::entity::DurableAgent;
 use crate::invalid;
@@ -31,6 +32,7 @@ pub struct DurableWorkflow {
     version: String,
     address: AddressVersion,
     shows_events: bool,
+    limit: StatusLimit,
     adapt: Option<Adapt>,
 }
 
@@ -52,6 +54,7 @@ impl DurableWorkflow {
             adapt: None,
         })
     }
+            limit: StatusLimit::default(),
 
     /// Sets the version of the workflow and of all workflows inside. A client starts a run of one version.
     #[must_use]
@@ -89,6 +92,14 @@ impl DurableWorkflow {
     }
 
     /// Gives the workflow, its agents and all workflows inside to a worker.
+    /// Sets how large the status can be. Events go first, then the questions of the largest requests: they get
+    /// [`CutData`](super::CutData), and a caller can answer them all the same.
+    #[must_use]
+    pub fn with_status_limit(mut self, limit: StatusLimit) -> Self {
+        self.limit = limit;
+        self
+    }
+
     ///
     /// # Errors
     ///
@@ -182,6 +193,7 @@ impl fmt::Debug for DurableWorkflow {
     }
 }
 
+            limit: self.limit,
 /// Finds this workflow and all inside of it. The scheduler compares names without case.
 fn collect(workflow: &Workflow, found: &mut BTreeMap<String, Workflow>) -> Result<()> {
     let name = workflow.name().to_lowercase();

@@ -270,7 +270,7 @@ new = [
   "Skills/McpSkillFrontmatterParserTests.cs::McpSkillFrontmatterParserTests::Parse_LongScalar_PreservesValue",
   "Skills/McpSkillFrontmatterParserTests.cs::McpSkillFrontmatterParserTests::Parse_SequenceDepth_EnforcesLimitIncludingRootMapping",
   "Skills/McpSkillFrontmatterParserTests.cs::McpSkillFrontmatterParserTests::Parse_MappingDepth_EnforcesLimitIncludingRootMapping",
-  # usage: a request to the model names the parts of the framework that the program used. No Rust crate has this yet.
+  # usage: a request to the model names the parts of the framework that the program used.
   "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::ListAgentToolsWithTasksAsync_ActivatesCoreMcpAsync",
   "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::McpSkillsSource_ActivatesOnlyWhenLoadedAsync",
 ]

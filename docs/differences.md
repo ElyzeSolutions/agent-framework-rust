@@ -2243,6 +2243,8 @@ framework, so a .NET program cannot read it.
   is in no row is an error.
 - `ErrorKind.Div0` is the number 13, and `Text(ErrorKind.Div0)` is `13`. `FirstError.Message` has the text of this crate for its own errors.
   `Source`, `Observed` and `Details` are blank.
+- The error of a run shows the text of `Error("No stock")`, because the author wrote it. For `Error(Local.answer)` it says only that the
+  formula made the error, because the value can be private. The formula itself reads the whole text with `FirstError.Message`.
 - An error in one row of `ForAll` is the error of the whole function. The engine of Microsoft keeps it in the row.
 - A character counts as one, also an emoji. .NET counts two for it.
 - The new values of a table and a record count for the limit of work of a formula, so a formula cannot fill the memory.

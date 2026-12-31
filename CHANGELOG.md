@@ -10,3 +10,4 @@
 - Live texts of the Responses API say what they are for, where they belong and where they end. Texts and function calls that come only at the end of a stream arrive, and a stream in the background can go on after each event.
 - A client of the Chat Completions API, at OpenAI, at Azure and at other services with the same API. A dialect holds what such a service does in its own way.
 - A client of the Embeddings API, at OpenAI, at Azure and at other services with the same API.
+- Tools, prompts, skills and sampling of MCP servers over HTTP and child processes, with a sign-in for each person, limits, long tasks and tools that the model loads when it needs them.

@@ -17,6 +17,8 @@ use crate::run::Run;
 /// What the run knows about late messages.
 #[derive(Default)]
 pub(crate) struct Late {
+    /// It lives as long as the run. The session knows by it who has a message.
+    pub(crate) owner: Arc<()>,
     /// The ids of the messages that the run has.
     taken: HashSet<String>,
     /// The conversation of the service before the last request.
@@ -40,27 +42,39 @@ struct Detour {
 }
 
 impl Run {
-    /// Moves the waiting messages into the run. The source hears of it before the model call that has them. A message that comes a
-    /// second time is not taken again.
-    pub(crate) async fn take_late_messages(&mut self) -> Result<bool> {
-        let Some(source) = self.setup.late_messages.clone() else {
-            return Ok(false);
-        };
-        let mut messages = source.receive().await?;
+    /// Moves the waiting messages into the run, first the ones that an earlier run left. The source hears of it before the model call
+    /// that has them. A message that comes a second time is not taken again.
+    pub(crate) async fn take_late_messages(&mut self) -> Result<()> {
+        let mut messages = self.adopt_left()?;
         messages.retain(|(id, _)| self.late.taken.insert(id.clone()));
-        if messages.is_empty() {
-            return Ok(false);
+        if let Some(source) = self.setup.late_messages.clone() {
+            let mut new = source.receive().await?;
+            // An earlier run can have taken a message and ended before the source heard of it.
+            let given: Vec<String> = new.iter().map(|(id, _)| id.clone()).collect();
+            new.retain(|(id, _)| self.late.taken.insert(id.clone()));
+            // From here on, a drop or an error loses no message.
+            self.keep_taken(&new)?;
+            if !given.is_empty() {
+                source.acknowledge(&given).await?;
+            }
+            messages.extend(new);
         }
-        let ids: Vec<String> = messages.iter().map(|(id, _)| id.clone()).collect();
-        source.acknowledge(&ids).await?;
-        for (_, message) in messages {
-            self.record_late(&message)?;
+        if messages.is_empty() {
+            return Ok(());
+        }
+        let mut ids = Vec::with_capacity(messages.len());
+        let mut is_recorded = true;
+        for (id, message) in messages {
+            ids.push(id);
+            is_recorded &= self.record_late(&message)?;
             let message = Arc::new(message);
             self.conversation.push(Arc::clone(&message), Origin::Run);
             self.made.push(message);
         }
-        self.setup.observe(RunEvent::messages_taken(ids)).await?;
-        Ok(true)
+        if is_recorded {
+            self.forget_taken()?;
+        }
+        self.setup.observe(RunEvent::messages_taken(ids)).await
     }
 
     /// Ends the source, because the run has its answer. `true`: a message came in between, and the run must go on.

@@ -1638,6 +1638,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - An output with the answer of an agent is shown as its text. Python shows the object.
 - An agent that gives its answer only at the end, without parts, is shown too. Python shows nothing.
 - The schema for a form has each part at its place. Python sends a `$ref` for an enum, and the screen does not follow it.
+- The error of an executor that failed is a text. Python sends an object, and the screen shows it as `[object Object]`.
 - The start page says `"runtime": "rust"`.
 
 **Conversations and checkpoints**
@@ -1655,6 +1656,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **Deployment**
 
 - The container is built for a Rust program. A `Dockerfile` of the developer stays as it is. Python writes over it.
+- The image has no `.env` (also not `.env.*`), no keys and no `.git`: the build gets a copy of the folder without them. The answer names
+  the variables that the app needs, without their values. Python copies all files of the folder into the image.
 - A deployment stops when the page that shows it is closed.
 - Names and addresses go to `az` as arguments. No shell reads them.
 

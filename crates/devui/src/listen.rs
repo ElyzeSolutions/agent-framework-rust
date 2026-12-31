@@ -9,6 +9,7 @@ use agent_framework_core::StopToken;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use axum::Router;
 use tokio::net::TcpListener;
+use tracing::Dispatch;
 use tracing_subscriber::layer::SubscriberExt as _;
 
 use crate::access::Access;
@@ -76,6 +77,12 @@ impl Place {
             let subscriber = tracing_subscriber::registry().with(TraceLayer);
             // Another thread can win. Then its subscriber counts.
             let _ = tracing::subscriber::set_global_default(subscriber);
+        }
+        let shows_traces = |all: &Dispatch| all.downcast_ref::<TraceLayer>().is_some();
+        if !tracing::dispatcher::get_default(shows_traces) {
+            tracing::warn!(
+                "the subscriber of the program has no `TraceLayer`, so the screen shows no traces"
+            );
         }
         self.show_token();
         // Safe in a log: `address` is the place of this server, without the token.

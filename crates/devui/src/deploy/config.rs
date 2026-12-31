@@ -2,6 +2,8 @@
 //!
 //! The values become arguments of the program `az`, so each one has a narrow form and none can look like an option.
 
+use std::collections::BTreeSet;
+
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use serde_json::Value;
 
@@ -21,6 +23,10 @@ pub struct DeploymentConfig {
     pub region: String,
     /// Who sees the screen in the cloud. The default is a user.
     pub mode: Mode,
+    /// The variables that the definition reads as `=Env.NAME`. The server in the cloud lets it read them.
+    pub variables: Vec<String>,
+    /// More variables that the app needs, for example the key of a model.
+    pub settings: Vec<String>,
 }
 
 fn wrong(text: &str) -> Error {
@@ -52,6 +58,8 @@ impl DeploymentConfig {
             app_name: app_name.into(),
             region: "eastus".to_owned(),
             mode: Mode::User,
+            variables: Vec::new(),
+            settings: Vec::new(),
         };
         config.check()?;
         Ok(config)
@@ -79,6 +87,8 @@ impl DeploymentConfig {
                 Some("developer") => Mode::Developer,
                 Some(_) => return Err(wrong("ui_mode must be 'user' or 'developer'")),
             },
+            variables: Vec::new(),
+            settings: Vec::new(),
         };
         config.check()?;
         Ok(config)
@@ -141,6 +151,22 @@ impl DeploymentConfig {
             "resource_group cannot end with a period",
         )
     }
+}
+
+/// The variables that somebody must set at the app, each one time. The deployment sets the token itself.
+///
+/// A name goes into the image and into a command for the developer, so it has only the usual letters.
+pub(super) fn known_names<'a>(names: impl IntoIterator<Item = &'a String>) -> Vec<String> {
+    let is_right = |name: &&String| {
+        let mut letters = name.bytes();
+        letters
+            .next()
+            .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
+            && letters.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+            && *name != crate::access::TOKEN_VARIABLE
+    };
+    let names: BTreeSet<&String> = names.into_iter().filter(is_right).collect();
+    names.into_iter().cloned().collect()
 }
 
 /// The name that the first environment of the resource group has. It goes back to `az` as an argument.

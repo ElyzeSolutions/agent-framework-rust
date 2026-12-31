@@ -23,6 +23,7 @@ use serde_json::Value;
 
 use self::flat::flat_schema;
 
+pub(crate) use folder::env_file;
 pub use folder::{EntityLoader, FoundEntity, Look, find_entities};
 pub use info::{EntityInfo, EntityKind, EntitySource, Variable};
 #[cfg(feature = "declarative")]

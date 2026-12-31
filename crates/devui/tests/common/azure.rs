@@ -1,5 +1,7 @@
 //! The programs `az` and `docker` for tests. Nothing starts and nothing goes to the network.
 
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use agent_framework_core::BoxFuture;
@@ -18,6 +20,8 @@ pub struct FakeAzure {
     /// The output of `az containerapp up`. `TOKEN` becomes the token of the call.
     output: &'static str,
     code: i32,
+    /// The folder of the build, and the files that were in it.
+    pub source: Arc<Mutex<(PathBuf, BTreeSet<String>)>>,
 }
 
 struct Ended(i32);
@@ -39,6 +43,7 @@ impl FakeAzure {
             environment,
             output,
             code,
+            source: Arc::default(),
         }
     }
 
@@ -59,6 +64,20 @@ impl FakeAzure {
     }
 }
 
+fn files(root: &Path, folder: &Path) -> BTreeSet<String> {
+    let mut all = BTreeSet::new();
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            all.extend(files(root, &path));
+        } else {
+            let place = path.strip_prefix(root).unwrap();
+            all.insert(place.to_str().unwrap().replace('\\', "/"));
+        }
+    }
+    all
+}
+
 fn token_of(call: &[String]) -> String {
     let mut words = call.iter();
     let token = words.find_map(|word| word.strip_prefix("DEVUI_AUTH_TOKEN="));
@@ -72,6 +91,10 @@ impl Launcher for FakeAzure {
         let words: Vec<&str> = call.iter().map(String::as_str).collect();
         let (output, code) = match words.as_slice() {
             ["az", "containerapp", "up", ..] => {
+                let mut words = call.iter().skip_while(|word| *word != "--source");
+                let source = PathBuf::from(words.nth(1).unwrap());
+                let files = files(&source, &source);
+                *self.source.lock().unwrap() = (source, files);
                 (self.output.replace("TOKEN", &token_of(&call)), self.code)
             }
             ["az", "containerapp", "env", ..] => (self.environment.to_owned(), 0),

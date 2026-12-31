@@ -15,6 +15,7 @@ use super::{Setup, wrong};
 use crate::McpError;
 use crate::link::McpRequest;
 use crate::result::size_within;
+use crate::server::Pauses;
 use crate::skills::{INVALID_PARAMS, RESOURCE_NOT_FOUND};
 
 struct Loaded {
@@ -41,7 +42,10 @@ impl List {
     /// The skills. When the server fails or is too slow, the old list stays, and the next caller asks again.
     pub(super) async fn skills(&self, values: &Values) -> Result<Vec<Arc<Shared>>> {
         let server = self.setup.server.core();
-        server.in_discovery_time(self.fresh_skills(values)).await
+        // The list can be there already, and then nobody needs a connection. So the time of a new sign-in counts here.
+        let never = Pauses::default();
+        let load = self.fresh_skills(values);
+        server.in_discovery_time(&never, load).await
     }
 
     async fn fresh_skills(&self, values: &Values) -> Result<Vec<Arc<Shared>>> {

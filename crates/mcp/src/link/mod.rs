@@ -15,7 +15,7 @@ use http::HeaderMap;
 
 pub use request::{Answers, McpRequest, NamedRequest};
 
-use crate::{CallProgress, McpError, elicitation};
+use crate::{CallProgress, McpError, Refusal, elicitation};
 
 /// Makes connections to one server.
 pub trait McpConnector: Send + Sync {
@@ -103,6 +103,12 @@ pub trait McpHost: Send + Sync {
     /// A host without this method declines.
     fn elicit(&self, _request: JsonMap) -> BoxFuture<'_, Result<JsonMap, McpError>> {
         Box::pin(std::future::ready(Ok(elicitation::result("decline"))))
+    }
+
+    /// The server refused the headers [`Refusal::sent`] of the person. `true`: [`LinkSetup::headers`] has other ones now, and the request
+    /// may go out one more time.
+    fn renew_headers<'a>(&'a self, _refusal: &'a Refusal) -> BoxFuture<'a, bool> {
+        Box::pin(std::future::ready(false))
     }
 
     /// Takes a notice. It must not wait.

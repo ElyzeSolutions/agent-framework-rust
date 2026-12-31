@@ -17,6 +17,7 @@ use super::plan::plan;
 use super::services::Services;
 use crate::definition::AllowedValues;
 use crate::factory::{AgentFactory, read_yaml};
+use crate::formula::{FormulaClock, FormulaLimits};
 use crate::http::HttpRequestHandler;
 use crate::mcp::McpToolHandler;
 use crate::state::StateLimits;
@@ -59,6 +60,8 @@ pub struct WorkflowFactory {
     hidden_spans: Vec<WorkflowSpan>,
     allowed: AllowedValues,
     limits: StateLimits,
+    formulas: FormulaLimits,
+    clock: Option<FormulaClock>,
 }
 
 impl WorkflowFactory {
@@ -161,6 +164,22 @@ impl WorkflowFactory {
         self
     }
 
+    /// Sets how large the formulas of the actions can be, also the ones in a text: `{Upper(Local.name)}`. A larger one is a warning at the
+    /// build, and an error when the workflow gets to the action, as each formula that cannot be read.
+    #[must_use]
+    pub fn formula_limits(mut self, limits: FormulaLimits) -> Self {
+        self.formulas = limits;
+        self
+    }
+
+    /// Sets the clock and the time zone of the formulas: `Now()`, `Today()` and each text with a zone. The default is the machine, and a
+    /// server often has the zone UTC.
+    #[must_use]
+    pub fn formula_clock(mut self, clock: FormulaClock) -> Self {
+        self.clock = Some(clock);
+        self
+    }
+
     /// The names of the agents that the program gave.
     pub fn agent_names(&self) -> impl Iterator<Item = &str> {
         self.agents.keys().map(String::as_str)
@@ -235,6 +254,7 @@ impl WorkflowFactory {
             tools: Arc::new(self.tools.clone()),
             http: self.http.clone(),
             mcp: self.mcp.clone(),
+            formulas: self.formulas,
         };
         self.build(definition, &services).map_err(|error| {
             let text = format!("Failed to build graph-based workflow: {error}");
@@ -255,6 +275,10 @@ impl WorkflowFactory {
         let shared = Shared {
             limits: self.limits,
             values: self.allowed.clone(),
+            clock: self
+                .clock
+                .clone()
+                .unwrap_or_else(|| FormulaClock::system().clone()),
         };
         plan(definition.actions(), &shared, services, |mut builder| {
             builder = builder
@@ -343,6 +367,8 @@ impl fmt::Debug for WorkflowFactory {
             .field("max_iterations", &self.max_iterations)
             .field("allowed_values", &self.allowed)
             .field("limits", &self.limits)
+            .field("formula_limits", &self.formulas)
+            .field("formula_clock", &self.clock)
             .finish_non_exhaustive()
     }
 }

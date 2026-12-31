@@ -17,6 +17,8 @@ mod client_headers_extensions_tests;
 #[path = "../common/completions.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod completions;
+#[path = "../common/decisions.rs"]
+mod decisions;
 #[path = "../common/embeddings.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod embeddings;
@@ -28,6 +30,7 @@ mod hosted_mcp_server_tool_approval_mode_tests;
 mod media;
 mod open_ai_chat_client_tests;
 mod open_ai_conversion_tests;
+mod open_ai_decision_client_tests;
 mod open_ai_embedding_generator_tests;
 mod open_ai_hosted_file_client_tests;
 mod open_ai_image_generator_tests;

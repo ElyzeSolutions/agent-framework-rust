@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use agent_framework_core::types::Result;
-use agent_framework_core::{ChatClient, share};
+use agent_framework_core::{ChatClient, ClientInfo, share};
 
 use super::{KEY, Parts, Route, SessionRoutes, facts};
 
@@ -77,7 +77,7 @@ impl SessionRoutesBuilder {
         let infos = self.routes.iter().map(|route| route.client.info());
         let infos: Vec<_> = infos.collect();
         Ok(SessionRoutes(Arc::new(Parts {
-            info: facts::shared(&infos)?,
+            info: ClientInfo::common(infos.iter().copied())?,
             is_mixed: facts::is_mixed(&infos),
             routes: self.routes,
             default_route: self.default_route.or(first),

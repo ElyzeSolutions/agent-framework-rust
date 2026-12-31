@@ -264,6 +264,10 @@ Rules for `telemetry`:
 3. An attribute that holds JSON as text becomes `{"json": ...}`. So its spaces and the order of its keys are not compared.
 4. A stack trace becomes `<stacktrace>`.
 
+A test (`versus/rust/tests/comparison/secrets.rs`) also plays all scenarios with a mark in each private text. Without the switch, no span,
+measurement, event or log line of this framework may have the mark. A new field for a private text needs nothing. A new field for a name or
+a kind goes into the list `OPEN` of the test.
+
 Rules of `differences`:
 
 1. The `type` and the `text` of an error at `turns[N].error` are not compared, because they belong to a language. The `kind` is

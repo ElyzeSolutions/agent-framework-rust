@@ -127,10 +127,10 @@ pub fn queued_approval_ids(session: &Session) -> Result<BTreeSet<String>> {
 /// A value of the session has no JSON form.
 pub fn collected_approval_ids(session: &Session) -> Result<BTreeSet<String>> {
     ids_in_all_values(session, "collected_approval_responses", |content| {
-        content
-            .get("additional_properties")?
-            .get(REQUEST_ID)?
-            .as_str()
+        // An answer from `bind_approval` has the id of its request as its own id. One of the Python version names it beside.
+        let properties = content.get("additional_properties");
+        let named = properties.and_then(|properties| properties.get(REQUEST_ID));
+        named.or_else(|| content.get("id"))?.as_str()
     })
 }
 

@@ -7,11 +7,14 @@
 - `azure-ai-search`, `azure-storage`, `cosmos`, `qdrant` and `hosting-telegram` have the feature `reqwest`, which is on. Without it, the program brings the transport, and no TLS library is there.
 - The feature `mcp` of the crate `security` is off. A program that uses MCP servers with labels switches it on.
 - A call of a tool runs only when the provider confirmed the end of the answer: not after a filter, a guardrail, a limit, a failure or a cut stream. `confirm_answer` and `confirm_end` give the same rule to your own chat client.
+- Durable workflows: a workflow on the Durable Task Scheduler goes on after a restart of the program. Each executor is a step, each agent has a conversation of its own, and an inner workflow is a run of its own. A client starts runs, reads events and outputs, and answers questions, also those of inner workflows.
 - Azure Functions: durable agents as an app with a custom handler, with routes for requests over HTTP, tools for MCP, and the files for the Functions host.
+- Azure Functions: durable workflows with routes for the start, the status and the answer of a person, and as a tool for MCP. With a rule for the owner, a run belongs to the caller that started it.
 - Skills in code and in folders, with resources, scripts and a cache.
 - Conditions for compaction: `when` and `until` say when a strategy starts and when it has done enough, and `run_when` gives a condition to any strategy.
 - Filters for what a history saves and gives (`History::filter_input`, `filter_answers`, `filter_loaded`) and for what one context provider sees (`FilteredProvider`). `ProvidedAgent` puts context providers around any agent.
 - Embeddings, vector stores, filters and search as a tool, with a store in memory and conformance tests for the author of a store. Answers and embeddings can be kept in the same shared cache.
+- Decisions: closed questions with probabilities as answers, with a client for the Decisions API of OpenAI. The questions can come from a Rust type, and the answers become a value of it.
 - Evaluations: checks of answers in the program, a trait for services that score, gates for a build, and runs of an agent with test questions.
 - Settings of a client or a store from the program, a `.env` file and the environment, with secrets that no log shows.
 - Long-term memory with Mem0 as a context provider, for the platform and for a server of your own.
@@ -44,7 +47,7 @@
 - TypeSafe AI: a client for typed questions, structured answers and the choice of a tool.
 - Foundry Local: a client for models on this computer. The program brings the way to the service, or the feature `sdk` does.
 - `execute_code` in Monty, an interpreter for a part of Python without access to the computer, and in Hyperlight, a small virtual machine. Files, network, tools, time, memory and output have rules and limits. The program brings the interpreter or the machine, or the features `pool` of Monty and `wasm` of Hyperlight do, and without one the code does not run.
-- Tools, prompts, skills and sampling of MCP servers over HTTP and child processes, with a sign-in for each person, limits, long tasks and tools that the model loads when it needs them.
+- Tools, prompts, skills, sampling and questions of MCP servers over HTTP and child processes, with a sign-in for each person, limits, long tasks and tools that the model loads when it needs them. A program can list resources and templates and ask for values of an argument. The feature `mcp-oauth` signs a person in at the server itself.
 - `Agent::note` and `ContextProvider::note`: a host tells an agent which messages it kept itself and which questions a person closed. The security labels of a stored conversation stay right with it, also when a run fails.
 - AG-UI: an agent or a workflow for a screen, with streams of events, shared state, approvals, tools of the screen, stored conversations and surfaces of A2UI. The endpoint works with every web framework, and the feature `axum` has a route. One person never sees or stops the work of another one, and a conversation has one run at a time. A chat client for such an endpoint is there too.
 - A person who approves a call sees which arguments the program sets, for example with `force_values` of an MCP server. The text is "set by the program", and the value of the model is not shown.
@@ -65,4 +68,7 @@
 - The Responses host in Microsoft Foundry takes toolboxes (`ResponsesHost::offer_toolboxes`): each answer opens them for its own caller, asks for a consent when one is needed, and ends the connections. It also binds each session to its hosted user.
 - Agents as a bot of Telegram: functions for the JSON of the Bot API, a bot client that shows its token nowhere, and a server for the webhook with a secret, a rule for the chats, sessions for each person, limits, and answers that grow in the chat.
 - Agents behind the chat window of OpenAI ChatKit: the JSON of threads, items and events, a converter from the items of a thread to messages, and events for the browser from the answer of an agent.
+- Workflows from YAML: `formula_limits` of a `WorkflowFactory` sets the most characters and levels of a formula.
+- Formulas of YAML: dates and times (`Now`, `Date`, `DateAdd`, `DateDiff`, `Weekday` and others), formats for dates and numbers in `Text`,
+  and languages in `Text`, `Value` and `DateValue`. `FormulaClock` sets the clock and the time zone.
 - Hosts in Microsoft Foundry: one server can have several protocols for one agent, and refuses a second agent. `bind_hosted_user` binds a session to the first user of it, and refuses it for another one.

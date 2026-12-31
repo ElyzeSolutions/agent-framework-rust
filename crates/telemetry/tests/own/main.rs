@@ -1,6 +1,7 @@
 //! Tests of rules that no test of Python and .NET covers.
 #![cfg(test)]
 
+mod decisions;
 mod keys;
 mod live;
 #[path = "../common/media.rs"]

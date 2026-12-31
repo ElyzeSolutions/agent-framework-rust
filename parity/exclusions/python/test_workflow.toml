@@ -3,3 +3,15 @@ reason = "The input of a run is always the data itself, so there is no message a
 tests = [
     "core/tests/workflow/test_workflow.py::test_run_unwraps_workflow_message_input",
 ]
+
+[[exclude]]
+reason = "A `Switch` always has its rule. The test takes the rule out of the internal object."
+tests = [
+  "azurefunctions/tests/test_workflow.py::TestRouteMessageThroughEdgeGroups::test_switch_case_without_selection_func_broadcasts",
+]
+
+[[exclude]]
+reason = "The test calls an internal function with a text and a structured value that differ. An agent gives one response, and its text is the text of its messages."
+tests = [
+  "azurefunctions/tests/test_workflow.py::TestBuildAgentExecutorResponse::test_builds_response_with_structured_response",
+]

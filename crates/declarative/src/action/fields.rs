@@ -3,6 +3,7 @@
 use agent_framework_core::types::{Error, ErrorKind, Result};
 
 use super::term::{Prose, Term};
+use crate::formula::FormulaLimits;
 use crate::state;
 use crate::value::{Record, Value};
 
@@ -12,6 +13,8 @@ pub(crate) struct Fields<'f> {
     pub(crate) id: &'f str,
     pub(crate) kind: &'f str,
     pub(crate) record: &'f Record,
+    /// How large its formulas may be.
+    pub(crate) limits: FormulaLimits,
 }
 
 impl<'f> Fields<'f> {
@@ -53,7 +56,7 @@ impl<'f> Fields<'f> {
 
     /// A value with formulas.
     pub(crate) fn term(&self, name: &str) -> Option<Term> {
-        let term = Term::read(self.get(name)?);
+        let term = Term::read(self.get(name)?, self.limits);
         self.check(name, &term);
         Some(term)
     }
@@ -75,7 +78,7 @@ impl<'f> Fields<'f> {
     /// A text for a person from the first of these fields.
     pub(crate) fn prose(&self, names: &[&'static str]) -> Option<Prose> {
         let (name, value) = self.first(names)?;
-        let prose = Prose::read(value);
+        let prose = Prose::read(value, self.limits);
         if let Prose::Term(term) = &prose {
             self.check(name, term);
         }
@@ -85,7 +88,7 @@ impl<'f> Fields<'f> {
     /// A condition, which is a formula also without the `=`.
     pub(crate) fn condition(&self, name: &str) -> Option<Term> {
         let term = match self.text(name) {
-            Some(text) if !text.starts_with('=') => Term::parse(text),
+            Some(text) if !text.starts_with('=') => Term::parse(text, self.limits),
             _ => return self.term(name),
         };
         self.check(name, &term);

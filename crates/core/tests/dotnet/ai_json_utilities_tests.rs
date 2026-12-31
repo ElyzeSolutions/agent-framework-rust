@@ -1,5 +1,8 @@
 //! `AIJsonUtilitiesTests.cs`, for the schema of a tool and what it means for a call.
 
+use std::sync::Arc;
+
+use agent_framework_core::types::Content;
 use agent_framework_core::{Tool, join_tools, schema_of};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -339,4 +342,17 @@ fn create_json_schema_incorporates_types_and_annotations_net() {
         "code": {"type": "string", "pattern": "^[A-Z]+$"},
     });
     assert_eq!(schema::<Types>()["properties"], wanted);
+}
+
+/// .NET names the type of a content `$type`. Python and Rust name it `type`, and they also write properties that are empty.
+#[test]
+fn default_options_serializes_ai_content_collection_as_object() {
+    let list = vec![Content::text("hello")];
+    let expected = json!([{"type": "text", "text": "hello", "additional_properties": {}}]);
+    let shared: Arc<[Content]> = list.clone().into();
+    let one: [Content; 1] = [Content::text("hello")];
+    assert_eq!(serde_json::to_value(list.as_slice()).unwrap(), expected);
+    assert_eq!(serde_json::to_value(shared.as_ref()).unwrap(), expected);
+    assert_eq!(serde_json::to_value(&one).unwrap(), expected);
+    assert_eq!(serde_json::to_value(&list).unwrap(), expected);
 }

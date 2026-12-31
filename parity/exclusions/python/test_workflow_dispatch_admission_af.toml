@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "Python can make one of its own objects from JSON with special names, so it must take them out. Here JSON is always only data and stays as it is."
+tests = [
+  "azurefunctions/tests/test_workflow_dispatch_admission_af.py::test_http_hitl_rejects_root_marker_before_event_and_accepts_corrected_reply",
+]

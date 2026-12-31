@@ -10,10 +10,13 @@ use serde_json::Value;
 
 use super::catalog::{Catalog, Entry};
 use super::connection::Connection;
+use super::discovery::List;
 use super::{Core, McpServerBuilder};
 use crate::link::{LinkFacts, McpConnector, McpLink, Target};
 use crate::questions::Run;
-use crate::{RemoteKind, RemoteTool, ServerAnswer, ServerCommand, on_demand};
+use crate::{
+    Completion, CompletionRequest, RemoteKind, RemoteTool, ServerAnswer, ServerCommand, on_demand,
+};
 
 const BOTH: [RemoteKind; 2] = [RemoteKind::Tool, RemoteKind::Prompt];
 
@@ -231,7 +234,50 @@ impl McpServer {
     /// The credentials, the connection or the list failed.
     pub async fn list_tools(&self, values: &Values) -> Result<Vec<JsonMap>> {
         let connection = self.core().connection(values).await?;
-        self.core().definitions(&connection).await
+        self.core().definitions(&connection, List::Tools).await
+    }
+
+    /// Asks the server for the list of its resources, as JSON of the protocol. The limits of the lists hold. A server without resources gives
+    /// an empty list.
+    ///
+    /// # Errors
+    ///
+    /// The credentials, the connection or the list failed.
+    pub async fn list_resources(&self, values: &Values) -> Result<Vec<JsonMap>> {
+        self.resources(List::Resources, values).await
+    }
+
+    /// The same for the templates of addresses, for example `file:///{path}`. The program puts the values in.
+    ///
+    /// # Errors
+    ///
+    /// The credentials, the connection or the list failed.
+    pub async fn list_resource_templates(&self, values: &Values) -> Result<Vec<JsonMap>> {
+        self.resources(List::Templates, values).await
+    }
+
+    async fn resources(&self, list: List, values: &Values) -> Result<Vec<JsonMap>> {
+        let connection = self.core().connection(values).await?;
+        let open = self.core().open(&connection).await?;
+        if !open.link.facts().resources {
+            return Ok(Vec::new());
+        }
+        self.core().definitions(&connection, list).await
+    }
+
+    /// Asks the server for values that fit what a person typed for an argument of a prompt or of a template.
+    ///
+    /// Do not ask for each key: wait until the person stops for a moment.
+    ///
+    /// # Errors
+    ///
+    /// The server did not answer, or it does not have this feature.
+    pub async fn complete(
+        &self,
+        request: &CompletionRequest,
+        values: &Values,
+    ) -> Result<Completion> {
+        self.core().complete(request, values).await
     }
 
     /// What the server said about itself. It connects when it must.

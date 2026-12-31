@@ -123,3 +123,39 @@ async fn invoke_mcp_tool_emits_unique_request_id_per_invocation_async() {
     }
     assert_eq!(ids.len(), 3);
 }
+
+/// An empty field is the same as no field: the call has no label and no conversation, and asks nobody.
+#[tokio::test]
+async fn invoke_mcp_tool_execute_with_empty_server_label_async() {
+    for empty in [json!(""), json!(null)] {
+        let server = StubMcp::text("done");
+        let fields = json!({
+            "serverLabel": empty,
+            "conversationId": empty,
+            "requireApproval": empty,
+            "arguments": null,
+        });
+        let ran = flow(server.clone(), fields).run(json!({})).await;
+        let call = server.one();
+        assert_eq!(call.server_label, None);
+        assert_eq!(call.arguments, serde_json::Map::new());
+        assert_eq!(ran.get("Local.Result"), &json!(["done"]));
+        assert_eq!(
+            ran.get("System.conversations").as_object().unwrap().len(),
+            1
+        );
+    }
+}
+
+/// A yes for another question calls nothing, and the right one still counts.
+#[tokio::test]
+async fn invoke_mcp_tool_capture_response_with_non_matching_approval_id_async() {
+    let server = StubMcp::text("done");
+    let flow = flow(server.clone(), json!({"requireApproval": true}));
+    let id = question(&flow.run(json!({})).await).request_id;
+    let yes = ToolApprovalResponse::approve;
+    assert!(flow.try_answer("another", yes()).await.is_err());
+    assert_eq!(server.got().len(), 0);
+    flow.answer(&id, yes()).await;
+    assert_eq!(server.got().len(), 1);
+}

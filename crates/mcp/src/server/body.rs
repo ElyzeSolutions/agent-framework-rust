@@ -67,7 +67,9 @@ impl ToolBody for RemoteBody {
         arguments: JsonMap,
         context: ToolContext,
     ) -> BoxFuture<'_, Result<Vec<Content>, ToolError>> {
-        Box::pin(async move { until_stopped(&context, self.run(arguments, &context)).await })
+        Box::pin(
+            async move { until_stopped(&context, Box::pin(self.run(arguments, &context))).await },
+        )
     }
 }
 

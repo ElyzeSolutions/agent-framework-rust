@@ -167,9 +167,9 @@ fn an_error_names_its_place_and_no_value() {
     use FormulaErrorKind::{Function, Syntax, Value};
     let cases = [
         (
-            "Today()",
+            "Patch(1, 2)",
             Function,
-            "The function 'Today' is not supported (line 1, column 1)",
+            "The function 'Patch' is not supported (line 1, column 1)",
         ),
         (
             "upper(\"a\")",
@@ -187,9 +187,9 @@ fn an_error_names_its_place_and_no_value() {
             "The function 'Clear' is not supported (line 1, column 12)",
         ),
         (
-            "Text(1, \"0.00\")",
+            "Text(1, \"0.00\", \"de\", 4)",
             Function,
-            "The function 'Text' takes 1 arguments, but there are 2. A format is not supported. (line 1, column 1)",
+            "The function 'Text' takes 1 to 3 arguments, but there are 4. (line 1, column 1)",
         ),
         (
             "Left(\"a\")",

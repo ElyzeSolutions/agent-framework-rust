@@ -208,8 +208,10 @@ impl SkillsSource for McpSkillsSource {
         Box::pin(async {
             let (core, values) = (self.server.core(), &context.values);
             // As for the other lists, the connection does not take the time of the list.
-            core.open(&core.connection(values).await?).await?;
-            core.in_discovery_time(self.find(values)).await
+            let connection = core.connection(values).await?;
+            core.open(&connection).await?;
+            let find = self.find(values);
+            core.in_discovery_time(&connection.pauses, find).await
         })
     }
 

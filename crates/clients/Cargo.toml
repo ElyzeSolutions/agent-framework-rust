@@ -16,11 +16,17 @@ include.workspace = true
 [lib]
 name = "agent_framework_clients"
 
+[features]
+default = ["schema"]
+# Derive the questions of a decision from a Rust type.
+schema = ["dep:schemars", "agent-framework-rust-core/schema"]
+
 [dependencies]
 agent-framework-rust-compaction.workspace = true
 agent-framework-rust-core = { workspace = true, default-features = false }
 agent-framework-rust-media.workspace = true
 futures-util.workspace = true
+schemars = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 # The key of the cache. A cache can be a shared service, so a key must not hold the text of a person.
@@ -29,8 +35,13 @@ tokio = { workspace = true, features = ["sync"] }
 tracing.workspace = true
 
 [dev-dependencies]
+agent-framework-rust-telemetry = { path = "../telemetry" }
 agent-framework-rust-testkit = { path = "../testkit" }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[[test]]
+name = "dotnet"
+required-features = ["schema"]
 
 [lints]
 workspace = true

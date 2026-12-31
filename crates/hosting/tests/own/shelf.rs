@@ -41,6 +41,20 @@ fn a_value_that_nobody_uses_gets_too_old() {
     assert_eq!(shelf.len(), 1);
 }
 
+/// The value is gone for each reader already. So whoever removes it must not hear that it was here.
+#[test]
+fn a_value_that_is_too_old_cannot_be_removed() {
+    let (shelf, clock) = shelf(10, Some(60));
+    shelf.put("a", 1);
+    shelf.put("b", 2);
+    clock.advance(Duration::from_secs(40));
+    shelf.get(&"b");
+    clock.advance(Duration::from_secs(40));
+
+    assert_eq!(shelf.remove(&"a"), None);
+    assert_eq!(shelf.remove(&"b"), Some(2));
+}
+
 #[test]
 fn a_search_is_no_use() {
     let (shelf, clock) = shelf(10, Some(60));

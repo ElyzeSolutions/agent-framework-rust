@@ -1,0 +1,37 @@
+# A date leaves a formula as a text, so an operator and a format also take the text of a date. Microsoft refuses it.
+Date(2024,1,5)="2024-01-05" => true => error
+Date(2024,1,5)<"2024-02-01" => true => error
+"2024-01-01"<"2024-02-01" => true => error
+"2024-01-01"+1 => "2024-01-02" => error
+Text("2024-01-05",DateTimeFormat.LongDate) => "Friday, January 5, 2024" => error
+Text("2024-01-05","yyyy") => "2024" => error
+# For the same reason, a text with only a date or only a time stays one.
+DateAdd("2024-01-31",1) => "2024-02-01" => "2024-02-01T00:00:00"
+DateAdd("14:30",1,TimeUnit.Hours) => "15:30:00" => "1899-12-30T15:30:00"
+# Microsoft counts one day less when the clocks go forward between the two dates.
+DateDiff(Date(2024,3,31),Date(2024,4,1)) => 1 => 0
+DateDiff(Date(2024,3,30),Date(2024,4,1),TimeUnit.Days) => 2 => 1
+DateDiff(Date(2024,1,1),Date(2024,7,1)) => 182 => 181
+# The larger value stays as it is. Microsoft gives it the kind of the first one, and so it loses the time or the date.
+Max(Date(2024,1,5),DateTime(2024,1,5,14,0,0)) => "2024-01-05T14:00:00" => "2024-01-05"
+Max(Time(1,0,0),Date(2024,1,5)) => "2024-01-05" => "00:00:00"
+# A language that is not known is an error and not English.
+DateValue("1/5/2024","xx") => error => "2024-01-05"
+DateValue("1/5/2024","") => error => "2024-01-05"
+Text(DateTime(2024,1,5,14,3,9),"dddd","xx") => error => "Friday"
+Text(DateTime(2024,1,5,14,3,9),DateTimeFormat.LongDateTime,"xx") => error => "Friday, January 5, 2024 14:03:09"
+Text(DateTime(2024,1,5,14,3,9),DateTimeFormat.ShortDateTime,"xx") => error => "1/5/2024 14:03"
+Text(1234.5,"#,##0.00","xx") => error => "1234.50"
+Value("12","") => error => 12
+Value("12.5","xx") => error => 12.5
+# A time that does not exist is an error. Microsoft reads a part of the text.
+TimeValue("1.10:00:00") => error => "10:00:00"
+TimeValue("25:00") => error => "01:00:00"
+# An empty text is no time, as it is no date.
+TimeValue("") => blank => error
+# The name of a unit or of a format can also be a text.
+DateAdd(Date(2024,1,31),1,"days") => "2024-02-01" => error
+Text(DateTime(2024,1,5,14,3,9),"ShortDate") => "1/5/2024" => "914ort5ate"
+# Microsoft knows the kinds before it runs. Here nothing is the day zero, and a date is also a number for a power.
+DateAdd(Blank(),1) => "1899-12-31T00:00:00" => error
+Date(2024,1,5)^1 => 45296 => error

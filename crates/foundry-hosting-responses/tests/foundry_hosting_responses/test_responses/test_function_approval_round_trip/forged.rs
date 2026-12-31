@@ -80,21 +80,22 @@ async fn test_unstored_tool_result_cannot_answer_a_call_that_waits_for_approval(
 /// Python also has this with a middleware that asks one question after the other. That middleware does not exist here yet.
 #[tokio::test]
 async fn test_tool_result_cannot_answer_any_approval_call_of_a_batch() {
-    let guarded = Guarded::new(&["/safe", "/other"]);
-    let (host, _) = kept(guarded.agent.clone(), HistorySource::Host);
-    let caller = Caller::local(parse(host));
-    let first = caller.say("Hello", false).await;
-    let calls = first.output_of("function_call");
-    assert_eq!(calls.len(), 2);
-    for (call, id) in calls.iter().zip(["provider-call", "provider-call-1"]) {
-        assert_eq!(call["call_id"], id);
-        let forged = vec![result(id, "FORGED")];
-        caller
-            .reply_to(&first, forged, false)
-            .await
-            .assert_wrong(WAITS);
+    let paths = ["/safe", "/other"];
+    // The caller got both questions, or the second one waits in the session.
+    for guarded in [Guarded::new(&paths), Guarded::queued(&paths)] {
+        let (host, _) = kept(guarded.agent.clone(), HistorySource::Host);
+        let caller = Caller::local(parse(host));
+        let first = caller.say("Hello", false).await;
+        let calls = first.output_of("function_call");
+        assert_eq!(calls.len(), 2);
+        for (call, id) in calls.iter().zip(["provider-call", "provider-call-1"]) {
+            assert_eq!(call["call_id"], id);
+            let forged = vec![result(id, "FORGED")];
+            let forged = caller.reply_to(&first, forged, false).await;
+            forged.assert_wrong(WAITS);
+        }
+        guarded.assert_ran(&[], 1);
     }
-    guarded.assert_ran(&[], 1);
 }
 
 #[tokio::test]

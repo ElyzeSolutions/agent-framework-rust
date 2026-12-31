@@ -42,7 +42,7 @@ fn start(script: &str, folder: &Path) -> (Process, Pipes) {
 
 /// Leaves the tree of its shell and writes until the reader is gone. Then it says so in a file.
 pub const DETACHED: &str = "set -m; sh -c 'trap \"\" PIPE; echo $$ > detached; \
-                            for i in $(seq 200); do sleep 0.05; \
+                            i=0; while [ $i -lt 200 ]; do i=$((i + 1)); sleep 0.05; \
                             echo x 2> /dev/null || { touch closed; exec sleep 5 > /dev/null 2>&1; }; done' &";
 
 #[tokio::test]

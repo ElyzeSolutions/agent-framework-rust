@@ -118,7 +118,7 @@ async fn test_persistent_restart_cancels_readers_from_exited_shell() {
     );
     let session = session.unwrap();
     // The child holds the output of the shell after the shell ended.
-    let first = "(for i in $(seq 1000); do [ -e release ] && printf stale; sleep 0.01; done) & \
+    let first = "(i=0; while [ $i -lt 1000 ]; do i=$((i + 1)); [ -e release ] && printf stale; sleep 0.01; done) & \
                  echo $! > child; (sleep 0.2; kill -9 $$) &";
     assert_eq!(ask(&session, first).await.exit_code, 0);
     let child = id_in(&folder.path().join("child")).await;

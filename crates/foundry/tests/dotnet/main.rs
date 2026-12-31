@@ -1,0 +1,22 @@
+//! The tests of .NET that no Python test covers.
+#![cfg(test)]
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "helpers take the result of `json!`, and a reference at each call says nothing"
+)]
+
+mod ai_project_client_extensions_tests;
+#[path = "../../../openai/tests/common/answers.rs"]
+#[expect(dead_code, reason = "the tests of the crate openai use more of it")]
+mod answers;
+mod feature_usage_user_agent_policy_tests;
+#[path = "../common/foundry.rs"]
+#[expect(dead_code, reason = "the tests of Python use more of it")]
+mod foundry;
+mod foundry_ai_tool_tests;
+mod foundry_chat_client_tests;
+mod foundry_feature_usage_activation_tests;
+mod project_responses_client_extensions_tests;
+#[path = "../../../openai/tests/common/requests.rs"]
+#[expect(dead_code, reason = "the tests of the crate openai use more of it")]
+mod requests;

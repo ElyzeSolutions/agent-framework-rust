@@ -1,10 +1,27 @@
 //! `pre_tool_call` and `post_tool_call`: the arguments and the result of a tool.
 
-use agent_framework_core::IntoToolOutput as _;
 use agent_framework_core::types::{Content, Error, JsonMap};
+use agent_framework_core::{IntoToolOutput as _, Tool, ToolRunner};
 use serde_json::Value;
 
 use super::unusable;
+
+/// The name of a tool. A tool of the service can have only a type.
+pub(crate) fn tool_name(tool: &Tool) -> &str {
+    let ToolRunner::Service(service) = tool.runner() else {
+        return tool.name();
+    };
+    let name = service_field(service, "name").or_else(|| service_field(service, "type"));
+    name.unwrap_or_else(|| tool.name())
+}
+
+/// A text in the definition of a tool of the service. Some services put it into `function`.
+pub(crate) fn service_field<'a>(service: &'a JsonMap, name: &str) -> Option<&'a str> {
+    let function = service.get("function").and_then(Value::as_object);
+    let mut places = function.into_iter().chain([service]);
+    let text = places.find_map(|place| place.get(name)?.as_str());
+    text.filter(|text| !text.is_empty())
+}
 
 /// The arguments that a hook made.
 pub(crate) fn arguments_after(after: Value) -> Result<JsonMap, Error> {

@@ -209,7 +209,7 @@ async fn test_declaration_per_point_bindings_dispatch_only_where_bound() {
         let names: Vec<_> = record
             .verdicts
             .iter()
-            .flat_map(|one| one.name.as_deref())
+            .filter_map(|one| one.name.as_deref())
             .collect();
         let is_output = record.interception_point.as_str() == "output";
         let expected: &[_] = if is_output {

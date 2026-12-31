@@ -26,12 +26,11 @@ impl Middleware<AgentContext> for RetryOnce {
         next: Next<'a, AgentContext>,
     ) -> MiddlewareFuture<'a, AgentContext> {
         Box::pin(async move {
-            next.run(context).await?;
-            if context.response().await.is_err() {
-                context.reply = None;
-                next.run(context).await?;
+            if next.run(context).await.is_ok() && context.response().await.is_ok() {
+                return Ok(());
             }
-            Ok(())
+            context.reply = None;
+            next.run(context).await
         })
     }
 }

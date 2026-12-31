@@ -1,5 +1,7 @@
 //! What a run gives when a hook says no, or when the hooks themselves fail.
 
+use std::error::Error as StdError;
+
 use agent_framework_core::types::{Content, Error, ErrorKind};
 use agent_framework_core::{PartialRun, ToolError};
 use agent_hooks::{InterceptionBlocked, InterceptionRecord};
@@ -18,10 +20,24 @@ const LONGEST_TEXT: usize = 1024;
 /// }
 /// # }
 /// ```
+///
+/// Only a decision of the hooks counts. A middleware can put an [`InterceptionBlocked`] of its own into an error, and this does not
+/// find it.
 #[must_use]
 pub fn blocked(error: &Error) -> Option<&InterceptionBlocked> {
-    error.downcast_ref()
+    let mut next: Option<&(dyn StdError + 'static)> = Some(error);
+    while let Some(cause) = next {
+        let known = cause.downcast_ref::<Error>();
+        if let Some(FromHook(blocked)) = known.and_then(Error::detail) {
+            return Some(blocked);
+        }
+        next = cause.source();
+    }
+    None
 }
+
+/// Marks an error of the hooks. Only this crate can make one.
+struct FromHook(InterceptionBlocked);
 
 /// Why an event did not let the work go on.
 #[derive(Debug)]
@@ -61,7 +77,10 @@ fn block_error(blocked: InterceptionBlocked) -> Error {
         verdict.decision.as_str(),
         short(verdict.reason.as_deref().unwrap_or("no reason")),
     );
-    Error::new(ErrorKind::Middleware, text).with_source(blocked)
+    let error = Error::new(ErrorKind::Middleware, text);
+    error
+        .with_source(blocked.clone())
+        .with_detail(FromHook(blocked))
 }
 
 /// Marks an error of the tool hooks on its way through the tool loop. Only this crate can make one, so no other middleware can make its

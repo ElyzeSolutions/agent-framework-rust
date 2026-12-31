@@ -64,7 +64,7 @@ async fn tools_that_run_at_once_give_one_order_of_events() {
             .iter()
             .map(|event| &event["tool_call"]["id"])
             .collect();
-        seen.sort_by_key(|id| id.to_string());
+        seen.sort_by_key(ToString::to_string);
         assert_eq!(seen, ids.iter().collect::<Vec<_>>(), "{point}");
     }
 }

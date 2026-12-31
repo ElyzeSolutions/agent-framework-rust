@@ -4,19 +4,20 @@ use std::future::pending;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_agent_hooks::AgentHooks;
 use agent_framework_agent_hooks::sdk::{
-    AgentContext, ApprovalRequest, ApprovalResolution, ApprovalResolver, Interceptor, Verdict,
+    AgentContext, AgentContextBuilder, ApprovalRequest, ApprovalResolution, ApprovalResolver,
+    EnforcementMode, InterceptionEmitter, Interceptor, Verdict,
 };
+use agent_framework_agent_hooks::{AgentHooks, HostSession};
 use agent_framework_core::types::ErrorKind;
 use agent_framework_core::{AgentExt, Session, StopToken};
-use agent_framework_testkit::{FakeClient, in_time, results, say};
+use agent_framework_testkit::{FakeClient, Reply, in_time, say};
 use async_trait::async_trait;
 use serde_json::Value;
 use tokio::sync::Notify;
 
 use crate::guards::{Allow, guard};
-use crate::runs::{Weather, asks_weather, play, stored, weather_agent};
+use crate::runs::{Weather, agent, asks_weather, play, stored, weather_agent};
 
 /// All points of a run before its last event.
 const POINTS: [&str; 7] = [
@@ -128,6 +129,35 @@ async fn a_stop_does_not_wait_for_a_hook() {
     }
 }
 
+/// Both runs share one session of the contract. The hook thinks about the other run.
+#[tokio::test]
+async fn a_stop_does_not_wait_for_the_hook_of_another_run() {
+    let hangs = Hangs::at("post_model_call");
+    let is_reached = Arc::clone(&hangs.is_reached);
+    let mut emitter = InterceptionEmitter::new(EnforcementMode::Enforce, None);
+    emitter.register(Box::new(hangs));
+    let host = HostSession::new(emitter, AgentContextBuilder::new("desk", "test", "s1"));
+    let silent = FakeClient::new([Reply::Silent(Vec::new())]);
+    let start = |client: &FakeClient, stop: &StopToken| {
+        let (agent, stop) = (agent(client, host.middleware()), stop.clone());
+        tokio::spawn(async move { play(agent.run("hi").stop(&stop), false).await.error() })
+    };
+    let stop = StopToken::new();
+    let stopped = start(&silent, &stop);
+    let is_asked = async {
+        while silent.calls() == 0 {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    };
+    in_time(is_asked).await;
+    let other = start(&FakeClient::default(), &StopToken::new());
+    in_time(is_reached.notified()).await;
+    stop.stop("enough");
+    let error = in_time(stopped).await.unwrap();
+    assert_eq!(error.kind(), ErrorKind::Cancelled);
+    other.abort();
+}
+
 /// A run that nobody ever read did not start, so there is nothing to tell.
 #[tokio::test]
 async fn a_run_that_nobody_reads_has_no_events() {
@@ -179,7 +209,7 @@ impl ApprovalResolver for NeverAnswers {
 }
 
 #[tokio::test]
-async fn a_person_who_never_answers_is_a_no() {
+async fn a_person_who_never_answers_ends_the_run() {
     let weather = Weather::new();
     let asks = guard("pre_tool_call", |_: &AgentContext| {
         Verdict::escalate(Some("needs_approval".to_owned()), None)
@@ -188,8 +218,7 @@ async fn a_person_who_never_answers_is_a_no() {
     let set = set.timeout(Duration::from_millis(20)).middleware().unwrap();
     let client = FakeClient::new([asks_weather("Seattle"), say("done")]);
     let agent = weather_agent(&client, &weather, set);
-    let answer = play(agent.run("weather?"), false).await.end.unwrap();
+    let reason = play(agent.run("weather?"), false).await.reason();
+    assert_eq!(reason, "host_error:approval_unresolved");
     assert_eq!(weather.places(), [""; 0]);
-    let result = results(&answer.messages)[0].1;
-    assert!(result.contains("blocked by agent-hooks"), "{result}");
 }

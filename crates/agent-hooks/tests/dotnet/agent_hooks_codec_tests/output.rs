@@ -5,7 +5,7 @@ use agent_framework_core::types::{ChatResponse, Content, Message, Role};
 use agent_framework_testkit::{FakeClient, say};
 use serde_json::{Value, json};
 
-use super::{brief, image, image_wire, message};
+use super::{NO_OBJECT, brief, image, image_wire, message};
 use crate::guards::change;
 use crate::runs::{agent, hooks, play};
 
@@ -74,9 +74,14 @@ async fn output_codec_reconciles_structured_messages_without_losing_their_identi
 
 #[tokio::test]
 async fn output_codec_unsupported_transform_fails_closed() {
-    for (path, new) in [("$target", json!(42)), ("$target.content", json!(42))] {
-        let error = after(vec![said("a", "answer")], path, new).await;
-        assert!(error.unwrap_err().contains("output transform"));
+    let cases = [
+        ("$target", NO_OBJECT),
+        ("$target.content", "output transform"),
+    ];
+    for (path, expected) in cases {
+        let error = after(vec![said("a", "answer")], path, json!(42)).await;
+        let error = error.unwrap_err();
+        assert!(error.contains(expected), "{error}");
     }
 }
 

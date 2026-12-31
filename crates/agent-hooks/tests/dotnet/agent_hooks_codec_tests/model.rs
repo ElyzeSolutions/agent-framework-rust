@@ -10,7 +10,7 @@ use agent_framework_core::types::{
 use agent_framework_testkit::{FakeClient, say};
 use serde_json::{Value, json};
 
-use super::{brief, message};
+use super::{NO_OBJECT, brief, message};
 use crate::guards::{Allow, change};
 use crate::runs::{agent, hooks, play};
 
@@ -176,7 +176,7 @@ async fn response_content_write_back_defaults_missing_role_to_assistant_matching
 #[tokio::test]
 async fn model_response_codec_rejects_malformed_response_updates() {
     let cases = [
-        (json!(["replacement"]), "response object"),
+        (json!(["replacement"]), NO_OBJECT),
         (
             json!({"content": "Original", "tool_calls": [], "finish_reason": 4}),
             "finish_reason a string",

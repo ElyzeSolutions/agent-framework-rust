@@ -40,7 +40,7 @@ fn all_have_names(records: &Records, expected: &[&str]) {
     assert_ne!(records.len(), 0);
     for record in records {
         let names = record.verdicts.iter();
-        let names: Vec<_> = names.flat_map(|one| one.name.as_deref()).collect();
+        let names: Vec<_> = names.filter_map(|one| one.name.as_deref()).collect();
         assert_eq!(names, expected);
     }
 }

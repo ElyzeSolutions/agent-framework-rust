@@ -12,12 +12,11 @@ use agent_hooks::{
     InterceptionRecord, Interceptor, Verdict,
 };
 use async_trait::async_trait;
-use tokio::sync::Mutex;
 
 use crate::agent::AgentSeam;
 use crate::chat::ChatSeam;
 use crate::declaration::Declared;
-use crate::run::{Pair, SharedPair};
+use crate::run::Contract;
 use crate::tool::ToolSeam;
 
 /// The name of this framework in the contract. It is the one of Python and .NET too, so a hook needs one rule for all of them.
@@ -197,14 +196,14 @@ pub(crate) enum Bundle {
     /// A new one for each run, from a document.
     Declared(Declared),
     /// The one of the program.
-    HostOwned(SharedPair),
+    HostOwned(Arc<Contract>),
 }
 
 impl Bundle {
     /// The session for a run of this agent, and whether the program owns it.
-    pub(crate) fn open(&self, agent: &AgentInfo) -> Result<(SharedPair, bool)> {
+    pub(crate) fn open(&self, agent: &AgentInfo) -> Result<(Arc<Contract>, bool)> {
         let (mut emitter, sink) = match self {
-            Self::HostOwned(pair) => return Ok((Arc::clone(pair), true)),
+            Self::HostOwned(contract) => return Ok((Arc::clone(contract), true)),
             Self::PerRun(hooks) => (hooks.emitter()?, hooks.record_sink.as_ref()),
             Self::Declared(declared) => (declared.emitter()?, declared.record_sink()),
         };
@@ -212,11 +211,7 @@ impl Bundle {
             let sink = Arc::clone(sink);
             emitter.set_record_sink(move |record| sink(record));
         }
-        let pair = Pair {
-            emitter,
-            builder: builder_for(agent),
-        };
-        Ok((Arc::new(Mutex::new(pair)), false))
+        Ok((Contract::new(emitter, builder_for(agent)), false))
     }
 }
 

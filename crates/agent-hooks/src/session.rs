@@ -6,9 +6,8 @@ use agent_framework_core::MiddlewareSet;
 use agent_hooks::{
     AgentContext, AgentContextBuilder, InterceptionBlocked, InterceptionEmitter, InterceptionRecord,
 };
-use tokio::sync::Mutex;
 
-use crate::run::{Pair, SharedPair};
+use crate::run::Contract;
 use crate::settings::{Bundle, bundle};
 
 /// One session of the contract over several runs. All copies are the same session.
@@ -36,13 +35,13 @@ use crate::settings::{Bundle, bundle};
 /// - The emitter has no time limit when nobody calls its `set_timeout`. Then a hook that hangs holds all runs of the session.
 /// - The emitter keeps its records. Take them with [`take_records`](Self::take_records), or set a limit with `set_max_records`.
 #[derive(Clone)]
-pub struct HostSession(SharedPair);
+pub struct HostSession(Arc<Contract>);
 
 impl HostSession {
     /// A session with this emitter. The builder numbers its events.
     #[must_use]
     pub fn new(emitter: InterceptionEmitter, builder: AgentContextBuilder) -> Self {
-        Self(Arc::new(Mutex::new(Pair { emitter, builder })))
+        Self(Contract::new(emitter, builder))
     }
 
     /// The middleware for the agents of this session. Put it into each of them, before all other middleware.

@@ -5,7 +5,7 @@ use agent_framework_core::types::{Content, Message, Role};
 use agent_framework_testkit::FakeClient;
 use serde_json::{Value, json};
 
-use super::{brief, image, image_wire, message};
+use super::{NO_OBJECT, brief, image, image_wire, message};
 use crate::guards::change;
 use crate::runs::{agent, hooks, play};
 
@@ -125,7 +125,7 @@ async fn input_codec_expands_single_input_and_defaults_appended_role() {
 async fn input_codec_rejects_incomplete_patch_without_changing_message() {
     let input = [user("m1", "Question")];
     let cases = [
-        (json!(["replacement"]), "input object target"),
+        (json!(["replacement"]), NO_OBJECT),
         (
             json!({"role": null, "content": "replacement"}),
             "changed the input role",

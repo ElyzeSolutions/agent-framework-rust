@@ -41,7 +41,8 @@
 //!   properties of an answer, or the properties of a result that only the program reads.
 //! - A tool that the service itself runs has no events of its own. Its call and its result are in `post_model_call`. A tool that the
 //!   host of the program runs has no events either: its call is in `post_model_call`, and its result is in the next `input`.
-//! - An agent that does not run its own model calls here, for example one on another machine, has only the events of the run.
+//! - An agent that does not run its own model calls here, for example one on another machine, has only the events of the run. A hook for
+//!   tools never sees the tools of such an agent. The other side also keeps its own conversation, with an answer that a hook refused.
 
 mod agent;
 mod block;

@@ -10,7 +10,7 @@ use agent_hooks::{
     InterceptionRecord,
 };
 use serde_json::Value;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, MutexGuard};
 
 use crate::block::Refusal;
 use crate::limits;
@@ -23,13 +23,35 @@ pub(crate) struct Pair {
 }
 
 /// One session of the contract. Its events wait for each other, so two tools that run at once still give one order.
-pub(crate) type SharedPair = Arc<Mutex<Pair>>;
+pub(crate) struct Contract {
+    /// Nobody can change it later. It is outside of the lock, so the end of a stopped run does not wait for a hook of another run.
+    mode: EnforcementMode,
+    pair: Mutex<Pair>,
+}
+
+impl Contract {
+    pub(crate) fn new(emitter: InterceptionEmitter, builder: AgentContextBuilder) -> Arc<Self> {
+        Arc::new(Self {
+            mode: emitter.mode(),
+            pair: Mutex::new(Pair { emitter, builder }),
+        })
+    }
+
+    pub(crate) async fn lock(&self) -> MutexGuard<'_, Pair> {
+        self.pair.lock().await
+    }
+
+    /// True when a no of a hook counts. Else the hooks only watch.
+    pub(crate) fn is_enforced(&self) -> bool {
+        self.mode == EnforcementMode::Enforce
+    }
+}
 
 /// What the three middleware of one run share. It is in the values of the run, so an agent inside of a tool has its own.
 #[derive(Clone)]
 pub(crate) struct Run {
     pub(crate) bundle: Arc<Bundle>,
-    pub(crate) pair: SharedPair,
+    pub(crate) contract: Arc<Contract>,
     /// The program opened the session, and it closes it. Then the run has no event for its start and its end.
     pub(crate) is_host_owned: bool,
     /// The gate of a check around the hooks. The saves of each model call wait for it too.
@@ -76,7 +98,7 @@ impl Run {
         &self,
         make: impl FnOnce(&mut AgentContextBuilder) -> AgentContext,
     ) -> Result<Option<Changed>, Refusal> {
-        let mut pair = self.pair.lock().await;
+        let mut pair = self.contract.lock().await;
         let mut context = make(&mut pair.builder);
         let before = context.get("target").cloned().unwrap_or_default();
         let end = pair.emitter.emit(&mut context).await;
@@ -97,16 +119,11 @@ impl Run {
         &self,
         make: impl FnOnce(&mut AgentContextBuilder) -> AgentContext,
     ) -> InterceptionRecord {
-        let mut pair = self.pair.lock().await;
+        let mut pair = self.contract.lock().await;
         let mut context = make(&mut pair.builder);
         let record = pair.emitter.emit_unchecked(&mut context).await;
         self.forget_records(&mut pair);
         record
-    }
-
-    /// True when a no of a hook counts. Else the hooks only watch.
-    pub(crate) async fn is_enforced(&self) -> bool {
-        self.pair.lock().await.emitter.mode() == EnforcementMode::Enforce
     }
 
     /// Only a record sink can read the records of a run. The emitter would keep them until the end of the run.

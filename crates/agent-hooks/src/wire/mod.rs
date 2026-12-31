@@ -19,7 +19,7 @@ pub(crate) use input::{input_to_wire, write_input};
 pub(crate) use output::{output_to_wire, write_output};
 pub(crate) use request::write_request;
 pub(crate) use response::{response_to_wire, usage_to_wire, write_response};
-pub(crate) use tool::{arguments_after, result_to_wire, write_result};
+pub(crate) use tool::{arguments_after, result_to_wire, service_field, tool_name, write_result};
 
 /// A change of a hook that the framework cannot use.
 pub(crate) fn unusable(text: impl Into<String>) -> Error {

@@ -21,7 +21,7 @@ async fn test_stream_hooks_are_covered_by_the_output_verdict() {
             context.change_reply(|reply| {
                 reply.map_response(|mut answer: AgentResponse| {
                     for message in &mut answer.messages {
-                        message.contents.push(Content::text(" INJECTED"));
+                        message.contents.push(Content::text("INJECTED"));
                     }
                     Ok(answer)
                 })
@@ -35,12 +35,12 @@ async fn test_stream_hooks_are_covered_by_the_output_verdict() {
     );
     let answer = play(agent.run("hi"), true).await.answer(true);
     let seen = guard.at("output")[0]["target"]["content"][0]["content"].clone();
-    assert_eq!(seen[1]["text"], " INJECTED");
+    assert_eq!(seen[1]["text"], "INJECTED");
     assert!(
         answer
             .messages
             .iter()
-            .any(|one: &Message| one.text().ends_with(" INJECTED"))
+            .any(|one: &Message| one.text().ends_with("INJECTED"))
     );
 }
 

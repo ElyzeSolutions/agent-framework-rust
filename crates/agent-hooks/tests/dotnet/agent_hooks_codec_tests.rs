@@ -10,6 +10,9 @@ mod tools;
 use agent_framework_core::types::{Content, Message, Role};
 use serde_json::{Value, json};
 
+/// The library of the contract itself refuses a whole value that is no object.
+const NO_OBJECT: &str = "host_error:context_invalid";
+
 /// A small picture.
 fn image() -> Content {
     Content::uri("data:image/png;base64,AQID", Some("image/png")).unwrap()

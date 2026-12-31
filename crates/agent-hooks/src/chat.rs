@@ -13,7 +13,8 @@ use crate::guard::{Check, guard};
 use crate::run::Run;
 use crate::settings::Bundle;
 use crate::wire::{
-    message_to_wire, response_to_wire, usage_to_wire, write_request, write_response,
+    message_to_wire, response_to_wire, service_field, tool_name, usage_to_wire, write_request,
+    write_response,
 };
 
 /// The model when neither the program nor the service names one. The contract wants a text.
@@ -93,9 +94,9 @@ async fn show_request(context: &mut ChatContext, run: &Run, model: &str) -> Resu
 
 /// The name and the description, as the model reads them.
 fn tool_to_wire(tool: &Tool) -> Value {
-    let mut entry = json!({ "name": tool.name() });
+    let mut entry = json!({ "name": tool_name(tool) });
     let description = match tool.runner() {
-        ToolRunner::Service(service) => service.get("description").and_then(Value::as_str),
+        ToolRunner::Service(service) => service_field(service, "description"),
         _ => Some(tool.spec().description.as_str()),
     };
     if let (Some(description), Value::Object(entry)) =

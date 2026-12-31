@@ -11,7 +11,7 @@ use crate::block::error_of_run;
 use crate::guard::{Check, guard};
 use crate::run::{End, Run, Trail};
 use crate::settings::Bundle;
-use crate::wire::{input_to_wire, output_to_wire, write_input, write_output};
+use crate::wire::{input_to_wire, output_to_wire, tool_name, write_input, write_output};
 
 pub(crate) struct AgentSeam(pub(crate) Arc<Bundle>);
 
@@ -22,7 +22,7 @@ impl Middleware<AgentContext> for AgentSeam {
         next: Next<'a, AgentContext>,
     ) -> MiddlewareFuture<'a, AgentContext> {
         Box::pin(async move {
-            let (pair, is_host_owned) = self.0.open(&context.agent)?;
+            let (contract, is_host_owned) = self.0.open(&context.agent)?;
             // A check around the hooks still decides about each save.
             let outer_gate = context.request.values.get::<SaveGate>().cloned();
             let gate = outer_gate
@@ -30,7 +30,7 @@ impl Middleware<AgentContext> for AgentSeam {
                 .map_or_else(SaveGate::new, SaveGate::inside);
             let run = Run {
                 bundle: Arc::clone(&self.0),
-                pair,
+                contract,
                 is_host_owned,
                 outer_gate,
             };
@@ -68,7 +68,7 @@ impl AgentSeam {
     ) -> Result<(), Halt> {
         if !run.is_host_owned {
             let tools = context.tools.iter().chain(&context.request.options.tools);
-            let tools = tools.map(|tool| tool.name().to_owned()).collect();
+            let tools = tools.map(|tool| tool_name(tool).to_owned()).collect();
             let started = run.emit(|builder| {
                 let mut event = builder.agent_startup(tools);
                 if let (Some(Value::Object(agent)), Some(name)) =
@@ -137,7 +137,7 @@ impl Check<AgentResponse> for Answer {
     fn fail(&mut self, error: Error) -> BoxFuture<'_, Error> {
         Box::pin(async move {
             self.saves = None;
-            let error = if self.run.is_enforced().await {
+            let error = if self.run.contract.is_enforced() {
                 error_of_run(error)
             } else {
                 error

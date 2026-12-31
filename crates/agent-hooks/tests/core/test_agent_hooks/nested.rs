@@ -121,6 +121,8 @@ async fn test_middleware_initiated_sub_agent_history_survives_outer_deny() {
                 }
                 next.run(context).await?;
                 if !is_before {
+                    // A session has one run at a time.
+                    context.response().await?;
                     in_time(sub.run("delegated task").session(&session)).await?;
                 }
                 Ok(())

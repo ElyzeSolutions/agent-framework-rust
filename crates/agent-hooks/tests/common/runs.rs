@@ -5,10 +5,10 @@ use std::sync::{Arc, Mutex};
 use agent_framework_agent::{ChatAgent, SessionHistory};
 use agent_framework_agent_hooks::{AgentHooks, blocked, sdk};
 use agent_framework_core::types::{
-    AgentResponse, AgentResponseUpdate, ChatResponse, Error, FunctionCall, Result,
+    AgentResponse, AgentResponseUpdate, ChatResponse, Content, Error, FunctionCall, Result,
 };
 use agent_framework_core::{Agent, History, MiddlewareSet, Run, Session, Tool};
-use agent_framework_testkit::{FakeClient, answer, in_time, tool};
+use agent_framework_testkit::{FakeClient, answer, contents, in_time, tool};
 use futures_util::StreamExt;
 use sdk::Interceptor;
 use serde_json::Value;
@@ -86,9 +86,13 @@ impl Ended {
     pub fn answer(self, is_streamed: bool) -> AgentResponse {
         let answer = self.end.unwrap();
         if is_streamed {
-            let texts: String = self.updates.iter().map(AgentResponseUpdate::text).collect();
-            let whole: String = answer.messages.iter().map(|one| one.text()).collect();
-            assert_eq!(texts, whole);
+            // `text()` puts a space between two parts of a message, and a stream has them one after the other.
+            let texts =
+                |parts: Vec<&Content>| parts.into_iter().filter_map(Content::as_text).collect();
+            let updates = self.updates.iter().flat_map(|one| &one.contents);
+            let (updates, whole): (String, String) =
+                (texts(updates.collect()), texts(contents(&answer.messages)));
+            assert_eq!(updates, whole);
         }
         answer
     }

@@ -1,7 +1,7 @@
 //! One answer with more than one run. Nothing of a run counts for the next one.
 
 use agent_framework_ag_ui::EventConverter;
-use agent_framework_core::types::{ChatResponse, ErrorKind};
+use agent_framework_core::types::{ChatResponse, ErrorKind, Message};
 use agent_framework_core::{AgentExt as _, ChatClient as _, ChatOptions, ChatRequest};
 use agent_framework_testkit::{FakeTransport, in_time, tool};
 use serde_json::{Value, json};
@@ -96,7 +96,7 @@ async fn runs_with_the_same_ids_do_not_mix() {
         let answer = answer(&events).await;
         let ids = answer.messages.iter().map(|message| &message.message_id);
         assert_eq!(ids.flatten().collect::<Vec<_>>(), ["m1", "m1"]);
-        let texts = answer.messages.iter().map(|message| message.text());
+        let texts = answer.messages.iter().map(Message::text);
         assert_eq!(texts.collect::<Vec<_>>(), ["first", "second"]);
         let calls = answer.messages.iter().flat_map(|message| {
             let calls = message.contents.iter();

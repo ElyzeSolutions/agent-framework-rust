@@ -7,4 +7,5 @@
     reason = "each test program uses another part of the support"
 )]
 mod support;
+mod test_aisearch_context_provider;
 mod test_vector_store;

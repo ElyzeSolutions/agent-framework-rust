@@ -15,6 +15,7 @@ use crate::{AzureSearchSettings, STORE};
 /// The scope of a token for a search service.
 pub const SEARCH_SCOPE: &str = "https://search.azure.com/.default";
 
+const PREFER: HeaderName = HeaderName::from_static("prefer");
 const IDENTITY: HeaderName = HeaderName::from_static("x-ms-query-source-authorization");
 /// The service answers 503 when it has too much to do.
 const RETRIES: u32 = 3;
@@ -155,6 +156,14 @@ impl SearchConnection {
             Err(error) if error.status() == Some(404) => Ok(None),
             Err(error) => Err(error),
         }
+    }
+
+    /// Makes a resource, or replaces it.
+    pub(crate) async fn put(&self, path: String, body: Value) -> Result<(), ServiceError> {
+        // The service wants this header with each PUT.
+        let prefer = HeaderValue::from_static("return=representation");
+        let call = Call::new(Method::PUT, path).header(PREFER, prefer);
+        self.send(call.body(body)).await.map(drop)
     }
 
     /// Deletes a resource. It is no error when it is not there.

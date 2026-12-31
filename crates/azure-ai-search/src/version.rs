@@ -65,6 +65,8 @@ pub(crate) enum Preview {
     QueryIdentity,
     PermissionSchema,
     IndexListing,
+    AnswerSynthesis,
+    RetrievalEffort,
 }
 
 impl Preview {
@@ -77,6 +79,8 @@ impl Preview {
             Self::QueryIdentity => ("query_identity", "2026-05-01"),
             Self::PermissionSchema => ("permission_schema", "2026-08-01"),
             Self::IndexListing => ("index_listing", "2026-08-01"),
+            Self::AnswerSynthesis => ("answer_synthesis", "2026-05-01"),
+            Self::RetrievalEffort => ("retrieval_reasoning_effort", "2026-05-01"),
         }
     }
 }
@@ -88,13 +92,19 @@ impl ApiVersion {
         self.text.len() > self.date_length
     }
 
+    /// True when this version has a function.
+    pub(crate) fn has(&self, preview: Preview) -> bool {
+        let (_, first) = preview.facts();
+        // Dates in this form have the order of the calendar.
+        self.is_preview() && self.text.get(..self.date_length) >= Some(first)
+    }
+
     /// Checks that this version has a function. The crate never changes the version by itself.
     pub(crate) fn require(&self, preview: Preview) -> Result<()> {
-        let (name, first) = preview.facts();
-        // Dates in this form have the order of the calendar.
-        if self.is_preview() && self.text.get(..self.date_length) >= Some(first) {
+        if self.has(preview) {
             return Ok(());
         }
+        let (name, first) = preview.facts();
         Err(Error::new(
             ErrorKind::Unsupported,
             format!(

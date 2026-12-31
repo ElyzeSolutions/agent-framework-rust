@@ -78,10 +78,8 @@ impl AzureSearchStore {
     pub async fn create_or_update_alias(&self, alias: &str, index: &str) -> Result<()> {
         check_name(alias)?;
         check_name(index)?;
-        let call = Call::new(Method::PUT, path("aliases", alias));
-        let call = call.body(json!({ "name": alias, "indexes": [index] }));
-        self.connection.send(call).await?;
-        Ok(())
+        let body = json!({ "name": alias, "indexes": [index] });
+        Ok(self.connection.put(path("aliases", alias), body).await?)
     }
 
     /// Deletes an alias when it is there. Its index stays.

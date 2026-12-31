@@ -8,4 +8,5 @@
 )]
 mod support;
 mod test_conformance;
+mod test_context;
 mod test_store;

@@ -80,41 +80,8 @@ impl SearchCollection {
         }
     }
 
-    /// Sends a search and reads all pages of its answer.
     async fn documents(&self, body: JsonMap, top: usize) -> Result<Vec<JsonMap>> {
-        let mut body = Value::Object(body);
-        let mut found = Vec::new();
-        loop {
-            let path = format!("{}/docs/search.post.search", self.index());
-            let call = Call::new(Method::POST, path).body(body.clone());
-            let call = self.connection.identify(call).await?;
-            let mut answer = self.connection.send(call).await?.body;
-            let Some(Value::Array(page)) = answer.get_mut("value").map(Value::take) else {
-                return Err(invalid("has no list of documents").into());
-            };
-            let is_empty = page.is_empty();
-            for document in page {
-                let Value::Object(document) = document else {
-                    return Err(invalid("has a document that is not an object").into());
-                };
-                found.push(document);
-            }
-            let next = answer
-                .get_mut("@search.nextPageParameters")
-                .map(Value::take);
-            match next {
-                Some(next @ Value::Object(_)) if found.len() < top => {
-                    // The reader would ask for ever.
-                    if is_empty || next == body {
-                        return Err(invalid("repeats a page").into());
-                    }
-                    body = next;
-                }
-                _ => break,
-            }
-        }
-        found.truncate(top);
-        Ok(found)
+        documents::search(&self.connection, &self.index(), body, top).await
     }
 
     async fn read(&self, keys: &[Key], vectors: bool) -> Result<Vec<StoredRecord>> {

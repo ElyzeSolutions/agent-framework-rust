@@ -1,4 +1,8 @@
-//! Azure AI Search as a vector store for Agent Framework for Rust.
+//! Azure AI Search for Agent Framework for Rust: a vector store, and providers that give the model what the service knows.
+//!
+//! - [`AzureSearchStore`] is the store.
+//! - [`AzureSearchContext`] searches one index before each run.
+//! - [`KnowledgeBaseContext`] asks a knowledge base before each run. The service plans the search itself.
 //!
 //! [`AzureSearchStore`] implements [`VectorStore`](agent_framework_vectors::store::VectorStore) over the REST interface of the service.
 //!
@@ -55,6 +59,7 @@
 
 mod collection;
 mod connection;
+mod context;
 mod documents;
 mod field;
 mod filter;
@@ -65,6 +70,10 @@ mod store;
 mod version;
 
 pub use connection::{SEARCH_SCOPE, SearchConnection};
+pub use context::{
+    AzureSearchContext, AzureSearchContextBuilder, KnowledgeBaseContext,
+    KnowledgeBaseContextBuilder, KnowledgeModel, KnowledgeOutput, KnowledgeSource, RetrievalEffort,
+};
 pub use index::IndexOptions;
 pub use settings::AzureSearchSettings;
 pub use store::AzureSearchStore;

@@ -1,5 +1,6 @@
 //! Collections, records and answers for the tests.
 
+pub mod context;
 pub mod odata;
 pub mod server;
 pub mod wire;

@@ -91,13 +91,14 @@ async fn a_question_of_middleware_names_them_too() {
     assert_eq!(both(&asked[0]), expected("Basel"));
 }
 
-/// Asks a person about each call.
+/// Asks a person about each call, and says that the program sets another argument.
 struct Asks;
 
 impl ToolGate for Asks {
     fn check(&self, call: &ToolCall) -> GateAnswer {
         let own = Content::function_call("c1", "orders", call.arguments.clone());
-        GateAnswer::Ask(Box::new(Content::approval_request("own", own)))
+        let question = Content::approval_request("own", own).with_forced_arguments(["city"]);
+        GateAnswer::Ask(Box::new(question))
     }
 }
 

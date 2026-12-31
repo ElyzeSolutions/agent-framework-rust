@@ -14,3 +14,8 @@ pub mod code_act;
 pub mod process;
 pub mod sandbox;
 pub mod shell;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

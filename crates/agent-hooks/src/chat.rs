@@ -34,8 +34,8 @@ impl Middleware<ChatContext> for ChatSeam {
             let model = model.unwrap_or_else(|| NO_MODEL.to_owned());
             show_request(context, &run, &model).await?;
 
-            // The save of this call waits for this answer, not for the one of the whole run: what the model said and the hooks
-            // allowed happened, also when the last answer does not go out.
+            // The save of this call waits for this answer. When the model asks for tools, it does not wait for `output`: what the
+            // hooks allowed happened, also when the last answer does not go out.
             let own = context.metadata.get::<SaveGate>().cloned();
             let gate = own.clone().or_else(|| run.outer_gate.clone());
             let gate = gate.map_or_else(SaveGate::new, SaveGate::inside);
@@ -147,10 +147,11 @@ impl Check<ChatResponse> for Answer {
             let Some(mut saves) = self.saves.take() else {
                 return Ok(());
             };
-            match self.seen.take() {
-                Some((seen, allowed)) => saves.release_changed(&seen, allowed).await,
-                None => saves.release().await,
+            if let Some((seen, allowed)) = self.seen.take() {
+                saves.change(&seen, &allowed);
             }
+            // The last text of the run waits for `output` too.
+            saves.release_call(&self.run.gate).await
         })
     }
 

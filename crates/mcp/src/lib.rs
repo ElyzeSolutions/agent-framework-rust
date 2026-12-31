@@ -70,3 +70,8 @@ pub use skills::{
 };
 pub use tasks::TaskOptions;
 pub use toolset::{McpReport, McpToolset};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

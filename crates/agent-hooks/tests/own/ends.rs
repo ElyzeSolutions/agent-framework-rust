@@ -4,6 +4,7 @@ use std::future::pending;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_agent::ChatAgent;
 use agent_framework_agent_hooks::sdk::{
     AgentContext, AgentContextBuilder, ApprovalRequest, ApprovalResolution, ApprovalResolver,
     EnforcementMode, InterceptionEmitter, Interceptor, Verdict,
@@ -16,8 +17,8 @@ use async_trait::async_trait;
 use serde_json::Value;
 use tokio::sync::Notify;
 
-use crate::guards::{Allow, guard};
-use crate::runs::{Weather, agent, asks_weather, play, stored, weather_agent};
+use crate::guards::{Allow, deny, guard};
+use crate::runs::{Weather, agent, asks_weather, hooks, play, stored, weather_agent};
 
 /// All points of a run before its last event.
 const POINTS: [&str; 7] = [
@@ -221,4 +222,42 @@ async fn a_person_who_never_answers_ends_the_run() {
     let reason = play(agent.run("weather?"), false).await.reason();
     assert_eq!(reason, "host_error:approval_unresolved");
     assert_eq!(weather.places(), [""; 0]);
+}
+
+#[tokio::test]
+async fn a_refused_last_text_does_not_stay_in_a_history_of_each_call() {
+    let session = Session::new();
+    let client = FakeClient::new([say("private")]);
+    let agent = ChatAgent::builder(client).save_each_call(true);
+    let agent = agent.middleware(hooks(deny("output", "egress_blocked")));
+    let agent = agent.build().unwrap();
+    let end = play(agent.run("hello").session(&session), false).await;
+    assert_eq!(end.reason(), "egress_blocked");
+    assert_eq!(stored(&session, "in_memory"), ["hello"]);
+}
+
+/// The hook at `output` still thinks, so nobody allowed the text.
+#[tokio::test]
+async fn a_stop_at_the_output_leaves_no_last_text() {
+    for by in [By::Drop, By::Stop] {
+        let session = Session::new();
+        let hangs = Hangs::at("output");
+        let is_reached = Arc::clone(&hangs.is_reached);
+        let set = AgentHooks::new().interceptor(hangs).timeout(None);
+        let agent = ChatAgent::builder(FakeClient::new([say("private")])).save_each_call(true);
+        let agent = agent.middleware(set.middleware().unwrap()).build().unwrap();
+        let (token, copy) = (StopToken::new(), session.clone());
+        let stop = token.clone();
+        let work = tokio::spawn(async move {
+            let run = agent.run("hello").session(&copy).stop(&stop);
+            play(run, true).await.error()
+        });
+        in_time(is_reached.notified()).await;
+        match by {
+            By::Drop => work.abort(),
+            By::Stop => token.stop("enough"),
+        }
+        let _ = in_time(work).await;
+        assert_eq!(stored(&session, "in_memory"), ["hello"], "{by:?}");
+    }
 }

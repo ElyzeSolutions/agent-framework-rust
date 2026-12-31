@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "In Rust the program names the model that designs a surface, so there is no agent from which it cannot be taken."
+tests = ["ag-ui/tests/ag_ui/test_a2ui.py::test_plan_injection_skips_when_no_client_inferable"]
+
+[[exclude]]
+reason = "Python looks for a method of the agent that starts a conversation. In Rust it is a setting of the endpoint, so the agent for surfaces has nothing to give on."
+tests = ["ag-ui/tests/ag_ui/test_a2ui.py::test_a2ui_agent_conditionally_delegates_conversation_creation"]
+
+[[exclude]]
+reason = "The test looks for an old name that Python removed and for names that load late. The Rust crate never had the name, and all its names are there at compile time."
+tests = ["ag-ui/tests/ag_ui/test_a2ui.py::test_facade_no_longer_advertises_removed_context_agent"]

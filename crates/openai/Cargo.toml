@@ -1,23 +1,31 @@
 [package]
 name = "agent-framework-rust-openai"
-description = "The clients of the OpenAI APIs for Agent Framework for Rust: Responses, Chat Completions and Embeddings"
+description = "The clients of the OpenAI APIs for Agent Framework for Rust: Responses, Chat Completions, embeddings, images, speech, live sessions, files and vector stores"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-openai"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "openai", "chat"]
+categories = ["artificial-intelligence", "api-bindings"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_openai"
 
 [features]
-default = ["reqwest"]
+default = ["realtime", "reqwest"]
 # Make a client with the ready transport, from a key or from settings.
 reqwest = ["agent-framework-rust-transport/reqwest"]
+# The ready transport opens web sockets too, for live sessions.
+realtime = ["agent-framework-rust-transport/websocket"]
 
 [dependencies]
 agent-framework-rust-core = { workspace = true }
+agent-framework-rust-media = { workspace = true }
 agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
 base64.workspace = true
 bytes.workspace = true
@@ -29,12 +37,14 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-agent.workspace = true
-agent-framework-rust-compaction.workspace = true
-agent-framework-rust-core = { workspace = true, features = ["testkit"] }
-agent-framework-rust-security.workspace = true
-agent-framework-rust-telemetry.workspace = true
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-ag-ui = { path = "../ag-ui", default-features = false }
+agent-framework-rust-agent = { path = "../agent" }
+agent-framework-rust-compaction = { path = "../compaction" }
+agent-framework-rust-core = { path = "../core", features = ["testkit"] }
+agent-framework-rust-security = { path = "../security" }
+agent-framework-rust-telemetry = { path = "../telemetry" }
+agent-framework-rust-testkit = { path = "../testkit" }
+agent-framework-rust-workflows = { path = "../workflows" }
 schemars.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 

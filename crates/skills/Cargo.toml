@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-skills"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "skills", "tools"]
+categories = ["artificial-intelligence", "config"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_skills"
@@ -43,7 +48,7 @@ tracing.workspace = true
 rustix = { version = "1", features = ["fs"], optional = true }
 
 [dev-dependencies]
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-testkit = { path = "../testkit" }
 futures-util.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

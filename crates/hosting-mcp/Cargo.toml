@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-hosting-mcp"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "mcp", "server"]
+categories = ["artificial-intelligence", "web-programming::http-server"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_hosting_mcp"
@@ -35,10 +40,10 @@ tokio = { workspace = true, features = ["macros"] }
 tracing.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-agent.workspace = true
-agent-framework-rust-mcp.workspace = true
-agent-framework-rust-testkit.workspace = true
-agent-framework-rust-workflows.workspace = true
+agent-framework-rust-agent = { path = "../agent" }
+agent-framework-rust-mcp = { path = "../mcp" }
+agent-framework-rust-testkit = { path = "../testkit" }
+agent-framework-rust-workflows = { path = "../workflows" }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 rmcp = { version = "3.17", default-features = false, features = ["client", "server"] }
 schemars.workspace = true

@@ -35,3 +35,8 @@ mod workflow;
 pub use host::InvocationsHost;
 pub use request::InvocationRequest;
 pub use workflow::InvocationsWorkflowHost;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

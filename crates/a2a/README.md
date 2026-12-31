@@ -1,0 +1,33 @@
+# agent-framework-rust-a2a
+
+Agents on other machines over the A2A protocol (Agent to Agent), and a server that offers an agent to others.
+
+```rust,no_run
+use agent_framework_a2a::A2AAgent;
+use agent_framework_core::types::Result;
+use agent_framework_core::{AgentExt, Session};
+
+async fn ask() -> Result<String> {
+    let agent = A2AAgent::builder().url("https://agents.example/guide").build().await?;
+    let session = Session::new();
+    let answer = agent.run("What is the capital of France?").session(&session).await?;
+    Ok(answer.text())
+}
+```
+
+## Features
+
+- `client`: the agent on another machine. On by default.
+- `server`: `A2AServer`, with routes for `axum`. On by default.
+- `hosting`: the conversions for a server of your own. On by default.
+- `workflows`: the same for a workflow.
+
+## More
+
+This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package
+[`agent-framework-rust`](https://crates.io/crates/agent-framework-rust) with its feature `a2a`.
+
+[The differences from Microsoft Agent Framework for Python](https://github.com/ElyzeSolutions/agent-framework-rust/blob/main/docs/differences.md#a2a-protocol) have their reasons in one list.
+
+This is an independent project. Microsoft did not make, review or endorse it. The license is Apache-2.0, and `NOTICE` names the projects
+that this work is based on.

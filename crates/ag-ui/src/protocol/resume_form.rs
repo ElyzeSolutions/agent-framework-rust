@@ -1,10 +1,10 @@
-//! Old forms of the field `resume`.
+//! Old forms of the questions and the answers in a request.
 
 use agent_framework_core::types::JsonMap;
 use serde::{Deserialize, Deserializer, de};
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use super::ResumeEntry;
+use super::{Interrupt, ResumeEntry};
 use crate::json::{first, text_of};
 
 /// Names in an entry that are not a part of the answer.
@@ -16,6 +16,30 @@ const NOT_PAYLOAD: [&str; 6] = [
     "type",
     "status",
 ];
+
+/// Reads the questions that a client knows, also in the old form.
+pub(crate) fn read_questions<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Vec<Interrupt>>, D::Error> {
+    let questions = Option::<Vec<Value>>::deserialize(deserializer)?;
+    let read = |questions: Vec<Value>| questions.into_iter().map(read_question).collect();
+    questions.map(read).transpose().map_err(de::Error::custom)
+}
+
+/// Reads one question. The old form has `type` in place of `reason`.
+pub(crate) fn read_question(mut question: Value) -> serde_json::Result<Interrupt> {
+    if let Some(fields) = question.as_object_mut()
+        && !fields.contains_key("reason")
+    {
+        let reason = match fields.remove("type") {
+            None | Some(Value::Null) => json!("input_required"),
+            Some(kind) if kind == "request_info" => json!("input_required"),
+            Some(kind) => kind,
+        };
+        fields.insert("reason".to_owned(), reason);
+    }
+    serde_json::from_value(question)
+}
 
 /// Reads `resume`: a list of entries, an object around it, or one entry alone.
 pub(crate) fn read_answer_list<'de, D: Deserializer<'de>>(

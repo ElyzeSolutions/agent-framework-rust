@@ -4,6 +4,7 @@
 mod errors;
 mod journal;
 mod options;
+mod seats;
 mod sessions;
 mod shelf;
 mod web;

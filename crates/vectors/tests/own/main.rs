@@ -3,6 +3,7 @@
 
 mod faulty;
 mod history;
+mod shared_cache;
 mod test_conformance;
 mod test_http;
 mod test_values;

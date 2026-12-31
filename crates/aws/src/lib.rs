@@ -23,3 +23,8 @@ pub use frame::{BrokenFrame, Failure, Frame};
 pub use frame_reader::FrameReader;
 pub use profile::Profile;
 pub use transport::{Login, SigningTransport};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

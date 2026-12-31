@@ -88,3 +88,8 @@ fn limited(value: i64, name: &str, smallest: i64, biggest: i64) -> Result<i64> {
     }
     wrong(format!("{name} must be between {smallest} and {biggest}."))
 }
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

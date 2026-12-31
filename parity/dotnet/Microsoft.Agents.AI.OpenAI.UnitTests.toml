@@ -16,6 +16,13 @@ new = [
   "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::NonStreamingExecution_MarksOpenAIFeatureUsageAsync",
   # openai: a streamed run of an agent that nobody reads sends no model request and does not mark the OpenAI bit. The first read sends exactly one request, also when the answer is empty. Two details follow Python and not .NET: the bit of the agent itself (0) is already set by the call of `run`, and an empty answer still gives one update without content. Python proves the rule only below the agent: no request in `test_close_before_start_does_not_call_provider` (chat client), the mark in a Chat Completions test.
   "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::StreamingExecution_IsColdAndMarksOpenAIFeatureUsageAsync",
+  # hosting-openai: each update of a run becomes one chunk of Chat Completions. Three updates give three chunks, in their order.
+  "ChatClient/AsyncStreamingChatCompletionUpdateCollectionResultTests.cs::AsyncStreamingChatCompletionUpdateCollectionResultTests::IterateCollection_YieldsUpdatesAsync",
+  "ChatClient/AsyncStreamingChatCompletionUpdateCollectionResultTests.cs::AsyncStreamingChatCompletionUpdateCollectionResultTests::IterateCollection_WithMultipleUpdates_YieldsAllUpdatesAsync",
+  # hosting-openai: an answer of any agent becomes an answer of Chat Completions with its id, time, end and counts.
+  "Extensions/AgentResponseExtensionsTests.cs::AgentResponseExtensionsTests::AsOpenAIChatCompletion_WithNonChatCompletionRawRepresentation_ConvertsChatResponse",
+  # hosting-openai: an answer of any agent becomes an answer of the Responses API with its id and one message.
+  "Extensions/AgentResponseExtensionsTests.cs::AgentResponseExtensionsTests::AsOpenAIResponse_WithNonResponseResultRawRepresentation_ConvertsChatResponse",
 ]
 
 # The Python test with the same behavior.
@@ -134,4 +141,18 @@ tests = [
 reason = "Python behaves differently: when only an old usage token was in `User-Agent`, Python sends an empty header and .NET removes the header. The removal of the token itself is proven by the Python test `test_remove_feature_token_strips_standalone_token`."
 tests = [
   "UserAgentPolicyTests.cs::UserAgentPolicyTests::AzureOpenAIFeaturePolicy_RequestWithoutRecordedUsageDropsStaleFeatureOnlyUserAgentAsync",
+]
+
+[[skip]]
+reason = "C# only: the test calls two methods of a base class of the OpenAI SDK for .NET, for the pages of a list. A Rust stream has no such class."
+tests = [
+  "ChatClient/AsyncStreamingChatCompletionUpdateCollectionResultTests.cs::AsyncStreamingChatCompletionUpdateCollectionResultTests::GetContinuationToken_ReturnsNull",
+  "ChatClient/AsyncStreamingChatCompletionUpdateCollectionResultTests.cs::AsyncStreamingChatCompletionUpdateCollectionResultTests::GetRawPagesAsync_ReturnsSinglePageAsync",
+]
+
+[[skip]]
+reason = "C# only: the test compares two references to one object of the OpenAI SDK for .NET. Rust has no such SDK object: `completion_from_run` and `responses_from_run` always write the answer of the framework, and the answer of the provider stays in `raw`."
+tests = [
+  "Extensions/AgentResponseExtensionsTests.cs::AgentResponseExtensionsTests::AsOpenAIChatCompletion_WithChatCompletionRawRepresentation_ReturnsChatCompletion",
+  "Extensions/AgentResponseExtensionsTests.cs::AgentResponseExtensionsTests::AsOpenAIResponse_WithResponseResultRawRepresentation_ReturnsOriginalInstance",
 ]

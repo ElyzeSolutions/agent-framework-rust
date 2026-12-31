@@ -33,3 +33,8 @@ pub use memory::{FoundryMemory, FoundryMemoryBuilder};
 pub use project::FoundryProject;
 #[cfg(feature = "toolbox")]
 pub use toolbox::{FoundryToolbox, FoundryToolboxBuilder};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

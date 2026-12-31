@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-engine"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "chat", "tools"]
+categories = ["artificial-intelligence", "asynchronous"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_engine"
@@ -23,8 +28,8 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-core = { workspace = true, features = ["schema"] }
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-core = { path = "../core", features = ["schema"] }
+agent-framework-rust-testkit = { path = "../testkit" }
 schemars.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
 

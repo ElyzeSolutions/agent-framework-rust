@@ -13,6 +13,7 @@ use agent_framework_core::types::Result;
 
 pub use client::HttpClient;
 pub use handler::DefaultHttpRequestHandler;
+#[cfg(feature = "mcp")]
 pub(crate) use handler::check_headers;
 
 pub(crate) use address::{Allowed, without_secrets};

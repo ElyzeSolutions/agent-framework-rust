@@ -10,6 +10,7 @@ mod error;
 mod exposed;
 mod function;
 mod json;
+mod limits;
 mod list;
 mod output;
 mod parts;
@@ -111,6 +112,8 @@ pub struct ToolSpec {
     pub kind: Option<String>,
     /// Beside others, or alone.
     pub execution: Execution,
+    /// A call also runs while another call of the same answer waits for the host, see [`Tool::immediate`].
+    pub is_immediate: bool,
     /// The call counts for the limit of tool calls of a run.
     pub counts: bool,
     /// The most calls in the life of the tool.

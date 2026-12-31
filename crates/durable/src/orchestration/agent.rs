@@ -136,11 +136,10 @@ impl OrchestratedAgent {
             return Ok(RunAnswer::of(answer));
         }
         let answer = context.call_entity(&entity, RUN, Some(&input))?;
-        let answer = read(answer)?.with_value(request.response_format.as_ref(), true);
-        Ok(answer.ok_or_else(|| invalid("The answer of the durable agent has another form."))?)
+        Ok(read_for(request, answer)?)
     }
 
-    fn entity(&self, session: &DurableSession) -> Result<EntityId> {
+    pub(super) fn entity(&self, session: &DurableSession) -> Result<EntityId> {
         let address = session.address()?;
         // A random address here would be another one each time the code runs again.
         let address = address.ok_or_else(|| {
@@ -158,6 +157,12 @@ pub(super) fn now(context: &Orchestration<'_, '_>) -> anyhow::Result<DateTime<Ut
     let nanos = u32::try_from(time.nanos).unwrap_or_default();
     DateTime::from_timestamp(time.seconds, nanos)
         .ok_or_else(|| anyhow::anyhow!("the orchestration has no valid time"))
+}
+
+/// The answer to this request.
+pub(super) fn read_for(request: &RunRequest, answer: Value) -> Result<RunAnswer> {
+    let answer = read(answer)?.with_value(request.response_format.as_ref(), true);
+    answer.ok_or_else(|| invalid("The answer of the durable agent has another form."))
 }
 
 /// The errors do not show the text. A newer program can name a version, and then this program does not guess.

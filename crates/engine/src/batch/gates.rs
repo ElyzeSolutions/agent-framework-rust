@@ -64,8 +64,7 @@ fn one(call: &Content, run: &Run, look: Look, approval: Option<String>) -> Optio
     if look == Look::Released && !is_for_host {
         return None;
     }
-    let tool = tool.or(host_tool)?;
-    let prepared = prepare(&run.tool_context(), call, tool.clone(), approval).call;
+    let prepared = prepare(&run.tool_context(), call, tool.or(host_tool)?, approval).call;
     let prepared = if is_for_host {
         prepared.for_host()
     } else {
@@ -90,7 +89,7 @@ fn one(call: &Content, run: &Run, look: Look, approval: Option<String>) -> Optio
         GateAnswer::Answer(contents) => answered(result::of(call, contents), false, false),
         GateAnswer::End(contents) => answered(result::of(call, contents), true, true),
         GateAnswer::Refuse(text) => answered(result::text(call, text), true, false),
-        GateAnswer::Ask(question) => match request(call, &question, &tool) {
+        GateAnswer::Ask(question) => match request(call, prepared.tool(), &question) {
             Some(request) => Gated::Ask(Box::new(request)),
             None => answered(result::text(call, BROKEN), true, false),
         },
@@ -122,7 +121,7 @@ fn first_answer(gates: &[std::sync::Arc<dyn ToolGate>], call: &ToolCall, look: L
 }
 
 /// The question of a gate about exactly this call. `None`: it is no question.
-fn request(call: &Content, question: &Content, tool: &Tool) -> Option<Content> {
+fn request(call: &Content, tool: &Tool, question: &Content) -> Option<Content> {
     let id = &question.as_approval_request()?.id;
     let mut request = approval_request(call.clone(), None);
     if !id.is_empty()
@@ -133,5 +132,6 @@ fn request(call: &Content, question: &Content, tool: &Tool) -> Option<Content> {
     request
         .additional_properties
         .extend(question.additional_properties.clone());
+    // They come last: a gate cannot hide that the program sets an argument.
     Some(with_forced(request, tool))
 }

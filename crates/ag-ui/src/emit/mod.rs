@@ -19,12 +19,21 @@ use crate::predict::{PredictState, Prediction};
 use crate::protocol::{Event, EventKind};
 use flow::{Calls, OpenText, Reasoning, Segments, ToolMessage};
 
-pub(crate) use approval::{interrupt_id, is_hosted, is_replacement};
+pub(crate) use approval::{interrupt_id, is_hosted, is_recorded, is_replacement, own_arguments};
 pub(crate) use interrupt::approval_interrupt;
 pub use interrupt::{canonical_interrupt, run_finished};
 pub(crate) use results::ScreenResult;
 pub(crate) use schema::{approval_schema, steps_schema};
 pub(crate) use snapshot::messages_event;
+
+/// Who has the calls that wait for a yes in a record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Asker {
+    /// The agent of this run. The server can write its record.
+    Agent,
+    /// An agent inside a workflow. Only this agent can write its record.
+    InWorkflow,
+}
 
 /// Turns the contents of one run into events, in the order in which they come.
 ///
@@ -53,6 +62,7 @@ pub struct EventWriter {
     is_waiting: bool,
     hides_text: bool,
     confirms: bool,
+    asker: Asker,
     max_screen_bytes: usize,
 }
 
@@ -78,6 +88,7 @@ impl EventWriter {
             is_waiting: false,
             hides_text: false,
             confirms: true,
+            asker: Asker::Agent,
             max_screen_bytes: MAX_HOST_HISTORY_BYTES,
         }
     }
@@ -100,6 +111,14 @@ impl EventWriter {
     #[must_use]
     pub fn confirm(mut self, is_on: bool) -> Self {
         self.confirms = is_on;
+        self
+    }
+
+    /// Says that the agent keeps its questions itself, as a workflow does.
+    pub(crate) fn of_workflow(mut self, is_on: bool) -> Self {
+        if is_on {
+            self.asker = Asker::InWorkflow;
+        }
         self
     }
 

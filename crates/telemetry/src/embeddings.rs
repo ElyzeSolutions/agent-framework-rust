@@ -56,6 +56,7 @@ impl ObservedEmbeddingClient {
                 provider: info.provider.as_deref().unwrap_or_default(),
                 model: model.or(info.default_model.as_deref()),
                 address: info.url.as_deref(),
+                ..Start::default()
             },
         );
         let dimensions = options.dimensions.or(info.default_dimensions);

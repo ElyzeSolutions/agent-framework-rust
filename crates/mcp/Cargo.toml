@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-mcp"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "mcp", "protocol"]
+categories = ["artificial-intelligence", "network-programming"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_mcp"
@@ -55,9 +60,9 @@ tokio = { workspace = true, features = ["process", "rt", "sync", "time"] }
 tracing.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-agent.workspace = true
-agent-framework-rust-core = { workspace = true, features = ["testkit"] }
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-agent = { path = "../agent" }
+agent-framework-rust-core = { path = "../core", features = ["testkit"] }
+agent-framework-rust-testkit = { path = "../testkit" }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "test-util"] }
 
 [lints]

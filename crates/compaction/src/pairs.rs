@@ -95,7 +95,7 @@ pub(crate) fn is_success(result: &Content) -> bool {
 
 /// The calls of a tool that ended well, with their results. A call that asked for compaction before counts too.
 #[must_use]
-pub fn completed_calls(messages: &[&Message], tool: &str) -> Vec<CallPair> {
+pub(crate) fn completed_calls(messages: &[&Message], tool: &str) -> Vec<CallPair> {
     let is_tool = |place| {
         let call = content_at(messages, place).and_then(Content::as_function_call);
         call.is_some_and(|call| call.name == tool)

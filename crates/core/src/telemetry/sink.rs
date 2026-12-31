@@ -46,6 +46,11 @@ pub trait TelemetrySink: Send + Sync {
     /// Keeps a measured value.
     fn measure(&self, metric: &Metric, amount: Amount, attributes: &MetricAttributes);
 
+    /// Tells whether somebody wants the measurements. If not, the framework does not prepare them.
+    fn is_measuring(&self) -> bool {
+        true
+    }
+
     /// Sends a message. It comes only when the program allows private data.
     fn send(&self, event: MessageEvent);
 
@@ -60,6 +65,10 @@ pub(super) struct Plain;
 
 impl TelemetrySink for Plain {
     fn measure(&self, _metric: &Metric, _amount: Amount, _attributes: &MetricAttributes) {}
+
+    fn is_measuring(&self) -> bool {
+        false
+    }
 
     fn send(&self, event: MessageEvent) {
         let MessageEvent {

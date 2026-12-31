@@ -41,6 +41,10 @@ reqwest = [
   "agent-framework-rust-cosmos?/reqwest",
   "agent-framework-rust-foundry?/reqwest",
   "agent-framework-rust-foundry-local?/reqwest",
+  "agent-framework-rust-foundry-hosting?/reqwest",
+  "agent-framework-rust-foundry-hosting-a2a?/reqwest",
+  "agent-framework-rust-foundry-hosting-invocations?/reqwest",
+  "agent-framework-rust-foundry-hosting-responses?/reqwest",
   "agent-framework-rust-gemini?/reqwest",
   "agent-framework-rust-hosting-telegram?/reqwest",
   "agent-framework-rust-mem0?/reqwest",
@@ -107,7 +111,14 @@ copilotstudio = ["dep:agent-framework-rust-copilotstudio"]
 cosmos = ["dep:agent-framework-rust-cosmos", "agent-framework-rust-cosmos/vectors"]
 
 # Agents and workflows from YAML.
-declarative = ["dep:agent-framework-rust-declarative", "agent-framework-rust-declarative/mcp"]
+declarative = [
+  "dep:agent-framework-rust-declarative",
+  "agent-framework-rust-declarative/mcp",
+  "agent-framework-rust-devui?/declarative",
+]
+
+# A screen for developers: run agents and workflows on your own computer.
+devui = ["dep:agent-framework-rust-devui", "agent-framework-rust-devui/ui"]
 
 # Vectors in Azure DocumentDB.
 documentdb = ["dep:agent-framework-rust-documentdb"]
@@ -126,6 +137,18 @@ exporters = ["dep:agent-framework-rust-exporters"]
 
 # Models, agents and services of Microsoft Foundry.
 foundry = ["dep:agent-framework-rust-foundry", "agent-framework-rust-foundry/toolbox"]
+
+# The server for agents that Microsoft Foundry hosts.
+foundry-hosting = ["dep:agent-framework-rust-foundry-hosting"]
+
+# The A2A protocol for hosted agents of Microsoft Foundry.
+foundry-hosting-a2a = ["foundry-hosting", "dep:agent-framework-rust-foundry-hosting-a2a"]
+
+# The Invocations protocol for hosted agents of Microsoft Foundry.
+foundry-hosting-invocations = ["foundry-hosting", "dep:agent-framework-rust-foundry-hosting-invocations"]
+
+# The Responses protocol for hosted agents of Microsoft Foundry.
+foundry-hosting-responses = ["foundry-hosting", "dep:agent-framework-rust-foundry-hosting-responses"]
 
 # Models on this computer with Foundry Local.
 foundry-local = ["dep:agent-framework-rust-foundry-local"]
@@ -255,12 +278,17 @@ agent-framework-rust-contentunderstanding = { path = "../contentunderstanding", 
 agent-framework-rust-copilotstudio = { path = "../copilotstudio", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-cosmos = { path = "../cosmos", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-declarative = { path = "../declarative", version = "0.1.0", default-features = false, optional = true }
+agent-framework-rust-devui = { path = "../devui", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-documentdb = { path = "../documentdb", version = "0.1.0", optional = true }
 agent-framework-rust-duckdb = { path = "../duckdb", version = "0.1.0", optional = true }
 agent-framework-rust-durable = { path = "../durable", version = "0.1.0", optional = true }
 agent-framework-rust-evaluation = { path = "../evaluation", version = "0.1.0", optional = true }
 agent-framework-rust-exporters = { path = "../exporters", version = "0.1.0", optional = true }
 agent-framework-rust-foundry = { path = "../foundry", version = "0.1.0", default-features = false, optional = true }
+agent-framework-rust-foundry-hosting = { path = "../foundry-hosting", version = "0.1.0", default-features = false, optional = true }
+agent-framework-rust-foundry-hosting-a2a = { path = "../foundry-hosting-a2a", version = "0.1.0", default-features = false, optional = true }
+agent-framework-rust-foundry-hosting-invocations = { path = "../foundry-hosting-invocations", version = "0.1.0", default-features = false, optional = true }
+agent-framework-rust-foundry-hosting-responses = { path = "../foundry-hosting-responses", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-foundry-local = { path = "../foundry_local", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-gemini = { path = "../gemini", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-github-copilot = { path = "../github-copilot", version = "0.1.0", optional = true }
@@ -324,12 +352,17 @@ features = [
   "copilotstudio",
   "cosmos",
   "declarative",
+  "devui",
   "documentdb",
   "duckdb",
   "durable",
   "evaluation",
   "exporters",
   "foundry",
+  "foundry-hosting",
+  "foundry-hosting-a2a",
+  "foundry-hosting-invocations",
+  "foundry-hosting-responses",
   "foundry-local",
   "gemini",
   "github-copilot",

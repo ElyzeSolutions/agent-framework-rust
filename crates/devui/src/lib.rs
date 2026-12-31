@@ -27,3 +27,8 @@ pub use gather::{Backend, Dashboard, Gather, GatherServer, KnownEntity};
 pub use proxy::OpenAiProxy;
 pub use refusal::{Answer, Refusal};
 pub use server::{DevUi, Mode, Server};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

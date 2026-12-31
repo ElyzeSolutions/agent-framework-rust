@@ -40,7 +40,7 @@ impl Run {
                 }
             });
             if let Err(error) = kept {
-                tracing::warn!(%error, "the counters of the run are not in the session");
+                tracing::warn!(error = %self.setup.log_text(&error), "the counters of the run are not in the session");
             }
             session.remove(keys::BUDGET);
         } else if !has_requests {

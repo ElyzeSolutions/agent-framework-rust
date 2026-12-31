@@ -1,0 +1,432 @@
+[
+ {
+  "attachments": [],
+  "content": [],
+  "created_at": "2026-01-02T03:04:05.678901",
+  "id": "u1",
+  "inference_options": {},
+  "thread_id": "thr_1",
+  "type": "user_message"
+ },
+ {
+  "attachments": [
+   {
+    "id": "atc_1",
+    "metadata": {
+     "k": "v"
+    },
+    "mime_type": "application/pdf",
+    "name": "a.pdf",
+    "thread_id": "thr_1",
+    "type": "file",
+    "upload_descriptor": {
+     "headers": {
+      "x": "y"
+     },
+     "method": "PUT",
+     "url": "https://example.com/up"
+    }
+   },
+   {
+    "id": "atc_2",
+    "mime_type": "image/png",
+    "name": "a.png",
+    "preview_url": "https://example.com/a.png",
+    "type": "image"
+   }
+  ],
+  "content": [
+   {
+    "text": "Ask ",
+    "type": "input_text"
+   },
+   {
+    "data": {
+     "name": "John"
+    },
+    "group": "people",
+    "id": "tag_1",
+    "interactive": true,
+    "text": "john",
+    "type": "input_tag"
+   }
+  ],
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "u2",
+  "inference_options": {
+   "model": "m",
+   "tool_choice": {
+    "id": "search"
+   }
+  },
+  "quoted_text": "quote",
+  "thread_id": "thr_1",
+  "type": "user_message"
+ },
+ {
+  "content": [
+   {
+    "annotations": [
+     {
+      "index": 5,
+      "source": {
+       "attribution": "a",
+       "description": "d",
+       "group": "g",
+       "timestamp": "2026",
+       "title": "A page",
+       "type": "url",
+       "url": "https://example.com"
+      },
+      "type": "annotation"
+     },
+     {
+      "source": {
+       "filename": "a.pdf",
+       "title": "A file",
+       "type": "file"
+      },
+      "type": "annotation"
+     },
+     {
+      "source": {
+       "data": {
+        "k": 1
+       },
+       "icon": "user",
+       "id": "e1",
+       "inline_label": "i",
+       "interactive": true,
+       "label": "l",
+       "title": "A person",
+       "type": "entity"
+      },
+      "type": "annotation"
+     }
+    ],
+    "text": "Hello",
+    "type": "output_text"
+   },
+   {
+    "annotations": [],
+    "text": "",
+    "type": "output_text"
+   }
+  ],
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "a1",
+  "thread_id": "thr_1",
+  "type": "assistant_message"
+ },
+ {
+  "arguments": {
+   "a": [
+    1,
+    2.5,
+    "x"
+   ]
+  },
+  "call_id": "call_1",
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "c1",
+  "name": "f",
+  "status": "pending",
+  "thread_id": "thr_1",
+  "type": "client_tool_call"
+ },
+ {
+  "arguments": {},
+  "call_id": "call_2",
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "c2",
+  "name": "f",
+  "output": {
+   "b": true
+  },
+  "status": "completed",
+  "thread_id": "thr_1",
+  "type": "client_tool_call"
+ },
+ {
+  "copy_text": "Hello",
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "w1",
+  "thread_id": "thr_1",
+  "type": "widget",
+  "widget": {
+   "children": [
+    {
+     "type": "Text",
+     "value": "Hello"
+    }
+   ],
+   "key": "c",
+   "type": "Card"
+  }
+ },
+ {
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "g1",
+  "thread_id": "thr_1",
+  "type": "generated_image"
+ },
+ {
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "g2",
+  "image": {
+   "id": "img_1",
+   "url": "https://example.com/i.png"
+  },
+  "thread_id": "thr_1",
+  "type": "generated_image"
+ },
+ {
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "s1",
+  "inputs": [
+   {
+    "answer": {
+     "skipped": false,
+     "values": [
+      "A"
+     ]
+    },
+    "id": "q1",
+    "multiple": true,
+    "options": [
+     {
+      "value": "A"
+     }
+    ],
+    "question": "Which?",
+    "type": "multiple_choice"
+   },
+   {
+    "answer": {
+     "skipped": true,
+     "values": []
+    },
+    "description": "d",
+    "id": "q2",
+    "question": "Why?",
+    "type": "freeform"
+   },
+   {
+    "id": "q3",
+    "question": "Who?",
+    "type": "freeform"
+   }
+  ],
+  "status": "answered",
+  "thread_id": "thr_1",
+  "type": "structured_input"
+ },
+ {
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "t0",
+  "task": {
+   "content": "Done",
+   "icon": "check",
+   "status_indicator": "complete",
+   "title": "Step",
+   "type": "custom"
+  },
+  "thread_id": "thr_1",
+  "type": "task"
+ },
+ {
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "t1",
+  "task": {
+   "status_indicator": "none",
+   "type": "custom"
+  },
+  "thread_id": "thr_1",
+  "type": "task"
+ },
+ {
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "t2",
+  "task": {
+   "queries": [
+    "a",
+    "b"
+   ],
+   "sources": [
+    {
+     "attribution": "a",
+     "description": "d",
+     "group": "g",
+     "timestamp": "2026",
+     "title": "A page",
+     "type": "url",
+     "url": "https://example.com"
+    }
+   ],
+   "status_indicator": "none",
+   "title": "Search",
+   "title_query": "q",
+   "type": "web_search"
+  },
+  "thread_id": "thr_1",
+  "type": "task"
+ },
+ {
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "t3",
+  "task": {
+   "content": "Hm",
+   "status_indicator": "none",
+   "title": "Think",
+   "type": "thought"
+  },
+  "thread_id": "thr_1",
+  "type": "task"
+ },
+ {
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "t4",
+  "task": {
+   "sources": [
+    {
+     "filename": "a.pdf",
+     "title": "A file",
+     "type": "file"
+    }
+   ],
+   "status_indicator": "none",
+   "title": "Files",
+   "type": "file"
+  },
+  "thread_id": "thr_1",
+  "type": "task"
+ },
+ {
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "t5",
+  "task": {
+   "status_indicator": "loading",
+   "title": "Image",
+   "type": "image"
+  },
+  "thread_id": "thr_1",
+  "type": "task"
+ },
+ {
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "f1",
+  "thread_id": "thr_1",
+  "type": "workflow",
+  "workflow": {
+   "expanded": true,
+   "summary": {
+    "icon": "bolt",
+    "title": "All"
+   },
+   "tasks": [
+    {
+     "content": "Done",
+     "icon": "check",
+     "status_indicator": "complete",
+     "title": "Step",
+     "type": "custom"
+    },
+    {
+     "status_indicator": "none",
+     "type": "custom"
+    },
+    {
+     "queries": [
+      "a",
+      "b"
+     ],
+     "sources": [
+      {
+       "attribution": "a",
+       "description": "d",
+       "group": "g",
+       "timestamp": "2026",
+       "title": "A page",
+       "type": "url",
+       "url": "https://example.com"
+      }
+     ],
+     "status_indicator": "none",
+     "title": "Search",
+     "title_query": "q",
+     "type": "web_search"
+    },
+    {
+     "content": "Hm",
+     "status_indicator": "none",
+     "title": "Think",
+     "type": "thought"
+    },
+    {
+     "sources": [
+      {
+       "filename": "a.pdf",
+       "title": "A file",
+       "type": "file"
+      }
+     ],
+     "status_indicator": "none",
+     "title": "Files",
+     "type": "file"
+    },
+    {
+     "status_indicator": "loading",
+     "title": "Image",
+     "type": "image"
+    }
+   ],
+   "type": "custom"
+  }
+ },
+ {
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "f2",
+  "thread_id": "thr_1",
+  "type": "workflow",
+  "workflow": {
+   "expanded": false,
+   "summary": {
+    "duration": 3
+   },
+   "tasks": [],
+   "type": "reasoning"
+  }
+ },
+ {
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "e1",
+  "thread_id": "thr_1",
+  "type": "end_of_turn"
+ },
+ {
+  "content": {
+   "a": [
+    1,
+    "b"
+   ]
+  },
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "h1",
+  "thread_id": "thr_1",
+  "type": "hidden_context_item"
+ },
+ {
+  "content": "text",
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "h2",
+  "thread_id": "thr_1",
+  "type": "hidden_context_item"
+ },
+ {
+  "content": "text",
+  "created_at": "2026-01-02T03:04:05Z",
+  "id": "h3",
+  "thread_id": "thr_1",
+  "type": "sdk_hidden_context"
+ }
+]

@@ -7,6 +7,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{
     ChatResponse, ChatResponseUpdate, Content, Message, Result, Role,
 };
@@ -142,7 +143,7 @@ impl StoppedRun {
         if let Some(note) = note
             && let Err(error) = note.write(self.0.author.as_deref())
         {
-            tracing::error!(%error, "The question and the answer of a stopped run could not go into the session.");
+            tracing::error!(error = %log_text(&error), "The question and the answer of a stopped run could not go into the session.");
         }
         drop(lease);
         has_note
@@ -354,7 +355,8 @@ impl Unfinished {
         self.is_at_service = response.continuation_token.is_some()
             || is_of_service(response.conversation_id.as_deref());
         if response.conversation_id.as_deref() == Some(LOCAL_HISTORY_CONVERSATION) {
-            self.is_input_saved = response.raw.get::<HeldBack>().is_none();
+            let held = response.raw.get::<HeldBack>();
+            self.is_input_saved = held.is_none_or(HeldBack::is_saved);
             self.made = Made::Saved(open_calls(&response.messages));
         } else if self.run.keeps_each_end() {
             self.made = Made::Whole {

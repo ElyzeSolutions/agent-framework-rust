@@ -7,6 +7,7 @@ use a2a::{
     TaskState, TaskStatus,
 };
 use a2a_server::ExecutorContext;
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{
     AgentResponse, Error, ErrorKind, JsonMap, Message, Result, Role,
 };
@@ -234,7 +235,7 @@ async fn in_session(
         (Ok(answer), saved) => saved.map(|()| answer),
         (Err(error), saved) => {
             if let Err(second) = saved {
-                tracing::warn!(error = %second, "the session of a failed run was not saved");
+                tracing::warn!(error = %log_text(&second), "the session of a failed run was not saved");
             }
             Err(error)
         }
@@ -288,7 +289,7 @@ fn new_task(order: &Order) -> Task {
 }
 
 fn log(error: &Error) {
-    tracing::error!(%error, "A2AExecutor encountered an error during execution.");
+    tracing::error!(error = %log_text(error), "A2AExecutor encountered an error during execution.");
 }
 
 fn failure_text(told: Option<&Error>) -> &str {

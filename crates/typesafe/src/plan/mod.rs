@@ -9,6 +9,7 @@ mod tool;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use agent_framework_core::telemetry::log_private;
 use agent_framework_core::types::{Error, JsonMap, Letters, spaced_json};
 use agent_framework_core::{Tool, ToolChoice, ToolMode};
 use serde_json::{Value, json};
@@ -122,7 +123,7 @@ impl ToolCallPlan {
                 Err(Refusal::Request(error)) => return Err(error),
                 Err(Refusal::Tool(Unfit(reason))) => {
                     let name = tool.name();
-                    tracing::warn!(tool = name, reason, "Excluding unsupported TypeSafe tool");
+                    tracing::warn!(tool = name, reason = %log_private(&reason), "Excluding unsupported TypeSafe tool");
                     unfit.push(format!("{name}: {reason}"));
                 }
             }

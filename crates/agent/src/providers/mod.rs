@@ -1,13 +1,18 @@
 //! The context providers of an agent, and the order in which they work.
 
+mod filtered;
 mod save;
 
 use std::sync::Arc;
 
 use agent_framework_core::transcript::{MessageList, Origin, Transcript};
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
-use agent_framework_core::{ContextProvider, FinishedTurn, History, Session, Turn, keys};
+use agent_framework_core::{
+    ChatOptions, ContextProvider, FinishedTurn, History, MessageFilter, Session, Turn, keys,
+};
+use agent_framework_engine::{HeldAnswer, SaveGate};
 
+pub use filtered::FilteredProvider;
 pub use save::SavedPart;
 
 use crate::{SessionHistory, remove_finished_approvals};
@@ -198,6 +203,40 @@ impl Providers {
         Ok(())
     }
 
+    /// The same as [`after_run`](Self::after_run) for a run that no store has yet, when a middleware can hold the saves back. Behind a
+    /// closed gate the providers wait for the decision. Without a yes they never see the answer, and after a change they get only the
+    /// changed one.
+    ///
+    /// # Errors
+    ///
+    /// A provider failed. The error of one that waited goes to the middleware.
+    pub async fn finish(
+        &self,
+        mut turn: FinishedTurn,
+        end: RunEnd,
+        gate: Option<&SaveGate>,
+    ) -> Result<()> {
+        let input_saved = || Ok(());
+        let mode = HistoryMode::AtEnd;
+        let Some(gate) = gate else {
+            return self.after_run(&turn, mode, end, &input_saved).await;
+        };
+        let messages = turn.answer.messages.clone();
+        let held = if end == RunEnd::Turn {
+            HeldAnswer::sum(messages)
+        } else {
+            HeldAnswer::new(messages)
+        };
+        let (allowed, providers) = (held.clone(), self.clone());
+        let work = async move {
+            if let Some(messages) = allowed.changed() {
+                turn.answer.messages = messages;
+            }
+            providers.after_run(&turn, mode, end, &input_saved).await
+        };
+        gate.save_answer(held, work).await
+    }
+
     /// The list of messages for the loop: first the ones of the providers, then the input. Each message knows where it comes from, so
     /// an old message can never answer a question or start a tool.
     #[must_use]
@@ -223,6 +262,22 @@ impl Providers {
 
 /// Loads a history for the model. Questions about approvals that are answered already do not go to it.
 async fn load(history: &History, session: &Session) -> Result<Vec<Message>> {
-    let messages = history.store.load(session).await?;
-    Ok(remove_finished_approvals(messages))
+    let messages = remove_finished_approvals(history.store.load(session).await?);
+    Ok(MessageFilter::apply(
+        history.filter_loaded.as_ref(),
+        messages,
+    ))
+}
+
+/// Adds the instructions and the tools of the providers to these options.
+pub(crate) fn with_additions(options: &ChatOptions, turn: &mut Turn) -> ChatOptions {
+    let mut options = options.clone();
+    for more in std::mem::take(&mut turn.instructions) {
+        options.instructions = Some(match options.instructions.take() {
+            Some(known) => known.join(more),
+            None => more,
+        });
+    }
+    options.tools.append(&mut turn.tools);
+    options
 }

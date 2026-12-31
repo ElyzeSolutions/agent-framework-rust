@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::Content;
 
 use super::book::Book;
@@ -39,7 +40,11 @@ impl ApprovalStore {
         let checked = check_cancelled(&book, thread, cancelled)
             .and_then(|closed| Ok((closed, check_all(&book, thread, decisions)?)));
         let ((closed, closed_before), checked) = checked.inspect_err(|error| {
-            tracing::info!(approval_event = "authority_failure", "{error}");
+            tracing::info!(
+                approval_event = "authority_failure",
+                error = %log_text(error),
+                "the answer does not fit the open questions"
+            );
         })?;
         let mut decided = Decided::default();
         for decision in checked {
@@ -70,8 +75,12 @@ impl ApprovalStore {
         decided: &mut Decided,
     ) -> Result<(), ApprovalError> {
         let approval = book.get_mut(id)?;
-        approval.decision = Some(decision.clone());
         let owner = approval.question.owner;
+        if decision.is_yes && owner == ApprovalOwner::Unavailable {
+            // Nobody here can run it. The question stays open as it was, without this decision.
+            return Ok(());
+        }
+        approval.decision = Some(decision.clone());
         if !decision.is_yes && owner != ApprovalOwner::Deferred {
             let result = rejection(&approval.question.call_id);
             let results = vec![result.clone()];
@@ -80,14 +89,10 @@ impl ApprovalStore {
             book.log("rejection", id);
             return Ok(());
         }
-        if decision.is_yes {
-            if let Some(arguments) = &decision.arguments {
-                approval.question.arguments.clone_from(arguments);
-            }
-            // Nobody here can run it. The question stays open.
-            if owner == ApprovalOwner::Unavailable {
-                return Ok(());
-            }
+        if decision.is_yes
+            && let Some(arguments) = &decision.arguments
+        {
+            approval.question.arguments.clone_from(arguments);
         }
         decided.permits.push(approval.permit());
         book.hold(id, ApprovalStatus::Claimed);
@@ -229,12 +234,18 @@ impl ApprovalStore {
         Ok(())
     }
 
-    /// The agent asks again about the same call, for example because the arguments changed. Only the new id counts.
+    /// The agent asks again about the same call, for example because the arguments changed. Only the new id counts, and a yes is for
+    /// the arguments of the new question.
     ///
     /// # Errors
     ///
     /// The approval is not in use, or the id belongs to another question.
-    pub fn ask_again(&self, permit: &Permit, request_id: &str) -> Result<(), ApprovalError> {
+    pub fn ask_again(
+        &self,
+        permit: &Permit,
+        request_id: &str,
+        arguments: &str,
+    ) -> Result<(), ApprovalError> {
         let mut book = self.open();
         let approval = book.get(permit.approval)?;
         if !matches!(
@@ -261,6 +272,7 @@ impl ApprovalStore {
         approval.question.aliases = vec![request_id.to_owned()];
         approval.question.request_id = Some(request_id.to_owned());
         approval.question.asks_client = true;
+        arguments.clone_into(&mut approval.question.arguments);
         request_id.clone_into(&mut approval.active_id);
         approval.decision = None;
         book.wait_again(permit.approval, self.clock.now(), true, &self.limits);

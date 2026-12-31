@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use agent_framework_core::Values;
 use agent_framework_core::types::{Content, JsonMap};
-use agent_framework_mcp::Notice;
+use agent_framework_mcp::{McpServerBuilder, Notice};
 use http::{HeaderMap, HeaderValue};
 use serde_json::{Value, json};
 
@@ -50,6 +50,11 @@ async fn a_result_has_a_limit_for_the_number_of_its_contents() {
     assert!(note.contains(" 7 parts are missing"), "{note}");
 }
 
+/// A server whose lines the log may show.
+fn shown(fake: &FakeServer) -> McpServerBuilder {
+    fake.builder().traces_sensitive_data(true)
+}
+
 fn say(fake: &FakeServer, line: &str) {
     let (level, data) = ("warning".to_owned(), line.into());
     fake.tell(Notice::Log { level, data });
@@ -60,7 +65,7 @@ async fn each_part_of_a_header_stays_out_of_the_log() {
     let fake = FakeServer::new().with_tools([tool("a")]);
     let cookie = "theme=dark; session=first-secret; id=\"second-secret\", third-secret; lang=fr";
     let headers = [(http::header::COOKIE, HeaderValue::from_static(cookie))];
-    let builder = fake.builder().headers(HeaderMap::from_iter(headers));
+    let builder = shown(&fake).headers(HeaderMap::from_iter(headers));
     let server = builder.build().unwrap();
     server.connect(&Values::new()).await.unwrap();
     let (recorder, _guard) = Recorder::start();
@@ -79,7 +84,7 @@ async fn each_part_of_a_header_stays_out_of_the_log() {
 #[tokio::test(start_paused = true)]
 async fn a_server_cannot_fill_the_log() {
     let fake = FakeServer::new().with_tools([tool("a")]);
-    let server = fake.server();
+    let server = shown(&fake).build().unwrap();
     server.connect(&Values::new()).await.unwrap();
     let (recorder, _guard) = Recorder::start();
     for _ in 0..100_000 {

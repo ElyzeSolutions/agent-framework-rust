@@ -1,3 +1,5 @@
+mod filters;
+
 use agent_framework_agent::{ChatAgent, ChatAgentBuilder};
 use agent_framework_core::types::Message;
 use agent_framework_core::{AgentExt as _, Instructions};

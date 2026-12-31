@@ -74,7 +74,7 @@ pub(crate) async fn answer(host: &dyn McpHost, questions: JsonMap) -> Result<Jso
                     Some(Value::Object(params)) => params.clone(),
                     _ => JsonMap::new(),
                 };
-                Value::Object(host.sample(params).await?)
+                Value::Object(host.sample_for_call(params).await?)
             }
             // Nobody can fill a form of the server here, and the program gives it no folders.
             Some("elicitation/create") => json!({ "action": "decline" }),

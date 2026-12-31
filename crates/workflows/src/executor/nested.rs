@@ -171,6 +171,7 @@ impl SubWorkflow {
     async fn take(&self, input: DataValue, ctx: &Context<Any, Any>) -> HandlerResult {
         let open = self.workflow.open_requests().len();
         if open > 0 {
+            // Safe in a log: `open` is a number.
             warn!(
                 "WorkflowExecutor {} received a new input message while its sub-workflow ({}) still has {open} pending request(s) \
                  from an unfinished request/response cycle. The inputs share the state of the sub-workflow.",

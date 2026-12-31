@@ -2,6 +2,8 @@
 
 mod agent;
 mod files;
+#[cfg(feature = "pool")]
+mod real;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

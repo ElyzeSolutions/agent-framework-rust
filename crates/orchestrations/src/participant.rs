@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::Arc;
 
+use agent_framework_agent::ChatAgent;
 use agent_framework_core::Agent;
 use agent_framework_core::types::Result;
 use agent_framework_workflows::{AgentExecutor, Executor};
@@ -126,6 +127,12 @@ impl From<&Arc<dyn Agent>> for ParticipantName {
 impl<A: Agent + 'static> From<&Arc<A>> for ParticipantName {
     fn from(agent: &Arc<A>) -> Self {
         Self(AgentExecutor::id_of(&**agent))
+    }
+}
+
+impl From<&ChatAgent> for ParticipantName {
+    fn from(agent: &ChatAgent) -> Self {
+        Self(AgentExecutor::id_of(agent))
     }
 }
 

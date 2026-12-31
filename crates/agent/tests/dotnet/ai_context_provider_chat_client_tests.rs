@@ -1,3 +1,5 @@
+mod additions;
+
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::{AgentExt as _, ChatOptions, Tool};
 use agent_framework_testkit::{FakeClient, tool};

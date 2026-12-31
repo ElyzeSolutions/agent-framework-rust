@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll, Wake, Waker};
 
 use agent_framework_core::BoxFuture;
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Error, Result};
 use tokio::sync::oneshot;
 use tracing::{info, warn};
@@ -158,7 +159,10 @@ impl Driver {
         if let Some(saving) = self.saving.take()
             && let Err(Err(error)) = saving.done.send(result)
         {
-            warn!("The checkpoint of a step cannot be saved, and the step is gone: {error}");
+            warn!(
+                "The checkpoint of a step cannot be saved, and the step is gone: {}",
+                log_text(&error)
+            );
         }
         true
     }

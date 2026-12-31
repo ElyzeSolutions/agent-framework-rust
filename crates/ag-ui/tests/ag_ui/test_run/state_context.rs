@@ -8,7 +8,9 @@ use crate::support::*;
 /// What the agent gets for these messages with this state and these fields.
 async fn received(messages: &Value, state: &Value, fields: &Value) -> Value {
     let stub = Stub::new(&json!([]));
-    let options = AgUiOptions::new().state_schema(object(fields));
+    let options = AgUiOptions::new()
+        .state_schema(object(fields))
+        .trust_client_instructions(true);
     let input = json!({"messages": messages, "state": state});
     play(&AgUiAgent::with_options(stub.clone(), options), &input).await;
     stub.messages()

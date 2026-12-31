@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::Result;
 use agent_framework_core::{ToolSource, Values};
 
@@ -36,7 +37,7 @@ pub(super) async fn open_all(sources: &Sources) -> Result<()> {
         if let Err(error) = source.open().await {
             for opened in sources.iter().take(count).rev() {
                 if let Err(second) = opened.close().await {
-                    tracing::warn!(error = %second, "a tool source did not close after another one failed");
+                    tracing::warn!(error = %log_text(&second), "a tool source did not close after another one failed");
                 }
             }
             return Err(error);

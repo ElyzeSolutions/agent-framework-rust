@@ -67,6 +67,12 @@ pub trait Agent: Send + Sync {
         Vec::new()
     }
 
+    /// True when the agent itself remembers something between two runs, outside of the session. A workflow does. One such agent is for
+    /// one conversation, so a server must not use it for all people. An agent that wraps another one passes this on.
+    fn keeps_state(&self) -> bool {
+        false
+    }
+
     /// The keys of a session in which this agent keeps the messages. A host that saves the messages itself leaves them out.
     fn history_keys(&self) -> Vec<String> {
         Vec::new()

@@ -5,6 +5,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{AgentResponse, Message, Result};
 use agent_framework_core::{FinishedTurn, RunLease, Session};
 use agent_framework_engine::{StoppedRun, run_saved, stopped_messages};
@@ -178,7 +179,7 @@ impl Save {
             return;
         }
         if let Err(error) = self.save_stopped().await {
-            tracing::warn!(%error, "The history of a stopped run could not be saved. The next run saves it.");
+            tracing::warn!(error = %log_text(&error), "The history of a stopped run could not be saved. The next run saves it.");
         }
     }
 

@@ -176,7 +176,7 @@ pub fn options(tools: &[Tool]) -> ChatOptions {
 ///
 /// The work needs more than 20 seconds.
 #[expect(clippy::expect_used, reason = "only tests call this")]
-pub async fn in_time<F: Future>(work: F) -> F::Output {
+pub async fn in_time<F: IntoFuture>(work: F) -> F::Output {
     let limit = Duration::from_secs(20);
     let result = tokio::time::timeout(limit, work).await;
     result.expect("the work must end in time")

@@ -431,3 +431,40 @@ async fn review_partial_decision_preserves_repeated_messages() {
         .filter(|message| message.text() == "again");
     assert_eq!(repeated.count(), 2);
 }
+
+/// Two calls wait for the host. When it answered, one of them has become a call of the host too, so the other one waits again.
+#[tokio::test]
+async fn a_call_that_waits_a_second_time_is_not_lost() {
+    for conversation in [None, Some("resp_1")] {
+        let calls = vec![call("1", "free"), call("2", "moved"), call("3", "host")];
+        let client = FakeClient::new([
+            calls_on(conversation, calls),
+            calls_on(conversation, vec![]),
+        ]);
+        let free = gives("free", "real");
+        let tools = [free.clone(), gives("moved", "never"), host()];
+        let mut agent = agent_on(conversation, client, &tools);
+        let session = Session::new();
+        let paused = agent.run(&session, ["go"], false).await;
+        let answer = from_host(&paused);
+
+        let moved = Tool::declaration("moved", "", json!({"type": "object"}));
+        agent.options.tools = vec![free.clone(), moved, host()];
+        let session = reloaded(&session);
+        let again = agent.run(&session, [answer], false).await;
+        assert_eq!((agent.client.calls(), free.call_count()), (1, 0));
+        let answer = from_host(&again);
+        let session = reloaded(&session);
+        agent.run(&session, [answer], false).await.end.unwrap();
+        assert_eq!(free.call_count(), 1);
+        let mut sent = last_sent(&agent);
+        sent.sort_unstable();
+        let expected = [
+            ("1", "real"),
+            ("2", "from the host"),
+            ("3", "from the host"),
+        ];
+        let expected = expected.map(|(id, text)| (id.to_owned(), text.to_owned()));
+        assert_eq!(sent, expected, "{conversation:?}");
+    }
+}

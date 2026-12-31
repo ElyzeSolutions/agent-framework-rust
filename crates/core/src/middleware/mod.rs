@@ -5,6 +5,7 @@
 
 mod agent;
 mod chat;
+mod gate;
 mod set;
 mod tool;
 
@@ -14,6 +15,7 @@ use agent_framework_types::Error;
 
 pub use agent::AgentContext;
 pub use chat::ChatContext;
+pub use gate::{GateAnswer, ToolGate};
 pub use set::MiddlewareSet;
 pub use tool::ToolCall;
 
@@ -68,6 +70,12 @@ pub type MiddlewareFuture<'a, C> = BoxFuture<'a, Result<(), <C as Stage>::Halt>>
 pub trait Middleware<C: Stage>: Send + Sync {
     /// Runs around the stage. Call `next.run(context)` one time, not at all to answer in its place, or again for another try.
     fn handle<'a>(&'a self, context: &'a mut C, next: Next<'a, C>) -> MiddlewareFuture<'a, C>;
+
+    /// The keys of a session that belong to this middleware alone, for example the ones of its approvals. An agent inside of a tool
+    /// never sees them, also when it shares the session.
+    fn session_keys(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 /// The innermost step of a chain. The framework implements it.

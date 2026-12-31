@@ -2388,7 +2388,9 @@ framework, so a .NET program cannot read it.
 - The same `runId` a second time gives the status 409 and starts nothing. A `runId` cannot start with `dafxsw_`: a workflow inside of
   another one has such an id.
 - The input is JSON or a text. A text like `NaN` or `{"a": Infinity}` is refused, as in Python.
-- An answer to a question that the run did not ask yet waits for the question, as in Python. .NET refuses it. An answer after the end
+- An answer to a question that the run did not ask yet waits for the question, as in Python. .NET refuses it. An
+  id in the form of a random one is refused until its question is open: in Python such an answer could take the place of the answer of an
+  agent, because the host tells the run both in the same way. An answer after the end
   has the status 409, as in Python. .NET has 400.
 - The status and the answer to a question are always JSON. Only the start gives a text to a caller that wants one.
 - A status shows no events, because the host refuses more than 16 KB. An approval in it says which arguments the program sets, and does

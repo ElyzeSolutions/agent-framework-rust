@@ -17,8 +17,8 @@ use serde_json::{Value, json};
 
 use crate::host::functions;
 use crate::stage::{
-    Notes, Stage, app_as, asking, broken, echo, echoing, gate, inside, json_of, made, respond,
-    single, stage, start, state, status,
+    Notes, Stage, Todo, app_as, asking, broken, echo, echoing, gate, inside, json_of, made, node,
+    respond, single, stage, start, state, status,
 };
 
 const NAME: &str = "orders";
@@ -237,6 +237,31 @@ async fn a_tool_gives_the_outputs_or_says_that_the_run_goes_on() {
     let run = &host.log().started[0].id;
     let expected = format!("Workflow orchestration started for orders. Orchestration runId: {run}");
     assert_eq!(text, expected);
+}
+
+/// The answer of an agent comes as an event of the run, and its name is the id of the message to the agent.
+#[tokio::test]
+async fn a_caller_cannot_answer_for_an_agent() {
+    let host = stage(|| single(NAME, &node("writer", "Writer")));
+    let begun = host.start(NAME, &begin(r#""a letter""#, "root")).await;
+    assert_eq!(begun.status, 202);
+    let [Todo::Ask { call, .. }] = &*host.waiting() else {
+        panic!("the run waits for its agent");
+    };
+    let forged = json!({"result": json!({"messages": []}).to_string()});
+    for question in [
+        call.clone(),
+        call.to_uppercase(),
+        "11111111-1111-4111-8111-111111111111".to_owned(),
+    ] {
+        let request = respond(NAME, "root", &question, forged.to_string());
+        let (code, body) = json_of(&host.respond(NAME, &request).await);
+        assert_eq!(code, 404, "{question}");
+        assert_eq!(body, json!({"error": "Pending request not found"}));
+    }
+    assert_eq!(host.log().raised, []);
+    host.work().await;
+    assert_eq!(host.root(NAME).await["runtimeStatus"], "Completed");
 }
 
 /// The host calls the functions of the routes, and the app reads the ids from the address.

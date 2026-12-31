@@ -26,7 +26,8 @@ pub struct WorkflowOptions {
     /// [`AppSettings::workflow_agents`].
     pub configure: Option<Configure>,
     /// The app also goes on with the runs of an older program, whose names are of the first generation. This is for an app with
-    /// [`AddressVersion::V2`]. Without it, the older program must do the work until its runs ended.
+    /// [`AddressVersion::V2`]. Without it, the older program must do the work until its runs ended. Use it with the
+    /// [`version`](Self::version) that these runs have: it is empty for a program without versions.
     pub old_runs: bool,
 }
 

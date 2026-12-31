@@ -84,6 +84,10 @@ impl HistoryStore for SessionHistory {
         &self.id
     }
 
+    fn is_in_session(&self) -> bool {
+        true
+    }
+
     fn load<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Result<Vec<Message>>> {
         mark_feature_used(features::IN_MEMORY_HISTORY_PROVIDER);
         let loaded = session.read(&self.id, |saved: Option<&Saved>| {

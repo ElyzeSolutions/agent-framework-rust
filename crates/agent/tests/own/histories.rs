@@ -3,10 +3,12 @@
 use std::fs;
 use std::time::{Duration, Instant};
 
-use agent_framework_agent::{FileHistory, SessionHistory, new_messages, remove_finished_approvals};
+use agent_framework_agent::{
+    ChatAgent, FileHistory, SessionHistory, new_messages, remove_finished_approvals,
+};
 use agent_framework_core::types::{Content, ErrorKind, Message, Role};
-use agent_framework_core::{HistoryStore, Session};
-use agent_framework_testkit::check_history_rule;
+use agent_framework_core::{Agent as _, ChatOptions, History, HistoryStore, Session};
+use agent_framework_testkit::{FakeClient, check_history_rule};
 use tempfile::{TempDir, tempdir};
 
 use crate::support::texts;
@@ -257,4 +259,32 @@ async fn a_history_gives_back_what_it_accepts() {
     check_history_rule(|| history.clone(), session).await;
     let (_folder, history, session) = files();
     check_history_rule(|| history.clone().skip_excluded(), session).await;
+}
+
+/// A host asks who keeps the messages.
+#[test]
+fn an_agent_tells_who_keeps_the_messages() {
+    let (_folder, files, _) = files();
+    let own = ChatOptions {
+        store: Some(true),
+        ..ChatOptions::default()
+    };
+    let build = ChatAgent::builder(FakeClient::default()).options(&own);
+    let build = build.provider(History::new(SessionHistory::new()));
+    let build = build.provider(History::new(files).write_only());
+    let setup = build.build().unwrap().setup().unwrap();
+
+    assert!(!setup.service_stores);
+    assert!(setup.service_keeps(&ChatOptions::default()));
+    let stateless = ChatOptions {
+        store: Some(false),
+        ..ChatOptions::default()
+    };
+    assert!(!setup.service_keeps(&stateless));
+    assert!(setup.saves_outside());
+    let histories = setup.histories.iter();
+    let facts: Vec<_> = histories
+        .map(|one| (one.loads, one.saves, one.in_session))
+        .collect();
+    assert_eq!(facts, [(true, true, true), (false, true, false)]);
 }

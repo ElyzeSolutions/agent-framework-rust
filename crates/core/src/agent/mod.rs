@@ -2,6 +2,7 @@
 
 mod input;
 mod run;
+mod setup;
 
 use std::sync::Arc;
 
@@ -10,6 +11,7 @@ use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message};
 
 pub use input::IntoMessages;
 pub use run::{AgentExt, Run};
+pub use setup::{AgentSetup, HistorySetup};
 
 use crate::{
     ChatOptions, CompactionStrategy, Delivery, MessageSource, MiddlewareSet, ResponseStream,
@@ -66,6 +68,12 @@ pub trait Agent: Send + Sync {
     /// The keys of a session in which this agent keeps the messages. A host that saves the messages itself leaves them out.
     fn history_keys(&self) -> Vec<String> {
         Vec::new()
+    }
+
+    /// Who keeps the messages of this agent. Nothing means that nobody can say it, for example for an agent on another machine. A
+    /// host that must keep the messages itself then refuses the agent.
+    fn setup(&self) -> Option<AgentSetup> {
+        None
     }
 }
 

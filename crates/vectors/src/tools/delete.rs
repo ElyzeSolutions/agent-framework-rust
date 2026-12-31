@@ -54,7 +54,7 @@ impl<T: Record> DeleteTool<T> {
     /// A wrong filter, or a key type without a JSON schema.
     pub fn build(self) -> Result<Tool> {
         self.settings.check(&self.collection)?;
-        let key = Key::json_schema(self.collection.definition().key_type())?;
+        let key = self.collection.raw().key_json_schema()?;
         let schema = self.settings.schema("keys", &key);
         let settings = self.settings.clone();
         let (name, description) = (settings.name.clone(), settings.description.clone());

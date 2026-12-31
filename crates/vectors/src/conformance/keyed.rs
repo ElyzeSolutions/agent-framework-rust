@@ -152,6 +152,10 @@ impl RawCollection for Keyed {
         self.raw.capabilities()
     }
 
+    fn key_json_schema(&self) -> Result<Value> {
+        self.raw.key_json_schema()
+    }
+
     fn exists<'a>(&'a self, provider_options: &'a JsonMap) -> BoxFuture<'a, Result<bool>> {
         self.raw.exists(provider_options)
     }

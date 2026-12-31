@@ -49,6 +49,7 @@ use std::sync::Arc;
 
 use agent_framework_core::BoxFuture;
 use agent_framework_types::{JsonMap, Result};
+use serde_json::Value;
 
 pub use crate::filter::{Condition, FieldCondition, ProviderValue, Test};
 pub use batch::partly_written;
@@ -113,6 +114,15 @@ pub trait RawCollection: Send + Sync {
 
     /// What the store can do.
     fn capabilities(&self) -> &Capabilities;
+
+    /// The JSON schema of a key, for a model that names a record. A store with a type of its own for keys has its own version.
+    ///
+    /// # Errors
+    ///
+    /// The type of the key has no JSON schema.
+    fn key_json_schema(&self) -> Result<Value> {
+        Key::json_schema(self.definition().key_type())
+    }
 
     /// True when the collection is there.
     fn exists<'a>(&'a self, provider_options: &'a JsonMap) -> BoxFuture<'a, Result<bool>>;

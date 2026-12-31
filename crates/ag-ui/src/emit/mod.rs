@@ -19,9 +19,9 @@ use crate::predict::{PredictState, Prediction};
 use crate::protocol::{Event, EventKind};
 use flow::{Calls, OpenText, Reasoning, Segments, ToolMessage};
 
+pub(crate) use approval::{interrupt_id, is_hosted, is_replacement};
 #[cfg(feature = "workflows")]
-pub(crate) use approval::own_arguments;
-pub(crate) use approval::{interrupt_id, is_hosted, is_recorded, is_replacement};
+pub(crate) use approval::{is_recorded, own_arguments};
 pub(crate) use interrupt::approval_interrupt;
 pub use interrupt::{canonical_interrupt, run_finished};
 pub(crate) use results::ScreenResult;

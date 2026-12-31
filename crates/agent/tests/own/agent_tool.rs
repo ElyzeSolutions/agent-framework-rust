@@ -117,9 +117,9 @@ async fn an_inner_agent_reads_the_user_and_cannot_change_it() {
         }
         fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
             Box::pin(async move {
-                let user = turn.session.get::<Value>(keys::USER_IDENTITY)?;
+                let user = turn.session.get::<Value>(keys::HOSTED_USER)?;
                 self.0.lock().unwrap().push(user.unwrap_or_default());
-                turn.session.set(keys::USER_IDENTITY, json!("mallory"));
+                turn.session.set(keys::HOSTED_USER, json!("mallory"));
                 Ok(())
             })
         }
@@ -139,11 +139,11 @@ async fn an_inner_agent_reads_the_user_and_cannot_change_it() {
     for user in [Some(json!("alice")), None] {
         let session = Session::new();
         if let Some(user) = &user {
-            session.set(keys::USER_IDENTITY, user.clone());
+            session.set(keys::HOSTED_USER, user.clone());
         }
         // The second run has no answers left, so it ends with an error. It must not get a user either.
         let _ = in_time(outer.run("go").session(&session)).await;
-        assert_eq!(session.get(keys::USER_IDENTITY).unwrap(), user);
+        assert_eq!(session.get(keys::HOSTED_USER).unwrap(), user);
     }
     assert_eq!(*seen.0.lock().unwrap(), [json!("alice")]);
 }

@@ -26,8 +26,8 @@ impl SharedState {
             inner.set(key, value.clone());
         }
         // The inner agent works for the same person. It is not in `start` and not shared, so nothing of it goes back.
-        if let Some(user) = outer.get::<Value>(keys::USER_IDENTITY)? {
-            inner.set(keys::USER_IDENTITY, user);
+        if let Some(user) = outer.get::<Value>(keys::HOSTED_USER)? {
+            inner.set(keys::HOSTED_USER, user);
         }
         Ok(Self {
             outer: outer.clone(),

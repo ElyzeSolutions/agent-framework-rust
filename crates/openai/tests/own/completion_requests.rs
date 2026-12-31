@@ -4,7 +4,7 @@ use agent_framework_core::transcript::{Entry, Origin};
 use agent_framework_core::types::{
     Content, ContinuationToken, ErrorKind, HostedFile, Message, Role,
 };
-use agent_framework_core::{ChatOptions, ChatRequest, Instructions, Tool};
+use agent_framework_core::{ChatOptions, ChatRequest, Instructions, ResponseFormat, Tool};
 use agent_framework_testkit::Logs;
 use serde_json::{Value, json};
 
@@ -192,4 +192,29 @@ fn a_body_shows_only_names_and_sizes() {
         "{text}"
     );
     assert!(!text.contains("Hello") && !text.contains('7'), "{text}");
+}
+
+/// To close it would change what the program asks for, and the service refuses it open.
+#[test]
+fn a_strict_schema_with_an_open_object_is_an_error() {
+    let detail = json!({"type": "object", "additionalProperties": true});
+    let schema = json!({"type": "object", "properties": {"detail": detail}});
+    let format = ResponseFormat::schema("Output", schema.clone());
+    let ResponseFormat::JsonSchema(mut named) = format.clone() else {
+        panic!("{format:?}")
+    };
+    let with = |format| ChatOptions {
+        response_format: Some(format),
+        ..ChatOptions::default()
+    };
+    let error = client().prepare(&hello(with(format))).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::ChatClientInvalidRequest);
+    let text = error.message();
+    assert!(text.contains("'properties.detail'"), "{text}");
+
+    // The program chose the other mode.
+    named.strict = false;
+    let sent = &body_of(with(ResponseFormat::JsonSchema(named)))["response_format"]["json_schema"];
+    assert_eq!(sent["strict"], false);
+    assert_eq!(sent["schema"], schema);
 }

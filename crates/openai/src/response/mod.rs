@@ -15,7 +15,7 @@ mod collector;
 mod computer;
 pub(crate) mod errors;
 mod hook;
-mod items;
+pub(crate) mod items;
 pub(crate) mod json;
 pub(crate) mod lifecycle;
 mod media_types;

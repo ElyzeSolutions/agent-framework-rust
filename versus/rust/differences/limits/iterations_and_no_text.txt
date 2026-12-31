@@ -1,0 +1,1 @@
+stream.turns[0].response.finish_reason: expected "stop", got "tool_calls"

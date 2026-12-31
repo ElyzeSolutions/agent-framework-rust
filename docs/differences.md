@@ -1262,6 +1262,10 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A durable conversation has no time to live, as in Python. In .NET it ends 14 days after its last turn. So a program that wants the same
   sets `with_time_to_live(Duration::from_hours(14 * 24))`; without it each conversation stays in the scheduler for ever, until somebody
   calls `reset` or `delete`.
+- The saved answer of a turn has an end, 60 seconds after the turn by default. As in Python the next turn removes it then, so in a
+  conversation without a next turn it stays in the state. `with_result_cleanup(true)` removes it at its end, as .NET always does, with the
+  same notes in the state. A chain of checks that .NET started goes on without the option.
+- A time that an answer stays is never too long: it ends with the year 9999, as in .NET. Python loses the turn then, after the model ran.
 
 **A turn after a restart**
 

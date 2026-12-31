@@ -3,6 +3,7 @@
 //! One entity has one conversation. It does one turn at a time and saves its state once, at the end of the turn. The request has a
 //! name, the correlation id. A second request with the same name gets the first answer, and the agent does not run again.
 
+mod cleanup;
 mod commit;
 mod end;
 mod failure;
@@ -96,6 +97,8 @@ struct Settings {
     time_to_live: Option<Duration>,
     /// Not more often than this, the entity looks at its end.
     check_pause: Duration,
+    /// The entity looks at the end of each answer, and not only at the next turn.
+    cleans_results: bool,
     journal: Option<Journal>,
     notes: OpenNotes,
     listener: Option<Arc<dyn TurnListener>>,
@@ -137,6 +140,7 @@ impl DurableAgent {
             window: Duration::from_mins(1),
             time_to_live: None,
             check_pause: Duration::from_mins(5),
+            cleans_results: false,
             journal: None,
             notes: OpenNotes::default(),
             listener: None,
@@ -200,6 +204,15 @@ impl DurableAgent {
     #[must_use]
     pub fn with_delivery_window(self, window: Duration) -> Self {
         self.with(|settings| settings.window = window)
+    }
+
+    /// Removes each answer when its time is over. Without it the answer goes with the next turn, as in Python, and in a conversation
+    /// that ended it stays in the state. .NET always removes it.
+    ///
+    /// The entity sends one signal to itself for it. The conversation and the proof of the turn stay.
+    #[must_use]
+    pub fn with_result_cleanup(self, is_on: bool) -> Self {
+        self.with(|settings| settings.cleans_results = is_on)
     }
 
     /// Deletes a conversation that had no turn for this time. Without it a conversation stays for ever, as in Python. .NET takes 14
@@ -305,6 +318,8 @@ impl Settings {
             Ok(self.reset(&call)?)
         } else if is(EXPIRE) {
             Ok(self.expire(&call)?)
+        } else if is(cleanup::CHECK) {
+            Ok(self.check_results(&call)?)
         } else if is(DELETE) {
             Ok(self.delete(&call).await?)
         } else if is(MIGRATE) {

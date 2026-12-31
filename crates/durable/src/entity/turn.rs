@@ -13,7 +13,7 @@ use super::failure::{WRONG_FORM, code, failed};
 use super::guard::Progress;
 use super::old::Opened;
 use super::run::{Work, heard};
-use super::{HistoryMode, Settings, replace, session};
+use super::{HistoryMode, Settings, cleanup, replace, session};
 use crate::history::{fill, load, mark_inputs};
 use crate::invalid;
 use crate::journal::{Claim, JournalObserver, Left, TurnJournal, TurnKey};
@@ -58,6 +58,7 @@ impl Settings {
                 ..EntityReply::default()
             });
         }
+        cleanup::check_notes(&old, &own)?;
         let mut state = old.clone();
         state.expire(self.now())?;
         let new = state.new_messages(&request)?;
@@ -75,7 +76,11 @@ impl Settings {
         };
         let now = self.now();
         self.commit(&mut state, turn, &end, now)?;
-        let signals = self.move_end(&mut state, &call, now)?;
+        let end = self.move_end(&mut state, &call, now)?;
+        let check = self.plan_cleanup(&mut state, &call, now)?;
+        // This is the last change, so the size is the one that the scheduler gets.
+        let limit = self.state_limit;
+        self.retention.enforce(&mut state, limit, Some(id), now)?;
         state.check_follows(&old, now)?;
         let answer = state.response(id, now)?;
         let answer = answer.ok_or_else(|| {
@@ -83,7 +88,7 @@ impl Settings {
         })?;
         let result = reply(&state, id, &answer)?;
         let mut reply = replace(state, Some(result));
-        reply.signals.extend(signals);
+        reply.signals.extend(end.into_iter().chain(check));
         Ok(reply)
     }
 

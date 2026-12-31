@@ -37,6 +37,11 @@ pub(super) async fn run(
     turn.values = request.values;
     let providers: &Providers = &agent.providers;
     providers.before_run(&mut turn, HistoryMode::AtEnd).await?;
+    // The model and the tools are on the other side. Middleware can protect something, so a run without it must not start.
+    if !turn.take_middleware().is_empty() {
+        let text = "An A2A agent has no place for the middleware of a context provider. The other agent runs the model and the tools.";
+        return Err(Error::new(ErrorKind::Middleware, text));
+    }
 
     let mut answer = Answer {
         reader: Reader {

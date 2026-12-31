@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Content, ErrorKind, FunctionResult, Message, Result};
 use agent_framework_core::{
-    Agent, AgentExt as _, AgentInfo, AgentStream, BoxFuture, MiddlewareSet, RunRequest, Session,
+    Agent, AgentExt as _, AgentInfo, AgentStream, BoxFuture, ContextProvider, MiddlewareSet,
+    RunRequest, Session, ToolCall, Turn, from_fn,
 };
 use agent_framework_testkit::{in_time, saved_history};
 use agent_framework_workflows::{
@@ -257,4 +258,29 @@ async fn another_session_cannot_answer_from_my_checkpoint() {
     assert_eq!(foreign.kind(), ErrorKind::AgentInvalidRequest, "{foreign}");
     let answer = go_on(&Session::with_id(owner.id())).await.unwrap();
     assert_eq!(answer.text(), "1 messages, true");
+}
+
+/// A provider with a rule for tools, for example one with security labels.
+struct Rule;
+
+impl ContextProvider for Rule {
+    fn id(&self) -> &'static str {
+        "rule"
+    }
+
+    fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
+        turn.add_tool_middleware(from_fn(|call: &mut ToolCall, next| {
+            Box::pin(async move { next.run(call).await })
+        }));
+        Box::pin(async { Ok(()) })
+    }
+}
+
+/// Nothing would ask the rule, so the workflow does not start.
+#[tokio::test]
+async fn a_provider_with_middleware_is_an_error() {
+    let agent = asking().as_agent().provider(Rule).build().unwrap();
+    let error = run(&agent, "first", &Session::new()).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Middleware);
+    assert!(error.to_string().contains("no place for the middleware"));
 }

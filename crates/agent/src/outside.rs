@@ -20,6 +20,11 @@ where
 {
     let stop = request.stop.clone();
     let info = agent.info().clone();
+    let tools = if request.middleware.agent.is_empty() {
+        Vec::new()
+    } else {
+        agent.tools()
+    };
     let approvals = request.middleware.agent.iter();
     let approvals = approvals.flat_map(|middleware| middleware.session_keys());
     let keys = OwnKeys::new(agent.session_keys())
@@ -35,7 +40,7 @@ where
     } else {
         AgentStream::from_future(async move {
             let chain = request.middleware.agent.clone();
-            let mut context = AgentContext::new(info, request);
+            let mut context = AgentContext::new(info, request).with_tools(tools);
             match Next::new(&chain, &start).run(&mut context).await {
                 Ok(()) | Err(Halt::Stop) => {}
                 Err(Halt::Fail(error)) => return Err(error),

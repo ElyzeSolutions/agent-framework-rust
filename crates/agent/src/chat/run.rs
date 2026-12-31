@@ -62,6 +62,9 @@ async fn open(
         is_running: AtomicBool::new(false),
     };
     let mut context = AgentContext::new(agent.info().clone(), request);
+    if !chain.is_empty() {
+        context.tools = agent.tools();
+    }
     let reply = {
         let mut work = std::pin::pin!(run_middleware(&chain, &end, &mut context));
         let _left = LeftBefore(last);

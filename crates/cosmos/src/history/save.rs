@@ -6,25 +6,18 @@
 //! - When it cannot look, it leaves a note in the session. The next save starts with the note.
 
 use std::iter::successors;
-use std::time::Duration;
 
 use agent_framework_agent::new_messages;
+use agent_framework_core::Session;
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
-use agent_framework_core::{Session, stored_json};
 use agent_framework_transport::unix_nanos;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
-use super::document::{Stored, Target, next_sort_key};
+use super::document::{Stored, Target, Written, next_sort_key};
 use super::read::newest;
-use super::{CosmosHistory, MOST_TRIES, limits};
+use super::{CosmosHistory, MOST_TRIES};
+use crate::limits::{self, pause};
 use crate::{Container, CosmosError, CosmosErrorKind, ItemResult, Operation};
-
-/// Waits a little longer each time.
-pub(super) async fn pause(tries: u32) {
-    let steps = 1 << tries.saturating_sub(1).min(5);
-    tokio::time::sleep(Duration::from_millis(50).saturating_mul(steps)).await;
-}
 
 /// A batch whose answer never came. It is a part of the state of the session.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -60,8 +53,8 @@ struct Writer<'a> {
     messages: &'a [Message],
     /// How many messages of the list are stored.
     done: usize,
-    /// The JSON of the messages from `offset`, with its size.
-    json: Vec<(Value, usize)>,
+    /// The JSON of the messages from `offset`.
+    json: Vec<Written>,
     offset: usize,
     end: Option<End>,
     /// Smaller than the limit after the service refused a batch as too large.
@@ -186,12 +179,11 @@ impl Writer<'_> {
         self.offset = self.done;
         let mut json = Vec::with_capacity(self.rest().len());
         for (index, message) in self.messages.iter().enumerate().skip(self.done) {
-            let value = stored_json(message)?;
-            let size = value.to_string().len();
-            if size > limits::DOCUMENT_BYTES {
+            let written = Written::new(message)?;
+            if written.bytes > limits::DOCUMENT_BYTES {
                 return Err(too_large(index, message));
             }
-            json.push((value, size));
+            json.push(written);
         }
         self.json = json;
         Ok(())
@@ -217,18 +209,17 @@ impl Writer<'_> {
         let mut bytes = 0;
         let mut first = None;
         let mut count = 0;
-        for (message, size) in self.json.iter().skip(self.done - self.offset).take(most) {
+        for message in self.json.iter().skip(self.done - self.offset).take(most) {
             // The fields around the message, and the ids of a caller, have a size too.
-            bytes += size + 512 + self.target.session_id.len() + self.target.source_id.len();
+            bytes +=
+                message.bytes + 512 + self.target.session_id.len() + self.target.source_id.len();
             if count > 0 && bytes > limits::BATCH_BYTES {
                 break;
             }
             let id = self.target.next_id(before.as_deref(), sort_key);
             let place = next_sort_key(now, sort_key);
             let ttl = self.history.ttl;
-            let document = self
-                .target
-                .document(id.clone(), place, message.clone(), ttl);
+            let document = self.target.document(id.clone(), place, message, ttl);
             operations.push(Operation::Create(document));
             first.get_or_insert_with(|| (id.clone(), place));
             before = Some(id);

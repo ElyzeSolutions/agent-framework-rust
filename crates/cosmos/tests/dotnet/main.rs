@@ -4,6 +4,8 @@
 mod cosmos_chat_history_provider_max_batch_size_tests;
 mod cosmos_chat_history_provider_partition_key_tests;
 mod cosmos_chat_history_provider_tests;
+mod cosmos_checkpoint_store_persistence_tests;
+mod cosmos_checkpoint_store_tests;
 mod cosmos_db_extensions_tests;
 mod cosmos_options_helper_tests;
 #[path = "../support/mod.rs"]
@@ -15,8 +17,10 @@ use std::sync::Arc;
 use agent_framework_core::types::Message;
 use agent_framework_core::{BoxFuture, HistoryStore, Session};
 use agent_framework_cosmos::{
-    CosmosHistory, CosmosHistoryBuilder, Credential, Environment, Owner, TokenCredential,
+    CosmosCheckpointStorage, CosmosHistory, CosmosHistoryBuilder, Credential, Environment, Owner,
+    TokenCredential,
 };
+use agent_framework_workflows::WorkflowCheckpoint;
 
 use crate::support::Fake;
 
@@ -44,6 +48,22 @@ fn owned(fake: &Fake, container: &str, credential: Credential) -> CosmosHistoryB
 
 fn simple(fake: &Fake) -> CosmosHistory {
     builder(fake, "messages").build().unwrap()
+}
+
+/// A checkpoint storage with a client of the program.
+fn checkpoints(fake: &Fake) -> CosmosCheckpointStorage {
+    let builder = CosmosCheckpointStorage::builder().client(fake.client());
+    let builder = builder.environment(Environment::empty());
+    let builder = builder.database("db1").container("checkpoints");
+    builder.build().unwrap()
+}
+
+fn checkpoint_after(id: &str, previous: Option<&str>, day: u32) -> WorkflowCheckpoint {
+    let mut one = WorkflowCheckpoint::new("run", "graph");
+    one.checkpoint_id = id.into();
+    one.previous_checkpoint_id = previous.map(Into::into);
+    one.timestamp = format!("2025-01-0{day}T00:00:00+00:00");
+    one
 }
 
 /// The three levels of .NET: tenant, user, session.

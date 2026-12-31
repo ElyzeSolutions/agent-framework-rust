@@ -225,19 +225,3 @@ async fn test_store_children_reuse_resolved_client_without_loading_again() {
     store.close().await;
     assert!(child.get(["one"]).await.is_err());
 }
-
-/// The error of a wrong address never quotes it.
-#[test]
-fn a_wrong_address_stays_secret() {
-    for address in [
-        "host=a pasword=private-test-value",
-        "postgresql://a:private-test-value@[b",
-    ] {
-        let error = failed(PostgresStore::builder().connection_string(address));
-        assert_eq!(error.kind(), ErrorKind::InvalidValue);
-        assert!(
-            !format!("{error:?}").contains("private-test-value"),
-            "{error:?}"
-        );
-    }
-}

@@ -233,3 +233,20 @@ async fn a_value_that_the_server_cannot_have_is_refused_before() {
     );
     assert_eq!(database.events(), Vec::new());
 }
+
+/// The error of a wrong address never quotes it.
+#[test]
+fn a_wrong_address_stays_secret() {
+    for address in [
+        "host=a pasword=private-test-value",
+        "postgresql://a:private-test-value@[b",
+    ] {
+        let builder = PostgresStore::builder().connection_string(address);
+        let error = builder.build().err().unwrap();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        assert!(
+            !format!("{error:?}").contains("private-test-value"),
+            "{error:?}"
+        );
+    }
+}

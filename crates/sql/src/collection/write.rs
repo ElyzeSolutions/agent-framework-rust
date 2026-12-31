@@ -46,6 +46,10 @@ impl SqlCollection {
             keys.push(key);
         }
         self.check_width()?;
+        // Two callers that write the same records in another order would wait for each other forever.
+        let mut order: Vec<_> = keyed.places.into_iter().zip(keyed.values).collect();
+        order.sort_by(|(one, _), (other, _)| keys.get(*one).cmp(&keys.get(*other)));
+        (keyed.places, keyed.values) = order.into_iter().unzip();
         let mut transaction = self.client.begin().await?;
         let result = self
             .write_rows(transaction.as_mut(), keyed, without_key, &mut keys)

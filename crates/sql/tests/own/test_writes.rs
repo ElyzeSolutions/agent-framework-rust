@@ -44,6 +44,19 @@ async fn keys_come_back_in_the_order_of_the_records() {
     assert_eq!(events.len(), 5);
 }
 
+/// Two callers that lock the same records in another order would wait for each other.
+#[tokio::test]
+async fn records_are_locked_in_the_order_of_their_keys() {
+    let database = keys();
+    let records = [note(3), note(1), note(2)];
+    let options = UpsertOptions::keep_vectors();
+    let keys = notes(&database).upsert_with(&records, &options).await;
+    assert_eq!(keys.unwrap(), [3, 1, 2].map(Key::Integer));
+    let statements = database.statements().into_iter();
+    let order: Vec<_> = statements.map(|one| one.values[0].clone()).collect();
+    assert_eq!(order, [1, 2, 3].map(SqlValue::Integer));
+}
+
 #[tokio::test]
 async fn a_failure_takes_all_records_back() {
     let database = FakeDatabase::new(|statement| {

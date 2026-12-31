@@ -131,7 +131,7 @@ impl Strict<'_> {
             map.get("allOf").and_then(Value::as_array).map(|all| &**all)
         {
             let mut joined = map.clone();
-            joined.remove("allOf");
+            joined.retain(|key, _| key != "allOf");
             joined.extend(only.clone());
             return self.copy(&joined.into());
         }

@@ -12,9 +12,23 @@
 #[path = "../common/answers.rs"]
 mod answers;
 mod calls;
+mod completion_requests;
+mod completion_services;
+mod completion_streams;
+#[expect(
+    dead_code,
+    reason = "the tests of the Python package use the rest of these helpers"
+)]
+#[path = "../common/completions.rs"]
+mod completions;
 mod credentials;
+#[path = "../common/embeddings.rs"]
+mod embeddings;
+mod embeddings_api;
 mod input;
+mod other_service;
 mod prompt_cache;
+mod python_completions;
 mod python_requests;
 #[path = "../common/requests.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]

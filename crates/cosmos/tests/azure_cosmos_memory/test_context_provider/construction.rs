@@ -142,7 +142,7 @@ mod test_init {
         fn token<'a>(
             &'a self,
             _: &'a str,
-        ) -> BoxFuture<'a, Result<Arc<str>, Box<dyn std::error::Error + Send + Sync>>> {
+        ) -> BoxFuture<'a, Result<String, Box<dyn std::error::Error + Send + Sync>>> {
             Box::pin(async { Ok("token".into()) })
         }
     }

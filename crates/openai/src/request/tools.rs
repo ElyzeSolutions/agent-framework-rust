@@ -165,15 +165,20 @@ fn function(spec: &ToolSpec, defer_loading: bool, cache: &ToolCache) -> Result<J
 
 /// Writes a schema with sorted keys. The service wants `additionalProperties: false`; the schema of the tool stays as it is.
 fn schema(schema: &Value) -> Result<JsonText> {
-    let mut root: BTreeMap<String, Value> = match canonical_schema(schema.clone()) {
+    let mut root = sorted(schema);
+    root.insert("additionalProperties".to_owned(), false.into());
+    JsonText::new(&root)
+}
+
+/// A schema with sorted keys. Something that is no schema becomes the one for a function without arguments.
+pub(crate) fn sorted(schema: &Value) -> BTreeMap<String, Value> {
+    match canonical_schema(schema.clone()) {
         Value::Object(map) => map.into_iter().collect(),
         _ => BTreeMap::from([
             ("properties".to_owned(), JsonMap::new().into()),
             ("type".to_owned(), "object".into()),
         ]),
-    };
-    root.insert("additionalProperties".to_owned(), false.into());
-    JsonText::new(&root)
+    }
 }
 
 fn service_tool(json: &Arc<JsonMap>, cache: &ToolCache, dialect: &dyn Dialect) -> Result<JsonText> {

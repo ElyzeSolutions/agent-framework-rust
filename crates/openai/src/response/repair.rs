@@ -11,7 +11,7 @@ use serde_json::value::RawValue;
 /// # Errors
 ///
 /// The value is no JSON. Then something is lost, and the caller must know it.
-pub(super) fn or_absent<'de, D, T>(source: D) -> Result<Option<T>, D::Error>
+pub(crate) fn or_absent<'de, D, T>(source: D) -> Result<Option<T>, D::Error>
 where
     D: Deserializer<'de>,
     T: DeserializeOwned,

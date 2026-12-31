@@ -1,13 +1,13 @@
 //! Who sends the requests.
 
-use std::error::Error as StdError;
 use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_core::{BoxFuture, Clock, SystemClock};
 use agent_framework_transport::{
-    Transport, TransportError, TransportErrorKind, TransportRequest, TransportResponse,
+    TokenCredential, Transport, TransportError, TransportErrorKind, TransportRequest,
+    TransportResponse,
 };
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -22,15 +22,6 @@ use crate::time::http_date;
 
 /// The scope of a token for Azure Cosmos DB.
 pub const COSMOS_SCOPE: &str = "https://cosmos.azure.com/.default";
-
-/// Gives Microsoft Entra tokens. Keep a token until it is old, so that this is fast.
-pub trait TokenCredential: Send + Sync {
-    /// A token for this scope, without the word `Bearer`.
-    fn token<'a>(
-        &'a self,
-        scope: &'a str,
-    ) -> BoxFuture<'a, Result<Arc<str>, Box<dyn StdError + Send + Sync>>>;
-}
 
 /// The right to use an account.
 #[derive(Clone)]

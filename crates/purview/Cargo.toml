@@ -1,0 +1,43 @@
+[package]
+name = "agent-framework-rust-purview"
+description = "Policies of Microsoft Purview for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_purview"
+
+[features]
+default = ["reqwest"]
+# Make a client with the ready transport, from a credential.
+reqwest = ["agent-framework-rust-transport/reqwest"]
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
+# A file goes to the service as base64, and the claims of a token are base64 too.
+base64.workspace = true
+http.workspace = true
+# The id of a person goes into an address, and a `data:` address can be encoded.
+percent-encoding.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# The key of the cache must not show who asks.
+sha2.workspace = true
+# Work in the background, and the time limit of a request.
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-testkit.workspace = true
+futures-util.workspace = true
+tokio = { workspace = true, features = ["macros", "test-util"] }
+
+[lints]
+workspace = true

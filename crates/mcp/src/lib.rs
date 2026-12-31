@@ -1,0 +1,64 @@
+//! Tools, prompts and skills of MCP servers for Agent Framework.
+//!
+//! An [`McpServer`] is one server, over HTTP or as a child process. It gives its tools and prompts as tools of the framework, and
+//! an agent takes it as a source of tools. An [`McpToolset`] is a context provider with the tools of several servers, and one server
+//! that is down does not stop the others. With the feature `skills`, which is on by default, `McpSkillsSource` and `McpSkillCatalog`
+//! give the skills of a server.
+//!
+//! ```no_run
+//! # async fn example() -> agent_framework_core::types::Result<()> {
+//! use agent_framework_core::Values;
+//! use agent_framework_mcp::{ApprovalLists, McpServer};
+//!
+//! let docs = McpServer::http("docs", "https://mcp.example.com/mcp")
+//!     .tool_name_prefix("docs")
+//!     .approval(ApprovalLists::new().never(["search"]).default_needs_approval(true))
+//!     .build()?;
+//! let tools = docs.tools(&Values::new(), None).await?;
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! **Trust.** A server is a stranger. Its texts and hints go to the model or to the program, but they decide nothing: approval,
+//! allowed names and limits come from the settings. Only arguments that a tool declares go to the server.
+//!
+//! **Sign-in.** [`Credentials`] gives the headers of the person before each call. They never go into a session, a span or a log. A
+//! sign-in that ended is [`McpError::SignInNeeded`] in the chain of causes of the error.
+
+mod approval;
+mod arguments;
+mod credentials;
+mod error;
+mod link;
+mod names;
+mod on_demand;
+mod questions;
+mod remote;
+mod result;
+mod sampling;
+mod sdk;
+mod server;
+#[cfg(feature = "skills")]
+mod skills;
+mod tasks;
+mod toolset;
+mod trace;
+
+pub use approval::{Approval, ApprovalLists};
+pub use arguments::ExtraArguments;
+pub use credentials::{CallHeaders, Credentials};
+pub use error::McpError;
+pub use link::{
+    Answers, LinkFacts, LinkSetup, ListWatch, McpConnector, McpHost, McpLink, McpRequest,
+    NamedRequest, Notice, SharedHeaders, Target,
+};
+pub use names::{normalize_name, prefixed_name};
+pub use remote::{RemoteKind, RemoteTool};
+pub use result::{HOST_PAYLOAD, ResultContent, SECURITY_META, prompt_text, tool_contents};
+pub use sampling::{Sampling, SamplingApproval, message_blocks};
+pub use sdk::ServerCommand;
+pub use server::{McpServer, McpServerBuilder, OnDemand};
+#[cfg(feature = "skills")]
+pub use skills::{CatalogLimits, CatalogParts, McpSkill, McpSkillCatalog, McpSkillsSource};
+pub use tasks::TaskOptions;
+pub use toolset::{McpReport, McpToolset};

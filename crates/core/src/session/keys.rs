@@ -12,3 +12,5 @@ pub const LATE_MESSAGES: &str = "message_injection.pending_messages";
 pub const HISTORY: &str = "in_memory";
 /// The calls that run now. The Python version does not know it and keeps it.
 pub const OPEN_BATCH: &str = "_open_function_batch";
+/// Late messages that a run took and that no answer has carried. The Python version does not know it and keeps it.
+pub const TAKEN_MESSAGES: &str = "_taken_late_messages";

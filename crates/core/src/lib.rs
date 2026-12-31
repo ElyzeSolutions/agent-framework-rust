@@ -40,8 +40,8 @@ pub use client::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
 pub use clock::{Clock, SystemClock};
 pub use compaction::{CompactionContext, CompactionStrategy, PreparedCompaction};
 pub use middleware::{
-    AgentContext, ChatContext, DetachedNext, Endpoint, Halt, Middleware, MiddlewareFuture,
-    MiddlewareSet, Next, Stage, ToolCall, from_fn,
+    AgentContext, ChatContext, DetachedNext, Endpoint, GateAnswer, Halt, Middleware,
+    MiddlewareFuture, MiddlewareSet, Next, Stage, ToolCall, ToolGate, from_fn,
 };
 pub use observer::{PrefixPart, RunEvent, RunObserver, ToolStatus, Verdict};
 pub use options::{

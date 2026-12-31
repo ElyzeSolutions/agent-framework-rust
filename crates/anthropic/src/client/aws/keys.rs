@@ -5,10 +5,11 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use agent_framework_core::Secret;
-use agent_framework_transport::{BoxFuture, TransportError, TransportErrorKind, TransportRequest};
+use agent_framework_transport::{
+    BoxFuture, CredentialError, TransportError, TransportErrorKind, TransportRequest,
+};
 use http::Uri;
 
-use super::super::credential::CredentialError;
 use super::sign::{Target, sign};
 
 /// A key of Amazon with its secret.

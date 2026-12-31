@@ -315,7 +315,11 @@ impl Content {
     /// A person must open this page and give a consent before the work can go on.
     pub fn consent_request(consent_link: impl Into<String>) -> Self {
         let consent_link = consent_link.into();
-        ConsentRequest { consent_link }.into()
+        ConsentRequest {
+            id: None,
+            consent_link,
+        }
+        .into()
     }
 }
 

@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "The form of the answer is an enum in Rust, so a value of a wrong type does not compile."
+tests = ["bedrock/tests/test_bedrock_structured_output.py::test_invalid_response_format_type_raises"]
+
+[[exclude]]
+reason = "The test is about a class that only looks like a Python dictionary. Rust has one type for a JSON object, and other tests check what the client does with it."
+tests = ["bedrock/tests/test_bedrock_structured_output.py::test_mapping_response_format_accepted"]

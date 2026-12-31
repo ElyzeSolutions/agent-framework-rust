@@ -32,8 +32,8 @@ impl TokenCredential for Token {
     fn token<'a>(
         &'a self,
         scope: &'a str,
-    ) -> BoxFuture<'a, Result<Arc<str>, Box<dyn std::error::Error + Send + Sync>>> {
-        Box::pin(async move { Ok(format!("for {scope}").into()) })
+    ) -> BoxFuture<'a, Result<String, Box<dyn std::error::Error + Send + Sync>>> {
+        Box::pin(async move { Ok(format!("for {scope}")) })
     }
 }
 

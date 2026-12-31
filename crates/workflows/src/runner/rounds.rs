@@ -4,10 +4,9 @@ use std::task::Poll;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, Emitter};
-use futures_util::future::try_join_all;
 use tracing::debug;
 
-use super::{Engine, RunnerContext};
+use super::{Engine, RunnerContext, all};
 use crate::{WorkflowEvent, WorkflowMessage};
 
 impl Engine {
@@ -94,8 +93,7 @@ impl Engine {
                 Ok::<_, Error>(())
             }));
         }
-        try_join_all(lanes).await?;
-        Ok(())
+        all(lanes).await
     }
 }
 

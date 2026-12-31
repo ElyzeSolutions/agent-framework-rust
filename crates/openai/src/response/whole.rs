@@ -3,7 +3,8 @@
 use std::fmt;
 use std::sync::Arc;
 
-use agent_framework_core::types::{ChatResponse, Content, Message, Raw, Result, Role};
+use agent_framework_core::types::{ChatResponse, Content, ContentKind, Message, Raw, Result, Role};
+use agent_framework_core::{confirm_end, is_local_call};
 use http::StatusCode;
 use serde_json::Value;
 
@@ -68,12 +69,28 @@ fn read_once(json: &RawJson, context: &AnswerContext) -> Result<ChatResponse> {
     }
     close_computer_calls(contents_of(&mut response.messages));
     add_search_documents(&mut response.messages);
+    let (is_running, reason) = (reply.is_running(), reply.end_reason(None));
     response.response_id = reply.id;
     response.model = context.served_model().or(reply.model);
     if let Some(hook) = &context.hook {
         hook.answer(json, &mut response)?;
     }
+    if is_running {
+        // The complete answer brings the same calls again. Until then a caller only sees them.
+        contents_of(&mut response.messages).for_each(withhold);
+    } else if contents_of(&mut response.messages).any(|content| is_local_call(content)) {
+        confirm_end(reason.as_ref(), true)?;
+    }
     Ok(response)
+}
+
+/// Says that nobody must run a call.
+fn withhold(content: &mut Content) {
+    match &mut content.kind {
+        ContentKind::FunctionCall(call) => call.informational_only = true,
+        ContentKind::ComputerCall(call) => call.informational_only = true,
+        _ => {}
+    }
 }
 
 /// Adds contents to the last message. Only another message of the service starts a new one, so the reasoning and the calls around a

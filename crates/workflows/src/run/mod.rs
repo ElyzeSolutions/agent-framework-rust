@@ -6,6 +6,7 @@ mod result;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, ResponseStream, StopToken, Tool, Values};
 
@@ -43,7 +44,42 @@ pub struct WorkflowRun<W = Workflow> {
     tools: Vec<Tool>,
     run_values: Option<RunValues>,
     values: Values,
+    pub(crate) caller: Caller,
     pub(crate) stop: Option<StopToken>,
+}
+
+/// The place of the session in the facts of a checkpoint.
+pub(crate) const SESSION: &str = "session_id";
+
+/// Who starts a run.
+#[derive(Debug, Clone, Default)]
+pub(crate) enum Caller {
+    /// The program itself. It can answer every question.
+    #[default]
+    Program,
+    /// The user of an agent, in the session with this id. Only the session that got a question can answer it.
+    Session(Option<String>),
+}
+
+impl Caller {
+    /// Refuses a caller when the open questions belong to another session.
+    pub(crate) fn check(&self, owner: Option<&str>) -> Result<()> {
+        match self {
+            Self::Session(own) if own.as_deref() != owner => Err(Error::new(
+                ErrorKind::AgentInvalidRequest,
+                "The workflow waits for the answer to a question of another session. Use an agent of its own for each session.",
+            )),
+            Self::Program | Self::Session(_) => Ok(()),
+        }
+    }
+
+    /// The session that gets the next questions.
+    pub(crate) fn owner(&self, before: Option<String>) -> Option<String> {
+        match self {
+            Self::Program => before,
+            Self::Session(own) => own.clone(),
+        }
+    }
 }
 
 /// The kinds of workflow that can run. Only this crate has them.
@@ -56,7 +92,7 @@ pub trait Runs: Clone + Send + Sync + Sized + 'static {
 }
 
 impl WorkflowRun {
-    /// Takes back open requests. The executor that asked decides what this means.
+    /// Takes back open requests. The executor that asked decides what this means. The same run cannot answer them.
     pub fn cancel<T: Into<String>>(mut self, request_ids: impl IntoIterator<Item = T>) -> Self {
         self.cancelled
             .extend(request_ids.into_iter().map(Into::into));
@@ -75,19 +111,6 @@ impl WorkflowRun {
         self.run_values = Some(values);
         self
     }
-
-    /// Gives a Rust value to all agents of the workflow for this run. Tools and middleware find it by its type. It is never in a
-    /// checkpoint, so it can hold a secret or a connection.
-    pub fn value<T: Clone + Send + Sync + 'static>(mut self, value: T) -> Self {
-        self.values = self.values.with(value);
-        self
-    }
-
-    /// Gives all Rust values of another run.
-    pub(crate) fn typed_values(mut self, values: Values) -> Self {
-        self.values = values;
-        self
-    }
 }
 
 impl<W: Runs> WorkflowRun<W> {
@@ -102,13 +125,40 @@ impl<W: Runs> WorkflowRun<W> {
             tools: Vec::new(),
             run_values: None,
             values: Values::new(),
+            caller: Caller::Program,
             stop: None,
         }
     }
 
-    /// Answers an open request. The workflow goes on when the run starts.
+    /// Gives a Rust value to all agents of the workflow for this run. Tools and middleware find it by its type. A function finds it in
+    /// [`RunContext::values`](crate::RunContext::values). It is never in a checkpoint, so it can hold a secret or a connection.
+    pub fn value<T: Clone + Send + Sync + 'static>(mut self, value: T) -> Self {
+        self.values = self.values.with(value);
+        self
+    }
+
+    /// Gives all Rust values of another run.
+    pub(crate) fn typed_values(mut self, values: Values) -> Self {
+        self.values = values;
+        self
+    }
+
+    /// Takes the values of the run. The switches of the workflow count when the run has none.
+    pub(crate) fn take_run_values(&mut self, telemetry: Option<&Telemetry>) -> Values {
+        let values = std::mem::take(&mut self.values);
+        match telemetry {
+            Some(own) if values.get::<Telemetry>().is_none() => values.with(own.clone()),
+            _ => values,
+        }
+    }
+
+    /// Answers an open request. The workflow goes on when the run starts. A second answer to the same request replaces the first one.
     pub fn answer(mut self, request_id: impl Into<String>, answer: impl WorkflowData) -> Self {
-        self.answers.push((request_id.into(), answer.into_value()));
+        let (request_id, answer) = (request_id.into(), answer.into_value());
+        match self.answers.iter_mut().find(|(id, _)| *id == request_id) {
+            Some((_, earlier)) => *earlier = answer,
+            None => self.answers.push((request_id, answer)),
+        }
         self
     }
 
@@ -138,6 +188,12 @@ impl<W: Runs> WorkflowRun<W> {
     /// Runs and gives the events. Without `streaming`, each agent gives its answer in one piece.
     pub(crate) fn events(self, streaming: bool) -> WorkflowStream {
         W::start(self, streaming)
+    }
+
+    /// Says who starts the run.
+    pub(crate) fn caller(mut self, caller: Caller) -> Self {
+        self.caller = caller;
+        self
     }
 
     pub(crate) fn check(&self) -> Result<()> {

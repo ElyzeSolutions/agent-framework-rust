@@ -9,7 +9,7 @@ use futures_util::StreamExt as _;
 use serde_json::{Map, Value};
 
 use super::continuation::{add_usage, clear_finish, goes_on, token, usage};
-use super::{CHAT, Reader, invalid, stuck, unreadable};
+use super::{CHAT, Reader, confirmed, invalid, stuck, unreadable};
 use crate::client::Call;
 
 /// How often the client connects again without a new event between.
@@ -39,7 +39,7 @@ pub(crate) fn read(first: Body, call: Call) -> ChatStream {
             let piece = answer.next_piece();
             if piece.is_finished {
                 // What goes wrong after the last event changes nothing.
-                return answer.joiner.finish();
+                return confirmed(answer.joiner.finish()?, false);
             }
             let is_same = piece.token.is_some() && piece.token == start;
             if piece.has_progress && !is_same {
@@ -57,7 +57,8 @@ pub(crate) fn read(first: Body, call: Call) -> ChatStream {
                 }
                 _ => {
                     end?;
-                    return answer.joiner.finish();
+                    // A text without a reason for its end is worth something. A call is not.
+                    return confirmed(answer.joiner.finish()?, false);
                 }
             };
             if let Err(error) = end {

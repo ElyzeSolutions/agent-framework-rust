@@ -45,10 +45,18 @@ impl RunnerContext {
         self
     }
 
-    /// Puts the texts of errors into the events of failures.
+    /// Puts the texts of errors into the events of failures, or keeps them out. Without this call the switch for private data of the
+    /// [`Telemetry`](agent_framework_core::telemetry::Telemetry) decides.
     #[must_use]
     pub fn sensitive_data(mut self, allowed: bool) -> Self {
-        self.change(|facts| facts.sensitive = allowed);
+        self.change(|facts| facts.sensitive = Some(allowed));
+        self
+    }
+
+    /// Gives a Rust value to the executors, as [`WorkflowRun::value`](crate::WorkflowRun::value) does.
+    #[must_use]
+    pub fn value<T: Clone + Send + Sync + 'static>(mut self, value: T) -> Self {
+        self.change(|facts| facts.values = std::mem::take(&mut facts.values).with(value));
         self
     }
 

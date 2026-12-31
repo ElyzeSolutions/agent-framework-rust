@@ -14,6 +14,8 @@ macro_rules! features {
 features! {
     /// An agent of the framework ran.
     AGENT = 0, "core.agent";
+    /// A program built a workflow of its own.
+    WORKFLOW = 2, "core.workflow";
     /// A program used the tools or the prompts of an MCP server.
     MCP = 3, "core.mcp";
     /// A provider for skills took part in a run.
@@ -68,6 +70,12 @@ features! {
     MISTRAL = 60, "mistral";
     /// A client of Ollama sent a request.
     OLLAMA = 61, "ollama";
+    /// An agent of Claude Code ran.
+    CLAUDE = 62, "claude";
+    /// An agent of Copilot Studio ran.
+    COPILOTSTUDIO = 63, "copilotstudio";
+    /// An agent of GitHub Copilot ran.
+    GITHUB_COPILOT = 64, "github_copilot";
     /// A store in Azure Cosmos DB was used.
     AZURE_COSMOS = 66, "azure_cosmos";
     /// The provider of Azure Content Understanding took part in a run.

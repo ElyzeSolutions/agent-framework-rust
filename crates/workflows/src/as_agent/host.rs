@@ -192,7 +192,7 @@ impl Hosted for FunctionWorkflow {
                 "A function has no place for the tools and the values of a run. They are not used."
             );
         }
-        run
+        run.typed_values(given.values)
     }
 
     /// An approval, also for a question that has its own content.

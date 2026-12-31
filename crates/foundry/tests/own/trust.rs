@@ -1,6 +1,6 @@
 //! For whom a hosted agent works.
 
-use agent_framework_core::AgentExt as _;
+use agent_framework_core::{AgentExt as _, Session};
 use agent_framework_foundry::agent::HostedSession;
 use serde_json::json;
 
@@ -35,4 +35,31 @@ fn a_shared_session_does_not_lose_the_user_silently() {
             .map(|user| user.to_str().unwrap());
         assert_eq!(user, Some("alice"));
     }
+}
+
+#[test]
+fn a_new_user_does_not_get_the_sandbox_of_the_person_before() {
+    let session = Session::new();
+    let alice = HostedSession {
+        handle: Some("sandbox-of-alice".to_owned()),
+        conversation_id: Some("conversation-of-alice".to_owned()),
+        ..of_user("alice")
+    };
+    alice.bind(&session).unwrap();
+    let before = session.state().unwrap();
+    let error = HostedSession {
+        handle: Some("sandbox-of-ben".to_owned()),
+        ..of_user("ben")
+    };
+    let error = error.bind(&session).unwrap_err();
+    assert!(error.message().contains("another user"), "{error}");
+    let shown = format!("{error:?}");
+    assert!(
+        !shown.contains("alice") && !shown.contains("ben"),
+        "{shown}"
+    );
+    assert_eq!(session.state().unwrap(), before);
+    // The same person can bind the session again.
+    of_user("alice").bind(&session).unwrap();
+    assert_eq!(session.state().unwrap(), before);
 }

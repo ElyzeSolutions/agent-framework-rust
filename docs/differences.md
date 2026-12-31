@@ -1111,6 +1111,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When the client knows the definition of the agent and the program gives some of its functions but not all, the missing ones are an error
   with their names.
 - `agent_endpoint`, `published` and the identity of a user (`HostedSession`) come from .NET. `Debug` says only that there is an identity.
+- A session that works for one user cannot be bound to another one, because the machine and the conversation in it belong to the first
+  one. .NET writes the values into a new session only.
 
 **Files and vector stores**
 

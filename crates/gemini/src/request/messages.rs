@@ -52,9 +52,17 @@ pub(super) fn write<'a>(
             contents.push(turn("user", std::mem::take(&mut results)));
         }
         let parts = writer.parts(&message.contents)?;
-        if !parts.is_empty() {
-            let is_model = message.role == Role::ASSISTANT;
-            contents.push(turn(if is_model { "model" } else { "user" }, parts));
+        if parts.is_empty() {
+            continue;
+        }
+        let is_model = message.role == Role::ASSISTANT;
+        match contents
+            .last_mut()
+            .and_then(open_calls)
+            .filter(|_| is_model)
+        {
+            Some(open) => open.extend(parts),
+            None => contents.push(turn(if is_model { "model" } else { "user" }, parts)),
         }
     }
     if !results.is_empty() {
@@ -63,6 +71,17 @@ pub(super) fn write<'a>(
     system.retain(|text| !text.is_empty());
     let system = (!system.is_empty()).then(|| system.join("\n"));
     Ok((system, contents))
+}
+
+/// The parts of a turn of the model with calls. Gemini wants all results in the turn after them, so nothing can come between. A history
+/// can have one message for each call of an answer, and these messages are one turn.
+fn open_calls(content: &mut Value) -> Option<&mut Vec<Value>> {
+    if content.get("role")? != "model" {
+        return None;
+    }
+    let parts = content.get_mut("parts")?.as_array_mut()?;
+    let has_call = parts.iter().any(|part| part.get("functionCall").is_some());
+    has_call.then_some(parts)
 }
 
 struct Writer<'a> {

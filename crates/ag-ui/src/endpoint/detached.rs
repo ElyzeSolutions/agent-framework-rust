@@ -62,6 +62,7 @@ fn lock(active: &Mutex<Active>) -> MutexGuard<'_, Active> {
 }
 
 /// The place of one run. It is free again when this value is gone, also after a panic.
+#[must_use = "the drop gives the place back"]
 pub(super) struct Slot {
     active: Arc<Mutex<Active>>,
     scope: Option<String>,

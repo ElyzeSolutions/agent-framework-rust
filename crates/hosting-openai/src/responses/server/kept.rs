@@ -100,6 +100,7 @@ impl Record {
 
 /// Ends the events of an answer whose task goes away before its last event, so that no reader waits for ever. A run that fails or
 /// panics has a last event.
+#[must_use = "the answer ends when this value is dropped"]
 pub(super) struct EndAtDrop(pub(super) Arc<Record>);
 
 impl Drop for EndAtDrop {

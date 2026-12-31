@@ -373,6 +373,7 @@ pub(crate) fn id_of(key: &SessionKey) -> Result<String> {
 }
 
 /// The session of one run. Other runs with the same key wait until it is dropped.
+#[must_use = "the next run with this session starts when this value is dropped"]
 pub struct OpenSession {
     session: Session,
     key: SessionKey,

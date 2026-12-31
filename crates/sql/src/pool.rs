@@ -52,6 +52,7 @@ impl<C: Connector> Inner<C> {
 ///
 /// Give it back with [`Lease::give_back`] when it has no open work. A lease that is only dropped closes its connection: a caller that
 /// stops in the middle leaves it in a state that nobody knows, and the server takes an open transaction back.
+#[must_use = "the connection closes when this value is dropped"]
 pub struct Lease<C: Connector> {
     connection: C::Connection,
     pool: Arc<Inner<C>>,

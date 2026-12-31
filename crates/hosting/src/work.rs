@@ -15,6 +15,7 @@ const ROOM: usize = 16;
 
 /// Stops a run when it is dropped.
 #[derive(Debug)]
+#[must_use = "the run stops when this value is dropped"]
 pub struct StopAtDrop(pub StopToken);
 
 impl Drop for StopAtDrop {

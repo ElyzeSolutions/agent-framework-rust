@@ -235,3 +235,17 @@ fn many_summaries_keep_their_places() {
         );
     }
 }
+
+#[test]
+#[ignore = "finding 15"]
+fn review_cleared_group_stays_cleared_after_reload() {
+    let mut message = Message::user("old");
+    let mut marks = Marks {
+        group: Some(GroupMark::new("old", GroupKind::User, 0, false)),
+        ..Marks::default()
+    };
+    marks.write(&mut message.additional_properties);
+    marks.group = None;
+    marks.write(&mut message.additional_properties);
+    assert!(Entry::new(message, Origin::Input).marks.group.is_none());
+}

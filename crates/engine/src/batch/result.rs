@@ -156,7 +156,7 @@ pub(crate) fn needs_input(
 }
 
 /// Gives a part of a tool the ids of the call, so that the answer of a person finds its call.
-fn adopt(content: &mut Content, call: &Content) {
+pub(crate) fn adopt(content: &mut Content, call: &Content) {
     let Some(call) = call.as_function_call() else {
         return;
     };

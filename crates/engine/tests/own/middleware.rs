@@ -7,7 +7,7 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{
     BoxFuture, ChatContext, ChatOptions, ChatRequest, Middleware, MiddlewareFuture, MiddlewareSet,
-    Next, Stage, StreamWatch, Tool, ToolCall, ToolContext, ToolError, Values, from_fn,
+    Next, Session, Stage, StreamWatch, Tool, ToolCall, ToolContext, ToolError, Values, from_fn,
 };
 use agent_framework_engine::RunEnd;
 use agent_framework_testkit::{
@@ -299,4 +299,64 @@ async fn an_option_that_middleware_changes_in_place_holds_for_the_next_request()
     let requests = client.requests();
     assert_eq!(requests[0].options.temperature, Some(0.5));
     assert_eq!(requests[1].options.temperature, Some(0.5));
+}
+
+/// A middleware can take a finished result from a store, and that one can have the ids of another call.
+#[tokio::test]
+async fn a_result_that_ends_the_run_belongs_to_its_own_call() {
+    for is_streamed in [false, true] {
+        let ends = from_fn(|call: &mut ToolCall, next| {
+            Box::pin(async move {
+                if call.tool().name() != "first" {
+                    return next.run(call).await;
+                }
+                let mut stored = Content::function_result("B", "answer A");
+                stored.as_function_result_mut().unwrap().id = Some("another".to_owned());
+                Err(ToolError::EndRun(Some(vec![stored])))
+            })
+        });
+        let client = FakeClient::new([
+            answer(vec![call("A", "first"), call("B", "second")]),
+            say("done"),
+        ]);
+        let session = Session::new();
+        let play = Play::new(
+            &client,
+            options(&[gives("first", ""), gives("second", "ok")]),
+        )
+        .session(&session)
+        .middleware(MiddlewareSet::new().with_tool(ends));
+        let played = play.run(is_streamed).await;
+        assert_eq!(client.calls(), 1);
+        let messages = &played.response().messages;
+        assert_eq!(results(messages), [("A", "answer A"), ("B", "ok")]);
+        let contents = contents(messages);
+        let calls = contents.iter().filter_map(|one| one.as_function_call());
+        let calls: Vec<_> = calls.map(|call| call.id.clone().unwrap()).collect();
+        let ids = contents.iter().filter_map(|one| one.as_function_result());
+        let ids: Vec<_> = ids.map(|result| result.id.clone().unwrap()).collect();
+        assert_eq!(ids, calls);
+        // What the session keeps for the next run says the same.
+        let kept = serde_json::to_string(&session).unwrap();
+        assert!(!kept.contains("another"), "{kept}");
+    }
+}
+
+/// A question without an id gets the one of its call, also when nothing else says that it is a question.
+#[tokio::test]
+async fn a_question_in_the_place_of_a_result_has_an_id() {
+    let asks = from_fn(|call: &mut ToolCall, _next| {
+        Box::pin(async move {
+            let asked = Content::function_call(call.context.call_id.clone(), "work", "{}");
+            call.output = Some(vec![Content::approval_request("", asked)]);
+            Ok(())
+        })
+    });
+    let client = FakeClient::new([answer(vec![call("A", "work")]), say("done")]);
+    let play = Play::new(&client, options(&[gives("work", "ok")]));
+    let play = play.middleware(MiddlewareSet::new().with_tool(asks));
+    let answer = play.whole().await.unwrap();
+    let contents = contents(&answer.response.messages);
+    let mut requests = contents.iter().filter_map(|one| one.as_approval_request());
+    assert_ne!(requests.next().unwrap().id, "");
 }

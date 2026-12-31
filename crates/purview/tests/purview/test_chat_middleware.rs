@@ -2,6 +2,7 @@
 
 mod checks;
 mod envelope;
+mod history;
 mod streams;
 
 use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Message, Result};

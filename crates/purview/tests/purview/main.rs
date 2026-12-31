@@ -4,6 +4,7 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+mod durable;
 mod test_cache;
 mod test_chat_middleware;
 mod test_exceptions;

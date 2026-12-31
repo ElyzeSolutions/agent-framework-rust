@@ -2,6 +2,7 @@
 
 mod checks;
 mod envelope;
+mod history;
 mod sessions;
 mod shared;
 mod streams;

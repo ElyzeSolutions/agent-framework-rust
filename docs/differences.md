@@ -1540,7 +1540,6 @@ framework, so a .NET program cannot read it.
   can end such a task after a time.
 - When the function of the program refuses a request with `InvalidHostedRequest`, the caller reads its text.
 - A program can give a store of its own for the tasks. It has no versions, so all messages of a task must then go to the same container.
-- A workflow whose first executor takes plain JSON takes each part. Python cannot find the form of such a type and refuses.
 - A list of small numbers and bytes are the same type for a workflow, so it takes both forms.
 - When the first executor has several types of input, the caller gets a general error, and the log says what the program must change.
 - A message that does not fit the input of a workflow leaves a failed task in the list, because the A2A library makes the task first.

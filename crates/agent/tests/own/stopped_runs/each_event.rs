@@ -126,7 +126,7 @@ async fn run_to(chat: &Chat, first: Reply, end: End, number: usize, place: &str)
     let mut stream = run.stream();
     let mut is_over = false;
     in_time(async {
-        while !is_over && !(end == End::Drop && observer.is_reached()) {
+        while !(is_over || end == End::Drop && observer.is_reached()) {
             tokio::select! {
                 biased;
                 next = stream.next() => is_over = !matches!(next, Some(Ok(_))),

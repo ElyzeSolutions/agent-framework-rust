@@ -134,3 +134,31 @@ async fn debug_shows_no_value() {
     assert!(!shown.contains("first?"), "{shown}");
     assert!(shown.contains("note"), "{shown}");
 }
+
+/// A storage gives back each number as it was, also the ones that are hard to write with digits.
+#[tokio::test]
+async fn a_storage_gives_numbers_back_unchanged() {
+    let folder = tempfile::tempdir().unwrap();
+    let storages: [Box<dyn CheckpointStorage>; 2] = [
+        Box::new(InMemoryCheckpointStorage::new()),
+        Box::new(FileCheckpointStorage::new(folder.path()).unwrap()),
+    ];
+    // Different bits for each number, without a random source: the same test in each run.
+    let mut bits = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut numbers = vec![json!(u64::MAX), json!(i64::MIN), json!(-0.0), json!(5e-324)];
+    for _ in 0..2000 {
+        bits ^= bits << 13;
+        bits ^= bits >> 7;
+        bits ^= bits << 17;
+        let number = f64::from_bits(bits);
+        numbers.extend(number.is_finite().then(|| json!(number)));
+    }
+    for storage in storages {
+        let mut checkpoint = WorkflowCheckpoint::new("numbers", "graph");
+        let saved = Value::from(numbers.clone());
+        checkpoint.state.insert("numbers".to_owned(), saved);
+        let id = storage.save(&checkpoint).await.unwrap();
+        let loaded = storage.load(&id).await.unwrap();
+        assert_eq!(loaded.state, checkpoint.state);
+    }
+}

@@ -34,3 +34,13 @@ This file lists what this version does in another way on purpose.
 - `SkillsProvider::require_skill` makes a tool wait for its skill.
 - `LoadedSkillsLimit` hides the oldest texts of skills above a number of tokens.
 - `SkillsProvider::without_scripts` leaves out the tool that runs scripts.
+
+## OpenAI Responses client
+
+**Live texts**
+
+- A text that comes only with the event at its end is shown. Python drops it from the stream.
+- The end of each text says `Done`. When the final text is not what the reader has, it comes complete and with `MergeMode::Replace`.
+- Two tests of Python send the event at the end alone: `test_streaming_completed_text_preserves_annotations_without_replaying_text` and
+  `test_streaming_completed_text_without_annotations_emits_no_content`. Here they send the text first and then its end, and still prove that
+  nothing is shown twice.

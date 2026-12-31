@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use tokio::sync::Semaphore;
 
 use crate::support::sessions::{Sessions, until};
-use crate::support::{Caller, Reader, agent, answers, ask, host, text};
+use crate::support::{Caller, Reader, agent, ask, host, text};
 
 const ID: &str = "caresp_0123456789abcdef00stops0stops0stops0stops0stops012";
 
@@ -157,28 +157,6 @@ async fn test_consumer_failure_cancels_agent_stream_driver_task() {
     let reply = talk.caller.say("hi", true).await;
     assert_eq!(reply.answer()["status"], "failed");
     until(|| talk.agent.open_runs() == 0).await;
-}
-
-/// A caller that leaves an answer in the background does not stop it.
-#[tokio::test]
-async fn a_background_answer_goes_on_without_its_reader() {
-    let gate = Arc::new(Semaphore::new(0));
-    let last = Act::Stream(text_updates("m", &["done"]));
-    let act = Act::Gate(
-        text_updates("m", &["go "]),
-        Arc::clone(&gate),
-        Box::new(last),
-    );
-    let agent = agent(act);
-    let host = host(&agent).responses(answers());
-    let caller = Caller::local(host).with_header("x-agent-response-id", ID);
-    let mut body = ask("hi", true);
-    body["background"] = json!(true);
-    let mut reader = Reader::new(caller.open(&body).await);
-    reader.until("response.output_text.delta").await;
-    drop(reader);
-    gate.add_permits(1);
-    assert_eq!(caller.until_done(ID).await["status"], "completed");
 }
 
 #[tokio::test]

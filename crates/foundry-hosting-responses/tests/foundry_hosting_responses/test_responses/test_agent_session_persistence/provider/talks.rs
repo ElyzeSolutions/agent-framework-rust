@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::{AgentResponse, Content, Message};
+use agent_framework_core::types::{AgentResponse, Content};
 use agent_framework_engine::pending_approvals;
 use agent_framework_testkit::Act;
 use serde_json::{Value, json};
@@ -134,20 +134,4 @@ async fn test_provider_recovery_after_conversation_head_commit() {
         assert_eq!(output[0]["content"][0]["text"], "done");
         assert_eq!(work.head(COMMITTED), Some(json!(ID)));
     }
-}
-
-/// The next turn goes on in the same conversation at the service.
-#[tokio::test(start_paused = true)]
-async fn a_conversation_goes_on_after_work_at_the_service() {
-    let work = Work::new(Act::decide(|request| {
-        keep_thread(request);
-        let texts = texts("done");
-        crate::support::both(crate::support::updates_of(texts.messages.clone()), texts)
-    }));
-    assert_done(&work.run(in_talk()).await);
-    let caller = crate::support::Caller::local(work.host());
-    let more = json!({"conversation": TALK, "store": true});
-    caller.say_with("next", false, more).await.complete();
-    let last = work.agent.requests().pop().unwrap();
-    assert_eq!(last.input, vec![Message::user("next")]);
 }

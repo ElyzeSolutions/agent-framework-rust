@@ -271,6 +271,7 @@ impl Running<'_> {
             log_failure(&self.server.settings.telemetry, &what, error);
         } else {
             // The text is for the caller and can have a word of the request, so the log has only the code.
+            // Safe in a log: `what` has a text of the host and the id of the answer.
             tracing::error!(error_type = failure.code(), "{what}");
         }
     }

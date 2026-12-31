@@ -18,8 +18,8 @@ use std::sync::Arc;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{Agent, BoxFuture};
 use agent_framework_foundry_hosting::{
-    AgentSource, ExtraFields, FoundryServer, InvalidHostedRequest, ParsedAgentRequest, Protocol,
-    SessionStores, StateStores,
+    AgentSource, ExtraFields, FoundryServer, ParsedAgentRequest, Protocol, SessionStores,
+    StateStores,
 };
 
 pub use config::{BackgroundSource, HistorySource};
@@ -97,7 +97,7 @@ impl ResponsesHost {
     /// The answers to approvals are not a part of its messages: the host reads them itself. With a parser, a caller can also send the
     /// result of a tool that it ran.
     ///
-    /// An [`InvalidHostedRequest`] goes to the caller, and each other error only into the log.
+    /// An [`InvalidHostedRequest`](agent_framework_foundry_hosting::InvalidHostedRequest) goes to the caller, and each other error only into the log.
     pub fn parse_input<F>(
         mut self,
         parse: impl Fn(Arc<ResponsesRequest>) -> F + Send + Sync + 'static,
@@ -240,11 +240,6 @@ impl Handler for Host {
     ) -> BoxFuture<'a, Answered<End>> {
         Box::pin(turn::turn(self, exchange, output, sink))
     }
-}
-
-/// The text for the caller, when an error has one.
-fn refusal(error: &agent_framework_core::types::Error) -> Option<&InvalidHostedRequest> {
-    InvalidHostedRequest::find(error)
 }
 
 fn keys_of_history(agent: &dyn Agent) -> Vec<String> {

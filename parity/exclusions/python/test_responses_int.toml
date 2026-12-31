@@ -1,0 +1,21 @@
+[[exclude]]
+reason = "It needs a live model of Microsoft Foundry."
+tests = [
+  "foundry_hosting_responses/tests/test_responses_int.py::test_native_search_then_local_function_with_host_managed_history",
+  "foundry_hosting_responses/tests/test_responses_int.py::TestBasicText::test_simple_text_non_streaming",
+  "foundry_hosting_responses/tests/test_responses_int.py::TestBasicText::test_simple_text_streaming",
+  "foundry_hosting_responses/tests/test_responses_int.py::TestStructuredContentInput::test_text_array_input",
+  "foundry_hosting_responses/tests/test_responses_int.py::TestStructuredContentInput::test_input_image_url",
+  "foundry_hosting_responses/tests/test_responses_int.py::TestStructuredContentInput::test_input_image_file_data",
+  "foundry_hosting_responses/tests/test_responses_int.py::TestStructuredContentInput::test_input_file_data",
+  "foundry_hosting_responses/tests/test_responses_int.py::TestStructuredContentInput::test_input_pdf_file_data",
+  "foundry_hosting_responses/tests/test_responses_int.py::TestMultiTurn::test_explicit_agent_framework_message_conversation",
+  "foundry_hosting_responses/tests/test_responses_int.py::TestMultiTurn::test_explicit_user_assistant_user_conversation",
+  "foundry_hosting_responses/tests/test_responses_int.py::TestMultiTurn::test_two_turn_conversation",
+  "foundry_hosting_responses/tests/test_responses_int.py::TestMultiTurn::test_three_turn_conversation",
+  "foundry_hosting_responses/tests/test_responses_int.py::TestMultiTurn::test_multi_turn_streaming",
+  "foundry_hosting_responses/tests/test_responses_int.py::TestMultiTurn::test_agent_history_with_in_memory_provider",
+  "foundry_hosting_responses/tests/test_responses_int.py::TestToolCalling::test_tool_call_non_streaming",
+  "foundry_hosting_responses/tests/test_responses_int.py::TestToolCalling::test_tool_call_streaming",
+  "foundry_hosting_responses/tests/test_responses_int.py::TestOptions::test_temperature_and_max_tokens",
+]

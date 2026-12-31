@@ -228,7 +228,6 @@ pub fn messages_with_questions(
         open: waiting_approvals(session)?,
         ids: ids.clone(),
         answered: ids.clone(),
-        session: Some(session),
         ..Questions::default()
     };
     input_messages(items, &questions, true).map_err(Failure::into_error)

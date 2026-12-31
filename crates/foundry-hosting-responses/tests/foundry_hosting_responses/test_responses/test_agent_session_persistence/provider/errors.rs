@@ -7,9 +7,7 @@ use agent_framework_testkit::{Act, Logs};
 use serde_json::{Value, json};
 use tokio::sync::Semaphore;
 
-use super::{
-    ID, TOKEN, Work, assert_done, assert_failed, begun, is_first, later, say, start, texts,
-};
+use super::{ID, TOKEN, Work, assert_failed, begun, is_first, later, say, start, texts};
 use crate::support::crash::Life;
 use crate::support::local;
 use crate::support::sessions::until;
@@ -133,10 +131,4 @@ async fn test_completed_provider_result_wins_simultaneous_shutdown() {
     let reply = caller.say_with("hello", false, more).await;
     assert_eq!(reply.status, 503);
     assert!(work.agent.requests().is_empty());
-}
-
-#[tokio::test(start_paused = true)]
-async fn the_work_of_a_new_server_ends_as_usual() {
-    let work = Work::new(later(texts("done")));
-    assert_done(&work.run(json!({})).await);
 }

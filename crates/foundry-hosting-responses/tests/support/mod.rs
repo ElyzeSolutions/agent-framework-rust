@@ -14,6 +14,7 @@ pub(crate) mod sessions;
 pub(crate) mod signal;
 pub(crate) mod states;
 pub(crate) mod stores;
+pub(crate) mod works;
 
 use std::sync::Arc;
 use std::time::Duration;

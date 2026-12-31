@@ -9,6 +9,7 @@ use agent_framework_core::types::Content;
 use copilot_sdk::SessionEvent;
 use tokio::time::Instant;
 
+use crate::approvals::question_id;
 use crate::events::text;
 
 /// Without news for this time, no other question of the same answer comes.
@@ -47,7 +48,11 @@ impl Watch {
         watch
     }
 
+    /// Copilot knows a question by its id. When it uses the id again, only the new question waits.
     pub(crate) fn ask(&mut self, question: Content) {
+        let id = question_id(&question);
+        self.questions
+            .retain(|known| id.is_none() || question_id(known) != id);
         let request = question.as_approval_request();
         let call = request.and_then(|request| request.function_call.as_function_call());
         self.asked.extend(call.map(|call| call.call_id.clone()));

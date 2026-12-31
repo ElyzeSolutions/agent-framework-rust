@@ -4,7 +4,7 @@ mod save;
 
 use std::sync::Arc;
 
-use agent_framework_core::transcript::{Origin, Transcript};
+use agent_framework_core::transcript::{MessageList, Origin, Transcript};
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{ContextProvider, FinishedTurn, History, Session, Turn, keys};
 
@@ -133,6 +133,16 @@ impl Providers {
             }
         }
         Ok(())
+    }
+
+    /// Shows the complete list of messages to the providers, after [`before_run`](Self::before_run) and before the loop.
+    ///
+    /// # Errors
+    ///
+    /// A provider does not allow the run.
+    pub fn context_ready(&self, turn: &mut Turn, messages: &MessageList) -> Result<()> {
+        let mut providers = self.iter();
+        providers.try_for_each(|provider| provider.context_ready(turn, messages))
     }
 
     /// The messages of all histories that the model gets, each list with its id. The loop reads them again before a later model call,

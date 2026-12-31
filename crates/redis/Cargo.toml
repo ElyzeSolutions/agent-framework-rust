@@ -1,0 +1,62 @@
+[package]
+name = "agent-framework-rust-redis"
+description = "Chat history, memory and vectors in Redis or Valkey for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_redis"
+
+[features]
+default = ["vectors"]
+# Collections of vectors. A program that needs only the history or the memory leaves it out.
+vectors = ["dep:agent-framework-rust-vectors", "dep:base64"]
+
+[dependencies]
+# Its rule finds the messages that a store has already.
+agent-framework-rust-agent.workspace = true
+# A limit for the messages must not cut a call from its result.
+agent-framework-rust-compaction.workspace = true
+agent-framework-rust-core.workspace = true
+agent-framework-rust-transport.workspace = true
+agent-framework-rust-types.workspace = true
+agent-framework-rust-vectors = { workspace = true, optional = true }
+base64 = { workspace = true, optional = true }
+# 16 bit floats for the vectors of a memory. Rust has no stable type for them.
+half.workspace = true
+# The driver of the Redis project for Rust. Only the part for Tokio, with TLS.
+redis.workspace = true
+# The driver panics in a program with two providers for TLS. So this crate chooses one before.
+rustls.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-core = { workspace = true, features = ["testkit"] }
+agent-framework-rust-openai.workspace = true
+agent-framework-rust-testkit.workspace = true
+agent-framework-rust-vectors = { workspace = true, features = ["conformance"] }
+futures-util.workspace = true
+serde.workspace = true
+tempfile = "3"
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "test-util", "time"] }
+
+[[test]]
+name = "redis"
+path = "tests/redis/main.rs"
+required-features = ["vectors"]
+
+[[test]]
+name = "own"
+path = "tests/own/main.rs"
+required-features = ["vectors"]
+
+[lints]
+workspace = true

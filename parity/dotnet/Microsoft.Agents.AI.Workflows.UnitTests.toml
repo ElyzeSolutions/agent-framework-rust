@@ -76,6 +76,86 @@ new = [
   # sub-workflows: the executors of a sub-workflow share their state. The state of the parent is not visible there.
   "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step14_SharedState_WorksWithinSubworkflowAsync",
   "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step14a_SharedState_IsolatedAcrossSubworkflowBoundaryAsync",
+  # sequential and concurrent teams
+  "ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::Test_ConcurrentWorkflowBuilder_AgentsRunInParallelAsync",
+  "ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::Test_ConcurrentWorkflowBuilder_WithDescriptionPropagatesToWorkflow",
+  "SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_AgentsRunInOrderAsync",
+  "SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_WithDescriptionPropagatesToWorkflow",
+  # group chat
+  "GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::BuildGroupChat_AgentsRunInOrderAsync",
+  "GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::GroupChatManager_MaximumIterationCount_Invalid_Throws",
+  "GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::BuildGroupChat_BroadcastsDeltaAndTargetsTurnTokenToSpeakerOnlyAsync",
+  "GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::BuildGroupChat_UpdateHistoryAsync_FiltersBroadcastPayloadAsync",
+  "GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::BuildGroupChat_CheckpointResumeMidConversation_PreservesIterationCursorAndBroadcastExclusionAsync",
+  "RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_Reset_ResetsIterationCountAndAgentIndexAsync",
+  "RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_RestoreWithoutCheckpoint_DefaultsToZeroStateAsync",
+  "GroupChatOrchestrationTests.cs::GroupChatOrchestrationTests::GroupChat_ToolApproval_JsonCheckpointResume_PreservesFunctionCallContentAndInvokesToolAsync",
+  "GroupChatOrchestrationTests.cs::GroupChatOrchestrationTests::GroupChat_ToolApproval_Response_ConversationContinuesAsync",
+  "GroupChatOrchestrationTests.cs::GroupChatOrchestrationTests::GroupChat_FunctionCall_ExternallyResolved_ConversationContinuesAsync",
+  # Magentic
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Empty_Team_Build_Throws",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Task_Completes_After_Multiple_RoundsAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::NextSpeaker_Invalid_Triggers_FinalAnswerAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::NextSpeaker_Empty_Falls_Back_To_FirstAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::RunCoordinationRound_Forwards_Participant_Reply_To_ManagerAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Participant_Receives_Prior_Participant_Response_Not_InstructionAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Task_Delegates_To_Correct_AgentAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Terminated_Context_Rejects_New_MessagesAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Initial_Plan_Emits_PlanCreatedEventAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::ProgressLedger_Updated_Event_EmittedAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::ProgressLedger_Retry_On_Parse_FailureAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::ProgressLedger_Max_Retries_Triggers_ResetAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Progress_Made_Decrements_StallCountAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Consecutive_Stalls_Trigger_ResetAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::PlanReview_Multiple_RevisionsAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::PlanReview_On_Stall_ReplanAsync",
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::PlanReview_Pending_Ignores_Unrelated_TurnsAsync",
+  "MagenticManagerTests.cs::MagenticManagerTests::Test_MagenticManager_UpdatePlanAsync",
+  "MagenticManagerTests.cs::MagenticManagerTests::Test_MagenticManager_UpdateProgressLedgerAsync",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::NextSpeakerSlot_IgnoresMissingOrMalformedReasons",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ExtractJson_FailsWhenUnbalanced",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ExtractJson_FailsWhenNoJson",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ProgressLedgerState_FailsToUpdateWhenRequiredAnswersMissing",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ProgressLedgerState_GeneratesCorrectSchema",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::DefaultPrompts_AreThePublicMagenticDefaultPrompts",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::FactsPrompt_Default_UsesOriginalEnglishHeadings_AndSubstitutesTask",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::FactsUpdateOverride_UsesAvailableLedger",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::FullTaskLedgerOverride_RendersOnlyTheRequestedContext",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::FullTaskLedgerPrompt_NeverAppendsLanguageDirective_AndSubstitutesFactsAndPlan",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::MagenticDefaultPrompts_ExposeExpectedPlaceholders",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::PlanOverrides_RenderInitialAndRevisedPlans",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::ProgressLedgerOverride_InjectsSchemaViaPlaceholder",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::ProgressLedgerPrompt_Default_HasSchemaContract_WithoutLanguageDirective",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::ProgressLedgerPrompt_WithResponseLanguage_PinsConcreteLanguage_AndPreservesSchemaContract",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::PromptOverride_ComposesWith_ResponseLanguage",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::PromptOverride_ReplacesBody_AndSubstitutesPlaceholders",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::ProsePrompt_Default_IsEnglish_WithoutLanguageDirective",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::ProsePrompt_WithResponseLanguage_PinsConcreteLanguage",
+  "PromptTemplatesTests.cs::PromptTemplatesTests::Substitute_DoesNotReExpandInsertedContent",
+  # telemetry: one run gives exactly the expected number of spans of each kind, all in one tree.
+  "ObservabilityTests.cs::ObservabilityTests::CreatesWorkflowEndToEndActivities_WithCorrectName_DefaultAsync",
+  # telemetry: name, operation and conversation are on the span of the run when it starts, so a sampler can use them.
+  "ObservabilityTests.cs::ObservabilityTests::WorkflowRunActivity_ProvidesSemanticConventionsAtCreation",
+  "ObservabilityTests.cs::ObservabilityTests::WorkflowRunActivity_UsesConversationContextAtCreation",
+  # telemetry: a workflow without a name, or with a blank one, tells no name.
+  "ObservabilityTests.cs::ObservabilityTests::WorkflowActivities_WithoutMeaningfulName_OmitWorkflowNameAsync",
+  # telemetry: the program leaves out one kind of span, and the others stay.
+  "ObservabilityTests.cs::ObservabilityTests::DisableWorkflowBuild_PreventsWorkflowBuildActivityAsync",
+  "ObservabilityTests.cs::ObservabilityTests::DisableWorkflowRun_PreventsWorkflowRunActivityAsync",
+  "ObservabilityTests.cs::ObservabilityTests::DisableExecutorProcess_PreventsExecutorProcessActivityAsync",
+  "ObservabilityTests.cs::ObservabilityTests::DisableEdgeGroupProcess_PreventsEdgeGroupProcessActivityAsync",
+  "ObservabilityTests.cs::ObservabilityTests::DisableMessageSend_PreventsMessageSendActivityAsync",
+  # telemetry: inputs, outputs and messages are never in a span of a workflow, also with the switch for private data. A message that cannot become JSON does not stop the run.
+  "ObservabilityTests.cs::ObservabilityTests::EnableSensitiveData_DoesNotLogExecutorInputAndOutputAsync",
+  "ObservabilityTests.cs::ObservabilityTests::EnableSensitiveData_DoesNotLogMessageContentAsync",
+  "ObservabilityTests.cs::ObservabilityTests::EnableSensitiveData_UnserializableMessage_DoesNotFailWorkflowAsync",
+  # telemetry: the span of a run ends when the reader leaves early, when an executor fails, after each of several runs, and with all spans inside of it.
+  "WorkflowRunActivityStopTests.cs::WorkflowRunActivityStopTests::WorkflowRunActivity_IsStopped_Lockstep_InterruptedEnumerationAsync",
+  "WorkflowRunActivityStopTests.cs::WorkflowRunActivityStopTests::WorkflowRunActivity_IsStopped_Lockstep_ExecutorFailureAsync",
+  "WorkflowRunActivityStopTests.cs::WorkflowRunActivityStopTests::WorkflowRunActivity_IsStopped_Streaming_OffThread_MultiTurnAsync",
+  "WorkflowRunActivityStopTests.cs::WorkflowRunActivityStopTests::AllActivities_AreStopped_AfterWorkflowCompletionAsync",
+  # telemetry: a workflow that is refused at the build does not count as a used feature.
+  "WorkflowBuilderTests.cs::WorkflowFeatureUsageTests::Build_WhenValidationFails_DoesNotMarkCoreWorkflow",
   # a question in any form: a message, no person, a number, or nothing. The answer is never lost.
   "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::BuildOverallItem_InfersQueryFromInvocationPayload",
   "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::ExtractAgentData_NullData_UsesEmptyString",
@@ -243,11 +323,86 @@ new = [
 "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step9Async" = "core/tests/workflow/test_sub_workflow.py::test_sub_workflow_with_interception"
 "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step13Async" = "core/tests/workflow/test_sub_workflow.py::test_sub_workflow_checkpoint_restore_preserves_sub_workflow_state"
 "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step13aAsync" = "core/tests/workflow/test_sub_workflow.py::test_sub_workflow_checkpoint_restore_preserves_sub_workflow_state"
+# sequential and concurrent teams
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_BuildSequential_InvalidArguments_Throws" = "orchestrations/tests/test_sequential.py::test_sequential_builder_rejects_empty_participants"
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_BuildSequential_DelegatesToBuilderAsync" = "orchestrations/tests/test_sequential.py::test_sequential_non_streaming_yields_only_last_agent_response"
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_BuildSequential_ChainOnlyAgentResponsesAsync" = "orchestrations/tests/test_sequential.py::test_chain_only_agent_responses_true_passes_only_agent_messages"
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_BuildSequential_WithWorkflowNameSetsNameOnWorkflow" = "orchestrations/tests/test_sequential.py::test_sequential_builder_uses_stable_default_and_custom_name"
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_BuildConcurrent_DelegatesToBuilderAsync" = "orchestrations/tests/test_concurrent.py::test_concurrent_default_aggregator_emits_assistants_only"
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_BuildConcurrent_WithWorkflowNameSetsNameOnWorkflow" = "orchestrations/tests/test_concurrent.py::test_concurrent_builder_uses_stable_default_and_custom_name"
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_BuildConcurrent_AggregatorIsHonoredAsync" = "orchestrations/tests/test_concurrent.py::test_concurrent_custom_aggregator_callback_is_used"
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_CreateSequentialBuilderWith_ReturnsConfigurableBuilder" = "orchestrations/tests/test_sequential.py::test_sequential_builder_uses_stable_default_and_custom_name"
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_CreateConcurrentBuilderWith_ReturnsConfigurableBuilder" = "orchestrations/tests/test_concurrent.py::test_concurrent_builder_uses_stable_default_and_custom_name"
+"ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::Test_ConcurrentWorkflowBuilder_InvalidArguments_Throws" = "orchestrations/tests/test_concurrent.py::test_concurrent_builder_rejects_empty_participants"
+"ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::Test_ConcurrentWorkflowBuilder_DefaultDesignationsMatchSpec" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_concurrent_default_only_aggregator_is_output"
+"ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::Test_ConcurrentWorkflowBuilder_ExplicitDesignationsReplaceDefaults" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_concurrent_output_from_designates_workflow_output_participants"
+"ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::Test_ConcurrentWorkflowBuilder_DesignationForNonParticipantThrows" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_participant_output_config_validation"
+"ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::Test_ConcurrentWorkflowBuilder_WithNamePropagatesToWorkflow" = "orchestrations/tests/test_concurrent.py::test_concurrent_builder_uses_stable_default_and_custom_name"
+"SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_InvalidArguments_Throws" = "orchestrations/tests/test_sequential.py::test_sequential_builder_rejects_empty_participants"
+"SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_DefaultNextAgentReceivesFullConversationAsync" = "orchestrations/tests/test_sequential.py::test_chain_only_agent_responses_false_passes_full_conversation"
+"SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_WithChainOnlyAgentResponses_NextAgentReceivesOnlyPreviousOutputAsync" = "orchestrations/tests/test_sequential.py::test_chain_only_agent_responses_true_passes_only_agent_messages"
+"SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_DefaultDesignationsMatchSpec" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_sequential_default_only_terminator_is_output"
+"SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_ExplicitDesignationsReplaceDefaults" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_sequential_intermediate_output_from_all_other_selects_non_outputs"
+"SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_DesignationForNonParticipantThrows" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_participant_output_config_validation"
+"SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_WithNamePropagatesToWorkflow" = "orchestrations/tests/test_sequential.py::test_sequential_builder_uses_stable_default_and_custom_name"
+"SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::AsAgentForwarding::Test_SequentialWorkflowBuilder_AsAgent_OnlyTerminalDesignationSurfacesAsync" = "orchestrations/tests/test_sequential.py::test_sequential_as_agent_returns_only_last_agent_response"
+# group chat
+"GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::BuildGroupChat_WithNameAndDescription_SetsWorkflowNameAndDescription" = "orchestrations/tests/test_group_chat.py::test_group_chat_builder_uses_stable_default_and_custom_name"
+"GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::BuildGroupChat_WithNameOnly_SetsWorkflowName" = "orchestrations/tests/test_group_chat.py::test_group_chat_builder_uses_stable_default_and_custom_name"
+"GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::BuildGroupChat_WithoutNameOrDescription_DefaultsToNull" = "orchestrations/tests/test_group_chat.py::test_group_chat_builder_uses_stable_default_and_custom_name"
+"GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::Test_GroupChatWorkflowBuilder_DefaultDesignationsMatchSpec" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_group_chat_default_only_orchestrator_is_output"
+"GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::Test_GroupChatWorkflowBuilder_ExplicitDesignationsReplaceDefaults" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_group_chat_intermediate_output_from_surface_as_intermediate"
+"GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::Test_GroupChatWorkflowBuilder_DesignationForNonParticipantThrows" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_participant_output_config_validation"
+"RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_ShouldTerminate_DefaultBehaviorTerminatesAtMaxIterationsAsync" = "orchestrations/tests/test_group_chat.py::TestGroupChatWorkflow::test_max_rounds_enforcement"
+"RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_ShouldTerminate_CustomFuncTerminatesEarlyAsync" = "orchestrations/tests/test_group_chat.py::TestGroupChatWorkflow::test_termination_condition_halts_conversation"
+"RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_ShouldTerminate_CustomFuncDoesNotTerminateWhenNotMetAsync" = "orchestrations/tests/test_group_chat.py::TestGroupChatWorkflow::test_termination_condition_halts_conversation"
+"RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_Constructor_ThrowsOnEmptyAgents" = "orchestrations/tests/test_group_chat.py::TestGroupChatBuilder::test_empty_participants_raises_error"
+# Magentic
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Task_Completes_When_RequestSatisfiedAsync" = "orchestrations/tests/test_magentic.py::test_magentic_final_answer_yields_response_in_non_streaming"
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::PlanSignoff_Disabled_Proceeds_ImmediatelyAsync" = "orchestrations/tests/test_magentic.py::test_magentic_final_answer_yields_response_in_non_streaming"
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::PlanReview_Approved_ProceedsAsync" = "orchestrations/tests/test_magentic.py::test_magentic_checkpoint_resume_round_trip"
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::PlanReview_Revised_Triggers_ReplanAsync" = "orchestrations/tests/test_magentic.py::test_magentic_plan_review_with_revise"
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::MaxRoundLimit_Terminates_WorkflowAsync" = "orchestrations/tests/test_magentic.py::test_magentic_limit_termination_yields_update_in_streaming"
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::MaxResetLimit_Terminates_WorkflowAsync" = "orchestrations/tests/test_magentic.py::test_magentic_stall_and_reset_reach_limits"
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::MaxStallCount_Triggers_ResetAsync" = "orchestrations/tests/test_magentic.py::test_magentic_reset_gives_participants_a_fresh_session"
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Stall_NoProgress_Increments_StallCountAsync" = "orchestrations/tests/test_magentic.py::test_magentic_reset_gives_participants_a_fresh_session"
+"MagenticOrchestrationTests.cs::MagenticOrchestrationTests::Instruction_Message_Sent_When_PresentAsync" = "orchestrations/tests/test_magentic.py::test_magentic_reset_gives_participants_a_fresh_session"
+"MagenticWorkflowBuilderTests.cs::MagenticWorkflowBuilderTests::Test_MagenticWorkflowBuilder_DefaultDesignationsMatchSpec" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_magentic_builder_default_only_manager_designated"
+"MagenticWorkflowBuilderTests.cs::MagenticWorkflowBuilderTests::Test_MagenticWorkflowBuilder_ExplicitDesignationsReplaceDefaults" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_magentic_builder_intermediate_output_from_designates_intermediate_workers"
+"MagenticWorkflowBuilderTests.cs::MagenticWorkflowBuilderTests::Test_MagenticWorkflowBuilder_DesignationForNonParticipantThrows" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_participant_output_config_validation"
+"MagenticWorkflowBuilderTests.cs::MagenticWorkflowBuilderTests::Test_MagenticWorkflowBuilder_ProgressLedgerOverrideWithSchema_BuildsSuccessfully" = "orchestrations/tests/test_magentic.py::test_magentic_manager_agent_with_standard_manager_options"
+"MagenticManagerTests.cs::MagenticManagerTests::Test_MagenticManager_PrepareFinalAnswerAsync" = "orchestrations/tests/test_magentic.py::test_magentic_manager_agent_with_standard_manager_options"
+"MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ExtractJson_SucceedsWhenInBlockQuote" = "orchestrations/tests/test_magentic.py::test_extract_json_reads_first_fenced_object"
+"MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ExtractJson_SucceedsWhenScanning" = "orchestrations/tests/test_magentic.py::test_extract_json_reads_first_fenced_object"
+"MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ExtractJson_SuceedsWithQuotesBrackets" = "orchestrations/tests/test_magentic.py::test_extract_json_ignores_braces_inside_strings"
+"ObservabilityTests.cs::ObservabilityTests::CreatesWorkflowEndToEndActivities_WithCorrectName_OffThreadAsync" = "core/tests/workflow/test_workflow_observability.py::test_end_to_end_workflow_tracing"
+"ObservabilityTests.cs::ObservabilityTests::CreatesWorkflowEndToEndActivities_WithCorrectName_ConcurrentAsync" = "core/tests/workflow/test_workflow_observability.py::test_end_to_end_workflow_tracing"
+"ObservabilityTests.cs::ObservabilityTests::CreatesWorkflowEndToEndActivities_WithCorrectName_LockstepAsync" = "core/tests/workflow/test_workflow_observability.py::test_end_to_end_workflow_tracing"
+"ObservabilityTests.cs::ObservabilityTests::CreatesWorkflowActivities_WithCorrectNameAsync" = "core/tests/workflow/test_workflow_observability.py::test_end_to_end_workflow_tracing"
+"ObservabilityTests.cs::ObservabilityTests::WorkflowBuildActivity_ReportsConfiguredDescription" = "core/tests/workflow/test_workflow_observability.py::test_end_to_end_workflow_tracing"
+"WorkflowRunActivityStopTests.cs::WorkflowRunActivityStopTests::WorkflowRunActivity_IsStopped_LockstepAsync" = "core/tests/workflow/test_workflow_observability.py::test_end_to_end_workflow_tracing"
+"WorkflowRunActivityStopTests.cs::WorkflowRunActivityStopTests::WorkflowRunActivity_IsStopped_OffThreadAsync" = "core/tests/workflow/test_workflow_observability.py::test_end_to_end_workflow_tracing"
+"WorkflowRunActivityStopTests.cs::WorkflowRunActivityStopTests::WorkflowRunActivity_IsStopped_Streaming_OffThreadAsync" = "core/tests/workflow/test_workflow_observability.py::test_end_to_end_workflow_tracing"
+"ObservabilityTests.cs::ObservabilityTests::WorkflowRunActivity_UsesSemanticConventionNameAsync" = "core/tests/workflow/test_workflow_observability.py::test_workflow_run_span_uses_semantic_convention_name"
+"ObservabilityTests.cs::ObservabilityTests::WorkflowRunActivity_WithoutConversationContext_DoesNotUseSessionIdAsync" = "core/tests/core/test_observability.py::test_workflow_span_uses_scoped_conversation_id"
+"WorkflowRunActivityStopTests.cs::WorkflowRunActivityStopTests::Lockstep_SessionActivity_DoesNotLeak_IntoCaller_ActivityCurrentAsync" = "core/tests/core/test_observability.py::test_start_workflow_span_does_not_attach_as_current"
 "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::ExtractAgentData_MatchedPair_ReturnsItem" = "foundry/tests/test_foundry_evals.py::TestExtractAgentEvalData::test_extracts_single_agent"
 "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::ExtractAgentData_AgentResponseData_ExtractsText" = "foundry/tests/test_foundry_evals.py::TestExtractAgentEvalData::test_extracts_single_agent"
 "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::ExtractAgentData_MultipleAgents_SeparatedByExecutorId" = "foundry/tests/test_foundry_evals.py::TestExtractAgentEvalData::test_extracts_multiple_agents"
 "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::ExtractAgentData_SkipsInternalExecutors" = "foundry/tests/test_foundry_evals.py::TestExtractAgentEvalData::test_skips_internal_executors"
 "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::BuildOverallItem_WithFinalResponseAndExpectedOutput_StampsExpectedOutput" = "foundry/tests/test_foundry_evals.py::TestEvaluateWorkflow::test_expected_output_stamps_overall_items"
+
+[[skip]]
+reason = "In .NET a workflow has no spans until the program asks for them. In Python and in Rust they are there from the start, and the switch `ENABLE_INSTRUMENTATION` turns them off."
+tests = [
+  "ObservabilityTests.cs::ObservabilityTests::TelemetryDisabledByDefault_CreatesNoActivitiesAsync",
+]
+
+[[skip]]
+reason = "In .NET the program gives the source of the spans to the workflow. In Rust all spans go to `tracing`, and the program chooses the place with its subscriber."
+tests = [
+  "ObservabilityTests.cs::ObservabilityTests::WithOpenTelemetry_UsesProvidedActivitySourceAsync",
+]
 
 [[skip]]
 reason = "C# only: the test gives a null argument or an empty list. The Rust compiler refuses the first one, and `test_source_edge_group_invalid_number_of_targets` and `test_switch_case_edge_group_invalid_number_of_cases` cover the second one."
@@ -753,6 +908,94 @@ tests = [
 reason = "The test checks a race between the reader and the background thread of a .NET run. A Rust run has no background thread."
 tests = [
   "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step9_OffThread_MultiResponseResume_StatusIsStableAsync",
+]
+
+[[skip]]
+reason = "C# only: the test gives a null argument to a builder of an orchestration. The Rust compiler refuses it."
+tests = [
+  "AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_BuildConcurrent_InvalidArguments_Throws",
+  "AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_CreateSequentialBuilderWith_RejectsNull",
+  "AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_CreateConcurrentBuilderWith_RejectsNull",
+  "AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_CreateHandoffBuilderWith_RejectsNull",
+  "AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_CreateGroupChatBuilderWith_RejectsNull",
+  "AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_CreateMagenticBuilderWith_RejectsNull",
+]
+
+[[skip]]
+reason = "In .NET a chosen output replaces the output of the aggregator. In Python the aggregator of a concurrent team always gives an output, and `test_concurrent_output_from_designates_workflow_output_participants` checks it."
+tests = [
+  "ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::AsAgentForwarding::Test_ConcurrentWorkflowBuilder_AsAgent_OnlyTerminalDesignationSurfacesAsync",
+]
+
+[[skip]]
+reason = "The behavior is a part of `BuildGroupChat_AgentsRunInOrderAsync` and `BuildGroupChat_CheckpointResumeMidConversation_PreservesIterationCursorAndBroadcastExclusionAsync`, which use the manager in a whole chat."
+tests = [
+  "RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_SelectNextAgent_CyclesInOrderAsync",
+  "RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_SelectNextAgent_WrapsAroundAsync",
+  "RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_CheckpointRoundTrip_PreservesIterationCountAndCursorAsync",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_GroupChatManagerState_JsonRoundtrip",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_RoundRobinGroupChatManagerState_JsonRoundtrip",
+]
+
+[[skip]]
+reason = "C# only: a null argument. The Rust compiler refuses it."
+tests = [
+  "GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::BuildGroupChat_InvalidArguments_Throws",
+  "RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_Constructor_ThrowsOnNullAgents",
+]
+
+[[skip]]
+reason = "In .NET a manager and its host write into the same place, so the keys need a prefix. In Rust the state of the manager is one value in the state of the orchestrator."
+tests = [
+  "GroupChatCheckpointContextTests.cs::GroupChatCheckpointContextTests::ManagerState_InitializesAndClearsWithoutChangingHostStateAsync",
+]
+
+[[skip]]
+reason = "Python takes one message as the task and uses its text. Rust does the same."
+tests = [
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::InitialPlan_IncludesStructuredTaskContentAsync",
+]
+
+[[skip]]
+reason = "In .NET a run can take an answer and new messages at the same time. A run in Rust takes a new message or answers, never both."
+tests = [
+  "MagenticOrchestrationTests.cs::MagenticOrchestrationTests::PlanReview_Response_Discards_Unrelated_Buffered_MessagesAsync",
+]
+
+[[skip]]
+reason = "Python accepts a prompt without the schema, and so does Rust: a program can write the schema into its own prompt."
+tests = [
+  "MagenticWorkflowBuilderTests.cs::MagenticWorkflowBuilderTests::Test_MagenticWorkflowBuilder_ProgressLedgerOverrideWithoutSchema_ThrowsOnBuild",
+]
+
+[[skip]]
+reason = "Reads checkpoints of an older .NET version. Rust has none."
+tests = [
+  "MagenticOrchestratorTests.cs::MagenticOrchestratorTests::Checkpoint_Without_Review_State_Preserves_Plan_ProgressAsync",
+]
+
+[[skip]]
+reason = "The Rust compiler checks which types a handler sends."
+tests = [
+  "MagenticOrchestratorTests.cs::MagenticOrchestratorTests::Test_MagenticOrchestrator_Protocol_Declares_SentMessages",
+]
+
+[[skip]]
+reason = "Trivial: a method of the builder gives the builder."
+tests = [
+  "MagenticWorkflowBuilderTests.cs::MagenticWorkflowBuilderTests::Test_MagenticWorkflowBuilder_WithPromptOverrides_ReturnsSameBuilderForChaining",
+  "MagenticWorkflowBuilderTests.cs::MagenticWorkflowBuilderTests::Test_MagenticWorkflowBuilder_WithResponseLanguage_ReturnsSameBuilderForChaining",
+]
+
+[[skip]]
+reason = "Tests an internal type of .NET with free questions and a state that changes. In Rust the answer about the progress is one value with fixed fields, which is there or not."
+tests = [
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::CustomSlot_ReadsNumericAnswers",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::FormatQuestions_PreservesMultilineGuidanceAcrossCalls",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ProgressLedgerState_IsEmptyWhenStarted",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ProgressLedgerState_IsNotEmptyWhenRestored",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ProgressLedgerState_PreservesLastValidStateUntilNextValidUpdate",
+  "MagenticProgressLedgerTests.cs::MagenticProgressLedgerTests::Test_ProgressLedgerState_SwitchesToStartedWhenStateUpdates",
 ]
 
 [[skip]]

@@ -6,14 +6,13 @@ use std::time::Duration;
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_transport::{Transport, TransportRequest};
+use agent_framework_transport::{Form, Transport, TransportRequest};
 use http::header::CONTENT_TYPE;
 use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use percent_encoding::utf8_percent_encode;
 use serde::Deserialize;
 use serde_json::json;
 use tokio::time::sleep;
-use uuid::Uuid;
 
 use super::FileSearchBackend;
 use crate::client::{PATH, failed};
@@ -65,15 +64,10 @@ impl OpenAiFiles {
     }
 
     async fn upload(&self, filename: &str, content: &[u8]) -> Result<String> {
-        let boundary = Uuid::new_v4().simple().to_string();
-        let mut request = TransportRequest::new(
-            Method::POST,
-            "files",
-            form(&boundary, self.purpose, filename, content),
-        );
-        let media_type = format!("multipart/form-data; boundary={boundary}");
-        let media_type = HeaderValue::from_str(&media_type).map_err(Error::other)?;
-        request.headers.insert(CONTENT_TYPE, media_type);
+        let mut form = Form::new();
+        form.text("purpose", self.purpose);
+        form.file("file", filename, None, content);
+        let request = form.into_request("files").map_err(Error::other)?;
         let (_, body) = self.send(request).await?;
         let file: File = read(&body)?;
         Ok(file.id)
@@ -193,19 +187,6 @@ fn read<'a, T: Deserialize<'a>>(body: &'a [u8]) -> Result<T> {
 
 fn no_answer(error: agent_framework_transport::TransportError) -> Error {
     failed("The store for files did not answer.").with_source(error)
-}
-
-/// The two parts of the upload. A browser writes a quote in a name in the same way.
-fn form(boundary: &str, purpose: &str, filename: &str, content: &[u8]) -> Vec<u8> {
-    let filename = filename.replace('"', "%22");
-    let filename = filename.replace('\r', "%0D").replace('\n', "%0A");
-    let start = format!(
-        "--{boundary}\r\nContent-Disposition: form-data; name=\"purpose\"\r\n\r\n{purpose}\r\n\
-         --{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\n\
-         Content-Type: application/octet-stream\r\n\r\n"
-    );
-    let end = format!("\r\n--{boundary}--\r\n");
-    [start.as_bytes(), content, end.as_bytes()].concat()
 }
 
 impl fmt::Debug for OpenAiFiles {

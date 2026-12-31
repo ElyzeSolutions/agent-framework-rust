@@ -1,0 +1,32 @@
+[package]
+name = "agent-framework-rust-azure-ai-search"
+description = "Azure AI Search for Agent Framework for Rust: vector store and context providers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_azure_ai_search"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-transport.workspace = true
+agent-framework-rust-types.workspace = true
+agent-framework-rust-vectors = { workspace = true, features = ["http"] }
+futures-util.workspace = true
+http.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-core = { workspace = true, features = ["testkit"] }
+agent-framework-rust-vectors = { workspace = true, features = ["conformance", "testing"] }
+uuid.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "test-util"] }
+
+[lints]
+workspace = true

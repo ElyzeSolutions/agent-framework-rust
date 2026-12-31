@@ -1,0 +1,30 @@
+[package]
+name = "agent-framework-rust-opentelemetry"
+description = "Brings the telemetry of Agent Framework for Rust to OpenTelemetry. The program chooses the exporters"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_opentelemetry"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+opentelemetry.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-opentelemetry = { version = "0.34", default-features = false }
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-telemetry.workspace = true
+agent-framework-rust-testkit.workspace = true
+agent-framework-rust-workflows.workspace = true
+opentelemetry_sdk = { workspace = true, features = ["testing"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

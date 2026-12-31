@@ -14,7 +14,7 @@ use super::open::failed;
 use crate::link::{LinkFacts, McpRequest, in_time};
 use crate::result::size_within;
 use crate::trace::Subject;
-use crate::{McpError, RemoteKind};
+use crate::{Approval, McpError, RemoteKind};
 
 /// Why a load did not end.
 enum Stop {
@@ -50,6 +50,16 @@ impl Core {
         }
     }
 
+    /// Lists that load again are old until they are there. With a rule of the program for approvals nobody may use the old rule then, also
+    /// when the load fails or nobody waits for it.
+    pub(crate) fn distrust(&self, connection: &Connection, kinds: &[RemoteKind]) {
+        if matches!(self.settings.approval, Approval::Decide(_)) {
+            for kind in kinds.iter().filter(|kind| self.wants(**kind)) {
+                connection.distrust(*kind);
+            }
+        }
+    }
+
     /// Loads the lists that are not from the open link. When all are, no request goes out.
     pub(crate) async fn load_missing(
         self: &Arc<Self>,
@@ -75,6 +85,9 @@ impl Core {
         is_forced: bool,
     ) -> Result<()> {
         mark_feature_used(features::MCP);
+        if is_forced {
+            self.distrust(connection, kinds);
+        }
         let closes = connection.closes();
         let _only_one = connection.loading.lock().await;
         let mut last_loss = None;
@@ -127,7 +140,13 @@ impl Core {
             if has(open.link.facts(), kind) {
                 let list = self.list(open, kind).await?;
                 catalog = catalog
-                    .with_list(self, kind, list, open.generation)
+                    .with_list(
+                        self,
+                        kind,
+                        list,
+                        open.generation,
+                        connection.principal.as_deref(),
+                    )
                     .map_err(Stop::Failed)?;
             } else {
                 tracing::debug!(
@@ -257,7 +276,7 @@ impl Core {
                 return Stop::Lost { operation, cause };
             }
             let text = format!("Failed to load {noun}s: {cause}");
-            Stop::Failed(cause.into_error(ErrorKind::ToolExecution, text))
+            Stop::Failed(self.explained(cause, ErrorKind::ToolExecution, text))
         })
     }
 }

@@ -111,13 +111,18 @@ impl Work<'_> {
 
     /// Tells Copilot what the person said.
     async fn decide(&mut self, line: &Line, decision: Decision) -> Result<()> {
-        let Decision { id, call, approved } = decision;
+        let Decision {
+            id,
+            question,
+            call,
+            approved,
+        } = decision;
         // Before anything runs, so that no second run can use the same answer.
         forget(self.session, &id)?;
         let is_yes = approved == Some(true);
         let name = call.name.clone();
         if is_yes {
-            if call.call_id != id {
+            if !call.call_id.is_empty() {
                 self.watch.allow(&call.call_id);
             }
             line.desk.allow(call);
@@ -125,7 +130,7 @@ impl Work<'_> {
         let refusal = if approved.is_none() { PASSED } else { REFUSED };
         let request = PermissionDecisionRequest {
             decision_context: None,
-            request_id: id.into(),
+            request_id: question.into(),
             result: answer(is_yes, refusal),
         };
         let permissions = line.session.rpc();
@@ -157,7 +162,9 @@ impl Work<'_> {
             tokio::select! {
                 biased;
                 Some(signal) = line.signals.recv() => match signal {
-                    Signal::Question(call) => self.watch.ask(request(*call, &line.id)),
+                    Signal::Question(id, call) => {
+                        self.watch.ask(request(&id, *call, &line.id));
+                    }
                     Signal::ToolDone => self.watch.tool_ended(),
                     Signal::Abort(error) => return Err(error),
                 },
@@ -166,11 +173,11 @@ impl Work<'_> {
                         return Err(lost());
                     };
                     if self.take(&event, place).await? {
-                        return self.done();
+                        return self.done(&line.id);
                     }
                 }
                 () = closed.cancelled() => return Err(lost()),
-                () = quiet => return self.wait().await,
+                () = quiet => return self.wait(&line.id).await,
             }
         }
     }
@@ -197,21 +204,17 @@ impl Work<'_> {
         }
     }
 
-    fn done(&mut self) -> Result<()> {
-        // Copilot does not wait for them any more.
-        for question in std::mem::take(&mut self.watch.questions) {
-            if let Some(request) = question.as_approval_request() {
-                forget(self.session, &request.id)?;
-            }
-        }
+    fn done(&mut self, conversation: &str) -> Result<()> {
+        // Copilot does not wait for its questions any more.
+        keep(self.session, conversation, &[])?;
         self.answer.end(Vec::new())?;
         Ok(())
     }
 
     /// Ends the run with the questions for the person. The conversation goes on with the next run.
-    async fn wait(&mut self) -> Result<()> {
+    async fn wait(&mut self, conversation: &str) -> Result<()> {
         let questions = std::mem::take(&mut self.watch.questions);
-        keep(self.session, &questions)?;
+        keep(self.session, conversation, &questions)?;
         let part = self.answer.end(questions)?;
         self.send(part).await;
         Ok(())

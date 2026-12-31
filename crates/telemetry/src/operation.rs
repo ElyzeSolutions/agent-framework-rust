@@ -197,8 +197,8 @@ impl Operation {
             if self.model == UNKNOWN {
                 model.clone_into(&mut self.model);
                 self.span.record(names::REQUEST_MODEL, model);
-                self.span
-                    .record("otel.name", format!("{} {model}", self.label));
+                let name = format!("{} {model}", self.label);
+                self.telemetry.sink().rename(&self.span, &name);
             }
         }
     }

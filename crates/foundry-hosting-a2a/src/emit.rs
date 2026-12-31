@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use agent_framework_a2a::TaskPlace;
 use agent_framework_a2a::protocol::{A2AError, Part, StreamResponse, Task, TaskState};
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::JsonMap;
 use agent_framework_foundry_hosting::OpenTurn;
 use agent_framework_hosting::{Outlet, Work};
@@ -81,7 +82,7 @@ pub(crate) fn events(
         let event = match work.next().await? {
             Ok(event) => event,
             Err(error) => {
-                tracing::error!(%error, "the work on a task stopped in the middle");
+                tracing::error!(error = %log_text(&error), "the work on a task stopped in the middle");
                 Err(A2AError::internal(crate::FAILED))
             }
         };

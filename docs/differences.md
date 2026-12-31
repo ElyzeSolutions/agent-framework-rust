@@ -1237,21 +1237,6 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The caller gets a general text for a failure of the agent. The log has its kind, and the reason only when the program allows private data.
 - A stream that is silent for 15 seconds sends a comment, so that no proxy closes it. Clients skip comments.
 
-**Checkpoints in Azure Cosmos DB**
-
-- A storage can have an owner, a tenant and a person. Then the partition key has three levels, and each query names the owner, so an id of
-  another person finds nothing. Python has only the name of the workflow: everybody who can use the storage can read each checkpoint by
-  its id.
-- Numbers come back as they were. Azure Cosmos DB keeps numbers with 53 bits and writes `1.0` as `1`, so the document has the exact text
-  of such numbers in a second place (`exact_numbers`). In Python they change.
-- A checkpoint above 2 MB, or one that nobody could read again, is refused before the first request. Python finds a large one only in the
-  answer of the service.
-- The name of a workflow can have a `/` or another letter that the service does not take in an id. Then the id of the document is a hash.
-  Python fails.
-- A save or a delete whose answer is lost is sent again.
-- When two workflows have a checkpoint with the same id, `delete` is an error. Python deletes one of the two.
-- `ids_after` lists the checkpoints that follow another one, as in .NET.
-
 **Responses API: what the caller sends**
 
 - `ResponsesServer` keeps answers, runs them in the background and gives them again, as the server of .NET. Python has only the functions.

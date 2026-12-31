@@ -216,9 +216,8 @@ impl Workflow {
                 self.name()
             )));
         }
-        engine
-            .restore(checkpoint, graph, &self.0.signature_hash, context)
-            .await
+        // Few runs restore, so the others do not carry the room for it.
+        Box::pin(engine.restore(checkpoint, graph, &self.0.signature_hash, context)).await
     }
 
     /// The id of this instance. Another process that builds the same workflow gets another id.

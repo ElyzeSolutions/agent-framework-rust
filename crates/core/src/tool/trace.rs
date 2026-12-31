@@ -114,7 +114,7 @@ impl Trace {
                     if self.telemetry.is_sensitive() {
                         error!("Function failed. Error: {text}");
                     } else {
-                        error!("Function {name} failed ({kind}).");
+                        error!("Function failed: {name} ({kind}).");
                     }
                 });
                 self.error = Some(kind);

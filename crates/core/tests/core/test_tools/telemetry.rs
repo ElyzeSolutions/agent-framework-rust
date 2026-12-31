@@ -197,7 +197,7 @@ async fn test_tool_invoke_telemetry_with_exception() {
         let text = if is_sensitive {
             format!("Function failed. Error: Test exception for telemetry: {SECRET}")
         } else {
-            "Function exception_test_tool failed (InvalidValue).".to_owned()
+            "Function failed: exception_test_tool (InvalidValue).".to_owned()
         };
         assert!(errors.contains(&text), "{errors:?}");
         assert_eq!(recording.everything().contains(SECRET), is_sensitive);

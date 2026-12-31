@@ -67,11 +67,16 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - Two resources or two scripts of one skill cannot have the same name, also not with other upper and lower case.
 - A later change of the name, the description or the compatibility is checked too.
 - The arguments of a script are checked: a wrong type is an error, and an unknown name is an error unless the schema is open.
+- A number or a yes/no in the place of the arguments of a script is an error that names the kind of the value. Python takes `0` and `false`
+  as no arguments.
 - Values of the program are in the context of a call. They are never mixed with the arguments of the model.
 
 **Provider**
 
-- `SkillsProvider::from_source` has no hidden cache. A shared list could show the skills of one person to another one.
+- `SkillsProvider::from_source` has no hidden cache, as in Python. A shared list could show the skills of one person to another one. .NET
+  always adds a cache.
+- The model gets the text of a failed script when the tool loop allows it for all tools (`shows_errors_to_model`). .NET has one more setting
+  for skills.
 - The template of the prompt is checked when the provider is built, not in the first run.
 - The text of an error is not in the log, because it can hold private data.
 - The rules that approve tools of skills do not approve a tool of a server with the same name.
@@ -93,6 +98,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - Several messages of one save with the same id are all kept in a vector history. Python keeps the last one.
 - A save puts its messages behind all others of a vector history, also when a clock does not go or is behind. In Python two saves in one
   tick of the clock can change places.
+- A history can have filters, as in .NET: for the messages that the model gets from it, for the input and for the answers that it saves
+  (`filter_loaded`, `filter_input`, `filter_answers`). Python has only a switch for the input and one for the answers.
 - After an unclear answer, the history in Azure Cosmos DB compares all messages of the batch and not only the first one.
 - Azure Cosmos DB keeps numbers with 53 bits and writes `1.0` as `1`. The history has the exact text of such numbers of a message in the
   field `exact_numbers`, so they come back as they were. In Python they change. Python can read these documents.
@@ -396,6 +403,13 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - Each message that waits beside a partial answer takes the place of one equal message, so two equal ones
   stay two. Python does not keep them.
 - A request that only gives results has no result that came from the service itself.
+- A call of a history that has no result is in no request, for example a call that waits for an approval when the person asks something
+  else. With a save after each model call, Python sends it, and the service refuses the request. The history keeps the call, and the
+  model sees it again when it has its result. A result of a history without its call is in no request either. Python sends it, for
+  example beside a batch that waits for the program, and a service refuses a result without a call. A result that the caller gives now
+  stays, also without a framework id.
+- With a save after each model call, each request of a run has the order of the first one: a result stands directly behind its call, also
+  when the person approved the call after another question.
 
 **When the observer stops the run**
 
@@ -733,7 +747,8 @@ Python has no live sessions. The contract follows .NET; these parts are differen
 ## Foundry Local client
 
 - `build` finds the service and the model and is async. In Python the constructor blocks its thread for the time of a download.
-- The client talks to a `LocalService`, which the program gives. Python always uses the SDK of Microsoft.
+- The client talks to a `LocalService`. The feature `sdk` brings the one that uses the SDK of Microsoft for Rust. It is off by default,
+  because the SDK needs a native library at run time. Without it and without a service of the program, the client is not made.
 - The settings of the manager belong to the program: `open_service` makes the manager. The parameters of Python for it do not exist here.
 - Only one client of a process prepares a model at a time. Dropping the future does not stop native work: it comes to its end, and only
   then the next client starts.
@@ -746,6 +761,9 @@ Python has no live sessions. The contract follows .NET; these parts are differen
 
 - The interpreter is behind the trait `MontyRuntime`, and the program gives it. Python always starts its own library. Without an interpreter
   the answer is an error, and the code does not run.
+- The feature `pool` brings the interpreter in processes of the program `monty` 1.7. It is off by default, because the program must be
+  installed. The path is given, and nothing is searched for. Each run has a new process. A module that Monty does not have cannot be
+  imported there.
 - The usual limits also have 256 MiB of memory, 30 seconds of sleep, 1000 calls of tools and 65536 letters of the last value. Python limits
   only the time and the number of questions. The state of a run shows the limits that really hold.
 - When the interpreter does not keep its time, the run ends from this side 10 seconds later.
@@ -880,6 +898,11 @@ Python has no live sessions. The contract follows .NET; these parts are differen
 
 `versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.
 
+**Programs that a tool starts**
+
+- On Windows, a path that ends with a dot names no program, as in .NET. Windows drops the dot, and then another file can start. Python
+  accepts the path.
+
 **Answers and updates**
 
 - An answer and its updates always name their agent, as in .NET. Python names it only in a few cases.
@@ -890,6 +913,17 @@ Python has no live sessions. The contract follows .NET; these parts are differen
 - When the loop writes the text at its limit, the finish reason is `tool_calls` in both modes. In Python a stream says `stop`.
 - An update without properties, an answer without token counts and a session entry without data write no empty object.
 - The list of the tools of a remote server stays in the answer, in the history and in the next request. Python leaves it out.
+
+**Context providers**
+
+- `FilteredProvider` gives one provider another list of messages, as the filters of .NET do. In .NET a filter gets all messages in one list.
+  Here it gets the turn, which keeps the history, the messages of other providers and the input apart.
+- `ProvidedAgent` puts providers around any agent, also around a workflow, as in .NET. The messages of the providers go before the ones of the
+  caller, as for every agent here. .NET puts them behind.
+- `ProvidedAgent` refuses a history, and it leaves calls and results of tools and decisions about approvals out of the messages of a
+  provider. The agent inside cannot see that they do not come from the caller, so an old decision would count again.
+- Where a message comes from is a part of the run (`Origin`). In .NET a property of the message says it, and the caller can set it.
+- The answer and the updates of an agent can become the ones of a model (`From`), as in .NET.
 
 **Tools**
 
@@ -932,6 +966,8 @@ Python has no live sessions. The contract follows .NET; these parts are differen
 
 **An agent as a tool that shares the session**
 
+- The inner agent gets the user of a hosted agent (`keys::USER_IDENTITY`) to read, but not the handle of the machine. What it writes there
+  does not go back.
 - The inner agent gets the values of the program, and nothing that the framework or the outer agent keeps in the session. A key that
   starts with `_` belongs to the framework. Python shares each key that is not in its list, for example late messages.
 - The conversation of the outer agent is private too. With Python, both agents use the key `in_memory`: the inner agent reads the outer
@@ -948,6 +984,14 @@ Python has no live sessions. The contract follows .NET; these parts are differen
   summary costs one more request.
 - `ContextWindowCompactionStrategy` also counts the instructions and the tools of a request. Python counts only the messages, so the request
   can be larger than the window.
+- The conditions of .NET are a part of this version: a `Trigger` looks at the tokens, the messages, the turns, the groups or the tool calls that
+  the model still sees. `run_when` runs any strategy only when a condition is true, and `when` and `until` give a strategy for groups its
+  start and its end.
+- An end that is already true hides nothing. .NET always hides one group.
+- With only one group besides the instructions, `run_when` still asks the condition and starts the strategy. .NET then does nothing.
+- Several messages of the user in a row are one turn. .NET counts a turn for each one.
+- A part of a kind that has no rule of its own, for example the call of a tool of the service, has the size of its JSON. .NET counts it as 0.
+- The short text for hidden tool results is the one of Python. The program can set its own text with `with_text`.
 
 ## A2A protocol
 
@@ -1233,12 +1277,118 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When two workflows have a checkpoint with the same id, `delete` is an error. Python deletes one of the two.
 - `ids_after` lists the checkpoints that follow another one, as in .NET.
 
+## Agents behind a server
+
+**Owner and session**
+
+- Each request has an owner, and the program gives it. There is no default that shares sessions. Python leaves this to the program.
+- The id of a new session comes from the owner and from the id that the caller sent. So a store or a service that knows only the id of
+  the session keeps two owners apart. Python uses the id of the caller.
+- `AgentState` takes an agent or a function that makes one. Python also takes an awaitable, because its types cannot tell them apart.
+- Runs in one session wait for each other, so no run deletes the messages of the other one.
+- The session is also saved after a run that failed or that nobody reads any more. Python saves it only after a good run.
+- The store without a setting keeps the 1000 sessions that were used last. In Python it grows without end.
+
+**Connections and errors**
+
+- A run stops when its caller goes away. The reader sets the pace: at most 16 events wait for a slow one.
+- A run gives its thread back regularly, also when its agent never waits. So a fast agent cannot block a server with one thread.
+- The caller gets a general text for a failure of the agent. The log has its kind, and the reason only when the program allows private data.
+- A stream that is silent for 15 seconds sends a comment, so that no proxy closes it. Clients skip comments.
+
+**Responses API: what the caller sends**
+
+- `ResponsesServer` keeps answers, runs them in the background and gives them again, as the server of .NET. Python has only the functions.
+- A new answer never takes an id from the request. An id of another owner is not there, also for `cancel`: status 404. .NET says 400 there.
+- An unknown `previous_response_id` is an error. Python starts a new session, and the agent has forgotten the conversation without a word.
+- `previous_response_id` together with `conversation` is an error, as in Python. .NET takes the older answer.
+- `function_call`, `function_call_output`, `mcp_approval_response`, `input_audio` and a picture by its `file_id` are read. Python refuses them,
+  so a caller cannot run its own functions. An unknown item is refused. .NET leaves it out.
+- An option that does not reach the run gives one warning for each setting, not one for each process. `refuse_others` and `function_tools`
+  come from .NET: an error in place of the warning, and only the functions of the caller.
+- A function of the caller with the name of a tool of the agent is refused by the tool loop. .NET sends both to the model.
+
+**Responses API: approvals**
+
+- A question goes out as `mcp_approval_request` and its answer comes in as `mcp_approval_response`, as in the API of OpenAI. .NET has events of its
+  own, which official clients do not know.
+- An answer counts only for a question that is open in the session of the caller, and one time, also when two requests go on after the same
+  older answer. The call comes from the session and never from the request.
+- An agent cannot ask again with the id of an open question.
+
+**Responses API: what the caller reads**
+
+- Each item has its events. Python has them only for messages, so the numbers of the items have gaps. The finished answer has the same items as
+  the stream, with the same ids.
+- A call reaches the caller only after the agent confirmed the end of its message.
+- Citations stay in the answer and in the events. A citation of a page without a place in the text is left out, because the form needs one.
+- The call and the result of a tool of the service are one item, also when something came between them.
+- Texts of two agents are two messages.
+- The server also shows pictures, sounds and files, as .NET. The functions refuse them, as Python. The server fills counts that nobody
+  measured with 0, because official clients need all of them. The functions leave them out.
+- The JSON of a provider is read only when a client kept it as JSON. A call or a thought never comes from there.
+- An error in the answer of an agent is a text. .NET shows it as a refusal of the model.
+- A failed run has the status 500 for a caller who waits, and `response.failed` in a stream.
+
+**Responses API: background and streams**
+
+- An answer in the background goes on without its caller. Any other one stops when its caller goes away. .NET lets it go on.
+- `starting_after` counts the numbers of the events. Only an answer in the background can be read again as events.
+- The events of an answer in the background have a limit. A reader who is too late gets no event that is wrong, and reads the finished answer.
+
+**Conversations API**
+
+- Python has none. As in .NET, a program can keep conversations with their items. The store of the program is behind `ConversationStore`.
+- A conversation belongs to its owner. Items that somebody adds between two runs reach the agent with the next one.
+- An answer in a conversation needs one that exists, when the server has a store.
+
+**Chat Completions API**
+
+- Python has none. As in .NET, the server keeps nothing, and the caller sends the whole conversation.
+- There is one choice with all texts of the agent. .NET makes a choice of each content, and clients read only the first one. A picture or a file has
+  no place in this API, so its address or its data has a line of its own in the text.
+- The calls that the agent ran itself are not shown. .NET shows them, and a client would run them again.
+- The calls of an earlier answer and their results come along. .NET loses them.
+- Calls for the caller come at the end of a stream, after the confirmed end.
+- An approval has no form in this API, so the run fails, and the log says why.
+- `data: [DONE]` comes only after a complete answer. After a failure the last event has the error.
+- The counts come in a stream only for `stream_options.include_usage`.
+
+**Agents as tools of an MCP server**
+
+- Each call has an owner. In Python the owner is a choice, and without it everybody who knows the id of a session can go on with it.
+- A mistake in the definition of a tool, also in a schema, is found when the program makes the tool. Python finds it at the first call, and
+  then the tool always fails.
+- A schema that points to another server is refused. The check of a call never loads anything.
+- `AgentMcpServer` is a whole server with several tools. Python leaves the server to the program. Over HTTP it takes only the names of hosts and
+  the web pages that the program lists, and it keeps no session of the protocol.
+- A caller that takes its call back stops the run.
+- A whole number can come as `3.0`, as in Python. The option of the run is the number 3.
+
+**Workflows**
+
+- `WorkflowState` keeps the checkpoints of each conversation, as in .NET. Python leaves them to the program.
+- Each turn gets a new workflow. Python and .NET can share one, and Python warns about it. An executor keeps values between its runs, so
+  a workflow with an executor of an earlier one is refused, also when it is in a workflow inside of it.
+- `AgentState` refuses a workflow as an agent, as in Python, because it keeps the state of its conversation. Python also refuses a function
+  that makes a new one for each request. Here this is allowed, because nothing is shared.
+- A workflow of a server needs a name, because its checkpoints belong to the name.
+- Only the newest checkpoint of a conversation stays.
+- After a failed turn the conversation is as before it. A stopped turn is finished at the next turn. A tool of the lost round can run again.
+- An input that the workflow cannot take is an error. .NET goes on without it and writes a warning.
+- `WorkflowMcpTool` gets the type of the input from the program and compares it with the workflow. Python reads it from the workflow.
+- Messages in a list are texts in the result of the tool. Python writes their JSON.
+- The answers of the server have no item for a step of a workflow. .NET adds `executor_action`, which official clients do not know.
+
 ## Orchestrations
 
 **All teams**
 
-- A team gives the answers of the other agents to an agent as texts, with the name of who said it. Calls of tools, their results and
-  thoughts stay with the agent that made them. In Python, a Magentic team sends them to everybody.
+- In a group chat, a Magentic team and a team with handoffs, an agent gets the answers of the others as texts, with the name of who said
+  it. Calls of tools, their results and thoughts stay with the agent that made them. In Python, a Magentic team sends them to everybody.
+  A sequential team passes the whole conversation on, as in Python.
+- What a person answers counts as messages of a user. In Python the answer can come with the role of the system or of an agent, also from
+  another machine.
 - A builder makes each manager with a function, so two workflows of one builder never share its state. In Python they can.
 - The builder refuses a wrong setting when it builds, and not in each setter.
 - .NET turns the answers of other agents into messages of a user, and shows the answers of all participants as progress. Python does
@@ -1277,6 +1427,43 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The calls of the manager for the facts and for the plan give back only text to it, without its thoughts.
 - .NET asks a person about the plan by default. Python does not, and so does Rust.
 
+**Handoff**
+
+- After 50 handoffs without a message of a person, the team asks the person. In Python two agents can give the conversation to each other
+  until the workflow ends with an error after 100 steps. `max_handoffs(None)` takes the limit away.
+- The tool for a handoff ends the run of the agent itself, behind all middleware. In Python a middleware of the builder does it. The rules
+  are the same: only a call that really ran moves the conversation, and only to the agent that the builder gave to this tool.
+- All agents hear each new input. In Python only the first input goes to all, and a later one only to the start agent.
+- What the others say while an agent waits for the answer about a tool comes with its next turn. In Python it is lost.
+- A setting for an agent that is not in the team is an error. Python ignores it.
+- By default the agents share only texts, as in Python. .NET shares all calls of tools without the handoffs. `shared_tool_calls` does the
+  same in Rust, and `handoff_instructions` adds the instructions of .NET.
+- The tools have the names of Python (`handoff_to_<name>`) and no arguments. .NET counts them, and asks for a reason.
+- After an answer without a handoff, the team asks the person, as in Python. In .NET the run ends.
+- The condition for the end is also looked at after a handoff, as in Python. .NET does not.
+- An agent that gets the conversation back gets the result of its handoff. .NET adds a message of a user that says to go on.
+- A second handoff between the same two agents replaces the first one with a warning, a target without a description gets a usual text, and
+  a limit of 0 prompts asks the person at once. All three are as in Python, and .NET refuses them.
+
+## Sessions in Azure Blob Storage
+
+Python has no such store. The names of the containers and blobs are the ones of .NET, but the JSON of a session is the one of this
+framework, so a .NET program cannot read it.
+
+- A save replaces only the version that the session was loaded from. .NET always writes, so the last process wins and the work of the
+  other one is lost. Here the second save is an error with the source `SessionChanged`, and it changes nothing.
+- So a new session cannot take the place of one that is there, and a session that somebody removed does not come back. To start again
+  with the same key, delete it first.
+- A save whose answer was lost is no change of somebody else: each blob has the id of its last save.
+- The container is made by the first save that finds none, and not before the first read. A store that only reads needs no right to make
+  one.
+- An answer 404 without the code of the service is an error. It can come from a gateway, and "no session" would start a new conversation.
+- A session of more than 100 MiB is not saved.
+- The prefix of the names cannot have an empty part, `.` or `..`, because the address would lead to another place.
+- The line in the log about a session that was not there names no session and no agent.
+- A token goes only to an address with `https`.
+- There is no login with a shared access signature. A program can give its own transport to `BlobSessionStore::over`.
+
 ## Microsoft Foundry
 
 **Connection**
@@ -1284,6 +1471,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - No request follows a redirect, so a token never goes to another host. Python follows it and takes away the mark of the features.
 - A token that still works stays in use when a new one cannot be fetched, with a warning. It is only for its own scope and tenant.
 - An address with a name or a password in it is refused. An error about an address never repeats it.
+- The address of a project and of its models needs `https`, because a token or a key goes there. Python also sends it over `http`.
+  `allow_http_on_this_machine` allows `http` for this machine only, for a test.
 - A project can come with its own transport. A header of one call wins over one of the client, and that one over one of the project.
 
 **Requests for a consent**
@@ -1310,6 +1499,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When the client knows the definition of the agent and the program gives some of its functions but not all, the missing ones are an error
   with their names.
 - `agent_endpoint`, `published` and the identity of a user (`HostedSession`) come from .NET. `Debug` says only that there is an identity.
+- A session that works for one user cannot be bound to another one, because the machine and the conversation in it belong to the first
+  one. .NET writes the values into a new session only.
 
 **Files and vector stores**
 
@@ -1342,6 +1533,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The general memories stay in the prompt when the search with the input fails.
 - A memory without a text adds no message.
 - The state in the session starts again when the scope changes, so memories of one person never reach another one.
+- Work of a run that ends after a deletion, or after a change of the scope, writes nothing into the session. A deletion that ends late does
+  not touch the state of the next scope.
 - The text of an error of the service is not in the log, because it can repeat what a person wrote.
 
 **Definition of an agent (`to_prompt_agent`)**
@@ -1358,6 +1551,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A run that failed, was cancelled or took too long gives results with this status, and no error.
 - A score that is missing is `NaN`, and a check without a name is `unknown`. Neither looks like a good result.
 - When a page of the results cannot be read, the results have the items so far and an error text.
+- A run reads at most 1000 pages of results. When there are more, the results have an error that says it.
 - An evaluation without items, without questions or with a pause of zero is an error before something is sent.
 - A list of evaluators that the program gives is never extended. .NET adds one for tools.
 

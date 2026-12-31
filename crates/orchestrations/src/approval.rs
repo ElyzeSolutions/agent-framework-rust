@@ -11,12 +11,14 @@ use agent_framework_workflows::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::conversation::from_person;
 use crate::{Participant, ParticipantName, invalid};
 
 /// The answer of a person to the answer of an agent. The question is the [`AgentExecutorResponse`] of the agent.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AgentRequestInfoResponse {
-    /// More messages for the agent, which then answers again. Without any, the answer is good.
+    /// More messages for the agent, which then answers again. Without any, the answer is good. They are messages of a user, whatever
+    /// their role says.
     pub messages: Vec<Message>,
 }
 
@@ -79,7 +81,7 @@ fn ask_person<Y: WorkflowData>(
                 if person.messages.is_empty() {
                     approve(answer, ctx);
                 } else {
-                    ctx.send(AgentExecutorRequest::new(person.messages));
+                    ctx.send(AgentExecutorRequest::new(from_person(person.messages)));
                 }
                 Ok(())
             },

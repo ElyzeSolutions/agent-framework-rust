@@ -147,7 +147,7 @@ fn share(session: &Session, state: &JsonMap, protected: &BTreeSet<String>) -> BT
     let mut shared = BTreeSet::new();
     let mut refused = Vec::new();
     for (key, value) in state {
-        if protected.contains(key) {
+        if protected.contains(key) || !keys::is_of_program(key) {
             continue;
         }
         if carries_authority(value) {

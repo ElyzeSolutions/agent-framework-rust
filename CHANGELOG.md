@@ -5,6 +5,8 @@
 - First version, in development.
 - A call of a tool runs only when the provider confirmed the end of the answer: not after a filter, a guardrail, a limit, a failure or a cut stream. `confirm_answer` and `confirm_end` give the same rule to your own chat client.
 - Skills in code and in folders, with resources, scripts and a cache.
+- Conditions for compaction: `when` and `until` say when a strategy starts and when it has done enough, and `run_when` gives a condition to any strategy.
+- Filters for what a history saves and gives (`History::filter_input`, `filter_answers`, `filter_loaded`) and for what one context provider sees (`FilteredProvider`). `ProvidedAgent` puts context providers around any agent.
 - Embeddings, vector stores, filters and search as a tool, with a store in memory and conformance tests for the author of a store. Answers and embeddings can be kept in the same shared cache.
 - Evaluations: checks of answers in the program, a trait for services that score, gates for a build, and runs of an agent with test questions.
 - Settings of a client or a store from the program, a `.env` file and the environment, with secrets that no log shows.
@@ -31,8 +33,8 @@
 - A client of the Embeddings API, at OpenAI, at Azure and at other services with the same API.
 - Chat and embedding clients for Gemini (with a key, and at Vertex AI), Ollama and Mistral AI.
 - TypeSafe AI: a client for typed questions, structured answers and the choice of a tool.
-- Foundry Local: a client for models on this computer. The program brings the way to the service.
-- `execute_code` in Monty, an interpreter for a part of Python without access to the computer, and in Hyperlight, a small virtual machine. Files, network, tools, time, memory and output have rules and limits. The program brings the interpreter or the machine, and without one the code does not run.
+- Foundry Local: a client for models on this computer. The program brings the way to the service, or the feature `sdk` does.
+- `execute_code` in Monty, an interpreter for a part of Python without access to the computer, and in Hyperlight, a small virtual machine. Files, network, tools, time, memory and output have rules and limits. The program brings the interpreter or the machine, or the feature `pool` of Monty does, and without one the code does not run.
 - Tools, prompts, skills and sampling of MCP servers over HTTP and child processes, with a sign-in for each person, limits, long tasks and tools that the model loads when it needs them.
 - A local shell for an agent, with one session or a new shell for each command, a policy, limits of the output, an approval and a hook. A stopped or dropped run ends everything that the command started.
 - A local shell can get only the variables of the program that you name (`LocalShellOptions::inherit`). A command does not run when its working directory is gone.

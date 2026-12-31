@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use agent_framework_core::keys;
 use agent_framework_core::transcript::{Entry, Origin, Transcript};
 use agent_framework_core::types::{Content, ContentKind, Message, Role};
 
@@ -150,13 +151,13 @@ pub(crate) fn parts(entries: &[Entry]) -> impl Iterator<Item = (Place, &Entry, &
     })
 }
 
-fn at(entries: &[Entry], place: Place) -> Option<(&Entry, &Content)> {
+pub(crate) fn at(entries: &[Entry], place: Place) -> Option<(&Entry, &Content)> {
     let entry = entries.get(place.0)?;
     Some((entry, entry.message.contents.get(place.1)?))
 }
 
 /// One copy of a result of the host that a history brought. The result comes with its batch, so the model must not see it twice.
-/// More than one copy can be from older calls with the same `call_id`.
+/// It has no call, or it is the second result of an older call with the same `call_id`. More than one copy can be from older calls.
 fn replay(
     call: &CallRef,
     result: &Content,
@@ -165,7 +166,12 @@ fn replay(
 ) -> Option<Place> {
     let own = call.id.as_deref().and_then(|id| found.with_id(id));
     let own = own.into_iter().flat_map(|own| &own.results);
-    let mut places = own.chain(&found.unowned).copied();
+    let same = found
+        .occurrences
+        .iter()
+        .filter(|other| Some(other.call_id) == call.call_id.as_deref());
+    let second = same.flat_map(|other| other.results.iter().skip(1));
+    let mut places = own.chain(&found.unowned).chain(second).copied();
     places.find(|place| {
         let known = at(entries, *place);
         known.is_some_and(|(entry, content)| {
@@ -233,8 +239,8 @@ fn missing_calls(units: &[Unit], entries: &[Entry], found: &Correlation<'_>) -> 
         .collect()
 }
 
-/// The conversation as a model may see it: no request that a person answered, no open call of a batch that
-/// waits, and each call once.
+/// The conversation as a model may see it: no request that a person answered, no open call of a batch that waits, no half of a
+/// pair of a call and its result in a history, and each call once.
 pub(crate) fn clean(conversation: &mut Transcript) {
     let entries = conversation.entries();
     let is_about_approval = |content: &Content| {
@@ -245,11 +251,13 @@ pub(crate) fn clean(conversation: &mut Transcript) {
     let has_copy = calls
         .filter_map(|call| call.id.as_deref())
         .any(|id| !ids.insert(id));
-    if !has_copy && !parts(entries).any(|(_, _, content)| is_about_approval(content)) {
+    let has_work = has_copy || parts(entries).any(|(_, _, content)| is_about_approval(content));
+    if !has_work && !has_half_pair(entries) {
         return;
     }
     let found = correlate(entries.iter().map(|entry| &*entry.message));
     let mut rewrite = Rewrite::default();
+    rewrite.drops.extend(lost_results(entries, &found.unowned));
     let mut waiting = HashSet::new();
     for call in &found.occurrences {
         // A call can go to the host in a later run, when its tool changed. Then a history has it two times before its result. Behind
@@ -261,6 +269,11 @@ pub(crate) fn clean(conversation: &mut Transcript) {
             .extend(copies.filter(|copy| end.is_none_or(|end| *copy < end)));
         let is_answered =
             call.is_closed || (call.kind == Kind::Hosted && !call.responses.is_empty());
+        if is_left_open(call, entries) {
+            rewrite.drops.extend(&call.calls);
+            waiting.extend(call.calls.iter().map(|place| place.0));
+            continue;
+        }
         if call.requests.is_empty() || (call.kind == Kind::Hosted && is_answered) {
             continue;
         }
@@ -299,6 +312,67 @@ pub(crate) fn clean(conversation: &mut Transcript) {
     hide_reasoning(entries, &waiting, &mut rewrite);
     drop(found);
     rewrite.apply(conversation);
+}
+
+/// True when a history can have a call without its result, or a result without its call. It is fast, because most conversations have
+/// none.
+fn has_half_pair(entries: &[Entry]) -> bool {
+    let mut open: HashMap<&str, usize> = HashMap::new();
+    for (_, entry, content) in parts(entries) {
+        if let Some(call) = content.as_function_call() {
+            *open.entry(&call.call_id).or_default() += usize::from(is_of_history(entry));
+        } else if let Some(result) = content.as_function_result() {
+            match open.get_mut(result.call_id.as_str()) {
+                Some(count) => *count = count.saturating_sub(1),
+                None if is_stored(entry) => return true,
+                None => {}
+            }
+        }
+    }
+    open.values().any(|count| *count > 0)
+}
+
+/// Results of a history without their calls. A run that ended before its save can leave them: the person approves the calls later, and
+/// then only the results are new. The session also gives results alone, but there a service has the calls.
+fn lost_results<'a>(
+    entries: &'a [Entry],
+    unowned: &'a [Place],
+) -> impl Iterator<Item = Place> + 'a {
+    // The service itself can have run a call. Such a call is not in the correlation.
+    let mut calls: HashMap<&str, Place> = HashMap::new();
+    for (place, _, content) in parts(entries) {
+        if let Some(call) = content.as_function_call() {
+            calls.entry(&call.call_id).or_insert(place);
+        }
+    }
+    unowned.iter().copied().filter(move |place| {
+        at(entries, *place).is_some_and(|(entry, content)| {
+            let result = content.as_function_result();
+            let call = result.and_then(|result| calls.get(result.call_id.as_str()));
+            is_stored(entry) && call.is_none_or(|call| call > place)
+        })
+    })
+}
+
+/// A history has the call, and nobody has its result: the call waits for a person or for the host, or nobody answered it. A service
+/// refuses a request with such a call. A history that is saved after each model call does not have the request for the approval, and
+/// the session forgets a request when a newer one comes. So only the missing result counts here.
+fn is_left_open(call: &Occurrence<'_>, entries: &[Entry]) -> bool {
+    let mut calls = call.calls.iter().filter_map(|place| at(entries, *place));
+    !call.is_closed
+        && !call.is_hosted
+        && call.requests.is_empty()
+        && !call.calls.is_empty()
+        && calls.all(|(entry, _)| is_of_history(entry))
+}
+
+fn is_of_history(entry: &Entry) -> bool {
+    matches!(entry.origin, Origin::History(_))
+}
+
+/// A message of a history, and not one that a failed run left in the session.
+fn is_stored(entry: &Entry) -> bool {
+    matches!(&entry.origin, Origin::History(id) if **id != *keys::SETTLEMENT)
 }
 
 /// The request goes. When the conversation has no copy of the call, the call takes the place of the first request.

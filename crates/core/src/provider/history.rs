@@ -129,6 +129,42 @@ pub struct History {
     pub save_answers: bool,
     /// Saves messages of other providers too.
     pub save_context: SaveContext,
+    /// Goes over the messages of the store before the model gets them. The store keeps all of them.
+    pub filter_loaded: Option<MessageFilter>,
+    /// Goes over the input before it is saved.
+    pub filter_input: Option<MessageFilter>,
+    /// Goes over the messages of a run before they are saved.
+    pub filter_answers: Option<MessageFilter>,
+}
+
+/// Leaves messages out of a list, or changes them.
+///
+/// A call of a tool and its result belong together: most services refuse a conversation that has only one of them.
+#[derive(Clone)]
+pub struct MessageFilter(Arc<dyn Fn(Vec<Message>) -> Vec<Message> + Send + Sync>);
+
+impl MessageFilter {
+    /// A filter that gets the whole list and gives the new one.
+    pub fn new(change: impl Fn(Vec<Message>) -> Vec<Message> + Send + Sync + 'static) -> Self {
+        Self(Arc::new(change))
+    }
+
+    /// A filter that keeps the messages for which this is true.
+    pub fn keep(is_kept: impl Fn(&Message) -> bool + Send + Sync + 'static) -> Self {
+        Self::new(move |mut messages| {
+            messages.retain(&is_kept);
+            messages
+        })
+    }
+
+    /// The messages after the filter. Without a filter, all of them.
+    #[must_use]
+    pub fn apply(filter: Option<&Self>, messages: Vec<Message>) -> Vec<Message> {
+        match filter {
+            Some(filter) => (filter.0)(messages),
+            None => messages,
+        }
+    }
 }
 
 /// Which messages of other providers a history saves.
@@ -152,6 +188,9 @@ impl History {
             save_input: true,
             save_answers: true,
             save_context: SaveContext::No,
+            filter_loaded: None,
+            filter_input: None,
+            filter_answers: None,
         }
     }
 

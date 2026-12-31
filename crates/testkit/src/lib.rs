@@ -3,6 +3,7 @@
 //!
 //! Nothing here calls a network. The package is not published.
 
+mod acting;
 mod agent;
 mod client;
 mod confirm;
@@ -24,6 +25,7 @@ use agent_framework_core::types::{
     ChatResponse, ChatResponseUpdate, Content, Error, Message, Role,
 };
 
+pub use acting::{Act, ActingAgent, agent_update, text_updates};
 pub use agent::{AgentPlayed, FakeAgent, history, play_agent, restored};
 pub use client::{BROKE_OUT, FakeClient, Reply};
 pub use confirm::check_no_local_call;

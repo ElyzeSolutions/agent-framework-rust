@@ -29,6 +29,7 @@ pub trait SkillResource: Send + Sync {
     fn read(&self, context: ToolContext) -> BoxFuture<'_, Result<Vec<Content>, ToolError>>;
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<T: SkillResource + ?Sized> SkillResource for Arc<T> {
     fn name(&self) -> &str {
         (**self).name()

@@ -21,6 +21,7 @@ pub trait EmbeddingCache: Send + Sync {
     fn set<'a>(&'a self, key: &'a str, embedding: &'a Embedding) -> BoxFuture<'a, Result<()>>;
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<T: EmbeddingCache + ?Sized> EmbeddingCache for Arc<T> {
     fn get<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<Option<Embedding>>> {
         (**self).get(key)

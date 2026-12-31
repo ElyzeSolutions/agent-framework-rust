@@ -65,6 +65,7 @@ impl CredentialSource for Credentials {
     }
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<T: CredentialSource + ?Sized> CredentialSource for Arc<T> {
     fn credentials(&self) -> BoxFuture<'_, Result<Credentials, CredentialError>> {
         (**self).credentials()

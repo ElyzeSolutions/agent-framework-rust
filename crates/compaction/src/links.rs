@@ -1,11 +1,13 @@
 //! Which later message answers which earlier one.
 //!
-//! A result belongs to the call with its id, also when other messages are between them. When two open calls have the same id, nobody
-//! knows which one the result answers, so it stays alone.
+//! A result belongs to the call with its id, also when other messages are between them. When two open calls have the same id, the
+//! framework id says which one the result answers. Without it nobody knows, so the result stays alone.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use agent_framework_core::types::{Content, ContentKind, Message, Role};
+
+use crate::questions::Questions;
 
 /// Why two messages stay together.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,8 +42,9 @@ type CallKey<'a> = (&'static str, &'a str, &'a str);
 /// What a content does to the open calls.
 #[derive(Clone, Copy)]
 enum Part<'a> {
-    Call(CallKey<'a>),
-    Result(CallKey<'a>),
+    /// With the framework id, when the content has one.
+    Call(CallKey<'a>, Option<&'a str>),
+    Result(CallKey<'a>, Option<&'a str>),
     Request(&'a Content),
     Response(&'a Content),
 }
@@ -49,13 +52,14 @@ enum Part<'a> {
 /// The calls and requests before the current message.
 #[derive(Default)]
 struct Open<'a> {
-    calls: HashMap<CallKey<'a>, Vec<usize>>,
-    /// The requests that wait for a person, for each identity.
+    /// Each call with its framework id and its message.
+    calls: HashMap<CallKey<'a>, Vec<(Option<&'a str>, usize)>>,
+    questions: Questions<'a>,
+    /// All messages with a request that waits for a person, for the key of its call.
     requests: HashMap<&'a str, Vec<usize>>,
-    /// The identity of the request with this id. An answer can have only the id.
-    identities: HashMap<&'a str, &'a str>,
-    /// The latest request for each call that no other content has. The result of such a call belongs to the request.
-    asked: HashMap<CallKey<'a>, usize>,
+    /// The calls that only a request has, each with its framework id and its latest request. The result of such a call belongs to the
+    /// request.
+    asked: HashMap<CallKey<'a>, Vec<(Option<&'a str>, usize)>>,
 }
 
 impl Links {
@@ -90,22 +94,36 @@ impl Links {
 }
 
 impl<'a> Open<'a> {
+    /// Removes a call that only a request has, and gives the place of the request. `choose` gets the framework ids of the calls.
+    fn take_asked(
+        &mut self,
+        key: &CallKey<'a>,
+        choose: impl Fn(&[Option<&str>]) -> Option<usize>,
+    ) -> Option<usize> {
+        let asked = self.asked.get_mut(key)?;
+        let (_, request) = asked.remove(choose(&ids_of(asked))?);
+        if asked.is_empty() {
+            self.asked.remove(key);
+        }
+        Some(request)
+    }
+
     /// Gives the first message that this part can belong to, and the one that it does belong to.
     fn take(&mut self, part: Part<'a>, at: usize) -> (Option<usize>, Option<(usize, LinkKind)>) {
         match part {
-            Part::Call(key) => {
-                self.asked.remove(&key);
-                self.calls.entry(key).or_default().push(at);
+            Part::Call(key, id) => {
+                self.take_asked(&key, |ids| place_of(ids, id));
+                self.calls.entry(key).or_default().push((id, at));
                 (None, None)
             }
-            Part::Result(key) => {
+            Part::Result(key, id) => {
                 let Some(open) = self.calls.get_mut(&key) else {
-                    let asked = self.asked.remove(&key);
+                    let asked = self.take_asked(&key, |ids| answered_by(ids, id));
                     return (asked, asked.map(|request| (request, LinkKind::Local)));
                 };
-                let first = open.first().copied();
-                let only = first.filter(|_| open.len() == 1);
-                if only.is_some() {
+                let first = open.first().map(|(_, call)| *call);
+                let only = only_call(open, id).map(|place| open.remove(place).1);
+                if open.is_empty() {
                     // The call is finished. A later request with this id asks about a call of its own.
                     self.calls.remove(&key);
                 }
@@ -117,30 +135,35 @@ impl<'a> Open<'a> {
                 (first, only.map(|call| (call, kind)))
             }
             Part::Request(request) => {
-                if let Some(identity) = approval_identity(request) {
-                    self.requests.entry(identity).or_default().push(at);
-                    self.identities
-                        .extend(approval_id(request).map(|id| (id, identity)));
+                if let Some(key) = self.questions.ask(request, at) {
+                    self.requests.entry(key).or_default().push(at);
                 }
                 // The call stays open: its result comes later.
                 let key = called_function(request).map(|id| ("function_call", "", id));
                 let open = key.and_then(|key| self.calls.get(&key));
-                if open.is_none() {
-                    self.asked.extend(local_call(request).map(|key| (key, at)));
+                let id = request
+                    .as_approval_request()
+                    .and_then(|request| own_id(&request.function_call));
+                if open.is_none()
+                    && let Some(key) = local_call(request)
+                {
+                    let asked = self.asked.entry(key).or_default();
+                    // The same request can come again. The latest one counts.
+                    if let Some(known) = place_of(&ids_of(asked), id) {
+                        asked.remove(known);
+                    }
+                    asked.push((id, at));
                 }
-                let first = open.and_then(|open| open.first().copied());
-                let only = first.filter(|_| open.is_some_and(|open| open.len() == 1));
+                let first = open.and_then(|open| open.first()).map(|(_, call)| *call);
+                let only = open.and_then(|open| open.get(only_call(open, id)?));
+                let only = only.map(|(_, call)| *call);
                 (first, only.map(|call| (call, LinkKind::Local)))
             }
             Part::Response(response) => {
                 // An answer counts one time, and for the latest request. Another round with the same id has a new request.
-                let requests = approval_identity(response)
-                    .and_then(|identity| self.requests.remove(identity))
-                    .or_else(|| {
-                        let identity = self.identities.get(approval_id(response)?)?;
-                        self.requests.remove(identity)
-                    })
-                    .unwrap_or_default();
+                let key = self.questions.answer(response);
+                let requests = key.and_then(|key| self.requests.remove(key));
+                let requests = requests.unwrap_or_default();
                 let latest = requests.last();
                 (
                     requests.first().copied(),
@@ -160,7 +183,7 @@ fn part<'a>(message: &Message, content: &'a Content) -> Option<Part<'a>> {
         return None;
     }
     if let Some(key) = result_key(content) {
-        return Some(Part::Result(key));
+        return Some(Part::Result(key, own_id(content)));
     }
     if !is_model {
         return None;
@@ -168,7 +191,7 @@ fn part<'a>(message: &Message, content: &'a Content) -> Option<Part<'a>> {
     if let ContentKind::ApprovalRequest(_) = &content.kind {
         return Some(Part::Request(content));
     }
-    call_key(content).map(Part::Call)
+    call_key(content).map(|key| Part::Call(key, own_id(content)))
 }
 
 fn call_key(content: &Content) -> Option<CallKey<'_>> {
@@ -239,38 +262,6 @@ fn has_search(message: &Message) -> bool {
     message.contents.iter().any(is_search)
 }
 
-/// The id that a request and its answer share: the one of the call, else the one of the item, else the one of the request.
-fn approval_identity(content: &Content) -> Option<&str> {
-    let (id, call) = match &content.kind {
-        ContentKind::ApprovalRequest(request) => (&request.id, Some(&request.function_call)),
-        ContentKind::ApprovalResponse(response) => (&response.id, response.function_call.as_ref()),
-        _ => return None,
-    };
-    let call = call.map(|call| &call.kind);
-    let (call_id, item_id) = match call {
-        Some(ContentKind::FunctionCall(call)) => (Some(&call.call_id), call.id.as_ref()),
-        Some(ContentKind::ComputerCall(call)) => (Some(&call.call_id), Some(&call.id)),
-        Some(ContentKind::McpCall(call)) => (Some(&call.call_id), None),
-        Some(ContentKind::ShellCall(call)) => (call.call_id.as_ref(), None),
-        _ => (None, None),
-    };
-    [call_id, item_id, Some(id)]
-        .into_iter()
-        .flatten()
-        .map(String::as_str)
-        .find(|identity| !identity.is_empty())
-}
-
-/// The own id of a request or of an answer.
-fn approval_id(content: &Content) -> Option<&str> {
-    let id = match &content.kind {
-        ContentKind::ApprovalRequest(request) => &request.id,
-        ContentKind::ApprovalResponse(response) => &response.id,
-        _ => return None,
-    };
-    (!id.is_empty()).then_some(id)
-}
-
 /// The function that a request asks about, when it runs here.
 fn local_call(request: &Content) -> Option<CallKey<'_>> {
     let call = &*request.as_approval_request()?.function_call;
@@ -302,34 +293,6 @@ pub fn approval_pairs(messages: &[Message]) -> Vec<(usize, usize)> {
     answers.map(|link| (link.earlier, link.later)).collect()
 }
 
-/// The messages with a request for an approval that nobody has answered, in order. A message with two such requests is there one time.
-///
-/// A store that removes old messages keeps them, because the answer of the person needs the request.
-#[must_use]
-pub fn open_approvals(messages: &[Message]) -> Vec<usize> {
-    let mut open: HashMap<&str, usize> = HashMap::new();
-    let mut answered = HashSet::new();
-    for (place, message) in messages.iter().enumerate() {
-        for content in &message.contents {
-            let Some(identity) = approval_identity(content) else {
-                continue;
-            };
-            if matches!(content.kind, ContentKind::ApprovalResponse(_)) {
-                if open.remove(identity).is_some() {
-                    answered.insert(identity);
-                }
-            } else if message.role == Role::ASSISTANT && !answered.contains(identity) {
-                // The same request can be there again, for example after a second run.
-                open.entry(identity).or_insert(place);
-            }
-        }
-    }
-    let mut places: Vec<_> = open.into_values().collect();
-    places.sort_unstable();
-    places.dedup();
-    places
-}
-
 /// True for a message of a tool that has only text. It names no call, so it answers the calls before it.
 pub(crate) fn is_text_result(message: &Message) -> bool {
     let is_text = |content: &Content| matches!(content.kind, ContentKind::Text(_));
@@ -338,60 +301,107 @@ pub(crate) fn is_text_result(message: &Message) -> bool {
         && message.contents.iter().all(is_text)
 }
 
+/// The framework ids of the calls with one key that have no result yet.
+type OpenCalls<'a> = HashMap<CallKey<'a>, Vec<Option<&'a str>>>;
+
+/// The place of the call with this framework id. Without an id on one of the sides, each call with the same key can be it.
+fn place_of(calls: &[Option<&str>], id: Option<&str>) -> Option<usize> {
+    let exact = calls.iter().position(|call| call.is_some() && *call == id);
+    exact.or_else(|| calls.iter().position(|call| call.is_none() || id.is_none()))
+}
+
+/// The place of the call with this framework id, or of the only one. None when nobody knows which call it is.
+fn only_call(calls: &[(Option<&str>, usize)], id: Option<&str>) -> Option<usize> {
+    let exact = calls
+        .iter()
+        .position(|(call, _)| call.is_some() && *call == id);
+    exact.or_else(|| (calls.len() == 1).then_some(0))
+}
+
+/// The place of the call that a result with this framework id closes. An unknown id still closes one call.
+fn answered_by(calls: &[Option<&str>], id: Option<&str>) -> Option<usize> {
+    place_of(calls, id).or_else(|| (!calls.is_empty()).then_some(0))
+}
+
+fn ids_of<'a>(asked: &[(Option<&'a str>, usize)]) -> Vec<Option<&'a str>> {
+    asked.iter().map(|(id, _)| *id).collect()
+}
+
+/// Removes the call that a result closes. `false`: no call with this key is open.
+fn close<'a>(open: &mut OpenCalls<'a>, key: &CallKey<'a>, id: Option<&str>) -> bool {
+    let Some(calls) = open.get_mut(key) else {
+        return false;
+    };
+    let answered = answered_by(calls, id);
+    if let Some(answered) = answered {
+        calls.remove(answered);
+    }
+    answered.is_some()
+}
+
+/// The framework id of a call or of a result.
+fn own_id(content: &Content) -> Option<&str> {
+    let id = match &content.kind {
+        ContentKind::FunctionCall(call) => call.id.as_deref(),
+        ContentKind::FunctionResult(result) => result.id.as_deref(),
+        _ => None,
+    };
+    id.filter(|id| !id.is_empty())
+}
+
 /// True when a call that runs here has no result yet, or a person did not answer a request.
 ///
 /// A tool that the service runs is never open: its answer is complete when it arrives.
 pub(crate) fn has_open_call<'a>(messages: impl Iterator<Item = &'a Message>) -> bool {
-    let mut calls: HashMap<CallKey<'_>, usize> = HashMap::new();
-    let mut requests = HashSet::new();
-    let mut identities = HashMap::new();
+    let mut calls = OpenCalls::new();
+    let mut questions = Questions::default();
     // Calls that only a request has.
-    let mut asked = HashSet::new();
-    for message in messages {
+    let mut asked = OpenCalls::new();
+    for (place, message) in messages.enumerate() {
         if is_text_result(message) {
             calls.clear();
             asked.clear();
         }
         for content in &message.contents {
             match &content.kind {
-                ContentKind::ApprovalRequest(_) => {
-                    let identity = approval_identity(content);
-                    requests.extend(identity);
-                    identities.extend(approval_id(content).zip(identity));
-                    if let Some(key) = local_call(content).filter(|key| !calls.contains_key(key)) {
-                        asked.insert(key);
+                ContentKind::ApprovalRequest(request) => {
+                    questions.ask(content, place);
+                    if let Some(key) = local_call(content) {
+                        let id = own_id(&request.function_call);
+                        let has = |open: &OpenCalls<'_>| {
+                            let calls = open.get(&key);
+                            calls.is_some_and(|calls| place_of(calls, id).is_some())
+                        };
+                        if !has(&calls) && !has(&asked) {
+                            asked.entry(key).or_default().push(id);
+                        }
                     }
                 }
                 ContentKind::ApprovalResponse(_) => {
-                    let known = approval_identity(content).filter(|id| requests.contains(id));
-                    let named = || identities.get(approval_id(content)?).copied();
-                    if let Some(identity) = known.or_else(named) {
-                        requests.remove(identity);
-                    }
+                    questions.answer(content);
                 }
                 ContentKind::FunctionCall(_) | ContentKind::ComputerCall(_)
                     if !content.is_informational() =>
                 {
                     if let Some(key) = call_key(content) {
-                        asked.remove(&key);
-                        *calls.entry(key).or_default() += 1;
+                        let id = own_id(content);
+                        if let Some(only) = asked.get_mut(&key)
+                            && let Some(place) = place_of(only, id)
+                        {
+                            only.remove(place);
+                        }
+                        calls.entry(key).or_default().push(id);
                     }
                 }
                 _ => {
-                    let Some(key) = result_key(content) else {
-                        continue;
-                    };
-                    if let Some(open) = calls.get_mut(&key) {
-                        *open -= 1;
-                        if *open == 0 {
-                            calls.remove(&key);
-                        }
-                    } else {
-                        asked.remove(&key);
+                    if let Some(key) = result_key(content) {
+                        let id = own_id(content);
+                        let _ = close(&mut calls, &key, id) || close(&mut asked, &key, id);
                     }
                 }
             }
         }
     }
-    !requests.is_empty() || !asked.is_empty() || !calls.is_empty()
+    let is_open = |open: &OpenCalls<'_>| open.values().any(|calls| !calls.is_empty());
+    !questions.is_empty() || is_open(&asked) || is_open(&calls)
 }

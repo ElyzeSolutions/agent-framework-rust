@@ -9,7 +9,8 @@ use serde_json::Value;
 
 use super::{Bounds, Pins, SharedTokenizer, bounded, group_strategy, older_tool_groups};
 use crate::groups::{GroupRef, Groups};
-use crate::links::is_text_result;
+use crate::links::{call_type, is_text_result};
+use crate::pairs::{ContentPlace, call_result_pairs, content_at};
 use crate::reason;
 use crate::result_text::{NO_RESULT, contents_text, items_text, output_text, value_text};
 
@@ -110,44 +111,63 @@ fn results(group: &GroupRef<'_>) -> Vec<String> {
     let visible = group.entries().filter(|entry| !entry.is_excluded());
     let messages: Vec<&Message> = visible.map(|entry| entry.message.as_ref()).collect();
     let contents = || messages.iter().flat_map(|message| &message.contents);
-    let names: HashMap<_, _> = contents()
-        .filter_map(|content| match &content.kind {
-            ContentKind::FunctionCall(call) => Some((call.call_id.as_str(), call.name.as_str())),
-            ContentKind::McpCall(call) => Some((call.call_id.as_str(), call.tool_name.as_str())),
-            ContentKind::SearchCall(call) => Some((call.call_id.as_str(), call.tool_name.as_str())),
-            _ => None,
+    // Two calls can have the same id of the provider. So each result of a function first gets the call that is its own.
+    let own: HashMap<_, _> = call_result_pairs(&messages)
+        .into_iter()
+        .filter_map(|pair| {
+            let call = content_at(&messages, pair.call)?.as_function_call()?;
+            Some((pair.result, call.name.as_str()))
         })
-        .filter(|(id, name)| !id.is_empty() && !name.is_empty())
         .collect();
-    let labelled = |content: &Content| {
-        let (id, text) = result(content)?;
-        let text = match names.get(id) {
+    let names: HashMap<_, _> = contents()
+        .filter_map(|content| {
+            let (id, name) = match &content.kind {
+                ContentKind::FunctionCall(call) => (&call.call_id, &call.name),
+                ContentKind::McpCall(call) => (&call.call_id, &call.tool_name),
+                ContentKind::SearchCall(call) => (&call.call_id, &call.tool_name),
+                _ => return None,
+            };
+            Some(((call_type(content)?, id.as_str()), name.as_str()))
+        })
+        .filter(|((_, id), name)| !id.is_empty() && !name.is_empty())
+        .collect();
+    let labelled = |place: ContentPlace, content: &Content| {
+        let (kind, id, text) = result(content)?;
+        let name = own.get(&place).filter(|name| !name.is_empty());
+        let text = match name.or_else(|| names.get(&(kind, id))) {
             Some(name) => format!("{name}: {text}"),
             None => text,
         };
         Some(text.trim().to_owned())
     };
-    let texts = |message: &&Message| {
-        if is_text_result(message) {
-            vec![message.text().trim().to_owned()]
-        } else {
-            message.contents.iter().filter_map(labelled).collect()
+    let texts = |(message, one): (usize, &&Message)| {
+        if is_text_result(one) {
+            return vec![one.text().trim().to_owned()];
         }
+        let parts = one.contents.iter().enumerate();
+        let parts = parts.filter_map(|(content, part)| {
+            let place = ContentPlace { message, content };
+            labelled(place, part)
+        });
+        parts.collect()
     };
-    messages.iter().flat_map(texts).collect()
+    messages.iter().enumerate().flat_map(texts).collect()
 }
 
-fn result(content: &Content) -> Option<(&str, String)> {
+/// The type of the call, its id, and the text of the result.
+fn result(content: &Content) -> Option<(&'static str, &str, String)> {
     let none = || NO_RESULT.to_owned();
     Some(match &content.kind {
         ContentKind::FunctionResult(result) => {
             let text = result.result.as_ref().map(value_text);
             let items = || result.items.as_deref().map(items_text);
-            (&result.call_id, text.or_else(items).unwrap_or_else(none))
+            let text = text.or_else(items).unwrap_or_else(none);
+            ("function_call", &result.call_id, text)
         }
         ContentKind::McpResult(result) => {
             let text = result.output.as_ref().map(output_text);
-            (&result.call_id, text.unwrap_or_else(none))
+            let text = text.unwrap_or_else(none);
+            ("mcp_server_tool_call", &result.call_id, text)
         }
         ContentKind::SearchResult(result) => {
             let text = match (&result.result, &result.items) {
@@ -155,7 +175,7 @@ fn result(content: &Content) -> Option<(&str, String)> {
                 (_, Some(items)) => contents_text(items),
                 _ => none(),
             };
-            (&result.call_id, text)
+            ("search_tool_call", &result.call_id, text)
         }
         _ => return None,
     })

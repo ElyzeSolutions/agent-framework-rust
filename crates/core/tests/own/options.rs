@@ -1,5 +1,6 @@
 //! Limits of the options that no test of Python covers.
 
+use agent_framework_core::embedding::{EmbeddingClientInfo, EmbeddingOptions};
 use agent_framework_core::types::JsonMap;
 use agent_framework_core::{
     ArgumentError, ChatOptions, Instructions, ToolChoice, ToolError, Values,
@@ -88,11 +89,17 @@ fn debug_shows_the_names_of_open_values_and_not_the_values() {
     };
     let values = Values::new().with_json("token", secret).with(5_u8);
     let wrong = ArgumentError::new("city", "is required", format!("'{secret}' is wrong"));
+    let mut embedding = EmbeddingOptions::new();
+    embedding.additional_properties = open();
+    let service = EmbeddingClientInfo::new("test");
+    let service = service.url(format!("https://me:{secret}@example.com/v1?key={secret}"));
     for (text, name) in [
         (format!("{options:?}"), "extra_headers"),
         (format!("{options:?}"), "model-1"),
         (format!("{values:?}"), "token"),
         (format!("{:?}", ToolError::from(wrong)), "is required"),
+        (format!("{embedding:?}"), "extra_headers"),
+        (format!("{service:?}"), "example.com"),
     ] {
         assert!(text.contains(name), "{text}");
         assert!(!text.contains(secret), "{text}");

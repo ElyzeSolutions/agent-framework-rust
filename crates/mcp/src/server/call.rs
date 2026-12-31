@@ -1,0 +1,284 @@
+//! Calls of tools and prompts.
+
+use std::sync::Arc;
+
+use agent_framework_core::Values;
+use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
+use tracing::{Instrument as _, Span};
+
+use super::Core;
+use super::connection::{Connection, Open};
+use super::settings::Settings;
+use crate::arguments::META;
+use crate::link::{McpRequest, NamedRequest, in_time};
+use crate::result::{
+    Budget, HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, limit_text, prompt_text,
+    take_host_properties, tool_contents,
+};
+use crate::trace::Subject;
+use crate::{McpError, RemoteKind, RemoteTool, arguments, questions, tasks};
+
+/// The result of a tool as the server gave it.
+pub(crate) struct Called(JsonMap);
+
+impl Called {
+    /// The contents for the model. `keep` gets what is only for the program.
+    ///
+    /// A failure of the tool is an error, and the program still gets the whole result.
+    pub(crate) fn into_contents(
+        self,
+        settings: &Settings,
+        budget: &Budget,
+        mut keep: impl FnMut(String, serde_json::Value),
+    ) -> Result<Vec<Content>> {
+        let mut result = self.0;
+        for (key, value) in
+            take_host_properties(&mut result, settings.max_host_payload_bytes, budget)
+        {
+            keep(key, value);
+        }
+        contents(settings, &result)
+    }
+
+    pub(crate) fn into_json(self) -> JsonMap {
+        self.0
+    }
+
+    /// The contents for a program that calls the tool itself.
+    pub(crate) fn into_plain_contents(self, settings: &Settings) -> Result<Vec<Content>> {
+        contents(settings, &self.0)
+    }
+}
+
+fn contents(settings: &Settings, result: &JsonMap) -> Result<Vec<Content>> {
+    let mut contents = match &settings.parse_result {
+        Some(parse) => without_marks(parse(result)?),
+        None => tool_contents(result, settings.result_content),
+    };
+    if let Some(limit) = settings.max_result_chars {
+        limit_text(&mut contents, limit.get());
+    }
+    if is_failure(result) {
+        return Err(Error::new(ErrorKind::ToolExecution, joined_text(&contents)));
+    }
+    Ok(contents)
+}
+
+/// Only this crate says what came from the server. A function of the program that copies such a mark must not make it look real.
+fn without_marks(mut contents: Vec<Content>) -> Vec<Content> {
+    for content in &mut contents {
+        for key in [META, HOST_PAYLOAD, SECURITY_META] {
+            content.additional_properties.remove(key);
+        }
+    }
+    contents
+}
+
+/// How a call ended that did not work.
+enum Failure {
+    /// The connection was gone before the server saw the request.
+    NotSent(McpError),
+    Final(Error),
+}
+
+impl Core {
+    /// Calls a tool. `remote` is its definition; without one the tool is looked up in the list.
+    pub(crate) async fn call_tool(
+        self: &Arc<Self>,
+        name: &str,
+        remote: Option<&RemoteTool>,
+        given: JsonMap,
+        values: &Values,
+    ) -> Result<Called> {
+        if !self.settings.load_tools {
+            return Err(Error::new(
+                ErrorKind::ToolExecution,
+                "Tools are not loaded for this server, please set load_tools=True in the constructor.",
+            ));
+        }
+        let span = self.trace.span("tools/call", Subject::Tool(name));
+        let call = async {
+            let connection = self.connection(values).await?;
+            let mut known = None;
+            if remote.is_none() {
+                // The schema says which arguments may go to the server.
+                self.load_missing(&connection, &[RemoteKind::Tool]).await?;
+                known = connection.catalog().find(RemoteKind::Tool, name);
+            }
+            let remote = remote.or(known.as_deref());
+            let extra = &self.settings.extra_arguments;
+            let request = NamedRequest {
+                name: name.to_owned(),
+                arguments: arguments::for_server(name, remote, extra, values, given),
+                meta: arguments::meta(values, self.settings.trace_context.as_ref(), remote)?,
+                answers: None,
+            };
+            let request = McpRequest::CallTool(request);
+            self.send_twice(&connection, &request, "tool", name).await
+        };
+        let result = self.traced(&span, call).await?;
+        if is_failure(&result) {
+            let text = joined_text(&tool_contents(&result, self.settings.result_content));
+            self.trace.fail(&span, "tool_error", &text);
+        }
+        Ok(Called(result))
+    }
+
+    /// Fills a prompt and gives its text.
+    pub(crate) async fn get_prompt(
+        self: &Arc<Self>,
+        name: &str,
+        arguments: JsonMap,
+        values: &Values,
+    ) -> Result<String> {
+        if !self.settings.load_prompts {
+            return Err(Error::new(
+                ErrorKind::ToolExecution,
+                "Prompts are not loaded for this server, please set load_prompts=True in the constructor.",
+            ));
+        }
+        let span = self.trace.span("prompts/get", Subject::Prompt(name));
+        let call = async {
+            let connection = self.connection(values).await?;
+            let request = McpRequest::GetPrompt(NamedRequest {
+                name: name.to_owned(),
+                arguments,
+                meta: None,
+                answers: None,
+            });
+            self.send_twice(&connection, &request, "prompt", name).await
+        };
+        let result = self.traced(&span, call).await?;
+        let text = match &self.settings.parse_prompt {
+            Some(parse) => parse(&result)?,
+            None => prompt_text(&result),
+        };
+        Ok(self.limited(text))
+    }
+
+    /// A text for the model, cut at the limit of the settings.
+    fn limited(&self, text: String) -> String {
+        let Some(limit) = self.settings.max_result_chars else {
+            return text;
+        };
+        let mut contents = vec![Content::text(text)];
+        limit_text(&mut contents, limit.get());
+        joined_text(&contents)
+    }
+
+    /// Reads a resource. The result is JSON of the protocol.
+    pub(crate) async fn read_resource(
+        self: &Arc<Self>,
+        uri: &str,
+        values: &Values,
+    ) -> Result<JsonMap> {
+        let request = McpRequest::ReadResource {
+            uri: uri.to_owned(),
+            is_fresh: false,
+            answers: None,
+        };
+        self.send(&request, "resource", uri, values).await
+    }
+
+    /// Sends a request that is no call of a tool or a prompt. The words are for errors.
+    pub(crate) async fn send(
+        self: &Arc<Self>,
+        request: &McpRequest,
+        noun: &str,
+        name: &str,
+        values: &Values,
+    ) -> Result<JsonMap> {
+        // The name is not in the span: an address can have an id of a customer.
+        let span = self.trace.span(request.method(), Subject::Nothing);
+        let call = async {
+            let connection = self.connection(values).await?;
+            self.send_twice(&connection, request, noun, name).await
+        };
+        self.traced(&span, call).await
+    }
+
+    async fn traced<T>(&self, span: &Span, work: impl Future<Output = Result<T>>) -> Result<T> {
+        let result = work.instrument(span.clone()).await;
+        if let Err(error) = &result {
+            self.trace.fail_with(span, error);
+        }
+        result
+    }
+
+    /// Sends a request. When the server did not see it, it goes out one more time over a new connection.
+    async fn send_twice(
+        self: &Arc<Self>,
+        connection: &Arc<Connection>,
+        request: &McpRequest,
+        noun: &str,
+        name: &str,
+    ) -> Result<JsonMap> {
+        let closes = connection.closes();
+        let open = self.open(connection).await?;
+        self.reload_old_lists(connection, &open);
+        match self.send_once(&open, request, noun, name).await {
+            Ok(result) => return Ok(result),
+            Err(Failure::Final(error)) => return Err(error),
+            Err(Failure::NotSent(cause)) => {
+                let operation = format!("{noun} call");
+                self.recover(connection, &open, closes, &operation, cause)
+                    .await?;
+            }
+        }
+        let open = self.open(connection).await?;
+        let result = match self.send_once(&open, request, noun, name).await {
+            Ok(result) => Ok(result),
+            Err(Failure::Final(error)) => Err(error),
+            Err(Failure::NotSent(cause)) => return Err(lost(noun, name, cause)),
+        };
+        // After the call, because a list that fails can end the new connection too.
+        self.reload_old_lists(connection, &open);
+        result
+    }
+
+    async fn send_once(
+        &self,
+        open: &Arc<Open>,
+        request: &McpRequest,
+        noun: &str,
+        name: &str,
+    ) -> Result<JsonMap, Failure> {
+        let result = self.send_and_follow(open, request).await;
+        result.map_err(|cause| match cause {
+            McpError::Closed => Failure::NotSent(cause),
+            // The server can have done the work. Only the program knows whether a second call is safe.
+            McpError::Lost => Failure::Final(lost(noun, name, cause)),
+            // The server wrote this text for the caller.
+            McpError::Rpc { ref message, .. } => {
+                let message = self.limited(message.clone());
+                Failure::Final(cause.into_error(ErrorKind::ToolExecution, message))
+            }
+            cause => {
+                let text = self.limited(format!("Failed to call {noun} '{name}': {cause}."));
+                Failure::Final(cause.into_error(ErrorKind::ToolExecution, text))
+            }
+        })
+    }
+
+    /// Sends a request and waits for its end, also when the server runs it as a task.
+    async fn send_and_follow(
+        &self,
+        open: &Arc<Open>,
+        request: &McpRequest,
+    ) -> Result<JsonMap, McpError> {
+        let _in_use = open.in_use.read().await;
+        let first = questions::request(&*open.link, &*open.host, request.clone());
+        let result = in_time(self.settings.request_timeout, first).await?;
+        let (Some(id), Some(options)) = (tasks::created(&result), &self.settings.tasks) else {
+            return Ok(result);
+        };
+        let limit = self.settings.request_timeout;
+        let end = tasks::follow(&open.link, &*open.host, options, &result, id, limit).await;
+        end.map_err(McpError::after_start)
+    }
+}
+
+fn lost(noun: &str, name: &str, cause: McpError) -> Error {
+    let text = format!("Failed to call {noun} '{name}' - connection lost.");
+    cause.into_error(ErrorKind::ToolExecution, text)
+}

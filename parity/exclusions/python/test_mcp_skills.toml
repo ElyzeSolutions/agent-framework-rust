@@ -1,0 +1,19 @@
+[[exclude]]
+reason = "The test counts the calls of the function that decodes a name, to check a cache. The Rust version has no cache, and a limit keeps the work small."
+tests = [
+  "core/tests/core/test_mcp_skills.py::TestFullyUnquote::test_reuses_cached_layers",
+]
+
+[[exclude]]
+reason = "The test reads the documentation and marks of Python classes while the program runs."
+tests = [
+  "core/tests/core/test_mcp_skills.py::TestMCPSkillsExperimentalStage::test_docstrings_include_experimental_warning",
+  "core/tests/core/test_mcp_skills.py::TestMCPSkillsExperimentalStage::test_feature_metadata_is_set",
+]
+
+[[exclude]]
+reason = "The constructor in Python takes a client or a function that gives one, and refuses both or none. In Rust it takes the server."
+tests = [
+  "core/tests/core/test_mcp_skills.py::TestMCPSkill::test_requires_exactly_one_of_client_or_session_provider",
+  "core/tests/core/test_mcp_skills.py::TestMCPSkillsSource::test_requires_exactly_one_of_client_or_session_provider",
+]

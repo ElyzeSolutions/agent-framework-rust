@@ -16,8 +16,6 @@ use crate::files;
 
 const TRAIT: &str = "Agent";
 const TRAIT_FILE: &str = "crates/core/src/agent/mod.rs";
-/// Tools, providers and clients have this function too, so each agent calls it on its parts. Such a call makes no wrapper.
-const OF_PARTS: &str = "state_ids";
 
 /// The wrappers in the crates that do not pass everything on.
 pub fn problems(root: &Path) -> Result<Vec<String>, Error> {
@@ -163,9 +161,14 @@ fn passes_on(item: &ImplItem) -> bool {
     let ImplItem::Fn(function) = item else {
         return false;
     };
+    let name = function.sig.ident.to_string();
+    // Each agent collects these ids from its tools and its providers, so this alone makes no wrapper.
+    if name == "state_ids" {
+        return false;
+    }
     let mut calls = Calls::default();
     calls.visit_block(&function.block);
-    function.sig.ident != OF_PARTS && calls.0.contains(&function.sig.ident.to_string())
+    calls.0.contains(&name)
 }
 
 /// The last word of each path.

@@ -57,6 +57,12 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - In the result of an MCP tool that a client sends, only texts and media with an address count for the model. A file of the model service, a
   property, or another part is left out, because the client can make it up. Parts from the store stay as they are.
 - Approvals of a session that nobody uses are forgotten after 7 days.
+- A yes that waits for the other answers ends with the time of its question, as in Python. The next request gets one error, and the one
+  after it works again. In Python each request fails until the record is gone.
+- A client can send a result for a call that still waits. The run does not get it, but the security labels count it, because the stored
+  conversation has it.
+- The endpoint tells every agent around `SecureAgent` which messages come from its store (`Agent::note`). An agent that wraps another one
+  must pass this on. Python looks for the context providers of the agent, and does not find them behind a wrapper.
 - The state for the model keeps letters that are not ASCII. Python writes them as `\u....`.
 - A partial text of a predicted state can have escaped quotes. Python cuts the text at the first one.
 - An error in the stream has the kind of the error (`ErrorKind`) as its code, and no text of a provider.

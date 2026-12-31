@@ -8,6 +8,7 @@ mod endpoint;
 mod forced_arguments;
 mod ids;
 mod limits;
+mod notes;
 mod owner;
 mod results;
 mod runs;

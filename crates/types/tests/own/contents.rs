@@ -2,7 +2,7 @@
 
 use agent_framework_types::{
     AgentResponseUpdate, Content, ContentKind, DataUri, ErrorKind, MediaContent, Message,
-    ToolOutput, detect_media_type, detect_media_type_of_base64,
+    ToolOutput, detect_media_type, detect_media_type_of_base64, without_additional_properties,
 };
 use serde_json::{Value, from_value, json};
 
@@ -120,4 +120,25 @@ fn marks_count_only_at_their_place() {
     for data in [b"".as_slice(), b"RIFF", b"BM", b"\xff", b"<svg", b"   "] {
         assert_eq!(detect_media_type(data), None, "{data:?}");
     }
+}
+
+/// A model must not see the data of the program. A file must keep it, also after a panic in the middle.
+#[test]
+fn the_data_of_the_program_is_hidden_only_while_a_value_is_written_for_a_model() {
+    let inner = Content::text("a").with_property("tenant", "secret");
+    let content = Content::function_result("1", vec![inner]).with_property("user", "secret");
+    let has_secret = || {
+        content.to_json()["additional_properties"]["user"] == "secret"
+            && serde_json::to_string(&content).unwrap().contains("secret")
+    };
+    let hidden = without_additional_properties(|| {
+        // One write inside of another one.
+        without_additional_properties(|| ());
+        serde_json::to_string(&content).unwrap()
+    });
+    assert!(!hidden.contains("secret"), "{hidden}");
+    assert!(has_secret());
+    let write = || without_additional_properties(|| panic!("in the middle"));
+    assert!(std::panic::catch_unwind(write).is_err());
+    assert!(has_secret());
 }

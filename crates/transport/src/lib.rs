@@ -10,6 +10,7 @@ mod credential;
 mod error;
 mod lines;
 mod login;
+mod options;
 mod product;
 mod request;
 mod response;
@@ -19,10 +20,11 @@ pub mod usage;
 #[cfg(feature = "reqwest")]
 mod reqwest_transport;
 
-pub use credential::{CredentialError, TokenCredential, token_from};
+pub use credential::{CredentialError, ScopedToken, TokenCredential, blocking_token, token_from};
 pub use error::{TransportError, TransportErrorKind};
 pub use lines::{Event, EventReader, LineReader};
-pub use login::{BearerToken, Login, PRODUCT, add_product, secret_header};
+pub use login::{BearerToken, Login, PRODUCT, add_product, fixed_token, secret_header};
+pub use options::{CallOptions, ExtraHeaders, encoded};
 pub use product::{PRODUCT_SWITCH, name_product};
 pub use request::{CallInfo, HeaderNames, TransportRequest};
 pub use response::{Body, TransportResponse};

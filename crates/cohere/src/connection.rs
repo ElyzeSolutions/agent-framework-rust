@@ -7,12 +7,15 @@ use std::time::Duration;
 use agent_framework_core::types::{Error, ErrorKind, Result, ShownUri};
 use agent_framework_core::{Secret, Settings};
 use agent_framework_transport::{
-    BearerToken, Login, PRODUCT_SWITCH, TokenCredential, Transport, TransportError, name_product,
+    BearerToken, Login, PRODUCT_SWITCH, ScopedToken, TokenCredential, Transport, TransportError,
+    fixed_token, name_product,
 };
 use http::{HeaderMap, HeaderValue};
 
 use crate::COHERE_URL;
-use crate::credential::EntraToken;
+
+/// The scope of a token for a model in Foundry.
+pub const FOUNDRY_SCOPE: &str = "https://cognitiveservices.azure.com/.default";
 
 /// Opens the connection to an address.
 pub(crate) type Connector =
@@ -57,7 +60,7 @@ pub(crate) fn cohere(mut wishes: Wishes, settings: &Settings) -> Result<Connecti
     let key = wishes.api_key.take();
     let key = key.or_else(|| settings.text("api_key").map(Secret::from));
     let key: Secret = settings.required("api_key", key)?;
-    open(wishes, settings, url, key_token(&key))
+    open(wishes, settings, url, fixed_token(key.expose()))
 }
 
 /// The way to a model in Foundry.
@@ -85,22 +88,23 @@ pub(crate) fn foundry(mut wishes: Wishes, settings: &Settings) -> Result<Connect
             let text = "Microsoft Entra ID authentication requires an HTTPS endpoint.";
             return Err(Error::new(ErrorKind::InvalidValue, text));
         }
-        return open(wishes, settings, url, Arc::new(EntraToken(credential)));
+        return open(
+            wishes,
+            settings,
+            url,
+            Arc::new(ScopedToken::new(credential, FOUNDRY_SCOPE)),
+        );
     }
     let key = wishes.api_key.take();
     let key = key.or_else(|| settings.text("foundry_api_key").map(Secret::from));
     let key = key.ok_or_else(|| {
         missing("Cohere Foundry requires `api_key`/`COHERE_FOUNDRY_API_KEY` or `credential`.")
     })?;
-    open(wishes, settings, url, key_token(&key))
+    open(wishes, settings, url, fixed_token(key.expose()))
 }
 
 fn missing(text: &str) -> Error {
     Error::new(ErrorKind::SettingNotFound, text)
-}
-
-fn key_token(key: &Secret) -> Arc<dyn BearerToken> {
-    Arc::new(Arc::<str>::from(key.expose()))
 }
 
 /// The name becomes a part of the name of a host, and the key would go there.

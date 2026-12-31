@@ -40,6 +40,7 @@ struct State {
     connects: AtomicUsize,
     connect_errors: Mutex<VecDeque<McpError>>,
     connect_gate: Mutex<Option<Gate>>,
+    close_gates: Mutex<HashMap<usize, Gate>>,
     links: Mutex<Vec<Arc<FakeLink>>>,
     setups: Mutex<Vec<LinkSetup>>,
     watch_errors: Mutex<VecDeque<McpError>>,
@@ -211,6 +212,12 @@ impl FakeServer {
     /// Stops the next connections at this door.
     pub fn stop_connects(&self, gate: &Gate) {
         *self.0.connect_gate.lock().unwrap() = Some(gate.clone());
+    }
+
+    /// Stops the close of the link with this number at this door.
+    pub fn stop_close(&self, number: usize, gate: &Gate) {
+        let mut gates = self.0.close_gates.lock().unwrap();
+        gates.insert(number, gate.clone());
     }
 
     pub fn fail_watch(&self, error: McpError) -> &Self {
@@ -435,6 +442,13 @@ impl McpLink for FakeLink {
     fn close(&self) -> BoxFuture<'_, ()> {
         Box::pin(async move {
             self.is_closed.store(true, Ordering::SeqCst);
+            let gate = {
+                let gates = self.server.0.close_gates.lock().unwrap();
+                gates.get(&self.number).cloned()
+            };
+            if let Some(gate) = gate {
+                gate.pass().await;
+            }
             self.server.write(format!("close {}", self.number));
         })
     }

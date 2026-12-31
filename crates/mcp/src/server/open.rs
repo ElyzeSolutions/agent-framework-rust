@@ -30,7 +30,8 @@ impl Core {
             );
         }
         if let Some(old) = place.take() {
-            old.host.end();
+            // The server ended it. What is left of it closes too, for example its process.
+            drop(connection.retire(old));
         }
         // In a box: it is rare and large, and each call of a tool would carry its room.
         let open = Box::pin(self.establish(connection))
@@ -89,9 +90,8 @@ impl Core {
             "the MCP connection was lost, opening a new one"
         );
         if let Some(old) = place.take() {
-            old.host.end();
-            // It frees what the old link still holds, for example its process. Nobody waits for that.
-            tokio::spawn(async move { old.link.close().await });
+            // It frees what the old link still holds, for example its process. Only a close of the server waits for that.
+            drop(connection.retire(old));
         }
         // In a box: it is rare and large, and each call of a tool would carry its room.
         let open = Box::pin(self.establish(connection))
@@ -106,9 +106,8 @@ impl Core {
             })?;
         if connection.closes() != closes {
             // The program closed the connection while the new link opened. It must not find an open link after that.
-            open.host.end();
             // A task of its own does it, so it also closes when the caller goes away.
-            let _ = tokio::spawn(async move { open.link.close().await }).await;
+            let _ = connection.retire(open).await;
             return Err(interrupted(McpError::Closed));
         }
         *place = Some(open);
@@ -158,6 +157,7 @@ impl Core {
             has_no_ping: AtomicBool::new(false),
             is_new: AtomicBool::new(true),
             in_use: tokio::sync::RwLock::new(()),
+            closed: tokio::sync::OnceCell::new(),
         });
         self.set_log_level(&open).await;
         self.start_watch(connection, &open).await;

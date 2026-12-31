@@ -27,6 +27,15 @@ pub(crate) struct Open {
     pub(crate) is_new: AtomicBool,
     /// Each call holds it for reading. So an end in order waits for the calls that are open.
     pub(crate) in_use: tokio::sync::RwLock<()>,
+    /// Has a value when the link is closed. So several tasks can wait for one close.
+    pub(crate) closed: tokio::sync::OnceCell<()>,
+}
+
+impl Open {
+    /// Closes the link. When somebody closes it already, this waits for the end of that.
+    async fn close(&self) {
+        self.closed.get_or_init(|| self.link.close()).await;
+    }
 }
 
 pub(crate) struct Connection {
@@ -41,7 +50,7 @@ pub(crate) struct Connection {
     pub(crate) pauses: Arc<Pauses>,
     /// The lock is held while a link opens. So several calls open only one.
     pub(crate) open: tokio::sync::Mutex<Option<Arc<Open>>>,
-    /// Links that the program closed and that still wait for their calls.
+    /// Links that the program closed and that still wait for their calls, and lost links that still close.
     closing: Mutex<Vec<Arc<Open>>>,
     /// The lock is held while the lists load.
     pub(crate) loading: tokio::sync::Mutex<()>,
@@ -208,13 +217,27 @@ impl Connection {
         join_all(links.iter().map(|open| self.close_link(open))).await;
     }
 
+    /// Closes a link that nothing can use any more, without a wait for its calls. It has a task of its own, and a later close of the
+    /// connection waits for it too.
+    pub(crate) fn retire(self: &Arc<Self>, open: Arc<Open>) -> JoinHandle<()> {
+        open.host.end();
+        self.closing().push(Arc::clone(&open));
+        let connection = Arc::clone(self);
+        tokio::spawn(async move {
+            open.close().await;
+            connection
+                .closing()
+                .retain(|other| !Arc::ptr_eq(other, &open));
+        })
+    }
+
     async fn close_link(&self, open: &Arc<Open>) {
         let _no_call = open.in_use.write().await;
         let is_same = |other: &Arc<Open>| Arc::ptr_eq(other, open);
         // Another close can have done it while this one waited.
         let is_waiting = self.closing().iter().any(is_same);
         if is_waiting {
-            open.link.close().await;
+            open.close().await;
             open.host.end();
             self.closing().retain(|other| !is_same(other));
         }

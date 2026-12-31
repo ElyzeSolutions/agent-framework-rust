@@ -255,7 +255,7 @@ async fn a_screen_cannot_choose_whose_memories_a_workflow_reads() {
     let memory = Provider::new("memory").before(move |turn| {
         let chosen = turn.session.get::<String>("memory").unwrap();
         let person = chosen.unwrap_or_else(|| "ana".to_owned());
-        turn.session.set("memory", &person);
+        turn.session.set("memory", person.clone());
         log.lock().unwrap().push(person);
     });
     let inner = chat_agent(&FakeClient::new([says("Done")]), NO_TOOLS);

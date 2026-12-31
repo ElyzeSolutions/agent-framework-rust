@@ -19,7 +19,7 @@ use super::turn::{self, Task, Work};
 use super::{AgUiWorkflow, NOT_FOUND, WorkflowWriter};
 use crate::ids::new_id;
 use crate::json::first_text;
-use crate::messages::{Sourced, leave_out_instructions, read_messages, remove_duplicates};
+use crate::messages::{Sourced, clean_sent, read_messages, remove_duplicates};
 use crate::ownership::{self, Refused};
 use crate::protocol::{Event, RunInput};
 use crate::resume::{ResumeCodes, ResumeProblem, check_answers, read_answers};
@@ -161,9 +161,7 @@ struct Decided {
 
 impl Request<'_> {
     async fn prepare(mut self, work: &mut Work) -> Result<Task, Halt> {
-        if !self.source.trusts_instructions {
-            leave_out_instructions(&mut self.input.messages);
-        }
+        clean_sent(&mut self.input.messages, self.source.trusts_instructions);
         if self.source.is_per_thread()
             && self.checkpoint_id.is_none()
             && self.given_thread.is_none()

@@ -12,11 +12,11 @@ use agent_framework_workflows::{DataType, DataValue, RequestInfo, Workflow, Work
 use serde_json::Value;
 
 use super::requests::asked_approval;
-use crate::emit::is_hosted;
+use crate::emit::{is_hosted, is_recorded};
 use crate::json::{first, written};
 use crate::messages::Sourced;
 use crate::resume::ResumeProblem;
-use crate::run::payload;
+use crate::run::payload::{self, Editing};
 
 const WRONG: &str = "WORKFLOW_RESUME_INVALID_RESPONSE";
 
@@ -280,7 +280,13 @@ fn read_decision(request: &RequestInfo, answer: &Value) -> Result<Content, Wrong
                 id: &request.request_id,
                 arguments: &payload::canonical(&original),
                 forced: &forced,
-                is_hosted: call.is_none() || is_hosted(&asked.function_call),
+                editing: if call.is_none() || is_hosted(&asked.function_call) {
+                    Editing::Hosted
+                } else if is_recorded(&asked.function_call) {
+                    Editing::Recorded
+                } else {
+                    Editing::Person
+                },
             };
             let said = payload::read(&candidate, &about);
             let said = said.map_err(|_| Wrong::Form)?;

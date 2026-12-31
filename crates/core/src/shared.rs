@@ -111,14 +111,6 @@ macro_rules! pass_on {
                 (**self).history_keys()
             }
 
-            fn own_state(&self) -> Option<&dyn OwnState> {
-                (**self).own_state()
-            }
-
-            fn setup(&self) -> Option<AgentSetup> {
-                (**self).setup()
-            }
-
             fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
                 (**self).service_keeps(options)
             }

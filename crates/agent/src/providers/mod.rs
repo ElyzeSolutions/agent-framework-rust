@@ -103,7 +103,7 @@ impl Providers {
     /// The memories of the agents that the providers can start, see [`Agent::state_ids`](agent_framework_core::Agent::state_ids).
     #[must_use]
     pub fn state_ids(&self) -> Vec<StateId> {
-        self.0.iter().flat_map(|one| one.state_ids()).collect()
+        self.0.iter().flat_map(ContextProvider::state_ids).collect()
     }
 
     /// True without any provider.

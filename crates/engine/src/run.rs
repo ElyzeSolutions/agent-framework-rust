@@ -13,8 +13,10 @@ use agent_framework_core::{
     StopReason, StopToken, ToolCall, Values, Verdict, join_tools,
 };
 
+use crate::approvals::saved_budget;
 use crate::budget::Budget;
 use crate::late::Late;
+use crate::recovery::Kept;
 use crate::usage::Usage;
 use crate::{HistoryOwner, LoopAnswer, LoopConfig, LoopRequest, RunEnd, RunSession, limits};
 
@@ -91,6 +93,8 @@ pub(crate) struct Run {
     pub(crate) made: Vec<Arc<Message>>,
     /// Results that no accepted model call has carried yet.
     pub(crate) fresh_results: Vec<Content>,
+    /// What the run needs for its record in the session.
+    pub(crate) kept: Kept,
     pub(crate) usage: Usage,
     /// All model calls of this run so far.
     pub(crate) calls: u32,
@@ -104,8 +108,6 @@ pub(crate) struct Run {
     pub(crate) late: Late,
     /// The revision of the session that the observer knows.
     pub(crate) saved_revision: Option<u64>,
-    /// The session holds requests that wait for a person.
-    pub(crate) has_pending_requests: bool,
 }
 
 impl Run {
@@ -128,7 +130,8 @@ impl Run {
             RunSession::Caller(session) => Some(session),
             _ => None,
         };
-        let budget = Budget::of_session(saved, &*config.clock);
+        let kept = Kept::new(&conversation, request.request_keys);
+        let budget = saved_budget(saved, &*config.clock);
         let saved_revision = request.session.get().map(Session::revision);
         Ok(Self {
             setup: Arc::new(Setup {
@@ -156,6 +159,7 @@ impl Run {
             conversation,
             made: Vec::new(),
             fresh_results: Vec::new(),
+            kept,
             usage: Usage::default(),
             calls: 0,
             open_text: None,
@@ -163,7 +167,6 @@ impl Run {
             last: ChatResponse::default(),
             late: Late::default(),
             saved_revision,
-            has_pending_requests: false,
         })
     }
 

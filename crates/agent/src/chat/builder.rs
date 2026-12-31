@@ -1,0 +1,223 @@
+//! Makes an agent.
+
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+
+use agent_framework_core::types::{JsonMap, Result};
+use agent_framework_core::{
+    AgentInfo, ChatClient, ChatOptions, Compaction, ContextProvider, Instructions, IntoTools,
+    MiddlewareSet, ToolChoice, ToolSource, join_tools,
+};
+use agent_framework_engine::{LoopConfig, ToolLoop};
+
+use super::source::Sources;
+use super::{ChatAgent, Parts};
+use crate::Providers;
+
+/// What a program says about an agent.
+#[derive(Clone, Default)]
+pub(super) struct Settings {
+    pub(super) options: ChatOptions,
+    pub(super) context_providers: Vec<Arc<dyn ContextProvider>>,
+    pub(super) sources: Sources,
+    pub(super) middleware: MiddlewareSet,
+    pub(super) compaction: Compaction,
+    pub(super) saves_each_call: bool,
+    pub(super) records_tools: bool,
+    pub(super) session_keys: Vec<String>,
+    pub(super) additional_properties: JsonMap,
+}
+
+/// Collects the settings of a [`ChatAgent`].
+#[derive(Clone)]
+#[must_use = "`build` makes the agent"]
+pub struct ChatAgentBuilder {
+    client: Arc<dyn ChatClient>,
+    info: AgentInfo,
+    config: LoopConfig,
+    settings: Settings,
+}
+
+impl ChatAgentBuilder {
+    pub(super) fn new(client: Arc<dyn ChatClient>) -> Self {
+        let options = ChatOptions {
+            tool_choice: Some(ToolChoice::AUTO),
+            ..ChatOptions::default()
+        };
+        Self {
+            client,
+            info: AgentInfo::default(),
+            config: LoopConfig::default(),
+            settings: Settings {
+                options,
+                ..Settings::default()
+            },
+        }
+    }
+
+    pub(super) fn from_agent(agent: &ChatAgent) -> Self {
+        let Parts {
+            settings,
+            info,
+            tool_loop,
+            ..
+        } = &*agent.0;
+        Self {
+            client: Arc::clone(tool_loop.client()),
+            info: info.clone(),
+            config: tool_loop.config().clone(),
+            settings: settings.clone(),
+        }
+    }
+
+    /// Sets the id. Without one, the agent gets a new one.
+    pub fn id(mut self, id: impl Into<Arc<str>>) -> Self {
+        self.info.id = id.into();
+        self
+    }
+
+    /// Sets the name. It goes on each message of the agent.
+    pub fn name(mut self, name: impl Into<Arc<str>>) -> Self {
+        self.info.name = Some(name.into());
+        self
+    }
+
+    /// Says what the agent is for. Another agent reads it when this one is its tool.
+    pub fn description(mut self, description: impl Into<Arc<str>>) -> Self {
+        self.info.description = Some(description.into());
+        self
+    }
+
+    /// Adds instructions after the ones that are there.
+    pub fn instructions(mut self, instructions: impl Into<Instructions>) -> Self {
+        let more = instructions.into();
+        let known = self.settings.options.instructions.take();
+        self.settings.options.instructions = Some(match known {
+            Some(known) => known.join(more),
+            None => more,
+        });
+        self
+    }
+
+    /// Adds a tool, or several.
+    pub fn tools(mut self, tools: impl IntoTools) -> Self {
+        self.settings.options.tools.extend(tools.into_tools());
+        self
+    }
+
+    /// Adds tools that the agent learns only in a run.
+    pub fn tool_source(self, source: impl ToolSource + 'static) -> Self {
+        self.shared_tool_source(Arc::new(source))
+    }
+
+    /// Adds a source of tools that other parts use too.
+    pub fn shared_tool_source(mut self, source: Arc<dyn ToolSource>) -> Self {
+        self.settings.sources.push(source);
+        self
+    }
+
+    /// Puts these options over the ones that are there, in the way of [`ChatOptions::merge`]. So instructions and tools are added.
+    pub fn options(mut self, options: &ChatOptions) -> Self {
+        self.settings.options = self.settings.options.merge(options);
+        self
+    }
+
+    /// Adds a context provider or a [`History`](agent_framework_core::History) behind the ones that are there.
+    pub fn provider(self, provider: impl ContextProvider + 'static) -> Self {
+        self.shared_provider(Arc::new(provider))
+    }
+
+    /// Adds a context provider that other agents use too.
+    pub fn shared_provider(mut self, provider: Arc<dyn ContextProvider>) -> Self {
+        self.settings.context_providers.push(provider);
+        self
+    }
+
+    /// Adds middleware inside of the one that is there.
+    pub fn middleware(mut self, middleware: MiddlewareSet) -> Self {
+        self.settings.middleware.extend(middleware);
+        self
+    }
+
+    /// Takes this middleware in the place of the one that is there.
+    pub fn replace_middleware(mut self, middleware: MiddlewareSet) -> Self {
+        self.settings.middleware = middleware;
+        self
+    }
+
+    /// Says how a request to the model becomes smaller. A run can have its own way, and what is missing here comes from the settings
+    /// of the loop.
+    pub fn compaction(mut self, compaction: Compaction) -> Self {
+        self.settings.compaction = compaction;
+        self
+    }
+
+    /// Changes the settings of the tool loop: its limits, and what happens when a tool fails.
+    pub fn tool_loop(mut self, change: impl FnOnce(&mut LoopConfig)) -> Self {
+        change(&mut self.config);
+        self
+    }
+
+    /// Saves the history after each model call, before the tools of its answer start. Without it, the history is saved one time after
+    /// a good run.
+    ///
+    /// So a run that breaks has its finished calls in the history. A run cannot use it together with a conversation that the model
+    /// service has, except when the service keeps this run too.
+    pub fn save_each_call(mut self, is_on: bool) -> Self {
+        self.settings.saves_each_call = is_on;
+        self
+    }
+
+    /// Writes the definitions of all tools that the model saw into each answer, for a later evaluation. An evaluation that runs the
+    /// agent itself asks for them with [`RecordTools`](agent_framework_core::RecordTools).
+    ///
+    /// It is off without this call, because it copies the schema of each tool into each answer.
+    pub fn record_tools(mut self, is_on: bool) -> Self {
+        self.settings.records_tools = is_on;
+        self
+    }
+
+    /// Names a key of the session that belongs to this agent alone, for example a handle of its service. An agent that shares the
+    /// session never sees it.
+    pub fn session_key(mut self, key: impl Into<String>) -> Self {
+        self.settings.session_keys.push(key.into());
+        self
+    }
+
+    /// Adds JSON of the program. Only the program reads it, see [`ChatAgent::additional_properties`].
+    pub fn property(mut self, key: impl Into<String>, value: impl Into<serde_json::Value>) -> Self {
+        let properties = &mut self.settings.additional_properties;
+        properties.insert(key.into(), value.into());
+        self
+    }
+
+    /// Makes the agent.
+    ///
+    /// # Errors
+    ///
+    /// The settings do not fit together: two different tools have one name, two providers have one id, a limit or an option has a
+    /// value that makes no sense.
+    pub fn build(mut self) -> Result<ChatAgent> {
+        let options = &mut self.settings.options;
+        options.validate()?;
+        if let Some(choice) = &options.tool_choice {
+            choice.validate()?;
+        }
+        let mut tools = Vec::new();
+        join_tools(&mut tools, &options.tools)?;
+        options.tools = tools;
+        if options.model.is_none() {
+            options.model.clone_from(&self.client.info().model);
+        }
+        if self.info.id.is_empty() {
+            self.info.id = uuid::Uuid::new_v4().to_string().into();
+        }
+        Ok(ChatAgent(Arc::new(Parts {
+            providers: Providers::new(self.settings.context_providers.clone())?,
+            tool_loop: ToolLoop::from_shared(self.client, self.config)?,
+            info: self.info,
+            settings: self.settings,
+            is_open: AtomicBool::new(false),
+        })))
+    }
+}

@@ -1,12 +1,15 @@
 //! Tests of the loop that have no counterpart in the Python version.
 #![cfg(test)]
 
-mod consent;
 mod events;
+mod hostile_input;
 mod injection;
 mod late_messages;
+mod later_turns;
 mod limits;
 mod middleware;
+mod question;
+mod recovery;
 mod requests;
 mod rules;
 mod stop;

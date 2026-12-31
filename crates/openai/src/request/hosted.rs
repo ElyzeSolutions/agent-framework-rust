@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result, with_property};
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result, ShownUri, with_property};
 use agent_framework_core::{Tool, ToolRunner};
 use serde_json::Value;
 
@@ -208,7 +208,7 @@ impl fmt::Debug for McpServer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("McpServer")
             .field("name", &self.name)
-            .field("url", &self.url)
+            .field("url", &ShownUri(&self.url))
             .field("connector_id", &self.connector_id)
             .field("description", &self.description)
             .field("approval", &self.approval)

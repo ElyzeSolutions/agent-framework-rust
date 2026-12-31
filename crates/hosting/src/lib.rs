@@ -5,6 +5,7 @@
 //! - [`Work`]: a run in a task of its own. It stops when nobody reads it, and it still saves its session.
 //! - [`Journal`]: the events of an answer that goes on without a reader. A reader can come back and read on.
 //! - [`Shelf`]: values in memory with a limit.
+//! - [`options`]: reads the options of a run from JSON.
 //! - [`HostError`]: an error for the caller. It never has the reason of a failed run.
 //!
 //! The feature `axum` adds [`web`]: the owner of a request, limits of bodies, and events as an answer.
@@ -13,6 +14,7 @@ mod agents;
 mod error;
 mod ids;
 mod journal;
+pub mod options;
 mod owner;
 mod sessions;
 mod shelf;

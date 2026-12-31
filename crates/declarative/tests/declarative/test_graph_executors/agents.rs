@@ -28,7 +28,7 @@ mod test_agent_executors {
     #[tokio::test]
     async fn test_invoke_agent_skips_internal_workflow_kwargs() {
         let agent = Scripted::saying("ok");
-        let factory = WorkflowFactory::new().shared_agent("StubAgent", agent.shared());
+        let factory = WorkflowFactory::new().agent("StubAgent", agent.shared());
         let action = json!({"kind": "InvokeAzureAgent", "agent": "StubAgent", "input": "hello"});
         let flow = Flow::with(factory, json!({"actions": [action]}));
         let props = json!({"a": 1});

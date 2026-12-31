@@ -75,7 +75,7 @@ fn test_foundry_local_client_init() {
 #[test]
 fn test_agent_accepts_foundry_local_client() {
     let client: Arc<dyn ChatClient> = Arc::new(build(of(&FakeService::running())).unwrap());
-    let agent = ChatAgent::builder_with(Arc::clone(&client)).instructions("test agent");
+    let agent = ChatAgent::builder(Arc::clone(&client)).instructions("test agent");
     assert!(Arc::ptr_eq(agent.build().unwrap().client(), &client));
 }
 

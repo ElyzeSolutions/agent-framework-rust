@@ -2,6 +2,7 @@
 
 use agent_framework_core::telemetry::{Telemetry, error_name, log_text};
 use agent_framework_core::types::{Error, ErrorKind};
+use agent_framework_hosting::HostError;
 use rmcp::model::{CallToolResult, ContentBlock, ErrorData};
 
 /// The result of a failed run. The reason can have an address, a name or a part of a request, so it goes only into the log, and there
@@ -20,6 +21,10 @@ pub(crate) fn failed(tool: &str, error: &Error) -> Result<CallToolResult, ErrorD
     } else {
         tracing::error!("MCP tool failed (tool={tool}, error_type={kind}).");
     }
-    let text = format!("Error executing tool {tool}");
+    let mut text = format!("Error executing tool {tool}");
+    if let Some(told) = error.downcast_ref::<HostError>() {
+        // A `HostError` has only a text for the caller.
+        text = format!("{text}: {told}");
+    }
     Ok(CallToolResult::error(vec![ContentBlock::text(text)]))
 }

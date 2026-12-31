@@ -63,8 +63,7 @@ async fn test_endpoint_workflow_request_info_rejects_resume_from_different_scope
 #[tokio::test]
 async fn test_endpoint_workflow_request_info_stale_snapshot_does_not_replace_live_owner() {
     let store = Arc::new(MemorySnapshots::new());
-    let source =
-        AgUiWorkflow::new(flights()).shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+    let source = AgUiWorkflow::new(flights()).snapshots(Arc::<MemorySnapshots>::clone(&store));
     let endpoint = by_tenant(source);
     let thread = json!("shared-thread");
     let first = user_in("shared-thread", "Book me a flight");

@@ -40,8 +40,11 @@ fn start(site: &Site, body: &JsonMap, id: Option<&str>) -> Answer<Response> {
     let wrong = |error: agent_framework_core::types::Error| {
         Refusal::detail(StatusCode::UNPROCESSABLE_ENTITY, error.to_string())
     };
-    let config = DeploymentConfig::from_json(body, id).map_err(wrong)?;
+    let mut config = DeploymentConfig::from_json(body, id).map_err(wrong)?;
     let folder = folder(site, &config.entity_id)?;
+    let registry = &site.runner.registry;
+    config.variables = registry.variables(&config.entity_id);
+    config.settings = registry.settings();
     let work = site.deployments.deploy(config, &folder).map_err(wrong)?;
     let events = work.map(|event| {
         let event = event.unwrap_or_else(|_| {

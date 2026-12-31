@@ -41,7 +41,7 @@
 - Chat and embedding clients for Gemini (with a key, and at Vertex AI), Ollama and Mistral AI.
 - TypeSafe AI: a client for typed questions, structured answers and the choice of a tool.
 - Foundry Local: a client for models on this computer. The program brings the way to the service, or the feature `sdk` does.
-- `execute_code` in Monty, an interpreter for a part of Python without access to the computer, and in Hyperlight, a small virtual machine. Files, network, tools, time, memory and output have rules and limits. The program brings the interpreter or the machine, or the feature `pool` of Monty does, and without one the code does not run.
+- `execute_code` in Monty, an interpreter for a part of Python without access to the computer, and in Hyperlight, a small virtual machine. Files, network, tools, time, memory and output have rules and limits. The program brings the interpreter or the machine, or the features `pool` of Monty and `wasm` of Hyperlight do, and without one the code does not run.
 - Tools, prompts, skills and sampling of MCP servers over HTTP and child processes, with a sign-in for each person, limits, long tasks and tools that the model loads when it needs them.
 - AG-UI: an agent or a workflow for a screen, with streams of events, shared state, approvals, tools of the screen, stored conversations and surfaces of A2UI. The endpoint works with every web framework, and the feature `axum` has a route. One person never sees or stops the work of another one. A chat client for such an endpoint is there too.
 - A person who approves a call sees which arguments the program sets, for example with `force_values` of an MCP server. The text is "set by the program", and the value of the model is not shown.

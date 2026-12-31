@@ -77,6 +77,12 @@ pub trait Middleware<C: Stage>: Send + Sync {
         Vec::new()
     }
 
+    /// True when nothing is lost without this middleware, because it only watches for a host. An agent whose model and tools run in another
+    /// place leaves it out and says nothing. For all other middleware it writes a warning.
+    fn is_optional(&self) -> bool {
+        false
+    }
+
     /// A person said no to these requests of the session. A middleware that keeps something for a request can remove it.
     fn on_rejected(&self, _session: &Session, _request_ids: &[&str]) {}
 }

@@ -6,7 +6,7 @@ mod state;
 use std::sync::Arc;
 
 use agent_framework_core::types::{AgentResponseUpdate, Error, ErrorKind, Result};
-use agent_framework_core::{Agent, BoxFuture, Tool, ToolContext, ToolRunner, ToolSpec};
+use agent_framework_core::{Agent, BoxFuture, Tool, ToolContext, ToolRunner, ToolSpec, share};
 use serde_json::json;
 
 use run::Delegate;
@@ -58,13 +58,8 @@ pub struct AgentTool {
 impl AgentTool {
     /// Starts with this agent.
     pub fn new(agent: impl Agent + 'static) -> Self {
-        Self::of(Arc::new(agent))
-    }
-
-    /// Starts with an agent that other parts use too.
-    pub fn of(agent: Arc<dyn Agent>) -> Self {
         Self {
-            agent,
+            agent: share(agent, |it| it),
             name: None,
             description: None,
             argument: "task".to_owned(),

@@ -21,12 +21,13 @@ mod record;
 mod session;
 mod shared_state;
 mod start;
+mod watch;
 mod work;
 
 use std::sync::Arc;
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
-use agent_framework_core::{Agent, Owner, ResponseStream, StopToken};
+use agent_framework_core::{Agent, Owner, ResponseStream, StopToken, share};
 
 use crate::approvals::ApprovalStore;
 use crate::ownership::{self, Refused};
@@ -38,6 +39,7 @@ pub use context::{RunContext, RunFacts};
 #[cfg(feature = "workflows")]
 pub(crate) use input::without_decisions;
 pub use options::{AgUiOptions, Conversation};
+pub(crate) use watch::Watch;
 
 /// The events of one run. The stream has no other answer.
 pub type EventStream = ResponseStream<Event, ()>;
@@ -90,22 +92,22 @@ impl AgUiAgent {
     /// An agent with these options.
     #[must_use]
     pub fn with_options(agent: impl Agent + 'static, options: AgUiOptions) -> Self {
-        Self::shared(Arc::new(agent), options, Arc::new(ApprovalStore::new()))
+        Self::with_approvals(agent, options, Arc::new(ApprovalStore::new()))
     }
 
-    /// An agent that others use too, and a store for its approvals. Two agents of one program can use the same store only when
+    /// An agent with these options and this store for its approvals. Two agents of one program can use the same store only when
     /// their threads never have the same id.
     ///
     /// Do not put one agent that keeps a state of its own ([`Agent::keeps_state`]) behind two of these. Each one remembers by itself who
     /// uses the agent, so two people could see one state.
     #[must_use]
-    pub fn shared(
-        agent: Arc<dyn Agent>,
+    pub fn with_approvals(
+        agent: impl Agent + 'static,
         options: AgUiOptions,
         approvals: Arc<ApprovalStore>,
     ) -> Self {
         Self(Arc::new(Parts {
-            agent,
+            agent: share(agent, |it| it),
             options,
             approvals,
             owner: Owner::new(),

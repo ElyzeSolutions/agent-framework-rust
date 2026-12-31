@@ -15,7 +15,7 @@ async fn main() -> Result<()> {
 }
 
 async fn plan(client: Arc<dyn ChatClient>) -> Result<Vec<String>> {
-    let agent = HarnessBuilder::with_client(client)
+    let agent = HarnessBuilder::new(client)
         .agent(|agent| agent.instructions("Help users plan and complete multi-step tasks."))
         .without_file_memory()
         .without_web_search()

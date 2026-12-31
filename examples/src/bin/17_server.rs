@@ -25,7 +25,7 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
 }
 
 fn service(client: Arc<dyn ChatClient>) -> Result<Router> {
-    let agent = ChatAgent::builder_with(client)
+    let agent = ChatAgent::builder(client)
         .name("Guide")
         .instructions("You are a friendly assistant. Keep your answers brief.")
         .build()?;

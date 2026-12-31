@@ -2,15 +2,17 @@
 
 use std::sync::Arc;
 
+use agent_framework_agent::{ChatAgent, SessionHistory};
 use agent_framework_core::types::{Content, Error, ErrorKind, FunctionResult, Message, Result};
 use agent_framework_core::{
-    Agent, AgentExt as _, AgentInfo, AgentStream, BoxFuture, ContextProvider, MiddlewareSet,
-    RunRequest, Session, ToolCall, Turn, from_fn,
+    Agent, AgentExt as _, AgentInfo, AgentStream, BoxFuture, ContextProvider, History,
+    MiddlewareSet, RunRequest, Session, ToolCall, Turn, from_fn,
 };
-use agent_framework_testkit::{in_time, saved_history};
+use agent_framework_testkit::{Ears, FakeClient, in_time, saved_history};
 use agent_framework_workflows::{
-    AgentExecutor, CheckpointStorage as _, Context, Executor, InMemoryCheckpointStorage,
-    RunCheckpoints, RunValues, ShowSteps, Workflow, WorkflowAgent, WorkflowBuilder, WorkflowEvent,
+    AgentExecutor, CheckpointStorage as _, Context, Executor, FunctionWorkflow,
+    InMemoryCheckpointStorage, RunCheckpoints, RunContext, RunValues, ShowSteps, Workflow,
+    WorkflowAgent, WorkflowBuilder, WorkflowEvent,
 };
 use futures_util::StreamExt as _;
 use serde_json::json;
@@ -340,4 +342,69 @@ async fn a_reader_can_ask_for_the_steps() {
             assert!(answer.raw.get::<WorkflowEvent>().is_none());
         }
     }
+}
+
+/// A workflow, a clone of it and each agent around it have the same memory.
+#[test]
+fn an_agent_of_a_workflow_names_all_that_it_remembers() {
+    let inner = asking();
+    let agent = Arc::new(inner.as_agent().build().unwrap());
+    assert!(agent.keeps_state());
+    assert_eq!(agent.state_ids(), inner.state_ids());
+    let again = inner.clone().as_agent().build().unwrap();
+    assert_eq!(agent.state_ids(), again.state_ids());
+    assert_ne!(agent.state_ids(), asking().state_ids());
+
+    // Two graphs that share nothing but the inner workflow.
+    let outer = [(); 2].map(|()| {
+        let inner: Arc<dyn Agent> = Arc::<WorkflowAgent>::clone(&agent);
+        WorkflowBuilder::new(&inner).build().unwrap()
+    });
+    let [one, two] = outer.map(|one| one.state_ids());
+    let shared: Vec<_> = one.iter().filter(|memory| two.contains(memory)).collect();
+    assert_eq!(shared, agent.state_ids().iter().collect::<Vec<_>>());
+
+    let function = async |text: String, _: RunContext| Ok(text);
+    let function = FunctionWorkflow::builder("echo", function).build();
+    let agents = [(); 2].map(|()| function.as_agent().build().unwrap());
+    assert!(agents[0].keeps_state());
+    assert_eq!(agents[0].state_ids(), agents[1].state_ids());
+}
+
+/// Keeps in the session whose memories it reads, as the memory of a vector store does.
+struct Memory(&'static str);
+
+impl ContextProvider for Memory {
+    fn id(&self) -> &str {
+        self.0
+    }
+}
+
+/// `AG-UI` writes the state of a screen into each key that the agent does not name. The agents inside can share the session.
+#[test]
+fn an_agent_of_a_workflow_names_the_keys_of_all_providers() {
+    let writer = ChatAgent::builder(FakeClient::default()).name("writer");
+    let writer = writer.provider(Memory("inner memory"));
+    let writer = writer.provider(History::new(SessionHistory::with_id("inner notes")));
+    let writer: Arc<dyn Agent> = Arc::new(writer.build().unwrap());
+    let workflow = WorkflowBuilder::new(&writer).build().unwrap();
+    let agent = workflow.as_agent().provider(Memory("memory"));
+    let agent = agent.provider(History::new(SessionHistory::with_id("notes")));
+    let agent = agent.build().unwrap();
+    for key in ["memory", "inner memory"] {
+        let keys = agent.provider_keys();
+        assert!(keys.contains(&key.to_owned()), "{keys:?}");
+    }
+    assert_eq!(agent.history_keys(), ["inner notes", "notes"]);
+}
+
+#[tokio::test]
+async fn a_provider_hears_of_a_failed_run() {
+    let ears = Ears::default();
+    let agent = asking().as_agent().provider(ears.clone()).build().unwrap();
+    let session = Session::new();
+    run(&agent, "first", &session).await.unwrap();
+    run(&agent, "yes, please", &session).await.unwrap_err();
+    let expected = ["first: good", "yes, please: AgentInvalidResponse"];
+    assert_eq!(ears.lines(), expected);
 }

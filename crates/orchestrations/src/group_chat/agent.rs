@@ -133,6 +133,10 @@ impl GroupChatManager for AgentManager {
         Some(AgentExecutor::id_of(&*self.agent))
     }
 
+    fn agents(&self) -> Vec<Arc<dyn Agent>> {
+        vec![Arc::clone(&self.agent)]
+    }
+
     fn save(&self) -> Result<Value> {
         Ok(serde_json::to_value(&*self.lock())?)
     }

@@ -10,7 +10,7 @@ use agent_framework_declarative::{
     AgentFactory, AllowedValues, Value, WorkflowDefinition, WorkflowFactory, from_yaml,
 };
 
-use super::folder::{EntityLoader, Look};
+use super::folder::{EntityLoader, Look, env_file};
 use super::{Entity, EntityKind, Variable};
 
 /// The larger file is no definition that a person wrote.
@@ -56,6 +56,7 @@ type Make = dyn Fn(&Needs<'_>) -> Result<Factories> + Send + Sync;
 #[derive(Clone)]
 pub struct DefinitionLoader {
     make: Arc<Make>,
+    settings: Vec<String>,
 }
 
 impl std::fmt::Debug for DefinitionLoader {
@@ -69,17 +70,20 @@ impl DefinitionLoader {
     pub fn new(make: impl Fn(&Needs<'_>) -> Result<Factories> + Send + Sync + 'static) -> Self {
         Self {
             make: Arc::new(make),
+            settings: Vec::new(),
         }
+    }
+
+    /// The names of the variables that the clients read. After a deployment the developer reads that the app needs them.
+    #[must_use]
+    pub fn settings<T: Into<String>>(mut self, names: impl IntoIterator<Item = T>) -> Self {
+        self.settings = names.into_iter().map(Into::into).collect();
+        self
     }
 
     async fn read(&self, path: &Path) -> Result<Entity> {
         let definition = parse(path)?;
-        let nearest = [path.parent(), path.parent().and_then(Path::parent)];
-        let env_file = nearest
-            .into_iter()
-            .flatten()
-            .map(|folder| folder.join(".env"));
-        let env_file = env_file.into_iter().find(|file| file.is_file());
+        let env_file = path.parent().and_then(env_file);
         let settings = Settings::new("");
         let empty = agent_framework_core::Environment::empty();
         let only_file = Settings::new("").with_environment(empty);
@@ -137,6 +141,10 @@ impl EntityLoader for DefinitionLoader {
 
     fn load<'a>(&'a self, file: &'a Path) -> BoxFuture<'a, Result<Entity>> {
         Box::pin(self.read(file))
+    }
+
+    fn settings(&self) -> Vec<String> {
+        self.settings.clone()
     }
 }
 

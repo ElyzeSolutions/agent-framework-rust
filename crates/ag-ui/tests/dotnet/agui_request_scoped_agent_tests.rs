@@ -28,7 +28,7 @@ fn counting(name: &'static str) -> Acting {
 
 /// An endpoint for this agent. The caller is in a header.
 fn open(name: &'static str, store: &Arc<MemorySnapshots>) -> Endpoint {
-    let options = AgUiOptions::new().shared_snapshots(Arc::<MemorySnapshots>::clone(store));
+    let options = AgUiOptions::new().snapshots(Arc::<MemorySnapshots>::clone(store));
     let endpoint = Endpoint::builder(AgUiAgent::with_options(counting(name), options));
     let endpoint = endpoint.scope(|caller| async move {
         let key = caller

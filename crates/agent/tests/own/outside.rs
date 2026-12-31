@@ -5,8 +5,8 @@ use std::sync::Arc;
 use agent_framework_agent::{ChatAgent, Providers, SessionHistory, finish_run, with_middleware};
 use agent_framework_core::types::{AgentResponse, ErrorKind, JsonMap, Message};
 use agent_framework_core::{
-    Agent, AgentExt, AgentInfo, AgentStream, FinishedTurn, History, MiddlewareSet, RunRequest,
-    Session, Tool, ToolContext, Turn,
+    Agent, AgentExt, AgentInfo, AgentStream, History, MiddlewareSet, RunRequest, Session, Tool,
+    ToolContext, Turn,
 };
 use agent_framework_testkit::{
     Decision, FakeClient, checks_output, describe, in_time, saved_history,
@@ -54,8 +54,7 @@ impl Agent for Remote {
                     tool.invoke(task, context).await.unwrap();
                 }
                 let answer = AgentResponse::new(vec![Message::assistant("done")]);
-                let turn: FinishedTurn = turn.finish(answer);
-                let answer = finish_run(&providers, turn).await?;
+                let answer = finish_run(&providers, turn, Ok(answer)).await?;
                 Ok(AgentStream::from_response(answer))
             })
         })

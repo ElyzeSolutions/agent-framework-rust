@@ -49,8 +49,9 @@ pub(crate) fn approval_id(
         return Err(old_form());
     }
     let (request, now) = open(&id).ok_or_else(wrong_question)?;
-    let request = request.as_approval_request();
-    let call = request.and_then(|request| request.function_call.as_function_call());
+    // The item has the call as the person saw it.
+    let shown = request.shown_call();
+    let call = shown.as_deref().and_then(Content::as_function_call);
     let call = call.ok_or_else(wrong_question)?;
     let is_same = now == occurrence
         && text(item, "server_label") == Some(server_label(call.server_name.as_deref()))

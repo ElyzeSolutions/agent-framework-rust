@@ -20,7 +20,7 @@ async fn main() -> Result<()> {
 }
 
 async fn greet(client: Arc<dyn ChatClient>, name: &str) -> Result<Vec<String>> {
-    let poet = ChatAgent::builder_with(client)
+    let poet = ChatAgent::builder(client)
         .instructions("Write a two-line poem for the person.")
         .build()?;
     let workflow = WorkflowFactory::new()

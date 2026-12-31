@@ -75,24 +75,24 @@ pub fn usage() -> UsageDetails {
 }
 
 pub fn images(fake: Arc<Fake<ImageResponse>>) -> Arc<dyn ImageGenerator> {
-    ObservedMedia::from_shared(fake as Arc<dyn ImageGenerator>)
+    ObservedMedia::new(fake as Arc<dyn ImageGenerator>)
 }
 
 pub fn listener(fake: Arc<Fake<SpeechToTextUpdate>>) -> Arc<dyn SpeechToTextClient> {
-    ObservedMedia::from_shared(fake as Arc<dyn SpeechToTextClient>)
+    ObservedMedia::new(fake as Arc<dyn SpeechToTextClient>)
 }
 
 pub fn speaker(fake: Arc<Fake<TextToSpeechUpdate>>) -> Arc<dyn TextToSpeechClient> {
-    ObservedMedia::from_shared(fake as Arc<dyn TextToSpeechClient>)
+    ObservedMedia::new(fake as Arc<dyn TextToSpeechClient>)
 }
 
 pub fn files(fake: Arc<Fake<FileInfo>>) -> Arc<dyn FileClient> {
-    ObservedMedia::from_shared(fake as Arc<dyn FileClient>)
+    ObservedMedia::new(fake as Arc<dyn FileClient>)
 }
 
 /// Live sessions. The first one says all of it.
 pub fn live(fake: Arc<Fake<ServerMessage>>) -> Arc<dyn RealtimeClient> {
-    ObservedMedia::from_shared(Arc::new(Live(fake)) as Arc<dyn RealtimeClient>)
+    ObservedMedia::new(Arc::new(Live(fake)) as Arc<dyn RealtimeClient>)
 }
 
 impl ImageGenerator for Fake<ImageResponse> {

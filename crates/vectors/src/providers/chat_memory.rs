@@ -8,7 +8,7 @@ use std::sync::Arc;
 use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::{
     BoxFuture, Clock, ContextProvider, FinishedTurn, Session, SystemClock, Tool, ToolContext,
-    ToolError, Turn, Values,
+    ToolError, Turn, Values, share,
 };
 use agent_framework_transport::iso_time;
 use agent_framework_types::{Error, ErrorKind, JsonMap, Message, Result};
@@ -332,7 +332,7 @@ impl ChatMemoryBuilder<'_> {
 
     /// Sets the client that makes the vectors. Without it the store must make them.
     pub fn embedder(mut self, client: impl EmbeddingClient + 'static) -> Self {
-        self.embedder = Some(Arc::new(client));
+        self.embedder = Some(share(client, |it| it));
         self
     }
 

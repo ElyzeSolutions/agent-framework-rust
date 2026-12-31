@@ -57,7 +57,7 @@ async fn main() -> Result<()> {
 }
 
 async fn talk(client: Arc<dyn ChatClient>) -> Result<Vec<String>> {
-    let agent = ChatAgent::builder_with(client)
+    let agent = ChatAgent::builder(client)
         .instructions("You are a friendly assistant.")
         .provider(UserMemory)
         .build()?;

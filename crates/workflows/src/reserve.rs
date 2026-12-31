@@ -1,5 +1,6 @@
 //! What a host does with a workflow that it makes for one request.
 
+use agent_framework_core::StateId;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 
 use crate::run::{Caller, Turn};
@@ -12,15 +13,16 @@ fn refuse(text: &str) -> Result<()> {
 impl Workflow {
     /// Takes the workflow, with all workflows inside of it, for one request of one person.
     ///
-    /// An executor keeps values between its runs, for example the conversation of its agent. So two requests must never share one. The
-    /// agents themselves keep nothing outside of their session, so several workflows can have the same agent.
+    /// An executor keeps values between its runs, for example the conversation of its agent. So two requests must never share one. Most
+    /// agents keep nothing outside of their session, and several workflows can have the same one. An agent that does, for example another
+    /// workflow, must be a new one too: see [`Agent::state_ids`](agent_framework_core::Agent::state_ids).
     ///
     /// # Errors
     ///
-    /// The workflow did run already, it has a storage of its own, or one of its executors was taken before.
+    /// The workflow did run already, it has a storage of its own, or somebody took one of its memories before.
     pub fn reserve(&self) -> Result<()> {
         self.check_fresh()?;
-        if self.take_executors() {
+        if StateId::take_all(&self.state_ids()) {
             return Ok(());
         }
         refuse(
@@ -46,11 +48,6 @@ impl Workflow {
         let executors = self.graph().executors().iter();
         let mut inner = executors.filter_map(|executor| executor.workflow());
         inner.try_for_each(Self::check_fresh)
-    }
-
-    fn take_executors(&self) -> bool {
-        let mut executors = self.graph().executors().iter();
-        executors.all(|one| one.reserve() && one.workflow().is_none_or(Self::take_executors))
     }
 
     /// Takes over everything that a checkpoint has, and runs nothing. The next run can then begin with a new message.

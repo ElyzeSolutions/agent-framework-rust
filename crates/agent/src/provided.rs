@@ -7,8 +7,8 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, ContentKind, Error, ErrorKind, Message, Result,
 };
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, BoxFuture, ChatOptions, ContextProvider, OwnState, RunRequest,
-    StreamWatch, Tool, Turn,
+    Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatOptions, ContextProvider, OwnState,
+    RunRequest, StateId, StreamWatch, Tool, Turn,
 };
 
 use crate::providers::with_additions;
@@ -94,12 +94,23 @@ impl Agent for ProvidedAgent {
         self.next.own_state()
     }
 
+    /// The providers around the agent are no histories, see [`ProvidedAgent::new`]. So this is all.
+    fn setup(&self) -> Option<AgentSetup> {
+        self.next.setup()
+    }
+
     fn runs_middleware(&self) -> bool {
         self.next.runs_middleware()
     }
 
+    fn state_ids(&self) -> Vec<StateId> {
+        let mut all = self.next.state_ids();
+        all.extend(self.providers.state_ids());
+        all
+    }
+
     fn keeps_state(&self) -> bool {
-        self.next.keeps_state()
+        self.next.keeps_state() || !self.providers.state_ids().is_empty()
     }
 
     fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
@@ -169,7 +180,7 @@ fn without_decisions(message: &Message) -> Option<Message> {
     (!message.contents.is_empty()).then_some(message)
 }
 
-/// Tells the providers about a good run. A run that failed or stopped tells them nothing, so the caller can send its input again.
+/// Tells the providers how the run ended.
 struct AfterRun {
     providers: Providers,
     turn: Option<Turn>,
@@ -178,9 +189,15 @@ struct AfterRun {
 impl StreamWatch<AgentResponseUpdate, AgentResponse> for AfterRun {
     fn end(&mut self, end: Result<AgentResponse>) -> BoxFuture<'_, Result<AgentResponse>> {
         Box::pin(async move {
-            let answer = end?;
             let Some(turn) = self.turn.take() else {
-                return Ok(answer);
+                return end;
+            };
+            let answer = match end {
+                Ok(answer) => answer,
+                Err(error) => {
+                    self.providers.run_failed(turn, &error).await;
+                    return Err(error);
+                }
             };
             let turn = turn.finish(answer);
             let nothing = || Ok(());

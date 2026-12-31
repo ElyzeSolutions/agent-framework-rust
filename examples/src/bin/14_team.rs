@@ -25,7 +25,7 @@ async fn main() -> Result<()> {
 
 fn slogan_team(client: &Arc<dyn ChatClient>) -> Result<Workflow> {
     let agent = |name: &str, instructions: &str| -> Result<Arc<dyn Agent>> {
-        let agent = ChatAgent::builder_with(Arc::clone(client)).name(name);
+        let agent = ChatAgent::builder(Arc::clone(client)).name(name);
         Ok(Arc::new(agent.instructions(instructions).build()?))
     };
     let writer = agent("writer", "You write one short slogan for the product.")?;

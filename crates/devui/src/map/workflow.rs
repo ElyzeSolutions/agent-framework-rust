@@ -21,6 +21,13 @@ fn text_of(details: &ErrorDetails, is_hidden: bool) -> String {
                 Value::Object(extra.clone())
             )
         }
+        // The workflow keeps the text back when sensitive data is off. The event `error` at the end of the run has it.
+        _ if details.message == details.error_type => {
+            format!(
+                "It failed with an error of the kind `{}`. The event `error` has the reason.",
+                details.error_type
+            )
+        }
         _ => details.message.clone(),
     }
 }
@@ -130,7 +137,8 @@ impl Mapper {
                 executor_id,
                 details,
             } => {
-                let error = json!({ "message": text_of(details, self.hides_errors) });
+                // The screen shows a text. For an object it says only "[object Object]".
+                let error = Value::from(text_of(details, self.hides_errors));
                 self.push_executor(executor_id, "failed", &Value::Null, &error);
                 self.close_executor(executor_id);
             }

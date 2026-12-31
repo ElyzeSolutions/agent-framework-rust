@@ -158,7 +158,7 @@ async fn a_yes_for_a_tool_that_is_away_waits_until_it_is_back() {
     let approvals = Arc::default();
     let with = |tool: Option<Tool>, client: &FakeClient| {
         let agent = Arc::new(chat_agent(client, tool));
-        AgUiAgent::shared(agent, AgUiOptions::new(), Arc::clone(&approvals))
+        AgUiAgent::with_approvals(agent, AgUiOptions::new(), Arc::clone(&approvals))
     };
     let here = with(
         Some(ran.guarded("pay", &[], "paid")),

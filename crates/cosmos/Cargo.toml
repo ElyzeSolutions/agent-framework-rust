@@ -24,11 +24,14 @@ reqwest = ["agent-framework-rust-transport/reqwest"]
 vectors = ["dep:agent-framework-rust-vectors"]
 # Keeps the checkpoints of workflows.
 checkpoints = ["dep:agent-framework-rust-workflows"]
+# Keeps the notes about unfinished durable turns.
+journal = ["dep:agent-framework-rust-durable"]
 
 [dependencies]
 # Its rule finds the messages that a store has already.
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
+agent-framework-rust-durable = { workspace = true, optional = true }
 # Its client makes the vectors for a search in the memory.
 agent-framework-rust-openai = { path = "../openai", version = "0.1.0", default-features = false }
 agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
@@ -48,8 +51,9 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-# The tests always need the feature.
-agent-framework-rust-cosmos = { path = ".", features = ["checkpoints"] }
+# The tests always need the features.
+agent-framework-rust-cosmos = { path = ".", features = ["checkpoints", "journal"] }
+agent-framework-rust-durable = { path = "../durable" }
 agent-framework-rust-testkit = { path = "../testkit", features = ["agent"] }
 agent-framework-rust-vectors = { path = "../vectors", features = ["conformance"] }
 agent-framework-rust-workflows = { path = "../workflows" }

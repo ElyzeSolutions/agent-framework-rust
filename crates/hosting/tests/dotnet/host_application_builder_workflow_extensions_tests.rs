@@ -60,7 +60,7 @@ fn add_as_ai_agent_without_name_uses_workflow_name() {
         .as_agent()
         .build()
         .unwrap();
-    let state = AgentState::from_shared(Arc::new(agent));
+    let state = AgentState::new(Arc::new(agent));
     assert_eq!(state.name(), "testWorkflow");
 }
 
@@ -68,7 +68,7 @@ fn add_as_ai_agent_without_name_uses_workflow_name() {
 fn add_as_ai_agent_with_name_uses_provided_name() {
     let flow = output_workflow("testWorkflow").unwrap();
     let agent = flow.as_agent().name("testAgent").build().unwrap();
-    assert_eq!(AgentState::from_shared(Arc::new(agent)).name(), "testAgent");
+    assert_eq!(AgentState::new(Arc::new(agent)).name(), "testAgent");
     assert_eq!(flow.name(), "testWorkflow");
 }
 

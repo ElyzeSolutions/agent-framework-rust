@@ -18,7 +18,7 @@ async fn main() -> Result<()> {
 }
 
 async fn talk(client: Arc<dyn ChatClient>, folder: &Path) -> Result<Vec<String>> {
-    let agent = ChatAgent::builder_with(client)
+    let agent = ChatAgent::builder(client)
         .instructions("You are a friendly assistant. Keep your answers brief.")
         .build()?;
     let store = FileSessionStore::new(folder)?;

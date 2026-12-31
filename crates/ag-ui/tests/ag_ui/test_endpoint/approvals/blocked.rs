@@ -126,7 +126,7 @@ async fn test_endpoint_agent_disabled_mixed_resume_preserves_terminal_progress_f
     let changing = Changing::new(chat_agent(&client, tools.clone()));
     let store = Arc::new(MemorySnapshots::new());
     let shared = Arc::<MemorySnapshots>::clone(&store);
-    let options = AgUiOptions::new().shared_snapshots(shared);
+    let options = AgUiOptions::new().snapshots(shared);
     let thread = "thread-disabled-mixed-decisions";
     let talk = Talk::scoped(AgUiAgent::with_options(changing.clone(), options), thread);
     let questions = talk.ask("Record three cities").await;

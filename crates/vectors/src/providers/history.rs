@@ -11,7 +11,7 @@ use std::sync::Arc;
 use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::transcript::{Origin, Transcript};
 use agent_framework_core::{
-    BoxFuture, Clock, CompactionStrategy, HistoryStore, Session, SystemClock,
+    BoxFuture, Clock, CompactionStrategy, HistoryStore, Session, SystemClock, share,
 };
 use agent_framework_transport::unix_nanos;
 use agent_framework_types::{Content, Error, ErrorKind, Message, Result};
@@ -359,13 +359,13 @@ impl VectorHistoryBuilder<'_> {
         client: impl EmbeddingClient + 'static,
         options: EmbeddingOptions,
     ) -> Self {
-        self.embedding = Some((Arc::new(client), options));
+        self.embedding = Some((share(client, |it| it), options));
         self
     }
 
     /// Makes the loaded messages smaller. The store keeps all of them, and [`VectorHistory::messages`] gives all of them.
     pub fn compaction(mut self, strategy: impl CompactionStrategy + 'static) -> Self {
-        self.compaction = Some(Arc::new(strategy));
+        self.compaction = Some(share(strategy, |it| it));
         self
     }
 

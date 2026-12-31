@@ -7,6 +7,7 @@ use agent_framework_core::{Agent, RunRequest, Values};
 
 use super::job::{Failure, Job};
 use crate::input::read_input;
+use crate::map::Mapper;
 
 fn failed(error: Error) -> Failure {
     Failure::new("Agent execution", error)
@@ -14,8 +15,7 @@ fn failed(error: Error) -> Failure {
 
 impl Job {
     pub(super) async fn agent(&mut self, agent: &Arc<dyn Agent>) -> Result<(), Failure> {
-        let started = self.mapper.start();
-        self.send(started).await;
+        self.send(Mapper::start).await;
         let runner = Arc::clone(&self.runner);
         let id = self.order.conversation.clone();
         let id = id.as_deref();
@@ -47,8 +47,7 @@ impl Job {
             for content in &update.contents {
                 runner.approvals.track(id, content);
             }
-            let events = self.mapper.update(&update);
-            self.send(events).await;
+            self.send(|mapper| mapper.update(&update)).await;
         }
         // The end saves the messages in the session.
         let answer = stream.finish().await.map_err(failed)?;
@@ -57,8 +56,7 @@ impl Job {
             for content in answer.messages.iter().flat_map(|message| &message.contents) {
                 runner.approvals.track(id, content);
             }
-            let events = self.mapper.answer(&answer);
-            self.send(events).await;
+            self.send(|mapper| mapper.answer(&answer)).await;
         }
         Ok(())
     }

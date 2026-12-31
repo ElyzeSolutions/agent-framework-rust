@@ -10,7 +10,7 @@ use serde_json::Value;
 use super::convert::Converter;
 use super::problem::{find_broken_limit, find_problem};
 use super::{ArgumentError, IntoToolOutput, ToolBody, ToolContext, ToolError, ToolSpec};
-use crate::{Agent, BoxFuture};
+use crate::{Agent, BoxFuture, StateId};
 
 /// An async function. `A` is the type of its arguments.
 pub(super) struct Function<A, F> {
@@ -140,6 +140,10 @@ where
 
     fn agent(&self) -> Option<&Arc<dyn Agent>> {
         self.body.agent()
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        self.body.state_ids()
     }
 }
 

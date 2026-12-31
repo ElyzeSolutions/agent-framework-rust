@@ -1,6 +1,8 @@
 //! Sandboxes without a virtual machine, and small helpers.
 
 pub mod fake;
+#[cfg(feature = "wasm")]
+pub mod real;
 
 use std::time::Duration;
 

@@ -20,7 +20,7 @@ fn environment(variables: &[(&str, &str)]) -> Environment {
 #[test]
 fn test_agent_accepts_gemini_chat_clients() {
     let client: Arc<dyn ChatClient> = Arc::new(client());
-    let agent = ChatAgent::builder_with(Arc::clone(&client)).instructions("test agent");
+    let agent = ChatAgent::builder(Arc::clone(&client)).instructions("test agent");
     assert!(Arc::ptr_eq(agent.build().unwrap().client(), &client));
 }
 

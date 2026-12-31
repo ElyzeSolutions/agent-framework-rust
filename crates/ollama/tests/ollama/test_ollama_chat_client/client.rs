@@ -48,7 +48,7 @@ fn test_ollama_client_context_ownership() {
 #[test]
 fn test_agent_accepts_ollama_chat_client() {
     let client: Arc<dyn ChatClient> = Arc::new(client_of(&Server::default()));
-    let agent = ChatAgent::builder_with(Arc::clone(&client)).instructions("test agent");
+    let agent = ChatAgent::builder(Arc::clone(&client)).instructions("test agent");
     assert!(Arc::ptr_eq(agent.build().unwrap().client(), &client));
 }
 

@@ -5,13 +5,16 @@ mod cache;
 mod code_skills;
 mod file_access;
 mod files;
+mod gate;
+mod limit;
 mod marks;
+mod preload;
 mod prompt;
 mod windows_access;
 
-use agent_framework_core::types::Content;
+use agent_framework_core::types::{Content, Message, Role};
 use agent_framework_core::{ContextProvider, Tool, ToolContext, ToolError, Turn};
-use agent_framework_skills::{InlineSkill, SkillFrontmatter, SkillsProvider};
+use agent_framework_skills::{InlineSkill, SKILL_CONTEXT_NAME, SkillFrontmatter, SkillsProvider};
 use serde_json::Value;
 
 /// A skill in code without resources and scripts.
@@ -32,6 +35,19 @@ async fn turn(provider: &SkillsProvider) -> Turn {
     let mut turn = Turn::default();
     provider.before_run(&mut turn).await.unwrap();
     turn
+}
+
+/// A finished call of a tool with this result. With a skill, the result has its mark.
+fn finished(call_id: &str, tool: &str, text: &str, skill: Option<&str>) -> [Message; 2] {
+    let call = Content::function_call(call_id, tool, Value::Null.to_string());
+    let mut result = Content::function_result(call_id, text);
+    if let Some(skill) = skill {
+        result = result.with_property(SKILL_CONTEXT_NAME, skill);
+    }
+    [
+        Message::new(Role::ASSISTANT, vec![call]),
+        Message::tool(vec![result]),
+    ]
 }
 
 /// Calls a tool of the run as the loop does.

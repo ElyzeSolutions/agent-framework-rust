@@ -1,6 +1,8 @@
 //! Gives an agent its skills.
 
 mod approval;
+mod gate;
+mod preload;
 mod prompt;
 mod tools;
 
@@ -10,6 +12,8 @@ use agent_framework_core::types::Result;
 use agent_framework_core::{BoxFuture, ContextProvider, Tool, Turn};
 
 pub use approval::{approve_all_skill_tools, approve_reading_skills};
+use gate::{Gate, Rule};
+pub use preload::PreloadSkills;
 use prompt::PromptTemplate;
 
 use crate::{
@@ -53,6 +57,8 @@ pub struct SkillsProvider {
     /// The tools that run without a person.
     free: Vec<&'static str>,
     has_scripts: bool,
+    /// The tools that need a skill first.
+    rules: Vec<Rule>,
 }
 
 impl SkillsProvider {
@@ -91,6 +97,7 @@ impl SkillsProvider {
             template: PromptTemplate::default(),
             free: Vec::new(),
             has_scripts: true,
+            rules: Vec::new(),
         }
     }
 
@@ -147,14 +154,33 @@ impl SkillsProvider {
         self
     }
 
-    fn tools(&self, skills: Vec<Arc<dyn Skill>>) -> Vec<Tool> {
-        let skills = skills.into();
+    /// These tools need this skill: the model can call them only when the instructions of the skill are in the request.
+    ///
+    /// If not, the tool does not run, and the model reads that it must load the skill first. A run that does not have the skill has no
+    /// such rule. A tool with several rules needs all its skills.
+    ///
+    /// This is help for the model and no check of a permission. A call that a person approved runs in each case.
+    #[must_use]
+    pub fn require_skill<T: Into<String>>(
+        mut self,
+        skill: &str,
+        tools: impl IntoIterator<Item = T>,
+    ) -> Self {
+        let rules = tools.into_iter().map(|tool| Rule {
+            tool: tool.into(),
+            skill: skill.to_owned(),
+        });
+        self.rules.extend(rules);
+        self
+    }
+
+    fn tools(&self, skills: &tools::Skills) -> Vec<Tool> {
         let mut tools = vec![
-            tools::load_skill(&skills),
-            tools::read_skill_resource(&skills),
+            tools::load_skill(skills),
+            tools::read_skill_resource(skills),
         ];
         if self.has_scripts {
-            tools.push(tools::run_skill_script(&skills));
+            tools.push(tools::run_skill_script(skills));
         }
         let approve = |tool: Tool| {
             if self.free.contains(&tool.name()) {
@@ -184,7 +210,12 @@ impl ContextProvider for SkillsProvider {
                 return Ok(());
             }
             turn.add_instructions(self.template.fill(&skills, self.has_scripts));
-            for tool in self.tools(skills) {
+            preload::preload(&self.id, &skills, turn).await;
+            if let Some(gate) = Gate::new(&self.rules, &skills, preload::loaded_in(turn)) {
+                turn.add_chat_middleware(gate.clone());
+                turn.add_tool_middleware(gate);
+            }
+            for tool in self.tools(&skills.into()) {
                 turn.add_tool(tool);
             }
             Ok(())

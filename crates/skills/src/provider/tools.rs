@@ -127,7 +127,7 @@ fn wrong(text: impl Into<String>) -> Vec<Content> {
     vec![Content::text(text.into())]
 }
 
-fn find(skills: &[Arc<dyn Skill>], name: &str) -> Option<Arc<dyn Skill>> {
+pub(super) fn find(skills: &[Arc<dyn Skill>], name: &str) -> Option<Arc<dyn Skill>> {
     let is_it = |skill: &&Arc<dyn Skill>| is_same_name(skill.frontmatter().name(), name);
     skills.iter().find(is_it).cloned()
 }

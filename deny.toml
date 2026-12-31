@@ -1,11 +1,20 @@
 # cargo deny check: the rules for the crates that a user of this library gets.
 
+[graph]
+all-features = true
+# Its optional feature `wasm` brings crates with known problems. This crate has a check and a list of its own: crates/hyperlight/deny.toml.
+# So a crate with a known problem is still an error here when another part brings it.
+exclude = ["agent-framework-rust-hyperlight"]
+
 [advisories]
 unmaintained = "workspace"
 yanked = "deny"
+ignore = [
+  { id = "RUSTSEC-2026-0543", reason = "chrono has no maintainer, and no known fault. `durable` has it in its public times, as durabletask-rust does. The A2A crates bring it too." },
+]
 
 [licenses]
-allow = ["Apache-2.0", "BSD-3-Clause", "CDLA-Permissive-2.0", "ISC", "MIT", "Unicode-3.0", "Zlib"]
+allow = ["Apache-2.0", "BSD-3-Clause", "CDLA-Permissive-2.0", "ISC", "MIT", "MIT-0", "Unicode-3.0", "Zlib"]
 confidence-threshold = 0.93
 # Only the optional DuckDB driver brings it. CC0-1.0 gives all rights away.
 exceptions = [
@@ -14,35 +23,10 @@ exceptions = [
   { crate = "xxhash-rust", allow = ["BSL-1.0"] },
   # Only the build script of the optional SDK of Foundry Local uses these three, to unpack its native library.
   { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },
-  { crate = "ppmd-rust", allow = ["CC0-1.0", "MIT-0"] },
+  { crate = "ppmd-rust", allow = ["CC0-1.0"] },
   { crate = "zstd-sys", allow = ["BSD-2-Clause"] },
   # Only the optional pool of Monty brings it, and only on Windows. The exception of LLVM takes nothing away from Apache-2.0.
   { crate = "winx", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  # Only the feature `wasm` of Hyperlight brings all of these, off by default. The exception of LLVM takes nothing away from Apache-2.0.
-  { crate = "cranelift-bforest", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "cranelift-bitset", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "cranelift-entity", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "pulley-interpreter", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "pulley-macros", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "target-lexicon", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "wasmtime", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "wasmtime-environ", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "wasmtime-internal-asm-macros", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "wasmtime-internal-component-macro", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "wasmtime-internal-component-util", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "wasmtime-internal-core", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "wasmtime-internal-fiber", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "wasmtime-internal-jit-icache-coherence", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "wasmtime-internal-math", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "wasmtime-internal-slab", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "wasmtime-internal-unwinder", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "wasmtime-internal-versioned-export-macros", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "wasmtime-internal-wit-bindgen", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "wasmtime-wasi", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "wasmtime-wasi-http", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  { crate = "wasmtime-wasi-io", allow = ["Apache-2.0 WITH LLVM-exception"] },
-  # The feature `wasm` of Hyperlight brings it too. MPL-2.0 asks for the source of this crate when it is changed, and it is not changed.
-  { crate = "option-ext", allow = ["MPL-2.0"] },
 ]
 private = { ignore = true }
 

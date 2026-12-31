@@ -4,10 +4,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use agent_framework_ag_ui::{AgUiAgent, AgUiWorkflow, RunContext};
+use agent_framework_ag_ui::{AgUiAgent, AgUiWorkflow, EventStream, RunContext};
 use agent_framework_core::types::{Content, Message};
 use agent_framework_testkit::{ManualClock, in_time};
-use agent_framework_workflows::{InMemoryCheckpointStorage, WorkflowData as _};
+use agent_framework_workflows::{ExecutorBuilder, InMemoryCheckpointStorage, WorkflowData as _};
 use futures_util::StreamExt as _;
 use tokio::sync::Semaphore;
 
@@ -16,8 +16,12 @@ use crate::support::*;
 
 /// A workflow that says "started" and then waits for the test, one time for each permit.
 fn waits_for(gate: &Arc<Semaphore>) -> AgUiWorkflow {
+    show(waiter(gate))
+}
+
+fn waiter(gate: &Arc<Semaphore>) -> ExecutorBuilder {
     let gate = Arc::clone(gate);
-    show(starts("waiter", move |ctx| {
+    starts("waiter", move |ctx| {
         let gate = Arc::clone(&gate);
         async move {
             let permit = gate.acquire().await.expect("a gate");
@@ -25,12 +29,15 @@ fn waits_for(gate: &Arc<Semaphore>) -> AgUiWorkflow {
             ctx.output("Done.".to_owned());
             Ok(())
         }
-    }))
+    })
 }
 
 /// Starts a run and reads until its first step works.
-async fn started(workflow: &AgUiWorkflow) -> agent_framework_ag_ui::EventStream {
-    let mut stream = workflow.run(run_input(&user("go")), RunContext::new());
+async fn started(workflow: &AgUiWorkflow) -> EventStream {
+    begun(workflow.run(run_input(&user("go")), RunContext::new())).await
+}
+
+async fn begun(mut stream: EventStream) -> EventStream {
     in_time(async {
         while let Some(event) = stream.next().await {
             if as_json(event.unwrap())["type"] == "STEP_STARTED" {
@@ -137,6 +144,60 @@ async fn a_thread_without_use_is_forgotten_after_a_week() {
     say_in(&runner, "anna", "third").await;
     say_in(&runner, "anna", "old").await;
     assert_eq!(made.load(Ordering::SeqCst), 4);
+}
+
+/// The thread comes back as the first one after the week, and no other request has tidied up before it.
+#[tokio::test]
+async fn a_question_is_forgotten_with_its_thread() {
+    let clock = ManualClock::new();
+    let runner = AgUiWorkflow::per_thread(|_| Ok(alone(refund())));
+    let runner = runner.clock(Arc::new(clock.clone()));
+    let first = run(&runner, &user_in("thread", "Refund the order")).await;
+    let mut answer = resumes("approval-1", &decision(&first, true));
+    answer["thread_id"] = "thread".into();
+
+    clock.advance(Duration::from_hours(8 * 24));
+    let events = run(&runner, &answer).await;
+    assert_eq!(codes(&events), json!(["WORKFLOW_RESUME_NOT_FOUND"]));
+    let again = run(&runner, &user_in("thread", "Refund the order")).await;
+    no_error(&again);
+    assert_eq!(interrupts_in(&again)[0]["id"], "approval-1");
+}
+
+/// A thread at work never goes away. So a new one waits for a place, and the number stays at the limit.
+#[tokio::test]
+async fn a_scope_has_no_place_when_all_its_threads_work() {
+    let gate = Arc::new(Semaphore::new(0));
+    let made = Arc::new(AtomicUsize::new(0));
+    let (inner, count) = (Arc::clone(&gate), Arc::clone(&made));
+    let runner = AgUiWorkflow::per_thread(move |_| {
+        count.fetch_add(1, Ordering::SeqCst);
+        Ok(alone(waiter(&inner)))
+    });
+    let begin = async |scope: &str, thread: &str| {
+        let input = run_input(&user_in(thread, "go"));
+        begun(runner.run(input, RunContext::scoped(scope))).await
+    };
+    let mut working = Vec::new();
+    for number in 0..1_000 {
+        working.push(begin("anna", &format!("t{number}")).await);
+    }
+    for thread in ["new", "newer", "t0"] {
+        let input = user_in(thread, "go");
+        let events = run_as(&runner, &input, RunContext::scoped("anna")).await;
+        assert_eq!(codes(&events), json!(["WORKFLOW_BUSY"]), "{thread}");
+    }
+    assert_eq!(made.load(Ordering::SeqCst), 1_000);
+    // Another person has places of their own.
+    drop(begin("berta", "new").await);
+
+    // One is ready, so one new thread has its place, and no second one.
+    drop(working.pop());
+    working.push(begin("anna", "new").await);
+    let input = user_in("newer", "go");
+    let events = run_as(&runner, &input, RunContext::scoped("anna")).await;
+    assert_eq!(codes(&events), json!(["WORKFLOW_BUSY"]));
+    assert_eq!(made.load(Ordering::SeqCst), 1_002);
 }
 
 /// Somebody with very many threads pushes out only their own.

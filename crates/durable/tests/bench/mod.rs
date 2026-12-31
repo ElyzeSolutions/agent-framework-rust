@@ -35,7 +35,7 @@ use serde_json::{Value, json};
 pub use board::*;
 pub use family::Family;
 pub use parts::*;
-pub use shop::Shop;
+pub use shop::{Shop, question, tasks_of};
 
 /// An action that the scheduler must do now.
 #[derive(Debug, Clone, PartialEq)]
@@ -273,7 +273,7 @@ impl Bench {
 
     /// Runs the code of an activity with any input.
     pub async fn activity(&self, name: &str, input: Value) -> Result<Value, Fault> {
-        in_time(self.runner.activity(name, "root", input)).await
+        in_time(self.runner.activity(name, "", "root", input)).await
     }
 
     /// Does an action, and gives the event with its result. The run does not know it yet.
@@ -281,7 +281,7 @@ impl Bench {
         match todo {
             Todo::Activity { id, name, input } => {
                 self.steps.push(name.clone());
-                let done = self.runner.activity(name, instance, input.clone());
+                let done = self.runner.activity(name, "", instance, input.clone());
                 match in_time(done).await {
                     Ok(result) => completed(*id, &result),
                     Err(Fault::Failed(error)) => failed(*id, &error.to_string()),

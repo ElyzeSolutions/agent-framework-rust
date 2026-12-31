@@ -16,7 +16,7 @@ use prost::Message;
 use prost_types::value::Kind;
 use serde_json::Value;
 
-use crate::host::{Invocation, Outcome, restore};
+use crate::host::{Invocation, Outcome, mark, restore, unmark};
 use crate::manifest::{CONTEXT, INPUT};
 
 pub(super) async fn orchestration(runner: &Runner, call: &Invocation) -> Outcome {
@@ -33,7 +33,10 @@ pub(super) async fn orchestration(runner: &Runner, call: &Invocation) -> Outcome
     }
     restore(&mut request);
     match runner.orchestration(request).await {
-        Ok(answer) => write(&answer),
+        Ok(mut answer) => {
+            mark(&mut answer);
+            write(&answer)
+        }
         Err(Fault::Redeliver) => write(&again),
         Err(Fault::Failed(_)) => failed("orchestration"),
     }
@@ -59,11 +62,12 @@ pub(super) async fn entity(runner: &Runner, call: &Invocation) -> Outcome {
 
 pub(super) async fn activity(runner: &Runner, name: &str, call: &Invocation) -> Outcome {
     // A step without an input has none in the call.
-    let input = call.text(INPUT).ok();
+    let step = call.text(INPUT).ok().map_or_default(unmark);
+    let input = step.input;
     let input = input.map(|text| serde_json::from_str(&text).unwrap_or(Value::String(text)));
     let instance = call.instance().unwrap_or_default();
     match runner
-        .activity(name, &instance, input.unwrap_or_default())
+        .activity(name, &step.version, &instance, input.unwrap_or_default())
         .await
     {
         Ok(value) => Outcome::Value(value),

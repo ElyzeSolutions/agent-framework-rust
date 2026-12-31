@@ -1,14 +1,17 @@
-//! The app: its agents, and the functions that the host sees.
+//! The app: its agents and workflows, and the functions that the host sees.
 
 mod agents;
 mod plan;
 mod settings;
+mod workflows;
 
 pub use agents::AgentOptions;
 pub use settings::{AppSettings, Configure};
+pub use workflows::WorkflowOptions;
 
 pub(crate) use agents::HostedAgent;
-pub(crate) use plan::Work;
+pub(crate) use plan::{Route, Work};
+pub(crate) use workflows::HostedWorkflow;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -20,11 +23,12 @@ use agent_framework_core::Agent;
 use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_durable::{AddressVersion, OrchestratedAgent, Tasks};
+use agent_framework_workflows::Workflow;
 
 use crate::FunctionDefinition;
 use crate::handler::AppHandler;
 
-/// An Azure Functions app with durable agents.
+/// An Azure Functions app with durable agents and workflows.
 ///
 /// ```no_run
 /// use std::sync::Arc;
@@ -48,17 +52,23 @@ pub struct FunctionApp {
     settings: AppSettings,
     /// By name in small letters: the scheduler does not look at the case of a name.
     agents: BTreeMap<String, HostedAgent>,
+    /// By name in small letters, without the workflows inside of others.
+    workflows: BTreeMap<String, HostedWorkflow>,
+    /// By name in small letters.
+    inner_agents: BTreeMap<String, Arc<dyn Agent>>,
     tasks: Tasks,
 }
 
 impl FunctionApp {
-    /// An app without agents.
+    /// An app without agents and workflows.
     #[must_use]
     pub fn new(settings: AppSettings) -> Self {
         mark_feature_used(features::AZUREFUNCTIONS);
         Self {
             settings,
             agents: BTreeMap::new(),
+            workflows: BTreeMap::new(),
+            inner_agents: BTreeMap::new(),
             tasks: Tasks::new(),
         }
     }
@@ -91,16 +101,73 @@ impl FunctionApp {
         Ok(())
     }
 
-    /// The agents, in alphabetical order.
-    pub fn agents(&self) -> impl Iterator<Item = &Arc<dyn Agent>> {
-        self.agents.values().map(|agent| &agent.agent)
+    /// Adds a workflow with the settings of the app. `make` builds it.
+    ///
+    /// # Errors
+    ///
+    /// As for [`Self::add_workflow_with`].
+    pub fn add_workflow(
+        &mut self,
+        make: impl Fn() -> Result<Workflow> + Send + Sync + 'static,
+    ) -> Result<()> {
+        self.add_workflow_with(make, WorkflowOptions::default())
     }
 
-    /// The agent of the app with this name. Upper and lower case are the same.
+    /// Adds a workflow with its own settings. It gets the routes `workflow/{name}/run`, `workflow/{name}/status/{instanceId}` and
+    /// `workflow/{name}/respond/{instanceId}/{requestId}`. A workflow inside of it has no route.
+    ///
+    /// `make` runs here, and again before each step: so an executor keeps nothing of one run for another one. Make only the workflow
+    /// there, and take large things like a client from outside.
+    ///
+    /// The same workflow can come again with another version. New runs then have the version that came last, and the runs of the other
+    /// one go on.
+    ///
+    /// # Errors
+    ///
+    /// The error of `make`. A name is not allowed or taken, or a part of the workflow cannot be durable. The app stays as it was.
+    pub fn add_workflow_with(
+        &mut self,
+        make: impl Fn() -> Result<Workflow> + Send + Sync + 'static,
+        options: WorkflowOptions,
+    ) -> Result<()> {
+        let (forms, workflow) = workflows::durable(make, &options, &self.settings)?;
+        let mut new = HostedWorkflow::new(&workflow, options, &self.settings);
+        let key = new.name.to_lowercase();
+        if let Some(old) = self.workflows.get(&key) {
+            new.follow(old)?;
+        }
+        // The names of all its parts are known only after a registration, so the first one goes to a list that nobody uses.
+        let mut parts = Tasks::new();
+        workflows::register(&forms, &mut parts)?;
+        self.check_workflow(&new, &parts.names())?;
+        workflows::register(&forms, &mut self.tasks)?;
+        let mut agents = workflows::InnerAgents::new();
+        workflows::collect_agents(&workflow, &mut agents);
+        let agents = agents.into_iter();
+        self.inner_agents
+            .extend(agents.map(|(name, agent)| (name.to_lowercase(), agent)));
+        self.workflows.insert(key, new);
+        Ok(())
+    }
+
+    /// The names of the workflows with routes, in alphabetical order.
+    pub fn workflows(&self) -> impl Iterator<Item = &str> {
+        self.workflows.values().map(|one| one.name.as_str())
+    }
+
+    /// The agents, and then the ones inside of workflows, each in alphabetical order.
+    pub fn agents(&self) -> impl Iterator<Item = &Arc<dyn Agent>> {
+        let agents = self.agents.values().map(|agent| &agent.agent);
+        agents.chain(self.inner_agents.values())
+    }
+
+    /// The agent of the app with this name. Upper and lower case are the same. The name of an agent inside of a workflow is
+    /// `{workflow}-{executor}`.
     #[must_use]
     pub fn agent(&self, name: &str) -> Option<&Arc<dyn Agent>> {
-        let found = self.agents.get(&name.to_lowercase());
-        found.map(|agent| &agent.agent)
+        let name = name.to_lowercase();
+        let found = self.agents.get(&name).map(|agent| &agent.agent);
+        found.or_else(|| self.inner_agents.get(&name))
     }
 
     /// An agent of the app as a step of an orchestration. Give it to the code of the orchestration.
@@ -168,12 +235,7 @@ impl FunctionApp {
     /// As for [`Self::functions`].
     pub fn into_handler(self) -> Result<AppHandler> {
         let plan = self.plan()?;
-        Ok(AppHandler::new(
-            self.settings,
-            self.agents,
-            plan,
-            self.tasks,
-        ))
+        Ok(AppHandler::new(self.into(), plan))
     }
 
     /// Answers the Functions host until it stops the program.
@@ -191,8 +253,29 @@ impl fmt::Debug for FunctionApp {
         f.debug_struct("FunctionApp")
             .field("settings", &self.settings)
             .field("agents", &self.agents.keys())
+            .field("workflows", &self.workflows.keys())
+            .field("inner_agents", &self.inner_agents.keys())
             .field("tasks", &self.tasks)
             .finish()
+    }
+}
+
+/// What a running app needs of an app.
+pub(crate) struct Parts {
+    pub(crate) settings: AppSettings,
+    pub(crate) agents: BTreeMap<String, HostedAgent>,
+    pub(crate) workflows: BTreeMap<String, HostedWorkflow>,
+    pub(crate) tasks: Tasks,
+}
+
+impl From<FunctionApp> for Parts {
+    fn from(app: FunctionApp) -> Self {
+        Self {
+            settings: app.settings,
+            agents: app.agents,
+            workflows: app.workflows,
+            tasks: app.tasks,
+        }
     }
 }
 

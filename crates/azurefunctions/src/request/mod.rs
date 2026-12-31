@@ -1,15 +1,19 @@
 //! What a caller sends over HTTP.
 
+mod accept;
 mod agent;
 mod body;
+mod finite;
 mod flag;
 mod wait;
 mod workflow;
 
+pub(crate) use accept::workflow_format;
 pub(crate) use agent::check_session;
 pub use agent::{AgentCall, Refusal};
 pub use body::AnswerFormat;
 pub use workflow::WorkflowCall;
+pub(crate) use workflow::answer_of;
 
 use std::collections::BTreeMap;
 use std::fmt;

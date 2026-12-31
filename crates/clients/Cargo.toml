@@ -35,7 +35,7 @@ tokio = { workspace = true, features = ["sync"] }
 tracing.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-telemetry.workspace = true
+agent-framework-rust-telemetry = { path = "../telemetry" }
 agent-framework-rust-testkit = { path = "../testkit" }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 

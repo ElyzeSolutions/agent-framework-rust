@@ -28,6 +28,9 @@ serde_json = { workspace = true, features = ["raw_value"] }
 tracing.workspace = true
 
 [dev-dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-compaction.workspace = true
+agent-framework-rust-testkit.workspace = true
 schemars.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 

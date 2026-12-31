@@ -1,5 +1,6 @@
 //! Questions to a person: whether a call may run.
 
+use agent_framework_agent::remove_finished_approvals;
 use agent_framework_core::types::{Content, Message, Role};
 use serde_json::json;
 
@@ -88,4 +89,17 @@ fn test_prepare_messages_drops_local_approval_controls() {
     let messages: [Message; 2] = [assistant(vec![request]), user(vec![answer])];
     assert_eq!(stateless(&messages), NOTHING);
     assert_eq!(continued(&messages), NOTHING);
+}
+
+/// A history gives the question to the service as long as nobody answered it.
+#[test]
+fn test_stateless_history_preserves_pending_hosted_approval_request_until_response() {
+    let request = Content::approval_request("approval_pending", hosted_call("mcp_pending"));
+    let response = request.to_approval_response(true).unwrap();
+    let pending = vec![assistant(vec![request])];
+    let mut resolved = pending.clone();
+    resolved.push(user(vec![response]));
+    let input = stateless(&remove_finished_approvals(pending));
+    assert_eq!(types(&input), ["mcp_approval_request"]);
+    assert_eq!(stateless(&remove_finished_approvals(resolved)), NOTHING);
 }

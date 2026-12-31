@@ -8,7 +8,7 @@ use agent_framework_core::types::{Content, Result};
 use agent_framework_foundry::{FoundryEmbeddingClient, FoundryEmbeddingClientBuilder};
 use agent_framework_openai::client::{CredentialError, TokenCredential};
 use agent_framework_transport::BoxFuture;
-use http::StatusCode;
+use http::{HeaderMap, HeaderValue, StatusCode};
 use serde_json::{Value, json};
 
 use crate::requests::{Service, run};
@@ -109,4 +109,21 @@ pub fn fields(service: &Service) -> Value {
     let mut body = service.body();
     body.as_object_mut().unwrap().remove("input");
     body
+}
+
+pub fn headers(pairs: &[(&'static str, &'static str)]) -> HeaderMap {
+    let pairs = pairs.iter().copied();
+    pairs
+        .map(|(name, value)| (name.parse().unwrap(), HeaderValue::from_static(value)))
+        .collect()
+}
+
+/// Options with all fields that Foundry knows.
+pub fn all_options(model: &str, dimensions: usize, more: Value) -> EmbeddingOptions {
+    EmbeddingOptions::new()
+        .model(model)
+        .dimensions(dimensions)
+        .with("input_type", "document")
+        .with("encoding_format", "float")
+        .with("extra_parameters", more)
 }

@@ -10,10 +10,12 @@ use agent_framework_foundry::project::{AccessToken, CachedCredential, TokenSourc
 use agent_framework_foundry::{FoundryEmbeddingClient, FoundryProject};
 use agent_framework_openai::client::CredentialError;
 use agent_framework_transport::BoxFuture;
-use http::{HeaderMap, HeaderValue, StatusCode};
-use serde_json::{Value, json};
+use http::StatusCode;
+use serde_json::json;
 
-use crate::embeddings::{MODELS, alone, embed, embed_with, fields, models, numbers, one, vectors};
+use crate::embeddings::{
+    MODELS, all_options, alone, embed, embed_with, fields, headers, models, numbers, one, vectors,
+};
 use crate::foundry::{ENDPOINT, Tokens, own, own_mask};
 use crate::requests::{Service, run};
 
@@ -27,23 +29,6 @@ fn in_project(service: &Service) -> FoundryEmbeddingClient {
         .project(own(service).build().unwrap())
         .build()
         .unwrap()
-}
-
-fn headers(pairs: &[(&'static str, &'static str)]) -> HeaderMap {
-    let pairs = pairs.iter().copied();
-    pairs
-        .map(|(name, value)| (name.parse().unwrap(), HeaderValue::from_static(value)))
-        .collect()
-}
-
-/// Options with all fields that Foundry knows.
-fn all_options(model: &str, dimensions: usize, more: Value) -> EmbeddingOptions {
-    EmbeddingOptions::new()
-        .model(model)
-        .dimensions(dimensions)
-        .with("input_type", "document")
-        .with("encoding_format", "float")
-        .with("extra_parameters", more)
 }
 
 fn image() -> Content {

@@ -8,9 +8,9 @@ use agent_framework_core::types::{
     Result, Role, SafetyCheck,
 };
 
-use super::executor::{Place, Shared};
 use super::memory::AgentMemory;
 use super::turn::waits_for_computer;
+use super::{AgentContext, AgentHost};
 use crate::DataValue;
 
 /// Marks the message about a call for a computer that nobody made.
@@ -139,16 +139,16 @@ impl AgentMemory {
     }
 }
 
-impl Shared {
+impl AgentHost {
     /// Asks the outside what the agent wants to know.
     pub(super) fn register(
         &self,
         questions: &[Content],
         answer: &AgentResponse,
-        ctx: &Place,
+        ctx: &AgentContext,
     ) -> Result<()> {
         let has_computer = questions.iter().any(waits_for_computer);
-        let mut memory = self.memory();
+        let mut memory = self.0.memory();
         let mut seen: HashSet<&str> = memory.order.iter().map(String::as_str).collect();
         let mut named = Vec::with_capacity(questions.len());
         for question in questions {
@@ -181,10 +181,10 @@ impl Shared {
         &self,
         question: &Content,
         answer: Content,
-        ctx: &Place,
+        ctx: &AgentContext,
     ) -> Result<()> {
         let is_done = {
-            let mut memory = self.memory();
+            let mut memory = self.0.memory();
             let id = id_of(question).filter(|id| memory.requests.remove(*id).is_some());
             let id =
                 id.ok_or_else(|| invalid("Response must match a pending user input request ID."))?;
@@ -198,9 +198,9 @@ impl Shared {
     }
 
     /// Nobody will answer a question. The agent learns it, but a call for a computer without a screen cannot go on.
-    pub(super) async fn cancel(&self, id: &str, ctx: &Place) -> Result<()> {
+    pub(super) async fn cancel(&self, id: &str, ctx: &AgentContext) -> Result<()> {
         let is_done = {
-            let mut memory = self.memory();
+            let mut memory = self.0.memory();
             let question = memory.requests.remove(id);
             if let Some(answer) = question
                 .map(|question| refusal(&question))
@@ -218,9 +218,9 @@ impl Shared {
     }
 
     /// Gives the agent the answers to all its questions.
-    async fn resume(&self, ctx: &Place) -> Result<()> {
+    async fn resume(&self, ctx: &AgentContext) -> Result<()> {
         let ended = {
-            let mut memory = self.memory();
+            let mut memory = self.0.memory();
             if memory.answers.is_empty() {
                 return Ok(());
             }
@@ -243,7 +243,7 @@ impl Shared {
             ctx.output(AgentResponse::new(messages));
             return Ok(());
         }
-        self.run(ctx).await
+        self.take_turn(ctx).await
     }
 }
 

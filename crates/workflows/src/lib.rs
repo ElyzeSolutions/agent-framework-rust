@@ -25,7 +25,9 @@ mod runner;
 mod state;
 mod workflow;
 
-pub use agent::{AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, RunValues};
+pub use agent::{
+    AgentContext, AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, AgentHost, RunValues,
+};
 pub use as_agent::{RequestInfoArguments, RunCheckpoints, WorkflowAgent, WorkflowAgentBuilder};
 pub use checkpoint::{
     CheckpointStorage, FileCheckpointStorage, InMemoryCheckpointStorage, WorkflowCheckpoint,

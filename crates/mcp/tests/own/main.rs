@@ -13,6 +13,7 @@ mod support;
 mod agent;
 mod limits;
 mod persons;
+mod policy;
 mod process;
 mod secrets;
 mod skills;

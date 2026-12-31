@@ -54,6 +54,8 @@ features! {
     FOUNDRY_EMBEDDING = 51, "foundry.embedding";
     /// Microsoft Foundry evaluated answers.
     FOUNDRY_EVALS = 52, "foundry.evals";
+    /// A program connected to a toolbox of Microsoft Foundry.
+    FOUNDRY_TOOLBOX = 53, "foundry.toolbox";
     /// A host for hosted agents of Microsoft Foundry was made.
     FOUNDRY_HOSTING = 55, "foundry_hosting";
     /// A client of `OpenAI` or Azure `OpenAI` sent a request.

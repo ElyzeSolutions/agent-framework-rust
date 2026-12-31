@@ -31,8 +31,16 @@ mod foundry_feature_usage_activation_tests;
 mod foundry_hosted_request_tests;
 mod foundry_memory_provider_tests;
 mod foundry_prompt_agent_converter_tests;
+mod foundry_toolbox_approval_tests;
+mod foundry_toolbox_bearer_token_handler_tests;
+mod foundry_toolbox_response_limit_tests;
+mod foundry_toolbox_service_tests;
+#[path = "../../../mcp/tests/support/http.rs"]
+#[expect(dead_code, reason = "the tests of the crate mcp use more of it")]
+mod mcp_http;
 #[path = "../common/memories.rs"]
 mod memories;
+mod o_auth_consent_link_policy_tests;
 mod project_responses_client_extensions_tests;
 #[path = "../../../openai/tests/common/requests.rs"]
 #[expect(dead_code, reason = "the tests of the crate openai use more of it")]
@@ -42,3 +50,6 @@ mod served_model_policy_tests;
 #[expect(dead_code, reason = "the own tests use more of it")]
 mod stores;
 mod testable_ai_project_client_tests;
+mod toolbox_consent_parser_tests;
+#[path = "../common/toolboxes.rs"]
+mod toolboxes;

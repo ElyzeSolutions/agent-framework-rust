@@ -4,6 +4,7 @@
 mod continues;
 mod inner_agents;
 mod labeler;
+mod lost_labels;
 mod persons;
 mod replayed;
 mod screen;

@@ -6,8 +6,8 @@ use agent_framework_core::transcript::{Entry, MessageList, Origin};
 use agent_framework_core::types::{AgentResponse, ChatResponse, Message, Result};
 use agent_framework_core::{
     BoxFuture, ChatClient, ChatContext, ChatOptions, Compaction, ContextProvider, Delivery,
-    History, MessageSource, Middleware, MiddlewareSet, SaveContext, Session, StopToken, Tool,
-    ToolCall, Turn,
+    History, MessageSource, Middleware, MiddlewareSet, RunObserver, SaveContext, Session,
+    StopToken, Tool, ToolCall, Turn,
 };
 use agent_framework_engine::{
     CallHistory, HistoryOwner, LoopAnswer, LoopConfig, LoopRequest, LoopStream, NamedMessages,
@@ -38,6 +38,8 @@ pub struct TestAgent {
     pub stop: StopToken,
     /// Gives the runs messages while they work.
     pub late_messages: Option<Arc<dyn MessageSource>>,
+    /// Sees the steps of the runs.
+    pub observer: Option<Arc<dyn RunObserver>>,
     providers: Vec<Arc<dyn ContextProvider>>,
 }
 
@@ -62,6 +64,7 @@ impl TestAgent {
             gate: None,
             stop: StopToken::new(),
             late_messages: None,
+            observer: None,
             providers: Vec::new(),
         }
     }
@@ -196,6 +199,7 @@ impl TestAgent {
             compaction: self.compaction.clone(),
             stop: self.stop.clone(),
             late_messages: self.late_messages.clone(),
+            observer: self.observer.clone(),
             ..LoopRequest::default()
         };
         Ok(Prepared {

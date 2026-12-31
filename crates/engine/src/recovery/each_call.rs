@@ -1,17 +1,18 @@
 //! Loads and saves the history around each model call.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::transcript::{Entry, MessageList, Origin};
 use agent_framework_core::types::{
-    ChatResponse, ChatResponseUpdate, Error, ErrorKind, Message, Result, Role,
+    ChatResponse, ChatResponseUpdate, Error, ErrorKind, Letters, Message, Result, Role, spaced_json,
 };
 use agent_framework_core::{
     BoxFuture, ChatContext, Middleware, MiddlewareFuture, Next, Session, StreamWatch, keys,
 };
 
-use super::digest::results_of;
+use super::digest::{Counted, results_of};
 use super::gate::SaveGate;
 use super::{LOCAL_HISTORY_CONVERSATION, settlement, taken};
 
@@ -81,8 +82,10 @@ struct Progress {
     waiting: Vec<Waiting>,
     /// What context providers gave this run. Each model call needs it, and a history usually does not save it.
     context: Vec<Entry>,
-    /// The messages of the first model call, without results. They say where the run starts in a loaded history.
-    start: Vec<Message>,
+    /// The marks of the messages of the first model call, without results. They say where the run starts in a loaded history.
+    start: Vec<String>,
+    /// How often this run gave each message to the histories.
+    saved: HashMap<String, usize>,
 }
 
 struct Waiting {
@@ -227,9 +230,9 @@ fn sent(messages: &MessageList) -> SavedCall {
 }
 
 /// A history can give a message back in another form. Its role and its contents stay.
-fn is_same(one: &Message, other: &Message) -> bool {
-    let contents = |message: &Message| serde_json::to_value(&message.contents).ok();
-    one.role == other.role && contents(one) == contents(other)
+fn mark(message: &Message) -> String {
+    let parts = serde_json::json!([message.role, message.contents]);
+    spaced_json(&parts, Letters::Unicode, true)
 }
 
 fn is_summary(entry: &Entry) -> bool {
@@ -304,24 +307,36 @@ impl Shared {
 
     /// Puts the context of the run where the first model call had it: behind the older messages, and before the ones of this run. So
     /// it never stands between a call and its result.
+    ///
+    /// A history can have saved the context too. Then it stands directly before the run. An equal message at another place is another
+    /// message.
     fn add_context(&self, history: &mut Vec<Entry>) {
         let progress = self.progress();
-        let is_known =
-            |message: &Message| history.iter().any(|entry| is_same(&entry.message, message));
-        let context = progress.context.iter();
-        let context: Vec<Entry> = context
-            .filter(|entry| !is_known(&entry.message))
-            .cloned()
-            .collect();
-        if context.is_empty() {
+        if progress.context.is_empty() {
             return;
         }
-        let place_of = |start: &Message| {
-            let mut entries = history.iter();
-            entries.rposition(|entry| is_same(&entry.message, start))
+        let known: Vec<String> = history.iter().map(|entry| mark(&entry.message)).collect();
+        let place_of = |start: &String| {
+            // The person or a late message can say the same words again.
+            let copies = progress.saved.get(start).copied().unwrap_or(1);
+            let places = (0..known.len()).rev();
+            let places = places.filter(|place| known.get(*place) == Some(start));
+            places.take(copies).last()
         };
-        let place = progress.start.iter().find_map(place_of).unwrap_or(0);
-        history.splice(place..place, context);
+        let place = progress.start.iter().find_map(place_of);
+        let context = progress.context.iter();
+        let mut saved: Counted = context.clone().map(|entry| mark(&entry.message)).collect();
+        let before = known.iter().take(place.unwrap_or(known.len())).rev();
+        let mut there: Counted = before
+            .take_while(|mark| saved.take(mark))
+            .cloned()
+            .collect();
+        let new: Vec<Entry> = context
+            .filter(|entry| !there.take(&mark(&entry.message)))
+            .cloned()
+            .collect();
+        let place = place.unwrap_or(0);
+        history.splice(place..place, new);
     }
 
     async fn save(shared: &Arc<Self>, call: SavedCall) -> Result<()> {
@@ -365,10 +380,17 @@ impl Shared {
 
     fn keep_start(&self, call: &SavedCall) {
         let mut progress = self.progress();
-        if progress.start.is_empty() && !progress.context.is_empty() {
-            let messages = call.input.iter().chain(&call.response.messages);
-            let messages = messages.filter(|message| message.role != Role::TOOL);
-            progress.start = messages.cloned().collect();
+        if progress.context.is_empty() {
+            return;
+        }
+        let messages = call.input.iter().chain(&call.response.messages);
+        let messages = messages.filter(|message| message.role != Role::TOOL);
+        let marks: Vec<String> = messages.map(mark).collect();
+        for mark in &marks {
+            *progress.saved.entry(mark.clone()).or_default() += 1;
+        }
+        if progress.start.is_empty() {
+            progress.start = marks;
         }
     }
 

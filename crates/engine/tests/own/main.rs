@@ -1,6 +1,9 @@
 //! Tests of the loop that have no counterpart in the Python version.
 #![cfg(test)]
 
+mod approval_authority;
+mod call_parts;
+mod equal_things;
 mod events;
 mod hostile_input;
 mod injection;

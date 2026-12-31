@@ -1275,6 +1275,8 @@ is not finished, and a new version can change it.
 - The id that compaction gives to a message has a random part. In Python the messages of two runs get the same ids.
 - A summary replaces its messages for good. In Python they come back when the summary also has the message of the person, and the next
   summary costs one more request.
+- The counter of tokens of a run goes before the counter of its strategy, as in Python. An agent that has a counter and no strategy counts
+  nothing, because nobody reads the numbers. `reduced` of the clients crate counts them for a client without an agent.
 - `ContextWindowCompactionStrategy` also counts the instructions and the tools of a request. Python counts only the messages, so the request
   can be larger than the window.
 - The conditions of .NET are a part of this version: a `Trigger` looks at the tokens, the messages, the turns, the groups or the tool calls that

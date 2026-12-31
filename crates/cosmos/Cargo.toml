@@ -38,7 +38,7 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-testkit = { workspace = true, features = ["agent"] }
 agent-framework-rust-vectors = { workspace = true, features = ["conformance"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
 

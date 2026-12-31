@@ -68,8 +68,15 @@ impl Fake {
         let inner = Arc::new(Mutex::new(Inner::default()));
         let (closer, closed) = watch::channel(0);
         let state = Arc::clone(&inner);
+        let mut gone = closed.clone();
         tokio::spawn(async move {
-            while let Ok((stream, _)) = listener.accept().await {
+            loop {
+                // A test can make many servers. Each one gives its port back when the test drops it.
+                let stream = tokio::select! {
+                    accepted = listener.accept() => accepted,
+                    () = async { while gone.changed().await.is_ok() {} } => return,
+                };
+                let Ok((stream, _)) = stream else { return };
                 let number = {
                     let mut inner = state.lock().unwrap();
                     inner.connections += 1;

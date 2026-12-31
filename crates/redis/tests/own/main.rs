@@ -19,3 +19,4 @@ mod test_context;
 mod test_filters;
 mod test_history;
 mod test_store;
+mod test_sweep;

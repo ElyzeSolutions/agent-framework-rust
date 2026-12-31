@@ -8,6 +8,7 @@ mod saving;
 #[path = "../support/mod.rs"]
 #[expect(dead_code, reason = "each test program uses another part of the fake")]
 mod support;
+mod sweep;
 #[cfg(feature = "vectors")]
 mod vectors;
 mod walls;

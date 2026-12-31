@@ -92,3 +92,20 @@ fn a_call_that_only_the_request_has_is_open_until_its_result() {
     assert_eq!(groups(&messages), [0, 0, 2, 0, 0]);
     assert_eq!(compacted(&messages), [1, 2, 4, 5]);
 }
+
+#[test]
+#[ignore = "finding 3"]
+fn review_reused_call_id_in_standalone_request() {
+    let messages = [
+        calls(&["a"]),
+        answer("a"),
+        Message::new(
+            Role::ASSISTANT,
+            vec![Content::approval_request("r", call("a"))],
+        ),
+        Message::user("wait"),
+        approves("r", None),
+        answer("a"),
+    ];
+    assert_eq!(groups(&messages), [0, 0, 2, 3, 2, 2]);
+}

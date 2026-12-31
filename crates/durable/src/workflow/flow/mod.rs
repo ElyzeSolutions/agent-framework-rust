@@ -122,6 +122,8 @@ struct Flow<'a> {
     outputs: Vec<DataValue>,
     /// What an outer workflow sees of the way.
     shown: Vec<DataValue>,
+    /// An executor ended the run. What waits does not go on.
+    is_halted: bool,
     progress: Rc<RefCell<Progress>>,
 }
 
@@ -146,7 +148,8 @@ pub(super) async fn run(plan: Arc<Plan>, replay: Replay, start: Start) -> Result
         let mut flow = Flow::new(&plan, replay.clone(), place, Rc::clone(&progress))?;
         flow.run(data).await?;
         let result = if is_inner {
-            serde_json::to_string(&InnerResult::new(flow.outputs, flow.shown))
+            let result = InnerResult::new(flow.outputs, flow.shown);
+            serde_json::to_string(&result.halted(flow.is_halted))
         } else {
             serde_json::to_string(&flow.outputs)
         };
@@ -155,7 +158,7 @@ pub(super) async fn run(plan: Arc<Plan>, replay: Replay, start: Start) -> Result
     let result = result.await;
     let mut progress = progress.borrow_mut();
     // Nobody can answer a run that ended.
-    progress.requests.clear();
+    progress.ask(Vec::new());
     progress.inside.clear();
     progress.phase = match result {
         Ok(_) => WorkflowPhase::Completed,
@@ -185,6 +188,7 @@ impl<'a> Flow<'a> {
             memories: HashMap::new(),
             outputs: Vec::new(),
             shown: Vec::new(),
+            is_halted: false,
             plan,
             replay,
             place,
@@ -217,6 +221,9 @@ impl<'a> Flow<'a> {
             if did_work {
                 self.progress.borrow_mut().iteration += 1;
             }
+            if self.is_halted {
+                return Ok(());
+            }
         }
     }
 
@@ -243,7 +250,7 @@ impl<'a> Flow<'a> {
     /// Brings the status to the present state.
     fn show(&self, is_busy: bool) {
         let mut progress = self.progress.borrow_mut();
-        progress.requests = self.questions.shown();
+        progress.ask(self.questions.shown());
         progress.phase = if self.questions.is_empty() || is_busy {
             WorkflowPhase::Running
         } else {
@@ -431,6 +438,9 @@ impl<'a> Flow<'a> {
             } else if let Some(step) = steps.get(index) {
                 let answer = self.replay.result(step).unwrap_or_default();
                 self.admit(index - children, answer.as_deref(), &mut next)?;
+            }
+            if self.is_halted {
+                return Ok(None);
             }
             if !next.is_empty() {
                 return Ok(Some(next));

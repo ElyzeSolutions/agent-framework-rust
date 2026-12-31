@@ -171,6 +171,14 @@ pub(super) struct InnerResult {
     pub(super) outputs: Vec<DataValue>,
     /// What the executors showed as progress.
     pub(super) progress: Vec<DataValue>,
+    /// An executor ended the run, so the outer one ends, too.
+    #[serde(rename = "halted", default, skip_serializing_if = "is_no")]
+    pub(super) is_halted: bool,
+}
+
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
+fn is_no(value: &bool) -> bool {
+    !*value
 }
 
 impl InnerResult {
@@ -179,7 +187,12 @@ impl InnerResult {
             is_result: true,
             outputs,
             progress,
+            is_halted: false,
         }
+    }
+
+    pub(super) fn halted(self, is_halted: bool) -> Self {
+        Self { is_halted, ..self }
     }
 
     /// Reads the result of a child. Another program can give plain JSON: a list has several outputs.

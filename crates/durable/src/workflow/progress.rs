@@ -70,7 +70,9 @@ pub(super) struct Progress {
     events: VecDeque<Value>,
     bytes: usize,
     dropped: usize,
-    pub(super) requests: Vec<RequestInfo>,
+    requests: Vec<RequestInfo>,
+    /// The bytes of the requests.
+    asked: usize,
     pub(super) inside: Inside,
 }
 
@@ -93,13 +95,25 @@ impl Progress {
         let event = serde_json::to_value(event).map_err(Error::other)?;
         self.bytes += size(&event);
         self.events.push_back(event);
-        while self.bytes > MOST_BYTES
+        self.trim();
+        Ok(())
+    }
+
+    /// Shows these open requests. A client needs them to go on, so events make room for them.
+    pub(super) fn ask(&mut self, requests: Vec<RequestInfo>) {
+        // Each request was JSON already when it came out of its step.
+        self.asked = size(&json!(requests));
+        self.requests = requests;
+        self.trim();
+    }
+
+    fn trim(&mut self) {
+        while self.bytes + self.asked > MOST_BYTES
             && let Some(old) = self.events.pop_front()
         {
             self.bytes = self.bytes.saturating_sub(size(&old));
             self.dropped += 1;
         }
-        Ok(())
     }
 
     pub(super) fn to_json(&self) -> Value {
@@ -113,7 +127,6 @@ impl Progress {
                 add("events", self.events.iter().cloned().collect());
             }
             if !self.requests.is_empty() {
-                // Each request was JSON already when it came out of its step.
                 add("pending_requests", json!(self.requests));
             }
             if !self.inside.is_empty() {

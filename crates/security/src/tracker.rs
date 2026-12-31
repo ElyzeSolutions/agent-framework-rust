@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::{Content, ContentKind, Error};
+use agent_framework_core::types::{Content, Error};
 use agent_framework_core::{
     ArgumentError, ChatClient, Middleware, MiddlewareFuture, Next, Session, Tool, ToolCall,
     ToolContext, ToolError,
@@ -268,14 +268,7 @@ fn settle(
         // The engine takes the output first, and then the contents of the signal.
         Err(ToolError::EndRun(own)) => (output.or(own), Err(ToolError::EndRun(None))),
         Err(ToolError::NeedsInput(contents)) => {
-            // Only a person sees a request. Everything else goes to the model too.
-            let is_seen = |content: &Content| {
-                let is_consent = matches!(content.kind, ContentKind::ConsentRequest(_));
-                !is_consent && content.as_approval_request().is_none()
-            };
-            if contents.iter().any(is_seen) {
-                labeler.restrict(labeler.usual).map_err(end_of)?;
-            }
+            let contents = labeler.beside_question(contents).map_err(end_of)?;
             return Ok((None, Err(ToolError::NeedsInput(contents))));
         }
         Err(error) => return Ok((None, Err(error))),

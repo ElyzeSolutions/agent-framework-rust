@@ -307,9 +307,6 @@ impl Settings {
             tokio::time::sleep(PAUSE).await;
             return Err(Fault::Redeliver);
         }
-        if let Some(live) = work.live.take() {
-            live.end().await;
-        }
         let now = self.now();
         let id = open.request.correlation_id.as_str();
         let (answer, has_answer) = match ended.result {
@@ -327,6 +324,9 @@ impl Settings {
             Ok(answer) => answer,
             Err(failed) => StoredResponse::new(&failed, None)?,
         };
+        if let Some(live) = work.live.take() {
+            live.end(answer.digest()).await;
+        }
         Ok(Finished::new(
             answer,
             now,

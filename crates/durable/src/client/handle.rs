@@ -56,6 +56,21 @@ impl RunHandle {
         Ok(self.read(&state))
     }
 
+    /// Looks one time whether the turn ended.
+    pub(super) async fn look_end(&self) -> Result<Option<TurnEnd>> {
+        let state = self.client.backend.entity(&self.entity).await?;
+        let Some(state) = state.filter(|state| self.read(state).is_some()) else {
+            return Ok(None);
+        };
+        let answer = match SavedState::from_text(&state) {
+            Ok(SavedState::Current(state)) => state.result(&self.correlation_id).ok().flatten(),
+            _ => None,
+        };
+        Ok(Some(TurnEnd {
+            answer: answer.map(|answer| answer.digest()),
+        }))
+    }
+
     /// Waits for the end of the turn, as long as [`Polling`](super::Polling) says.
     ///
     /// There is always an answer. When it comes from this caller and not from the agent, its error has one of these codes:
@@ -145,6 +160,12 @@ impl RunHandle {
             message_count: Some(state.message_count()),
         }))
     }
+}
+
+/// A turn that ended.
+pub(super) struct TurnEnd {
+    /// The digest of the saved answer. `None`: the answer is not there any more, or cannot be read.
+    pub(super) answer: Option<String>,
 }
 
 /// An old state can have an entry of a kind that nobody knows here. It could be the answer, so a caller must not wait for another one.

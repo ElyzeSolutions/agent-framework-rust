@@ -70,8 +70,9 @@ impl LiveSink {
         }
     }
 
-    async fn end(self) {
-        self.send(LiveKind::Ended).await;
+    async fn end(self, answer: String) {
+        let end = self.run.event(LiveKind::Ended).with_answer(answer);
+        self.send(end).await;
         let Self {
             queue, mut pump, ..
         } = self;
@@ -79,15 +80,18 @@ impl LiveSink {
         let _is_late = timeout(CALL, &mut pump.0).await;
     }
 
-    async fn send(&self, kind: LiveKind) {
-        let event = |kind| self.run.event(kind);
+    async fn send(&self, event: LiveEvent) {
         if self.is_behind.load(Ordering::Relaxed) {
-            if self.queue.try_send(event(LiveKind::Missing)).is_err() {
+            if self
+                .queue
+                .try_send(self.run.event(LiveKind::Missing))
+                .is_err()
+            {
                 return;
             }
             self.is_behind.store(false, Ordering::Relaxed);
         }
-        let sent = timeout(PATIENCE, self.queue.send(event(kind))).await;
+        let sent = timeout(PATIENCE, self.queue.send(event)).await;
         if !matches!(sent, Ok(Ok(()))) {
             self.is_behind.store(true, Ordering::Relaxed);
         }
@@ -145,7 +149,7 @@ impl LiveTurn {
         if live.is_asked().await == Some(true) {
             live.fire();
         }
-        live.sink.send(LiveKind::Started).await;
+        live.sink.send(live.sink.run.event(LiveKind::Started)).await;
         live
     }
 
@@ -156,12 +160,13 @@ impl LiveTurn {
 
     pub(crate) async fn update(&self, update: &AgentResponseUpdate) {
         let update = update_without_raw(update);
-        self.sink.send(LiveKind::Update(Box::new(update))).await;
+        let event = self.sink.run.event(LiveKind::Update(Box::new(update)));
+        self.sink.send(event).await;
     }
 
-    /// Sends the end, and waits a moment for all that is on its way.
-    pub(crate) async fn end(self) {
-        self.sink.end().await;
+    /// Sends the end with the digest of the answer, and waits a moment for all that is on its way.
+    pub(crate) async fn end(self, answer: String) {
+        self.sink.end(answer).await;
     }
 
     fn fire(&self) {

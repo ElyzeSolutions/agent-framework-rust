@@ -2207,6 +2207,9 @@ framework, so a .NET program cannot read it.
 - The notes about a turn go away when the scheduler gives out the state that has the turn. A `delete` with a journal ends the
   conversation first, and the entity then sends itself the signal `forget_notes`, which removes the notes from before the delete. It comes
   again until the store has done it. Without a journal there is no signal.
+- Two workers can come to the end of one turn when a delivery gets lost, and only one answer is saved. The end of a live stream has the
+  digest of its answer, and a reader gets only the end of the saved one. A stream can also stop without an end, so a program reads the
+  answer after it.
 - An item that `Runner` runs keeps its place until its code ends, also when the caller drops the request. `stop` waits for it.
 - The live events have a number for each run of a turn. So a reader that comes back after a long time changes to the new run, and a late
   event of an older run does not count.

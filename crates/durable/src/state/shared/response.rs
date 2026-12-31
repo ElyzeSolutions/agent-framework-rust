@@ -8,6 +8,7 @@ use base64::engine::general_purpose::STANDARD;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::super::canonical::snapshot_digest;
 use super::super::check::check_response;
 use super::message::{message_to_shared, messages_to_core};
 use super::{Names, Owner, has_profile, pack, unpack, usage_to_core, usage_to_shared};
@@ -48,6 +49,11 @@ impl StoredResponse {
             core.insert("value".to_owned(), value);
         }
         Self::from_core(core)
+    }
+
+    /// Names this answer. Another answer to the same request has another one.
+    pub(crate) fn digest(&self) -> String {
+        snapshot_digest(&self.0)
     }
 
     /// Takes an answer in the JSON of the framework, for example one that came through the scheduler.

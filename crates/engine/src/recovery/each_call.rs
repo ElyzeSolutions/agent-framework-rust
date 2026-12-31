@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::transcript::{Entry, MessageList, Origin, Transcript};
 use agent_framework_core::types::{
-    ChatResponse, ChatResponseUpdate, Error, ErrorKind, Letters, Message, Result, Role, spaced_json,
+    ChatResponse, ChatResponseUpdate, Error, ErrorKind, Letters, Message, Raw, Result, Role,
+    spaced_json,
 };
 use agent_framework_core::{
     BoxFuture, ChatContext, Middleware, MiddlewareFuture, Next, Session, StreamWatch, keys,
@@ -295,7 +296,10 @@ impl Saver {
         call.response = response.clone();
         call.response.response_id = None;
         let accepted = self.service_keeps.then(|| response.clone());
-        Shared::save(&self.shared, self.gate.as_ref(), call, accepted).await?;
+        let held = Shared::save(&self.shared, self.gate.as_ref(), call, accepted).await?;
+        if let Some(held) = held {
+            response.raw.append(Raw::new(held));
+        }
         if !self.service_keeps {
             // The history has the request and the answer, so the loop sends only what comes after them.
             response.conversation_id = Some(LOCAL_HISTORY_CONVERSATION.to_owned());
@@ -355,20 +359,22 @@ impl Shared {
         history.splice(place..place, new);
     }
 
-    /// Saves now, or when the gate opens. `accepted` is the answer that the service keeps: it goes with the error of a save.
+    /// Saves now, or when the gate opens. `accepted` is the answer that the service keeps: it goes with the error of a save. It gives a
+    /// value when the save still waits.
     async fn save(
         shared: &Arc<Self>,
         gate: Option<&SaveGate>,
         mut call: SavedCall,
         accepted: Option<ChatResponse>,
-    ) -> Result<()> {
+    ) -> Result<Option<HeldBack>> {
         shared.keep_start(&call);
         let with_answer = |error: Error| match accepted {
             Some(answer) => error.with_detail(AcceptedAnswer(answer)),
             None => error,
         };
         let Some(gate) = gate else {
-            return shared.save_now(&call).await.map_err(with_answer);
+            let saved = shared.save_now(&call).await;
+            return saved.map(|()| None).map_err(with_answer);
         };
         let over = Over(Arc::default());
         let answer = HeldAnswer::new(call.response.messages.clone());
@@ -380,14 +386,20 @@ impl Shared {
         let shared = Arc::clone(shared);
         shared.progress().waiting.push(waiting);
         let allowed = answer.clone();
+        let is_saved = Arc::new(AtomicBool::new(false));
+        let done = Arc::clone(&is_saved);
         gate.save_answer(answer, async move {
             let _over = over;
             if let Some(messages) = allowed.changed() {
                 call.response.messages = messages;
             }
-            shared.save_now(&call).await.map_err(with_answer)
+            shared.save_now(&call).await.map_err(with_answer)?;
+            done.store(true, Ordering::Release);
+            Ok(())
         })
-        .await
+        .await?;
+        let held = HeldBack(is_saved);
+        Ok((!held.is_saved()).then_some(held))
     }
 
     /// Saves in all histories, and then marks the results as saved. A result that one history does not have stays in the record.
@@ -441,6 +453,16 @@ impl Shared {
 
     fn progress(&self) -> MutexGuard<'_, Progress> {
         self.progress.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// On an answer whose save waited behind a gate. While it waits, no history has the question. The check of one model call opens its
+/// gate before the loop sees the answer, and the check of a run opens it after the run.
+pub(super) struct HeldBack(Arc<AtomicBool>);
+
+impl HeldBack {
+    pub(super) fn is_saved(&self) -> bool {
+        self.0.load(Ordering::Acquire)
     }
 }
 

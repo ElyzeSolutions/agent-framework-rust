@@ -1,0 +1,54 @@
+[package]
+name = "examples"
+description = "Short programs that show how to use Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+# Each file in `tests` belongs to the program with the same name.
+autotests = false
+
+[dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-anthropic.workspace = true
+agent-framework-rust-core = { workspace = true, features = ["schema"] }
+agent-framework-rust-declarative.workspace = true
+agent-framework-rust-harness.workspace = true
+agent-framework-rust-hosting = { workspace = true, features = ["axum"] }
+agent-framework-rust-hosting-openai = { workspace = true, features = ["axum"] }
+agent-framework-rust-mcp.workspace = true
+agent-framework-rust-ollama.workspace = true
+agent-framework-rust-openai.workspace = true
+agent-framework-rust-orchestrations.workspace = true
+agent-framework-rust-workflows.workspace = true
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+futures-util.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread"] }
+
+[dev-dependencies]
+agent-framework-rust-testkit.workspace = true
+axum = { version = "0.8", default-features = false, features = ["json"] }
+tempfile = "3"
+
+# The rules of the workspace, but these programs print.
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+unused_qualifications = "deny"
+
+[lints.clippy]
+pedantic = { level = "deny", priority = -1 }
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+clone_on_ref_ptr = "deny"
+dbg_macro = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"

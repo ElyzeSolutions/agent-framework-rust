@@ -173,7 +173,7 @@ impl Writer {
                 })?;
                 self.media(part)?;
             }
-            ContentKind::ApprovalRequest(request) => self.ask(request),
+            ContentKind::ApprovalRequest(request) => self.ask(content, request),
             ContentKind::ApprovalResponse(response) => self.decision(response),
             ContentKind::ShellCall(call) => self.shell_call(content, call),
             ContentKind::ShellResult(result) => self.shell_result(content, result),

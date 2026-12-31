@@ -264,6 +264,7 @@ impl TestAgent {
     }
 
     async fn save(&self, mut turn: Turn, left: Vec<Message>, answer: &LoopAnswer) -> Result<()> {
+        let left = left.into_iter().chain(answer.recalled.clone());
         turn.input.splice(0..0, left);
         let session = turn.session.clone();
         let response: &ChatResponse = &answer.response;

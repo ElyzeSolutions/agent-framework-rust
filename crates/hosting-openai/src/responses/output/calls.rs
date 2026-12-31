@@ -249,8 +249,11 @@ impl Writer {
     }
 
     /// The question whether a call may run. The API has it only for tools of an MCP server, so a function looks like one.
-    pub(super) fn ask(&mut self, request: &ApprovalRequest) {
-        let call = match &request.function_call.kind {
+    /// An argument that the program sets has a text in place of its value.
+    pub(super) fn ask(&mut self, content: &Content, request: &ApprovalRequest) {
+        let shown = content.shown_call();
+        let shown = shown.as_deref().unwrap_or(&request.function_call);
+        let call = match &shown.kind {
             ContentKind::FunctionCall(call) => (
                 call.server_name.as_deref(),
                 call.name.as_str(),

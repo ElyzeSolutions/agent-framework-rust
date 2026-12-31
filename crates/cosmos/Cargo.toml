@@ -47,7 +47,7 @@ uuid.workspace = true
 # The tests always need the features.
 agent-framework-rust-cosmos = { path = ".", features = ["checkpoints", "journal"] }
 agent-framework-rust-durable.workspace = true
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-testkit = { workspace = true, features = ["agent"] }
 agent-framework-rust-vectors = { workspace = true, features = ["conformance"] }
 agent-framework-rust-workflows.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }

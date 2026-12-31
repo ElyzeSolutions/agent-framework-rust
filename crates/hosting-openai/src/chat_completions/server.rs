@@ -6,7 +6,7 @@ use std::task::{Context, Poll};
 use agent_framework_core::types::{Error, JsonMap, Result};
 use agent_framework_core::{AgentStream, StopToken};
 use agent_framework_hosting::{
-    AgentState, HostError, HostResult, OpenSession, Outlet, Owner, Work,
+    AgentState, HostError, HostResult, OpenSession, Outlet, Owner, Work, unless_stopped,
 };
 use futures_util::stream::BoxStream;
 use futures_util::{Stream, StreamExt as _};
@@ -118,7 +118,7 @@ impl ChatCompletionsServer {
         let work = Work::start(stop.clone(), |out| async move {
             out.send(chunks.start()).await;
             let end = async {
-                let agent = agent.agent().await?;
+                let agent = unless_stopped(&stop, agent.agent()).await?;
                 let read = async |run: AgentStream| follow(run, &mut chunks, &out).await;
                 session.run(&*agent, run.into(), &stop, read).await
             };

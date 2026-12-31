@@ -17,6 +17,8 @@ fn content() -> ContentToProcess {
         name: "TestApp".to_owned(),
         version: "1.0".to_owned(),
     };
+    let place = PolicyLocation::new(PolicyLocation::APPLICATION, "app-123");
+    let protected = ProtectedAppMetadata::new(&app.name, &app.version, place);
     let content = PurviewContent::text("Test content");
     ContentToProcess::new(
         vec![ContentEntry::conversation(
@@ -27,11 +29,7 @@ fn content() -> ContentToProcess {
         ActivityMetadata::new(Activity::UPLOAD_TEXT),
         DeviceMetadata::default(),
         app,
-        ProtectedAppMetadata::new(
-            app.name.clone(),
-            app.version.clone(),
-            PolicyLocation::new(PolicyLocation::APPLICATION, "app-123"),
-        ),
+        protected,
     )
 }
 

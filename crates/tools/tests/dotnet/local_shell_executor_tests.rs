@@ -65,6 +65,7 @@ fn as_ai_function_default_description_reflects_configured_shell_async() {
         let state = match mode {
             ShellMode::Persistent => "persistent session",
             ShellMode::Stateless => "fresh subprocess",
+            other => panic!("{other:?} is new"),
         };
         for part in [name, syntax, state, "8192 bytes"] {
             assert!(text.contains(part), "{part} in {text}");

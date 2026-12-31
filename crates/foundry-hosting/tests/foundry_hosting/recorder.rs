@@ -97,6 +97,7 @@ impl StateStore for Recorded {
             WriteRule::Always => "set",
             WriteRule::New => "create",
             WriteRule::Same(_) => "replace",
+            other => panic!("{other:?} is new"),
         };
         Box::pin(async move {
             let line = format!("{kind} {key}");

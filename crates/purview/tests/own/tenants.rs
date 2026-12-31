@@ -49,17 +49,15 @@ fn client(credential: impl TokenCredential + 'static) -> (FakeTransport, Purview
 
 fn question(tenant: &str) -> ProcessContentRequest {
     let (name, version) = ("Test App".to_owned(), "1.0".to_owned());
+    let place = PolicyLocation::new(PolicyLocation::APPLICATION, "app");
+    let protected = ProtectedAppMetadata::new(&name, &version, place);
     let text = PurviewContent::text("Hello");
     let content = ContentToProcess::new(
         vec![ContentEntry::conversation("message", text, "Test")],
         ActivityMetadata::new(Activity::UPLOAD_TEXT),
         DeviceMetadata::default(),
         AppMetadata { name, version },
-        ProtectedAppMetadata::new(
-            name.clone(),
-            version.clone(),
-            PolicyLocation::new(PolicyLocation::APPLICATION, "app"),
-        ),
+        protected,
     );
     ProcessContentRequest::new(content, USER, tenant)
 }

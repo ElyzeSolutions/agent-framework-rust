@@ -98,7 +98,7 @@ async fn only_the_one_with_the_turn_moves_the_chat_on() {
                     round_index,
                     participant_name,
                 } => Some((round_index, participant_name)),
-                GroupChatEvent::ResponseReceived { .. } => None,
+                _ => None,
             }
         }
         _ => None,

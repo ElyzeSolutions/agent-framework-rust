@@ -74,7 +74,7 @@ impl TelegramOrigin {
     /// A new message to this place.
     pub(crate) fn say(&self, text: &str) -> TelegramOperation {
         let fields = [("chat_id", self.chat_id.into()), ("text", text.into())];
-        self.here(TelegramOperation::new("sendMessage", fields))
+        self.here(TelegramOperation::of("sendMessage", fields))
     }
 
     /// Puts a new message into the topic of the person.

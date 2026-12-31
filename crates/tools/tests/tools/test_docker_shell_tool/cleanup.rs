@@ -1,5 +1,7 @@
 //! The end of commands that do not end by themselves.
 
+use agent_framework_testkit::in_another_process;
+
 use super::*;
 use crate::records::Records;
 
@@ -72,6 +74,11 @@ async fn test_docker_cancellation_stops_cleanup_process() {
 
 #[tokio::test]
 async fn test_run_stateless_timeout_reaps_container_when_kill_fails() {
+    // The log has the words of Docker only when the process allows private data.
+    let test = "test_docker_shell_tool::cleanup::test_run_stateless_timeout_reaps_container_when_kill_fails";
+    if !in_another_process(test, &[("ENABLE_SENSITIVE_DATA", "true")]) {
+        return;
+    }
     let records = Records::start();
     let docker = Docker::new();
     docker.set("fail-kill", "no");

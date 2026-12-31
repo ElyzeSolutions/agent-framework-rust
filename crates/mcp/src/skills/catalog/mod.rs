@@ -77,6 +77,7 @@ impl Setup {
     /// Who may see an answer. An answer for one person must not go into a cache for all.
     fn scope_of(&self, scope: Option<Scope>, has_key: bool, method: &str) -> Result<Scope> {
         let scope = scope.unwrap_or_else(|| {
+            // Safe in a log: `method` is the name of a request.
             debug!("The {method} answer of an MCP server does not say who may see it");
             // When each person has a sign-in, the answer can depend on it.
             let has_persons = !has_key && self.server.core().settings.credentials.is_some();

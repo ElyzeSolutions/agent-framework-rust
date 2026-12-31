@@ -1,6 +1,7 @@
 //! The rounds of one run.
 
 use agent_framework_agent::{HistoryMode, OwnKeys, Providers, RunEnd};
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Content, Error, ErrorKind, Message, Result,
     merge_properties,
@@ -460,7 +461,7 @@ fn stop_late(stop: &StopToken, meter: Option<&Meter>) -> Error {
 
 async fn close(reply: &mut AgentStream) {
     if let Err(error) = reply.close().await {
-        tracing::warn!(%error, "a round did not end well after the time of the loop was over");
+        tracing::warn!(error = %log_text(&error), "a round did not end well after the time of the loop was over");
     }
 }
 

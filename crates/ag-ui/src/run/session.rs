@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+use agent_framework_core::telemetry::{log_private, log_text};
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{Agent, Session, keys};
 use serde_json::Value;
@@ -102,7 +103,7 @@ impl RunSession {
         let mut state = match self.session.state() {
             Ok(state) => state,
             Err(error) => {
-                tracing::error!(%error, "the state of a session has no JSON form; the snapshot is saved without it");
+                tracing::error!(error = %log_text(&error), "the state of a session has no JSON form; the snapshot is saved without it");
                 return None;
             }
         };
@@ -182,8 +183,9 @@ fn warn_refused(mut names: Vec<&String>) {
     };
     let short = |name: &&String| format!("'{}'", name.chars().take(120).collect::<String>());
     let shown: Vec<_> = names.iter().take(5).map(short).collect();
+    // Safe in a log: `more` is a number.
     tracing::warn!(
         "Ignoring client Shared State {}{more}: it carries tool approval authority, which is server-owned.",
-        shown.join(", ")
+        log_private(&shown.join(", "))
     );
 }

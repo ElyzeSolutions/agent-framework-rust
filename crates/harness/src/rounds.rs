@@ -2,6 +2,7 @@
 //!
 //! The reader sees one run: live updates, one sum of the tokens, and one final answer.
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, CumulativeUsageProjector, Error, ErrorKind, Message,
     Result, merge_properties,
@@ -101,7 +102,7 @@ impl Rounds {
                 if let Some(mut reply) = context.reply.take()
                     && let Err(second) = reply.close().await
                 {
-                    tracing::warn!(error = %second, "a round did not end well after a middleware failed");
+                    tracing::warn!(error = %log_text(&second), "a round did not end well after a middleware failed");
                 }
                 return Err(error);
             }

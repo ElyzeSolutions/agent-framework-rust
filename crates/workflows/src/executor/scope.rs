@@ -156,6 +156,7 @@ impl Scope {
 
     pub(super) fn ask(&self, id: &str, question: DataValue, answer: DataType) {
         if !self.executor.can_answer(question.data_type(), &answer) {
+            // Safe in a log: `answer` is the name of a type.
             warn!(
                 executor_id = %self.id,
                 "Executor '{}' requested info of type {} with expected response type {answer}, but no matching response handler \

@@ -6,6 +6,8 @@ use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::ErrorKind;
 use agent_framework_exporters::{Compression, Setup};
 
+use opentelemetry_sdk::metrics::Temporality;
+
 use super::settings;
 
 const ENDPOINT: (&str, &str) = ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4317");
@@ -33,6 +35,24 @@ fn a_variable_for_one_kind_of_telemetry_wins_over_the_common_one() {
 }
 
 #[test]
+fn the_variables_know_deflate_and_the_form_of_the_sums() {
+    let settings = settings(&[
+        ENDPOINT,
+        ("OTEL_EXPORTER_OTLP_COMPRESSION", "deflate"),
+        ("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE", "Delta"),
+    ]);
+    let targets = Setup::new().plan(&settings).unwrap().targets;
+    for target in &targets {
+        assert_eq!(target.compression, Compression::Deflate);
+        assert_eq!(target.temporality, Temporality::Delta);
+    }
+    let program = Setup::new().otlp_compression(Compression::None);
+    for target in program.plan(&settings).unwrap().targets {
+        assert_eq!(target.compression, Compression::None);
+    }
+}
+
+#[test]
 fn an_address_without_a_scheme_is_safe_for_grpc() {
     let endpoint = |variables: &[(&str, &str)]| {
         let setup = Setup::new().otlp_endpoint("collector:4317");
@@ -54,6 +74,7 @@ fn a_wrong_value_is_an_error_that_does_not_show_it() {
         ("OTEL_EXPORTER_OTLP_ENDPOINT", "ftp://key-7@host"),
         ("OTEL_EXPORTER_OTLP_PROTOCOL", "key-7"),
         ("OTEL_EXPORTER_OTLP_COMPRESSION", "key-7"),
+        ("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE", "key-7"),
         ("OTEL_EXPORTER_OTLP_TIMEOUT", "key-7"),
         ("OTEL_EXPORTER_OTLP_HEADERS", "a=key-7%0a"),
     ];

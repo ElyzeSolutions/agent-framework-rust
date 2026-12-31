@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::transcript::{CharacterEstimate, GroupKind, MessageList, Tokenizer};
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{
@@ -195,7 +196,8 @@ impl SummarizationStrategy {
             Err(error) if error.kind() == ErrorKind::Cancelled => return Err(error),
             Err(error) => {
                 tracing::warn!(
-                    "Skipping summarization compaction: summary generation failed ({error})."
+                    "Skipping summarization compaction: summary generation failed ({}).",
+                    log_text(&error)
                 );
                 self.failed();
                 return Ok(None);

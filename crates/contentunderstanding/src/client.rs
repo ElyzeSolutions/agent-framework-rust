@@ -4,7 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::types::{Error, ErrorKind, Result, ServiceFacts};
 use agent_framework_transport::{Transport, TransportErrorKind, TransportRequest};
 use bytes::Bytes;
 use http::header::{CONTENT_TYPE, RETRY_AFTER};
@@ -363,7 +363,10 @@ fn refused(text: &str, status: Option<StatusCode>, error: Option<ServiceError>) 
         (None, Some(message)) => format!("{text}: {message}"),
         (Some(code), Some(message)) => format!("{text}: ({code}) {message}"),
     };
-    failed(text).with_detail(ServiceFailure { status, code })
+    let facts = ServiceFacts::new(status.map(|status| status.as_u16()));
+    failed(text)
+        .with_detail(facts.with_code(code.as_deref()))
+        .with_detail(ServiceFailure { status, code })
 }
 
 /// The query of an address can be the key of a file, and the service can repeat the address. So all behind a `?` goes, up to the end of the

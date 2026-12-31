@@ -133,6 +133,7 @@ async fn prepare<W: Hosted>(
     work.tools.append(&mut turn.tools);
     let middleware = turn.take_middleware();
     if !(turn.instructions.is_empty() && middleware.chat.is_empty() && middleware.tool.is_empty()) {
+        // Safe in a log: `title` is the name of the workflow.
         warn!(
             workflow = work.agent.workflow().title(),
             "A context provider of a workflow added instructions or middleware. They are not used."

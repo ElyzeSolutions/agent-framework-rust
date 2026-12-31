@@ -11,8 +11,9 @@ use serde_json::{Value, json};
 
 use super::wrong;
 
-/// The names of the calls without a result, by the id of the call. An id can come again later in a conversation.
-type Open<'a> = HashMap<&'a str, VecDeque<&'a str>>;
+/// The framework ids and the names of the calls without a result, by the id of the provider. An id can come again later in a
+/// conversation, and also in the same answer.
+type Open<'a> = HashMap<&'a str, VecDeque<(Option<&'a str>, &'a str)>>;
 
 pub(super) fn write<'a>(
     instructions: Option<String>,
@@ -27,7 +28,8 @@ pub(super) fn write<'a>(
             .iter()
             .filter_map(Content::as_function_call)
         {
-            open.entry(&call.call_id).or_default().push_back(&call.name);
+            let calls = open.entry(&call.call_id).or_default();
+            calls.push_back((call.id.as_deref(), &call.name));
         }
         match message.role.as_str() {
             "system" | "developer" => out.push(system(message.text())),
@@ -127,10 +129,15 @@ fn assistant(message: &Message) -> Value {
     out
 }
 
-/// Ollama knows a result by the name of its tool and not by an id. So the result gets the name of the oldest open call with its id.
+/// Ollama knows a result by the name of its tool and not by an id. So the result gets the name of its call:
+/// the one with its framework id, else the oldest open one with its id.
 fn tool<'a>(result: &'a FunctionResult, open: &mut Open<'a>) -> Value {
-    let calls = open.get_mut(result.call_id.as_str());
-    let name = calls.and_then(VecDeque::pop_front).unwrap_or_default();
+    let call = open.get_mut(result.call_id.as_str()).and_then(|calls| {
+        let own = result.id.as_deref();
+        let exact = calls.iter().position(|(id, _)| id.is_some() && *id == own);
+        calls.remove(exact.unwrap_or_default())
+    });
+    let name = call.map_or("", |(_, name)| name);
     json!({"role": Role::TOOL.as_str(), "content": text(result), "tool_name": name})
 }
 

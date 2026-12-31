@@ -241,3 +241,27 @@ fn the_name_of_the_product_goes_out_when_nobody_forbids_it() {
         assert_eq!(headers.contains_key("user-agent"), is_named, "{switch}");
     }
 }
+
+/// A call with an id of the provider and one of the framework, and its result.
+fn call_and_result(id: &str, call_id: &str, tool: &str, text: &str) -> [Content; 2] {
+    let mut call = Content::function_call(call_id, tool, "{}");
+    call.as_function_call_mut().unwrap().id = Some(id.to_owned());
+    let mut result = Content::function_result(call_id, text);
+    result.as_function_result_mut().unwrap().id = Some(id.to_owned());
+    [call, result]
+}
+
+#[test]
+fn a_result_has_the_name_of_its_own_call() {
+    let [weather, sunny] = call_and_result("1", "x", "weather", "sunny");
+    let [balance, hundred] = call_and_result("2", "x", "balance", "100");
+    let sent = messages(vec![
+        assistant(vec![weather, balance]),
+        Message::tool(vec![hundred, sunny]),
+    ]);
+    let expected = [
+        json!({"role": "tool", "content": "100", "tool_name": "balance"}),
+        json!({"role": "tool", "content": "sunny", "tool_name": "weather"}),
+    ];
+    assert_eq!(sent[1..], expected);
+}

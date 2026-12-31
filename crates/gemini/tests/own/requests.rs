@@ -363,3 +363,32 @@ fn calls_in_several_messages_go_out_as_one_turn() {
         ])
     );
 }
+
+/// A call with an id of the provider and one of the framework, and its result.
+fn call_and_result(id: &str, call_id: &str, tool: &str, text: &str) -> [Content; 2] {
+    let mut call = Content::function_call(call_id, tool, "{}");
+    call.as_function_call_mut().unwrap().id = Some(id.to_owned());
+    let mut result = Content::function_result(call_id, text);
+    result.as_function_result_mut().unwrap().id = Some(id.to_owned());
+    [call, result]
+}
+
+#[test]
+fn a_result_has_the_name_of_its_own_call() {
+    let [weather, sunny] = call_and_result("1", "x", "weather", "sunny");
+    let [balance, hundred] = call_and_result("2", "x", "balance", "100");
+    let messages = vec![
+        Message::user("Look."),
+        assistant(vec![weather, balance]),
+        Message::tool(vec![sunny, hundred]),
+    ];
+    let body = crate::service::body_of(messages, ChatOptions::default());
+    let results = body["contents"][2]["parts"].as_array().unwrap().iter();
+    let results = results.map(|part| {
+        let answer = &part["functionResponse"];
+        (answer["name"].clone(), answer["response"]["result"].clone())
+    });
+    let expected = [("weather", "sunny"), ("balance", "100")];
+    let expected = expected.map(|(name, text)| (json!(name), json!(text)));
+    assert_eq!(results.collect::<Vec<_>>(), expected);
+}

@@ -2,7 +2,7 @@
 
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::ErrorKind;
-use agent_framework_core::{ChatClient, Instructions};
+use agent_framework_core::{Agent as _, ChatClient};
 use agent_framework_openai::client::Environment;
 use agent_framework_openai::completions::{
     OpenAiChatCompletionClient, OpenAiChatCompletionClientBuilder,
@@ -10,7 +10,7 @@ use agent_framework_openai::completions::{
 use http::{HeaderMap, HeaderValue};
 use serde_json::{json, to_value};
 
-use crate::completions::{self, send};
+use crate::completions::send;
 use crate::requests::{Service, hello};
 
 fn environment() -> Environment {
@@ -29,16 +29,6 @@ fn is_chat_client(_: &impl ChatClient) {}
 fn test_headers() -> HeaderMap {
     let value = HeaderValue::from_static("test-guid");
     HeaderMap::from_iter([("x-unit-test".parse().unwrap(), value)])
-}
-
-/// Python also has a raw client. Here the layers are around the client, so there is one kind.
-#[test]
-fn test_agent_accepts_openai_chat_completion_clients() {
-    let agent = ChatAgent::builder(completions::client()).instructions("test agent");
-    let agent = agent.build().unwrap();
-    assert_eq!(agent.client().info().model.as_deref(), Some("test-model"));
-    let instructions = agent.options().instructions.clone();
-    assert_eq!(instructions, Some(Instructions::Text("test agent".into())));
 }
 
 #[test]
@@ -124,4 +114,13 @@ fn test_serialize_with_org_id() {
     assert_eq!(settings["model"], "test_model");
     assert_eq!(settings["org_id"], "test_org_id");
     assert!(settings.get("header_names").is_none());
+}
+
+#[test]
+fn test_agent_accepts_openai_chat_completion_clients() {
+    let client = from(environment()).build().unwrap();
+    let agent = ChatAgent::builder(client).instructions("test agent");
+    let agent = agent.build().unwrap();
+    assert_eq!(agent.client().info().model.as_deref(), Some("test_model"));
+    assert!(!agent.info().id.is_empty());
 }

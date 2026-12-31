@@ -609,11 +609,13 @@ dependencies = [
 name = "agent-framework-rust-evaluation"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-harness",
  "agent-framework-rust-skills",
  "agent-framework-rust-testkit",
  "futures-util",
+ "serde",
  "serde_json",
  "tokio",
 ]
@@ -1262,6 +1264,7 @@ dependencies = [
 name = "agent-framework-rust-testkit"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
  "agent-framework-rust-transport",

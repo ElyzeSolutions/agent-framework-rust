@@ -22,7 +22,7 @@ mod store;
 
 pub use agent_framework_engine::STOPPED_ANSWER;
 pub use agent_tool::{AgentTool, child_values};
-pub use chat::{ChatAgent, ChatAgentBuilder, OwnKeys, SaveStoppedRuns, run_end};
+pub use chat::{ChatAgent, ChatAgentBuilder, OwnKeys, RunToolSources, SaveStoppedRuns, run_end};
 pub use history::{FileHistory, SessionHistory, new_messages, remove_finished_approvals};
 pub use outside::{finish_run, with_middleware};
 pub use provided::ProvidedAgent;

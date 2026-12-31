@@ -6,8 +6,10 @@ mod file;
 mod in_session;
 mod lines;
 mod overlap;
+mod stored_calls;
 
 pub(crate) use deferred::without_deferred_results;
+pub(crate) use stored_calls::{Stored, call_ids};
 
 pub use approvals::remove_finished_approvals;
 pub use file::FileHistory;

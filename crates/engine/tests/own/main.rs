@@ -7,6 +7,7 @@ mod equal_things;
 mod events;
 mod given_ids;
 mod hidden_arguments;
+mod hidden_halves;
 mod hostile_input;
 mod injection;
 mod late_messages;

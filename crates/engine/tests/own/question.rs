@@ -1,6 +1,6 @@
 //! A tool asks the caller a question. The answer must find the call, also in another process.
 
-use agent_framework_core::types::{Content, JsonMap, Message, Role};
+use agent_framework_core::types::{ConsentRequest, Content, JsonMap, Message, Role};
 use agent_framework_core::{Session, Tool, ToolError};
 use agent_framework_engine::answer_to;
 use agent_framework_testkit::{FakeAgent, FakeClient, answer, restored, results, say};
@@ -87,4 +87,34 @@ async fn a_question_beside_a_call_of_the_host_waits_for_both_answers() {
 #[test]
 fn a_part_that_names_no_call_has_no_answer() {
     assert_eq!(answer_to(&Content::text("no question"), "7"), None);
+}
+
+/// Without the ids, the program does not know which call needs the consent.
+#[tokio::test]
+async fn a_request_for_a_consent_has_the_ids_of_its_call() {
+    for own in [None, Some(""), Some("oa1")] {
+        let schema = json!({"type": "object"});
+        let mail = Tool::with_schema("mail", "", schema, move |_: JsonMap, _| {
+            let consent = ConsentRequest {
+                id: own.map(str::to_owned),
+                consent_link: "https://consent.example.com".to_owned(),
+            };
+            std::future::ready(Err::<String, _>(ToolError::NeedsInput(vec![
+                consent.into(),
+            ])))
+        });
+        let mut call = call("c1", "mail");
+        call.as_function_call_mut().unwrap().id = Some("occurrence".to_owned());
+        let client = FakeClient::new([answer(vec![call])]);
+        let agent = FakeAgent::new(&client, &[mail]);
+        let session = Session::new();
+        let played = agent.play("go", &session, false).await;
+        let requests = played.requests();
+        let json = requests[0].to_json();
+        let id = own.filter(|id| !id.is_empty()).unwrap_or("occurrence");
+        assert_eq!((&json["id"], &json["call_id"]), (&json!(id), &json!("c1")));
+        // The call has its result, so nobody waits for an answer.
+        assert!(answer_to(&requests[0], "yes").is_none());
+        assert_eq!(results(&played.response().messages).len(), 1);
+    }
 }

@@ -63,6 +63,20 @@ impl Run {
             return CallPurpose::Final(self.limit.unwrap_or(FinalReason::ModelCalls));
         }
         self.budget.model_calls += 1;
-        self.limit.map_or(CallPurpose::Turn, CallPurpose::Final)
+        self.purpose_now(CallPurpose::Turn)
+    }
+
+    /// What a call is for, when a limit can have been reached before its request was sent.
+    pub(crate) fn purpose_now(&self, purpose: CallPurpose) -> CallPurpose {
+        match (purpose, self.limit) {
+            (CallPurpose::Turn, Some(reason)) => CallPurpose::Final(reason),
+            _ => purpose,
+        }
+    }
+
+    /// The time was over before the request of a turn was sent, so the call became the last one.
+    pub(crate) fn end_time(&mut self) {
+        self.limit.get_or_insert(FinalReason::Time);
+        self.budget.is_truncated = true;
     }
 }

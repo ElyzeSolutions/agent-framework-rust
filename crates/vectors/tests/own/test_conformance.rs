@@ -40,7 +40,7 @@ async fn a_store_with_a_mistake_does_not_pass() {
     ];
     for (fault, check) in cases {
         let store = InMemoryStore::new();
-        let report = Suite::new().run(&FaultyStore { store, fault }).await;
+        let report = Suite::new().run(&FaultyStore::new(store, fault)).await;
         let failed = failed(&report);
         assert!(failed.contains(&check), "{fault:?}: only {failed:?} failed");
     }
@@ -48,10 +48,7 @@ async fn a_store_with_a_mistake_does_not_pass() {
 
 #[tokio::test]
 async fn a_check_goes_away_only_with_its_right_name() {
-    let store = FaultyStore {
-        store: InMemoryStore::new(),
-        fault: Fault::NoThreshold,
-    };
+    let store = FaultyStore::new(InMemoryStore::new(), Fault::NoThreshold);
     let report = Suite::new()
         .skip("search_threshold", "The service has no limit.")
         .run(&store)

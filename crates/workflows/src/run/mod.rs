@@ -10,7 +10,7 @@ use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, ResponseStream, StopToken, Tool, Values};
 
-pub(crate) use drive::fit_answer;
+pub(crate) use drive::{Hold, fit_answer};
 pub use result::WorkflowResult;
 
 use crate::{CheckpointStorage, DataValue, RunValues, Workflow, WorkflowData, WorkflowEvent};

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_core::transcript::{MessageList, Transcript};
-use agent_framework_core::types::{ChatResponse, ChatResponseUpdate};
+use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Message};
 use agent_framework_core::{
     ChatOptions, Compaction, Delivery, FinalReason, MessageSource, MiddlewareSet, ResponseStream,
     RunLimits, RunObserver, Session, StopToken, Values,
@@ -138,6 +138,9 @@ pub struct LoopAnswer {
     pub end: RunEnd,
     /// The conversation as the last model call got it, with all decisions of compaction. It does not have the last answer.
     pub conversation: Transcript,
+    /// Calls of an earlier run that got their results now, and that the conversation did not have. A history saves this message
+    /// before the input of the run: a service refuses a result without its call.
+    pub recalled: Option<Message>,
     /// Which messages of the conversation are new ones of the answer.
     pub(crate) made_places: crate::compacted::MadePlaces,
 }

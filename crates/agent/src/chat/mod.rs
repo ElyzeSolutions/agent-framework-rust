@@ -26,6 +26,7 @@ use agent_framework_engine::ToolLoop;
 pub use builder::ChatAgentBuilder;
 pub use finish::run_end;
 pub use setup::OwnKeys;
+pub use source::RunToolSources;
 pub use stopped::SaveStoppedRuns;
 
 use crate::{AgentTool, Providers};
@@ -160,6 +161,10 @@ impl ChatAgent {
 }
 
 impl Agent for ChatAgent {
+    fn runs_middleware(&self) -> bool {
+        true
+    }
+
     fn info(&self) -> &AgentInfo {
         &self.0.info
     }

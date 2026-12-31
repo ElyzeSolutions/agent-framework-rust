@@ -55,10 +55,12 @@ pub(crate) fn write(data: &mut JsonMap, removed: usize, now: DateTime<Utc>) -> R
     Ok(())
 }
 
-/// How many bytes the record adds to the state, for each count of removed messages.
+/// How many bytes the record changes the state, for each count of removed messages.
 pub(crate) struct Cost {
-    /// Everything but the digits of the count.
-    fixed: u64,
+    /// The new record without the digits of its count.
+    new: u64,
+    /// The record that is in the state now.
+    old: u64,
     before: i64,
 }
 
@@ -83,14 +85,16 @@ impl Cost {
         }
         let new = super::remove::size(&Value::from(next(&empty, 0, now)?))? - 1;
         Ok(Self {
-            fixed: (name + new).saturating_sub(old),
+            new: name + new,
+            old,
             before,
         })
     }
 
-    pub(crate) fn bytes(&self, removed: usize) -> u64 {
+    /// The size of the state with the new record. `size` is the one with the old record. The new record can be the smaller one.
+    pub(crate) fn size_of(&self, size: u64, removed: usize) -> u64 {
         let removed = i64::try_from(removed).unwrap_or(i64::MAX);
         let count = self.before.saturating_add(removed);
-        self.fixed + count.to_string().len() as u64
+        (size + self.new + count.to_string().len() as u64).saturating_sub(self.old)
     }
 }

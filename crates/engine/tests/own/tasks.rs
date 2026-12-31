@@ -65,6 +65,40 @@ async fn a_tool_that_panics_is_a_tool_that_failed() {
     assert!(exceptions.next().unwrap().contains("no such row"));
 }
 
+/// Each middleware sees the panic of a tool as an error. Nobody can check the text of a middleware that panics, so it stays away.
+#[tokio::test]
+async fn middleware_sees_a_panic_and_its_own_one_has_no_text() {
+    for is_of_tool in [true, false] {
+        let broken = tool("broken", &[], move |_| {
+            assert!(!is_of_tool, "SECRET");
+            "ok".to_owned()
+        });
+        let guard = from_fn(move |call: &mut ToolCall, next| {
+            Box::pin(async move {
+                let end = next.run(call).await;
+                assert!(end.is_err(), "SECRET");
+                Err(ToolError::message("checked"))
+            })
+        });
+        let client = FakeClient::new([answer(vec![call("1", "broken")]), say("done")]);
+        let play = Play::new(&client, options(&[broken]));
+        let play =
+            play.request(|request| request.middleware = MiddlewareSet::new().with_tool(guard));
+        let response = play.whole().await.unwrap().response;
+        let all = contents(&response.messages);
+        let mut exceptions = all
+            .iter()
+            .filter_map(|content| content.as_function_result()?.exception.as_deref());
+        let expected = if is_of_tool {
+            "checked"
+        } else {
+            "A middleware of the tool panicked."
+        };
+        assert_eq!(exceptions.next(), Some(expected));
+        assert!(!format!("{all:?}").contains("SECRET"));
+    }
+}
+
 /// The effect of a tool that was stopped while it worked is not known, whoever stopped it.
 #[tokio::test]
 async fn an_abort_says_which_neighbor_had_started() {

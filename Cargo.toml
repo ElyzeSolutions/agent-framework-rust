@@ -58,3 +58,7 @@ unwrap_used = "deny"
 
 [profile.dev]
 debug = "line-tables-only"
+
+# Its tests cut megabytes of text.
+[profile.dev.package.agent-framework-rust-blocks]
+opt-level = 2

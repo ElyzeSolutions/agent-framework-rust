@@ -83,6 +83,7 @@ impl Stop {
     pub(super) fn into_error(self, server: &str) -> Error {
         match self {
             Self::Problem(problem) => {
+                // Safe in a log: `problem` is one of the names of this crate, and `server` is only the host.
                 tracing::warn!(server, ?problem, "a sign-in at an MCP server failed");
                 let kind = match problem {
                     SignInProblem::NotReachable | SignInProblem::Unavailable => {

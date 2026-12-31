@@ -179,6 +179,7 @@ impl SignIn {
         };
         let Ok(tokens) = serde_json::from_str::<Tokens>(&text) else {
             let (server, problem) = (self.host(), SignInProblem::WrongRecord);
+            // Safe in a log: `problem` is one of the names of this crate, and `server` is only the host.
             tracing::warn!(server, ?problem, "a saved sign-in is not used");
             return Ok(None);
         };

@@ -159,7 +159,8 @@ impl Core {
         let closes = connection.closes();
         // The connection has a limit of its own. A process that starts slowly must not take the time of the lists.
         self.open(connection).await?;
-        let load = self.load_linked(connection, kinds, is_forced, closes);
+        // In a box, so that the future of the program stays small.
+        let load = Box::pin(self.load_linked(connection, kinds, is_forced, closes));
         self.in_discovery_time(&connection.pauses, load).await
     }
 

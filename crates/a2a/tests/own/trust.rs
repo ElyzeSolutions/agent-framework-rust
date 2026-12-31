@@ -1,7 +1,10 @@
 //! What another agent and another caller must not decide.
 
-use agent_framework_a2a::Answers;
-use agent_framework_a2a::protocol::{Message, Part, Role as WireRole, TaskState};
+use std::sync::Arc;
+
+use agent_framework_a2a::protocol::{ListTasksRequest, Message, Part, Role as WireRole, TaskState};
+use agent_framework_a2a::server::{InMemoryTaskStore, TaskStore};
+use agent_framework_a2a::{Answers, IsolatedTaskStore};
 use agent_framework_agent::SessionHistory;
 use agent_framework_core::types::Role;
 use agent_framework_core::{Agent as _, History, RunRequest};
@@ -18,7 +21,6 @@ fn as_the_user() -> Message {
 
 /// `docs/differences.md`: "An answer always has the role of the assistant."
 #[tokio::test]
-#[ignore = "T5: the text of a state keeps the role that the other agent wrote, so it can speak as the user"]
 async fn a_state_of_the_other_agent_never_speaks_as_the_user() {
     let mut wrong = Vec::new();
     for state in [
@@ -50,7 +52,6 @@ async fn a_state_of_the_other_agent_never_speaks_as_the_user() {
 
 /// A host that takes state from a screen refuses the keys that the agent names. See `Agent::provider_keys`.
 #[tokio::test]
-#[ignore = "T6: A2AAgent does not name the keys of its providers, so a screen can write their state"]
 async fn a_host_finds_the_keys_of_the_providers() {
     let builder = Remote::default().builder();
     let builder = builder.context_provider(History::new(SessionHistory::new()));
@@ -60,7 +61,6 @@ async fn a_host_finds_the_keys_of_the_providers() {
 }
 
 #[tokio::test]
-#[ignore = "T7: the token of the next page comes from the list of all callers, so it tells that others have tasks"]
 async fn a_list_does_not_tell_that_others_have_tasks() {
     let place = place(saying(), Answers::Tasks).await;
     for _ in 0..3 {
@@ -71,4 +71,33 @@ async fn a_list_does_not_tell_that_others_have_tasks() {
     assert_eq!(list["tasks"].as_array().unwrap().len(), 0);
     let next = list["nextPageToken"].as_str().unwrap_or_default();
     assert_eq!(next, "", "{list}");
+}
+
+/// The store has more tasks of others than one page can have, and they come first.
+#[tokio::test]
+async fn the_pages_of_a_caller_have_only_its_own_tasks() {
+    let store: Arc<dyn TaskStore> = Arc::new(InMemoryTaskStore::new());
+    let of = |caller: &str| IsolatedTaskStore::new(Arc::clone(&store), caller);
+    for (caller, count) in [("alice", 130), ("bob", 5)] {
+        for number in 0..count {
+            let task = task(&format!("t{number:03}"), "ctx", TaskState::Working);
+            of(caller).create(task).await.unwrap();
+        }
+    }
+    let mut request: ListTasksRequest = serde_json::from_value(json!({"pageSize": 2})).unwrap();
+    let mut pages = Vec::new();
+    for expected in ["2", "4", ""] {
+        let page = of("bob").list(&request).await.unwrap();
+        assert_eq!(page.next_page_token, expected);
+        assert_eq!(page.total_size, 5);
+        let ids = page.tasks.into_iter().map(|task| task.id);
+        pages.push(ids.collect::<Vec<_>>());
+        request.page_token = Some(page.next_page_token);
+    }
+    assert_eq!(
+        pages,
+        [vec!["t000", "t001"], vec!["t002", "t003"], vec!["t004"]]
+    );
+    request.page_token = Some("x".to_owned());
+    assert!(of("bob").list(&request).await.is_err());
 }

@@ -166,3 +166,38 @@ async fn a_stop_waits_for_running_items_and_takes_no_new_one() {
     assert!(matches!(late, Err(Fault::Redeliver)));
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
+
+/// A host can drop a request, for example when its caller is gone. The code goes on in its thread, so its place is not free.
+#[tokio::test]
+async fn a_dropped_request_keeps_its_place_until_its_work_ends() {
+    let (started, go) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+    let ended = Arc::new(AtomicU32::new(0));
+    let (tell, wait, count) = (Arc::clone(&started), Arc::clone(&go), Arc::clone(&ended));
+    let mut tasks = Tasks::new();
+    let handler = move |_: ActivityCall| -> Reply<Value> {
+        let (tell, wait, count) = (Arc::clone(&tell), Arc::clone(&wait), Arc::clone(&count));
+        Box::pin(async move {
+            tell.notify_one();
+            wait.notified().await;
+            count.fetch_add(1, Ordering::SeqCst);
+            Ok(Value::Null)
+        })
+    };
+    tasks.activity("slow", "", handler).unwrap();
+    let runner = Runner::new(Arc::new(tasks));
+    let request = tokio::spawn({
+        let runner = runner.clone();
+        async move { runner.activity("slow", "run-1", Value::Null).await }
+    });
+    in_time(started.notified()).await;
+    request.abort();
+    assert!(in_time(request).await.unwrap_err().is_cancelled());
+
+    let mut stop = tokio::spawn(async move { runner.stop(Duration::from_secs(60)).await });
+    let is_early = tokio::time::timeout(Duration::from_millis(100), &mut stop).await;
+    // Before the check, because the end of a test waits for its threads.
+    go.notify_one();
+    assert!(is_early.is_err(), "the work still runs");
+    in_time(stop).await.unwrap();
+    assert_eq!(ended.load(Ordering::SeqCst), 1);
+}

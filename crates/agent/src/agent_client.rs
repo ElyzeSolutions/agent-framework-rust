@@ -8,7 +8,7 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{
     Agent, AgentStream, ChatClient, ChatOptions, ChatRequest, ChatStream, ClientInfo, Delivery,
-    RunRequest, Session, Tool,
+    RunRequest, Session, Tool, share,
 };
 use agent_framework_engine::LOCAL_HISTORY_CONVERSATION;
 use futures_util::StreamExt as _;
@@ -69,14 +69,8 @@ impl AgentClient {
     ///
     /// For a [`ChatAgent`], [`ChatAgent::as_client`] also passes on what its model can do.
     pub fn new(agent: impl Agent + 'static) -> Self {
-        Self::of(Arc::new(agent))
-    }
-
-    /// A client of an agent that other parts use too. See [`AgentClient::new`].
-    #[must_use]
-    pub fn of(agent: Arc<dyn Agent>) -> Self {
         Self {
-            agent,
+            agent: share(agent, |it| it),
             model: None,
             info: ClientInfo::default(),
             bound: None,

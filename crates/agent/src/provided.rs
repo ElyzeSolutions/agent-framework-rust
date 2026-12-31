@@ -7,8 +7,8 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, ContentKind, Error, ErrorKind, Message, Result,
 };
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, BoxFuture, ChatOptions, ContextProvider, OwnState, RunRequest,
-    StreamWatch, Tool, Turn,
+    Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatOptions, ContextProvider, OwnState,
+    RunRequest, StreamWatch, Tool, Turn,
 };
 
 use crate::providers::with_additions;
@@ -92,6 +92,11 @@ impl Agent for ProvidedAgent {
 
     fn own_state(&self) -> Option<&dyn OwnState> {
         self.next.own_state()
+    }
+
+    /// The providers around the agent are no histories, see [`ProvidedAgent::new`]. So this is all.
+    fn setup(&self) -> Option<AgentSetup> {
+        self.next.setup()
     }
 
     fn runs_middleware(&self) -> bool {

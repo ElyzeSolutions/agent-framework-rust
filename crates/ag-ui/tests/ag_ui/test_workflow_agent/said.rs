@@ -17,8 +17,7 @@ async fn persons(stored: &Value, sent: &Value, answer: &Value) -> Value {
         ctx.ask_with_id::<_, DataValue>("input", "Say something".to_owned());
         Ok(())
     }));
-    let runner =
-        AgUiWorkflow::new(workflow).shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+    let runner = AgUiWorkflow::new(workflow).snapshots(Arc::<MemorySnapshots>::clone(&store));
     no_error(&OWNER.start(&runner).await);
     keep(&*store, "scope-a", "thread-a", &json!({"messages": stored})).await;
     let input = answers(&json!("input"), answer);

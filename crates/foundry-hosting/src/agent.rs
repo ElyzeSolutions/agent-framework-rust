@@ -5,7 +5,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Message, Result};
-use agent_framework_core::{Agent, BoxFuture, ChatOptions, IntoMessages};
+use agent_framework_core::{Agent, BoxFuture, ChatOptions, IntoMessages, share};
 
 use crate::InvalidHostedRequest;
 use crate::config::wrong;
@@ -153,13 +153,7 @@ impl<R: Send + Sync + 'static> AgentSource<R> {
     /// The agent is a workflow. The hosts for workflows also keep its saved states and its open questions.
     pub fn new<A: Agent + 'static>(agent: A) -> Result<Self> {
         refuse_workflow(&agent)?;
-        Ok(Self(Kind::Ready(Arc::new(agent))))
-    }
-
-    /// The same as [`new`](Self::new), for an agent that others use too.
-    #[must_use]
-    pub fn from_shared(agent: Arc<dyn Agent>) -> Self {
-        Self(Kind::Ready(agent))
+        Ok(Self(Kind::Ready(share(agent, |it| it))))
     }
 
     /// A new agent for each request, for example with tools that have the rights of its user.

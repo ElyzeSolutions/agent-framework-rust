@@ -16,7 +16,7 @@ use std::sync::Arc;
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{JsonMap, Result};
-use agent_framework_core::{Agent, BoxFuture, schema_of};
+use agent_framework_core::{Agent, BoxFuture, schema_of, share};
 use agent_framework_workflows::{Workflow, WorkflowCheckpoint};
 use schemars::JsonSchema;
 use serde_json::Value;
@@ -78,12 +78,16 @@ impl fmt::Debug for Entity {
 }
 
 impl Entity {
-    /// An agent. At the end the server closes the connections of its tools.
+    /// An agent. For a [`ChatAgent`], the screen shows the model and the instructions, and at the end the server closes the connections
+    /// of its tools.
+    ///
+    /// An agent in an `Arc` belongs to other parts of the program too, so the server closes nothing. Then tell the screen the facts with
+    /// [`model`](Self::model) and [`instructions`](Self::instructions).
     pub fn agent<A: Agent + 'static>(agent: A) -> Self {
         let chat_agent = (&agent as &dyn Any).downcast_ref::<ChatAgent>().cloned();
         let shown = chat_agent.as_ref().map(describe::chat_agent);
         let entity = Self::with(
-            EntityBody::Agent(Arc::new(agent)),
+            EntityBody::Agent(share(agent, |it| it)),
             shown.unwrap_or_default(),
         );
         // It ends the connections of its tools, for example to an MCP server.
@@ -94,13 +98,6 @@ impl Entity {
             }),
             None => entity,
         }
-    }
-
-    /// An agent that the program also uses elsewhere. The screen does not know its model and its instructions; tell it with
-    /// [`model`](Self::model) and [`instructions`](Self::instructions).
-    #[must_use]
-    pub fn shared_agent(agent: Arc<dyn Agent>) -> Self {
-        Self::with(EntityBody::Agent(agent), Shown::default())
     }
 
     /// A workflow. The screen shows the text of an error of its executors only when it was built with

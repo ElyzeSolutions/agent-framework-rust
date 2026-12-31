@@ -210,8 +210,15 @@ impl VectorHistory {
         }
         inner.ready.ensure(&inner.collection).await?;
         let mut records = Vec::with_capacity(messages.len());
+        let mut ids: HashMap<&str, usize> = HashMap::new();
         for message in messages {
-            records.push(HistoryRecord::new(inner, session, message)?);
+            let id = message.message_id.as_deref().filter(|id| !id.is_empty());
+            let before = id.map_or(0, |id| {
+                let count = ids.entry(id).or_default();
+                *count += 1;
+                *count - 1
+            });
+            records.push(HistoryRecord::new(inner, session, message, before)?);
         }
         let known = inner
             .collection

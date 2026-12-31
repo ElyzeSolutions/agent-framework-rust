@@ -79,19 +79,31 @@ pub(super) struct HistoryRecord {
 
 impl HistoryRecord {
     /// The record of a message, without its times and its vector.
-    pub(super) fn new(history: &Inner, session: &Session, message: &Message) -> Result<Self> {
-        // The key comes from the id of the message, so each message in the store needs one.
+    ///
+    /// `before` says how many messages before it in the same save have the same id. They are different messages, so each one gets a key
+    /// of its own.
+    pub(super) fn new(
+        history: &Inner,
+        session: &Session,
+        message: &Message,
+        before: usize,
+    ) -> Result<Self> {
+        // The key comes from the id of the message, so each message in the store needs one. An empty id says nothing.
         let mut message = message.clone();
-        let new_id = || Uuid::new_v4().to_string();
-        let message_id = message.message_id.get_or_insert_with(new_id).clone();
-        let identity = [
-            history.application.as_str(),
-            &history.tenant,
-            &history.agent,
-            &history.id,
-            session.id(),
-            &message_id,
+        let id = message.message_id.take().filter(|id| !id.is_empty());
+        let id = id.unwrap_or_else(|| Uuid::new_v4().to_string());
+        message.message_id = Some(id.clone());
+        let mut identity = vec![
+            history.application.clone(),
+            history.tenant.clone(),
+            history.agent.clone(),
+            history.id.clone(),
+            session.id().to_owned(),
+            id,
         ];
+        if before > 0 {
+            identity.push(before.to_string());
+        }
         let identity = serde_json::to_string(&identity)?;
         Ok(Self {
             id: Uuid::new_v5(&Uuid::NAMESPACE_URL, identity.as_bytes()).to_string(),

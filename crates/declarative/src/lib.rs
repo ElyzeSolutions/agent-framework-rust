@@ -6,6 +6,7 @@
 mod definition;
 mod factory;
 mod formula;
+mod state;
 mod value;
 mod yaml;
 
@@ -17,5 +18,6 @@ pub use definition::{
 };
 pub use factory::{AgentFactory, ClientRequest};
 pub use formula::{Formula, FormulaError, FormulaErrorKind};
+pub use state::{StateLimits, WorkflowState};
 pub use value::{Number, Record, Value};
 pub use yaml::from_yaml;

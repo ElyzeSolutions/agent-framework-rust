@@ -1,6 +1,6 @@
 //! The values that a definition may read as `Env.NAME`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use agent_framework_core::{Environment, Secret};
@@ -60,24 +60,50 @@ impl AllowedValues {
         self.0.keys().map(String::as_str)
     }
 
-    /// The value of a name.
-    pub(crate) fn get(&self, name: &str) -> Option<&Secret> {
-        self.0.get(name)
+    /// The names that the formulas of a definition read as `Env.NAME`. The program can compare them with what it allows.
+    ///
+    /// ```
+    /// use agent_framework_declarative::{AllowedValues, from_yaml};
+    ///
+    /// let definition = from_yaml("url: =Env.ENDPOINT & \"/v1\"\nnote: Env.OTHER is no formula")?;
+    /// assert!(AllowedValues::names_in(&definition).iter().eq(["ENDPOINT"]));
+    /// # Ok::<(), agent_framework_core::types::Error>(())
+    /// ```
+    #[must_use]
+    pub fn names_in(definition: &Value) -> BTreeSet<String> {
+        let mut names = BTreeSet::new();
+        add_names(definition, &mut names);
+        names
+    }
+
+    /// The values for a formula.
+    pub(crate) fn to_record(&self) -> Record {
+        let values = self.0.iter();
+        values
+            .map(|(name, value)| (name.as_str(), value.expose()))
+            .collect()
     }
 
     /// The value of a formula of an agent definition. It sees `Env` when there is an allowed value, and nothing else.
     pub(crate) fn evaluate(&self, formula: &Formula) -> Result<Value, FormulaError> {
         let mut names = Record::new();
-        if !self.0.is_empty() {
-            let mut used = std::collections::BTreeSet::new();
-            formula.add_fields_of("Env", &mut used);
-            let used = used
-                .into_iter()
-                .filter_map(|name| Some((self.get(&name)?.expose().to_owned(), name)));
-            let values: Record = used.map(|(value, name)| (name, value)).collect();
-            names.insert("Env", Value::Record(values));
+        if !self.0.is_empty() && formula.reads("Env") {
+            names.insert("Env", self.to_record());
         }
         formula.evaluate(&names)
+    }
+}
+
+fn add_names(value: &Value, names: &mut BTreeSet<String>) {
+    match value {
+        Value::Text(text) => {
+            if let Some(Ok(formula)) = Formula::of(text) {
+                formula.add_fields_of("Env", names);
+            }
+        }
+        Value::Record(record) => record.iter().for_each(|(_, value)| add_names(value, names)),
+        Value::Table(rows) => rows.iter().for_each(|row| add_names(row, names)),
+        _ => {}
     }
 }
 

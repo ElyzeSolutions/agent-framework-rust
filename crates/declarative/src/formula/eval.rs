@@ -7,6 +7,7 @@ use std::borrow::Cow;
 use std::cell::Cell;
 use std::cmp::Ordering;
 
+use super::Names;
 use super::convert;
 use super::error::{FormulaError, FormulaErrorKind};
 use super::functions::Call;
@@ -23,7 +24,7 @@ pub(super) type Evaluated<'v> = Result<Cow<'v, Value>, FormulaError>;
 /// The names that a formula sees.
 #[derive(Clone, Copy)]
 pub(super) struct Context<'v> {
-    names: &'v Record,
+    names: &'v dyn Names,
     /// A name or a field that is not there is blank.
     is_lenient: bool,
     row: Option<&'v Row<'v>>,
@@ -38,7 +39,7 @@ struct Row<'v> {
 
 pub(super) fn evaluate(
     expr: &Expr,
-    names: &Record,
+    names: &dyn Names,
     is_lenient: bool,
 ) -> Result<Value, FormulaError> {
     let work = Cell::new(0);
@@ -183,7 +184,7 @@ impl<'v> Context<'v> {
             }
             next = row.outer;
         }
-        self.names.get(name)
+        self.names.find(name)
     }
 
     fn missing(self, name: &str, at: usize) -> Evaluated<'v> {

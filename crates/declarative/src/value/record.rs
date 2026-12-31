@@ -46,7 +46,6 @@ impl Record {
     }
 
     /// The value of a name. A new name gets a blank one.
-    #[expect(dead_code, reason = "the state of a workflow will use it")]
     pub(crate) fn entry(&mut self, name: &str) -> &mut Value {
         self.0.entry(name.to_owned()).or_insert(Value::Blank)
     }

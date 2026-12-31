@@ -17,7 +17,7 @@ use std::fmt;
 use std::sync::Arc;
 
 pub use error::{FormulaError, FormulaErrorKind};
-#[expect(unused_imports, reason = "the state of a workflow will use it")]
+#[expect(unused_imports, reason = "the actions of a workflow will use it")]
 pub(crate) use functions::text_of_message;
 
 use crate::value::{Record, Value};
@@ -76,42 +76,70 @@ impl Formula {
         self.run(names, true)
     }
 
-    fn run(&self, names: &Record, is_lenient: bool) -> Result<Value, FormulaError> {
+    /// The same for names that are not in one record.
+    pub(crate) fn evaluate_in(&self, names: &dyn Names) -> Result<Value, FormulaError> {
+        self.run(names, true)
+    }
+
+    fn run(&self, names: &dyn Names, is_lenient: bool) -> Result<Value, FormulaError> {
         eval::evaluate(&self.root, names, is_lenient).map_err(|error| error.placed(&self.text))
     }
 
-    /// The fields that the formula reads from this name: `A` and `B` in `Env.A & Env.B` for `Env`.
+    /// True when the formula has this name.
+    pub(crate) fn reads(&self, name: &str) -> bool {
+        let mut is_read = false;
+        walk(&self.root, &mut |expr| {
+            is_read |= matches!(&expr.kind, ExprKind::Name(known) if known == name);
+        });
+        is_read
+    }
+
+    /// Adds the fields that the formula reads from this name: `A` and `B` in `Env.A & Env.B` for `Env`.
     pub(crate) fn add_fields_of(&self, name: &str, found: &mut BTreeSet<String>) {
-        fields_of(&self.root, name, found);
+        walk(&self.root, &mut |expr| {
+            if let ExprKind::Field(target, field) = &expr.kind
+                && matches!(&target.kind, ExprKind::Name(known) if known == name)
+            {
+                found.insert(field.clone());
+            }
+        });
     }
 }
 
-fn fields_of(expr: &Expr, name: &str, found: &mut BTreeSet<String>) {
+/// The names that a formula sees.
+pub(crate) trait Names {
+    /// The value of a name.
+    fn find(&self, name: &str) -> Option<&Value>;
+}
+
+impl Names for Record {
+    fn find(&self, name: &str) -> Option<&Value> {
+        self.get(name)
+    }
+}
+
+fn walk(expr: &Expr, visit: &mut dyn FnMut(&Expr)) {
+    visit(expr);
     match &expr.kind {
         ExprKind::Literal(_) | ExprKind::Name(_) | ExprKind::QuotedName(_) => {}
-        ExprKind::Field(target, field) => {
-            if matches!(&target.kind, ExprKind::Name(known) if known == name) {
-                found.insert(field.clone());
-            }
-            fields_of(target, name, found);
-        }
-        ExprKind::Not(inner) | ExprKind::Negative(inner) | ExprKind::Percent(inner) => {
-            fields_of(inner, name, found);
-        }
+        ExprKind::Field(inner, _)
+        | ExprKind::Not(inner)
+        | ExprKind::Negative(inner)
+        | ExprKind::Percent(inner) => walk(inner, visit),
         ExprKind::Chain(first, rest) => {
-            fields_of(first, name, found);
+            walk(first, visit);
             for (_, expr) in rest {
-                fields_of(expr, name, found);
+                walk(expr, visit);
             }
         }
         ExprKind::Call(_, items) | ExprKind::Table(items) | ExprKind::Template(items) => {
             for expr in items {
-                fields_of(expr, name, found);
+                walk(expr, visit);
             }
         }
         ExprKind::Record(fields) => {
             for (_, expr) in fields {
-                fields_of(expr, name, found);
+                walk(expr, visit);
             }
         }
     }

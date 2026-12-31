@@ -1,0 +1,17 @@
+[[exclude]]
+reason = "Python can keep one workflow for all calls, and warns that callers then share its state. In Rust a host builds a new workflow for each call, so there is no workflow to keep."
+tests = [
+  "hosting/tests/hosting/test_state.py::TestWorkflowState::test_accepts_workflow_target_instance",
+  "hosting/tests/hosting/test_state.py::TestWorkflowState::test_bare_awaitable_workflow_target_is_awaited_once_for_concurrent_callers",
+  "hosting/tests/hosting/test_state.py::TestWorkflowState::test_workflow_builder_is_built_once_and_cached_by_default",
+  "hosting/tests/hosting/test_state.py::TestWorkflowState::test_warns_once_when_cached_instance_has_agent_executors",
+  "hosting/tests/hosting/test_state.py::TestWorkflowState::test_warns_when_cached_instance_has_agent_executors_in_a_sub_workflow",
+  "hosting/tests/hosting/test_state.py::TestWorkflowState::test_warns_once_when_cached_factory_result_has_agent_executors",
+]
+
+[[exclude]]
+reason = "Python accepts each object with a method that builds a workflow. In Rust the function of the program calls the builder, and the compiler checks its result."
+tests = [
+  "hosting/tests/hosting/test_state.py::TestWorkflowState::test_accepts_workflow_builder_instance_directly",
+  "hosting/tests/hosting/test_state.py::TestWorkflowState::test_accepts_orchestration_style_builder_without_importing_orchestrations",
+]

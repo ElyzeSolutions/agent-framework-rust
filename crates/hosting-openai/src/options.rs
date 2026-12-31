@@ -3,15 +3,14 @@
 //! The options come from the caller. An agent behind a server has its own model, tools and instructions, so only what tunes the text
 //! goes through unless the program says more.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use agent_framework_core::ChatOptions;
 use agent_framework_core::types::JsonMap;
-use agent_framework_core::{
-    ChatOptions, JsonSchemaFormat, ResponseFormat, Tool, ToolChoice, ToolMode,
-};
+use agent_framework_hosting::options::{caller_tool, function_name, set_option};
 use agent_framework_hosting::{HostError, HostResult};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// The options that go through without a setting, by their names in the framework. They tune only how the text is made.
 pub const GENERATION_OPTIONS: [&str; 5] = ["temperature", "top_p", "max_tokens", "stop", "seed"];
@@ -166,7 +165,7 @@ impl AllowedOptions {
         let tools = value
             .as_array()
             .filter(|_| name == "tools" && self.allows(FUNCTIONS))?;
-        let functions = tools.iter().filter(|tool| tool_name(tool).is_some());
+        let functions = tools.iter().filter(|tool| function_name(tool).is_some());
         Some(functions.cloned().collect())
     }
 
@@ -186,17 +185,19 @@ impl AllowedOptions {
             let Some(name) = rename(field) else {
                 continue;
             };
-            let is_own = |tool: &Value| tool_name(tool).is_some();
+            let is_own = |tool: &Value| function_name(tool).is_some();
             let has_functions = name == "tools" && self.allows(FUNCTIONS);
             if self.allows(name) {
-                set(&mut options, name, value).map_err(|text| {
+                set_option(&mut options, name, value).map_err(|text| {
                     HostError::invalid(format!("`{field}` {text}")).with_param(field.clone())
                 })?;
                 continue;
             }
             if let Some(tools) = value.as_array().filter(|_| has_functions) {
                 let functions = tools.iter().filter(|tool| is_own(tool));
-                options.tools = functions.filter_map(|json| tool(json).ok()).collect();
+                options.tools = functions
+                    .filter_map(|json| caller_tool(json).ok())
+                    .collect();
                 if tools.iter().all(is_own) {
                     continue;
                 }
@@ -237,163 +238,4 @@ impl AllowedOptions {
             tracing::debug!("dropped {others} other request option(s)");
         }
     }
-}
-
-type Read<T> = Result<T, &'static str>;
-
-/// Puts one option in its place. An option that the framework has no field for goes to the model as it is.
-fn set(options: &mut ChatOptions, name: &str, value: &Value) -> Read<()> {
-    match name {
-        "model" => options.model = Some(text(value)?),
-        "instructions" => options.instructions = Some(text(value)?.into()),
-        "user" => options.user = Some(text(value)?),
-        "store" => options.store = Some(flag(value)?),
-        "allow_multiple_tool_calls" => options.allow_multiple_tool_calls = Some(flag(value)?),
-        "temperature" => options.temperature = Some(number(value)?),
-        "top_p" => options.top_p = Some(number(value)?),
-        "frequency_penalty" => options.frequency_penalty = Some(number(value)?),
-        "presence_penalty" => options.presence_penalty = Some(number(value)?),
-        "seed" => options.seed = Some(value.as_i64().ok_or("must be a whole number")?),
-        "max_tokens" => {
-            let count = value.as_u64().and_then(|count| u32::try_from(count).ok());
-            let count = count.filter(|count| *count > 0);
-            options.max_tokens = Some(count.ok_or("must be a positive whole number")?);
-        }
-        "stop" => options.stop = Some(stops(value)?),
-        "metadata" => options.metadata.clone_from(map(value)?),
-        "logit_bias" => {
-            let pairs = map(value)?.iter();
-            let pairs = pairs.map(|(token, bias)| Ok((token.clone(), number(bias)?)));
-            options.logit_bias = pairs.collect::<Read<BTreeMap<_, _>>>()?;
-        }
-        "tools" => {
-            let tools = value.as_array().ok_or("must be a list")?;
-            options.tools = tools.iter().map(tool).collect::<Read<_>>()?;
-        }
-        "tool_choice" => match tool_choice(value) {
-            Some(choice) => options.tool_choice = Some(choice),
-            None => keep(options, name, value),
-        },
-        "response_format" => match response_format(value) {
-            Some(format) => options.response_format = Some(format),
-            None => return Err("has a form that is not known"),
-        },
-        _ => keep(options, name, value),
-    }
-    Ok(())
-}
-
-fn keep(options: &mut ChatOptions, name: &str, value: &Value) {
-    options.extra.insert(name.to_owned(), value.clone());
-}
-
-fn text(value: &Value) -> Read<String> {
-    value.as_str().map(str::to_owned).ok_or("must be a string")
-}
-
-fn flag(value: &Value) -> Read<bool> {
-    value.as_bool().ok_or("must be true or false")
-}
-
-fn number(value: &Value) -> Read<f64> {
-    value.as_f64().ok_or("must be a number")
-}
-
-fn map(value: &Value) -> Read<&JsonMap> {
-    value.as_object().ok_or("must be an object")
-}
-
-fn stops(value: &Value) -> Read<Vec<String>> {
-    const WRONG: &str = "must be a string or a list of strings";
-    if let Some(stop) = value.as_str() {
-        return Ok(vec![stop.to_owned()]);
-    }
-    let stops = value.as_array().ok_or(WRONG)?.iter();
-    stops
-        .map(|stop| stop.as_str().map(str::to_owned).ok_or(WRONG))
-        .collect()
-}
-
-/// The name of a function. `None`: this is no function.
-fn tool_name(json: &Value) -> Option<&str> {
-    json.get("type").filter(|kind| *kind == "function")?;
-    let name = json.get("function").unwrap_or(json).get("name")?.as_str();
-    name.filter(|name| !name.is_empty())
-}
-
-/// A tool of the caller. A function becomes a declaration: the caller runs it, never the server. Other tools go to the model as they are.
-fn tool(json: &Value) -> Read<Tool> {
-    let fields = json.as_object().ok_or("must be a list of objects")?;
-    // Chat Completions puts the function one level deeper.
-    let function = fields.get("function").and_then(Value::as_object);
-    let function = function.unwrap_or(fields);
-    let Some(name) = tool_name(json) else {
-        return Ok(Tool::service(fields.clone()));
-    };
-    let description = function.get("description").and_then(Value::as_str);
-    let schema = function
-        .get("parameters")
-        .filter(|schema| schema.is_object());
-    let schema = schema
-        .cloned()
-        .unwrap_or_else(|| json!({"type": "object", "properties": {}}));
-    let tool = Tool::declaration(name, description.unwrap_or_default(), schema);
-    let strict = function.get("strict").and_then(Value::as_bool);
-    Ok(match strict {
-        Some(strict) => tool.with_property("strict", strict),
-        None => tool,
-    })
-}
-
-/// `None` for a choice that the framework has no word for.
-fn tool_choice(value: &Value) -> Option<ToolChoice> {
-    let mode = |name: Option<&str>| match name? {
-        "auto" => Some(ToolChoice::AUTO),
-        "none" => Some(ToolChoice::NONE),
-        "required" => Some(ToolChoice::REQUIRED),
-        _ => None,
-    };
-    let Some(fields) = value.as_object() else {
-        return mode(value.as_str());
-    };
-    let text = |key: &str| fields.get(key).and_then(Value::as_str);
-    match text("type")? {
-        "function" | "custom" => {
-            let inner = fields.get("function").or_else(|| fields.get("custom"));
-            let inner = inner.and_then(|inner| inner.get("name")?.as_str());
-            let name = text("name").or(inner).filter(|name| !name.is_empty())?;
-            Some(ToolChoice::function(name))
-        }
-        "allowed_tools" => {
-            let list = fields.get("allowed_tools").unwrap_or(value);
-            let choice = mode(list.get("mode").and_then(Value::as_str))?;
-            let names = list.get("tools")?.as_array()?.iter().filter_map(|tool| {
-                let inner = tool.get("function").unwrap_or(tool);
-                inner.get("name")?.as_str()
-            });
-            (choice.mode != ToolMode::None).then(|| choice.only(names))
-        }
-        _ => None,
-    }
-}
-
-fn response_format(value: &Value) -> Option<ResponseFormat> {
-    Some(match value.get("type")?.as_str()? {
-        "text" => ResponseFormat::Text,
-        "json_object" => ResponseFormat::JsonObject,
-        "json_schema" => {
-            let format = value.get("json_schema").unwrap_or(value);
-            let text = |key: &str| format.get(key).and_then(Value::as_str).map(str::to_owned);
-            ResponseFormat::JsonSchema(JsonSchemaFormat {
-                name: text("name")?,
-                schema: Arc::new(format.get("schema")?.clone()),
-                strict: format
-                    .get("strict")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false),
-                description: text("description"),
-            })
-        }
-        _ => return None,
-    })
 }

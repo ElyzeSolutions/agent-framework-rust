@@ -50,7 +50,12 @@ pub fn responses_to_run(body: &JsonMap, allowed: &AllowedOptions) -> HostResult<
 /// The name of a field in the framework. `None`: the server reads the field itself.
 fn option_name(field: &str) -> Option<&str> {
     match field {
-        "input" | "stream" | "previous_response_id" | "conversation" | "conversation_id" => None,
+        "agent"
+        | "input"
+        | "stream"
+        | "previous_response_id"
+        | "conversation"
+        | "conversation_id" => None,
         "max_output_tokens" => Some("max_tokens"),
         "parallel_tool_calls" => Some("allow_multiple_tool_calls"),
         other => Some(other),

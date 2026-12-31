@@ -3,13 +3,13 @@
 use std::sync::Arc;
 
 use agent_framework_agent::{SessionKey, SessionStore};
-use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::telemetry::{error_name, features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Agent, AgentStream, BoxFuture, RunRequest, Session, StopToken};
 use tokio::sync::OnceCell;
 
 use crate::owner::hash_of;
-use crate::{Owner, RecentSessions, TurnGuard, Turns};
+use crate::{Owner, RecentSessions, TurnGuard, Turns, new_id};
 
 type Factory = Box<dyn Fn() -> BoxFuture<'static, Result<Arc<dyn Agent>>> + Send + Sync>;
 
@@ -36,6 +36,8 @@ pub struct AgentState(Arc<Inner>);
 
 struct Inner {
     name: Arc<str>,
+    /// The program gave the name. Else it is the id of the agent.
+    has_name: bool,
     source: Arc<Source>,
     store: Arc<dyn SessionStore>,
     turns: Turns<SessionKey>,
@@ -67,12 +69,15 @@ impl AgentState {
     #[must_use]
     pub fn from_shared(agent: Arc<dyn Agent>) -> Self {
         let info = agent.info();
-        let name = info.name.clone();
-        let name = name.unwrap_or_else(|| Arc::clone(&info.id));
-        Self::with_source(name, Source::Ready(agent))
+        let has_name = info.name.is_some();
+        let name = info.name.as_ref().unwrap_or(&info.id);
+        Self::with_source(Arc::clone(name), has_name, Source::Ready(agent))
     }
 
     /// An agent that the first request makes. All requests use this one. When it fails, the next request tries again.
+    ///
+    /// An agent that keeps something itself, for example a workflow, is refused here and in [`new`](Self::new): it would give the state
+    /// of one person to the next one. Use [`from_factory_each_time`](Self::from_factory_each_time) or `WorkflowState`.
     pub fn from_factory<A, F>(
         name: impl Into<Arc<str>>,
         make: impl Fn() -> F + Send + Sync + 'static,
@@ -81,7 +86,11 @@ impl AgentState {
         A: Agent + 'static,
         F: Future<Output = Result<A>> + Send + 'static,
     {
-        Self::with_source(name.into(), Source::Once(factory(make), OnceCell::new()))
+        Self::with_source(
+            name.into(),
+            true,
+            Source::Once(factory(make), OnceCell::new()),
+        )
     }
 
     /// A new agent for each run, for example with the rights of one person.
@@ -93,12 +102,13 @@ impl AgentState {
         A: Agent + 'static,
         F: Future<Output = Result<A>> + Send + 'static,
     {
-        Self::with_source(name.into(), Source::EachTime(factory(make)))
+        Self::with_source(name.into(), true, Source::EachTime(factory(make)))
     }
 
-    fn with_source(name: Arc<str>, source: Source) -> Self {
+    fn with_source(name: Arc<str>, has_name: bool, source: Source) -> Self {
         Self(Arc::new(Inner {
             name,
+            has_name,
             source: Arc::new(source),
             store: Arc::new(RecentSessions::default()),
             turns: Turns::default(),
@@ -110,6 +120,7 @@ impl AgentState {
     pub fn sessions(self, store: Arc<dyn SessionStore>) -> Self {
         Self(Arc::new(Inner {
             name: Arc::clone(&self.0.name),
+            has_name: self.0.has_name,
             source: Arc::clone(&self.0.source),
             store,
             turns: Turns::default(),
@@ -122,18 +133,32 @@ impl AgentState {
         &self.0.name
     }
 
+    /// The name that the program gave the agent, and nothing for an agent that has only an id.
+    #[must_use]
+    pub fn given_name(&self) -> Option<&str> {
+        self.0.has_name.then(|| self.name())
+    }
+
     /// The agent.
     ///
     /// # Errors
     ///
-    /// The factory of the program failed.
+    /// The factory of the program failed, or all requests would share an agent that keeps something itself.
     pub async fn agent(&self) -> Result<Arc<dyn Agent>> {
         mark_feature_used(features::HOSTING);
-        match &*self.0.source {
-            Source::Ready(agent) => Ok(Arc::clone(agent)),
-            Source::Once(make, made) => made.get_or_try_init(make).await.cloned(),
-            Source::EachTime(make) => make().await,
+        let agent = match &*self.0.source {
+            Source::Ready(agent) => Arc::clone(agent),
+            Source::Once(make, made) => Arc::clone(made.get_or_try_init(make).await?),
+            Source::EachTime(make) => return make().await,
+        };
+        if agent.keeps_state() {
+            let text = "This agent keeps the state of its conversation itself, so all requests would share it. Make a new one for each \
+                        request, or host a workflow with `WorkflowState`.";
+            // The caller learns nothing about it, so the author reads it here.
+            tracing::error!("{text}");
+            return Err(Error::new(ErrorKind::InvalidValue, text));
         }
+        Ok(agent)
     }
 
     /// The store of the sessions.
@@ -246,8 +271,23 @@ impl AgentState {
             session,
             key: key.clone(),
             store: Some(Arc::clone(&self.0.store)),
-            _turn: turn,
+            _turn: Some(turn),
         }
+    }
+
+    /// Opens a new session for one run of this owner. The store is not asked and gets nothing.
+    ///
+    /// # Errors
+    ///
+    /// The name of the agent or of the owner cannot be a part of a key.
+    pub fn passing(&self, owner: &Owner) -> Result<OpenSession> {
+        let key = self.key(owner, &new_id("run"))?;
+        Ok(OpenSession {
+            session: new_session(&key)?,
+            key,
+            store: None,
+            _turn: None,
+        })
     }
 
     /// How many conversations have a run now, or wait for one.
@@ -257,7 +297,10 @@ impl AgentState {
     }
 }
 
-async fn unless_stopped<T>(stop: &StopToken, work: impl Future<Output = Result<T>>) -> Result<T> {
+pub(crate) async fn unless_stopped<T>(
+    stop: &StopToken,
+    work: impl Future<Output = Result<T>>,
+) -> Result<T> {
     tokio::select! {
         biased;
         reason = stop.stopped() => Err(Error::new(ErrorKind::Cancelled, reason.as_str())),
@@ -279,11 +322,16 @@ where
 /// A new session. Its id depends on all parts of the key: a history outside of the agent finds its messages with it, and two people
 /// can have the same id for a conversation.
 fn new_session(key: &SessionKey) -> Result<Session> {
+    Ok(Session::with_id(id_of(key)?))
+}
+
+/// One text for all parts of a key.
+pub(crate) fn id_of(key: &SessionKey) -> Result<String> {
     let mut id = key.session_id().to_owned();
     for (name, value) in key.owners() {
         id = hash_of(&[name, value, &id])?;
     }
-    Ok(Session::with_id(id))
+    Ok(id)
 }
 
 /// The session of one run. Other runs with the same key wait until it is dropped.
@@ -292,7 +340,7 @@ pub struct OpenSession {
     key: SessionKey,
     /// None: nobody wants the session after this run.
     store: Option<Arc<dyn SessionStore>>,
-    _turn: TurnGuard,
+    _turn: Option<TurnGuard>,
 }
 
 impl std::fmt::Debug for OpenSession {
@@ -352,7 +400,7 @@ impl OpenSession {
             (Ok(answer), saved) => saved.map(|()| answer),
             (Err(error), saved) => {
                 if let Err(second) = saved {
-                    tracing::warn!(error = %second, "the session of a failed run was not saved");
+                    tracing::warn!(kind = %error_name(&second), "the session of a failed run was not saved");
                 }
                 Err(error)
             }

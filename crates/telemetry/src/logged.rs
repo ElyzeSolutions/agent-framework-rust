@@ -117,6 +117,10 @@ impl Agent for LoggedAgent {
     fn setup(&self) -> Option<AgentSetup> {
         self.0.setup()
     }
+
+    fn keeps_state(&self) -> bool {
+        self.0.keeps_state()
+    }
 }
 
 /// Writes about one request or one run. When it is dropped before the end, somebody stopped the work.

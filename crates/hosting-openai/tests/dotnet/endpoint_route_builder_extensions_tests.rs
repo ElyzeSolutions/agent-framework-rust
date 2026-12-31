@@ -90,7 +90,7 @@ fn map_open_ai_responses_valid_agent_name_characters_does_not_throw() {
 }
 
 #[tokio::test]
-async fn map_open_ai_responses_with_custom_paths_succeeds() {
+async fn map_open_ai_responses_with_custom_path_accepts_valid_path() {
     let router = add(Router::new(), "/custom/path", &named("one"));
     assert_eq!(answer(router, "/custom/path").await, "I am one");
 }

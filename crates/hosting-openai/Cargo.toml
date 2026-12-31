@@ -32,7 +32,10 @@ tokio = { workspace = true, features = ["rt", "sync"] }
 tracing.workspace = true
 
 [dev-dependencies]
+agent-framework-rust-hosting = { workspace = true, features = ["workflows"] }
+agent-framework-rust-orchestrations.workspace = true
 agent-framework-rust-testkit.workspace = true
+agent-framework-rust-workflows.workspace = true
 axum = { version = "0.8", default-features = false }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "test-util", "time"] }
 tower-service = "0.3"
@@ -49,4 +52,8 @@ required-features = ["axum"]
 
 [[test]]
 name = "dotnet"
+required-features = ["axum"]
+
+[[test]]
+name = "own"
 required-features = ["axum"]

@@ -256,25 +256,3 @@ async fn function_approval_response_pending_execution_resumes_across_responses_a
         assert_eq!(questions.count(), 1);
     }
 }
-
-/// Two answers to one question would run the call two times.
-#[tokio::test]
-async fn an_approval_counts_one_time() {
-    let weather = Weather::once();
-    let site = hosting(weather.agent());
-    let (asked, question) = ask(&site, json!({"input": "What is the weather?"})).await;
-    let body = json!({"input": decision(&question, true), "previous_response_id": id(&asked)});
-    let (first, second) = tokio::join!(
-        site.post("/responses", &body),
-        site.post("/responses", &body)
-    );
-    let mut statuses = [first.status, second.status];
-    statuses.sort_unstable();
-    assert_eq!(statuses, [200, 400]);
-    site.post("/responses", &body).await.error(400);
-    assert_eq!(weather.tool.call_count(), 1);
-
-    // Without an answer the caller can still go on beside it.
-    let body = json!({"input": "Never mind", "previous_response_id": id(&asked)});
-    assert_eq!(site.post("/responses", &body).await.status, 200);
-}

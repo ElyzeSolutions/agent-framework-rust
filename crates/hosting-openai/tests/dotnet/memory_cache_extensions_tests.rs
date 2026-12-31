@@ -84,7 +84,7 @@ async fn get_or_create_atomic_async_canceled_waiter_does_not_release_active_fact
     let gone = ask(&state);
     tokio::task::yield_now().await;
     gone.abort();
-    assert!(gone.await.unwrap_err().is_cancelled());
+    assert!(gone.await.is_err_and(|error| error.is_cancelled()));
     let healthy = ask(&state);
     tokio::time::sleep(Duration::from_millis(5)).await;
     assert_eq!(factory.calls.load(Ordering::SeqCst), 1);

@@ -1,0 +1,92 @@
+//! Conversations and the runs in them.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use agent_framework_hosting::{AgentState, Agents, Owner, RecentSessions, ShelfLimits};
+use agent_framework_hosting_openai::conversations::{
+    Conversation, ConversationStore as _, ConversationsServer, MemoryConversations,
+};
+use agent_framework_hosting_openai::responses::{ResponsesReply, ResponsesServer};
+use agent_framework_testkit::{Act, ActingAgent, in_time};
+use serde_json::{Value, json};
+use tokio::sync::Semaphore;
+
+fn fields(value: Value) -> agent_framework_core::types::JsonMap {
+    serde_json::from_value(value).unwrap()
+}
+
+/// A person who deletes a conversation wants its messages gone, also when an answer is on its way.
+#[tokio::test]
+async fn a_run_in_a_deleted_conversation_leaves_no_session() {
+    let owner = Owner::new("ana").unwrap();
+    let gate = Arc::new(Semaphore::new(0));
+    let act = Act::Gate(Vec::new(), Arc::clone(&gate), Box::new(Act::say("Late")));
+    let agent = ActingAgent::new(act);
+    let sessions = Arc::new(RecentSessions::default());
+    let state = AgentState::from_shared(Arc::new(agent.clone()))
+        .sessions(Arc::<RecentSessions>::clone(&sessions));
+    let store = Arc::new(MemoryConversations::default());
+    let answers = ResponsesServer::new(state.clone())
+        .conversations(Arc::<MemoryConversations>::clone(&store));
+    let talks = ConversationsServer::new(store).with_agents(Agents::new().with(state).unwrap());
+    let talk = talks.create(&owner, &fields(json!({}))).await.unwrap();
+    let id = talk["id"].as_str().unwrap();
+
+    let body = fields(json!({"input": "Hi", "conversation": id}));
+    let (answer, ()) = in_time(async {
+        tokio::join!(answers.create(&owner, &body), async {
+            agent.until_open(1).await;
+            talks.delete(&owner, id).await.unwrap();
+            gate.add_permits(1);
+        })
+    })
+    .await;
+
+    assert_eq!(answer.unwrap_err().status, 500);
+    assert!(sessions.is_empty());
+    talks.get(&owner, id).await.unwrap_err();
+}
+
+#[tokio::test]
+async fn a_run_in_a_conversation_keeps_its_session() {
+    let owner = Owner::new("ana").unwrap();
+    let sessions = Arc::new(RecentSessions::default());
+    let state = AgentState::new(ActingAgent::saying("Hello"))
+        .sessions(Arc::<RecentSessions>::clone(&sessions));
+    let store = Arc::new(MemoryConversations::default());
+    let answers =
+        ResponsesServer::new(state).conversations(Arc::<MemoryConversations>::clone(&store));
+    let talks = ConversationsServer::new(store);
+    let talk = talks.create(&owner, &fields(json!({}))).await.unwrap();
+
+    let body = fields(json!({"input": "Hi", "conversation": talk["id"]}));
+    let answer = answers.create(&owner, &body).await.unwrap();
+
+    assert!(matches!(answer, ResponsesReply::Done(_)));
+    assert_eq!(sessions.len(), 1);
+}
+
+/// The store has a limit, and the list of an agent shows what is there.
+#[tokio::test]
+async fn the_list_of_an_agent_follows_the_limit_of_the_store() {
+    let store = MemoryConversations::new(ShelfLimits {
+        entries: 3,
+        idle: Some(Duration::from_hours(1)),
+    });
+    let (ana, ben) = (Owner::new("ana").unwrap(), Owner::new("ben").unwrap());
+    for count in 0..10 {
+        let new = Conversation {
+            id: format!("conv_{count}"),
+            created_at: 7,
+            metadata: fields(json!({"agent_id": "helper"})),
+        };
+        assert!(store.create(&ana, &new).await.unwrap());
+    }
+
+    let found = store.of_agent(&ana, "helper").await.unwrap();
+    let ids: Vec<_> = found.iter().map(|talk| talk.id.as_str()).collect();
+    assert_eq!(ids, ["conv_9", "conv_8", "conv_7"]);
+    assert!(store.of_agent(&ana, "other").await.unwrap().is_empty());
+    assert!(store.of_agent(&ben, "helper").await.unwrap().is_empty());
+}

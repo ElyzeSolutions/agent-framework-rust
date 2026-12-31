@@ -213,6 +213,7 @@ impl ResponsesServer {
         let events = ResponseEvents::new(head)
             .with_media(MediaRule::Show)
             .with_progress()
+            .full()
             .with_model(model.unwrap_or_else(|| agent.name().to_owned()));
         let answer = Answer {
             server: self.clone(),

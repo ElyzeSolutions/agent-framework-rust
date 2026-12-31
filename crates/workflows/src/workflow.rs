@@ -191,6 +191,12 @@ impl Workflow {
         &self.0.name
     }
 
+    /// The name that the author gave.
+    #[must_use]
+    pub fn given_name(&self) -> Option<&str> {
+        self.0.settings.name.as_deref()
+    }
+
     /// What the workflow is for.
     #[must_use]
     pub fn description(&self) -> Option<&str> {

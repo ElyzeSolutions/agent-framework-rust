@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "Python marks the function as experimental with an attribute that programs can read. Rust has no such attribute; the version number of the crate says that everything can still change."
+tests = ["foundry/tests/foundry/test_to_prompt_agent.py::test_to_prompt_agent_is_marked_experimental"]
+
+[[exclude]]
+reason = "In Rust the list of tools can hold only tools, so the compiler refuses an object of another type."
+tests = ["foundry/tests/foundry/test_to_prompt_agent.py::test_to_prompt_agent_rejects_unknown_tool_type"]

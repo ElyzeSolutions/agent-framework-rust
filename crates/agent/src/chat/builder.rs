@@ -38,6 +38,7 @@ pub(super) struct Settings {
     pub(super) saves_each_call: bool,
     pub(super) saves_stopped_runs: bool,
     pub(super) records_tools: bool,
+    pub(super) telemetry_provider: Option<Arc<str>>,
     pub(super) session_keys: Vec<String>,
     pub(super) additional_properties: JsonMap,
 }
@@ -208,6 +209,12 @@ impl ChatAgentBuilder {
     /// It is off without this call, because it copies the schema of each tool into each answer.
     pub fn record_tools(mut self, is_on: bool) -> Self {
         self.settings.records_tools = is_on;
+        self
+    }
+
+    /// Names the provider of the agent in the telemetry. It is `microsoft.agent_framework` without this call.
+    pub fn telemetry_provider(mut self, name: impl Into<Arc<str>>) -> Self {
+        self.settings.telemetry_provider = Some(name.into());
         self
     }
 

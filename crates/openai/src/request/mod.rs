@@ -36,6 +36,7 @@ pub use hosted::{
 };
 pub(crate) use options::stored_conversation;
 pub use raw_cache::JsonText;
+pub use strict::exact_arguments;
 pub(crate) use tools::{ToolCache, local_shell as local_shell_name};
 
 pub(crate) use search::wrong;
@@ -99,6 +100,25 @@ impl Serialize for RequestBody {
     }
 }
 
+/// Writes the body of a request without a client, for a program that needs parts of it in another place.
+///
+/// # Errors
+///
+/// The same ones that a client with this dialect gives before it sends the request.
+pub fn write(
+    request: &ChatRequest,
+    model: Option<&str>,
+    dialect: &dyn Dialect,
+) -> Result<RequestBody> {
+    let tools = &ToolCache::default();
+    let writer = Writer {
+        model,
+        tools,
+        dialect,
+    };
+    writer.write(request)
+}
+
 /// Writes a body. The long list is the last field, and the fields are in alphabetical order.
 pub(crate) fn write_body<S: Serializer>(
     serializer: S,
@@ -153,7 +173,7 @@ impl Writer<'_> {
             self.tools,
             self.dialect,
         )?;
-        tools.extend(tool_list(open)?);
+        tools.extend(tool_list(open, Some(self.dialect))?);
         options::add_choice(&mut fields, options.tool_choice.as_ref(), !tools.is_empty())?;
         add_format(options, &mut fields)?;
         let mut body = RequestBody {
@@ -183,7 +203,7 @@ fn add_extra_body(options: &ChatOptions, body: &mut RequestBody) -> Result<()> {
         Some(_) => return Err(wrong("extra_body must be a mapping.")),
     };
     if let Some(tools) = more.remove("tools") {
-        body.tools = tool_list(Some(&tools))?;
+        body.tools = tool_list(Some(&tools), None)?;
     }
     match more.remove("input") {
         None => {}
@@ -199,11 +219,18 @@ fn add_extra_body(options: &ChatOptions, body: &mut RequestBody) -> Result<()> {
     Ok(())
 }
 
-/// Tools that are in the form of the service already.
-pub(crate) fn tool_list(tools: Option<&Value>) -> Result<Vec<JsonText>> {
+/// Tools that are in the form of the service already. A dialect can still change them.
+pub(crate) fn tool_list(
+    tools: Option<&Value>,
+    dialect: Option<&dyn Dialect>,
+) -> Result<Vec<JsonText>> {
+    let write = |tool: &Value| match (tool, dialect) {
+        (Value::Object(tool), Some(dialect)) => JsonText::new(&dialect.service_tool(tool.clone())?),
+        _ => JsonText::new(tool),
+    };
     match tools {
         None | Some(Value::Null) => Ok(Vec::new()),
-        Some(Value::Array(tools)) => tools.iter().map(JsonText::new).collect(),
+        Some(Value::Array(tools)) => tools.iter().map(write).collect(),
         Some(_) => Err(wrong("tools must be a list.")),
     }
 }

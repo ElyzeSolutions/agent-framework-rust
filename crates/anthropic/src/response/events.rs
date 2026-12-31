@@ -9,7 +9,7 @@ use agent_framework_core::types::{
 use serde_json::Value;
 
 use super::blocks::{self, merge_mode, raw};
-use super::errors::{Interrupted, ServiceError, failed, invalidated};
+use super::errors::{Interrupted, failed, invalidated, read_error};
 use super::json::{Fields, RawJson};
 use super::usage::Running;
 use super::whole::is_local_call;
@@ -116,10 +116,7 @@ impl Events {
                 None
             }
             "error" => {
-                return Err(failed(ServiceError {
-                    headers: self.context.headers.clone(),
-                    ..ServiceError::read(&event)
-                }));
+                return Err(failed(read_error(&event, &self.context.headers)));
             }
             "ping" => None,
             kind => {

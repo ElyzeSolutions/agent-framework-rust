@@ -1,4 +1,5 @@
 mod test_purview_client {
+    use agent_framework_core::telemetry::FreshProcess;
     use agent_framework_core::types::{Error, ErrorKind};
     use agent_framework_purview::model::{
         ContentActivitiesRequest, PolicyLocation, ProcessContentRequest, ProtectionScopesRequest,
@@ -106,7 +107,9 @@ mod test_purview_client {
     async fn test_process_content_success() {
         let answer = json!({"id": "response-123", "protectionScopeState": "notModified"});
         let service = FakeTransport::new().reply(HttpReply::json(&answer));
+        let process = FreshProcess::start();
         let response = client(&service).process_content(&question()).await.unwrap();
+        assert_eq!(process.token(), Some(format!("v1.{:x}", 1_u128 << 70)));
         assert_eq!(response.id.as_deref(), Some("response-123"));
         assert_eq!(
             response.protection_scope_state.unwrap().as_str(),

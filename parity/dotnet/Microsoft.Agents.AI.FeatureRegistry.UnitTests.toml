@@ -1,0 +1,14 @@
+# Answers for the tests of .NET in the project `Microsoft.Agents.AI.FeatureRegistry.UnitTests`.
+
+new = []
+
+# The Python test with the same behavior.
+[same]
+"FeatureRegistryTests.cs::FeatureRegistryTests::DotNetV1DeclarationsMatchRegistry" = "core/tests/core/test_telemetry.py::test_declared_feature_indexes_match_registry"
+"FeatureRegistryTests.cs::FeatureRegistryTests::FeatureIndexesHaveActivationReferences" = "core/tests/core/test_telemetry.py::test_declared_feature_indexes_match_registry"
+
+[[skip]]
+reason = "C# only: it tests how the test itself makes a C# name from a name of the list, for example for `AzureAI`. Rust writes both names in one line."
+tests = [
+  "FeatureRegistryTests.cs::FeatureRegistryTests::RegistryKeyNormalizationIsAcronymSafe",
+]

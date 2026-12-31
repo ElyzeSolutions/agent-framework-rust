@@ -1,0 +1,28 @@
+[[exclude]]
+reason = "Python stores its own classes as pickled bytes. A checkpoint in Rust is only JSON, so there are no such bytes."
+tests = [
+    "core/tests/workflow/test_checkpoint_encode.py::test_encode_model_with_to_dict",
+    "core/tests/workflow/test_checkpoint_encode.py::test_encode_unknown_object",
+]
+
+[[exclude]]
+reason = "The keys of one map in Rust all have the same type, so two keys cannot become the same text."
+tests = [
+    "core/tests/workflow/test_checkpoint_encode.py::test_encode_dict_with_stringified_key_collision_uses_pickle",
+    "core/tests/workflow/test_checkpoint_encode.py::test_encode_dict_stringifies_each_key_once_for_stateful_str",
+]
+
+[[exclude]]
+reason = "Rust has no classes that inherit from a dictionary."
+tests = [
+    "core/tests/workflow/test_checkpoint_encode.py::test_encode_dict_subclasses_are_pickled",
+    "core/tests/workflow/test_checkpoint_encode.py::test_encode_nested_dict_subclass_is_pickled",
+    "core/tests/workflow/test_checkpoint_encode.py::test_round_trip_dict_subclasses_preserve_type_and_behavior",
+    "core/tests/workflow/test_checkpoint_encode.py::test_round_trip_counter_and_ordered_dict_preserve_type",
+]
+
+[[exclude]]
+reason = "The name of a type is written by its author and does not come from a Python module."
+tests = [
+    "core/tests/workflow/test_checkpoint_encode.py::test_encode_type_marker_uses_module_qualname_format",
+]

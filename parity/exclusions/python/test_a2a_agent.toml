@@ -1,0 +1,22 @@
+[[exclude]]
+reason = "The types of the official crate of the protocol cannot be empty. Its reader refuses such an item, and the run fails with that error."
+tests = [
+    "a2a/tests/test_a2a_agent.py::test_run_with_unknown_response_type_raises_error",
+    "a2a/tests/test_a2a_agent.py::test_parse_contents_from_a2a_unknown_part_kind",
+]
+
+[[exclude]]
+reason = "The Python version keeps an old class for sessions of A2A. Rust never had it: `A2ASession` reads and writes the state in each session."
+tests = ["a2a/tests/test_a2a_agent.py::test_a2a_agent_session_emits_deprecation_warning"]
+
+[[exclude]]
+reason = "In Rust a value of a run is JSON already, and a limit of time is a `Duration`. The compiler refuses the wrong types."
+tests = [
+    "a2a/tests/test_a2a_agent.py::test_create_timeout_config_invalid_type",
+    "a2a/tests/test_a2a_agent.py::test_run_rejects_non_json_forwarded_values",
+    "a2a/tests/test_a2a_agent.py::test_run_rejects_non_str_mapping_keys",
+]
+
+[[exclude]]
+reason = "Rust has no context manager. An agent with a client of the program owns no HTTP client, so there is nothing to close."
+tests = ["a2a/tests/test_a2a_agent.py::test_context_manager_no_cleanup_when_no_http_client"]

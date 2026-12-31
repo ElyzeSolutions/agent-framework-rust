@@ -42,6 +42,7 @@ pub(crate) async fn drive(mut run: Run, out: Out) -> Result<LoopAnswer> {
 /// Without the loop, the caller gets the answer of the model as it is.
 async fn one_call(run: &mut Run, out: &Out) -> Result<RunEnd> {
     let response = run.ask_once(out).await?;
+    run.follow_service(&response);
     run.accept_last(response);
     Ok(RunEnd::Answered)
 }

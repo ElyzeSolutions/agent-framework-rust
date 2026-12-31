@@ -1,0 +1,13 @@
+[[exclude]]
+reason = "Python writes facts of the run as short texts into the metadata of the session. In Rust they are typed values of the run, so nothing is written as text or dropped."
+tests = [
+    "ag-ui/tests/ag_ui/test_forwarded_props_in_metadata.py::TestBuildSafeMetadata::test_string_value_unchanged",
+    "ag-ui/tests/ag_ui/test_forwarded_props_in_metadata.py::TestBuildSafeMetadata::test_dict_value_serialized_to_json",
+    "ag-ui/tests/ag_ui/test_forwarded_props_in_metadata.py::TestBuildSafeMetadata::test_empty_dict_serialized_to_json",
+    "ag-ui/tests/ag_ui/test_forwarded_props_in_metadata.py::TestBuildSafeMetadata::test_value_within_limit_kept",
+    "ag-ui/tests/ag_ui/test_forwarded_props_in_metadata.py::TestBuildSafeMetadata::test_value_exceeding_limit_dropped",
+    "ag-ui/tests/ag_ui/test_forwarded_props_in_metadata.py::TestBuildSafeMetadata::test_json_value_exceeding_limit_dropped",
+    "ag-ui/tests/ag_ui/test_forwarded_props_in_metadata.py::TestBuildSafeMetadata::test_other_keys_preserved_when_one_dropped",
+    "ag-ui/tests/ag_ui/test_forwarded_props_in_metadata.py::TestBuildSafeMetadata::test_none_input_returns_empty",
+    "ag-ui/tests/ag_ui/test_forwarded_props_in_metadata.py::TestBuildSafeMetadata::test_empty_input_returns_empty",
+]

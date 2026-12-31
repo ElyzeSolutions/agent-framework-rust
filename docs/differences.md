@@ -52,6 +52,25 @@ This file lists what this version does in another way on purpose.
 - `LoadedSkillsLimit` hides the oldest texts of skills above a number of tokens.
 - `SkillsProvider::without_scripts` leaves out the tool that runs scripts.
 
+## Histories
+
+- A history refuses a message that nobody could read again, for example one with more than 120 lists inside each other. Then it saves no
+  message of this save. Python saves it, and later the complete conversation is unreadable.
+- A history that hides the messages of a compaction also knows its visible part when a caller sends it back. Python saves it again.
+- In a vector history, an empty id of a message counts as no id. In Python all messages with an empty id are one record, so only the last
+  one stays.
+- Several messages of one save with the same id are all kept in a vector history. Python keeps the last one.
+- A save puts its messages behind all others of a vector history, also when a clock does not go or is behind. In Python two saves in one
+  tick of the clock can change places.
+- After an unclear answer, the history in Azure Cosmos DB compares all messages of the batch and not only the first one.
+
+## Todo lists and files of the harness
+
+- A todo list with a blank title is an error before the old list is replaced. Python saves it and cannot load it again.
+- Spaces at the ends of a file name stay, as in .NET. Python takes them away, so ` report.txt` in a list leads to `report.txt`.
+- A name on the disk that a path cannot reach, for example one with a `\` on Unix, is not in a list and not in a search. In Python its path
+  leads to another file.
+
 ## Mem0
 
 - `Mem0Client` writes the requests itself, so the library of Mem0 is not necessary. It does not send the usage data that the library
@@ -127,12 +146,22 @@ This file lists what this version does in another way on purpose.
   `test_streaming_completed_text_without_annotations_emits_no_content`. Here they send the text first and then its end, and still prove that
   nothing is shown twice.
 
+## Names and marks for the services
+
+- The framework calls itself `agent-framework-rust` with its version. The list of features and their numbers are the ones of Python.
+- A name of a host that is not a normal part of a header is refused with a warning. Python writes it.
+- The mark of the memory in files is missing, because the list of Python has no number for it.
+
 ## Amazon Bedrock
 
 **Connection**
 
 - Requests are signed by the crate `agent-framework-rust-aws` and not by an SDK. Keys come from the program, from a `Session`, from the
-  environment, or from your own `CredentialSource`. Profile files, single sign-on and the identity of a machine are not read.
+  environment, from the files of a profile, or from your own `CredentialSource`. The client starts no single sign-on, takes no role and does
+  not ask for the identity of a machine. The error for such a profile says so.
+- Half a key in the usual variables is an error, and the profile is not used then. So a mistake does not change who sends the request.
+- When the clock of the machine is wrong by some minutes, the service refuses the signature. The client then takes the time of the service
+  and sends the request one more time.
 - An API key in `AWS_BEARER_TOKEN_BEDROCK` or from the program goes out as a bearer token.
 - The chat client also reads `AWS_REGION` and `AWS_DEFAULT_REGION`, as the embedding client does. A region with other letters than a region
   can have is an error, because it is a part of the name of the host.
@@ -252,6 +281,7 @@ This file lists what this version does in another way on purpose.
 - A ZIP file can use only the methods "stored" and "deflated".
 - Numbers in the metadata of a skill have 64 bits. .NET keeps each digit.
 - The settings of a server for the skills extension must be a JSON object. .NET also takes other values.
+- A connection that the program closes also ends when nobody waits for `close` any more.
 - `ChatAgent::open` does not connect a server with credentials. Only a run says who asks, so the first run of each person connects.
   `ChatAgent::tools` does not show the tools of such a server.
 
@@ -288,6 +318,57 @@ This file lists what this version does in another way on purpose.
 - A `ToolGate` looks at each new call before a person is asked, before the caller gets it and before it runs. It can refuse or answer the
   call. It cannot approve one. `SkillsProvider::require_skill` uses it.
 
+## Vector stores in SQL databases
+
+**All stores**
+
+- A number of a filter is compared exactly. A column of whole numbers can be asked for `> 2.5`, and a float for a big integer. Python
+  rounds the number or gives an error.
+- When a call has a record two times, the last one is written, and the key comes back two times. Python writes both.
+- The records of a call are written in the order of their keys. So two calls with the same records do not wait for each other forever.
+- Records with the same distance or the same place in an order come in the order of their keys.
+- An error has the number of the server, and its text only when it cannot quote a record.
+- A caller that stops closes its connection, and the server takes the open changes back.
+
+**PostgreSQL**
+
+- `sslmode=require` checks the certificate of the server.
+- NUL in a text, and a number that is too big for a `halfvec`, are errors before the statement is sent.
+- A filter for the items of a list works for texts, numbers, flags and JSON. For dates, times, UUIDs and decimals it is an error, because
+  JSON does not know when two of them are equal.
+- Two callers can create the same table at the same time.
+
+**SQL Server**
+
+- The driver is pure Rust and needs no ODBC. It signs in with a name and a password, or with a token of Microsoft Entra that the program
+  gives. `Authentication=...` in the address is an error.
+- One statement changes a record or inserts it. Python asks first and then writes.
+- A statement ends after 30 seconds without a sign of the server, if the program chooses no other limit.
+- A program can use the store with its own database connection.
+
+**DuckDB**
+
+- The library of DuckDB is a feature that is off. The program chooses if it compiles the library or links one that is there. It can also
+  give its own driver.
+- When a caller stops in the middle of a write, nothing of the write stays. Python finishes it.
+- A vector has numbers of 32 bits without another choice. Python takes 64 bits.
+- The database that a program gives has its own transactions. Python writes into an open transaction of the program.
+
+**Oracle**
+
+- The driver is the one of Oracle for Rust. It has only beta versions until now. It needs no client library, so the store has no feature.
+- The builder has a method for each option that the store uses. A program that needs another option of the driver opens the connections
+  itself.
+- Connections open when an operation needs them, so `ORACLE_MIN` and the other settings for a pool of the driver mean nothing.
+  `ORACLE_MAX` is the limit.
+- `ORACLE_ACCESS_TOKEN` does not count when the program gives a password. In Python the driver gets both.
+- When two callers make the same new record at the same time, the second write starts again and replaces the record. In Python it is an
+  error.
+- Texts are compared byte by byte, also when the database has another setting. So a write to the key `a` never changes the record `A`.
+- A text that is no UUID in a filter on a field of UUIDs is an error. In Python no record is equal to it.
+- A filter like `> 2.5` on a column of whole numbers is an error, as in Python. The other stores here can answer it.
+- The error of the server has its number. Its text is there only for kinds that cannot have a value of a record in it.
+
 ## Anthropic client
 
 **Contents and answers**
@@ -315,6 +396,48 @@ This file lists what this version does in another way on purpose.
 - When a tool is hidden until the model searches for it, the client adds the search of the service.
 - Options that the service does not have give a warning.
 - Without credentials for Amazon or Google, the first request fails. The client does not start the login of another program.
+- At Bedrock, the signature, the files of a profile and the correction of a wrong clock are the ones of the Bedrock client.
+- An empty token of a credential is an error before the request. The clients of OpenAI and Azure do the same.
+
+## Gemini client
+
+- An option that Gemini does not have is an error of the client with the name of the option, for example `user` or `logit_bias`. In Python
+  the error comes from the library of Google.
+- An answer that Google cuts and that the client continues is joined without a space. Python can put a space into a word.
+- Images and files in an answer become contents of the framework. Python drops them.
+- The result of a tool that a program sends again goes as an object, as Google asks for it. Python sends a JSON text.
+- Calls and results without a name or an id belong together in their order.
+- A schema in `response_schema` that repeats itself without end, or that has more than 10,000 parts, is an error.
+- The sign-in at Google Cloud is a part of the crate. It knows a service account, the login of a person and the metadata server. For
+  each other kind it says so, and a program gives its own `BearerToken`.
+- `{"type": "text"}` as a response format asks for a text. Python asks for JSON.
+- `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
+- The same continuation token twice, without anything new, is an error, because the client would ask without end. A stream without an event
+  is an error too: it is the page of a gateway and no answer.
+
+## Ollama client
+
+- An option that Ollama does not have is an error of the client with the name of the option. An option of the model that the client does not
+  know goes into the map `options`.
+- A server that is silent for ten minutes ends the request. Python waits without an end. `timeout` changes it.
+- An address with a name and a password is an error. A program gives them as a header, so they are in no log.
+- A developer message goes as a system message. Python refuses it.
+- The log says which content of a user message Ollama does not get, for example the address of an image.
+- An embedding answer with another number of vectors than inputs is an error, because nobody knows which vector belongs to which text.
+
+## Mistral client
+
+- An option that Mistral does not have is an error with the name of the option.
+- Mistral cannot choose between some of the tools. When a program allows only some, the service gets only these. Python writes a line into the
+  log, and the model can call all tools.
+- With the option `n`, only the first answer is read, also when each event of the stream has another answer. Python mixes them.
+- A call without an id gets one. In Python two such calls have the same empty id, and also the same result.
+- An answer of the model with only a thought does not go back, because Mistral refuses a message without a text and without a call.
+- An error for a wrong field names the field, and not the value, because it can be a word of a person.
+- An error inside of a stream ends the call with this error. Python says that the answer has a wrong form.
+- `{"type": "text"}` as a response format asks for a text. Python sends it as a schema.
+- `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
+- A gateway can answer a streamed request with one JSON body. The client reads it. A stream without an event is an error, not an empty answer.
 
 ## Agent, session and stream
 
@@ -380,3 +503,169 @@ This file lists what this version does in another way on purpose.
   summary costs one more request.
 - `ContextWindowCompactionStrategy` also counts the instructions and the tools of a request. Python counts only the messages, so the request
   can be larger than the window.
+
+## A2A protocol
+
+The types and the connections are the ones of the Rust SDK of the A2A project, for version 1.0 of the protocol.
+
+**Agent on another machine**
+
+- An answer always has the role of the assistant. Python takes the role that the other agent wrote, so its text can look like words of
+  the user in the next run.
+- When a task ends without a result, the last message of its history is the answer only when the agent wrote it. Python can give the
+  caller its own question back.
+- A task that failed, was canceled or was rejected gives the reason that the other agent wrote. Python loses it when
+  the answer is a whole task.
+- A task that waits for a login shows the text of the other agent. Python shows it only when the whole task comes in a stream.
+- An address in a card must use `https`, unless the program allows `http`. The program can also name the allowed hosts. This rule comes
+  from the .NET version.
+- The ready HTTP client follows no redirects and keeps no cookies, so no key reaches another host.
+- An error shows no user and no query of an address.
+- A run that is not a stream uses the call for a whole answer. When an agent refuses a stream, it gets the message one more time as a
+  whole call.
+- The session has the ids of the task before the reader sees the item. A reader that stops can go on later.
+
+**Agent for others**
+
+- Each message of the agent is an artifact of the task, also when the agent does not stream. Python writes status messages, and a server
+  that does not keep the history of states loses them.
+- When the agent fails, the caller gets a general text, and the log has the reason. Python sends the text of the error. The program can
+  switch this on.
+- The agent gets the whole message with its files. Python passes on only the text.
+- The program can keep callers apart. Then each one sees only its own tasks and conversations. The idea comes from the .NET version.
+- Runs in one conversation with a session store wait for each other, so no run deletes the messages of the other one.
+- A run that the caller cancels, or that nobody reads any more in the mode without tasks, stops the agent. Its session is still saved.
+- A slow reader gets the whole answer, and so does a caller who waits for an answer with many messages. The SDK alone gives an error
+  after 32 events that nobody took.
+
+**Conversions for a server of your own**
+
+- The skills of a card are only the ones that the program names. Python takes them from the providers of the agent.
+- A schema with references is followed to find the types of an input.
+
+## Workflows
+
+**Checkpoints and state**
+
+- A checkpoint is JSON without code and without names of classes. It names the types of messages in words that the program chose. Python
+  stores other values as pickle with a list of allowed classes. A checkpoint of Python that has pickle in it is refused.
+- A value that the program stores under a name of the runner cannot damage a checkpoint.
+- A checkpoint that cannot be read is always the same kind of error, and it has the reason.
+- When a file is deleted, the deletion waits for the writes to the same file that came before.
+
+**Requests and answers**
+
+- When one answer of several is wrong, none of them is used. A wrong answer of a sub-workflow is refused before anything runs.
+- The error of a sub-workflow that fails keeps its kind in the outer workflow. Python makes a new general error with the text.
+
+**Graph**
+
+- A condition for one type is false for a value of another type. In Python the function gets the value and can fail.
+- `Condition::takes`, `Condition::refuses`, `Selection::all_when` and `Executor::aggregate` come from .NET. So do the texts at edges.
+
+**Agents in a workflow**
+
+- There is one set of values for the agents of a run. The part that is JSON is in the checkpoints. Values of the program
+  (`WorkflowRun::value`) never are. Python has separate values for tools and for clients.
+- A new message without values clears the values of the run before.
+- The mark that holds back results of tools next to a call for a computer goes away with the run, also when the run is dropped.
+
+**A workflow as an agent**
+
+- Only the new input answers open requests. Python also reads old messages of the session.
+- The outputs of a restored run reach the caller. A restore without input shows the open requests again.
+- A whole answer has the id of the agent, the finish reason, the token to continue and the properties, as a stream has.
+- When the first executor does not take text, a text that is JSON is read as its type.
+- An output `null` gives no message.
+- Middleware for one run is refused, because no single agent gets it.
+
+**Workflow functions**
+
+- A step has a name and a version that the program gives. Python finds a step by its code, so a small change of the code loses the
+  progress. Two different steps with the same name are an error.
+- A function can ask several questions at the same time. Answers of earlier runs stay known.
+- Events reach the reader while the function works.
+- Work outside of a step stops at a pause. What must happen one time belongs into a step.
+- A checkpoint that cannot be saved is an error, because a step with an effect could run again.
+- The function as an agent uses its context providers. Python only stores them.
+
+**Drawing**
+
+- Names and texts are escaped, so they cannot change the drawing. Python writes them as they are.
+- Nested workflows with the same names stay apart.
+- Words of Mermaid, for example `end`, get another name inside of the drawing.
+- A picture needs a path and the program `dot`. There is no library for it.
+
+## Microsoft Foundry
+
+**Connection**
+
+- No request follows a redirect, so a token never goes to another host. Python follows it and takes away the mark of the features.
+- A token that still works stays in use when a new one cannot be fetched, with a warning.
+- An address with a name or a password in it is refused. An error about an address never repeats it.
+- A project can come with its own transport. A header of one call wins over one of the client, and that one over one of the project.
+
+**Requests for a consent**
+
+- A link needs `https` and a host that a person can see. A link with a name before the host, a space, a control character or a backslash
+  is left out, because it can hide the real host. Python looks only at `https` and at the host.
+- The same request comes one time in a stream, also when the service sends it in two events. One that comes only with the end of its
+  item is shown too.
+- The log has the id of the request and never its link, because the link can hold a code for one sign-in.
+
+**Tools of the service**
+
+- The code interpreter keeps all fields of its container.
+- The headers of an MCP server are not sent together with a connection of the project, as in Python. Here a warning says it.
+- `browser_automation` is the current tool. Python has only the preview, which is `browser_automation_preview` here.
+- `OpenApi` and `StructuredOutput` come from .NET.
+
+**Agents of the project**
+
+- A system or developer message of the program is not sent, because the instructions belong to the agent in the project. A warning says it.
+- `extra_body` of the agent and of the run are put together. In Python the one of the run replaces the other one.
+- The name of an agent is checked before a request.
+- The handle of a hosted agent comes from the options of the run, then from the program, then from the session.
+- When the client knows the definition of the agent and the program gives some of its functions but not all, the missing ones are an error
+  with their names.
+- `agent_endpoint`, `published` and the identity of a user (`HostedSession`) come from .NET. `Debug` says only that there is an identity.
+
+**Files and vector stores**
+
+- Python has none. As in .NET, a project can keep files and make a vector store with them.
+- When a file or the store is refused, or when nobody waits for the call any more, the files that it uploaded are deleted. .NET leaves
+  them there when the store is refused. A store that exists already stays, and the error has its id.
+- A short problem of the service during the wait is no error. The request goes out again, up to 3 times.
+
+**Memory**
+
+- The general memories stay in the prompt when the search with the input fails.
+- A memory without a text adds no message.
+- The state in the session starts again when the scope changes, so memories of one person never reach another one.
+- The text of an error of the service is not in the log, because it can repeat what a person wrote.
+
+**Definition of an agent (`to_prompt_agent`)**
+
+- A function is `strict` only when the service can follow its schema exactly.
+- A tool that the model finds only by a search, and a tool in a group, stay in the definition.
+- A local MCP server is an error, because the service cannot reach it.
+- Unknown fields of a definition from the service are kept. A definition can be published and read again, as in .NET.
+
+**Evaluations**
+
+- An unknown short name of an evaluator is an error when the evaluators are built. An unknown `builtin.` name is a warning.
+- An empty list of evaluators means the default ones.
+- A run that failed, was cancelled or took too long gives results with this status, and no error.
+- A score that is missing is `NaN`, and a check without a name is `unknown`. Neither looks like a good result.
+- When a page of the results cannot be read, the results have the items so far and an error text.
+- An evaluation without items, without questions or with a pause of zero is an error before something is sent.
+- A list of evaluators that the program gives is never extended. .NET adds one for tools.
+- The scores of a workflow are not ready yet.
+
+**Embeddings**
+
+- The models of a project are at the address of its resource and need the login of the project. A program can still use a key with the
+  address of the models.
+- `extra_parameters` cannot contain `input`.
+- Headers are not saved with the settings, because they can hold a secret. Python saves them.
+- Pictures go to `CohereEmbeddingClient::foundry()`.

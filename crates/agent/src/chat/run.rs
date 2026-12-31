@@ -3,6 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::Poll;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Result};
 use agent_framework_core::{
     Agent as _, AgentContext, AgentStream, Endpoint, MiddlewareFuture, RunRequest, StopReason,
@@ -52,6 +53,7 @@ async fn open(
     stop: &StopToken,
     last: &LastTry,
 ) -> Result<AgentStream> {
+    mark_feature_used(features::AGENT);
     let mut chain = agent.0.settings.middleware.agent.clone();
     chain.extend(request.middleware.agent.iter().cloned());
     let end = RunStep {
@@ -112,10 +114,12 @@ impl Endpoint<AgentContext> for RunStep<'_> {
             // The reply of an earlier try holds the session.
             context.reply = None;
             self.last.forget();
-            let prepared = setup::prepare(self.agent, context.request.clone(), self.last).await;
+            let mut request = context.request.clone();
+            let mut span = setup::span(self.agent, &mut request);
+            let prepared = span.prepare(setup::prepare(self.agent, request, self.last));
             // After an error the caller can send the question again.
-            let (request, finish) = prepared.inspect_err(|_| self.last.forget())?;
-            let mut reply = finish.around(self.agent.0.tool_loop.run(request));
+            let (request, finish) = prepared.await.inspect_err(|_| self.last.forget())?;
+            let mut reply = span.around(|| finish.around(self.agent.0.tool_loop.run(request)));
             self.is_running.store(true, Ordering::Release);
             // A middleware can try again after a refused request, so it must hear of the refusal here.
             let ready = reply.ready().await;

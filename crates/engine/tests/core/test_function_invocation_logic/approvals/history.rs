@@ -13,6 +13,11 @@ fn result(text: &str) -> Content {
     host_result(None, "host", text)
 }
 
+/// An older call of the host. Python tests the old results without their calls, but no model gets a result without a call.
+fn old_call(call_id: &str) -> Message {
+    assistant(vec![host("old-occurrence", call_id)])
+}
+
 /// Two calls of the host with one `call_id`.
 const TWO: [(&str, &str); 2] = [
     ("host-occurrence-1", "shared-host"),
@@ -50,11 +55,35 @@ async fn test_active_mixed_pause_ignores_historical_idless_result_with_reused_ca
 #[tokio::test]
 async fn test_active_mixed_pause_accepts_idless_host_result_before_approval_in_same_message() {
     let batch = Batch::new(&[HOST]);
-    let history = vec![from_tool(vec![result("historical result")])];
+    let history = vec![
+        old_call("host"),
+        from_tool(vec![result("historical result")]),
+    ];
     let answers = vec![result("current result"), batch.yes()];
     let end = batch.run(history, vec![user(answers)]).await;
     let expected = ["historical result", APPROVED, "current result"];
     assert_eq!(end.results(), expected);
+}
+
+/// The same without the old call. A service refuses the old result then, so the model does not get it. The one of the caller stays.
+#[tokio::test]
+async fn an_old_result_without_its_call_is_in_no_request() {
+    let batch = Batch::new(&[HOST]);
+    let history = vec![from_tool(vec![result("historical result")])];
+    let answers = vec![result("current result"), batch.yes()];
+    let end = batch.run(history, vec![user(answers)]).await;
+    assert_eq!(end.results(), [APPROVED, "current result"]);
+}
+
+/// A program without a history sends the whole conversation. Then an equal result can be the old one again, and the batch waits.
+#[tokio::test]
+async fn an_old_result_that_comes_again_with_its_call_is_no_answer() {
+    let batch = Batch::new(&[HOST]);
+    let old = || from_tool(vec![result("same")]);
+    let input = vec![old_call("host"), old(), old(), user(vec![batch.yes()])];
+    batch.run(Vec::new(), input).await.assert_waits();
+    let end = batch.run(vec![old_call("host"), old()], vec![old()]).await;
+    assert_eq!(end.results(), ["same", APPROVED, "same"]);
 }
 
 #[tokio::test]
@@ -85,7 +114,11 @@ async fn test_active_mixed_pause_exact_host_result_precedes_weak_idless_candidat
 async fn test_active_mixed_pause_staged_approval_replay_does_not_anchor_full_history() {
     let batch = Batch::new(&[HOST]);
     batch.answer(vec![batch.yes()]).await.assert_waits();
-    let history = vec![user(vec![batch.yes()]), from_tool(vec![result("stale")])];
+    let history = vec![
+        old_call("host"),
+        user(vec![batch.yes()]),
+        from_tool(vec![result("stale")]),
+    ];
     let end = batch
         .run(history, vec![user(vec![result("current")])])
         .await;
@@ -99,7 +132,11 @@ async fn test_active_mixed_pause_staged_exact_host_replay_does_not_anchor_full_h
         .answer(vec![batch.yes(), first()])
         .await
         .assert_waits();
-    let history = vec![from_tool(vec![first()]), from_tool(vec![shared("stale")])];
+    let history = vec![
+        old_call("shared-host"),
+        from_tool(vec![first()]),
+        from_tool(vec![shared("stale")]),
+    ];
     let input = vec![user(vec![shared("current")])];
     let end = batch.run(history, input).await;
     assert_eq!(end.results(), ["stale", APPROVED, "first", "current"]);
@@ -115,6 +152,7 @@ async fn test_active_mixed_pause_removes_at_most_one_attributed_replay_per_stage
             .await
             .assert_waits();
         let history = vec![
+            old_call("shared-host"),
             from_tool(vec![shared("first")]),
             from_tool(vec![shared("first")]),
         ];

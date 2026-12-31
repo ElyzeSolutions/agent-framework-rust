@@ -385,6 +385,13 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - Each message that waits beside a partial answer takes the place of one equal message, so two equal ones
   stay two. Python does not keep them.
 - A request that only gives results has no result that came from the service itself.
+- A call of a history that has no result is in no request, for example a call that waits for an approval when the person asks something
+  else. With a save after each model call, Python sends it, and the service refuses the request. The history keeps the call, and the
+  model sees it again when it has its result. A result of a history without its call is in no request either. Python sends it, for
+  example beside a batch that waits for the program, and a service refuses a result without a call. A result that the caller gives now
+  stays, also without a framework id.
+- With a save after each model call, each request of a run has the order of the first one: a result stands directly behind its call, also
+  when the person approved the call after another question.
 
 **When the observer stops the run**
 

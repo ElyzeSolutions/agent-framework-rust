@@ -50,7 +50,32 @@ fn differences() -> Vec<(&'static str, Value)> {
         json!({"id": "call_1", "type": "function", "function": {"name": "f", "arguments": "{}"}});
     let result = json!({"role": "tool", "tool_call_id": "call_1", "content": "ok"});
     let said = |role: &str, text: &str| json!({"role": role, "content": text});
+    let call_of = |id: &str| {
+        let mut call = call.clone();
+        call["id"] = id.into();
+        call
+    };
+    let turn = |text: &str, calls: &[Value]| json!({"role": "assistant", "content": text, "tool_calls": calls});
     vec![
+        // The service refuses a call when another message of the model comes before its result.
+        (
+            "a conversation with a call",
+            json!([
+                said("system", "rules"),
+                said("user", "hi"),
+                turn("one\ntwo", std::slice::from_ref(&call)),
+                result,
+                said("user", "more"),
+            ]),
+        ),
+        (
+            "a text, a call, a text and a call",
+            json!([turn("a\nb", &[call_of("1"), call_of("2")])]),
+        ),
+        (
+            "a call, a text and a text",
+            json!([turn("a\nb", std::slice::from_ref(&call))]),
+        ),
         // The service refuses a null.
         (
             "a call without arguments",

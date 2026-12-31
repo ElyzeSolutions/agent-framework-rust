@@ -18,6 +18,7 @@
 - Policies of Microsoft Purview as a middleware for an agent and for model calls. A forbidden prompt does not reach the model, and a forbidden answer does not reach the reader.
 - Clients for images, speech to text, text to speech, files and vector stores, also at OpenAI and at Azure.
 - Live sessions with sound and text over one web socket, at OpenAI and at Azure. A transport of your own can open the web socket. A layer runs the tools that the model calls, while the person and the model go on.
+- Several calls of one answer that a history has as several messages go out as one message to Chat Completions and Mistral, and as one turn to Gemini. These services refuse a call whose result does not follow directly.
 - Tools check the limits of a Rust type, for example `#[schemars(range(min = 1))]`, before they run.
 - `ChatOptions` can be saved as JSON and read again. `FileData` can be saved to a file.
 - Spans and measurements for images, speech, files and live sessions (`ObservedMedia`), one span for each answer in a live session.
@@ -64,4 +65,7 @@
 - The Responses host in Microsoft Foundry takes toolboxes (`ResponsesHost::offer_toolboxes`): each answer opens them for its own caller, asks for a consent when one is needed, and ends the connections. It also binds each session to its hosted user.
 - Agents as a bot of Telegram: functions for the JSON of the Bot API, a bot client that shows its token nowhere, and a server for the webhook with a secret, a rule for the chats, sessions for each person, limits, and answers that grow in the chat.
 - Agents behind the chat window of OpenAI ChatKit: the JSON of threads, items and events, a converter from the items of a thread to messages, and events for the browser from the answer of an agent.
+- Workflows from YAML: `formula_limits` of a `WorkflowFactory` sets the most characters and levels of a formula.
+- Formulas of YAML: dates and times (`Now`, `Date`, `DateAdd`, `DateDiff`, `Weekday` and others), formats for dates and numbers in `Text`,
+  and languages in `Text`, `Value` and `DateValue`. `FormulaClock` sets the clock and the time zone.
 - Hosts in Microsoft Foundry: one server can have several protocols for one agent, and refuses a second agent. `bind_hosted_user` binds a session to the first user of it, and refuses it for another one.

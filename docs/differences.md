@@ -363,6 +363,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 
 - The result of a tool is always a message with the role `tool`. Python gives it the role of the message in which it came, and the service
   refuses that.
+- What the model says between a call and its result goes out in the message of the call: more calls, and texts. The service refuses a call
+  whose result does not follow directly, and Python sends several messages. A history with one message for each call gives such messages,
+  for example the one of the Responses host in Foundry.
 - A call without arguments has the arguments `{}`. Python sends null, and the service refuses it.
 - Reasoning is never on the result of a tool. It goes to a message of the model.
 - Reasoning of another service, which is no JSON, is not sent. In Python the request fails.
@@ -749,6 +752,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - Images and files in an answer become contents of the framework. Python drops them.
 - The result of a tool that a program sends again goes as an object, as Google asks for it. Python sends a JSON text.
 - Calls and results without a name or an id belong together in their order.
+- Calls in several messages of the model in a row go out as one turn, because Gemini wants the results of a turn directly behind it. Python
+  sends the messages as they are.
 - A schema in `response_schema` that repeats itself without end, or that has more than 10,000 parts, is an error.
 - The sign-in at Google Cloud is a part of the crate. It knows a service account, the login of a person and the metadata server. For
   each other kind it says so, and a program gives its own `BearerToken`.
@@ -773,6 +778,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - Mistral cannot choose between some of the tools. When a program allows only some, the service gets only these. Python writes a line into the
   log, and the model can call all tools.
 - With the option `n`, only the first answer is read, also when each event of the stream has another answer. Python mixes them.
+- Calls in several messages of the model in a row go out as one message, with the texts between them. Mistral refuses a call whose result does
+  not follow directly, and Python sends the messages as they are.
 - A call without an id gets one. In Python two such calls have the same empty id, and also the same result.
 - An answer of the model with only a thought does not go back, because Mistral refuses a message without a text and without a call.
 - An error for a wrong field names the field, and not the value, because it can be a word of a person.
@@ -2264,9 +2271,21 @@ framework, so a .NET program cannot read it.
 - There is no engine of Microsoft for Rust. This one has the syntax of PowerFx and the functions that the samples and tests of Python and
   .NET use. Each other function is an error with its name and its place, never a wrong value.
 - A name that nobody set is blank, also in the middle of a formula.
+- The result of a formula with a date is a text in the form of ISO 8601: `2024-01-05`, `2024-01-05T14:30:00` or `14:30:00`. Python gives a
+  `datetime`. Each function, operator and format also takes such a text as the date, so a formula after a restart gives the same value.
+- `Now()` and `Today()` use the clock and the time zone of the machine, as in Python. A program sets another one with `formula_clock`.
+- `DateDiff` counts the days of the calendar. The engine of Microsoft counts one day less when the clocks go forward between the dates:
+  from 31 March to 1 April 2024 it gives 0 in Berlin.
+- Formats, names of months and signs of numbers are the ones of .NET for English, German, French, Italian, Spanish, Portuguese and Dutch.
+  Another language is an error. Microsoft writes English then. Before `AM` and `PM` there is a normal space.
+- A text that is no time, such as `TimeValue("25:00")`, is an error. The engine of Microsoft makes `01:00` of it.
+- `crates/declarative/tests/own/powerfx/` has about 1,000 formulas with the value of the engine of Microsoft, and the ones that differ.
 - Numbers have 28 digits and are exact: `0.1 + 0.2` is `0.3`. They stay exact in a checkpoint.
 - The message functions give records with `role` and `text`.
 - A formula that cannot be read gives a warning at the build, and an error when an action gets there, as in Python.
+- The program sets the most characters and levels of a formula with `formula_limits`, as in .NET. A path in a text, `{Local.name}`, counts
+  too. Python has no such option. There are never more than 64 levels, and a chain such as `1 + 1 + 1` has one level: .NET
+  refuses more than 500 parts.
 - A field of a text (`=Local.Text.Field`) is an error.
 - A formula with `: ` in it needs quotation marks in YAML, as in Python. .NET takes it without them.
 - Calls of functions in a text are formulas: `{Upper(Local.name)}`. Python leaves them as they are. `{1 + 1}` stays a text.

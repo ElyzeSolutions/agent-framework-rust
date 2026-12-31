@@ -27,6 +27,7 @@ mod toolboxes;
 
 mod every_host;
 mod forced;
+mod parallel_calls;
 mod security;
 mod stores;
 mod toolbox;

@@ -626,6 +626,7 @@ dependencies = [
  "hmac",
  "http",
  "indexmap",
+ "jiff",
  "percent-encoding",
  "reqwest 0.13.6",
  "rust_decimal",

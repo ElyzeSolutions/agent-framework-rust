@@ -5,6 +5,7 @@ mod context;
 mod drops;
 mod gate;
 mod late;
+mod resumed;
 mod saves;
 mod service;
 

@@ -13,6 +13,7 @@ mod results;
 mod rust_tests;
 mod sources;
 mod upstream;
+mod wrappers;
 
 use std::io::{self, Write};
 use std::process::ExitCode;
@@ -59,6 +60,7 @@ fn run(arguments: &Arguments, out: &mut impl Write) -> Result<bool, Error> {
         Command::Check => {
             let mut problems = judge::judge(root)?.problems;
             problems.extend(log_lines::problems(root)?);
+            problems.extend(wrappers::problems(root)?);
             return show_problems(&problems, out);
         }
         Command::Report {

@@ -115,6 +115,7 @@ impl<S: Fn(RunRequest) -> AgentStream> Start<S> {
     fn run(&self, mut request: RunRequest) -> AgentStream {
         let left_out = left_out(&request.middleware);
         if !left_out.is_empty() && !self.has_warned.swap(true, Ordering::Relaxed) {
+            // Safe in a log: `join` puts the kinds together that are written in `left_out`.
             tracing::warn!(
                 agent = %self.info.id,
                 kind = left_out.join(", "),

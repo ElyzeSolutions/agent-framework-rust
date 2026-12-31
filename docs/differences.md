@@ -1529,6 +1529,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A checkpoint writes down the order in which the sources sent their messages (`_message_sources` in its facts), because the order decides
   what a join gets. Python trusts the order of the names in the JSON object, which a database or another program can change. An older
   checkpoint without this list gives the sources in the order of their names.
+- A checkpoint in the middle of a run says which messages at a join come from earlier runs that ended well (`_settled_messages`). When the
+  restored run fails, these messages stay and the others go, as without a restore. In Python all of them stay.
 - A restore that fails changes nothing: the state, the messages, the joins, the open requests and the states of the executors are as
   before. In Python the state, and the executors that came before the failure, are already new. To go back, a workflow that worked before
   calls `on_save` one more time before the restore. Two things cannot go back: an executor with `on_restore` that cannot save its state

@@ -6,21 +6,23 @@ use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use serde_json::Value;
 use tracing::info;
 
-use super::join::Waiting;
+use super::join::{Waiting, first_part};
 use super::{Engine, RunnerContext};
 use crate::checkpoint::checkpoint_error;
 use crate::{Executor, RequestInfo, WorkflowCheckpoint, WorkflowGraph};
 
 pub(super) const EXECUTOR_STATE: &str = "_executor_state";
 pub(super) const EDGE_STATE: &str = "_edge_state";
+/// In the facts of a checkpoint: how many of the messages at each join belong to runs that ended well.
+pub(super) const SETTLED: &str = "_settled_messages";
 const GRAPH_CHANGED: &str = "Workflow graph has changed since the checkpoint was created. Please rebuild the original \
                              workflow before resuming.";
 
 /// The parts of a checkpoint, read and checked.
 struct Parts<'a> {
     executors: Vec<(&'a Executor, JsonMap)>,
-    /// What waits at each group of edges.
-    joins: Vec<Waiting>,
+    /// What waits at each group of edges, and the part of it that a failure brings back.
+    joins: Vec<(Waiting, Waiting)>,
     state: JsonMap,
     requests: Vec<RequestInfo>,
 }
@@ -61,8 +63,8 @@ impl Engine {
         context.board.reset();
         context.state().clear();
         context.state().import(parts.state);
-        for (edge, waiting) in self.edges.iter().zip(parts.joins) {
-            edge.join().replace(waiting);
+        for (edge, (waiting, rest)) in self.edges.iter().zip(parts.joins) {
+            edge.join().replace(waiting, rest);
         }
         for message in messages {
             context.send(message);
@@ -93,9 +95,15 @@ impl Engine {
                 return Err(checkpoint_error(text));
             }
         };
+        let settled = checkpoint.metadata.get(SETTLED);
         let edges = self.edges.iter();
         let joins = edges
-            .map(|edge| edge.read(saved.remove(&edge.key())))
+            .map(|edge| {
+                let key = edge.key();
+                let waiting = edge.read(saved.remove(&key))?;
+                let rest = first_part(&waiting, settled.and_then(|all| all.get(&key)));
+                Ok((waiting, rest))
+            })
             .collect::<Result<_>>()?;
         let requests: Vec<RequestInfo> = checkpoint
             .pending_request_info_events

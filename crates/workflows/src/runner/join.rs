@@ -61,13 +61,24 @@ impl Join {
         self.fired = false;
     }
 
-    /// Takes the messages of a checkpoint. They can belong to a run that is not over, so a failure does not bring them back before
+    /// Takes the messages of a checkpoint. Some can belong to a run that is not over. A failure brings only `rest` back, until
     /// [`Join::settle`].
-    pub(super) fn replace(&mut self, waiting: Waiting) {
+    pub(super) fn replace(&mut self, waiting: Waiting, rest: Waiting) {
         *self = Self {
             waiting,
-            ..Self::default()
+            rest,
+            fired: false,
         };
+    }
+
+    /// How many messages of each source a failure brings back, for a checkpoint between two rounds. `None` when there are none.
+    pub(super) fn settled(&self) -> Option<Value> {
+        // New messages go to the end, so `rest` is the first part of what waits.
+        let counts = self.rest.iter();
+        let counts: JsonMap = counts
+            .map(|(source, messages)| (source.clone(), messages.len().into()))
+            .collect();
+        (!counts.is_empty()).then_some(Value::Object(counts))
     }
 
     /// The form in a checkpoint. `None` when nothing waits.
@@ -81,6 +92,16 @@ impl Join {
         }
         Ok(Some(json!({"buffer": sources})))
     }
+}
+
+/// The part of the messages that [`Join::settled`] counted. A checkpoint of Python has no counts, and then a failure brings nothing back.
+pub(super) fn first_part(waiting: &Waiting, counts: Option<&Value>) -> Waiting {
+    let parts = waiting.iter().filter_map(|(source, messages)| {
+        let count = usize::try_from(counts?.get(source)?.as_u64()?).ok()?;
+        let messages: Vec<_> = messages.iter().take(count).cloned().collect();
+        (!messages.is_empty()).then(|| (source.clone(), messages))
+    });
+    parts.collect()
 }
 
 /// Reads what [`Join::to_json`] wrote. `Err` has the reason when there is one.

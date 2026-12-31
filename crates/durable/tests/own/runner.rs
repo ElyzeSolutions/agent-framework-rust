@@ -92,7 +92,7 @@ fn each_version_of_an_orchestration_has_its_own_code() {
 #[tokio::test]
 async fn a_step_gives_its_result_or_says_why_not() {
     let runner = runner();
-    let run = async |input: &str| in_time(runner.activity("step", "run-1", json!(input))).await;
+    let run = async |input: &str| in_time(runner.activity("step", "", "run-1", json!(input))).await;
     assert_eq!(run("a").await.unwrap(), json!(["run-1", "a"]));
     assert!(matches!(run("again").await, Err(Fault::Redeliver)));
     for (input, text) in [("fail", "it broke"), ("panic", "panicked")] {
@@ -101,10 +101,28 @@ async fn a_step_gives_its_result_or_says_why_not() {
         };
         assert!(error.message().contains(text), "{}", error.message());
     }
-    let unknown = in_time(runner.activity("nobody", "run-1", json!(1))).await;
+    let unknown = in_time(runner.activity("nobody", "", "run-1", json!(1))).await;
     assert!(matches!(unknown, Err(Fault::Failed(_))));
     // An item that failed holds no place.
     in_time(runner.stop(Duration::from_secs(60))).await;
+}
+
+#[tokio::test]
+async fn each_version_of_a_step_has_its_own_code() {
+    let mut tasks = Tasks::new();
+    for version in ["", "1", "2"] {
+        let code = move |_: ActivityCall| -> Reply<Value> {
+            Box::pin(std::future::ready(Ok(json!(version))))
+        };
+        tasks.activity("step", version, code).unwrap();
+    }
+    let runner = Runner::new(Arc::new(tasks));
+    for version in ["", "1", "2"] {
+        let done = in_time(runner.activity("step", version, "run-1", Value::Null)).await;
+        assert_eq!(done.unwrap(), json!(version));
+    }
+    let unknown = in_time(runner.activity("step", "3", "run-1", Value::Null)).await;
+    assert!(matches!(unknown, Err(Fault::Failed(_))));
 }
 
 #[tokio::test]

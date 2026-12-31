@@ -3,9 +3,14 @@
 mod agent;
 mod end;
 mod old_names;
+mod shown;
+mod workflow;
 
 pub(crate) use agent::AgentReply;
 pub(crate) use end::End;
+pub(crate) use workflow::{
+    WorkflowReply, delivered, failure_text, outputs_text, started_text, status,
+};
 
 use std::fmt;
 

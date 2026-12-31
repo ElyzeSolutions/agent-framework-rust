@@ -129,7 +129,7 @@ impl Part {
             _ => return Err(fields.error(format!("the content type '{kind}' is not supported"))),
         };
         let text = value.get("value").unwrap_or(value);
-        let value = Prose::read(text);
+        let value = Prose::read(text, fields.limits);
         let media_type = media_type.and_then(Value::as_text).map(str::to_owned);
         Ok(Self {
             kind,

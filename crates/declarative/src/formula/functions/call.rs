@@ -2,9 +2,10 @@
 
 use std::borrow::Cow;
 
-use crate::formula::convert;
 use crate::formula::error::FormulaError;
 use crate::formula::eval::{Context, Evaluated};
+use crate::formula::format::{AMERICAN, Language};
+use crate::formula::options;
 use crate::formula::syntax::Expr;
 use crate::value::{Number, Value};
 
@@ -103,13 +104,36 @@ impl<'v> Call<'v> {
         self.context.own(row, self.at)
     }
 
+    /// One of the fixed names of a list. Without an argument it is the usual one.
+    pub(super) fn option(
+        &self,
+        index: usize,
+        names: &'static [&'static str],
+        usual: &'static str,
+    ) -> Found<&'static str> {
+        if index >= self.count() {
+            return Ok(usual);
+        }
+        let found = options::find(names, &self.text(index)?);
+        found.ok_or_else(|| self.fail(format!("The name is one of: {}", names.join(", "))))
+    }
+
+    /// The language of an argument. Without one it is the language of the formulas.
+    pub(super) fn language(&self, index: usize) -> Found<Language> {
+        if index >= self.count() {
+            return Ok(AMERICAN);
+        }
+        let found = Language::find(&self.text(index)?);
+        found.ok_or_else(|| self.fail("The language is not supported"))
+    }
+
     pub(super) fn calculated(&self, number: Option<Number>) -> Evaluated<'v> {
         super::super::eval::result(number, self.at)
     }
 
     pub(super) fn equal(&self, left: &Value, right: &Value) -> Found<bool> {
         self.context.read(left, self.at)?;
-        convert::equal(left, right).map_err(|reason| self.fail(reason))
+        self.context.equal(left, right, self.at)
     }
 }
 

@@ -16,10 +16,6 @@ fn docs() -> Result<McpServer> {
 
 ## Features
 
-- `skills`: the skills of a server. On by default.
-
-## Features
-
 - `http`: servers behind an address, with an HTTP client and TLS. On by default. Without it there are servers that run as a child process,
   and connections of the program.
 - `skills`: skills of servers. On by default.
@@ -31,6 +27,11 @@ them comes only with a new version of this package that can break your code.
 
 - `http` 1: `agent_framework_mcp::http`.
 - `reqwest` 0.13: `agent_framework_mcp::reqwest`, with the feature `http`.
+
+## Logs
+
+The library `rmcp` writes whole messages of a server at the level `trace`, and some at `debug`: arguments, results, and links with a code
+for a sign-in. Keep the target `rmcp` at `info` in production, for example with `RUST_LOG=debug,rmcp=info`.
 
 ## More
 

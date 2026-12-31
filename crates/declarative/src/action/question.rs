@@ -264,7 +264,7 @@ fn text(
         };
         let text = value.get("text").unwrap_or(value);
         if text.as_text().is_some() {
-            return Prose::Term(Term::read(text));
+            return Prose::Term(Term::read(text, fields.limits));
         }
     }
     let text = fields.prose(&[template]);

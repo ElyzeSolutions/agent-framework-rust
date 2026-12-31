@@ -45,7 +45,7 @@ which a new user reads them.
 | --- | --- |
 | Microsoft Agent Framework for Python | 1.29.0 (the reference) |
 | Microsoft Agent Framework for .NET | 1.29.0 |
-| Microsoft.Extensions.AI | 11.0.1 |
+| Microsoft.Extensions.AI | 11.1.0 |
 
 ## Development
 

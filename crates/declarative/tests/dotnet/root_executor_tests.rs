@@ -1,10 +1,14 @@
 //! The variables of a run in a new process, and in a second run.
 
+use std::sync::Arc;
+
 use agent_framework_core::Environment;
 use agent_framework_declarative::{AllowedValues, ExternalInputResponse, WorkflowFactory};
+use agent_framework_testkit::in_time;
+use agent_framework_workflows::{CheckpointStorage as _, InMemoryCheckpointStorage};
 use serde_json::{Value as Json, json};
 
-use crate::support::flow::{Flow, after};
+use crate::support::flow::{Flow, STATE, after};
 
 fn ask() -> Json {
     json!({"kind": "Question", "question": {"text": "Go on?"}, "variable": "Local.Answer"})
@@ -87,4 +91,49 @@ async fn reset_async_restores_initial_formula_state_async() {
         first.get("System.ConversationId"),
         second.get("System.ConversationId")
     );
+}
+
+/// The same workflow goes back to one checkpoint two times. Each time the values are the ones of that moment: nothing of a later step stays,
+/// and the program gives the environment again.
+#[tokio::test]
+async fn restore_checkpoint_async_reloads_formula_session_on_every_load_async() {
+    let environment = Environment::empty().with("SETTING", "configured");
+    let allowed = AllowedValues::none().allow(&environment, ["SETTING"]);
+    let text = "=Local.Text & \" [\" & Global.Later & \"] \" & Env.SETTING";
+    let say = json!({"kind": "SendActivity", "activity": text});
+    let actions = after(
+        json!({"Local.Text": "root-value"}),
+        json!([
+            say,
+            {"kind": "SetVariable", "variable": "Local.Text", "value": "action-value"},
+            {"kind": "SetVariable", "variable": "Global.Later", "value": "later"},
+            {"kind": "CreateConversation", "conversationId": "Local.Other"},
+            say,
+        ]),
+    );
+    let flow = flow(WorkflowFactory::new().allowed_values(allowed), &actions);
+    let first = flow.run(json!({})).await;
+    let outputs = [
+        "root-value [] configured",
+        "action-value [later] configured",
+    ];
+    assert_eq!(first.outputs(), outputs);
+    let saved = flow.storage.list(flow.workflow.name()).await.unwrap();
+    let early = saved.iter().find(|one| {
+        let state = one.state.get(STATE);
+        state.is_some_and(|state| state["Local"] == json!({"Text": "root-value"}))
+    });
+    let early = early.unwrap();
+    let conversation = &early.state[STATE]["System"]["ConversationId"];
+    for _ in 0..2 {
+        let run = flow.workflow.resume().checkpoint(&early.checkpoint_id);
+        let storage = Arc::<InMemoryCheckpointStorage>::clone(&flow.storage);
+        let result = in_time(run.storage(storage).into_future()).await.unwrap();
+        assert_eq!(result.outputs::<String>(), outputs);
+        let last = flow.storage.latest(flow.workflow.name()).await.unwrap();
+        let last = last.unwrap();
+        assert_eq!(&last.state[STATE]["System"]["ConversationId"], conversation);
+        let talks = last.state[STATE]["System"]["conversations"].as_object();
+        assert_eq!(talks.unwrap().len(), 2, "no conversation of the run before");
+    }
 }

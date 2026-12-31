@@ -1,4 +1,6 @@
-use agent_framework_durable::names::{check_instance_id, message_id, parse_message_id};
+use agent_framework_durable::names::{
+    answer_event_name, check_instance_id, message_id, parse_message_id,
+};
 use agent_framework_durable::{AddressVersion, AgentSessionId, DurableSession};
 use serde_json::json;
 
@@ -85,4 +87,30 @@ fn a_message_id_gives_back_its_place() {
     for other in ["", "wf_a", "wf__1", "wf_a_", "wf_a_x", "msg_a_1"] {
         assert_eq!(parse_message_id(other), None, "{other}");
     }
+}
+
+/// The scheduler refuses other letters than these, and more than 100 of them.
+#[test]
+fn each_request_has_an_event_name_that_the_scheduler_takes() {
+    let plain = ["call_1", "a-b.c:d+e", &"x".repeat(100)];
+    for id in plain {
+        assert_eq!(answer_event_name(id), id);
+    }
+    let long = "x".repeat(101);
+    let other = [
+        "call#2",
+        "turn/content",
+        "send?",
+        "a b",
+        "é",
+        "a~0~b",
+        &*long,
+    ];
+    let names = other.map(answer_event_name);
+    for name in &names {
+        assert!(name.starts_with("dafxrq_v1_") && name.len() == 74, "{name}");
+        assert_eq!(answer_event_name(name), *name);
+    }
+    let different: std::collections::HashSet<&String> = names.iter().collect();
+    assert_eq!(different.len(), other.len());
 }

@@ -18,7 +18,7 @@ use crate::request::calls::{arguments, json_text};
 use crate::request::item::{Item, fact, is_set};
 use crate::request::parts::{BREAKPOINT, with_breakpoint};
 
-const REASONING: &str = "reasoning_details";
+pub(super) const REASONING: &str = "reasoning_details";
 
 /// `is_cached`: this message is the end of what the service keeps in its cache.
 pub(super) fn write(

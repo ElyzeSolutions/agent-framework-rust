@@ -48,6 +48,12 @@ impl FormulaError {
         Self::new(FormulaErrorKind::Value, at, message)
     }
 
+    /// A formula with more characters than this.
+    pub(crate) fn too_long(most: usize) -> Self {
+        let text = format!("The formula has more than {most} characters");
+        Self::new(FormulaErrorKind::Limit, 0, text)
+    }
+
     pub(super) fn placed(mut self, formula: &str) -> Self {
         let before = formula.get(..self.at).unwrap_or(formula);
         let line = before.matches('\n').count() + 1;

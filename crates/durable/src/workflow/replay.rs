@@ -28,6 +28,8 @@ use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 use uuid::Uuid;
 
+use crate::names::answer_event_name;
+
 /// The result of a step: JSON text, or why it failed.
 pub(super) type StepResult = Result<Option<String>, StepFailure>;
 
@@ -184,7 +186,7 @@ impl Past {
             }
             Event::EventRaised(one) => {
                 // Another program can write the name in another way. The SDK of Python compares it without case, too.
-                let same_name = self.events.entry(one.name.to_lowercase()).or_default();
+                let same_name = self.events.entry(event_key(&one.name)).or_default();
                 same_name.push(done(Ok(one.input)));
             }
             Event::ExecutionSuspended(_) => self.is_suspended = true,
@@ -201,6 +203,11 @@ impl Past {
             Step::Event(name, number) => self.events.get(name)?.get(*number),
         }
     }
+}
+
+/// Events with the same key are the same. A program that writes the id of a request as the name is understood, too.
+fn event_key(request: &str) -> String {
+    answer_event_name(request).to_lowercase()
 }
 
 struct Inner {
@@ -311,10 +318,10 @@ impl Replay {
         Step::Call(id)
     }
 
-    /// Waits for the next event with this name that no other wait has taken. It can be there already.
+    /// Waits for the next answer to this request that no other wait has taken. It can be there already.
     pub(super) fn event(&self, name: &str) -> Step {
         let mut inner = self.0.borrow_mut();
-        let name = name.to_lowercase();
+        let name = event_key(name);
         let count = inner.waits.entry(name.clone()).or_default();
         let number = *count;
         *count += 1;

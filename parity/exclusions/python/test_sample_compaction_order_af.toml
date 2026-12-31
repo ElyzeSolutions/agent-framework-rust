@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The same test is in the package `durabletask`, where it has a Rust test: the host does not change what the entity gives to the agent."
+tests = [
+  "azurefunctions/tests/test_sample_compaction_order_af.py::test_functions_sample_fourth_model_call_observes_four_prior_groups_after_cold_reloads",
+]

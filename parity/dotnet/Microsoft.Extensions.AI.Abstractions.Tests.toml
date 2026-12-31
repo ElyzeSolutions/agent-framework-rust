@@ -360,6 +360,28 @@ new = [
   # Python has no general call and no general result. A call or a result of the provider can have only its id and its properties.
   "Contents/ToolCallContentTests.cs::ToolCallContentTests::JsonDeserialization_KnownPayload",
   "Contents/ToolResultContentTests.cs::ToolResultContentTests::JsonDeserialization_KnownPayload",
+  "Decisions/DecisionAnswerTests.cs::DecisionAnswerTests::Answers_ValidateProbabilitiesWithoutRequiringNormalization",
+  "Decisions/DecisionAnswerTests.cs::DecisionAnswerTests::Answers_AcceptPartialDistributionsBecauseFitIsCheckedAgainstTheQuestion",
+  "Decisions/DecisionAnswerTests.cs::DecisionAnswerTests::ScoreAnswer_ComputesExpectedScoreByLevelIdAndValidatesScore",
+  "Decisions/DecisionClientExtensionsTests.cs::DecisionClientExtensionsTests::GetDecisionAsync_SerializesStateAndPassesContents",
+  "Decisions/DecisionClientExtensionsTests.cs::DecisionClientExtensionsTests::GetDecisionAsync_DefaultOptions_SerializesState",
+  "Decisions/DecisionClientMetadataTests.cs::DecisionClientMetadataTests::SupportedKinds_DistinguishesUnknownFromEmpty",
+  "Decisions/DecisionClientMetadataTests.cs::DecisionClientMetadataTests::SupportedKinds_DeduplicatesPreservingFirstOccurrenceOrder",
+  "Decisions/DecisionQuestionTests.cs::DecisionQuestionTests::Questions_AcceptTextOrContentForInstructionsAndCriteria",
+  "Decisions/DecisionQuestionTests.cs::DecisionQuestionTests::ChoiceAndScore_InstructionsAreOptionalAndFollowCandidatesOrLevels",
+  "Decisions/DecisionQuestionTests.cs::DecisionQuestionTests::Questions_SnapshotContentAndRejectInvalidShapes",
+  "Decisions/DecisionQuestionTests.cs::DecisionQuestionTests::Json_RoundTripsQuestionsUsingDefaultOptions",
+  "Decisions/DecisionRequestTests.cs::DecisionRequestTests::Constructor_RequiresNonemptyUniqueQuestions",
+  "Decisions/DecisionRequestTests.cs::DecisionRequestTests::State_ClonesValueAndDistinguishesAbsentFromJsonNull",
+  "Decisions/DecisionRequestTests.cs::DecisionRequestTests::Request_AllowsIncompleteInputsBecauseProvidersValidateAtExecution",
+  "Decisions/DecisionRequestTests.cs::DecisionRequestTests::Json_RoundTripsMultimodalRequestsUsingDefaultOptions",
+  "Decisions/DecisionRequestTests.cs::DecisionRequestTests::Json_RoundTripsStateOnlyAndContentsOnlyRequests",
+  "Decisions/DecisionRequestTests.cs::DecisionRequestTests::Json_WritesExplicitNullStateAndReadsItAsAbsent",
+  "Decisions/DecisionResponseTests.cs::DecisionResponseTests::GetAnswer_ReturnsMixedAnsweredAndUnansweredAnswers",
+  "Decisions/DecisionResponseTests.cs::DecisionResponseTests::Json_RoundTripsMixedResponsesPreservingOrderAndKind",
+  "Decisions/DecisionUnansweredReasonTests.cs::DecisionUnansweredReasonTests::UnansweredReason_UsesCaseInsensitiveEquality",
+  "Decisions/DelegatingDecisionClientTests.cs::DelegatingDecisionClientTests::GetDecisionAsyncDefaultsToInnerClientAsync",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::DefaultOptions_SerializesAIContentCollectionAsObject",
 ]
 
 # The Python test with the same behavior.
@@ -1419,4 +1441,58 @@ reason = "Python does this in another form: with a session, a call that needs no
 tests = [
   "Contents/ToolApprovalRequestContentTests.cs::ToolApprovalRequestContentTests::RequiresConfirmation_DefaultsToTrue",
   "Contents/ToolApprovalRequestContentTests.cs::ToolApprovalRequestContentTests::RequiresConfirmation_RoundtripsThroughJson",
+]
+
+[[skip]]
+reason = "C# only: `GetService` asks a client for objects of any type. In Rust `info` says what the client is."
+tests = [
+  "Decisions/DecisionClientExtensionsTests.cs::DecisionClientExtensionsTests::GetService_ReturnsTypedService",
+  "Decisions/DelegatingDecisionClientTests.cs::DelegatingDecisionClientTests::GetServiceThrowsForNullType",
+  "Decisions/DelegatingDecisionClientTests.cs::DelegatingDecisionClientTests::GetServiceReturnsSelfIfCompatibleWithRequestAndKeyIsNull",
+  "Decisions/DelegatingDecisionClientTests.cs::DelegatingDecisionClientTests::GetServiceDelegatesToInnerIfKeyIsNotNull",
+  "Decisions/DelegatingDecisionClientTests.cs::DelegatingDecisionClientTests::GetServiceDelegatesToInnerIfNotCompatibleWithRequest",
+]
+
+[[skip]]
+reason = "C# only: settings of the JSON serializer of .NET, or its generated code. In Rust `serde` writes a type in one way."
+tests = [
+  "Decisions/DecisionClientExtensionsTests.cs::DecisionClientExtensionsTests::GetDecisionAsync_SerializerOptions_UsesSuppliedOptions",
+]
+
+[[skip]]
+reason = "C# only: null checks of arguments. A Rust type is never null."
+tests = [
+  "Decisions/DecisionClientExtensionsTests.cs::DecisionClientExtensionsTests::GetDecisionAsync_State_ValidatesArguments",
+]
+
+[[skip]]
+reason = "Rust has no such case: the fields of a struct start as `None` or as the value that the program gives, and an enum has only its own values. The tests of `info` read the fields."
+tests = [
+  "Decisions/DecisionClientMetadataTests.cs::DecisionClientMetadataTests::Constructor_DefaultsToUnknownValues",
+  "Decisions/DecisionClientMetadataTests.cs::DecisionClientMetadataTests::Constructor_SetsValues",
+  "Decisions/DecisionClientMetadataTests.cs::DecisionClientMetadataTests::SupportedKinds_RejectsUndefinedKinds",
+  "Decisions/DecisionResponseTests.cs::DecisionResponseTests::Response_DefaultsToEmptyAnswers",
+]
+
+[[skip]]
+reason = "C# only: it changes a list or an object of the caller afterwards. In Rust the value moves into the question, the request or the client, so nobody can change it."
+tests = [
+  "Decisions/DecisionClientMetadataTests.cs::DecisionClientMetadataTests::SupportedKinds_IsOwnedSnapshot",
+  "Decisions/DecisionOptionsTests.cs::DecisionOptionsTests::Options_CloneCopiesValues",
+  "Decisions/DecisionQuestionTests.cs::DecisionQuestionTests::Questions_ContentListsAreReadOnlySnapshots",
+  "Decisions/DecisionRequestTests.cs::DecisionRequestTests::Constructor_SnapshotsQuestions",
+  "Decisions/DecisionRequestTests.cs::DecisionRequestTests::Contents_SnapshotsAndIsReadOnly",
+]
+
+[[skip]]
+reason = "C# only: a program registers its own class of contents at the serializer. In Rust `Content` has one form for contents of a program, which has its own tests."
+tests = [
+  "Decisions/DecisionRequestTests.cs::DecisionRequestTests::Json_RoundTripsCustomContentRegisteredByTheApplication",
+]
+
+[[skip]]
+reason = "C# only: a base class for clients around a client. In Rust such a client implements the trait and holds the inner one, which cannot be missing and is dropped with it."
+tests = [
+  "Decisions/DelegatingDecisionClientTests.cs::DelegatingDecisionClientTests::RequiresInnerDecisionClient",
+  "Decisions/DelegatingDecisionClientTests.cs::DelegatingDecisionClientTests::DisposeDisposesInnerClient",
 ]

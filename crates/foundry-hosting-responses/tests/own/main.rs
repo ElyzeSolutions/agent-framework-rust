@@ -2,7 +2,6 @@
 #![cfg(test)]
 
 #[path = "../../../mcp/tests/support/gate.rs"]
-#[expect(dead_code, reason = "a toolbox can wait, and no test here needs it")]
 mod gate;
 #[path = "../../../mcp/tests/support/http.rs"]
 #[expect(
@@ -28,6 +27,9 @@ mod toolboxes;
 
 mod every_host;
 mod forced;
+mod parallel_calls;
+mod security;
+mod stores;
 mod toolbox;
 mod turns;
 mod whole;

@@ -23,6 +23,11 @@ them comes only with a new version of this package that can break your code.
 
 - `axum` 0.8: `agent_framework_foundry_hosting::axum`.
 
+## Logs
+
+The library `rmcp` writes whole messages of the servers behind a toolbox at the level `trace`, and some at `debug`: arguments, results, and
+links with a code for a sign-in. Keep the target `rmcp` at `info` in production, for example with `RUST_LOG=debug,rmcp=info`.
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

@@ -19,8 +19,8 @@ use crate::backend::{Backend, RunPhase, RunStart, RunState};
 use crate::client::Polling;
 use crate::invalid;
 use crate::names::{
-    AddressVersion, check_instance_id, child_instance_id, orchestration_name, qualify_request_id,
-    split_request_id,
+    AddressVersion, answer_event_name, check_instance_id, child_instance_id, orchestration_name,
+    qualify_request_id, split_request_id,
 };
 
 /// Python waits this long for the end of a workflow.
@@ -276,7 +276,8 @@ impl WorkflowClient {
         if rest.is_empty() {
             return Err(invalid("The id of the request is empty."));
         }
-        self.backend.raise(&state.id, rest, Some(answer)).await
+        let event = answer_event_name(rest);
+        self.backend.raise(&state.id, &event, Some(answer)).await
     }
 
     /// Ends a run and the workflows inside of it. A step that runs now is not interrupted.

@@ -1,0 +1,213 @@
+//! A workflow that can run.
+
+use std::fmt;
+use std::sync::Arc;
+
+use agent_framework_core::types::Result;
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+use crate::board::Board;
+use crate::graph::Settings;
+use crate::runner::Engine;
+use crate::{DataType, Designation, Executor, RunState, WorkflowData, WorkflowGraph, WorkflowRun};
+
+/// A checked graph that can run, see [`WorkflowBuilder`](crate::WorkflowBuilder).
+///
+/// All clones are the same workflow. It has one run at a time and keeps its shared state between runs.
+#[derive(Clone)]
+pub struct Workflow(pub(crate) Arc<Inner>);
+
+pub(crate) struct Inner {
+    id: String,
+    name: String,
+    pub(crate) settings: Settings,
+    pub(crate) graph: WorkflowGraph,
+    pub(crate) designation: Arc<Designation>,
+    pub(crate) signature_hash: String,
+    pub(crate) board: Arc<Board>,
+    pub(crate) engine: Engine,
+}
+
+impl Workflow {
+    pub(crate) fn new(
+        graph: WorkflowGraph,
+        designation: Designation,
+        settings: Settings,
+    ) -> Result<Self> {
+        let name = settings.name.clone();
+        let engine = Engine::new(&graph, settings.max_iterations)?;
+        Ok(Self(Arc::new(Inner {
+            id: Uuid::new_v4().to_string(),
+            name: name.unwrap_or_else(|| format!("WorkflowBuilder-{}", Uuid::new_v4())),
+            signature_hash: graph.signature_hash(),
+            settings,
+            graph,
+            designation: Arc::new(designation),
+            board: Arc::new(Board::default()),
+            engine,
+        })))
+    }
+
+    /// Runs the workflow with a new message. See [`WorkflowRun`].
+    pub fn run(&self, message: impl WorkflowData) -> WorkflowRun {
+        WorkflowRun::new(self, Some(message.into_value()))
+    }
+
+    /// Goes on with answers to open requests, or from a checkpoint. See [`WorkflowRun`].
+    pub fn resume(&self) -> WorkflowRun {
+        WorkflowRun::new(self, None)
+    }
+
+    /// What the workflow does now.
+    #[must_use]
+    pub fn status(&self) -> RunState {
+        self.0.engine.progress().status
+    }
+
+    /// The last checkpoint that this workflow saved or restored.
+    #[must_use]
+    pub fn last_checkpoint_id(&self) -> Option<String> {
+        self.0.engine.progress().last_checkpoint.clone()
+    }
+
+    /// The checkpoint that the last run saved by itself. `None` when it saved none, or when it only restored one.
+    ///
+    /// A host that pauses at a request keeps this id for the next call.
+    #[must_use]
+    pub fn new_checkpoint_id(&self) -> Option<String> {
+        let progress = self.0.engine.progress();
+        let last = progress.last_checkpoint.clone();
+        let old = last == progress.baseline || last == progress.restored;
+        last.filter(|_| !old)
+    }
+
+    /// The id of this instance. Another process that builds the same workflow gets another id.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        &self.0.id
+    }
+
+    /// The name. Without a name of the author it is random, so checkpoints of it cannot be used in another process.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.0.name
+    }
+
+    /// What the workflow is for.
+    #[must_use]
+    pub fn description(&self) -> Option<&str> {
+        self.0.settings.description.as_deref()
+    }
+
+    /// The most rounds of one run.
+    #[must_use]
+    pub fn max_iterations(&self) -> usize {
+        self.0.settings.max_iterations
+    }
+
+    /// The graph.
+    #[must_use]
+    pub fn graph(&self) -> &WorkflowGraph {
+        &self.0.graph
+    }
+
+    /// The executor that gets the input.
+    #[must_use]
+    pub fn start_id(&self) -> &str {
+        self.0.graph.start_id()
+    }
+
+    /// Which executors give the outputs.
+    #[must_use]
+    pub fn designation(&self) -> &Designation {
+        &self.0.designation
+    }
+
+    /// The executors whose outputs are outputs of the workflow.
+    #[must_use]
+    pub fn output_executors(&self) -> Vec<&Executor> {
+        let all = self.0.graph.executors().iter();
+        all.filter(|one| self.0.designation.is_output(one.id()))
+            .collect()
+    }
+
+    /// The executors whose outputs are progress.
+    #[must_use]
+    pub fn intermediate_executors(&self) -> Vec<&Executor> {
+        let all = self.0.graph.executors().iter();
+        all.filter(|one| self.0.designation.is_intermediate(one.id()))
+            .collect()
+    }
+
+    /// What the workflow takes as input.
+    #[must_use]
+    pub fn input_types(&self) -> Vec<DataType> {
+        let start = self.0.graph.executor(self.start_id());
+        start.map_or_default(Executor::input_types)
+    }
+
+    /// What the workflow gives as output.
+    #[must_use]
+    pub fn output_types(&self) -> Vec<DataType> {
+        let mut types = Vec::new();
+        for executor in self.output_executors() {
+            for one in executor.workflow_output_types() {
+                if !types.contains(&one) {
+                    types.push(one);
+                }
+            }
+        }
+        types
+    }
+
+    /// The fingerprint of the graph. A checkpoint fits only a graph with the same one.
+    #[must_use]
+    pub fn signature_hash(&self) -> &str {
+        &self.0.signature_hash
+    }
+
+    /// The description of the workflow for a person or another program.
+    #[must_use]
+    pub fn to_json(&self) -> Value {
+        let graph = &self.0.graph;
+        let groups: Vec<Value> = graph
+            .groups()
+            .iter()
+            .map(crate::EdgeGroup::to_json)
+            .collect();
+        let executors: serde_json::Map<String, Value> = graph
+            .executors()
+            .iter()
+            .map(|one| (one.id().to_owned(), one.to_json()))
+            .collect();
+        let designation = &self.0.designation;
+        let intermediates = designation
+            .outputs
+            .as_ref()
+            .map(|_| &designation.intermediates);
+        let mut json = json!({
+            "name": self.name(),
+            "id": self.id(),
+            "start_executor_id": self.start_id(),
+            "max_iterations": self.max_iterations(),
+            "edge_groups": groups,
+            "executors": executors,
+            "output_executors": designation.outputs,
+            "intermediate_executors": intermediates,
+        });
+        if let (Some(description), Value::Object(fields)) = (self.description(), &mut json) {
+            fields.insert("description".to_owned(), description.into());
+        }
+        json
+    }
+}
+
+impl fmt::Debug for Workflow {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Workflow")
+            .field("name", &self.0.name)
+            .field("graph", &self.0.graph)
+            .finish_non_exhaustive()
+    }
+}

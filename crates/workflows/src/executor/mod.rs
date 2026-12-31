@@ -1,0 +1,287 @@
+//! Executors: the nodes of a workflow.
+
+mod build;
+mod context;
+mod handler;
+mod memory;
+mod scope;
+
+use std::fmt;
+use std::sync::Arc;
+
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use serde_json::json;
+use tokio::sync::Mutex;
+
+use crate::board::{Board, RunFacts};
+use crate::{
+    DataType, DataTypes, DataValue, ErrorDetails, MessageKind, RequestInfo, WorkflowData,
+    WorkflowEvent, WorkflowMessage,
+};
+pub use build::ExecutorBuilder;
+pub use context::Context;
+pub(crate) use handler::to_result;
+use handler::{AnswerHandler, Handler};
+pub use memory::Memory;
+use scope::{Open, Scope};
+
+/// Each error that a handler can give.
+pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
+
+/// The result of a handler. `?` works with each error type.
+pub type HandlerResult = Result<(), BoxError>;
+
+/// A node of a workflow: it takes messages, sends messages and yields outputs.
+///
+/// All clones are the same executor. It handles one message at a time.
+///
+/// ```
+/// use agent_framework_workflows::{Context, Executor};
+///
+/// # fn main() -> Result<(), agent_framework_core::types::Error> {
+/// let upper = Executor::builder("upper")
+///     .on(|text: String, ctx: Context<String>| async move {
+///         ctx.send(text.to_uppercase());
+///         Ok(())
+///     })
+///     .build()?;
+/// assert_eq!(upper.id(), "upper");
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Clone)]
+pub struct Executor(Arc<Inner>);
+
+struct Inner {
+    id: Arc<str>,
+    kind: String,
+    handlers: Vec<Handler>,
+    answers: Vec<AnswerHandler>,
+    memories: Vec<(String, Arc<dyn memory::Keep>)>,
+    save: Option<build::Save>,
+    restore: Option<build::Restore>,
+    cancel: Option<build::Cancel>,
+    lock: Mutex<()>,
+}
+
+/// One message on its way into a handler.
+pub(crate) struct Delivery {
+    pub(crate) message: WorkflowMessage,
+    pub(crate) sources: Vec<String>,
+}
+
+impl Executor {
+    /// Starts an executor. The id must be unique in its workflow.
+    pub fn builder(id: impl Into<Arc<str>>) -> ExecutorBuilder {
+        ExecutorBuilder::new(id)
+    }
+
+    /// An executor with one handler.
+    ///
+    /// # Errors
+    ///
+    /// The id is empty.
+    pub fn function<M, S, Y, F, R>(id: impl Into<Arc<str>>, handler: F) -> Result<Self>
+    where
+        M: WorkflowData,
+        S: DataTypes,
+        Y: DataTypes,
+        F: Fn(M, Context<S, Y>) -> R + Send + Sync + 'static,
+        R: Future<Output = HandlerResult> + Send + 'static,
+    {
+        Self::builder(id)
+            .kind("FunctionExecutor")
+            .on(handler)
+            .build()
+    }
+
+    /// The id.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        &self.0.id
+    }
+
+    pub(crate) fn shared_id(&self) -> Arc<str> {
+        Arc::clone(&self.0.id)
+    }
+
+    /// The name of the kind of executor.
+    #[must_use]
+    pub fn kind(&self) -> &str {
+        &self.0.kind
+    }
+
+    /// True when both values are the same executor, not only two with the same id.
+    #[must_use]
+    pub fn is_same(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+
+    /// The types that the handlers take.
+    #[must_use]
+    pub fn input_types(&self) -> Vec<DataType> {
+        let inputs = self.0.handlers.iter().map(|handler| handler.input.clone());
+        inputs.collect()
+    }
+
+    /// The types of the messages to other executors.
+    #[must_use]
+    pub fn output_types(&self) -> Vec<DataType> {
+        let messages = self.0.handlers.iter().map(|handler| &handler.sends);
+        unique(messages.chain(self.0.answers.iter().map(|handler| &handler.sends)))
+    }
+
+    /// The types of the outputs of the workflow that this executor yields.
+    #[must_use]
+    pub fn workflow_output_types(&self) -> Vec<DataType> {
+        let outputs = self.0.handlers.iter().map(|handler| &handler.yields);
+        unique(outputs.chain(self.0.answers.iter().map(|handler| &handler.yields)))
+    }
+
+    /// True when a handler takes the message.
+    #[must_use]
+    pub fn can_handle(&self, message: &WorkflowMessage) -> bool {
+        match message.kind {
+            MessageKind::Standard => self.can_take(&message.data),
+            MessageKind::Response => self.find_answer(message).is_some(),
+        }
+    }
+
+    /// True when a handler takes the value as a normal message.
+    #[must_use]
+    pub fn can_take(&self, data: &DataValue) -> bool {
+        self.0.handlers.iter().any(|handler| handler.accepts(data))
+    }
+
+    /// True when a handler takes answers of type `answer` to questions of type `question`.
+    #[must_use]
+    pub fn can_answer(&self, question: &DataType, answer: &DataType) -> bool {
+        self.0
+            .answers
+            .iter()
+            .any(|handler| question.fits(&handler.question) && answer.fits(&handler.answer))
+    }
+
+    fn find_answer(&self, message: &WorkflowMessage) -> Option<(&AnswerHandler, DataValue)> {
+        let question = &message.request.as_ref()?.data;
+        let mut handlers = self.0.answers.iter();
+        let handler = handlers.find(|handler| handler.accepts(question, &message.data))?;
+        Some((handler, question.clone()))
+    }
+
+    /// The description of the executor for a person or another program.
+    #[must_use]
+    pub fn to_json(&self) -> serde_json::Value {
+        json!({"id": self.id(), "type": self.kind()})
+    }
+
+    /// Runs the handler for a message. Its messages and events go to the board.
+    pub(crate) async fn execute(
+        &self,
+        delivery: Delivery,
+        board: &Arc<Board>,
+        facts: &Arc<RunFacts>,
+    ) -> Result<()> {
+        // One message at a time: a handler can rely on its own memory.
+        let _turn = self.0.lock.lock().await;
+        let Delivery { message, sources } = delivery;
+        let request_id = message.request.as_ref().map(|one| one.request_id.clone());
+        let scope = Scope::new(self, sources, request_id, board, facts);
+        let open = Open(Arc::clone(&scope));
+        let data = message.data.clone();
+        let work = match message.kind {
+            MessageKind::Standard => self
+                .0
+                .handlers
+                .iter()
+                .find(|handler| handler.accepts(&data))
+                .map(|handler| handler.run(data.clone(), Arc::clone(&scope))),
+            MessageKind::Response => self
+                .find_answer(&message)
+                .map(|(handler, question)| handler.run(question, data.clone(), Arc::clone(&scope))),
+        };
+        let Some(work) = work else {
+            let (id, kind) = (self.id(), data.data_type());
+            let text = format!("Executor {id} cannot handle message of type {kind}.");
+            return Err(Error::new(ErrorKind::Workflow, text));
+        };
+        scope.emit(WorkflowEvent::ExecutorInvoked {
+            executor_id: self.shared_id(),
+            data,
+        });
+        let result = to_result(work.await);
+        let done = scope.close();
+        drop(open);
+        board.emit(match &result {
+            Ok(()) => WorkflowEvent::ExecutorCompleted {
+                executor_id: self.shared_id(),
+                data: done.map_or_default(scope::Done::all),
+            },
+            Err(error) => WorkflowEvent::ExecutorFailed {
+                executor_id: self.shared_id(),
+                details: ErrorDetails::new(error, facts.sensitive).of(self.id()),
+            },
+        });
+        result
+    }
+
+    /// Tells the executor that nobody will answer its request.
+    pub(crate) async fn cancel(
+        &self,
+        request: RequestInfo,
+        board: &Arc<Board>,
+        facts: &Arc<RunFacts>,
+    ) -> Result<()> {
+        let Some(cancel) = &self.0.cancel else {
+            return Ok(());
+        };
+        let _turn = self.0.lock.lock().await;
+        let request_id = Some(request.request_id.clone());
+        let sources = vec![self.id().to_owned()];
+        let scope = Scope::new(self, sources, request_id, board, facts);
+        let _open = Open(Arc::clone(&scope));
+        to_result(cancel(request, Context::new(scope)).await)
+    }
+
+    /// The own state for a checkpoint. `None` when the executor keeps nothing.
+    pub(crate) async fn save(&self) -> Result<Option<JsonMap>> {
+        let mut values = match &self.0.save {
+            Some(save) => to_result(save().await)?,
+            None if self.0.memories.is_empty() => return Ok(None),
+            None => JsonMap::new(),
+        };
+        for (name, memory) in &self.0.memories {
+            values.insert(name.clone(), memory.save()?);
+        }
+        Ok(Some(values))
+    }
+
+    /// Takes the own state of a checkpoint. A value that is not in it stays as it is.
+    pub(crate) async fn restore(&self, mut values: JsonMap) -> Result<()> {
+        for (name, memory) in &self.0.memories {
+            if let Some(value) = values.remove(name) {
+                memory.restore(value)?;
+            }
+        }
+        match &self.0.restore {
+            Some(restore) => to_result(restore(values).await),
+            None => Ok(()),
+        }
+    }
+}
+
+fn unique<'a>(all: impl Iterator<Item = &'a Vec<DataType>>) -> Vec<DataType> {
+    let mut found = Vec::new();
+    for one in all.flatten() {
+        if !found.contains(one) {
+            found.push(one.clone());
+        }
+    }
+    found
+}
+
+impl fmt::Debug for Executor {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}({})", self.kind(), self.id())
+    }
+}

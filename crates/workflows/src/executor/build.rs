@@ -1,0 +1,174 @@
+//! Makes an executor out of functions.
+
+use std::sync::Arc;
+
+use agent_framework_core::BoxFuture;
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use tokio::sync::Mutex;
+
+use super::handler::{AnswerHandler, Handler};
+use super::memory::Keep;
+use super::{Context, Executor, HandlerResult, Inner, Memory};
+use crate::{Any, BoxError, DataTypes, RequestInfo, WorkflowData};
+
+pub(super) type Save = Box<dyn Fn() -> BoxFuture<'static, Result<JsonMap, BoxError>> + Send + Sync>;
+pub(super) type Restore = Box<dyn Fn(JsonMap) -> BoxFuture<'static, HandlerResult> + Send + Sync>;
+pub(super) type Cancel =
+    Box<dyn Fn(RequestInfo, Context<Any, Any>) -> BoxFuture<'static, HandlerResult> + Send + Sync>;
+
+/// Collects the handlers of an executor, see [`Executor::builder`].
+#[must_use]
+pub struct ExecutorBuilder {
+    inner: Inner,
+    error: Option<Error>,
+}
+
+impl ExecutorBuilder {
+    pub(super) fn new(id: impl Into<Arc<str>>) -> Self {
+        let id = id.into();
+        let error = id
+            .is_empty()
+            .then(|| invalid("Executor ID must be a non-empty string.".to_owned()));
+        Self {
+            inner: Inner {
+                id,
+                kind: "Executor".to_owned(),
+                handlers: Vec::new(),
+                answers: Vec::new(),
+                memories: Vec::new(),
+                save: None,
+                restore: None,
+                cancel: None,
+                lock: Mutex::new(()),
+            },
+            error,
+        }
+    }
+
+    fn fail(&mut self, error: Error) {
+        self.error.get_or_insert(error);
+    }
+
+    /// Adds a handler for the messages of type `M`. The types of the context say what it sends and yields.
+    ///
+    /// The handler is an async function or a closure: `|text: String, ctx: Context<String>| async move { .. }`.
+    pub fn on<M, S, Y, F, R>(mut self, handler: F) -> Self
+    where
+        M: WorkflowData,
+        S: DataTypes,
+        Y: DataTypes,
+        F: Fn(M, Context<S, Y>) -> R + Send + Sync + 'static,
+        R: Future<Output = HandlerResult> + Send + 'static,
+    {
+        let handler = Handler::new(handler);
+        let known = |other: &Handler| other.type_id == handler.type_id;
+        if self.inner.handlers.iter().any(known) {
+            let id = &self.inner.id;
+            let text = format!("Duplicate handler for type {} in {id}", handler.input);
+            self.fail(invalid(text));
+        }
+        self.inner.handlers.push(handler);
+        self
+    }
+
+    /// Adds a handler for the answers of type `A` to the questions of type `Q`, see [`Context::ask`].
+    pub fn on_answer<Q, A, S, Y, F, R>(mut self, handler: F) -> Self
+    where
+        Q: WorkflowData,
+        A: WorkflowData,
+        S: DataTypes,
+        Y: DataTypes,
+        F: Fn(Q, A, Context<S, Y>) -> R + Send + Sync + 'static,
+        R: Future<Output = HandlerResult> + Send + 'static,
+    {
+        let handler = AnswerHandler::new(handler);
+        let known = |other: &AnswerHandler| other.types == handler.types;
+        if self.inner.answers.iter().any(known) {
+            let text = format!(
+                "Duplicate response handler for request type {} and response type {}",
+                handler.question, handler.answer
+            );
+            self.fail(invalid(text));
+        }
+        self.inner.answers.push(handler);
+        self
+    }
+
+    /// Keeps a value of this executor in each checkpoint.
+    pub fn keep<T>(mut self, name: impl Into<String>, memory: &Memory<T>) -> Self
+    where
+        T: Serialize + DeserializeOwned + Send + 'static,
+    {
+        let memory: Arc<dyn Keep> = Arc::new(memory.clone());
+        self.inner.memories.push((name.into(), memory));
+        self
+    }
+
+    /// Calls a function for more values in each checkpoint. It is for an executor whose state is not a [`Memory`].
+    pub fn on_save<F, R>(mut self, save: F) -> Self
+    where
+        F: Fn() -> R + Send + Sync + 'static,
+        R: Future<Output = Result<JsonMap, BoxError>> + Send + 'static,
+    {
+        self.inner.save = Some(Box::new(move || Box::pin(save())));
+        self
+    }
+
+    /// Calls a function with the values of [`ExecutorBuilder::on_save`] when a checkpoint is restored.
+    pub fn on_restore<F, R>(mut self, restore: F) -> Self
+    where
+        F: Fn(JsonMap) -> R + Send + Sync + 'static,
+        R: Future<Output = HandlerResult> + Send + 'static,
+    {
+        self.inner.restore = Some(Box::new(move |values| Box::pin(restore(values))));
+        self
+    }
+
+    /// Calls a function when the caller takes back an open request of this executor.
+    pub fn on_cancel<F, R>(mut self, cancel: F) -> Self
+    where
+        F: Fn(RequestInfo, Context<Any, Any>) -> R + Send + Sync + 'static,
+        R: Future<Output = HandlerResult> + Send + 'static,
+    {
+        self.inner.cancel = Some(Box::new(move |request, context| {
+            Box::pin(cancel(request, context))
+        }));
+        self
+    }
+
+    /// The name of the kind of executor in the description of the graph. A checkpoint fits only the same kinds.
+    pub fn kind(mut self, kind: impl Into<String>) -> Self {
+        self.inner.kind = kind.into();
+        self
+    }
+
+    /// Checks and makes the executor.
+    ///
+    /// # Errors
+    ///
+    /// The id is empty, there is no handler, or two handlers take the same type.
+    pub fn build(self) -> Result<Executor> {
+        if let Some(error) = self.error {
+            return Err(error);
+        }
+        if self.inner.handlers.is_empty() && self.inner.answers.is_empty() {
+            let id = &self.inner.id;
+            return Err(invalid(format!("Executor '{id}' has no handlers defined.")));
+        }
+        Ok(Executor(Arc::new(self.inner)))
+    }
+}
+
+impl std::fmt::Debug for ExecutorBuilder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("ExecutorBuilder")
+            .field(&self.inner.id)
+            .finish()
+    }
+}
+
+fn invalid(message: String) -> Error {
+    Error::new(ErrorKind::InvalidValue, message)
+}

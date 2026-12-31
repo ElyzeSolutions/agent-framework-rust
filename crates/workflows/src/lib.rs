@@ -1,0 +1,35 @@
+//! Graph workflows: executors that send typed messages along edges, in rounds that can be saved and continued.
+//!
+//! - [`Executor`]: a node. Async functions take messages, a [`Context`] sends messages and yields outputs.
+//! - [`WorkflowBuilder`]: connects executors. It checks the types at each edge before anything runs.
+//! - [`Workflow`]: the checked graph.
+//! - [`WorkflowData`]: what can travel. Plain JSON (`serde_json::Value`) can, too.
+
+mod board;
+mod checkpoint;
+mod data;
+mod event;
+mod executor;
+mod graph;
+mod message;
+mod run;
+mod runner;
+mod state;
+mod workflow;
+
+pub use checkpoint::{
+    CheckpointStorage, FileCheckpointStorage, InMemoryCheckpointStorage, WorkflowCheckpoint,
+    latest_checkpoint,
+};
+pub use data::{Any, At, Carries, DataType, DataTypes, DataValue, Open, WorkflowData};
+pub use event::{ErrorDetails, EventOrigin, RunState, WorkflowEvent};
+pub use executor::{BoxError, Context, Executor, ExecutorBuilder, HandlerResult, Memory};
+pub use graph::{
+    Condition, Designation, Edge, EdgeGroup, EdgeGroupKind, GraphProblem, Node, Selection, Switch,
+    SwitchCase, WorkflowBuilder, WorkflowGraph, Yielded,
+};
+pub use message::{MessageKind, RequestInfo, WorkflowMessage, internal_source};
+pub use run::{WorkflowResult, WorkflowRun, WorkflowStream};
+pub use runner::{DeliveryStatus, EdgeRunner, RunnerContext};
+pub use state::State;
+pub use workflow::Workflow;

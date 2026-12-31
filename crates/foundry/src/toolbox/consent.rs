@@ -17,7 +17,7 @@ const NEEDS_CONSENT: i64 = -32006;
 /// The most letters of a name in an error or a log.
 const LONGEST_NAME: usize = 128;
 
-/// A tool of a toolbox needs a consent of the person. `Debug` does not show the link.
+/// A tool of a toolbox needs a consent of the person. `Debug` does not show the link, and it shows the source only when that is a plain name.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ConsentNeed {
     /// The tool or the server that needs it.
@@ -29,7 +29,7 @@ pub struct ConsentNeed {
 impl fmt::Debug for ConsentNeed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ConsentNeed")
-            .field("source", &self.source)
+            .field("source", &plain(Some(&self.source)))
             .finish_non_exhaustive()
     }
 }
@@ -206,16 +206,18 @@ fn needs(toolbox: &str, failures: &[Failure]) -> Option<Vec<ConsentNeed>> {
     failures.iter().map(need).collect()
 }
 
-/// The names and codes of the sources. The toolbox can write a link in each place, so only a plain name is shown.
+/// A text of the toolbox for an error or a log. The toolbox can write a link in each place, so only a plain name is shown.
+fn plain(text: Option<&str>) -> &str {
+    let is_plain =
+        |letter: char| letter.is_ascii_alphanumeric() || matches!(letter, '_' | '-' | '.');
+    let text = text.filter(|text| {
+        !text.is_empty() && text.len() <= LONGEST_NAME && text.chars().all(is_plain)
+    });
+    text.unwrap_or("unknown")
+}
+
+/// The names and codes of the sources.
 fn describe(failures: &[Failure]) -> String {
-    let plain = |text: Option<&str>| {
-        let is_plain =
-            |letter: char| letter.is_ascii_alphanumeric() || matches!(letter, '_' | '-' | '.');
-        let text = text.filter(|text| {
-            !text.is_empty() && text.len() <= LONGEST_NAME && text.chars().all(is_plain)
-        });
-        text.unwrap_or("unknown").to_owned()
-    };
     let lines = failures.iter().map(|failure| {
         let name = failure.name.as_ref().and_then(Value::as_str);
         let code = failure

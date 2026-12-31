@@ -46,3 +46,7 @@ workspace = true
 [[test]]
 name = "hosting_responses"
 required-features = ["axum"]
+
+[[test]]
+name = "dotnet"
+required-features = ["axum"]

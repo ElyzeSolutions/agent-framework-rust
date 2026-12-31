@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_agent::{SessionKey, SessionStore};
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Agent, AgentStream, BoxFuture, RunRequest, Session, StopToken};
 use tokio::sync::OnceCell;
@@ -127,6 +128,7 @@ impl AgentState {
     ///
     /// The factory of the program failed.
     pub async fn agent(&self) -> Result<Arc<dyn Agent>> {
+        mark_feature_used(features::HOSTING);
         match &*self.0.source {
             Source::Ready(agent) => Ok(Arc::clone(agent)),
             Source::Once(make, made) => made.get_or_try_init(make).await.cloned(),

@@ -143,6 +143,20 @@ reason = "The check of the arguments follows the schema of the program. In Pytho
 
 [[scenario]]
 names = [
+  "basics/unknown_tool",
+]
+group = "wanted"
+reason = "The result about an unknown tool has the framework id of its call. Without it, the result can close another call."
+
+[[scenario]]
+names = [
+  "call_ids/same_in_one_batch",
+]
+group = "wanted"
+reason = "Two streamed calls under one `call_id` both run, as without a stream. In a stream Python loses the first one."
+
+[[scenario]]
+names = [
   "compaction/agent_triggered",
   "compaction/selective_tool_call",
   "compaction/sliding_window",

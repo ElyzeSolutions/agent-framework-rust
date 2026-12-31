@@ -179,8 +179,7 @@ impl ResponseEvents {
         if self.model.is_none() {
             self.model = update.model.clone().filter(|model| !model.is_empty());
         }
-        let (id, role) = (update.message_id.as_deref(), update.role.as_ref());
-        self.writer.add_piece(id, role, &update.contents)?;
+        self.writer.add_piece(update)?;
         Ok(self.writer.events.take())
     }
 

@@ -7,8 +7,8 @@ use agent_framework_core::types::{Content, Error, Message, Role};
 use agent_framework_core::{RunEvent, Session, Tool, ToolCall, ToolError, from_fn, keys};
 use agent_framework_engine::{RunInput, answer_to};
 use agent_framework_testkit::{
-    Events, FakeClient, Play, TestAgent, answer, contents, describe, options, recorded_results,
-    reloaded, results, say,
+    Events, FakeClient, Fault, Play, TestAgent, answer, contents, describe, options,
+    recorded_results, reloaded, results, say,
 };
 use serde_json::json;
 
@@ -275,4 +275,51 @@ async fn calls_of_an_accepted_answer_get_results_when_the_observer_fails() {
             assert!(!session.contains(keys::OPEN_BATCH));
         }
     }
+}
+
+/// One of two calls under one `call_id` has an unknown name. Each result says to which call it belongs.
+#[tokio::test]
+async fn each_result_names_its_call() {
+    let client = FakeClient::new([
+        answer(vec![call("shared", "gone"), call("shared", "work")]),
+        say("done"),
+    ]);
+    let tools = [gives("work", "ok")];
+    Play::new(&client, options(&tools)).whole().await.unwrap();
+    let sent = client.requests().pop().unwrap();
+    let parts = contents(sent.messages.visible());
+    let calls = parts.iter().filter_map(|one| one.as_function_call());
+    let calls: Vec<_> = calls.map(|call| call.id.clone()).collect();
+    let answers = parts.iter().filter_map(|one| one.as_function_result());
+    let answers: Vec<_> = answers.map(|result| result.id.clone()).collect();
+    assert_eq!(calls, answers);
+    assert!(calls[0].is_some());
+}
+
+/// The host leaves the framework id out. The result is kept after a failure, and it comes one time.
+#[tokio::test]
+async fn a_result_of_the_host_without_an_id_is_sent_one_time_after_a_failure() {
+    let host = Tool::declaration("host", "", json!({"type": "object"}));
+    let client = storing(FakeClient::new([
+        calls_on(Some("resp_1"), vec![call("1", "asks"), call("2", "host")]),
+        with_conversation(say("done"), "resp_2"),
+    ]));
+    let tools = [gives("asks", "yes").needs_approval(), host];
+    let agent = TestAgent::new(&client, &tools);
+    let session = Session::new();
+    let paused = agent.run(&session, ["go"], false).await;
+    let parts = contents(&paused.response().messages);
+    let request = parts.iter().find(|one| one.as_approval_request().is_some());
+    let input = vec![
+        decided(request.unwrap()),
+        Message::tool(vec![Content::function_result("2", "from the host")]),
+    ];
+    let broken = agent.clone().chat(Fault::at([1, 2]));
+    broken.run(&session, input, false).await.end.unwrap_err();
+    let session = reloaded(&session);
+    agent.run(&session, ["next"], false).await.end.unwrap();
+    let sent = client.requests().pop().unwrap();
+    let mut sent = results(sent.messages.visible());
+    sent.sort_unstable();
+    assert_eq!(sent, [("1", "yes"), ("2", "from the host")]);
 }

@@ -11,7 +11,7 @@ use agent_framework_core::transcript::{Origin, Transcript};
 use agent_framework_core::types::{ChatResponse, Content, Error, Message, Result};
 
 use super::LOCAL_HISTORY_CONVERSATION;
-use super::digest::RequestKeys;
+use super::digest::{Counted, RequestKeys};
 use super::each_call::AcceptedAnswer;
 use super::open_batch::{self, OpenBatch, OpenCall};
 use super::settlement::{self, Input};
@@ -67,14 +67,26 @@ impl Kept {
             // The marks are for what the caller sent to this run.
             self.keys = RequestKeys::of(self.input.iter().map(|message| &**message));
         }
-        let ids = |content: &Content| {
-            let ids = CallRef::of(content);
-            (ids.call_id, ids.id)
-        };
-        let sent: HashSet<_> = crate::contents::all(&self.input).map(ids).collect();
         self.has_caller_results |= !results.is_empty();
+        // The input of this run can have some of the results already. A caller can leave the framework id out.
+        let (mut named, mut unnamed) = (HashSet::new(), Vec::new());
+        let sent = crate::contents::all(&self.input).filter(|content| is_result(content));
+        for sent in sent.map(CallRef::of) {
+            match sent.id {
+                Some(id) => {
+                    named.insert(id);
+                }
+                None => unnamed.extend(sent.call_id),
+            }
+        }
+        let mut unnamed: Counted = unnamed.into_iter().collect();
+        let mut is_sent = |result: &Content| {
+            let ids = CallRef::of(result);
+            ids.id.is_some_and(|id| named.contains(&id))
+                || ids.call_id.is_some_and(|call_id| unnamed.take(&call_id))
+        };
         let results = results.into_iter();
-        let results: Vec<Content> = results.filter(|one| !sent.contains(&ids(one))).collect();
+        let results: Vec<Content> = results.filter(|one| !is_sent(one)).collect();
         self.waited_results = (!results.is_empty()).then(|| Message::tool(results));
         self.waited = messages;
     }

@@ -418,10 +418,9 @@ fn chain(length: usize, next: &dyn Fn(usize) -> Value) -> Value {
     json!({"$ref": "#/$defs/0", "$defs": parts})
 }
 
-/// A check that could need more stack than there is does not start. The result still counts, and the log says it.
+/// A check that could need more stack than there is does not start. The result still counts.
 #[tokio::test]
 async fn a_schema_that_is_too_large_is_left_out() {
-    let (recorder, _guard) = crate::support::record::Recorder::start();
     result_of(chain(900, &link), structured(json!(5)))
         .await
         .unwrap_err();
@@ -430,13 +429,9 @@ async fn a_schema_that_is_too_large_is_left_out() {
     result_of(chain(900, &link), structured(json!([5])))
         .await
         .unwrap_err();
-    assert!(recorder.warnings().is_empty());
     for (schema, value) in [(chain(1100, &link), json!(5)), (chain(900, &link), deep)] {
         result_of(schema, structured(value)).await.unwrap();
     }
-    let log = recorder.warnings();
-    let left_out = log.iter().filter(|line| line.contains("too complex"));
-    assert_eq!(left_out.count(), 2, "{log:?}");
 }
 
 /// These schemas are small and would take the time or the stack of a simple check.

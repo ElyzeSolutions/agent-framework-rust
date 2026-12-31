@@ -464,6 +464,8 @@ name = "agent-framework-rust-evaluation"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
+ "agent-framework-rust-harness",
+ "agent-framework-rust-skills",
  "agent-framework-rust-testkit",
  "futures-util",
  "serde_json",

@@ -9,7 +9,7 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{
     Agent, AgentExt as _, AgentInfo, AgentStream, BoxFuture, ContextProvider, ExposedTools,
-    ResponseStream, RunRequest, Session, Tool, Turn,
+    RecordTools, ResponseStream, RunRequest, Session, Tool, Turn,
 };
 use agent_framework_evaluation::{AgentEvaluation, Check, EvalCase, EvalItem};
 use agent_framework_harness::{HarnessBuilder, ToolApproval};
@@ -116,7 +116,8 @@ async fn test_harness_stream_preserves_provider_tools() {
             .approvals(approvals);
         let agent = harness.build().unwrap();
         let session = Session::new();
-        let mut stream = agent.run("Use the skill").session(&session).stream();
+        let run = agent.run("Use the skill").session(&session);
+        let mut stream = run.value(RecordTools).stream();
         let mut updates = Vec::new();
         while let Some(update) = in_time(stream.next()).await {
             let saved = serde_json::to_string(&update.unwrap()).unwrap();

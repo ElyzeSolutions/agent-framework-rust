@@ -135,7 +135,9 @@ impl ChatClient for AgUiChatClient {
                     .collect(),
                 thread_id: run.thread_id.clone(),
                 own_call: None,
-                is_over: false,
+                has_own_calls: false,
+                run_id: None,
+                is_open: false,
             };
             let mut events = connection.post_with(&run, call);
             // The messages can be long, and the answer can take minutes.
@@ -159,21 +161,20 @@ struct Answer {
     /// The names of the tools that run here.
     own_tools: BTreeSet<String>,
     thread_id: String,
-    /// The id of the framework for the last call of a tool that runs here. Without one, the loop of the agent makes the answer again
-    /// from the updates, and notes for an earlier message lose their place.
+    /// The id of the framework for the last call of a tool that runs here, until its run ends. Without one, the loop of the agent
+    /// makes the answer again from the updates, and notes for an earlier message lose their place.
     own_call: Option<String>,
-    is_over: bool,
+    has_own_calls: bool,
+    /// The id of the run that is open.
+    run_id: Option<String>,
+    /// The run has no end yet. One answer can have more than one run.
+    is_open: bool,
 }
 
 impl Answer {
     fn read(&mut self, event: &JsonMap) -> Result<Option<ChatResponseUpdate>> {
         let name = converter::type_of(event).to_ascii_uppercase();
-        self.is_over |= name == "RUN_FINISHED" || name == "RUN_ERROR";
-        if name == "RUN_ERROR" && self.own_call.is_some() {
-            return Err(taken_back(
-                "The AG-UI server invalidated partial output containing a local client tool call.",
-            ));
-        }
+        self.follow_run(&name, event)?;
         let Some(mut update) = self.converter.convert(event) else {
             return Ok(None);
         };
@@ -186,6 +187,8 @@ impl Answer {
                 if name == "TOOL_CALL_START" || self.own_call.is_none() {
                     self.own_call = Some(format!("af-call-{}", new_id()));
                 }
+                self.has_own_calls = true;
+                self.is_open = true;
                 call.id.clone_from(&self.own_call);
                 let thread_id = self.thread_id.clone().into();
                 content
@@ -199,15 +202,49 @@ impl Answer {
         Ok(Some(update))
     }
 
+    /// A call counts only when its own run finished. The end of another run says nothing about it.
+    fn follow_run(&mut self, name: &str, event: &JsonMap) -> Result<()> {
+        match name {
+            "RUN_STARTED" => {
+                if self.own_call.is_some() {
+                    return Err(no_end());
+                }
+                self.run_id = converter::run_id_of(event);
+                self.is_open = true;
+            }
+            "RUN_FINISHED" => {
+                let id = converter::run_id_of(event);
+                let is_other = id.is_some() && self.run_id.is_some() && id != self.run_id;
+                if !is_other {
+                    self.own_call = None;
+                    self.run_id = None;
+                    self.is_open = false;
+                }
+            }
+            "RUN_ERROR" if self.has_own_calls => {
+                return Err(taken_back(
+                    "The AG-UI server invalidated partial output containing a local client tool call.",
+                ));
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     fn finish(self) -> Result<ChatResponse> {
-        // A proxy can cut an answer without an error. Then nobody knows whether the arguments are complete.
-        if self.own_call.is_some() && !self.is_over {
-            return Err(taken_back(
-                "The AG-UI server ended partial output containing a local client tool call before the end of the run.",
-            ));
+        // A proxy can cut an answer without an error. Then nobody knows whether the arguments are complete, or what else the
+        // server wanted to say.
+        if self.has_own_calls && self.is_open {
+            return Err(no_end());
         }
         self.joiner.finish()
     }
+}
+
+fn no_end() -> Error {
+    taken_back(
+        "The AG-UI server ended partial output containing a local client tool call before the end of the run.",
+    )
 }
 
 fn taken_back(text: &str) -> Error {

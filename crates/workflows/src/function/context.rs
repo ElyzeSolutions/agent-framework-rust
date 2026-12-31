@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use agent_framework_core::Values;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -10,7 +11,6 @@ use tokio::sync::oneshot;
 use tracing::warn;
 
 use super::Step;
-use super::key::check_version;
 use super::place::{Kept, Place, Replay, Run, Save};
 use crate::executor::to_error;
 use crate::run::fit_answer;
@@ -42,6 +42,13 @@ impl RunContext {
         let mut run = Run::new("detached".into(), String::new(), replay);
         run.detached = true;
         Self::new(Arc::new(run))
+    }
+
+    /// The Rust values that the caller gave with [`WorkflowRun::value`](crate::WorkflowRun::value). Give them to an agent that the
+    /// function runs, so its spans follow the same switches.
+    #[must_use]
+    pub fn values(&self) -> &Values {
+        &self.run.values
     }
 
     /// The context of the workflow function or step that runs now. A task of its own has none.
@@ -95,6 +102,7 @@ impl RunContext {
         let key = {
             let mut place = self.run.lock();
             let key = place.calls.next(&identity, &data)?;
+            place.enter_key(caller, &key);
             if let Some(kept) = place.replay.steps.get(&key).cloned() {
                 place.count_asks(caller, kept.asked);
                 place.emit(WorkflowEvent::ExecutorBypassed {
@@ -104,7 +112,7 @@ impl RunContext {
                 drop(place);
                 return Ok(serde_json::from_value(kept.value)?);
             }
-            check_version(&key, place.replay.steps.keys())?;
+            place.calls.check_version(&key)?;
             place.emit(WorkflowEvent::ExecutorInvoked {
                 executor_id: Arc::clone(&name),
                 data: DataValue::json(data),
@@ -132,12 +140,9 @@ impl RunContext {
         let value = serde_json::to_value(&result)?;
         let kept = {
             let mut place = self.run.lock();
-            match place.asks_of(active.id) {
-                (asked, false) => {
-                    let value = value.clone();
-                    Some(self.keep(&mut place, key, Kept { value, asked })?)
-                }
-                (_, true) => None,
+            match place.kept(active.id, value.clone()) {
+                Some(kept) => Some(self.keep(&mut place, key, kept)?),
+                None => None,
             }
         };
         let Some(saved) = kept else {
@@ -190,11 +195,14 @@ impl RunContext {
         self.clone().ask_for(None, question.into_value())
     }
 
-    /// Asks the outside with an id of your own. The id must be the same in each run.
+    /// Asks the outside with an id of your own. The id must be the same in each run, and each question needs an id of its own.
+    ///
+    /// The question must be the same in each run, too. So read a clock, a price or a random value in a [`Step`].
     ///
     /// # Errors
     ///
-    /// The answer has another type.
+    /// - The answer has another type.
+    /// - Another question has the id, or the question is not the one that was answered.
     pub fn ask_with_id<Q: WorkflowData, A: WorkflowData>(
         &self,
         id: &str,
@@ -218,8 +226,8 @@ impl RunContext {
             if !place.is_closed() {
                 let id = id.unwrap_or_else(|| format!("auto::{}", place.count_asks(step, 1)));
                 let wanted = A::data_type();
-                if let Some(answer) = place.replay.answers.get(&id) {
-                    let answer = fit_answer(answer, &wanted);
+                if let Some(answer) = place.answer_to(step, &id, &question)? {
+                    let answer = fit_answer(&answer, &wanted);
                     return answer
                         .get()
                         .ok_or_else(|| mismatch(&id, &wanted, &answer).into());

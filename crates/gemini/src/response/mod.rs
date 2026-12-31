@@ -11,7 +11,7 @@ use std::sync::Arc;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap};
 use serde_json::Value;
 
-pub(crate) use answer::Reader;
+pub(crate) use answer::{Reader, confirmed};
 pub(crate) use continuation::{Next, Whole};
 pub(crate) use parts::{generated_id, normal_base64};
 pub(crate) use stream::read as read_stream;

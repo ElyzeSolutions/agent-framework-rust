@@ -2,10 +2,11 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Emitter, ResponseStream};
 use serde_json::{Value, json};
-use tracing::warn;
+use tracing::{Instrument as _, warn};
 
 use super::context::{RunContext, mismatch};
 use super::drive::{Driver, End, Work};
@@ -13,6 +14,7 @@ use super::place::{Replay, Run, Wishes};
 use crate::checkpoint::checkpoint_error;
 use crate::graph::{canonical, sha256};
 use crate::run::{Runs, fit_answer};
+use crate::spans::{Hidden, Spans};
 use crate::{
     BoxError, CheckpointStorage, DataType, DataValue, ErrorDetails, RequestInfo, RunState,
     WorkflowData, WorkflowEvent, WorkflowResult, WorkflowRun, WorkflowStream,
@@ -51,7 +53,8 @@ pub struct FunctionWorkflowBuilder {
     input: DataType,
     function: Arc<Function>,
     storage: Option<Arc<dyn CheckpointStorage>>,
-    sensitive: bool,
+    sensitive: Option<bool>,
+    telemetry: Option<Telemetry>,
 }
 
 impl FunctionWorkflowBuilder {
@@ -73,9 +76,16 @@ impl FunctionWorkflowBuilder {
         self
     }
 
-    /// Puts the texts of errors into the events of failures.
+    /// Puts the texts of errors into the events of failures, or keeps them out. Without this call the switch for private data of the
+    /// [`Telemetry`] decides.
     pub const fn sensitive_data(mut self, allowed: bool) -> Self {
-        self.sensitive = allowed;
+        self.sensitive = Some(allowed);
+        self
+    }
+
+    /// Uses these switches for the span of each run without its own ones.
+    pub fn telemetry(mut self, telemetry: Telemetry) -> Self {
+        self.telemetry = Some(telemetry);
         self
     }
 
@@ -176,7 +186,8 @@ impl FunctionWorkflow {
             input: I::data_type(),
             function: Arc::new(function),
             storage: None,
-            sensitive: false,
+            sensitive: None,
+            telemetry: None,
         }
     }
 
@@ -284,7 +295,7 @@ impl Report {
 }
 
 async fn drive(
-    run: WorkflowRun<FunctionWorkflow>,
+    mut run: WorkflowRun<FunctionWorkflow>,
     streaming: bool,
     mut report: Report,
 ) -> Result<WorkflowResult> {
@@ -297,26 +308,36 @@ async fn drive(
         workflow.0.signature.clone(),
         replay.clone(),
     );
+    let values = run.take_run_values(settings.telemetry.as_ref());
+    let telemetry = Telemetry::of(&values).clone();
+    let sensitive = settings.sensitive;
+    let sensitive = sensitive.unwrap_or_else(|| telemetry.is_sensitive());
+    let (name, description) = (Some(workflow.name()), workflow.description());
+    let spans = Spans::new(&telemetry, Hidden::default());
+    let span = spans.run(None, name, description, &values);
+    shared.values = values;
     shared.wishes = Wishes {
         streaming,
-        sensitive: settings.sensitive,
+        sensitive,
         saves: storage.is_some(),
     };
     let shared = Arc::new(shared);
     let context = RunContext::new(Arc::clone(&shared));
-    let work = (settings.function)(&replay.message, context)?;
+    let work = span.span();
+    let work = work.in_scope(|| (settings.function)(&replay.message, context));
+    let work = work.inspect_err(|error| span.ended(Some(error)))?;
     let mut driver = Driver::new(Arc::clone(&shared), work, storage, run.checkpoint_id);
 
     report.send(WorkflowEvent::Started).await;
     report.state(RunState::InProgress).await;
-    while let Some(event) = driver.next().await {
+    while let Some(event) = driver.next().instrument(span.span()).await {
         let request = matches!(event, WorkflowEvent::Request(_));
         report.send(event).await;
         if request {
             report.state(RunState::InProgressPendingRequests).await;
         }
     }
-    let (saved, end) = driver.end().await;
+    let (saved, end) = driver.end().instrument(span.span()).await;
     let failure = match (saved, end) {
         (Err(error), _) | (Ok(()), Some(End::Failed(error))) => error,
         (Ok(()), Some(End::Done(output))) => {
@@ -328,18 +349,21 @@ async fn drive(
             }
             workflow.progress().paused = None;
             report.state(RunState::Idle).await;
+            span.ended(None);
             return Ok(report.result);
         }
         (Ok(()), Some(End::Paused) | None) => {
             let paused = shared.lock().replay.clone();
             workflow.progress().paused = Some(paused);
             report.state(RunState::IdleWithPendingRequests).await;
+            span.ended(None);
             return Ok(report.result);
         }
     };
-    let details = ErrorDetails::new(&failure, settings.sensitive);
+    let details = ErrorDetails::new(&failure, sensitive);
     report.send(WorkflowEvent::Failed { details }).await;
     report.state(RunState::Failed).await;
+    span.ended(Some(&failure));
     Err(failure)
 }
 
@@ -374,17 +398,14 @@ async fn begin(
     } else if let Some(message) = &run.message {
         Replay::new(message.clone())
     } else {
-        paused_for(run, paused)?
+        // Without a pause nothing is open, and the check of the answers says it.
+        paused.unwrap_or_else(|| Replay::new(DataValue::json(Value::Null)))
     };
-    for (id, answer) in &run.answers {
-        if let Some(request) = replay.requests.get(id) {
-            let wanted = &request.response_type;
-            if !fit_answer(answer, wanted).data_type().can_fit(wanted) {
-                return Err(mismatch(id, wanted, answer));
-            }
-        }
-        replay.answers.insert(id.clone(), answer.clone());
+    if !replay.requests.is_empty() {
+        run.caller.check(replay.owner.as_deref())?;
     }
+    take_answers(run, &mut replay)?;
+    replay.owner = run.caller.owner(replay.owner.take());
     // The function asks again for each answer that is still missing.
     replay.requests.clear();
     Ok(replay)
@@ -405,34 +426,49 @@ async fn load(
     Replay::restore(checkpoint).map_err(|error| crate::runner::restore_error(id, error))
 }
 
-/// The last pause, when the answers belong to it.
-fn paused_for(run: &WorkflowRun<FunctionWorkflow>, paused: Option<Replay>) -> Result<Replay> {
+/// An answer counts only for a question that somebody saw, and only one time. So nobody can agree to something in advance. The same
+/// answer can come again: a caller can send all answers of a conversation each time.
+fn take_answers(run: &WorkflowRun<FunctionWorkflow>, replay: &mut Replay) -> Result<()> {
+    let is_open = |(id, _): &(String, DataValue)| replay.requests.contains_key(id);
+    if !run.answers.is_empty() && !run.answers.iter().any(is_open) {
+        return Err(not_asked(run, replay));
+    }
+    for (id, answer) in &run.answers {
+        let Some(request) = replay.requests.get(id) else {
+            match replay.answers.get(id) {
+                Some(earlier) if earlier == answer => continue,
+                Some(_) => {
+                    let text = format!("The request '{id}' already has another answer.");
+                    return Err(invalid(text));
+                }
+                None => return Err(not_asked(run, replay)),
+            }
+        };
+        let wanted = &request.response_type;
+        if !fit_answer(answer, wanted).data_type().can_fit(wanted) {
+            return Err(mismatch(id, wanted, answer));
+        }
+        replay.answers.insert(id.clone(), answer.clone());
+    }
+    Ok(())
+}
+
+/// The error for answers to questions that are not open.
+fn not_asked(run: &WorkflowRun<FunctionWorkflow>, replay: &Replay) -> Error {
     let name = run.workflow.name();
-    let ids: Vec<&str> = run.answers.iter().map(|(id, _)| id.as_str()).collect();
-    let ids = Value::from(ids);
-    let Some(paused) = paused else {
-        return Err(invalid(format!(
+    let open: Vec<&str> = replay.requests.keys().map(String::as_str).collect();
+    let ids = run.answers.iter().map(|(id, _)| id.as_str());
+    let ids = Value::from(ids.filter(|id| !open.contains(id)).collect::<Vec<_>>());
+    if open.is_empty() {
+        return invalid(format!(
             "The responses {ids} do not correspond to any pending request of workflow '{name}'. The workflow has no pending \
              request_info events."
-        )));
-    };
-    if !run
-        .answers
-        .iter()
-        .any(|(id, _)| paused.requests.contains_key(id))
-    {
-        let open = Value::from(
-            paused
-                .requests
-                .keys()
-                .map(String::as_str)
-                .collect::<Vec<_>>(),
-        );
-        return Err(invalid(format!(
-            "The responses {ids} do not answer any of the pending requests {open} of workflow '{name}'."
-        )));
+        ));
     }
-    Ok(paused)
+    let open = Value::from(open);
+    invalid(format!(
+        "The responses {ids} do not answer any of the pending requests {open} of workflow '{name}'."
+    ))
 }
 
 fn invalid(message: String) -> Error {

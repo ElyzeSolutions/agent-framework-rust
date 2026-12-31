@@ -296,3 +296,19 @@ async fn middleware_of_a_run_is_around_the_agent() {
         assert_eq!(service.requests().len(), calls);
     }
 }
+
+#[tokio::test]
+async fn a_part_of_spaces_stays_between_two_words() {
+    let service = Service::default().then(&[
+        activity("typing", " ", "1"),
+        activity("typing", "one", "1"),
+        activity("typing", " \n", "1"),
+        activity("typing", "two", "1"),
+    ]);
+    let stream = service
+        .agent()
+        .run("hello")
+        .session(&conversation("c"))
+        .stream();
+    assert_eq!(in_time(stream.finish()).await.unwrap().text(), "one \ntwo");
+}

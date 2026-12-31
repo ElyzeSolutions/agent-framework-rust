@@ -220,6 +220,12 @@ impl Telemetry {
             .update(Ordering::AcqRel, Ordering::Acquire, off);
     }
 
+    /// Where the switches come from. A part that sets up exporters reads its own settings in the same places.
+    #[must_use]
+    pub fn settings(&self) -> &Settings {
+        &self.0.settings
+    }
+
     /// Sends measurements and events here from now on.
     pub fn set_sink(&self, sink: Arc<dyn TelemetrySink>) {
         *self.0.sink.write().unwrap_or_else(PoisonError::into_inner) = sink;

@@ -1,5 +1,6 @@
 //! Reads a whole body.
 
+use agent_framework_core::confirm_answer;
 use agent_framework_core::types::{ChatResponse, Message, Raw, Result, Role};
 use serde_json::Value;
 
@@ -12,7 +13,7 @@ use super::facts;
 ///
 /// # Errors
 ///
-/// The body is not an answer of the Converse API.
+/// The body is not an answer of the Converse API. Or it has a call for this program, and a filter, a guardrail or a limit ended it.
 pub fn read_body(body: &[u8], context: &AnswerContext) -> Result<ChatResponse> {
     let body: Value = serde_json::from_slice(body)
         .map_err(|error| unreadable("Bedrock converse response is not JSON.").with_source(error))?;
@@ -39,5 +40,5 @@ pub fn read_body(body: &[u8], context: &AnswerContext) -> Result<ChatResponse> {
     let usage = field(&body, "usage").or_else(|| field(output, "usage"));
     response.usage_details = facts::usage(usage);
     response.raw = Raw::new(body);
-    Ok(response)
+    confirm_answer(response, true)
 }

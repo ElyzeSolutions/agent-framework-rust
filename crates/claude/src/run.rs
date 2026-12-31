@@ -247,7 +247,11 @@ impl Turn<'_> {
                 News::End(result) => return self.end(&result).await,
             }
         }
-        link.ended().await.map_or(Ok(false), Err)
+        // Only the result says that the answer is complete, also when the program ended well.
+        Err(link.ended().await.unwrap_or_else(|| {
+            let text = "Claude Code ended before the answer was complete.";
+            Error::new(ErrorKind::AgentInvalidResponse, text)
+        }))
     }
 
     async fn end(&mut self, result: &JsonMap) -> Result<bool> {
@@ -272,7 +276,7 @@ impl Turn<'_> {
         let waiting = deferred(result);
         let waits = waiting.is_some();
         if let Some((id, name, input)) = waiting {
-            let request = approval_request(&id, &name, input);
+            let request = approval_request(self.session, &id, &name, input);
             keep(self.session, &request)?;
             let part = AgentResponseUpdate {
                 role: Some(Role::ASSISTANT),

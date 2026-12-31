@@ -4,9 +4,11 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll, Waker};
 
+use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::{Tool, Values};
 
 use crate::graph::Designation;
+use crate::spans::{Hidden, Spans};
 use crate::{RequestInfo, State, WorkflowEvent, WorkflowMessage};
 
 /// Lives as long as the workflow. A run empties it in rounds.
@@ -34,9 +36,28 @@ pub(crate) struct RunFacts {
     /// Rust values of the caller for this run only.
     pub(crate) values: Values,
     pub(crate) designation: Arc<Designation>,
-    pub(crate) sensitive: bool,
+    /// Events of failures have the texts of errors. `None` follows the telemetry.
+    pub(crate) sensitive: Option<bool>,
+    pub(crate) hidden: Hidden,
     /// Somebody reads the events while the executors work.
     pub(crate) live: bool,
+}
+
+impl RunFacts {
+    pub(crate) fn spans(&self) -> Spans<'_> {
+        Spans::new(Telemetry::of(&self.values), self.hidden)
+    }
+
+    pub(crate) fn is_sensitive(&self) -> bool {
+        let own = self.sensitive;
+        own.unwrap_or_else(|| Telemetry::of(&self.values).is_sensitive())
+    }
+}
+
+impl Place {
+    fn is_open(&self, id: &str) -> bool {
+        self.requests.iter().any(|open| open.request_id == id)
+    }
 }
 
 impl Board {
@@ -107,16 +128,24 @@ impl Board {
         Poll::Pending
     }
 
-    /// Remembers the request until its answer comes, and shows it to the reader.
-    pub(crate) fn ask(&self, request: RequestInfo) {
+    /// Remembers the request until its answer comes, and shows it to the reader. False when a request with this id is open: an answer
+    /// to the first question must never reach the second one.
+    #[must_use]
+    pub(crate) fn ask(&self, request: RequestInfo) -> bool {
         {
             let mut place = self.lock();
-            place
-                .requests
-                .retain(|open| open.request_id != request.request_id);
+            if place.is_open(&request.request_id) {
+                return false;
+            }
             place.requests.push(request.clone());
         }
         self.emit(WorkflowEvent::Request(request));
+        true
+    }
+
+    /// True when a request with this id waits for its answer.
+    pub(crate) fn is_open(&self, id: &str) -> bool {
+        self.lock().is_open(id)
     }
 
     pub(crate) fn requests(&self) -> Vec<RequestInfo> {

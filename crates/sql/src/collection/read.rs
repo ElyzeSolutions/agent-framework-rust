@@ -38,6 +38,7 @@ impl SqlCollection {
         keys: &[Key],
         include_vectors: bool,
     ) -> Result<Vec<StoredRecord>> {
+        self.client.check_open()?;
         let columns = self.table.selected(include_vectors);
         let names = names(self.dialect.as_ref(), &columns);
         let unique: Vec<_> = BTreeSet::from_iter(keys).into_iter().cloned().collect();

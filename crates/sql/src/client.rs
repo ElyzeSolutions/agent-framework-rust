@@ -28,7 +28,7 @@ impl Client {
         }
     }
 
-    fn check_open(&self) -> Result<()> {
+    pub(crate) fn check_open(&self) -> Result<()> {
         if self.closed.load(Ordering::Acquire) {
             let text = format!("The {} client is closed.", self.name);
             return Err(Error::new(ErrorKind::Integration, text));

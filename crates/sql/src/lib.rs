@@ -19,6 +19,7 @@ mod encode;
 mod filter;
 mod number;
 mod pool;
+mod settings;
 mod statement;
 mod store;
 mod table;
@@ -28,9 +29,20 @@ mod value;
 
 pub use database::{Database, Transaction, driver_error};
 pub use dialect::{Comparison, Dialect, Scored, SearchPlan, Slot, Step, Upsert, no_options};
+pub use encode::needs_type;
 pub use filter::translate;
 pub use pool::{Connector, Lease, Pool};
+pub use settings::{Places, address};
 pub use statement::{Statement, Writer};
 pub use store::SqlStore;
-pub use table::{Column, Table};
+pub use table::{Column, Table, short_name};
 pub use value::{Row, SqlValue};
+
+/// The names that [`sql_store!`] needs.
+#[doc(hidden)]
+pub mod macros {
+    pub use agent_framework_core::BoxFuture;
+    pub use agent_framework_types::{JsonMap, Result};
+    pub use agent_framework_vectors::Definition;
+    pub use agent_framework_vectors::store::{RawCollection, VectorStore};
+}

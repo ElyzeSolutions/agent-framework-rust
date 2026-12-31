@@ -98,3 +98,62 @@ impl VectorStore for SqlStore {
         })
     }
 }
+
+/// Makes the type of one store around a [`SqlStore`].
+///
+/// ```ignore
+/// sql_store! {
+///     /// The tables of one schema.
+///     pub struct ExampleStore;
+/// }
+/// ```
+#[macro_export]
+macro_rules! sql_store {
+    ($(#[$doc:meta])* pub struct $name:ident;) => {
+        $(#[$doc])*
+        #[derive(Clone)]
+        pub struct $name($crate::SqlStore);
+
+        impl $name {
+            /// Ends the store: each later operation of it and of its collections is an error. A database of the program stays open.
+            ///
+            /// It is not needed. The connections also close when the last clone of the store and its last collection are dropped.
+            pub async fn close(&self) {
+                self.0.close().await;
+            }
+        }
+
+        impl $crate::macros::VectorStore for $name {
+            fn collection(
+                &self,
+                name: &str,
+                definition: ::std::sync::Arc<$crate::macros::Definition>,
+            ) -> $crate::macros::Result<::std::sync::Arc<dyn $crate::macros::RawCollection>> {
+                self.0.collection(name, definition)
+            }
+
+            fn list_collections<'a>(
+                &'a self,
+                provider_options: &'a $crate::macros::JsonMap,
+            ) -> $crate::macros::BoxFuture<'a, $crate::macros::Result<Vec<String>>> {
+                self.0.list_collections(provider_options)
+            }
+
+            fn collection_exists<'a>(
+                &'a self,
+                name: &'a str,
+                provider_options: &'a $crate::macros::JsonMap,
+            ) -> $crate::macros::BoxFuture<'a, $crate::macros::Result<bool>> {
+                self.0.collection_exists(name, provider_options)
+            }
+
+            fn delete_collection<'a>(
+                &'a self,
+                name: &'a str,
+                provider_options: &'a $crate::macros::JsonMap,
+            ) -> $crate::macros::BoxFuture<'a, $crate::macros::Result<()>> {
+                self.0.delete_collection(name, provider_options)
+            }
+        }
+    };
+}

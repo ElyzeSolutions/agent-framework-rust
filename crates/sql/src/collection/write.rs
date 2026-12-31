@@ -25,6 +25,10 @@ struct Rows {
 impl SqlCollection {
     /// Writes all records in one transaction, so a failure writes none of them.
     pub(super) async fn write(&self, records: Vec<StoredRecord>) -> Result<Vec<Key>> {
+        self.client.check_open()?;
+        if records.is_empty() {
+            return Ok(Vec::new());
+        }
         let mut keys: Vec<Option<Key>> = Vec::with_capacity(records.len());
         let (mut keyed, mut without_key) = (Rows::default(), Rows::default());
         // All records first: a mistake in one of them must write nothing.
@@ -162,8 +166,10 @@ impl SqlCollection {
             let key = &table.key.text;
             format!("DELETE FROM {} WHERE {key} IN ({places})", table.text)
         })?;
-        if let [only] = statements.as_slice() {
-            return self.client.query(only).await.map(drop);
+        match statements.as_slice() {
+            [] => return self.client.check_open(),
+            [only] => return self.client.query(only).await.map(drop),
+            _ => {}
         }
         // A transaction, so that a failure deletes nothing.
         let mut transaction = self.client.begin().await?;

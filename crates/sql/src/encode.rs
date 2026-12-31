@@ -73,8 +73,9 @@ fn read(field: &Field, value: &Value) -> Result<SqlValue> {
     })
 }
 
-/// The error for a type that no SQL store has.
-pub(crate) fn needs_type(field: &Field) -> Error {
+/// The error for a type that a store does not have.
+#[must_use]
+pub fn needs_type(field: &Field) -> Error {
     let ty = field.ty().map_or_default(ToString::to_string);
     Error::new(
         ErrorKind::Unsupported,

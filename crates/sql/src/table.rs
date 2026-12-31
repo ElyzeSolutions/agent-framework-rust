@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 use agent_framework_types::Result;
 use agent_framework_vectors::{Definition, Field};
+use sha2::{Digest, Sha256};
+use uuid::Uuid;
 
 use crate::dialect::Dialect;
 
@@ -68,4 +70,15 @@ impl Table {
         let is_wanted = |column: &&Column| include_vectors || column.field.as_vector().is_none();
         self.columns.iter().filter(is_wanted).collect()
     }
+}
+
+/// A short name for something that belongs to these names, for example an index of a column. It is the same each time, and as in Python.
+///
+/// It has the prefix and 32 signs, so it fits into each database. The names in it can be longer than that.
+#[must_use]
+pub fn short_name(prefix: &str, names: &[&str]) -> String {
+    let digest = Sha256::digest(names.join("\0"));
+    // The first half of the digest, as hexadecimal digits.
+    let half = digest.first_chunk().copied().unwrap_or_default();
+    format!("{prefix}{}", Uuid::from_bytes(half).simple())
 }

@@ -1,0 +1,3 @@
+[[exclude]]
+reason = "The test is about the number types of numpy, a library of Python. The test of the floating vector types covers the store."
+tests = ["postgres/tests/test_postgres_integration.py::test_numpy_scalar_annotations_roundtrip_with_custom_decoder"]

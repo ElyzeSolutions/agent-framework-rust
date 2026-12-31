@@ -138,7 +138,11 @@ This file lists what this version does in another way on purpose.
 **Connection**
 
 - Requests are signed by the crate `agent-framework-rust-aws` and not by an SDK. Keys come from the program, from a `Session`, from the
-  environment, or from your own `CredentialSource`. Profile files, single sign-on and the identity of a machine are not read.
+  environment, from the files of a profile, or from your own `CredentialSource`. The client starts no single sign-on, takes no role and does
+  not ask for the identity of a machine. The error for such a profile says so.
+- Half a key in the usual variables is an error, and the profile is not used then. So a mistake does not change who sends the request.
+- When the clock of the machine is wrong by some minutes, the service refuses the signature. The client then takes the time of the service
+  and sends the request one more time.
 - An API key in `AWS_BEARER_TOKEN_BEDROCK` or from the program goes out as a bearer token.
 - The chat client also reads `AWS_REGION` and `AWS_DEFAULT_REGION`, as the embedding client does. A region with other letters than a region
   can have is an error, because it is a part of the name of the host.
@@ -294,6 +298,57 @@ This file lists what this version does in another way on purpose.
 - A `ToolGate` looks at each new call before a person is asked, before the caller gets it and before it runs. It can refuse or answer the
   call. It cannot approve one. `SkillsProvider::require_skill` uses it.
 
+## Vector stores in SQL databases
+
+**All stores**
+
+- A number of a filter is compared exactly. A column of whole numbers can be asked for `> 2.5`, and a float for a big integer. Python
+  rounds the number or gives an error.
+- When a call has a record two times, the last one is written, and the key comes back two times. Python writes both.
+- The records of a call are written in the order of their keys. So two calls with the same records do not wait for each other forever.
+- Records with the same distance or the same place in an order come in the order of their keys.
+- An error has the number of the server, and its text only when it cannot quote a record.
+- A caller that stops closes its connection, and the server takes the open changes back.
+
+**PostgreSQL**
+
+- `sslmode=require` checks the certificate of the server.
+- NUL in a text, and a number that is too big for a `halfvec`, are errors before the statement is sent.
+- A filter for the items of a list works for texts, numbers, flags and JSON. For dates, times, UUIDs and decimals it is an error, because
+  JSON does not know when two of them are equal.
+- Two callers can create the same table at the same time.
+
+**SQL Server**
+
+- The driver is pure Rust and needs no ODBC. It signs in with a name and a password, or with a token of Microsoft Entra that the program
+  gives. `Authentication=...` in the address is an error.
+- One statement changes a record or inserts it. Python asks first and then writes.
+- A statement ends after 30 seconds without a sign of the server, if the program chooses no other limit.
+- A program can use the store with its own database connection.
+
+**DuckDB**
+
+- The library of DuckDB is a feature that is off. The program chooses if it compiles the library or links one that is there. It can also
+  give its own driver.
+- When a caller stops in the middle of a write, nothing of the write stays. Python finishes it.
+- A vector has numbers of 32 bits without another choice. Python takes 64 bits.
+- The database that a program gives has its own transactions. Python writes into an open transaction of the program.
+
+**Oracle**
+
+- The driver is the one of Oracle for Rust. It has only beta versions until now. It needs no client library, so the store has no feature.
+- The builder has a method for each option that the store uses. A program that needs another option of the driver opens the connections
+  itself.
+- Connections open when an operation needs them, so `ORACLE_MIN` and the other settings for a pool of the driver mean nothing.
+  `ORACLE_MAX` is the limit.
+- `ORACLE_ACCESS_TOKEN` does not count when the program gives a password. In Python the driver gets both.
+- When two callers make the same new record at the same time, the second write starts again and replaces the record. In Python it is an
+  error.
+- Texts are compared byte by byte, also when the database has another setting. So a write to the key `a` never changes the record `A`.
+- A text that is no UUID in a filter on a field of UUIDs is an error. In Python no record is equal to it.
+- A filter like `> 2.5` on a column of whole numbers is an error, as in Python. The other stores here can answer it.
+- The error of the server has its number. Its text is there only for kinds that cannot have a value of a record in it.
+
 ## Anthropic client
 
 **Contents and answers**
@@ -321,6 +376,48 @@ This file lists what this version does in another way on purpose.
 - When a tool is hidden until the model searches for it, the client adds the search of the service.
 - Options that the service does not have give a warning.
 - Without credentials for Amazon or Google, the first request fails. The client does not start the login of another program.
+- At Bedrock, the signature, the files of a profile and the correction of a wrong clock are the ones of the Bedrock client.
+- An empty token of a credential is an error before the request. The clients of OpenAI and Azure do the same.
+
+## Gemini client
+
+- An option that Gemini does not have is an error of the client with the name of the option, for example `user` or `logit_bias`. In Python
+  the error comes from the library of Google.
+- An answer that Google cuts and that the client continues is joined without a space. Python can put a space into a word.
+- Images and files in an answer become contents of the framework. Python drops them.
+- The result of a tool that a program sends again goes as an object, as Google asks for it. Python sends a JSON text.
+- Calls and results without a name or an id belong together in their order.
+- A schema in `response_schema` that repeats itself without end, or that has more than 10,000 parts, is an error.
+- The sign-in at Google Cloud is a part of the crate. It knows a service account, the login of a person and the metadata server. For
+  each other kind it says so, and a program gives its own `BearerToken`.
+- `{"type": "text"}` as a response format asks for a text. Python asks for JSON.
+- `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
+- The same continuation token twice, without anything new, is an error, because the client would ask without end. A stream without an event
+  is an error too: it is the page of a gateway and no answer.
+
+## Ollama client
+
+- An option that Ollama does not have is an error of the client with the name of the option. An option of the model that the client does not
+  know goes into the map `options`.
+- A server that is silent for ten minutes ends the request. Python waits without an end. `timeout` changes it.
+- An address with a name and a password is an error. A program gives them as a header, so they are in no log.
+- A developer message goes as a system message. Python refuses it.
+- The log says which content of a user message Ollama does not get, for example the address of an image.
+- An embedding answer with another number of vectors than inputs is an error, because nobody knows which vector belongs to which text.
+
+## Mistral client
+
+- An option that Mistral does not have is an error with the name of the option.
+- Mistral cannot choose between some of the tools. When a program allows only some, the service gets only these. Python writes a line into the
+  log, and the model can call all tools.
+- With the option `n`, only the first answer is read, also when each event of the stream has another answer. Python mixes them.
+- A call without an id gets one. In Python two such calls have the same empty id, and also the same result.
+- An answer of the model with only a thought does not go back, because Mistral refuses a message without a text and without a call.
+- An error for a wrong field names the field, and not the value, because it can be a word of a person.
+- An error inside of a stream ends the call with this error. Python says that the answer has a wrong form.
+- `{"type": "text"}` as a response format asks for a text. Python sends it as a schema.
+- `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
+- A gateway can answer a streamed request with one JSON body. The client reads it. A stream without an event is an error, not an empty answer.
 
 ## Agent, session and stream
 

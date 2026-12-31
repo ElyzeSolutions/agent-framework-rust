@@ -3,12 +3,12 @@
 use std::time::Duration;
 
 use agent_framework_core::types::Error;
+use agent_framework_transport::iso_time;
 use tokio::time::{Instant, timeout};
 
 use super::ContentUnderstandingProvider;
 use crate::document::Pending;
 use crate::files::NewFile;
-use crate::time::iso;
 use crate::{AnalysisResult, DocumentEntry, DocumentStatus, ServiceFailure, Source};
 
 /// A later run waits at least so long, because it asks only for a result that is probably ready.
@@ -123,7 +123,7 @@ impl ContentUnderstandingProvider {
                 entry.error = Some(error.message().to_owned());
             }
         }
-        entry.analyzed_at = Some(iso(self.clock.wall()));
+        entry.analyzed_at = Some(iso_time(self.clock.wall(), 6));
         true
     }
 }

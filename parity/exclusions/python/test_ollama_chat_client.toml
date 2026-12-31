@@ -1,0 +1,16 @@
+[[exclude]]
+reason = "The test calls a real server with a real model. Our tests never do that. Other tests check the same requests without the server."
+tests = [
+    "ollama/tests/test_ollama_chat_client.py::test_cmc_integration_with_chat_completion",
+    "ollama/tests/test_ollama_chat_client.py::test_cmc_integration_with_tool_call",
+    "ollama/tests/test_ollama_chat_client.py::test_cmc_streaming_integration_with_chat_completion",
+    "ollama/tests/test_ollama_chat_client.py::test_cmc_streaming_integration_with_tool_call",
+]
+
+[[exclude]]
+reason = "In Python a client can write its own settings as a dictionary. In Rust a client has no such form, and a program keeps its settings itself."
+tests = ["ollama/tests/test_ollama_chat_client.py::test_serialize"]
+
+[[exclude]]
+reason = "Python has a base class with a map for more values. In Rust a client is a type with its own fields."
+tests = ["ollama/tests/test_ollama_chat_client.py::test_additional_properties"]

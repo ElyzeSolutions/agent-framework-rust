@@ -1,8 +1,25 @@
 //! `test_mcp.py`
 
+mod approval;
+mod arguments;
+mod cache;
+mod calls;
+mod connect;
+mod contents;
+mod given;
+mod host;
+mod http;
+mod lists;
 mod names;
+mod notices;
+mod on_demand;
 mod prompts;
+mod questions;
+mod reconnect;
 mod refresh;
+mod results;
+mod sampling;
+mod stdio;
 
 use agent_framework_core::types::{ErrorKind, Result};
 use agent_framework_core::{Tool, Values};

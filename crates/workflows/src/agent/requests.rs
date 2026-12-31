@@ -29,7 +29,8 @@ pub fn agent_question_id(question: &Content) -> Option<&str> {
         ContentKind::ConsentRequest(request) => request.id.as_deref(),
         ContentKind::FunctionCall(call) => call.id.as_deref(),
         ContentKind::Other(other) => other.fields.get("id").and_then(|id| id.as_str()),
-        _ => None,
+        // A question of an agent on another machine is a text with an id.
+        _ => question.unknown_field("id").and_then(|id| id.as_str()),
     };
     id.filter(|id| !id.is_empty())
 }

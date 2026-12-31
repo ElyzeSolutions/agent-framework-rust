@@ -61,6 +61,7 @@ fn hooks(
     let mut guarded: Vec<_> = needs_approval.map(|tool| tool.name().to_owned()).collect();
     if pre_tool_use.is_some() && !guarded.is_empty() {
         guarded.sort_unstable();
+        // Safe in a log: `join` gives the names of tools.
         tracing::warn!(
             "Custom session hooks are configured, so {} approval-required tool(s) ({}) will not be automatically gated by GitHubCopilotAgent. The custom hooks are responsible for enforcing approval (for example, by returning a 'deny' or 'ask' decision).",
             guarded.len(),
@@ -98,6 +99,7 @@ fn warn_about_file_hooks(agent: &Parts, folder: Option<&Path>) {
         .read_dir()
         .is_ok_and(|mut files| files.next().is_some());
     if has_hooks && !agent.warned_about_hooks.swap(true, Ordering::Relaxed) {
+        // Safe in a log: `hooks` is a folder that the program chose.
         tracing::warn!(
             "Not loading the file hooks defined in '{}': GitHubCopilotAgent leaves enable_file_hooks off so a session behaves the same way in every working directory. Set enable_file_hooks to true in the options of the agent or of a run to run them.",
             hooks.display()

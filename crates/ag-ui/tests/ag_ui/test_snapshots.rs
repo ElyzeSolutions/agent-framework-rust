@@ -1,7 +1,12 @@
 //! The store of conversations.
 
-use agent_framework_ag_ui::{MemorySnapshots, SnapshotStore, ThreadKey, session_id};
-use agent_framework_core::types::ErrorKind;
+mod builder;
+
+use agent_framework_ag_ui::{
+    AgUiAgent, AgUiOptions, MemorySnapshots, RunContext, SnapshotStore, ThreadKey,
+    messages_from_json, session_id,
+};
+use agent_framework_core::types::{ErrorKind, Message};
 
 use crate::support::*;
 
@@ -162,4 +167,23 @@ async fn test_in_memory_snapshot_store_rejects_invalid_keys() {
     let error = store.clear(Some("")).await.unwrap_err();
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
     assert!(!kept(&store, "tenant-a", "thread-1").await.is_null());
+}
+
+/// A server that comes from an older version can keep its ids of sessions.
+#[tokio::test]
+async fn test_internal_session_id_supports_deprecated_legacy_mapping() {
+    let stub = Stub::new(&json!([]));
+    let store = MemorySnapshots::new();
+    let options = AgUiOptions::new()
+        .snapshots(store)
+        .thread_id_as_session_id(true);
+    let agent = AgUiAgent::with_options(stub.clone(), options);
+    play_as(
+        &agent,
+        &user_in("shared-thread", "Hi"),
+        RunContext::scoped("tenant-a"),
+    )
+    .await;
+    let requests = stub.requests();
+    assert_eq!(requests[0].session.as_ref().unwrap().id(), "shared-thread");
 }

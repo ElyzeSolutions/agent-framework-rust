@@ -12,6 +12,8 @@ agent-framework
   Copyright (c) Microsoft Corporation. MIT License, licenses/agent-framework.txt
   Two Python programs are unchanged: runner.py and validator.py in
   crates/tools/src/code_act/python
+  The YAML files in crates/declarative/tests/samples/agents and
+  crates/declarative/tests/samples/workflows are unchanged samples and test files
 
 agent-framework-durable-extension
   https://github.com/microsoft/agent-framework-durable-extension
@@ -29,6 +31,12 @@ azure-sdk-for-python, azure-ai-contentunderstanding
   Version 1.2.0b3
   Copyright (c) Microsoft Corporation. MIT License, licenses/azure-sdk-for-python.txt
   The text for a model in crates/contentunderstanding/src/render
+
+openai-chatkit
+  https://github.com/openai/chatkit-python
+  Version 1.6.6
+  Copyright 2025 OpenAI. Apache License 2.0, LICENSE
+  The names and the forms of the JSON types in crates/chatkit/src/types
 
 This project also contains test inputs of another project.
 

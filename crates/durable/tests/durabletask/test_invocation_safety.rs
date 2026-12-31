@@ -3,7 +3,7 @@
 use agent_framework_core::types::{ChatResponse, Content, Error, ErrorKind, FunctionCall};
 use agent_framework_testkit::{FakeClient, Reply, answer, results, say, tool};
 
-use crate::service::{builder, durable, host, request, storing, taken};
+use crate::service::{builder, durable, host, request, storing, taken, turns};
 
 pub fn call_lookup(conversation: Option<&str>) -> ChatResponse {
     let call = FunctionCall::new("call-1", "lookup", r#"{"key":"durable"}"#);
@@ -71,6 +71,6 @@ async fn test_service_acceptance_retains_completed_leaf_before_later_service_fai
     request["enable_tool_calls"] = true.into();
     let answer = host.run(request).await;
     assert!(answer.text().contains("service parent is not visible"));
-    assert_eq!(client.calls(), 2);
+    assert_eq!(turns(&client), 2);
     assert_eq!(taken(&host), ["occ-B"]);
 }

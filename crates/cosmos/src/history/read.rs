@@ -19,7 +19,7 @@ impl CosmosHistory {
                 .skip_while(|message| message.role == Role::TOOL)
                 .collect());
         }
-        let query = target.query("c.message", " ORDER BY c.sort_key ASC");
+        let query = target.query("c.message, c.exact_numbers", " ORDER BY c.sort_key ASC");
         let found = container.query(&query).await?;
         Ok(found.iter().filter_map(read_message).collect())
     }

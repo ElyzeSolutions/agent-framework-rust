@@ -37,7 +37,7 @@ fn test_later_core_projection_failure_preserves_entire_state_and_history_referen
         let mut state = state(public, "text", None);
         let before = state.clone();
         let error = load(&state).unwrap_err();
-        assert!(error.message().contains("core-fields profile"), "{error}");
+        assert!(error.message().contains("pythonCoreFields"), "{error}");
         let pending = [summary("pending summary", "summary", &[], false)];
         save(&mut state, &pending, end(None)).unwrap_err();
         assert_eq!(state, before);

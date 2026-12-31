@@ -11,7 +11,7 @@ use serde_json::json;
 
 use crate::service::{
     Probe, builder, check_failed, coded, durable, host, missing_parent, refuse, request,
-    saved_session, storing,
+    saved_session, storing, turns,
 };
 use crate::state::map;
 use crate::test_invocation_safety::call_lookup;
@@ -138,7 +138,7 @@ async fn test_tool_progress_blocks_retry_after_a_real_tool_side_effect() {
     let answer = host.run(request).await;
     check_failed(&host, "tool-corr", &answer, "ChatClient", text);
     assert_eq!(lookup.call_count(), 1);
-    assert_eq!(client.calls(), 2);
+    assert_eq!(turns(&client), 2);
 }
 
 #[tokio::test]
@@ -147,7 +147,9 @@ async fn test_disabled_tools_are_a_no_side_effect_positive_control_even_through_
     // The request allows no tool, and this model calls one all the same.
     let client = storing(FakeClient::default().with_final(call_lookup(Some("S0"))));
     let mut host = host(durable(builder(&client).tools(vec![lookup.clone()])));
-    host.run(request("disabled-corr", &["B"])).await;
+    let mut request = request("disabled-corr", &["B"]);
+    request["enable_tool_calls"] = json!(false);
+    host.run(request).await;
     assert_eq!(lookup.call_count(), 0);
     for (number, request) in client.requests().iter().enumerate() {
         let choice = request.options.tool_choice.clone();

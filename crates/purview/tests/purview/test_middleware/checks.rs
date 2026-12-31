@@ -3,7 +3,7 @@ mod test_purview_policy_middleware {
     use agent_framework_core::types::{Error, ErrorKind, Message, Role};
     use agent_framework_purview::model::Activity;
     use agent_framework_purview::{PurviewFailure, PurviewPolicyMiddleware};
-    use agent_framework_testkit::Logs;
+    use agent_framework_testkit::{Logs, sensitive_values};
 
     use super::super::{context, guard, hello, run, say};
     use crate::support::play::{Checks, tolerant};
@@ -117,7 +117,9 @@ mod test_purview_policy_middleware {
         let logs = Logs::start();
         let checks = Checks::new([Err(broken("Test error"))]);
         let middleware = PurviewPolicyMiddleware::new(checks, tolerant());
-        let passed = run(middleware, hello(), say("Response")).await;
+        let mut hello = hello();
+        hello.request.values = sensitive_values();
+        let passed = run(middleware, hello, say("Response")).await;
         assert!(passed.is_called);
         assert!(passed.end.is_ok());
         assert_eq!(passed.answer().await.unwrap().text(), "Response");

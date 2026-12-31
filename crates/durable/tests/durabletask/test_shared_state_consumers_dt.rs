@@ -53,7 +53,8 @@ async fn test_client_returns_canonical_result_and_metadata() {
 
 /// The end of a turn whose answer is no longer there.
 fn assert_gone(answer: &agent_framework_durable::RunAnswer, outcome: &str) {
-    assert_eq!(code(answer), "response_expired");
+    let text = answer.response.text();
+    assert_eq!(code(answer), "response_expired", "{text}");
     let properties = &answer.response.additional_properties;
     assert_eq!(properties["durable_status"], "already_completed");
     assert_eq!(properties["durable_outcome"], outcome);
@@ -71,7 +72,9 @@ async fn test_client_completed_receipts_are_terminal_even_with_a_requested_model
 
         let mut state = shared(CORRELATION, outcome);
         state["data"]["terminalResults"] = json!({});
-        state["data"]["completionReceipts"][CORRELATION]["resultState"] = "unavailable".into();
+        let receipt = &mut state["data"]["completionReceipts"][CORRELATION];
+        receipt["resultState"] = "unavailable".into();
+        receipt["resultUnavailableAt"] = expired.into();
         assert_gone(&run([text_of(&state)], true, 1).await, outcome);
     }
 }

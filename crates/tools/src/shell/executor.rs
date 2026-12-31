@@ -4,7 +4,8 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_core::types::{Content, JsonMap};
+use agent_framework_core::telemetry::log_text;
+use agent_framework_core::types::{Content, Error, JsonMap};
 use agent_framework_core::{BoxFuture, Tool, ToolBody, ToolContext, ToolEffect, ToolError};
 use serde_json::json;
 
@@ -79,7 +80,8 @@ pub(super) fn admit(
         return Err(ShellError::Rejected(reason));
     }
     if let Some(Err(error)) = hook.map(|hook| (hook.0)(command)) {
-        tracing::error!(%error, "on_command hook raised");
+        let error = Error::other(error);
+        tracing::error!(error = %log_text(&error), "on_command hook raised");
     }
     Ok(())
 }

@@ -33,7 +33,9 @@ pub use agent::{
     AgentContext, AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, AgentHost, AgentView,
     RunValues, agent_answer_messages, agent_question_id,
 };
-pub use as_agent::{RequestInfoArguments, RunCheckpoints, WorkflowAgent, WorkflowAgentBuilder};
+pub use as_agent::{
+    RequestInfoArguments, RunCheckpoints, ShowSteps, WorkflowAgent, WorkflowAgentBuilder,
+};
 pub use checkpoint::{
     CheckpointStorage, FileCheckpointStorage, InMemoryCheckpointStorage, WorkflowCheckpoint,
     latest_checkpoint,

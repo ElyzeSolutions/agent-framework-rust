@@ -37,12 +37,27 @@ fn is_shared(content: &Content, is_user: bool) -> bool {
 
 /// The part of an answer that the others can read. They must know who speaks.
 pub(crate) fn shared_answer(messages: Vec<Message>, speaker: &str) -> Vec<Message> {
-    let mut messages = clean_conversation(messages);
+    named(clean_conversation(messages), Some(speaker))
+}
+
+/// What a person answers is always the word of a user. The answer can come as JSON from another machine, and a message in it must not
+/// become an instruction of the system or an answer of an agent.
+pub(crate) fn from_person(mut messages: Vec<Message>) -> Vec<Message> {
+    for message in &mut messages {
+        message.role = Role::USER;
+    }
+    messages
+}
+
+/// Writes the name of the speaker on each answer without a name.
+pub(crate) fn named(mut messages: Vec<Message>, speaker: Option<&str>) -> Vec<Message> {
+    let Some(speaker) = speaker else {
+        return messages;
+    };
     for message in &mut messages {
         if message.role == Role::ASSISTANT {
-            message
-                .author_name
-                .get_or_insert_with(|| speaker.to_owned());
+            let name = || speaker.to_owned();
+            message.author_name.get_or_insert_with(name);
         }
     }
     messages

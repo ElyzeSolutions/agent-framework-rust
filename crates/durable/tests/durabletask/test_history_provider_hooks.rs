@@ -388,20 +388,30 @@ fn test_after_strategy_list_removal_survives_cold_next_turn() {
 #[tokio::test]
 async fn test_implicit_history_matches_core_first_turn_after_strategy() {
     for is_per_call in [false, true] {
+        let mut seen = Vec::new();
         for is_durable in [false, true] {
             let watch = Watch::default();
-            let client = FakeClient::new([say("answer-1")]);
+            let client = FakeClient::new([say("answer-1"), say("answer-2")]);
             let agent = builder(&client)
                 .provider(watch.after())
                 .save_each_call(is_per_call);
             if is_durable {
-                Host::new(durable(agent)).say("first", "c0").await;
+                let mut host = Host::new(durable(agent));
+                host.say("first", "c0").await;
+                host.say("second", "c1").await;
             } else {
-                let agent = agent.build().unwrap();
-                agent.run("first").session(&Session::new()).await.unwrap();
+                let (agent, session) = (agent.build().unwrap(), Session::new());
+                agent.run("first").session(&session).await.unwrap();
+                agent.run("second").session(&session).await.unwrap();
             }
-            assert_eq!(watch.seen(), [["first", "answer-1"]]);
+            seen.push(watch.seen());
         }
+        assert_eq!(seen[0], seen[1]);
+        assert!(
+            seen[0]
+                .concat()
+                .starts_with(&["first".to_owned(), "answer-1".to_owned()])
+        );
     }
 }
 

@@ -203,6 +203,10 @@ impl Modes {
             let mode = mode.and_then(|mode| self.find(mode).ok());
             let mode = mode.unwrap_or_else(|| {
                 state.insert(CURRENT.to_owned(), self.start.clone().into());
+                // The model must not hear about a change from the default to the default.
+                if state.get(PREVIOUS).and_then(Value::as_str) == Some(&self.start) {
+                    state.remove(PREVIOUS);
+                }
                 self.start.clone()
             });
             (mode, change(state))

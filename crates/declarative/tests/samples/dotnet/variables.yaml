@@ -1,0 +1,13 @@
+kind: Prompt
+name: AgentName
+description: Agent description
+instructions: You are a helpful assistant.
+model:
+  id: gpt-4o
+  options:
+    temperature: =Env.Temperature
+    topP: =Env.TopP
+  connection:
+    kind: apiKey
+    endpoint: =Env.OpenAIEndpoint
+    key: =Env.OpenAIApiKey

@@ -113,7 +113,8 @@ impl Host {
     /// The saved text of an answer.
     pub fn result_text(&self, turn: &str) -> Value {
         let result = &self.raw()["data"]["terminalResults"][turn];
-        result["response"]["messages"][0]["contents"][0]["text"].clone()
+        let messages = result["response"]["messages"].as_array().unwrap();
+        messages.last().unwrap()["contents"][0]["text"].clone()
     }
 }
 

@@ -111,6 +111,7 @@ impl WorkflowGraph {
                 target_types,
             });
         }
+        // Safe in a log: `list` gives the names of types.
         debug!(
             "Type compatibility validated for edge '{source_id}' -> '{target_id}'. Compatible type pairs: {}",
             list(&pairs)
@@ -169,6 +170,7 @@ impl WorkflowGraph {
             .filter(|id| !sources.contains(id))
             .collect();
         if !ends.is_empty() {
+            // Safe in a log: `list` gives the names of executors.
             info!(
                 "Dead-end executors detected (no outgoing edges): {}. Verify these are intended as final nodes in the workflow.",
                 list(ends)

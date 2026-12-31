@@ -77,6 +77,18 @@ fn runner() -> Runner {
     Runner::new(Arc::new(tasks))
 }
 
+#[test]
+fn each_version_of_an_orchestration_has_its_own_code() {
+    let mut tasks = Tasks::new();
+    let code = |_: &mut Orchestration<'_, '_>, _: Value| Ok(Value::Null);
+    for version in ["", "2", "1"] {
+        tasks.orchestration("publish", version, [], code).unwrap();
+        let again = tasks.orchestration("publish", version, [], code);
+        assert!(again.is_err(), "{version}");
+    }
+    assert_eq!(tasks.names().orchestrations.len(), 3);
+}
+
 #[tokio::test]
 async fn a_step_gives_its_result_or_says_why_not() {
     let runner = runner();

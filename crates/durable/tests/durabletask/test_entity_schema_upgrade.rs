@@ -69,8 +69,8 @@ fn check_untouched(host: &Host, client: &FakeClient, saved: Option<&Value>) {
     assert_eq!(client.calls(), 0);
 }
 
-fn turn() -> Option<Value> {
-    Some(json!({"message": "hello", "correlationId": "turn-1"}))
+fn turn() -> Value {
+    json!({"message": "hello", "correlationId": "turn-1"})
 }
 
 #[tokio::test]
@@ -78,7 +78,7 @@ async fn test_registered_legacy_conversion_commits_at_original_address_and_survi
     for version in OLD_VERSIONS {
         let (client, source) = (model(), empty(version));
         let mut old = host(&client, OLD_ADDRESS, Some(&source));
-        let answer = old.call("run", turn()).await.unwrap();
+        let answer = old.call("run", Some(turn())).await.unwrap();
         let upgraded = old.raw();
         assert_eq!(upgraded["schemaVersion"], "2.0.0");
         assert_eq!(upgraded["dafxSchema"], mark());
@@ -88,7 +88,7 @@ async fn test_registered_legacy_conversion_commits_at_original_address_and_survi
 
         let cold = model();
         let mut restarted = host(&cold, OLD_ADDRESS, Some(&upgraded));
-        assert_eq!(restarted.call("run", turn()).await.unwrap(), answer);
+        assert_eq!(restarted.call("run", Some(turn())).await.unwrap(), answer);
         check_untouched(&restarted, &cold, Some(&upgraded));
     }
 }
@@ -132,7 +132,7 @@ async fn test_reset_budget_measures_the_complete_marked_sdk_commit() {
     }
 }
 
-/// The limit counts the mark, too: the state fits in exactly its own size.
+/// The limit counts the mark, too: the smallest budget is the one whose upper mark (85 %) is just above the size of the state.
 #[tokio::test]
 async fn test_run_retention_measures_the_complete_marked_sdk_commit() {
     for source in [None, Some(empty("2.0.0"))] {
@@ -140,13 +140,14 @@ async fn test_run_retention_measures_the_complete_marked_sdk_commit() {
         let run = async |bytes: u64| {
             let agent = limited(&model(), bytes).with_clock(Arc::new(clock.clone()));
             let mut host = host_of(agent, NEW_ADDRESS, source.as_ref());
-            host.call("run", turn()).await.map(|_| host.raw())
+            host.call("run", Some(turn())).await.map(|_| host.raw())
         };
         let state = run(1_000_000).await.unwrap();
         assert_eq!(state["dafxSchema"], mark());
-        let same = run(size(&state)).await.unwrap();
+        let enough = (size(&state) + 1) * 100 / 85 + 1;
+        let same = run(enough).await.unwrap();
         assert_eq!(size(&same), size(&state));
-        let error = run(size(&state) - 1).await.unwrap_err();
+        let error = run(enough - 3).await.unwrap_err();
         assert_eq!(StateCapacityError::of(&error).unwrap().size, size(&state));
     }
 }
@@ -254,7 +255,7 @@ async fn test_bad_metadata_rejects_all_operations_without_state_or_model_effects
         for operation in ["run", "reset", "expire_responses", "delete"] {
             let client = model();
             let mut host = host(&client, OLD_ADDRESS, Some(&source));
-            let input = turn().filter(|_| operation == "run");
+            let input = (operation == "run").then(turn);
             let error = host.call(operation, input).await.unwrap_err();
             assert!(error.to_string().contains("metadata"), "{error}");
             check_untouched(&host, &client, Some(&source));
@@ -348,7 +349,7 @@ async fn test_cutover_does_not_authorize_other_ambiguous_state() {
         change(&mut source);
         let client = model();
         let mut host = host(&client, OLD_ADDRESS, Some(&source));
-        host.call("run", turn()).await.unwrap_err();
+        host.call("run", Some(turn())).await.unwrap_err();
         check_untouched(&host, &client, Some(&source));
     }
 }
@@ -389,7 +390,7 @@ async fn test_invalid_supplied_evidence_rejects_before_request_decode_or_effects
     let agent = agent.with_old_proofs(|_, _| Err(Error::other("the journal is not there")));
     let source = old_talk();
     let mut host = host_of(agent, OLD_ADDRESS, Some(&source));
-    host.call("run", turn()).await.unwrap_err();
+    host.call("run", Some(turn())).await.unwrap_err();
     check_untouched(&host, &client, Some(&source));
 }
 
@@ -399,7 +400,7 @@ async fn test_omitted_evidence_and_empty_mapping_intentionally_start_cutover() {
     let client = FakeClient::new(["one", "two"].map(say));
     for agent in [agent(&client), with_proof(&client, &OldProof::default())] {
         let mut host = host_of(agent, OLD_ADDRESS, Some(&source));
-        host.call("run", turn()).await.unwrap();
+        host.call("run", Some(turn())).await.unwrap();
         let data = &host.raw()["data"];
         let receipts = data["completionReceipts"].as_object().unwrap();
         assert_eq!(receipts.keys().collect::<Vec<_>>(), ["turn-1"]);

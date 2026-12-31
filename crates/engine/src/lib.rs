@@ -39,17 +39,17 @@ mod tool_loop;
 mod usage;
 
 pub use approvals::pending::{
-    collected_approval_ids, pending_approval_ids, pending_approvals, queued_approval_ids,
-    waiting_host_calls,
+    bind_approval, collected_approval_ids, pending_approval_ids, pending_approvals,
+    queued_approval_ids, waiting_host_calls,
 };
-pub use chain::{Replies, run_middleware};
+pub use chain::{Replies, run_middleware, run_until_stopped};
 pub use config::LoopConfig;
 pub use contents::answer_to;
 pub use injection::{SessionInbox, enqueue_messages, pending_messages};
 pub use recovery::{
-    CallHistory, HeldSaves, LOCAL_HISTORY_CONVERSATION, NamedMessages, RequestKeys, RunInput,
-    STOPPED_ANSWER, SaveEachCall, SaveGate, SavedCall, StoppedRun, is_stopped_by_person, run_saved,
-    stopped_messages,
+    CallHistory, HeldAnswer, HeldSaves, LOCAL_HISTORY_CONVERSATION, NamedMessages, RequestKeys,
+    RunInput, STOPPED_ANSWER, SaveEachCall, SaveGate, SavedCall, StoppedRun, is_stopped_by_person,
+    run_saved, stopped_messages,
 };
 pub use request::{HistoryOwner, LoopAnswer, LoopRequest, LoopStream, RunEnd, RunSession};
 pub use tool_loop::ToolLoop;

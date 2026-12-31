@@ -1,0 +1,10 @@
+[[exclude]]
+reason = "The test starts a Python sample in a Functions host with a key for a real model."
+tests = [
+  "azurefunctions/tests/integration_tests/test_01_single_agent.py::TestSampleSingleAgent::test_health_check",
+  "azurefunctions/tests/integration_tests/test_01_single_agent.py::TestSampleSingleAgent::test_simple_message_json",
+  "azurefunctions/tests/integration_tests/test_01_single_agent.py::TestSampleSingleAgent::test_simple_message_plain_text",
+  "azurefunctions/tests/integration_tests/test_01_single_agent.py::TestSampleSingleAgent::test_session_id_in_query",
+  "azurefunctions/tests/integration_tests/test_01_single_agent.py::TestSampleSingleAgent::test_legacy_thread_id_in_query_still_accepted",
+  "azurefunctions/tests/integration_tests/test_01_single_agent.py::TestSampleSingleAgent::test_conversation_continuity",
+]

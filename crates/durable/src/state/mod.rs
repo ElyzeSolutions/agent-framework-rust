@@ -41,6 +41,7 @@ pub use transcript::NewMessages;
 pub(crate) use canonical::{hex, is_digest};
 pub(crate) use check::{Instant, check_counter};
 pub(crate) use delivery::outcome_of;
+pub(crate) use identity::has_types;
 pub(crate) use shared::{has_profile, message_to_shared};
 pub(crate) use transcript::{add_answer, core_message};
 

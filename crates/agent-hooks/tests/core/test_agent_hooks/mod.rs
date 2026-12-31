@@ -1,0 +1,19 @@
+//! `core/tests/core/test_agent_hooks.py`.
+
+mod approvals;
+mod codecs;
+mod custom_loop;
+mod declarations;
+mod denies;
+mod factories;
+mod failures;
+mod nested;
+mod persistence;
+mod projections;
+mod registry;
+mod retries;
+mod sessions;
+mod short_circuits;
+mod stream_hooks;
+mod streaming;
+mod transforms;

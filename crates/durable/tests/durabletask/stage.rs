@@ -20,18 +20,15 @@ pub struct Played {
 
 impl Played {
     pub fn output(&self) -> &Value {
-        assert_eq!(
-            self.state.phase,
-            RunPhase::Completed,
-            "{:?}",
-            self.state.failure
-        );
+        let failure = self.state.failure.as_ref().map(|failure| &failure.message);
+        assert_eq!(self.state.phase, RunPhase::Completed, "{failure:?}");
         self.state.output.as_ref().unwrap()
     }
 
     /// The text of the error of the orchestration.
     pub fn failure(&self) -> &str {
-        assert_eq!(self.state.phase, RunPhase::Failed);
+        let output = &self.state.output;
+        assert_eq!(self.state.phase, RunPhase::Failed, "{output:?}");
         &self.state.failure.as_ref().unwrap().message
     }
 }

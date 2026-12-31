@@ -45,6 +45,7 @@ fn user(message: &Message) -> Value {
             }
             _ => {
                 let content = content.type_name();
+                // Safe in a log: `content` is the name of a type.
                 tracing::warn!(
                     content,
                     "Skipping unsupported user content type for Mistral"

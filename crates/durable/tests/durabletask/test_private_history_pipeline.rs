@@ -8,7 +8,7 @@ use agent_framework_compaction::{CompactionProvider, SummarizationStrategy};
 use agent_framework_core::types::{Message, Result, UsageDetails};
 use agent_framework_core::{BoxFuture, ContextProvider, History, SaveContext, Turn};
 use agent_framework_durable::{HistoryMode, SessionState};
-use agent_framework_testkit::{FakeClient, Reply, results, say, tool};
+use agent_framework_testkit::{FakeClient, Reply, describe, results, say, tool};
 use serde_json::{Value, json};
 
 use crate::history::{
@@ -421,10 +421,25 @@ async fn test_failure_finalization_respects_real_core_cadence_and_store_flags() 
         // The question and the call are saved after the first call of the model.
         let saved = |text: &str| messages.iter().filter(|one| one.text() == text).count();
         assert_eq!(saved("question"), usize::from(is_per_call && input));
-        let found = results(&messages);
-        let has_result = is_per_call && input && answers;
-        assert_eq!(found.len(), usize::from(has_result), "{flags}");
+        // The session keeps the result, and the next turn sends it with everything that no history has.
+        assert_eq!(results(&messages).len(), 0, "{flags}");
         check_quiet(&state);
+        host.say("next", "c1").await;
+        let sent = client.requests().pop().unwrap();
+        let mut next = vec![
+            "user:text:question",
+            "assistant:function_call:call-1",
+            "tool:function_result:call-1",
+            "user:text:next",
+        ];
+        match (is_per_call, input, answers) {
+            // One saved text alone is no proof that it is the same one: a person can say it two times.
+            (true, true, false) => next.insert(0, "user:text:question"),
+            // The history keeps no questions, so the model gets no old one.
+            (true, false, true) => drop(next.remove(0)),
+            _ => {}
+        }
+        assert_eq!(describe(sent.messages.visible()), next, "{flags}");
     }
 }
 

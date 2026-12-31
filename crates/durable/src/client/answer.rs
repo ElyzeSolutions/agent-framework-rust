@@ -49,7 +49,7 @@ impl RunAnswer {
             if !reads_text {
                 return None;
             }
-            self.value = self.response.parse().ok()?;
+            self.value = Some(self.response.parse().ok()??);
         }
         Some(self)
     }

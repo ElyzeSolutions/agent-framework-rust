@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::invalid;
 use crate::state::check::check_counter;
-use crate::state::identity::{message_identity, raw_identity};
+use crate::state::identity::{message_identity, raw_identity, without_raw};
 use crate::state::json::object;
 
 const NAME: &str = "Recorded delivery evidence";
@@ -130,7 +130,9 @@ impl Inputs {
 
 /// The name of a message by its content. `None`: this program would lose a part of it, so the name would be the one of another message.
 fn lossless(raw: &JsonMap) -> Option<String> {
-    if raw.get("type").is_some_and(|kind| kind != "message") {
+    // The name does not count the objects of a provider, so nobody would see that one is gone.
+    let has_raw = || without_raw(raw) != *raw;
+    if raw.get("type").is_some_and(|kind| kind != "message") || has_raw() {
         return None;
     }
     let message = Message::deserialize(Value::Object(raw.clone())).ok()?;

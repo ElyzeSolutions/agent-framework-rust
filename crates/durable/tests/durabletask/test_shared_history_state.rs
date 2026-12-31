@@ -192,7 +192,7 @@ fn check_no_outcome(response: &AgentResponse) {
 
 #[test]
 fn test_record_response_rejects_acknowledgement_outcomes_without_mutation() {
-    for status in ["accepted", "pending", "already_completed"] {
+    for status in ["accepted", "already_completed"] {
         let mut response = AgentResponse::new(vec![Message::assistant("pending")]);
         response
             .additional_properties

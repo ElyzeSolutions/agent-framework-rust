@@ -44,8 +44,8 @@ pub use clock::{Clock, SystemClock};
 pub use compaction::{CompactionContext, CompactionStrategy, PreparedCompaction};
 pub use confirm::{confirm_answer, confirm_end, is_local_call};
 pub use middleware::{
-    AgentContext, ChatContext, Endpoint, GateAnswer, Halt, HiddenArguments, Middleware,
-    MiddlewareFuture, MiddlewareSet, Next, Stage, ToolCall, ToolGate, from_fn,
+    AgentContext, ChatContext, DetachedNext, Endpoint, GateAnswer, Halt, HiddenArguments,
+    Middleware, MiddlewareFuture, MiddlewareSet, Next, Stage, ToolCall, ToolGate, from_fn,
 };
 pub use observer::{PrefixPart, RunEvent, RunObserver, ToolStatus, Verdict};
 pub use options::{
@@ -54,12 +54,12 @@ pub use options::{
 pub use progress::{Progress, ProgressReader};
 pub use provider::{
     Checkpoint, ContextProvider, FinishedTurn, History, HistoryBudget, HistoryStore, LoadedHistory,
-    SaveContext, Turn, stored_json,
+    MessageFilter, SaveContext, SkipHistories, Turn, stored_json,
 };
 pub use run::{
     CallPurpose, FinalReason, MessageSource, ModelCallInfo, PartialRun, RunControl, RunLimits,
 };
-pub use session::{RunLease, Session, StateValue, finite_json, keys};
+pub use session::{InnerLease, RunLease, Session, StateValue, finite_json, keys};
 pub use settings::{Environment, Secret, SettingValue, Settings, exactly_one};
 pub use stop::{StopReason, StopToken};
 pub use stream::{Emitter, ResponseStream, StreamWatch};

@@ -23,6 +23,10 @@ name = "core"
 required-features = ["files", "schema"]
 
 [[test]]
+name = "dotnet"
+required-features = ["files", "schema"]
+
+[[test]]
 name = "own"
 required-features = ["files", "schema"]
 

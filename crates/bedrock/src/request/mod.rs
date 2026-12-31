@@ -126,6 +126,7 @@ fn remove_fields_of_the_prompt(fields: &mut JsonMap) {
         .filter(|key| fields.remove(*key).is_some())
         .collect();
     if !removed.is_empty() {
+        // Safe in a log: `join` gives the names of options.
         tracing::warn!(
             "Converse does not accept {} with a Prompt Management prompt; they are omitted from the request. Define them on the \
              prompt in Prompt Management instead.",

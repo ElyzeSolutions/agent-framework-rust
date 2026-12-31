@@ -94,3 +94,16 @@ pub fn refused(raw: &Value) -> String {
     let error = agent_framework_durable::SavedState::from_json(raw.clone()).unwrap_err();
     error.to_string()
 }
+
+/// A clock that always shows this time.
+pub struct At(pub DateTime<Utc>);
+
+impl agent_framework_core::Clock for At {
+    fn now(&self) -> std::time::Instant {
+        std::time::Instant::now()
+    }
+
+    fn wall(&self) -> std::time::SystemTime {
+        self.0.into()
+    }
+}

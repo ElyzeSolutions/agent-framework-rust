@@ -1,0 +1,2 @@
+stream.turns[0].session.state._function_invocation_budget_state: expected {"_function_result_payload_budget":{"limit_bytes":0,"retained_bytes":0},"attempt_count":2,"start_time":"<time>","total_function_calls":1}, got nothing
+stream.turns[1].response.messages[0].author_name: expected nothing, got "UnnamedAgent"

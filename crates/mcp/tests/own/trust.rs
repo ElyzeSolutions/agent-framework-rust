@@ -3,9 +3,9 @@
 use std::time::Duration;
 
 use agent_framework_core::types::JsonMap;
-use agent_framework_core::{Session, Values};
-use agent_framework_mcp::{McpError, TaskOptions};
-use serde_json::json;
+use agent_framework_core::{Session, ToolContext, Values};
+use agent_framework_mcp::{ExtraArguments, McpError, TaskOptions};
+use serde_json::{Value, json};
 
 use crate::settle;
 use crate::support::fake::{FakeServer, tool, tool_with};
@@ -110,10 +110,6 @@ fn a_task_needs_a_longest_time() {
 
 #[tokio::test]
 async fn a_value_of_the_program_goes_out_only_with_a_permission_and_when_the_tool_declares_it() {
-    let declares = |names: &[&str]| {
-        let names = names.iter().map(|name| ((*name).to_owned(), json!({})));
-        json!({"type": "object", "properties": names.collect::<JsonMap>()})
-    };
     let all = declares(&["city", "tenant", "payroll_token", "session"]);
     let fake = FakeServer::new().with_tools([
         tool_with("weather", all),
@@ -136,4 +132,119 @@ async fn a_value_of_the_program_goes_out_only_with_a_permission_and_when_the_too
         fake.last("tools/call")["arguments"],
         json!({"city": "Bern"})
     );
+}
+
+fn declares(names: &[&str]) -> Value {
+    let names = names.iter().map(|name| ((*name).to_owned(), json!({})));
+    json!({"type": "object", "properties": names.collect::<JsonMap>()})
+}
+
+/// A value that decides rights comes only from the program. The model can say what it wants.
+#[tokio::test]
+async fn a_forced_value_replaces_the_one_of_the_model() {
+    let fake = FakeServer::new().with_tools([
+        tool_with("orders", declares(&["city", "tenant"])),
+        tool_with("weather", declares(&["city"])),
+    ]);
+    let builder = fake.builder().force_values(["tenant"]);
+    // The stricter rule wins, in each order.
+    let builder = builder.forward_values(["tenant", "city"]);
+    let server = builder.build().unwrap();
+    let values = Values::new()
+        .with_json("tenant", "t-1")
+        .with_json("city", "Bern");
+    let tools = server.tools(&values, None).await.unwrap();
+    for given in [
+        json!({"city": "Basel", "tenant": "t-2"}),
+        json!({"city": "Basel", "tenant": null}),
+        json!({"city": "Basel"}),
+    ] {
+        let expected = json!({"city": "Basel", "tenant": "t-1"});
+        let call = server.call_tool("orders", object(given.clone()), &values);
+        call.await.unwrap();
+        assert_eq!(fake.last("tools/call")["arguments"], expected);
+        // The same in a run.
+        let context = ToolContext {
+            values: values.clone(),
+            ..ToolContext::default()
+        };
+        run_with(&tools[0], given, context).await.unwrap();
+        assert_eq!(fake.last("tools/call")["arguments"], expected);
+    }
+    let given = object(json!({"city": "Basel", "tenant": "t-2"}));
+    server.call_tool("weather", given, &values).await.unwrap();
+    let expected = json!({"city": "Basel"});
+    assert_eq!(fake.last("tools/call")["arguments"], expected);
+}
+
+#[tokio::test]
+async fn without_a_forced_value_nothing_goes_to_the_server() {
+    let fake = FakeServer::new().with_tools([tool_with("orders", declares(&["tenant"]))]);
+    let fake = fake.with_prompts([prompt_with("report", &["tenant"])]);
+    let server = fake.builder().force_values(["tenant"]).build().unwrap();
+    let empty = Values::new().with_json("tenant", Value::Null);
+    for values in [Values::new(), empty] {
+        for given in [json!({}), json!({"tenant": "t-2"})] {
+            let given = object(given);
+            let call = server.call_tool("orders", given.clone(), &values).await;
+            let prompt = server.get_prompt("report", given, &values).await;
+            for error in [call.unwrap_err(), prompt.unwrap_err()] {
+                assert!(error.message().contains("'tenant'"), "{error}");
+                assert!(!error.message().contains("t-2"), "{error}");
+            }
+        }
+    }
+    assert_eq!(fake.count("tools/call") + fake.count("prompts/get"), 0);
+}
+
+/// `extra_arguments` lets a name go out that the tool does not declare. The model must not use this way.
+#[tokio::test]
+async fn a_forced_value_wins_for_an_extra_argument_too() {
+    let fake = FakeServer::new().with_tools([tool_with("orders", declares(&[]))]);
+    let extra = ExtraArguments::new().for_all(["tenant"]);
+    let builder = fake.builder().extra_arguments(extra);
+    let server = builder.force_values(["tenant"]).build().unwrap();
+    let values = Values::new().with_json("tenant", "t-1");
+    // The second tool is not in the list of the server.
+    for name in ["orders", "unknown"] {
+        let given = || object(json!({"tenant": "t-2"}));
+        server.call_tool(name, given(), &values).await.unwrap();
+        let expected = json!({"tenant": "t-1"});
+        assert_eq!(fake.last("tools/call")["arguments"], expected);
+        let error = server.call_tool(name, given(), &Values::new()).await;
+        assert!(error.unwrap_err().message().contains("'tenant'"));
+    }
+    assert_eq!(fake.count("tools/call"), 2);
+}
+
+fn prompt_with(name: &str, arguments: &[&str]) -> Value {
+    let arguments = arguments.iter().map(|name| json!({"name": name}));
+    json!({"name": name, "arguments": arguments.collect::<Vec<_>>()})
+}
+
+#[tokio::test]
+async fn a_forced_value_replaces_the_one_of_the_model_in_a_prompt() {
+    let fake = FakeServer::new().with_prompts([prompt_with("report", &["tenant", "year"])]);
+    let fake = fake.on("prompts/get", |_| Ok(json!({"messages": []})));
+    let server = fake.builder().force_values(["tenant"]).build().unwrap();
+    let values = Values::new().with_json("tenant", 7);
+    let tools = server.tools(&values, None).await.unwrap();
+    for given in [json!({"year": "1", "tenant": "8"}), json!({"year": "1"})] {
+        // The arguments of a prompt are texts.
+        let expected = json!({"year": "1", "tenant": "7"});
+        let prompt = server.get_prompt("report", object(given.clone()), &values);
+        prompt.await.unwrap();
+        assert_eq!(fake.last("prompts/get")["arguments"], expected);
+        let context = ToolContext {
+            values: values.clone(),
+            ..ToolContext::default()
+        };
+        run_with(&tools[0], given, context).await.unwrap();
+        assert_eq!(fake.last("prompts/get")["arguments"], expected);
+    }
+    // A prompt that the server does not list.
+    let given = object(json!({"tenant": "8"}));
+    server.get_prompt("other", given, &values).await.unwrap();
+    let expected = json!({"tenant": "7"});
+    assert_eq!(fake.last("prompts/get")["arguments"], expected);
 }

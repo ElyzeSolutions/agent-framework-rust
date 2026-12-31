@@ -20,6 +20,8 @@ struct Held {
     is_yes: bool,
     /// The person decided in an earlier run, and the agent kept the decision.
     is_kept: bool,
+    /// The tool asked the person before it did its work.
+    is_paused: bool,
 }
 
 /// What a result of a tool means for an approval.
@@ -59,7 +61,7 @@ fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
 impl Drop for Permits {
     fn drop(&mut self) {
         for held in lock(&self.0.open).drain(..) {
-            self.0.store.recover(&held.permit);
+            self.0.give_back(&held);
         }
     }
 }
@@ -92,6 +94,7 @@ impl Permits {
             response,
             is_yes,
             is_kept,
+            is_paused: false,
         });
     }
 
@@ -141,7 +144,6 @@ impl Permits {
                     let permit = shared.start(call)?;
                     let end = next.run(call).await;
                     if let (Some(permit), Err(ToolError::NeedsInput(_))) = (&permit, &end) {
-                        // The tool asked before it did its work. The person can approve it again.
                         shared.pause(permit);
                     }
                     end
@@ -232,7 +234,7 @@ impl Permits {
                 let response = held.response.clone();
                 self.0.finish(&held, &response);
             } else {
-                self.0.store.recover(&held.permit);
+                self.0.give_back(&held);
             }
         }
     }
@@ -258,12 +260,22 @@ impl Shared {
         Ok(Some(permit))
     }
 
+    /// Remembers that the tool asked. Another middleware or the agent can still give the call a result.
     fn pause(&self, permit: &Permit) {
-        if let Err(error) = self.store.pause(permit) {
-            tracing::warn!(%error, "an approved call paused, but its approval was not in use");
-            return;
+        let mut open = lock(&self.open);
+        let paused = open
+            .iter_mut()
+            .find(|held| held.permit.approval == permit.approval);
+        if let Some(held) = paused {
+            held.is_paused = true;
         }
-        lock(&self.open).retain(|held| held.permit.approval != permit.approval);
+    }
+
+    /// The end of a permission without a result. The person can approve a paused call again.
+    fn give_back(&self, held: &Held) {
+        if !held.is_paused || self.store.pause(&held.permit).is_err() {
+            self.store.recover(&held.permit);
+        }
     }
 
     /// Before the model is called, each approved call has run. The decisions for the model service go out now.

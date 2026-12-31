@@ -102,7 +102,7 @@ pub(super) async fn run(
 
     put_results(&mut before, &answered.results);
     let gone = answered_questions(answers.as_ref(), &answered);
-    let questions = work.snapshots.interrupts_without(&gone);
+    let questions = open_questions(&work, &gone);
     if let Some(answer) = confirm::confirmed(&messages) {
         let end = Confirmation {
             answer: &answer,
@@ -259,14 +259,17 @@ async fn open_session(
 
 /// The questions that this request ends.
 fn answered_questions(answers: Option<&Value>, answered: &Answered) -> BTreeSet<String> {
-    let mut gone: BTreeSet<String> = answered.handled.union(&answered.over).cloned().collect();
-    let has_work =
-        !answered.results.is_empty() || !answered.verdicts.is_empty() || !answered.over.is_empty();
-    if has_work {
-        let answers = answers.map(read_answers).into_iter().flatten();
-        gone.extend(answers.map(|answer| answer.id));
+    let answers = answers.map(read_answers).into_iter().flatten();
+    let known = answered.handled.union(&answered.over).cloned();
+    known.chain(answers.map(|answer| answer.id)).collect()
+}
+
+/// The stored questions that still wait. Without any answer the conversation went on, and nobody waits.
+fn open_questions(work: &Work, gone: &BTreeSet<String>) -> Vec<JsonMap> {
+    if gone.is_empty() {
+        return Vec::new();
     }
-    gone
+    work.snapshots.interrupts_without(gone)
 }
 
 /// Does this program have the code of the tool?

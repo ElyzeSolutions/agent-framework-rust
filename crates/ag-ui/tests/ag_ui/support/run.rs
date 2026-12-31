@@ -323,3 +323,24 @@ pub fn contents_in(messages: &Value) -> Value {
     let contents = items(messages).flat_map(|message| items(&message["contents"]));
     contents.cloned().collect()
 }
+
+/// `_clean_resolved_approvals_from_snapshot`: these messages in the snapshot of a run in which the agent gives these results.
+pub async fn cleaned(messages: &Value, results: &[(&str, &str)]) -> Value {
+    let result =
+        |(call_id, result): &(&str, &str)| super::contents::function_result(*call_id, *result);
+    let results: Value = results.iter().map(result).collect();
+    let stub = Stub::new(&json!([
+        {"contents": results, "role": "tool"},
+        {"contents": [{"type": "text", "text": "Done."}], "role": "assistant"},
+    ]));
+    let mut input = messages.clone();
+    super::values::push(&mut input, json!({"role": "user", "content": "Go on"}));
+    let events = play(&AgUiAgent::new(stub), &json!({"messages": input})).await;
+    super::stream::messages_in(&events)
+}
+
+/// The text of the message about this call.
+pub fn text_of(messages: &Value, call_id: &str) -> Value {
+    let message = items(messages).find(|message| message["toolCallId"] == call_id);
+    message.expect("a message about the call")["content"].clone()
+}

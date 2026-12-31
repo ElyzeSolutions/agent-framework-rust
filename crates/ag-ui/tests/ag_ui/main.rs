@@ -9,14 +9,33 @@ mod logs;
 mod support;
 mod test_agent_wrapper_comprehensive;
 mod test_approval_lifecycle;
+mod test_approval_result_event;
 mod test_approval_state;
+mod test_confirm_changes_snapshot;
 mod test_message_adapters;
+mod test_message_hygiene;
+mod test_multi_turn;
 mod test_predictive_state;
 mod test_run;
 mod test_run_common;
+#[path = "golden/test_scenario_agentic_chat.rs"]
+mod test_scenario_agentic_chat;
+#[path = "golden/test_scenario_backend_tools.rs"]
+mod test_scenario_backend_tools;
+#[path = "golden/test_scenario_deterministic_state.rs"]
+mod test_scenario_deterministic_state;
+#[path = "golden/test_scenario_generative_ui_tool.rs"]
+mod test_scenario_generative_ui_tool;
+#[path = "golden/test_scenario_hitl.rs"]
+mod test_scenario_hitl;
+#[path = "golden/test_scenario_predictive_state.rs"]
+mod test_scenario_predictive_state;
+#[path = "golden/test_scenario_shared_state.rs"]
+mod test_scenario_shared_state;
 mod test_service_thread_id;
 mod test_snapshot_session;
 mod test_snapshots;
+mod test_structured_output;
 mod test_tooling;
 mod test_types;
 mod test_utils;

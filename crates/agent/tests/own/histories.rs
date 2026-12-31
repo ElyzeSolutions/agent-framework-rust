@@ -264,6 +264,34 @@ async fn a_history_gives_back_what_it_accepts() {
     check_history_rule(|| history.clone().skip_excluded(), session).await;
 }
 
+/// A host asks who keeps the messages.
+#[test]
+fn an_agent_tells_who_keeps_the_messages() {
+    let (_folder, files, _) = files();
+    let own = ChatOptions {
+        store: Some(true),
+        ..ChatOptions::default()
+    };
+    let build = ChatAgent::builder(FakeClient::default()).options(&own);
+    let build = build.provider(History::new(SessionHistory::new()));
+    let build = build.provider(History::new(files).write_only());
+    let setup = build.build().unwrap().setup().unwrap();
+
+    assert!(!setup.service_stores);
+    assert!(setup.service_keeps(&ChatOptions::default()));
+    let stateless = ChatOptions {
+        store: Some(false),
+        ..ChatOptions::default()
+    };
+    assert!(!setup.service_keeps(&stateless));
+    assert!(setup.saves_outside());
+    let histories = setup.histories.iter();
+    let facts: Vec<_> = histories
+        .map(|one| (one.loads, one.saves, one.in_session))
+        .collect();
+    assert_eq!(facts, [(true, true, true), (false, true, false)]);
+}
+
 /// A host can know that the service has the conversation. Then nothing is loaded, and only a copy is written.
 #[tokio::test]
 async fn a_run_can_go_without_the_histories_that_load() {

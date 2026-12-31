@@ -11,6 +11,7 @@ mod one_agent;
 mod people;
 mod routes;
 mod store;
+mod whole;
 mod workflows;
 
 use std::sync::Arc;

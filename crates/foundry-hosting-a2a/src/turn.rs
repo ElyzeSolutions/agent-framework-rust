@@ -273,7 +273,9 @@ impl<'a> Turn<'a> {
         }
         // Only here the run says that it ended normally.
         let answer = stream.finish().await?;
+        // An agent can also say everything only at its end.
         snapshots.add_whole(&answer)?;
+        asks.add_whole(&answer);
         Ok((asks, answer.continuation_token.is_some()))
     }
 

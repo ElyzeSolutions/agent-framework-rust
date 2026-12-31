@@ -299,8 +299,8 @@ impl Turn<'_> {
         let (mut has_usage, mut is_silent) = (false, true);
         while let Some(update) = stream.next().await {
             let update = update?;
+            is_silent &= !update.has_answer();
             for content in &update.contents {
-                is_silent &= content.as_usage().is_some();
                 if let Some(counts) = content.as_usage()
                     && usage::has_counts(counts)
                 {

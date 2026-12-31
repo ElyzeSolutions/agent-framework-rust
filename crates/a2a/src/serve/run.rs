@@ -140,7 +140,7 @@ async fn run_task(
             is_sent = pass_on(&mut stream, &mut *writer, place, out).await?;
         }
         let answer = stream.finish().await;
-        // An agent can give its answer without any update, also to a reader of a stream.
+        // An agent can give its answer only at the end, also to a reader of a stream.
         if let (false, Ok(answer)) = (is_sent, &answer)
             && answer.continuation_token.is_none()
         {
@@ -188,7 +188,7 @@ fn with_properties(answer: &AgentResponse) -> impl Iterator<Item = Cow<'_, Messa
     })
 }
 
-/// Sends each update. True when there was one.
+/// Sends each update. True when one had a part of the answer.
 async fn pass_on(
     stream: &mut AgentStream,
     writer: &mut dyn EventWriter,
@@ -200,7 +200,7 @@ async fn pass_on(
         // The end of the stream gives the error again, after the parts that wait went out.
         let Ok(update) = update else { break };
         send(out, writer.write(AnswerItem::Update(&update), place)?).await;
-        is_sent = true;
+        is_sent |= update.has_answer();
     }
     Ok(is_sent)
 }

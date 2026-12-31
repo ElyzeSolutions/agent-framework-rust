@@ -40,21 +40,26 @@ impl Job {
         });
         request.stop = self.stop.clone();
         let mut stream = agent.respond(request);
-        let mut has_said = false;
+        let (mut has_said, mut has_usage) = (false, false);
         while let Some(update) = futures_util::StreamExt::next(&mut stream).await {
             let update = update.map_err(failed)?;
-            has_said |= !update.contents.is_empty();
+            has_said |= update.has_answer();
+            has_usage |= !update.contents.is_empty();
             for content in &update.contents {
                 runner.approvals.track(id, content);
             }
             self.send(|mapper| mapper.update(&update)).await;
         }
         // The end saves the messages in the session.
-        let answer = stream.finish().await.map_err(failed)?;
+        let mut answer = stream.finish().await.map_err(failed)?;
         if !has_said {
             // Some agents give their answer only at the end.
             for content in answer.messages.iter().flat_map(|message| &message.contents) {
                 runner.approvals.track(id, content);
+            }
+            if has_usage {
+                // The mapper has the counts already.
+                answer.usage_details = None;
             }
             self.send(|mapper| mapper.answer(&answer)).await;
         }

@@ -3,7 +3,7 @@
 use agent_framework_a2a::protocol::{Part, TaskState};
 use agent_framework_core::Session;
 use agent_framework_core::types::{
-    Arguments, Content, ContentKind, Error, ErrorKind, JsonMap, Result,
+    AgentResponse, Arguments, Content, ContentKind, Error, ErrorKind, JsonMap, Result,
 };
 use agent_framework_foundry::toolbox::ConsentOrigins;
 use agent_framework_foundry_hosting::{issue_approvals, prune_approvals};
@@ -54,6 +54,15 @@ impl Asks {
                 if !is_known {
                     self.0.push(content.clone());
                 }
+            }
+        }
+    }
+
+    /// Takes the requests of a whole answer when there were none in the parts.
+    pub(crate) fn add_whole(&mut self, answer: &AgentResponse) {
+        if self.0.is_empty() {
+            for message in &answer.messages {
+                self.add(&message.contents);
             }
         }
     }

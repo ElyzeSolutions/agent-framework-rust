@@ -209,3 +209,21 @@ async fn an_executor_inside_of_another_workflow_cannot_come_again() {
     let error = state.workflow().await.unwrap_err();
     assert!(error.to_string().contains("share its state"), "{error}");
 }
+
+#[tokio::test]
+async fn many_conversations_of_one_person_keep_the_one_of_another() {
+    let state = WorkflowState::new("flow", async || counting());
+    let ben = state.key(&Owner::new("ben").unwrap(), "s1").unwrap();
+    let ask = async || {
+        let turn = state.open(&ben, &StopToken::new()).await.unwrap();
+        let result = turn.run(|workflow| workflow.run("go".to_owned())).await;
+        texts(&result.unwrap())
+    };
+    assert_eq!(ask().await, ["count:1"]);
+    let ana = Owner::new("ana").unwrap();
+    for number in 0..1000 {
+        let key = state.key(&ana, &number.to_string()).unwrap();
+        state.open(&key, &StopToken::new()).await.unwrap();
+    }
+    assert_eq!(ask().await, ["count:2"]);
+}

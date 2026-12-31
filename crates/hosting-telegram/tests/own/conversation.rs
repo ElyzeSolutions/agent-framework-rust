@@ -13,6 +13,7 @@ use agent_framework_testkit::{
 };
 use http::StatusCode;
 use serde_json::json;
+use tokio::sync::Semaphore;
 
 use crate::site::{ANA, BEN, BOT, GROUP, SECRET, Site, good, refuses, says, sends, telegram};
 
@@ -357,4 +358,32 @@ async fn a_run_without_an_agent_leaves_its_chat() {
     site.finish(&says(1, ANA, ANA, "hi")).await;
 
     assert_eq!(state.busy_sessions(), 0);
+}
+
+#[tokio::test]
+async fn one_person_in_several_topics_cannot_take_all_places() {
+    let hold = Arc::new(Semaphore::new(0));
+    let held = Act::Gate(vec![], Arc::clone(&hold), Box::new(Act::say("hi")));
+    let limits = TelegramLimits {
+        runs: 3,
+        waiting: 2,
+        ..TelegramLimits::default()
+    };
+    let site = Site::with(ActingAgent::new(held), telegram(), |builder| {
+        builder.limits(limits)
+    });
+    for topic in 1..=5 {
+        let place = json!({"text": "a", "message_thread_id": topic, "is_topic_message": true});
+        site.update(&sends(topic, GROUP, ANA, &place)).await;
+    }
+    // Her private chat counts too.
+    site.update(&says(6, ANA, ANA, "a")).await;
+    let status = site.update(&says(7, GROUP, BEN, "b")).await;
+    hold.add_permits(10);
+    site.closed().await;
+
+    assert_eq!(status, 200);
+    let mut inputs = site.agent.inputs().concat();
+    inputs.sort_unstable();
+    assert_eq!(inputs, ["a", "a", "b"]);
 }

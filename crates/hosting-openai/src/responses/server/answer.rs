@@ -5,10 +5,9 @@ use std::sync::Arc;
 
 use agent_framework_core::StopToken;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_hosting::{HostError, HostResult, Journal, OpenSession, Owner, Work};
+use agent_framework_hosting::{HostError, HostResult, Journal, OpenSession, Owner, Seat, Work};
 use futures_util::{FutureExt as _, StreamExt as _, stream};
 use serde_json::Value;
-use tokio::sync::OwnedSemaphorePermit;
 use tracing::Instrument as _;
 
 use super::approvals::{self, Origins};
@@ -149,7 +148,7 @@ impl Answer {
         mut job: Job,
         events: ResponseEvents,
         streams: bool,
-        permit: OwnedSemaphorePermit,
+        seat: Seat,
     ) -> HostResult<ResponsesReply> {
         // A conversation can be busy, and the caller of an answer in the background does not wait.
         let early = match job.place {
@@ -185,7 +184,7 @@ impl Answer {
                 events.finish_with(result)
             };
             // Who sees the end can start the next answer.
-            drop(permit);
+            drop(seat);
             reader.tell(last).await;
             drop(end);
         };

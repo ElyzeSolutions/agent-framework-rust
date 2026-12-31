@@ -61,6 +61,11 @@ impl TelegramOrigin {
         Owner::new(format!("telegram:{bot_id}:{chat}:{user}"))
     }
 
+    /// The same person in all chats of a bot.
+    pub(crate) fn person(&self, bot_id: i64) -> Result<Owner> {
+        Owner::new(format!("telegram:{bot_id}:{}", self.user_id))
+    }
+
     pub(crate) fn session_id(&self) -> String {
         let topic = self.topic.map(|topic| format!("topic:{topic}"));
         topic.unwrap_or_else(|| "chat".to_owned())

@@ -8,9 +8,11 @@ use agent_framework_core::{BoxFuture, Session};
 use serde::Deserialize as _;
 use serde_json::Value;
 
+use crate::shelf::owner_of;
 use crate::{Shelf, ShelfLimits};
 
-/// Keeps the sessions that were used last in memory. The others are forgotten.
+/// Keeps the sessions that were used last in memory. The others are forgotten. A person with many sessions loses the own old ones, and
+/// not the ones of others.
 ///
 /// It is good for one process and for tests. A server whose conversations must live longer needs a store outside of the process.
 #[derive(Debug)]
@@ -20,7 +22,7 @@ impl RecentSessions {
     /// An empty store with these limits.
     #[must_use]
     pub fn new(limits: ShelfLimits) -> Self {
-        Self(Shelf::new(limits))
+        Self(Shelf::new(limits).shared_by(owner_of))
     }
 
     /// How many sessions are here.

@@ -119,9 +119,9 @@ fn test_init_with_project_endpoint_creates_project_client() {
         .model("test-model")
         .credential(Tokens::default())
         .usage(own_mask())
-        .connect_with(|address| {
+        .connect_with(move |address| {
             assert_eq!(address, ENDPOINT);
-            Ok(seen)
+            Ok(seen.clone())
         })
         .build()
         .unwrap();

@@ -101,7 +101,7 @@ mod test_cosmos_history_provider_init {
         fn token<'a>(
             &'a self,
             scope: &'a str,
-        ) -> BoxFuture<'a, Result<Arc<str>, Box<dyn std::error::Error + Send + Sync>>> {
+        ) -> BoxFuture<'a, Result<String, Box<dyn std::error::Error + Send + Sync>>> {
             assert_eq!(scope, "https://cosmos.azure.com/.default");
             Box::pin(async { Ok("token-1".into()) })
         }

@@ -3,23 +3,23 @@
 //! The same input gives the same bytes: the prompt cache of the service counts from the start of the request.
 
 mod annotations;
-mod calls;
+pub(crate) mod calls;
 mod computer;
 mod dialect;
-mod format;
+pub(crate) mod format;
 mod groups;
 mod hosted;
 mod input;
-mod item;
+pub(crate) mod item;
 mod mcp;
-mod options;
-mod parts;
-mod raw_cache;
+pub(crate) mod options;
+pub(crate) mod parts;
+pub(crate) mod raw_cache;
 mod reasoning;
 mod search;
 mod shell;
-mod strict;
-mod tools;
+pub(crate) mod strict;
+pub(crate) mod tools;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -38,6 +38,8 @@ pub(crate) use options::stored_conversation;
 pub use raw_cache::JsonText;
 pub use strict::exact_arguments;
 pub(crate) use tools::{ToolCache, local_shell as local_shell_name};
+
+pub(crate) use search::wrong;
 
 use item::{Item, not_empty};
 
@@ -87,21 +89,14 @@ impl RequestBody {
     }
 }
 
-/// The long list `input` is the last field, and the fields are in alphabetical order.
 impl Serialize for RequestBody {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let fields: BTreeMap<_, _> = self.fields.iter().collect();
-        let mut map = serializer.serialize_map(None)?;
-        for (key, value) in fields {
-            if key != "input" && (key != "tools" || self.tools.is_empty()) {
-                map.serialize_entry(key, value)?;
-            }
-        }
-        if !self.tools.is_empty() {
-            map.serialize_entry("tools", &self.tools)?;
-        }
-        map.serialize_entry("input", &self.input)?;
-        map.end()
+        write_body(
+            serializer,
+            &self.fields,
+            &self.tools,
+            ("input", &self.input),
+        )
     }
 }
 
@@ -122,6 +117,27 @@ pub fn write(
         dialect,
     };
     writer.write(request)
+}
+
+/// Writes a body. The long list is the last field, and the fields are in alphabetical order.
+pub(crate) fn write_body<S: Serializer>(
+    serializer: S,
+    fields: &JsonMap,
+    tools: &[JsonText],
+    (name, list): (&'static str, &[Value]),
+) -> Result<S::Ok, S::Error> {
+    let fields: BTreeMap<_, _> = fields.iter().collect();
+    let mut map = serializer.serialize_map(None)?;
+    for (key, value) in fields {
+        if key != name && (key != "tools" || tools.is_empty()) {
+            map.serialize_entry(key, value)?;
+        }
+    }
+    if !tools.is_empty() {
+        map.serialize_entry("tools", tools)?;
+    }
+    map.serialize_entry(name, list)?;
+    map.end()
 }
 
 /// What one client knows when it writes a request.
@@ -175,7 +191,7 @@ impl Writer<'_> {
     }
 }
 
-fn has_model(fields: &JsonMap) -> bool {
+pub(crate) fn has_model(fields: &JsonMap) -> bool {
     not_empty(fields.get("model").and_then(Value::as_str)).is_some()
 }
 
@@ -184,7 +200,7 @@ fn add_extra_body(options: &ChatOptions, body: &mut RequestBody) -> Result<()> {
     let mut more = match options.extra.get("extra_body") {
         None | Some(Value::Null) => return Ok(()),
         Some(Value::Object(more)) => more.clone(),
-        Some(_) => return Err(search::wrong("extra_body must be a mapping.")),
+        Some(_) => return Err(wrong("extra_body must be a mapping.")),
     };
     if let Some(tools) = more.remove("tools") {
         body.tools = tool_list(Some(&tools), None)?;
@@ -197,14 +213,17 @@ fn add_extra_body(options: &ChatOptions, body: &mut RequestBody) -> Result<()> {
             let message = Item::new("message").with("role", "user");
             body.input = vec![message.with("content", text).into()];
         }
-        Some(_) => return Err(search::wrong("input must be a list or a text.")),
+        Some(_) => return Err(wrong("input must be a list or a text.")),
     }
     body.fields.extend(more);
     Ok(())
 }
 
 /// Tools that are in the form of the service already. A dialect can still change them.
-fn tool_list(tools: Option<&Value>, dialect: Option<&dyn Dialect>) -> Result<Vec<JsonText>> {
+pub(crate) fn tool_list(
+    tools: Option<&Value>,
+    dialect: Option<&dyn Dialect>,
+) -> Result<Vec<JsonText>> {
     let write = |tool: &Value| match (tool, dialect) {
         (Value::Object(tool), Some(dialect)) => JsonText::new(&dialect.service_tool(tool.clone())?),
         _ => JsonText::new(tool),
@@ -212,7 +231,7 @@ fn tool_list(tools: Option<&Value>, dialect: Option<&dyn Dialect>) -> Result<Vec
     match tools {
         None | Some(Value::Null) => Ok(Vec::new()),
         Some(Value::Array(tools)) => tools.iter().map(write).collect(),
-        Some(_) => Err(search::wrong("tools must be a list.")),
+        Some(_) => Err(wrong("tools must be a list.")),
     }
 }
 
@@ -224,7 +243,7 @@ fn add_format(options: &ChatOptions, fields: &mut JsonMap) -> Result<()> {
         (Some(format), _) => Some(format::typed(format)?),
         (None, None | Some(Value::Null)) => None,
         (None, Some(Value::Object(format))) => Some(format::open(format)?),
-        (None, Some(_)) => return Err(search::wrong("response_format must be a mapping.")),
+        (None, Some(_)) => return Err(wrong("response_format must be a mapping.")),
     };
     let mut text = format::write(fields.remove("text"), format)?;
     if let Some(verbosity) = fields.remove("verbosity") {

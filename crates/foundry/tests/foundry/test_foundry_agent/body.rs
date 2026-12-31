@@ -1,5 +1,6 @@
 use agent_framework_core::ChatOptions;
 use agent_framework_testkit::Logs;
+use http::StatusCode;
 use serde_json::{Value, json};
 
 use crate::agents::{agent_client, body_with, builder, named, reference, rest_of};
@@ -155,7 +156,7 @@ fn test_raw_foundry_agent_chat_client_parse_chunk_preserves_conversation_and_age
     let created = json!({"type": "response.created", "response": response});
     let end = json!({"type": "response.completed", "response": {"id": "caresp_123"}});
     let events = crate::answers::body(&[created, end]);
-    let service = crate::agents::answers(&json!(events));
+    let service = Service::with_text(StatusCode::OK, events);
     let read = read(&agent_client(&service), hello(ChatOptions::default()));
     let first = &read.updates[0];
     assert_eq!(first.conversation_id.as_deref(), Some("caresp_123"));

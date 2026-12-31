@@ -12,6 +12,7 @@ use tracing::{Event, Level, Metadata, Subscriber};
 
 thread_local! {
     static LINES: RefCell<Option<Vec<(Level, String)>>> = const { RefCell::new(None) };
+    static SPANS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
 
 /// The log lines of this thread, from its start until it is dropped.
@@ -23,7 +24,20 @@ impl Logs {
     pub fn start() -> Self {
         listen();
         LINES.set(Some(Vec::new()));
+        SPANS.take();
         Self(PhantomData)
+    }
+
+    /// The level and the text of each line so far, with its fields.
+    #[must_use]
+    pub fn lines(&self) -> Vec<(Level, String)> {
+        LINES.with_borrow(|lines| lines.iter().flatten().cloned().collect())
+    }
+
+    /// The name of each span so far, with the fields that it had at its start.
+    #[must_use]
+    pub fn spans(&self) -> Vec<String> {
+        SPANS.with_borrow(Clone::clone)
     }
 
     /// The texts of all warnings so far, with their fields.
@@ -69,7 +83,13 @@ impl Subscriber for Reader {
         true
     }
 
-    fn new_span(&self, _span: &Attributes<'_>) -> Id {
+    fn new_span(&self, span: &Attributes<'_>) -> Id {
+        if LINES.with_borrow(Option::is_some) {
+            let mut line = Line::default();
+            span.record(&mut line);
+            let text = span.metadata().name().to_owned() + &line.fields;
+            SPANS.with_borrow_mut(|spans| spans.push(text));
+        }
         Id::from_u64(1)
     }
 

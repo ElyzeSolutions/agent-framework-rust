@@ -1,0 +1,34 @@
+[[exclude]]
+reason = "The test calls the real service and needs a key. Our tests never do that. Other tests check the same requests without the service."
+tests = [
+  "anthropic/tests/test_anthropic_client.py::test_anthropic_client_integration_basic_chat",
+  "anthropic/tests/test_anthropic_client.py::test_anthropic_client_integration_streaming_chat",
+  "anthropic/tests/test_anthropic_client.py::test_anthropic_client_integration_function_calling",
+  "anthropic/tests/test_anthropic_client.py::test_anthropic_client_integration_hosted_tools",
+  "anthropic/tests/test_anthropic_client.py::test_anthropic_client_integration_file_history_replays_web_search",
+  "anthropic/tests/test_anthropic_client.py::test_anthropic_client_integration_with_system_message",
+  "anthropic/tests/test_anthropic_client.py::test_anthropic_client_integration_temperature_control",
+  "anthropic/tests/test_anthropic_client.py::test_anthropic_client_integration_ordering",
+  "anthropic/tests/test_anthropic_client.py::test_anthropic_client_integration_images",
+  "anthropic/tests/test_anthropic_client.py::test_anthropic_client_integration_tool_rich_content_image",
+]
+
+[[exclude]]
+reason = "Python joins its client from several base classes, and the test reads their order at run time. In Rust the engine owns the function loop and the client has no layers."
+tests = ["anthropic/tests/test_anthropic_client.py::test_anthropic_client_wraps_raw_client_with_standard_layer_order"]
+
+[[exclude]]
+reason = "The test only gives the client to an agent, for the type checker of Python. In Rust each build proves that the client has the trait of a chat client."
+tests = ["anthropic/tests/test_anthropic_client.py::test_agent_accepts_anthropic_clients"]
+
+[[exclude]]
+reason = "Python has two classes for this client, with and without the layers. Rust has one. The tests without `raw` in their name check the same settings on it."
+tests = [
+  "anthropic/tests/test_anthropic_client.py::test_raw_anthropic_client_init_with_base_url",
+  "anthropic/tests/test_anthropic_client.py::test_raw_anthropic_client_init_base_url_from_env",
+  "anthropic/tests/test_anthropic_client.py::test_raw_anthropic_client_init_explicit_base_url_wins_over_env",
+]
+
+[[exclude]]
+reason = "The test gives Python `bytes` as the content of an MCP result. The service sends JSON, which has no bytes."
+tests = ["anthropic/tests/test_anthropic_client.py::test_parse_contents_mcp_tool_result_bytes_content"]

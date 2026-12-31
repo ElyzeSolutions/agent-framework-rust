@@ -262,7 +262,10 @@ fn a_run_counts_as_used_at_its_first_poll() {
     let service = runs.clone();
     let project = FoundryProject::builder().endpoint(ENDPOINT).usage(mask);
     let project = project.credential(Tokens::default());
-    let project = project.connect_with(move |_| Ok(service)).build().unwrap();
+    let project = project
+        .connect_with(move |_| Ok(service.clone()))
+        .build()
+        .unwrap();
     let evals = FoundryEvals::builder().project(project).model("m");
     let evals = evals.build().unwrap();
     let (items, context) = ([item()], EvalContext::default());

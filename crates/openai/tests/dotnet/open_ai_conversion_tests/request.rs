@@ -1,13 +1,15 @@
 //! Tools and formats as the service gets them.
 
-use agent_framework_core::{ChatOptions, JsonSchemaFormat, ResponseFormat, Tool};
+use agent_framework_core::types::{Content, Message};
+use agent_framework_core::{ChatOptions, ChatRequest, JsonSchemaFormat, ResponseFormat, Tool};
 use agent_framework_openai::request::{
     CodeInterpreter, FileSearch, ImageGeneration, McpApproval, McpServer, UserLocation, WebSearch,
     tool_search,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::requests::{body_of, map, one_tool};
+use crate::completions;
+use crate::requests::{assistant, body_of, map, one_tool};
 
 #[test]
 fn as_open_ai_chat_tool_preserves_extra_top_level_properties_like_defs() {
@@ -27,6 +29,129 @@ fn as_open_ai_chat_tool_preserves_extra_top_level_properties_like_defs() {
     assert_eq!(sent["description"], "A test function with $defs");
     assert_eq!(sent["parameters"]["$defs"], schema["$defs"]);
     assert_eq!(sent["parameters"]["properties"], schema["properties"]);
+}
+
+#[test]
+fn as_open_ai_chat_tool_produces_valid_instance() {
+    let schema = json!({
+        "type": "object",
+        "properties": {"name": {"type": "string"}},
+        "required": ["name"],
+    });
+    let text = "A test function for conversion";
+    let tool = Tool::declaration("test_function", text, schema.clone());
+    let sent = completions::tools(vec![tool]);
+    let function = json!({"name": "test_function", "description": text, "parameters": schema});
+    assert_eq!(sent, [json!({"type": "function", "function": function})]);
+}
+
+/// The Chat Completions API gets the schema as the program wrote it.
+#[test]
+fn as_open_ai_chat_tool_explicit_schema_preserves_object_additional_properties() {
+    let schema = json!({
+        "type": "object",
+        "properties": {"labels": {"type": "object"}},
+        "additionalProperties": {"type": "string"},
+    });
+    let text = "Stores labels and arbitrary string metadata.";
+    let sent = completions::tools(vec![Tool::declaration("set_labels", text, schema.clone())]);
+    assert_eq!(sent[0]["function"]["name"], "set_labels");
+    assert_eq!(sent[0]["function"]["parameters"], schema);
+}
+
+/// In .NET the caller can leave `strict` out. Here it is always written, and `false` is the default of the service.
+#[test]
+fn as_open_ai_chat_response_format_handles_various_formats() {
+    let format = |response_format| {
+        let options = ChatOptions {
+            response_format,
+            ..ChatOptions::default()
+        };
+        let body = completions::body_of(options);
+        body.get("response_format").cloned()
+    };
+    assert_eq!(format(None), None);
+    let text = format(Some(ResponseFormat::Text));
+    assert_eq!(text, Some(json!({"type": "text"})));
+    let object = format(Some(ResponseFormat::JsonObject));
+    assert_eq!(object, Some(json!({"type": "json_object"})));
+    for strict in [false, true] {
+        let schema = json!({"type": "integer"});
+        let own = ResponseFormat::JsonSchema(JsonSchemaFormat {
+            name: "my_schema".into(),
+            schema: schema.clone().into(),
+            strict,
+            description: Some("A test schema".into()),
+        });
+        let expected = json!({
+            "name": "my_schema",
+            "description": "A test schema",
+            "schema": schema,
+            "strict": strict,
+        });
+        assert_eq!(
+            format(Some(own)),
+            Some(json!({"type": "json_schema", "json_schema": expected}))
+        );
+    }
+}
+
+/// .NET puts the texts of a message into a list. Here a text alone is a text, as in Python.
+#[test]
+fn as_open_ai_chat_messages_produces_expected_output() {
+    let call = Content::function_call(
+        "callid123",
+        "SomeFunction",
+        map(json!({"param1": "value1", "param2": 42})),
+    );
+    let messages = [
+        Message::system("You are a helpful assistant."),
+        Message::user("Hello").with_author("Jane"),
+        assistant(vec![Content::text("Hi there!"), call]).with_author("!@#$%John Smith^*)"),
+        Message::tool(vec![Content::function_result("callid123", "theresult")]),
+        Message::assistant("The answer is 42.").with_author("@#$#$@$"),
+    ];
+    let written = |options| {
+        let request = ChatRequest::new(messages.to_vec(), options);
+        let mut messages = completions::client().prepare(&request).unwrap().messages;
+        for message in &mut messages {
+            let calls = message.get_mut("tool_calls");
+            for call in calls.and_then(Value::as_array_mut).into_iter().flatten() {
+                let arguments = &mut call["function"]["arguments"];
+                *arguments = serde_json::from_str(arguments.as_str().unwrap()).unwrap();
+            }
+        }
+        messages
+    };
+    let function = json!({
+        "name": "SomeFunction",
+        "arguments": {"param1": "value1", "param2": 42},
+    });
+    let expected = [
+        json!({"role": "system", "content": "You are a helpful assistant."}),
+        json!({"role": "user", "name": "Jane", "content": "Hello"}),
+        json!({
+            "role": "assistant",
+            "name": "JohnSmith",
+            "content": "Hi there!",
+            "tool_calls": [{"id": "callid123", "type": "function", "function": function}],
+        }),
+        json!({"role": "tool", "tool_call_id": "callid123", "content": "theresult"}),
+        json!({"role": "assistant", "content": "The answer is 42."}),
+    ];
+    assert_eq!(written(ChatOptions::default()), expected);
+
+    let parrot = "You talk like a parrot.";
+    let options = ChatOptions {
+        instructions: Some(parrot.into()),
+        ..ChatOptions::default()
+    };
+    let with_instructions = written(options);
+    assert_eq!(
+        with_instructions[0],
+        json!({"role": "system", "content": parrot})
+    );
+    assert_eq!(with_instructions[1..], expected);
 }
 
 #[test]

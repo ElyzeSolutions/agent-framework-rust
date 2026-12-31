@@ -4,7 +4,7 @@ use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Content, Res
 use agent_framework_core::{CallPurpose, Emitter, FinalReason, ToolMode};
 
 use crate::approvals::{Held, Start};
-use crate::batch::classify::{Sorted, classify};
+use crate::batch::classify::{Sorted, classify_new};
 use crate::contents::open_calls;
 use crate::run::Run;
 use crate::{LoopAnswer, RunEnd};
@@ -24,7 +24,10 @@ pub(crate) async fn drive(mut run: Run, out: Out) -> Result<LoopAnswer> {
             run.end_budget();
             run.announce_session().await.map(|()| end)
         }
-        Err(error) => Err(error),
+        Err(error) => {
+            run.forget_refused(&error);
+            Err(error)
+        }
     };
     run.close_record(end.is_ok());
     match end {
@@ -109,12 +112,12 @@ async fn run_calls(
     calls: Vec<Content>,
     out: &Out,
 ) -> Result<Option<RunEnd>> {
-    let Sorted { steps, held } = match classify(calls.clone(), run) {
+    let Sorted { steps, held } = match classify_new(calls.clone(), run) {
         Ok(sorted) => sorted,
         Err(error) => return Err(run.abort_unknown(response, calls, error).await),
     };
     run.keep_answer_of_batch(&response);
-    let done = run.execute(steps).await;
+    let done = run.execute(steps, out).await;
     if let Some(error) = done.failure {
         return Err(run.abort(response, done.calls, error).await);
     }
@@ -125,7 +128,7 @@ async fn run_calls(
     run.record_batch(&response)?;
     if folded.is_pause || is_ended || crate::fold::has_waiting_computer_call(&response) {
         run.store_requests(&response, &held)?;
-        let settled = run.settle_end(&mut response, None, is_ended).await?;
+        let settled = run.settle_end(&mut response, &held, None, is_ended).await?;
         run.accept_last(response);
         run.announce_session().await?;
         for update in settled.into_iter().chain(folded.updates) {

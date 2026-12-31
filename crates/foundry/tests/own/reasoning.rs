@@ -71,7 +71,7 @@ fn an_item_without_nulls_is_kept_in_both_forms_of_an_answer() {
     let service = Service::with(StatusCode::OK, &answer);
     let answer = send(&client_of(&service), whole(hello(ChatOptions::default()))).unwrap();
     let end = json!({"type": "response.completed", "response": {"id": "r", "status": "completed"}});
-    let service = Service::with(StatusCode::OK, &json!(body(&[done(&item("rs_1")), end])));
+    let service = Service::with_text(StatusCode::OK, body(&[done(&item("rs_1")), end]));
     let stream = read(&client_of(&service), hello(ChatOptions::default()));
     for contents in [answer.messages[0].contents.clone(), stream.contents()] {
         let thought = contents.last().unwrap();

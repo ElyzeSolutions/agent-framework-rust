@@ -56,7 +56,7 @@ fn test_raw_foundry_agent_chat_client_creates_project_client_with_feature_policy
         .credential(Tokens::default())
         .agent_name("test-agent")
         .usage(own_mask())
-        .connect_with(|_| Ok(seen))
+        .connect_with(move |_| Ok(seen.clone()))
         .build()
         .unwrap();
     assert_eq!(client.project().endpoint(), Some(ENDPOINT));

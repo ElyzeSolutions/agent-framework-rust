@@ -41,7 +41,7 @@ fn hosted_image_generation_tool_streaming_without_partial_images_yields_final_im
             "response": {"id": "r", "status": "completed", "output": [done]},
         }),
     ];
-    let service = Service::with(StatusCode::OK, &json!(body(&events)));
+    let service = Service::with_text(StatusCode::OK, body(&events));
     let tool = ImageGeneration {
         model: Some("gpt-image-1".into()),
         output_format: Some("jpeg".into()),

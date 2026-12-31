@@ -87,7 +87,7 @@ fn test_parse_chunk_delegates_non_oauth_events_to_super() {
         delta("output_text", "msg_1", "Hello"),
         json!({"type": "response.completed", "response": {"id": "r", "status": "completed"}}),
     ];
-    let service = Service::with(StatusCode::OK, &json!(body(&events)));
+    let service = Service::with_text(StatusCode::OK, body(&events));
     let own = read(&client_of(&service), hello(ChatOptions::default()));
     let plain = OpenAiChatClient::builder().environment(Environment::empty());
     let plain = plain.model("test-model").transport(service).build();

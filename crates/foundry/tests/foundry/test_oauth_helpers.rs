@@ -92,7 +92,7 @@ fn test_returns_none_for_unrelated_event() {
 
 #[test]
 fn test_returns_none_for_event_without_type() {
-    let service = Service::with(StatusCode::OK, &json!(body(&[json!({"id": "x"})])));
+    let service = Service::with_text(StatusCode::OK, body(&[json!({"id": "x"})]));
     let read = read(&client_of(&service), hello(ChatOptions::default()));
     let contents = read.updates.iter().flat_map(|update| &update.contents);
     let contents: Vec<_> = contents.cloned().collect();

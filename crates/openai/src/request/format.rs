@@ -26,7 +26,7 @@ pub(super) fn write(text: Option<Value>, format: Option<Value>) -> Result<Option
 }
 
 /// A typed format as the service wants it.
-pub(super) fn typed(format: &ResponseFormat) -> Result<Value> {
+pub(crate) fn typed(format: &ResponseFormat) -> Result<Value> {
     Ok(match format {
         ResponseFormat::Text => Item::new("text").into(),
         ResponseFormat::JsonObject => Item::new("json_object").into(),
@@ -98,7 +98,7 @@ fn named_schema(format: &JsonMap) -> Result<Value> {
     Ok(item.into())
 }
 
-fn only_schema(format: &JsonMap) -> Value {
+pub(crate) fn only_schema(format: &JsonMap) -> Value {
     let mut schema = format.clone();
     // The service refuses the title in this mode, so it is only the name.
     let name = schema.remove("title").filter(is_set);

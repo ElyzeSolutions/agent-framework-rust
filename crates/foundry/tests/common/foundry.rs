@@ -61,7 +61,7 @@ pub fn own(service: &Service) -> FoundryProjectBuilder {
         .endpoint(ENDPOINT)
         .credential(Tokens::default())
         .usage(own_mask())
-        .connect_with(|_| Ok(service))
+        .connect_with(move |_| Ok(service.clone()))
 }
 
 /// Sends a request and reads the whole answer.

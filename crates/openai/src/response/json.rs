@@ -22,7 +22,7 @@ use super::repair::repaired;
 /// It is in [`Raw`] of each update and each answer: `update.raw.get::<RawJson>()`. A content that comes from an output item has the
 /// item there as a [`Value`].
 #[derive(Clone, PartialEq, Eq)]
-pub struct RawJson(pub(super) Bytes);
+pub struct RawJson(pub(crate) Bytes);
 
 impl RawJson {
     /// The bytes of the text.
@@ -41,14 +41,14 @@ impl RawJson {
     }
 
     /// Reads the text for the parser. An error says that the service sent something that is not an answer.
-    pub(super) fn parse<'a, T: serde::Deserialize<'a>>(&'a self) -> Result<T> {
+    pub(crate) fn parse<'a, T: serde::Deserialize<'a>>(&'a self) -> Result<T> {
         serde_json::from_slice(&self.0).map_err(unreadable)
     }
 
     /// Reads the text with `read`. When it is not readable, reads it one more time without its odd values.
     ///
     /// `read` must change nothing before it knows the text.
-    pub(super) fn tolerant<T>(&self, mut read: impl FnMut(&Self) -> Result<T>) -> Result<T> {
+    pub(crate) fn tolerant<T>(&self, mut read: impl FnMut(&Self) -> Result<T>) -> Result<T> {
         let result = read(self);
         match &result {
             Err(error) if error.kind() == ErrorKind::ChatClientInvalidResponse => {
@@ -67,7 +67,7 @@ impl fmt::Debug for RawJson {
 }
 
 /// Reads fields of a JSON object. A value that is not an object has no fields.
-pub(super) trait Fields {
+pub(crate) trait Fields {
     /// A field that is there and is not `null`.
     fn field(&self, key: &str) -> Option<&Value>;
 
@@ -133,7 +133,7 @@ fn whole(number: f64) -> Option<i64> {
 }
 
 /// A value with something in it.
-pub(super) fn is_said(value: &Value) -> bool {
+pub(crate) fn is_said(value: &Value) -> bool {
     match value {
         Value::Null | Value::Bool(false) => false,
         Value::String(text) => !text.is_empty(),
@@ -144,7 +144,7 @@ pub(super) fn is_said(value: &Value) -> bool {
 }
 
 /// Takes a text out of an event without a copy.
-pub(super) fn take_text(event: &mut Value, key: &str) -> String {
+pub(crate) fn take_text(event: &mut Value, key: &str) -> String {
     match event.get_mut(key).map(Value::take) {
         Some(Value::String(text)) => text,
         _ => String::new(),
@@ -152,7 +152,7 @@ pub(super) fn take_text(event: &mut Value, key: &str) -> String {
 }
 
 /// The arguments of a call. The provider sends them as a text or as an object.
-pub(super) fn arguments(value: Option<&Value>) -> Option<Arguments> {
+pub(crate) fn arguments(value: Option<&Value>) -> Option<Arguments> {
     match value? {
         Value::Null => None,
         Value::String(text) => Some(Arguments::Text(text.clone())),
@@ -169,31 +169,31 @@ pub(super) fn raw(item: &Arc<Value>) -> Raw {
 /// Properties of a content. The namespace `openai` is the main form. Older versions of the Python package wrote some keys flat, and
 /// saved conversations and other readers still use them.
 #[derive(Default)]
-pub(super) struct Props {
+pub(crate) struct Props {
     ours: JsonMap,
     flat: JsonMap,
 }
 
 impl Props {
     /// A key in the namespace. An absent value sets nothing.
-    pub(super) fn ours(mut self, key: &str, value: impl Into<Value>) -> Self {
+    pub(crate) fn ours(mut self, key: &str, value: impl Into<Value>) -> Self {
         put(&mut self.ours, key, value.into());
         self
     }
 
     /// An old flat key.
-    pub(super) fn flat(mut self, key: &str, value: impl Into<Value>) -> Self {
+    pub(crate) fn flat(mut self, key: &str, value: impl Into<Value>) -> Self {
         put(&mut self.flat, key, value.into());
         self
     }
 
     /// The same key in both forms.
-    pub(super) fn both(self, key: &str, value: impl Into<Value>) -> Self {
+    pub(crate) fn both(self, key: &str, value: impl Into<Value>) -> Self {
         let value = value.into();
         self.ours(key, value.clone()).flat(key, value)
     }
 
-    pub(super) fn build(self) -> JsonMap {
+    pub(crate) fn build(self) -> JsonMap {
         let mut all = self.flat;
         if !self.ours.is_empty() {
             all.insert("openai".to_owned(), Value::Object(self.ours));

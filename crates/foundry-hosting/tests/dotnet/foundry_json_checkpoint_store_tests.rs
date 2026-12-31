@@ -5,10 +5,11 @@ use std::sync::Arc;
 use agent_framework_core::types::ErrorKind;
 use agent_framework_foundry_hosting::{
     CheckpointStores as _, FoundryCheckpoints, LocalStateStores, MemoryStateStores, StateStores,
-    StoreError, StoreErrorKind, TurnRequest, WorkflowTurn,
+    StoreError, StoreErrorKind, TurnRequest, WorkflowTurn, WriteRule,
 };
 use agent_framework_testkit::{Logs, in_time};
 use agent_framework_workflows::{CheckpointStorage, WorkflowCheckpoint};
+use serde_json::json;
 
 use crate::flows::{Host, after, answer, counting, finish};
 use crate::request::call;
@@ -61,6 +62,32 @@ async fn create_checkpoint_async_loses_the_index_race_retries_and_keeps_both_ent
     saved.sort();
     listed.sort();
     assert_eq!(listed, saved);
+}
+
+/// A value that nobody can read stays where it is, and the conversation goes on with new checkpoints.
+#[tokio::test]
+async fn create_checkpoint_async_unusable_stored_index_indexes_new_checkpoint_async() {
+    for value in [
+        json!({}),
+        json!({"checkpoint_id": 7}),
+        json!({"entries": "x"}),
+    ] {
+        let stores = MemoryStateStores::new();
+        let place = stores.open("checkpoints/one", None).await.unwrap();
+        let value = value.as_object().unwrap().clone();
+        place
+            .put("broken", value, WriteRule::Always, None)
+            .await
+            .unwrap();
+        let store = context(stores, "one");
+        assert!(store.load("broken").await.is_err());
+        let new = checkpoint();
+        let id = store.save(&new).await.unwrap();
+        assert_eq!(
+            store.load(&id).await.unwrap().checkpoint_id,
+            new.checkpoint_id
+        );
+    }
 }
 
 async fn turn(host: &Host, request: TurnRequest) {

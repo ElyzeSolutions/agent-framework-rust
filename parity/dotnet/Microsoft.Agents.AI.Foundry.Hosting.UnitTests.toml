@@ -69,10 +69,15 @@ new = [
   "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveCheckpointAsync_PruningLosesARace_DoesNotWarnAsync",
   # foundry-hosting: on an own machine sessions and checkpoints are in files, without a sign-in.
   "FoundryStateStoreLocalFallbackTests.cs::FoundryStateStoreLocalFallbackTests::StoresWithoutCredential_RoundTripThroughTheSdkLocalFallbackAsync",
+  # foundry-hosting: a stored value that nobody can read does not stop new checkpoints.
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::CreateCheckpointAsync_UnusableStoredIndex_IndexesNewCheckpointAsync",
+  # mcp: a redirect is followed only to the same scheme, host and port.
+  "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::IsSameOrigin_ComparesSchemeHostAndPort",
 ]
 
 [same]
 "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::SendAsync_DifferentOrigin_RemovesDefaultHeadersAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_attaches_credentials_only_to_pinned_origin"
+"Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::SendAsync_RelativeRequestUri_RetainsHeadersAsync" = "core/tests/core/test_mcp.py::test_mcp_streamable_http_tool_keeps_bound_headers_on_same_origin_redirect"
 "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::SendAsync_SameOrigin_ForwardsDefaultHeadersAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_injects_bearer_token"
 "HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_ScopedWorkflowAgentFactory_IsCreatedFromAScopeAsync" = "foundry_hosting/tests/foundry_hosting/test_workflow_state.py::test_request_aware_async_factory"
 "HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_WorkflowAgentWithItsOwnCheckpointManager_IsUnhealthyAsync" = "foundry_hosting/tests/foundry_hosting/test_workflow_state.py::test_resolver_requires_fresh_built_graphs_and_resources"
@@ -257,7 +262,6 @@ reason = "There is no list of the checkpoints that two writers change. Each chec
 tests = [
   "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::CreateCheckpointAsync_CustomMaxIndexUpdateAttempts_LimitsRetriesAsync",
   "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::CreateCheckpointAsync_UsesConditionalWriteOnAnExistingIndexAsync",
-  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::CreateCheckpointAsync_UnusableStoredIndex_IndexesNewCheckpointAsync",
   "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveIndexAsync_ReturnsCheckpointsInCommitOrderAsync",
   "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveIndexAsync_WithParent_ReturnsOnlyThatParentsChildrenAsync",
   "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveCheckpointAsync_ParentlessEntriesStillUseCommitOrderAsync",
@@ -309,14 +313,12 @@ tests = [
 ]
 
 [[skip]]
-reason = "The client for a toolbox follows no redirect, so no request goes to another origin. A rule about the headers of such a request would have no use."
+reason = "The client follows a redirect to the same origin only, and each other one is an error. So no request goes to another origin, and there is no list of headers that it must lose."
 tests = [
   "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::DefaultHeaderNames_ContainsCredentialHeaders",
   "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::SendAsync_DifferentOrigin_PreservesOtherHeadersAsync",
-  "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::SendAsync_RelativeRequestUri_RetainsHeadersAsync",
   "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::SendAsync_CustomHeaderNames_RemovesOnlyConfiguredHeadersAsync",
   "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::SendAsync_CustomHeaderNames_SameOrigin_RetainsConfiguredHeadersAsync",
-  "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::IsSameOrigin_ComparesSchemeHostAndPort",
   "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::IsSameOrigin_MissingOrRelativeRequestUri_ReturnsTrue",
   "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::Constructor_NullEndpoint_Throws",
   "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::Constructor_RelativeEndpoint_Throws",

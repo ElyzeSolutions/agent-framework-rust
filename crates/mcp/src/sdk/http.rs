@@ -1,12 +1,12 @@
 //! An MCP server that is reached over HTTP.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::Result as FrameworkResult;
 use futures_util::stream::BoxStream;
-use http::{HeaderName, HeaderValue, StatusCode};
+use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use reqwest::redirect::{Attempt, Policy};
 use rmcp::model::ClientJsonRpcMessage;
 use rmcp::transport::StreamableHttpClientTransport;
@@ -16,9 +16,10 @@ use rmcp::transport::streamable_http_client::{
 };
 use sse_stream::Sse;
 
-use crate::McpError;
+use super::http_errors::refusal;
 use crate::error::wrong_setting;
-use crate::link::{LinkSetup, McpConnector, McpLink, SharedHeaders, Target};
+use crate::link::{LinkSetup, McpConnector, McpHost, McpLink, SharedHeaders, Target};
+use crate::{McpError, Refusal, RefusalKind};
 
 /// Changes the settings of the HTTP client, for example for a proxy or a certificate.
 pub(crate) type ConfigureHttp =
@@ -80,6 +81,7 @@ impl HttpConnector {
         let client = PersonClient {
             client: self.client.clone(),
             headers: setup.headers.clone(),
+            host: Arc::clone(&setup.host),
         };
         let transport = StreamableHttpClientTransport::with_client(client, config);
         super::open(transport, &setup).await
@@ -111,25 +113,44 @@ fn same_origin(attempt: Attempt<'_>) -> reqwest::redirect::Action {
 }
 
 /// The HTTP client of one person. It reads the headers of the person before each request.
+///
+/// When the server refuses them, it asks the program for new ones and sends the request one more time. The server did not do the work, so this
+/// is safe for each request.
 #[derive(Clone)]
 struct PersonClient {
     client: reqwest::Client,
     headers: SharedHeaders,
+    host: Arc<dyn McpHost>,
 }
 
 type Headers = HashMap<HeaderName, HeaderValue>;
 type ClientResult<T> = Result<T, StreamableHttpError<reqwest::Error>>;
 
 impl PersonClient {
-    /// The headers of the SDK win: they belong to the protocol.
-    fn join(&self, protocol: Headers) -> Headers {
-        let mut headers = Headers::new();
-        for (name, value) in &self.headers.get() {
-            headers.insert(name.clone(), value.clone());
-        }
-        headers.extend(protocol);
-        headers
+    /// After an answer to the headers `sent`: true when there are new ones and the request may go out one more time.
+    ///
+    /// There is one new try for each kind of refusal: an old token first, and then missing rights. `asked` has the kinds so far.
+    async fn has_new_headers(
+        &self,
+        refusal: Option<Refusal>,
+        sent: HeaderMap,
+        asked: &mut HashSet<RefusalKind>,
+    ) -> bool {
+        let Some(refusal) = refusal else {
+            return false;
+        };
+        asked.insert(refusal.kind) && self.host.renew_headers(&refusal.of(sent)).await
     }
+}
+
+/// The headers of the SDK win: they belong to the protocol.
+fn join(person: &HeaderMap, protocol: Headers) -> Headers {
+    let mut headers = Headers::new();
+    for (name, value) in person {
+        headers.insert(name.clone(), value.clone());
+    }
+    headers.extend(protocol);
+    headers
 }
 
 impl StreamableHttpClient for PersonClient {
@@ -164,17 +185,25 @@ impl StreamableHttpClient for PersonClient {
         headers: Headers,
         limits: StreamableHttpResponseLimits,
     ) -> ClientResult<StreamableHttpPostResponse> {
-        let headers = self.join(headers);
-        self.client
-            .post_message_with_response_limits(
-                uri,
-                message,
-                session_id,
-                auth_header,
-                headers,
-                limits,
-            )
-            .await
+        let mut asked = HashSet::new();
+        loop {
+            let person = self.headers.get();
+            let result = self
+                .client
+                .post_message_with_response_limits(
+                    Arc::clone(&uri),
+                    message.clone(),
+                    session_id.clone(),
+                    auth_header.clone(),
+                    join(&person, headers.clone()),
+                    limits,
+                )
+                .await;
+            let refusal = result.as_ref().err().and_then(refusal);
+            if !self.has_new_headers(refusal, person, &mut asked).await {
+                return result;
+            }
+        }
     }
 
     async fn delete_session(
@@ -184,7 +213,8 @@ impl StreamableHttpClient for PersonClient {
         auth_header: Option<String>,
         headers: Headers,
     ) -> ClientResult<()> {
-        let headers = self.join(headers);
+        // It is only a wish at the end of a connection. Nobody is asked to sign in for it.
+        let headers = join(&self.headers.get(), headers);
         self.client
             .delete_session(uri, session_id, auth_header, headers)
             .await
@@ -219,16 +249,24 @@ impl StreamableHttpClient for PersonClient {
         headers: Headers,
         limit: usize,
     ) -> ClientResult<BoxStream<'static, Result<Sse, SseError>>> {
-        let headers = self.join(headers);
-        self.client
-            .get_stream_with_max_sse_event_size(
-                uri,
-                session_id,
-                last_event_id,
-                auth_header,
-                headers,
-                limit,
-            )
-            .await
+        let mut asked = HashSet::new();
+        loop {
+            let person = self.headers.get();
+            let result = self
+                .client
+                .get_stream_with_max_sse_event_size(
+                    Arc::clone(&uri),
+                    session_id.clone(),
+                    last_event_id.clone(),
+                    auth_header.clone(),
+                    join(&person, headers.clone()),
+                    limit,
+                )
+                .await;
+            let refusal = result.as_ref().err().and_then(refusal);
+            if !self.has_new_headers(refusal, person, &mut asked).await {
+                return result;
+            }
+        }
     }
 }

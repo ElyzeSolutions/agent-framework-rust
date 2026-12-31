@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::McpError;
 use crate::error::wrong_setting;
-use crate::link::{McpLink, McpRequest, in_time};
+use crate::link::{McpLink, McpRequest};
 use crate::questions::Asker;
 
 /// The time between two polls when the server names none.
@@ -176,7 +176,12 @@ async fn poll(
     let id = task.id;
     let options = task.options;
     let link = task.link;
-    let send = |request| in_time(asker.limit, link.request(request));
+    let send = |request| {
+        asker
+            .host
+            .pauses
+            .in_time(asker.limit, link.request(request))
+    };
     let (low, high) = options.range();
     let mut interval = interval(created).unwrap_or(DEFAULT_INTERVAL.clamp(low, high));
     let mut asked: HashSet<String> = HashSet::new();

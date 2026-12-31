@@ -33,6 +33,8 @@ default = ["http", "skills"]
 # Servers behind an address, with an HTTP client and TLS. Without it there are servers that run as a child process, and connections of
 # the program.
 http = ["dep:reqwest", "dep:sse-stream", "rmcp/transport-streamable-http-client-reqwest"]
+# The complete sign-in at the authorization server of a server.
+oauth = ["http", "dep:sha2", "dep:uuid"]
 # Skills that a server has.
 skills = [
   "dep:agent-framework-rust-skills",
@@ -62,6 +64,7 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["process", "rt", "sync", "time"] }
 tracing.workspace = true
 url.workspace = true
+uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
 agent-framework-rust-agent = { path = "../agent" }

@@ -187,6 +187,9 @@ hyperlight = ["dep:agent-framework-rust-hyperlight"]
 # Tools, prompts and skills of MCP servers.
 mcp = ["dep:agent-framework-rust-mcp", "agent-framework-rust-mcp/skills", "agent-framework-rust-security?/mcp"]
 
+# The complete sign-in of a person at the authorization server of an MCP server.
+mcp-oauth = ["mcp", "agent-framework-rust-mcp/oauth"]
+
 # The contracts for images, speech, files, vector stores and live sessions.
 media = ["dep:agent-framework-rust-media", "agent-framework-rust-telemetry/media"]
 
@@ -391,6 +394,7 @@ features = [
   "hosting-telegram",
   "hyperlight",
   "mcp",
+  "mcp-oauth",
   "media",
   "mem0",
   "mistral",

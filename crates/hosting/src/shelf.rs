@@ -248,9 +248,15 @@ impl<K: Clone + Eq + Hash, V: Clone> Shelf<K, V> {
         found
     }
 
-    /// Takes a value away.
+    /// Takes a value away. `None` also for one that is too old: each reader has lost it already.
     pub fn remove(&self, key: &K) -> Option<V> {
-        self.rows().remove(key)
+        let now = self.clock.now();
+        let mut rows = self.rows();
+        let old = rows.take_old(self.limits.idle, now);
+        let value = rows.remove(key);
+        drop(rows);
+        drop(old);
+        value
     }
 
     /// How many values are here. Old ones count until somebody uses the shelf.

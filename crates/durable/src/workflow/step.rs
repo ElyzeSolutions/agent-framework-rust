@@ -44,7 +44,7 @@ impl ExecutorStep {
         let input: StepInput = serde_json::from_value(input)
             .map_err(|_| invalid("The input of a workflow step has a wrong form."))?;
         // A new workflow for each step: nothing of the run of one person stays for the next one.
-        let workflow = find((self.make)()?, &self.workflow);
+        let workflow = find(fresh(&self.make)?, &self.workflow);
         let gone = || {
             let text = format!("The workflow has no executor '{}' any more.", self.executor);
             Error::new(ErrorKind::Workflow, text)
@@ -54,6 +54,16 @@ impl ExecutorStep {
         let output = run(&workflow, executor.ok_or_else(gone)?, input).await?;
         Ok(serde_json::to_value(output)?)
     }
+}
+
+/// Makes the workflow, and refuses one that another step had. Its executors can keep values of another person.
+fn fresh(make: &Make) -> Result<Workflow> {
+    let workflow = make()?;
+    workflow.reserve().map_err(|error| {
+        let text = "A durable workflow must be new each time, with new executors and without a storage of its own.";
+        invalid(text).with_source(error)
+    })?;
+    Ok(workflow)
 }
 
 /// The workflow with this name: this one, or one inside of it.

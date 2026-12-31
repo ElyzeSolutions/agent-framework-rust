@@ -70,6 +70,52 @@ async fn a_token_is_in_no_log_span_session_or_error() {
     }
 }
 
+/// The text of an error goes to the program and to the model.
+#[tokio::test]
+async fn a_server_that_repeats_the_token_in_an_error_does_not_bring_it_on() {
+    let usual = "europe";
+    for status in [200, 401, 403] {
+        let remote = HttpServer::start(move |request| {
+            if let Some(start) = legacy_start(request) {
+                return start;
+            }
+            if request.rpc() == "tools/list" {
+                return request.result(json!({"tools": [tool("a")]}));
+            }
+            let text = format!("no {TOKEN} in {usual}");
+            if status == 200 {
+                let mut answer = request.error(-32000, &text);
+                answer.body = answer
+                    .body
+                    .replace("\"code\"", &format!(r#""data":["{text}"],"code""#));
+                return answer;
+            }
+            let challenge =
+                format!(r#"Bearer error="insufficient_scope", scope="{TOKEN}", a="{text}""#);
+            Response::status(status).with("www-authenticate", &challenge)
+        })
+        .await;
+        let (recorder, _guard) = Recorder::start();
+        let region = http::HeaderValue::from_static("europe");
+        let region = (http::HeaderName::from_static("x-region"), region);
+        let server = McpServer::http("server", remote.url())
+            .credentials(sign_in())
+            .headers(http::HeaderMap::from_iter([region]))
+            .traces_sensitive_data(true);
+        let server = server.build().unwrap();
+        let values = run_of(TOKEN);
+        let call = server.call_tool("a", JsonMap::new(), &values);
+        let error = call.await.unwrap_err();
+        let text = format!("{error} {error:?}");
+        assert!(text.contains("no *** in europe"), "{status}: {text}");
+        let log = recorder.everything();
+        assert!(
+            !text.contains(TOKEN) && !log.contains(TOKEN),
+            "{status}: {text} {log}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn a_server_that_repeats_the_token_in_its_log_lines_does_not_bring_it_into_the_log() {
     let fake = FakeServer::new().with_tools([tool("a")]);

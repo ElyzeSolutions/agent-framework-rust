@@ -19,6 +19,7 @@ fn docs() -> Result<McpServer> {
 - `http`: servers behind an address, with an HTTP client and TLS. On by default. Without it there are servers that run as a child process,
   and connections of the program.
 - `skills`: skills of servers. On by default.
+- `oauth`: the complete sign-in of a person at the authorization server of an MCP server. With `http`.
 
 ## Crates of others
 

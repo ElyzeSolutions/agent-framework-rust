@@ -355,6 +355,7 @@ impl McpConnector for FakeServer {
             let error = self.0.connect_errors.lock().unwrap().pop_front();
             if let Some(error) = error {
                 self.write("connect failed");
+                self.0.setups.lock().unwrap().push(setup);
                 return Err(error);
             }
             let link: Arc<dyn McpLink> = self.open(setup);

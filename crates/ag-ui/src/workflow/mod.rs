@@ -105,7 +105,8 @@ impl AgUiWorkflow {
     ///
     /// It must build all new: the workflow, its agent executors and their sessions. The id comes from the client, and two people can send
     /// the same one. So do not use it alone as a key for stored data. A thread that nobody used for 7 days is forgotten, and a scope has at
-    /// most 1,000 threads; use checkpoints when a question can wait longer.
+    /// most 1,000 threads: the oldest one goes for a new one. When all of them work at that moment, the new one gets the error
+    /// `WORKFLOW_BUSY`. Use checkpoints when a question can wait longer.
     pub fn per_thread(build: impl Fn(&str) -> Result<Workflow> + Send + Sync + 'static) -> Self {
         Self::of(Source::PerThread(Arc::new(Threads::new(build))))
     }
@@ -190,10 +191,10 @@ impl AgUiWorkflow {
         matches!(self.source, Source::PerThread(_))
     }
 
-    /// The instance for a thread.
-    fn served(&self, thread: &Thread) -> Result<Arc<Served>> {
+    /// The instance for a thread. `None`: there is no place for a new one now.
+    fn served(&self, thread: &Thread) -> Result<Option<Arc<Served>>> {
         match &self.source {
-            Source::One(served) => Ok(Arc::clone(served)),
+            Source::One(served) => Ok(Some(Arc::clone(served))),
             Source::PerThread(threads) => threads.get(thread),
         }
     }

@@ -8,7 +8,7 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, ChatResponse, ChatResponseUpdate, JsonMap, Result,
 };
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, BoxFuture, ChatContext, ChatOptions, Middleware,
+    Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatContext, ChatOptions, Middleware,
     MiddlewareFuture, Next, OwnState, RunLease, RunRequest, Session, StreamWatch, Tool,
 };
 use serde_json::Value;
@@ -111,8 +111,8 @@ impl Agent for FoundryAgent {
         self.agent.runs_middleware()
     }
 
-    fn keeps_state(&self) -> bool {
-        self.agent.keeps_state()
+    fn setup(&self) -> Option<AgentSetup> {
+        self.agent.setup()
     }
 
     fn info(&self) -> &AgentInfo {

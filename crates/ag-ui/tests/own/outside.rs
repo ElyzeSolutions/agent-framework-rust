@@ -1,10 +1,12 @@
 //! An agent whose model and tools run in another program, for a screen.
 
-use agent_framework_ag_ui::{AgUiAgent, RunContext};
+use std::sync::Arc;
+
+use agent_framework_ag_ui::{A2ui, A2uiAgent, AgUiAgent, RunContext};
 use agent_framework_agent::with_middleware;
 use agent_framework_core::types::{AgentResponse, Message};
 use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
-use agent_framework_testkit::{Logs, in_time, left_out_warnings};
+use agent_framework_testkit::{FakeClient, Logs, check_passes_on, in_time, left_out_warnings};
 use futures_util::StreamExt as _;
 use serde_json::json;
 
@@ -29,9 +31,27 @@ impl Agent for Remote {
 /// The program gave no middleware, so a warning in each run would only confuse it.
 #[tokio::test]
 async fn the_middleware_for_the_screen_gives_no_warning() {
+    let with_surfaces = A2uiAgent::new(Arc::new(Remote::default()), surfaces());
+    for agent in [
+        AgUiAgent::new(Remote::default()),
+        AgUiAgent::new(with_surfaces),
+    ] {
+        check_no_warning(&agent).await;
+    }
+}
+
+fn surfaces() -> A2ui {
+    A2ui::new(Arc::new(FakeClient::new([])))
+}
+
+#[test]
+fn an_agent_with_surfaces_hides_nothing_of_the_inner_one() {
+    check_passes_on(|agent| A2uiAgent::new(agent, surfaces()));
+}
+
+async fn check_no_warning(agent: &AgUiAgent) {
     let logs = Logs::start();
     let input = json!({"thread_id": "t", "messages": [{"role": "user", "content": "Hello"}]});
-    let agent = AgUiAgent::new(Remote::default());
     let mut events = agent.run(serde_json::from_value(input).unwrap(), RunContext::new());
     let mut count = 0;
     in_time(async {

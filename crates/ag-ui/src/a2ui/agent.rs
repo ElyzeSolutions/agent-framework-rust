@@ -12,6 +12,7 @@ use super::generate::{Surfaces, listed_tool};
 use super::history::{add_context, without_open_calls};
 use super::{A2ui, A2uiContext};
 use crate::RunFacts;
+use crate::run::Watch;
 
 /// An agent with a tool for surfaces, see [`A2ui`].
 ///
@@ -92,7 +93,7 @@ impl Agent for A2uiAgent {
             request.options.tools.push(surfaces.tool());
             // A workflow refuses middleware. Its surfaces know only the messages of the request.
             if agent.own_state().is_none() {
-                request.middleware = request.middleware.with_chat(surfaces.listen());
+                request.middleware = request.middleware.with_chat(Watch(surfaces.listen()));
             }
             let mut answer = agent.respond(request);
             while let Some(update) = answer.next().await {

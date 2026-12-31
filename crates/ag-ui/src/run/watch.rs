@@ -3,7 +3,7 @@
 use agent_framework_core::{Middleware, MiddlewareFuture, Next, Session, Stage};
 
 /// Middleware that only watches the run for the screen. The program did not ask for it, so an agent that cannot run it says nothing.
-pub(super) struct Watch<M>(pub(super) M);
+pub(crate) struct Watch<M>(pub(crate) M);
 
 impl<C: Stage, M: Middleware<C>> Middleware<C> for Watch<M> {
     fn handle<'a>(&'a self, context: &'a mut C, next: Next<'a, C>) -> MiddlewareFuture<'a, C> {

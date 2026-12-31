@@ -9,6 +9,7 @@ mod error;
 mod eval;
 mod functions;
 mod lexer;
+mod limits;
 mod parser;
 mod syntax;
 
@@ -18,6 +19,7 @@ use std::sync::Arc;
 
 pub use error::{FormulaError, FormulaErrorKind};
 pub(crate) use functions::text_of_message;
+pub use limits::FormulaLimits;
 
 use crate::value::{Record, Value};
 use syntax::{Expr, ExprKind};
@@ -36,9 +38,18 @@ impl Formula {
     ///
     /// The text is no formula, it calls a function that is not supported, or it is too long or too deep.
     pub fn parse(text: &str) -> Result<Self, FormulaError> {
+        Self::parse_within(text, FormulaLimits::default())
+    }
+
+    /// The same with own limits.
+    ///
+    /// # Errors
+    ///
+    /// As for [`Self::parse`].
+    pub fn parse_within(text: &str, limits: FormulaLimits) -> Result<Self, FormulaError> {
         Ok(Self {
             text: text.into(),
-            root: Arc::new(parser::parse(text)?),
+            root: Arc::new(parser::parse(text, limits)?),
         })
     }
 

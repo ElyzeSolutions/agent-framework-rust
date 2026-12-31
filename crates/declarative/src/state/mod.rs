@@ -17,7 +17,7 @@ use crate::formula::{Formula, Names};
 use crate::value::{Record, Value};
 use size::Size;
 use template::Slot;
-pub(crate) use template::calls_in;
+pub(crate) use template::{calls_in, check_template};
 
 pub use size::StateLimits;
 

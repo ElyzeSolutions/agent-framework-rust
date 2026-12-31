@@ -27,7 +27,7 @@ pub use definition::{
     ResourceKind, Template, ToolDefinition, ToolKind,
 };
 pub use factory::{AgentFactory, ClientRequest};
-pub use formula::{Formula, FormulaError, FormulaErrorKind};
+pub use formula::{Formula, FormulaError, FormulaErrorKind, FormulaLimits};
 pub use http::{
     DefaultHttpRequestHandler, HttpClient, HttpRequestHandler, HttpRequestInfo, HttpRequestResult,
 };

@@ -99,3 +99,17 @@ fn a_time_is_read_with_and_without_a_zone() {
         assert_eq!(read.created_at, None);
     }
 }
+
+/// The error goes to logs and to other programs, with all that is behind it.
+#[test]
+fn an_error_does_not_show_the_request() {
+    let request = json!({"correlationId": "id", "wait_for_response": "private"});
+    let error = RunRequest::from_json(request).unwrap_err();
+    let mut texts = format!("{error} {error:?}");
+    let mut next = std::error::Error::source(&error);
+    while let Some(source) = next {
+        texts = format!("{texts} {source} {source:?}");
+        next = source.source();
+    }
+    assert!(!texts.contains("private"), "{texts}");
+}

@@ -6,12 +6,12 @@ use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::time::Duration;
 
 use agent_framework_core::Tool;
-use agent_framework_core::types::{Content, JsonMap, Result};
+use agent_framework_core::types::{Content, Error, JsonMap, Result};
 use http::HeaderMap;
 
 use super::given::GivenLink;
 use super::pool::Pool;
-use super::settings::Settings;
+use super::settings::{Settings, ToolsFor};
 use super::{Core, McpServer, OnDemand};
 use crate::credentials::Credentials;
 use crate::error::wrong_setting;
@@ -19,7 +19,8 @@ use crate::link::{McpConnector, McpLink};
 use crate::sdk::{ConfigureHttp, HttpConnector, ProcessConnector};
 use crate::trace::Trace;
 use crate::{
-    Approval, ExtraArguments, RemoteTool, ResultContent, Sampling, ServerCommand, TaskOptions,
+    Approval, ExtraArguments, McpError, RemoteTool, ResultContent, Sampling, ServerCommand,
+    TaskOptions,
 };
 
 enum Source {
@@ -211,11 +212,36 @@ impl McpServerBuilder {
     }
 
     /// Changes each new tool, for example puts it into a group or defers it. It sees what the server said about the tool.
+    /// A second function gets the tool of the first one.
     pub fn adapt(
         mut self,
         adapt: impl Fn(&RemoteTool, Tool) -> Tool + Send + Sync + 'static,
     ) -> Self {
-        self.settings.adapt = Some(Arc::new(adapt));
+        self.settings.adapt = Some(match self.settings.adapt.take() {
+            Some(first) => Arc::new(move |remote, tool| adapt(remote, first(remote, tool))),
+            None => Arc::new(adapt),
+        });
+        self
+    }
+
+    /// Gives an error of the program in place of one of the server, for example when its text has a link that no log may have.
+    /// `None` keeps the usual error.
+    pub fn explain_errors(
+        mut self,
+        explain: impl Fn(&McpError) -> Option<Error> + Send + Sync + 'static,
+    ) -> Self {
+        self.settings.explain = Some(Arc::new(explain));
+        self
+    }
+
+    /// Refuses a call of a tool that the server listed for another person, see [`CallHeaders::principal`](crate::CallHeaders). The
+    /// default is no: then the tool works with the sign-in of the person who calls it.
+    pub const fn bind_tools_to_person(mut self, bind: bool) -> Self {
+        self.settings.tools_for = if bind {
+            ToolsFor::OnePerson
+        } else {
+            ToolsFor::Everybody
+        };
         self
     }
 

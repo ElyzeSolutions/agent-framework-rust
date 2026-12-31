@@ -121,9 +121,9 @@ features! {
     /// A server ran an agent for its callers.
     HOSTING = 83, "hosting";
     /// A server gave an agent as a tool of MCP.
-    HOSTING_MCP = 85, "hosting_mcp";
+    HOSTING_MCP = 85, "hosting.mcp";
     /// A server answered with the APIs of `OpenAI`.
-    HOSTING_RESPONSES = 86, "hosting_responses";
+    HOSTING_RESPONSES = 86, "hosting.responses";
     /// The client of NVIDIA sent a request.
     NVIDIA = 89, "nvidia";
     /// The client of Cohere sent a request.

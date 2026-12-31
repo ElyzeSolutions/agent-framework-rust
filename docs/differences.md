@@ -132,7 +132,11 @@ This file lists what this version does in another way on purpose.
 **Connection**
 
 - Requests are signed by the crate `agent-framework-rust-aws` and not by an SDK. Keys come from the program, from a `Session`, from the
-  environment, or from your own `CredentialSource`. Profile files, single sign-on and the identity of a machine are not read.
+  environment, from the files of a profile, or from your own `CredentialSource`. The client starts no single sign-on, takes no role and does
+  not ask for the identity of a machine. The error for such a profile says so.
+- Half a key in the usual variables is an error, and the profile is not used then. So a mistake does not change who sends the request.
+- When the clock of the machine is wrong by some minutes, the service refuses the signature. The client then takes the time of the service
+  and sends the request one more time.
 - An API key in `AWS_BEARER_TOKEN_BEDROCK` or from the program goes out as a bearer token.
 - The chat client also reads `AWS_REGION` and `AWS_DEFAULT_REGION`, as the embedding client does. A region with other letters than a region
   can have is an error, because it is a part of the name of the host.
@@ -315,6 +319,8 @@ This file lists what this version does in another way on purpose.
 - When a tool is hidden until the model searches for it, the client adds the search of the service.
 - Options that the service does not have give a warning.
 - Without credentials for Amazon or Google, the first request fails. The client does not start the login of another program.
+- At Bedrock, the signature, the files of a profile and the correction of a wrong clock are the ones of the Bedrock client.
+- An empty token of a credential is an error before the request. The clients of OpenAI and Azure do the same.
 
 ## Agent, session and stream
 

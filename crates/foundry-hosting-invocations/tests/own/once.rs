@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use agent_framework_core::Tool;
-use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap};
+use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, SET_BY_THE_PROGRAM};
 use agent_framework_foundry_hosting::MemoryStateStores;
 use agent_framework_testkit::{FakeClient, Reply, in_time, say, update};
 use serde_json::json;
@@ -169,5 +169,28 @@ async fn a_call_of_a_broken_answer_never_runs() {
         // The saved state is complete, so the next turn works.
         assert_eq!(caller.say("hello", true).await.text(), "Hello.");
         assert_eq!(ran.load(Ordering::SeqCst), 0);
+    }
+}
+
+/// The program sets the value of an argument. The person sees this, and not the value of the model. The recorded call runs.
+#[tokio::test]
+async fn a_person_sees_what_the_program_sets() {
+    for is_stream in [false, true] {
+        let (executed, state) = (Executed::default(), MemoryStateStores::new());
+        let tool = careful("delete_file", &executed);
+        let tool = tool.change(|spec| spec.forced_arguments = ["path".to_owned()].into());
+        let first = vec![call("delete_file", "call-1", "/tmp/a")];
+        let client = script([first, vec![Content::text("Deleted.")]]);
+        let caller = Caller::hosted(container(agent(&client, vec![tool]), &state));
+        let caller = caller.with_session("sandbox-1");
+        let paused = caller.say("delete", is_stream).await;
+        let shown = paused.requests()[0].to_string();
+        assert!(shown.contains(SET_BY_THE_PROGRAM), "{shown}");
+        assert!(!shown.contains("/tmp/a"), "{shown}");
+        assert_eq!(
+            caller.decide(&paused, true, is_stream).await.text(),
+            "Deleted."
+        );
+        assert_eq!(executed.all(), ["delete_file:/tmp/a"]);
     }
 }

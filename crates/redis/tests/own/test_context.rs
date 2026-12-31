@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use agent_framework_core::embedding::Element;
 use agent_framework_redis::redis::{Client, cmd};
 use agent_framework_redis::{RedisConnection, RedisContext, RedisContextBuilder, RedisSettings};
 use agent_framework_types::{ErrorKind, Message};
@@ -156,5 +157,21 @@ async fn a_real_server_finds_memories() {
                 .await
                 .unwrap();
         }
+    }
+}
+
+/// A 32 bit float can hold these numbers, and the smaller types of the server cannot.
+#[tokio::test]
+async fn a_number_that_the_index_cannot_hold_is_refused() {
+    let brain = || Element::Other("bfloat16".to_owned());
+    for (element, number) in [(Element::Float16, 70_000.0), (brain(), f32::MAX)] {
+        let fake = Fake::new().await;
+        let provider = memory(&fake).element(element);
+        let provider = provider.embedder("embedding", 2, Embedder::new([number, 0.0]));
+        let provider = provider.build().unwrap();
+        let input = vec![Message::user("I prefer tea")];
+        let error = finish(&provider, input, Vec::new()).await.unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::IntegrationInvalidResponse);
+        assert_eq!(fake.commands("HSET").len(), 0);
     }
 }

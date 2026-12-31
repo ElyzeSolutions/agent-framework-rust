@@ -1,15 +1,13 @@
 //! The embedding client of NVIDIA NIM for Agent Framework for Rust.
 //!
-//! [`NvidiaEmbeddingClient`] turns texts into vectors, with the service of NVIDIA or with a NIM container of your own.
+//! It is the client of `OpenAI` with the settings, the limits and the options of NVIDIA. [`NvidiaEmbeddingClient`] turns texts into vectors, with the service of NVIDIA or with a NIM container of your own.
 
-mod answer;
 mod batches;
 mod builder;
 mod client;
-mod connection;
-mod request;
+mod dialect;
 
-pub use agent_framework_transport::ServiceError;
+pub use agent_framework_openai::response::ServiceError;
 pub use builder::{Builder, NvidiaSettings};
 pub use client::NvidiaEmbeddingClient;
 

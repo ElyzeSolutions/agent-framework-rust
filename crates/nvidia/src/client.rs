@@ -7,32 +7,22 @@ use agent_framework_core::BoxFuture;
 use agent_framework_core::embedding::{
     EmbeddingClient, EmbeddingClientInfo, EmbeddingOptions, Embeddings,
 };
-use agent_framework_core::types::{Content, Error, ErrorKind, Result, UsageDetails};
-use agent_framework_transport::TransportRequest;
-use http::Method;
-use http::header::{ACCEPT, CONTENT_TYPE, HeaderValue};
+use agent_framework_core::types::{Content, Result, UsageDetails};
+use agent_framework_openai::embeddings::OpenAiEmbeddingClient;
 
-use crate::answer::{self, Answer};
 use crate::batches::batches;
 use crate::builder::{Builder, NvidiaSettings};
-use crate::connection::Connection;
-use crate::request::{Request, Wishes, texts};
-
-const LONGEST_BODY: usize = 256 * 1024 * 1024;
-const LONGEST_ERROR: usize = 1024 * 1024;
-const JSON: HeaderValue = HeaderValue::from_static("application/json");
 
 /// A client of the embedding models of NVIDIA NIM.
 ///
-/// A clone is the same client. A long list goes out in several requests, one after the other. When one of them fails, the whole call
-/// fails.
+/// The service has the Embeddings API of `OpenAI`, so [`OpenAiEmbeddingClient`] sends the requests. A clone is the same client. A long
+/// list goes out in several requests, one after the other. When one of them fails, the whole call fails.
 ///
-/// Options of NVIDIA go into [`EmbeddingOptions::with`]:
+/// Options of NVIDIA go into [`EmbeddingOptions::with`], beside the ones of [`OpenAiEmbeddingClient`]:
 ///
 /// - `input_type`: `passage` for texts that you save, `query` for a question. Many models make other vectors for the two.
 /// - `truncate`: `START` or `END` cut a text that is too long at this side, `NONE` refuses it. Without it the service shortens a text
 ///   itself, but it refuses one above 65,536 letters.
-/// - `encoding_format` (`float` or `base64`) and `user`.
 ///
 /// ```no_run
 /// use agent_framework_core::embedding::{EmbeddingClientExt, EmbeddingOptions};
@@ -50,8 +40,8 @@ const JSON: HeaderValue = HeaderValue::from_static("application/json");
 pub struct NvidiaEmbeddingClient(Arc<Inner>);
 
 struct Inner {
-    model: String,
-    connection: Connection,
+    client: OpenAiEmbeddingClient,
+    settings: NvidiaSettings,
 }
 
 impl NvidiaEmbeddingClient {
@@ -61,72 +51,44 @@ impl NvidiaEmbeddingClient {
         Builder::default()
     }
 
-    pub(crate) fn from_parts(model: String, connection: Connection) -> Self {
-        Self(Arc::new(Inner { model, connection }))
+    pub(crate) fn from_parts(client: OpenAiEmbeddingClient, settings: NvidiaSettings) -> Self {
+        Self(Arc::new(Inner { client, settings }))
     }
 
     /// The model for a request that names none.
     #[must_use]
     pub fn model(&self) -> &str {
-        &self.0.model
+        &self.0.settings.model
     }
 
     /// The address of the service.
     #[must_use]
     pub fn service_url(&self) -> &str {
-        &self.0.connection.url
+        &self.0.settings.base_url
     }
 
     /// The model and the address, to save them. [`Builder::settings`] takes them again.
     #[must_use]
-    pub fn settings(&self) -> NvidiaSettings {
-        NvidiaSettings::new(self.model().to_owned(), self.service_url().to_owned())
+    pub fn settings(&self) -> &NvidiaSettings {
+        &self.0.settings
     }
 
     async fn all(&self, inputs: &[Content], options: &EmbeddingOptions) -> Result<Embeddings> {
-        // Everything is checked before the first request costs something.
-        let wishes = Wishes::new(options)?;
-        let texts = texts(inputs)?;
+        let batches = batches(inputs)?;
+        if let [] | [_] = batches.as_slice() {
+            return self.0.client.embed(inputs, options).await;
+        }
         let mut out = Embeddings::default().with_options(options.clone());
-        if texts.is_empty() {
-            return Ok(out);
-        }
-        let model = options.model.as_deref().unwrap_or(self.model());
-        if model.is_empty() {
-            return Err(Error::new(ErrorKind::InvalidValue, "model is required"));
-        }
         let mut usage: Option<UsageDetails> = None;
-        for input in batches(&texts) {
-            let request = Request {
-                input,
-                model,
-                wishes: &wishes,
-            };
-            let body = serde_json::to_vec(&request)?;
-            let answer = self.send(model, body, input.len()).await?;
-            out.extend(answer.embeddings);
-            if let Some(more) = answer.usage {
-                *usage.get_or_insert_default() += &more;
+        for batch in batches {
+            let answer = self.0.client.embed(batch, options).await?;
+            if let Some(more) = &answer.usage {
+                *usage.get_or_insert_default() += more;
             }
+            out.extend(answer);
         }
         out.usage = usage;
         Ok(out)
-    }
-
-    async fn send(&self, model: &str, body: Vec<u8>, texts: usize) -> Result<Answer> {
-        let mut request = TransportRequest::new(Method::POST, "embeddings", body);
-        request.headers.insert(CONTENT_TYPE, JSON);
-        request.headers.insert(ACCEPT, JSON);
-        request.call.model = Some(model.into());
-        let answer = self.0.connection.transport.send(request).await;
-        let answer = answer.map_err(answer::failed)?;
-        if !answer.status.is_success() {
-            // The status says enough when the body breaks.
-            let body = answer.body.read(LONGEST_ERROR).await.unwrap_or_default();
-            return Err(answer::refused(answer.status, answer.headers, body.into()));
-        }
-        let body = answer.body.read(LONGEST_BODY).await;
-        answer::read(&body.map_err(answer::failed)?, texts, model)
     }
 }
 
@@ -140,17 +102,14 @@ impl EmbeddingClient for NvidiaEmbeddingClient {
     }
 
     fn info(&self) -> EmbeddingClientInfo {
-        EmbeddingClientInfo::new("nvidia")
-            .url(self.service_url())
-            .default_model(self.model())
+        self.0.client.info().url(self.service_url())
     }
 }
 
 impl fmt::Debug for NvidiaEmbeddingClient {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("NvidiaEmbeddingClient")
-            .field("model", &self.0.model)
-            .field("connection", &self.0.connection)
+        f.debug_tuple("NvidiaEmbeddingClient")
+            .field(&self.0.settings)
             .finish()
     }
 }

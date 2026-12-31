@@ -39,7 +39,7 @@ async fn test_requests_go_to_the_nvidia_host() {
     embed(&client.build().unwrap(), "hello").await.unwrap();
     assert_eq!(
         *opened.lock().unwrap(),
-        "https://integrate.api.nvidia.com/v1"
+        "https://integrate.api.nvidia.com/v1/"
     );
     let request = service.requests().remove(0);
     assert_eq!(request.path, "embeddings");
@@ -62,8 +62,9 @@ async fn test_input_type_and_truncate_reach_the_wire() {
 async fn test_omitted_options_send_no_nvidia_fields() {
     let service = Service::one();
     embed(&client_of(&service), "hello").await.unwrap();
-    let expected = json!({"input": ["hello"], "model": "test-model"});
-    assert_eq!(service.bodies(), [expected]);
+    let sent = &service.bodies()[0];
+    assert_eq!(sent.get("input_type"), None);
+    assert_eq!(sent.get("truncate"), None);
 }
 
 #[tokio::test]

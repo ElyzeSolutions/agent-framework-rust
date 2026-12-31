@@ -5,14 +5,15 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_core::types::{Result, ShownUri};
+use agent_framework_core::types::{Error, ErrorKind, Result, ShownUri};
 use agent_framework_core::{Environment, Secret, Settings};
+use agent_framework_openai::embeddings::{OpenAiEmbeddingClient, OpenAiEmbeddingClientBuilder};
 use agent_framework_transport::{Transport, TransportError};
 use http::HeaderMap;
 use serde::{Deserialize, Serialize};
 
-use crate::NvidiaEmbeddingClient;
-use crate::connection::{self, Wishes};
+use crate::dialect::Nvidia;
+use crate::{NVIDIA_URL, NvidiaEmbeddingClient};
 
 /// What a program can save about a client, to make the same one later. The key is not in it.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,12 +23,6 @@ pub struct NvidiaSettings {
     pub model: String,
     /// The address of the service.
     pub base_url: String,
-}
-
-impl NvidiaSettings {
-    pub(crate) fn new(model: String, base_url: String) -> Self {
-        Self { model, base_url }
-    }
 }
 
 /// An address can have a user or a query, and these can be a secret.
@@ -43,13 +38,17 @@ impl fmt::Debug for NvidiaSettings {
 /// Makes an [`NvidiaEmbeddingClient`].
 ///
 /// A setting that you do not give comes from the file of [`env_file`](Self::env_file), and then from the environment: the model from
-/// `NVIDIA_EMBEDDING_MODEL`, the key from `NVIDIA_API_KEY` and the address from `NVIDIA_BASE_URL`.
+/// `NVIDIA_EMBEDDING_MODEL`, the key from `NVIDIA_API_KEY` and the address from `NVIDIA_BASE_URL`. No variable for `OpenAI` counts.
 #[derive(Default)]
 pub struct Builder {
     model: Option<String>,
-    wishes: Wishes,
+    api_key: Option<Secret>,
+    base_url: Option<String>,
+    transport: Option<Arc<dyn Transport>>,
     env_file: Option<PathBuf>,
     environment: Environment,
+    /// What goes to the client of `OpenAI` as it is.
+    inner: OpenAiEmbeddingClientBuilder,
 }
 
 fn text(text: impl Into<String>) -> Option<String> {
@@ -67,14 +66,14 @@ impl Builder {
     /// The key as a text.
     #[must_use]
     pub fn api_key(mut self, key: impl Into<Secret>) -> Self {
-        self.wishes.api_key = Some(key.into()).filter(|key| !key.is_empty());
+        self.api_key = Some(key.into()).filter(|key| !key.is_empty());
         self
     }
 
     /// Another address, for example of a NIM container of your own.
     #[must_use]
     pub fn base_url(mut self, url: impl Into<String>) -> Self {
-        self.wishes.base_url = text(url);
+        self.base_url = text(url);
         self
     }
 
@@ -87,7 +86,7 @@ impl Builder {
     /// Headers for each request. They win over the ones of the client.
     #[must_use]
     pub fn headers(mut self, headers: HeaderMap) -> Self {
-        self.wishes.headers.extend(headers);
+        self.inner = self.inner.headers(headers);
         self
     }
 
@@ -110,7 +109,7 @@ impl Builder {
     /// The transport knows the address, the login and its own headers. So the client needs no key, and `headers` do not count.
     #[must_use]
     pub fn transport(mut self, transport: impl Transport + 'static) -> Self {
-        self.wishes.transport = Some(Arc::new(transport));
+        self.transport = Some(Arc::new(transport));
         self
     }
 
@@ -120,14 +119,14 @@ impl Builder {
         mut self,
         connect: impl FnOnce(&str) -> Result<T, TransportError> + Send + 'static,
     ) -> Self {
-        self.wishes.connector = Some(Box::new(|address| Ok(Arc::new(connect(address)?))));
+        self.inner = self.inner.connect_with(connect);
         self
     }
 
     /// The longest silence of the service before the request fails. The default is 10 minutes.
     #[must_use]
     pub fn timeout(mut self, silence: Duration) -> Self {
-        self.wishes.timeout = Some(silence);
+        self.inner = self.inner.timeout(silence);
         self
     }
 
@@ -137,15 +136,38 @@ impl Builder {
     ///
     /// A setting is missing or not valid.
     pub fn build(self) -> Result<NvidiaEmbeddingClient> {
+        let mut inner = self.inner.environment(self.environment.clone());
         let mut settings = Settings::new("NVIDIA_").with_environment(self.environment);
         if let Some(file) = self.env_file {
+            inner = inner.env_file(&file);
             settings = settings.with_env_file(file)?;
         }
         let model = self.model.or_else(|| settings.text("embedding_model"));
-        let model = settings.required("embedding_model", model)?;
-        let connection = connection::open(self.wishes, &settings)?;
-        Ok(NvidiaEmbeddingClient::from_parts(model, connection))
+        let model: String = settings.required("embedding_model", model)?;
+        let found = if let Some(transport) = self.transport {
+            // A transport knows only its host. So the address of the program counts first.
+            let host = transport.server_address();
+            let host = host.map(|host| format!("https://{host}"));
+            inner = inner.transport(transport);
+            self.base_url.or(host)
+        } else {
+            let key = self.api_key;
+            let key = key.or_else(|| settings.text("api_key").map(Secret::from));
+            inner = inner.api_key(key.ok_or_else(no_key)?);
+            self.base_url.or_else(|| settings.text("base_url"))
+        };
+        let base_url = found.unwrap_or_else(|| NVIDIA_URL.to_owned());
+        let inner = inner.other_service("nvidia", &base_url).model(&model);
+        let client: OpenAiEmbeddingClient = inner.dialect(Nvidia).build()?;
+        let settings = NvidiaSettings { model, base_url };
+        Ok(NvidiaEmbeddingClient::from_parts(client, settings))
     }
+}
+
+fn no_key() -> Error {
+    let text =
+        "An NVIDIA API key is required. Set NVIDIA_API_KEY, or give an api_key or a transport.";
+    Error::new(ErrorKind::SettingNotFound, text)
 }
 
 /// A header can be a key, so only the other values are shown.
@@ -153,7 +175,7 @@ impl fmt::Debug for Builder {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Builder")
             .field("model", &self.model)
-            .field("base_url", &self.wishes.base_url.as_deref().map(ShownUri))
+            .field("base_url", &self.base_url.as_deref().map(ShownUri))
             .finish_non_exhaustive()
     }
 }

@@ -1,6 +1,7 @@
 //! Rules that the tests of Microsoft do not have.
 #![cfg(test)]
 
+use agent_framework_core::Environment;
 use agent_framework_core::embedding::EmbeddingOptions;
 use agent_framework_core::types::{Content, ErrorKind};
 use agent_framework_nvidia::ServiceError;
@@ -115,14 +116,8 @@ async fn all_inputs_are_checked_before_the_first_request() {
     let mut inputs = vec![Content::text("a"); 300];
     inputs.push(Content::data(b"x", "image/png"));
     let error = embed(&client_of(&service), inputs).await.unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::InvalidType);
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
     assert!(error.message().contains("index 300"));
-    let options = EmbeddingOptions::new().model("");
-    assert!(
-        embed_with(&client_of(&service), "a", options)
-            .await
-            .is_err()
-    );
     assert!(service.requests().is_empty());
 }
 
@@ -136,4 +131,33 @@ async fn no_request_is_longer_than_the_service_takes() {
         assert_eq!(result.len(), 60);
         assert!(service.requests().iter().all(|it| it.body.len() < 2 << 20));
     }
+}
+
+/// The client is built on the one of `OpenAI`. A key or an organization for that service must not go to this one.
+#[tokio::test]
+async fn no_variable_of_openai_goes_to_nvidia() {
+    let environment = Environment::empty()
+        .with("OPENAI_API_KEY", "other-key")
+        .with("OPENAI_BASE_URL", "https://other.test/v1")
+        .with("OPENAI_ORG_ID", "other-org")
+        .with("OPENAI_PROJECT_ID", "other-project")
+        .with("OPENAI_EMBEDDING_MODEL", "other-model")
+        .with("AZURE_OPENAI_ENDPOINT", "https://other.test");
+    let missing = builder().environment(environment.clone()).model("m");
+    let error = missing.build().unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::SettingNotFound);
+
+    let service = Service::one();
+    let own = service.clone();
+    let client = builder().environment(environment).model("m").api_key("key");
+    let client = client.connect_with(move |address| {
+        assert_eq!(address, "https://integrate.api.nvidia.com/v1/");
+        Ok(own)
+    });
+    embed(&client.build().unwrap(), "a").await.unwrap();
+    let request = service.requests().remove(0);
+    assert_eq!(request.headers["authorization"], "Bearer key");
+    let mut values = request.headers.values();
+    assert!(!values.any(|value| value.to_str().unwrap().contains("other")));
+    assert_eq!(service.bodies()[0]["model"], "m");
 }

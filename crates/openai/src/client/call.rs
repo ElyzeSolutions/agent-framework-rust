@@ -61,6 +61,7 @@ impl Inner {
             store: options
                 .store
                 .or_else(|| options.extra.get("store")?.as_bool()),
+            hook: self.hook.as_ref().map(|make| make()),
             local_shell: local_shell_name(&options.tools).map(str::to_owned),
             ..AnswerContext::default()
         };

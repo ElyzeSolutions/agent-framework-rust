@@ -14,6 +14,7 @@ mod answers;
 mod calls;
 mod credentials;
 mod input;
+mod other_service;
 mod prompt_cache;
 mod python_requests;
 #[path = "../common/requests.rs"]

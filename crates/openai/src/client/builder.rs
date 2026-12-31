@@ -11,8 +11,9 @@ use http::HeaderMap;
 
 use super::credential::{Key, TokenCredential};
 use super::settings::{self, Connection};
-use super::{Inner, OpenAiChatClient, wire};
+use super::{HookMaker, Inner, OpenAiChatClient, wire};
 use crate::request::{Dialect, OpenAi, ToolCache};
+use crate::response::AnswerHook;
 
 /// Opens the connection to an address.
 type Connector = Box<dyn FnOnce(&str) -> Result<Arc<dyn Transport>, TransportError> + Send>;
@@ -39,6 +40,8 @@ pub struct OpenAiChatClientBuilder {
     connector: Option<Connector>,
     timeout: Option<Duration>,
     dialect: Option<Arc<dyn Dialect>>,
+    hook: Option<HookMaker>,
+    provider: Option<&'static str>,
 }
 
 /// A transport of the program.
@@ -161,6 +164,24 @@ impl OpenAiChatClientBuilder {
         self
     }
 
+    /// Changes how answers are read, for a service that sends more than `OpenAI`. The function makes one hook for each request, so a hook
+    /// can remember what it saw in its answer.
+    #[must_use]
+    pub fn answer_hook<H: AnswerHook + 'static>(
+        mut self,
+        make: impl Fn() -> H + Send + Sync + 'static,
+    ) -> Self {
+        self.hook = Some(Box::new(move || Arc::new(make())));
+        self
+    }
+
+    /// The name of the provider in traces, for a service that is not `OpenAI`.
+    #[must_use]
+    pub fn provider(mut self, name: &'static str) -> Self {
+        self.provider = Some(name);
+        self
+    }
+
     /// Reads the settings and makes the client. No request is sent.
     ///
     /// # Errors
@@ -172,7 +193,9 @@ impl OpenAiChatClientBuilder {
             self.dialect.take(),
             self.timeout.take(),
         );
-        let found = settings::resolve(self)?;
+        let (hook, provider) = (self.hook.take(), self.provider.take());
+        let mut found = settings::resolve(self)?;
+        found.service.provider = provider.unwrap_or(found.service.provider);
         let transport = match found.connection {
             Connection::Given(transport) => transport,
             Connection::Open { address, login } => {
@@ -194,6 +217,7 @@ impl OpenAiChatClientBuilder {
             query: found.query,
             idle_timeout: timeout,
             dialect: dialect.unwrap_or_else(|| Arc::new(OpenAi)),
+            hook,
             tools: ToolCache::default(),
         })))
     }

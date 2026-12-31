@@ -21,6 +21,7 @@ pub use credential::{AZURE_SCOPE, CredentialError, TokenCredential, token_from};
 pub use settings::Service;
 
 use crate::request::{Dialect, RequestBody, ToolCache, Writer};
+use crate::response::AnswerHook;
 
 /// A client of the OpenAI Responses API, at OpenAI, at Azure, or at a service with the same API.
 ///
@@ -38,6 +39,9 @@ use crate::request::{Dialect, RequestBody, ToolCache, Writer};
 #[derive(Clone)]
 pub struct OpenAiChatClient(Arc<Inner>);
 
+/// Makes the hook for one answer.
+type HookMaker = Box<dyn Fn() -> Arc<dyn AnswerHook> + Send + Sync>;
+
 struct Inner {
     service: Service,
     info: ClientInfo,
@@ -46,6 +50,7 @@ struct Inner {
     query: Option<String>,
     idle_timeout: Option<Duration>,
     dialect: Arc<dyn Dialect>,
+    hook: Option<HookMaker>,
     tools: ToolCache,
 }
 

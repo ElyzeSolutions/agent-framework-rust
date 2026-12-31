@@ -117,13 +117,17 @@ pub(super) fn found_tools(content: &Content, result: &FunctionResult) -> Option<
 }
 
 /// The item for a result. The text of an exception never goes to the model, only the text of the result.
-pub(super) fn result(content: &Content, result: &FunctionResult) -> Result<Value> {
+pub(super) fn result(content: &Content, result: &FunctionResult, is_rich: bool) -> Result<Value> {
     if let Some(item) = shell::local_output(content, result) {
         return Ok(item);
     }
-    let output = match rich_output(result)? {
-        Some(parts) => Value::Array(parts),
-        None => text_output(result.result.as_ref()),
+    let output = if is_rich {
+        match rich_output(result)? {
+            Some(parts) => Value::Array(parts),
+            None => text_output(result.result.as_ref()),
+        }
+    } else {
+        plain_output(result)
     };
     let item = Item::new("function_call_output")
         .with("call_id", result.call_id.as_str())
@@ -140,15 +144,36 @@ fn text_output(result: Option<&Value>) -> Value {
     }
 }
 
+/// The output for a service that takes only a text.
+fn plain_output(result: &FunctionResult) -> Value {
+    let items = result.items.as_deref().unwrap_or_default();
+    let left_out = items.iter().filter(|item| is_file(item)).count();
+    if left_out > 0 {
+        let call_id = result.call_id.as_str();
+        tracing::warn!(
+            call_id,
+            left_out,
+            "the service takes only text from a tool, so the images and files of a result are not sent"
+        );
+    }
+    match result.result.as_ref() {
+        None | Some(Value::Null) => "".into(),
+        Some(Value::Array(list)) if list.is_empty() => "".into(),
+        Some(Value::String(text)) => text.as_str().into(),
+        Some(value) => json_text(value).into(),
+    }
+}
+
+fn is_file(item: &Content) -> bool {
+    matches!(
+        item.kind,
+        ContentKind::Data(_) | ContentKind::Uri(_) | ContentKind::HostedFile(_)
+    )
+}
+
 /// A result with an image or a file is a list of parts.
 fn rich_output(result: &FunctionResult) -> Result<Option<Vec<Value>>> {
     let items = result.items.as_deref().unwrap_or_default();
-    let is_file = |item: &Content| {
-        matches!(
-            item.kind,
-            ContentKind::Data(_) | ContentKind::Uri(_) | ContentKind::HostedFile(_)
-        )
-    };
     if !items.iter().any(is_file) {
         return Ok(None);
     }

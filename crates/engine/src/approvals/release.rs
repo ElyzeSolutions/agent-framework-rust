@@ -125,7 +125,7 @@ impl Run {
             self.store_finished(&all, &held, Some(&input))?;
             None
         } else {
-            self.settle_end(&mut response, &held, Some(input), outcome.is_ended)
+            self.settle_end(&mut response, 0, &held, Some(input), outcome.is_ended)
                 .await?
         };
         self.accept_last(response);

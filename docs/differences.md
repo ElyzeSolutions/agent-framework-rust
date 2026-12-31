@@ -785,6 +785,8 @@ is not finished, and a new version can change it.
   can still say no.
 - When the model uses the id of a call two times in one answer and a hook changes the calls, only one of them stays.
 - A document can name only what the program registered. As in Python, it never loads code.
+- When a hook changes the answer of a loop with several rounds, the last round saves all allowed messages, and the rounds before it save
+  only their questions. So no history has a text that the hook took away.
 - An agent whose work happens in another program or on another machine has only the events of the run, as in Python. Here its run writes
   a warning, because the hooks for models and tools never see its calls.
 - What the hooks refused is in no history and in no context provider of the framework, also for these agents. A conversation that a

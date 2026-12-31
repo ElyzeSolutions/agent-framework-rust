@@ -6,6 +6,7 @@ use std::fmt;
 use agent_framework_core::{Environment, Secret};
 
 use crate::formula::{Formula, FormulaError};
+use crate::state::calls_in;
 use crate::value::{Record, Value};
 
 /// The values that a definition may read as `=Env.NAME`. Without any, a definition sees no variable at all.
@@ -97,7 +98,11 @@ impl AllowedValues {
 fn add_names(value: &Value, names: &mut BTreeSet<String>) {
     match value {
         Value::Text(text) => {
-            if let Some(Ok(formula)) = Formula::of(text) {
+            let calls = match Formula::of(text) {
+                Some(formula) => formula.into_iter().collect(),
+                None => calls_in(text),
+            };
+            for formula in &calls {
                 formula.add_fields_of("Env", names);
             }
         }

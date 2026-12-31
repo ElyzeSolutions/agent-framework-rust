@@ -66,6 +66,11 @@ mod test_agent_executors_coverage {
     }
 
     #[tokio::test]
+    async fn test_agent_executor_with_agent_from_registry() {
+        name_of(json!({"agent": "RegistryAgent"}), "RegistryAgent").await;
+    }
+
+    #[tokio::test]
     async fn test_agent_executor_get_agent_name_string() {
         name_of(json!({"agent": "MyAgent"}), "MyAgent").await;
     }

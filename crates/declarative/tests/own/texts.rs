@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use agent_framework_declarative::{Record, WorkflowFactory, WorkflowState};
+use agent_framework_declarative::{AllowedValues, Record, WorkflowFactory, WorkflowState};
 use agent_framework_testkit::Logs;
 use serde_json::json;
 
@@ -24,6 +24,13 @@ fn a_text_can_call_a_function() {
     ] {
         assert_eq!(state.interpolate(template).unwrap(), expected);
     }
+}
+
+#[test]
+fn a_call_in_a_text_names_a_value_of_the_environment() {
+    let definition = json!({"text": "a {Upper(Env.PLACE)} {Env.PATH}"}).into();
+    let names = AllowedValues::names_in(&definition);
+    assert!(names.iter().eq(["PLACE"]), "{names:?}");
 }
 
 #[test]

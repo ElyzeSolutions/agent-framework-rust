@@ -105,8 +105,9 @@ mod test_extract_json_from_response {
 
     #[tokio::test]
     async fn test_json_with_braces_in_string() {
-        let text = r#"Info: {"template": "Use {name} as placeholder"}"#;
-        finds(text, json!({"template": "Use {name} as placeholder"})).await;
+        let text = r#"Info: {"template": "Hello {name}, your id is {id}"}"#;
+        let expected = json!({"template": "Hello {name}, your id is {id}"});
+        finds(text, expected).await;
     }
 
     #[tokio::test]

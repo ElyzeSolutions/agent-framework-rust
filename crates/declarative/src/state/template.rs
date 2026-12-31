@@ -45,6 +45,19 @@ pub(super) fn fill<'v>(
     Ok(Some(text))
 }
 
+/// The function calls in a text.
+pub(crate) fn calls_in(template: &str) -> Vec<Formula> {
+    let mut calls = Vec::new();
+    let read = fill(template, usize::MAX, |slot| {
+        if let Slot::Call(call) = slot {
+            calls.push(*call);
+        }
+        Ok(Cow::Borrowed(""))
+    });
+    debug_assert!(read.is_ok(), "nothing in it fails");
+    calls
+}
+
 /// The path of `path}...`, and the text after the brace.
 fn path_at_start(text: &str) -> Option<(Slot<'_>, &str)> {
     let end = text.find(|sign: char| matches!(sign, '{' | '}') || sign.is_whitespace())?;

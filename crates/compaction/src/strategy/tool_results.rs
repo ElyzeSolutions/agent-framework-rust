@@ -1,11 +1,13 @@
 //! Puts a short text in the place of old tool calls.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
+use agent_framework_core::transcript::Tokenizer;
 use agent_framework_core::types::{Content, ContentKind, Message};
 use serde_json::Value;
 
-use super::{Pins, SharedTokenizer, group_strategy, older_tool_groups};
+use super::{Bounds, Pins, SharedTokenizer, bounded, group_strategy, older_tool_groups};
 use crate::groups::{GroupRef, Groups};
 use crate::links::is_text_result;
 use crate::reason;
@@ -17,17 +19,23 @@ const CUT: &str = "... [truncated]";
 /// The letters of the whole text.
 const LIMIT: usize = 4096;
 
+/// Writes the text that takes the place of a group.
+type Writer = Arc<dyn Fn(&GroupRef<'_>) -> String + Send + Sync>;
+
 /// Puts one short text with the results in the place of each old group of tool calls: `[Tool results: get_weather: sunny]`.
 ///
 /// A group that waits for a result or for a person stays. Its call would lose its answer.
 #[derive(Clone)]
 pub struct ToolResultCompactionStrategy {
     keep_last: usize,
+    writer: Option<Writer>,
+    bounds: Bounds,
     pub(super) pins: Pins,
     pub(super) tokenizer: Option<SharedTokenizer>,
 }
 
 group_strategy!(ToolResultCompactionStrategy);
+bounded!(ToolResultCompactionStrategy);
 
 impl ToolResultCompactionStrategy {
     /// Keeps the newest groups of tool calls as they are. With 0 each finished call gets a short text.
@@ -35,9 +43,34 @@ impl ToolResultCompactionStrategy {
     pub fn new(keep_last_tool_call_groups: usize) -> Self {
         Self {
             keep_last: keep_last_tool_call_groups,
+            writer: None,
+            bounds: Bounds::default(),
             pins: Pins::default(),
             tokenizer: None,
         }
+    }
+
+    /// Sets the counter for the conditions of [`when`](Self::when) and [`until`](Self::until). The default is an estimate.
+    #[must_use]
+    pub fn with_tokenizer(mut self, tokenizer: Arc<dyn Tokenizer>) -> Self {
+        self.tokenizer = Some(tokenizer);
+        self
+    }
+
+    /// Writes the text of each group with a function of the program. It can use [`default_text`](Self::default_text) too.
+    #[must_use]
+    pub fn with_text(
+        mut self,
+        writer: impl Fn(&GroupRef<'_>) -> String + Send + Sync + 'static,
+    ) -> Self {
+        self.writer = Some(Arc::new(writer));
+        self
+    }
+
+    /// The text that the strategy writes without a function of the program: `[Tool results: get_weather: sunny]`.
+    #[must_use]
+    pub fn default_text(group: &GroupRef<'_>) -> String {
+        short_text(&results(group))
     }
 
     pub(super) fn keeping(mut self, keep_last_tool_call_groups: usize) -> Self {
@@ -46,12 +79,21 @@ impl ToolResultCompactionStrategy {
     }
 
     pub(super) fn decide(&self, groups: &mut Groups<'_>) {
+        if !self.bounds.is_due(groups) {
+            return;
+        }
         for index in older_tool_groups(groups, self.keep_last, &self.pins) {
+            if self.bounds.is_done(groups) {
+                return;
+            }
             let Some(group) = groups.get(index).filter(|group| !group.has_open_call()) else {
                 continue;
             };
             let id = format!("tool_summary_{}", group.id());
-            let text = short_text(&results(&group));
+            let text = match &self.writer {
+                Some(writer) => writer(&group),
+                None => Self::default_text(&group),
+            };
             groups.summarize_all(&[index], id, text, reason::TOOL_RESULT);
         }
     }

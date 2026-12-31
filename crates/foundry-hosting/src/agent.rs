@@ -109,6 +109,7 @@ impl ExtraFields {
             let text = format!("{text} Supply parse_input to consume them.");
             return Err(InvalidHostedRequest::new(text));
         }
+        // Safe in a log: `escape_debug` is about the names of fields, at most 500 letters, and has no value of a field.
         tracing::warn!(
             count,
             "{} They will be ignored. Supply parse_input to consume them.",

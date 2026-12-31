@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use agent_framework_core::telemetry::{Telemetry, error_name};
+use agent_framework_core::telemetry::{Telemetry, error_name, log_text};
 use agent_framework_core::types::{Error, ErrorKind};
 use http::StatusCode;
 use serde_json::{Value, json};
@@ -116,7 +116,7 @@ impl HostError {
         if error.kind() == ErrorKind::Cancelled {
             tracing::debug!("a run was stopped");
         } else if Telemetry::process().is_sensitive() {
-            tracing::error!(kind = %error_name(error), %error, "a run failed");
+            tracing::error!(kind = %error_name(error), error = %log_text(error), "a run failed");
         } else {
             tracing::error!(kind = %error_name(error), "a run failed");
         }

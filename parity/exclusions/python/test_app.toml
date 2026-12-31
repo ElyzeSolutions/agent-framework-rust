@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "Only a second form of the call for programs that were written before the one of today. This crate never had it."
+tests = [
+  "azurefunctions/tests/test_app.py::TestGetAgent::test_rejects_the_one_argument_compatibility_context",
+]
+
+[[exclude]]
+reason = "Here an entity without a saved text has no state, so the answer is not ready yet. The scheduler gives no other sign, and a deleted conversation is the same."
+tests = [
+  "azurefunctions/tests/test_app.py::TestStateReaderIntegration::test_existing_entity_without_readable_state_is_a_read_error",
+]

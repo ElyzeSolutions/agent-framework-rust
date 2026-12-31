@@ -163,7 +163,7 @@ impl Core {
             let cause = cause.into_error(ErrorKind::Tool, "Failed to set the log level.");
             tracing::warn!(
                 server = self.settings.name,
-                cause = self.trace.log_text(&cause),
+                cause = %self.trace.log_text(&cause),
                 "the MCP server did not take the log level"
             );
         }

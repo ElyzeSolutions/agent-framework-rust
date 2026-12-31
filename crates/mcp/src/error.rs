@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use agent_framework_core::types::{Error, ErrorKind};
+use agent_framework_core::types::{Error, ErrorKind, ServiceFacts};
 use serde_json::Value;
 
 /// The code of JSON-RPC for a method that the server does not know.
@@ -36,6 +36,9 @@ pub enum McpError {
     /// A long call did not end in [`TaskOptions::max_time`](crate::TaskOptions::max_time). The server got a request to cancel it.
     #[error("the long call did not end within {} seconds and was cancelled", .0.as_secs_f64())]
     TaskTimedOut(Duration),
+    /// The pages of a list did not all arrive in [`discovery_timeout`](crate::McpServerBuilder::discovery_timeout). The old list stays.
+    #[error("the lists of the MCP server did not load within {} seconds", .0.as_secs_f64())]
+    DiscoveryTimedOut(Duration),
     /// The server does not accept the credentials. The person must sign in again.
     #[error("the MCP server needs a new sign-in")]
     SignInNeeded {
@@ -107,6 +110,7 @@ impl McpError {
             Self::Rpc { .. } => "rpc_error",
             Self::TimedOut(_) => "timeout",
             Self::TaskTimedOut(_) => "task_timeout",
+            Self::DiscoveryTimedOut(_) => "discovery_timeout",
             Self::SignInNeeded { .. } => "sign_in_needed",
             Self::Forbidden { .. } => "forbidden",
             Self::Http { .. } => "http_error",
@@ -117,7 +121,16 @@ impl McpError {
 
     /// The error of the framework, with this one as its source.
     pub(crate) fn into_error(self, kind: ErrorKind, message: impl Into<String>) -> Error {
-        Error::new(kind, message).with_source(self)
+        let (status, code) = match &self {
+            Self::Http { status, .. } => (Some(*status), None),
+            Self::Rpc { code, .. } => (None, Some(code.to_string())),
+            _ => (None, None),
+        };
+        let facts =
+            ServiceFacts::new(status).with_code(Some(code.as_deref().unwrap_or(self.name())));
+        Error::new(kind, message)
+            .with_detail(facts)
+            .with_source(self)
     }
 }
 

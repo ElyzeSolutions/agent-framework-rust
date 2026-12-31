@@ -4,8 +4,9 @@ use std::time::Duration;
 
 use http::HeaderMap;
 use opentelemetry_sdk::Resource;
+use opentelemetry_sdk::metrics::Temporality;
 
-use crate::otlp::{Compression, Protocol, Signal, Target};
+use crate::otlp::{Compression, Protocol, Signal, Target, Tls};
 
 /// What [`Setup::start`](crate::Setup::start) makes from the values of the program and the variables. A program can look at it first.
 #[derive(Debug, Clone)]
@@ -28,5 +29,7 @@ pub(crate) fn vs_code(port: u16) -> impl Iterator<Item = Target> {
         headers: HeaderMap::new(),
         timeout: Duration::from_secs(10),
         compression: Compression::None,
+        tls: Tls::default(),
+        temporality: Temporality::default(),
     })
 }

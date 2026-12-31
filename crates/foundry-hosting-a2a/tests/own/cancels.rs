@@ -28,7 +28,7 @@ async fn a_canceled_question_takes_no_answer() {
     let other = container(ActingAgent::saying("unused"), &stores);
     let canceled = other.cancel(&task).await;
     assert_eq!(state(&canceled), "TASK_STATE_CANCELED");
-    assert!(request_ids(&canceled).is_empty());
+    assert_eq!(request_ids(&canceled), [] as [String; 0]);
     caller.refused(on(&task, decide(&ids, true))).await;
     // Neither does the question count in a new task of the conversation.
     let next = caller.send(beside(&task, text("hello"))).await;

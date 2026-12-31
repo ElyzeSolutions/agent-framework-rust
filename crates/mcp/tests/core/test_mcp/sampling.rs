@@ -282,7 +282,10 @@ async fn test_mcp_tool_sampling_callback_returns_tool_use_results() {
 #[tokio::test]
 async fn test_mcp_tool_logging_callback_logs_at_requested_level() {
     let (recorder, _guard) = Recorder::start();
-    let fake = connected(None).await;
+    let fake = FakeServer::new();
+    // The server can write anything into a line, so the text needs the word of the program.
+    let server = fake.builder().traces_sensitive_data(true).build().unwrap();
+    server.connect(&Values::new()).await.unwrap();
     for (level, expected) in [("warning", Level::WARN), ("debug", Level::DEBUG)] {
         let data = json!(format!("be careful with {level}"));
         fake.tell(Notice::Log {

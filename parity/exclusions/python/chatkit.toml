@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "A widget is a JSON value here, so to write it cannot fail."
+tests = ["chatkit/tests/test_converter.py::TestThreadItemConverter::test_widget_to_input_serialization_failure_returns_none"]
+
+[[exclude]]
+reason = "The test gives a Python object with an attribute in place of the JSON object of ChatKit. The name in the JSON object has its own test."
+tests = ["chatkit/tests/test_converter.py::TestThreadItemConverter::test_tag_to_message_content_prefers_name_attribute"]

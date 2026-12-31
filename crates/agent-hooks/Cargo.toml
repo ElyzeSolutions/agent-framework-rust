@@ -1,0 +1,36 @@
+[package]
+name = "agent-framework-rust-agent-hooks"
+description = "The agent hooks contract (AGENT-HOOKS-0.1) as middleware of Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_agent_hooks"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-engine.workspace = true
+agent-framework-rust-transcript.workspace = true
+# The contract itself: the points, the verdicts, how several of them are combined, and the records. It is a beta, and a new one can
+# change the contract, so a program gets exactly this one.
+agent-hooks-sdk = { version = "=0.1.0-beta.3", features = ["tokio-timeout"] }
+async-trait.workspace = true
+futures-util.workspace = true
+serde_json.workspace = true
+# One event at a time, the end of a run that somebody dropped, and the time limit of a resolver.
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-core = { workspace = true, features = ["testkit"] }
+agent-framework-rust-testkit.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
+
+[lints]
+workspace = true

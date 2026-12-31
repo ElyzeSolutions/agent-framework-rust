@@ -5,6 +5,7 @@ use std::panic::AssertUnwindSafe;
 use std::time::Duration;
 
 use agent_framework_core::BoxFuture;
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::Result;
 use futures_util::FutureExt as _;
 
@@ -73,7 +74,7 @@ async fn call(handler: Handler) {
         .await;
     match done {
         Ok(Ok(())) => {}
-        Ok(Err(error)) => tracing::error!(%error, "A shutdown handler failed."),
+        Ok(Err(error)) => tracing::error!(error = %log_text(&error), "A shutdown handler failed."),
         Err(_) => tracing::error!("A shutdown handler failed. It panicked."),
     }
 }

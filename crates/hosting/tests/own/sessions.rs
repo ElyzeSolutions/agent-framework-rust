@@ -216,7 +216,7 @@ async fn a_session_for_one_run_never_reaches_the_store() {
 
 #[test]
 fn a_server_can_ask_whether_the_agent_has_a_name() {
-    let agent = ActingAgent::saying("ok");
+    let agent = ActingAgent::saying("ok").with_info(|info| info.name = None);
     assert_eq!(AgentState::new(agent.clone()).given_name(), None);
     let agent = agent.with_info(|info| info.name = Some("a".into()));
     assert_eq!(AgentState::new(agent).given_name(), Some("a"));

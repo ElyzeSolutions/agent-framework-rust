@@ -10,7 +10,8 @@ use agent_framework_testkit::{Act, ActingAgent, Logs, Recorder, text_updates};
 use serde_json::json;
 
 use super::host;
-use crate::support::{Caller, Reader, Sessions, delta, done, events, until};
+use crate::support::sessions::Sessions;
+use crate::support::{Caller, Reader, delta, done, events, until};
 
 fn secret(text: &str) -> Error {
     Error::new(ErrorKind::ChatClient, text)

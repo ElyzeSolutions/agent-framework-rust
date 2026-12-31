@@ -6,8 +6,9 @@ use std::time::{Duration, Instant};
 use agent_framework_core::transcript::MessageList;
 use agent_framework_core::types::{Content, Error, ErrorKind, Message, Result};
 use agent_framework_core::{
-    BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo, Compaction, CompactionStrategy,
-    RunEvent, RunObserver, Session, Verdict,
+    BoxFuture, ChatClient, ChatContext, ChatRequest, ChatStream, ClientInfo, Compaction,
+    CompactionStrategy, Middleware, MiddlewareFuture, MiddlewareSet, Next, RunEvent, RunObserver,
+    Session, Verdict,
 };
 use agent_framework_testkit::{
     Events, FakeClient, ManualClock, Play, Reply, answer, failing_tool, options, partial, results,
@@ -112,6 +113,57 @@ async fn it_sees_what_compaction_saves() {
         "model ended: 0 calls",
     ];
     assert_eq!(events.names(), expected);
+}
+
+/// Middleware that fails after the answer of the service. The program must know that the service has the messages.
+struct FailsLate;
+
+impl Middleware<ChatContext> for FailsLate {
+    fn handle<'a>(
+        &'a self,
+        call: &'a mut ChatContext,
+        next: Next<'a, ChatContext>,
+    ) -> MiddlewareFuture<'a, ChatContext> {
+        Box::pin(async move {
+            next.run(call).await?;
+            call.response().await?;
+            Err(Error::new(ErrorKind::Middleware, "audit failed").into())
+        })
+    }
+}
+
+#[tokio::test]
+async fn it_knows_if_the_service_gave_its_complete_answer() {
+    let refused = || Reply::from(Error::new(ErrorKind::ChatClient, "too busy"));
+    let good = || {
+        let mut answer = say("done");
+        answer.conversation_id = Some("S1".to_owned());
+        Reply::from(answer)
+    };
+    let with_audit = || MiddlewareSet::new().with_chat(FailsLate);
+    for (reply, middleware, expected) in [
+        (good(), MiddlewareSet::new(), (true, Some("S1"))),
+        (good(), with_audit(), (true, Some("S1"))),
+        (refused(), MiddlewareSet::new(), (false, None)),
+        (refused(), with_audit(), (false, None)),
+    ] {
+        let client = FakeClient::new([reply]);
+        let events = Events::new();
+        let play = Play::new(&client, options(&[])).request(|request| {
+            request.observer = Some(Arc::new(events.clone()));
+            request.middleware = middleware;
+        });
+        let _ = play.whole().await;
+        let Some(RunEvent::ModelCallEnded {
+            is_answered,
+            conversation_id,
+            ..
+        }) = events.all().pop()
+        else {
+            panic!("the call has an end");
+        };
+        assert_eq!((is_answered, conversation_id.as_deref()), expected);
+    }
 }
 
 /// The client learns of the observer from the values of the call.

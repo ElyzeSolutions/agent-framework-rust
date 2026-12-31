@@ -1,0 +1,19 @@
+[[exclude]]
+reason = "Python turns the structured value of an answer into an object of a Pydantic class, and a marker beside the answer says how to write that object again. Here the value stays the JSON that the agent gave, so there is no marker and no second form."
+tests = [
+  "durabletask/tests/test_shared_value_policy.py::test_invalid_policy_fails_without_mutation",
+  "durabletask/tests/test_shared_value_policy.py::test_value_marker_cannot_bypass_a_legacy_approval_format",
+  "durabletask/tests/test_shared_value_policy.py::test_marker_lookalikes_in_business_data_do_not_enable_policy",
+  "durabletask/tests/test_shared_value_policy.py::test_valid_policy_survives_explicit_shared_codec_conversion",
+  "durabletask/tests/test_shared_value_policy.py::test_invalid_policy_in_shared_profile_fails_only_targeted_projection",
+  "durabletask/tests/test_shared_value_policy.py::test_policy_survives_serialization_after_successful_typed_conversion",
+  "durabletask/tests/test_shared_value_policy.py::test_serialization_cannot_change_shared_value_or_presence",
+]
+
+[[exclude]]
+reason = "A Python answer can hold the format that somebody asked for, and it parses its text later with it. Here only the caller has the format."
+tests = [
+  "durabletask/tests/test_shared_value_policy.py::test_value_policy_rejects_embedded_format_before_untyped_delivery",
+  "durabletask/tests/test_shared_value_policy.py::test_embedded_format_restriction_is_by_presence_not_value",
+  "durabletask/tests/test_shared_value_policy.py::test_unmarked_embedded_format_retains_legacy_lazy_parsing",
+]

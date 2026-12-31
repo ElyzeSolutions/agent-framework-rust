@@ -32,7 +32,7 @@ pub fn texts(client: &FakeClient) -> Vec<Vec<String>> {
 pub fn recording() -> FakeClient {
     let reply = Reply::decide(|request| {
         let last = request.messages.entries().last();
-        let text = last.map(|entry| entry.message.text()).unwrap_or_default();
+        let text = last.map_or_default(|entry| entry.message.text());
         say(format!("response: {text}"))
     });
     FakeClient::new(vec![reply; 64])

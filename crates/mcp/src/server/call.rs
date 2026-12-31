@@ -123,17 +123,10 @@ impl Core {
                 known = connection.catalog().find(RemoteKind::Tool, name);
             }
             let remote = listed.map(|listed| listed.remote).or(known.as_deref());
-            let extra = &self.settings.extra_arguments;
+            let rules = &self.settings.arguments;
             let request = NamedRequest {
                 name: name.to_owned(),
-                arguments: arguments::for_server(
-                    name,
-                    remote,
-                    extra,
-                    &self.settings.forwarded_values,
-                    values,
-                    given,
-                ),
+                arguments: rules.for_tool(name, remote, values, given)?,
                 meta: arguments::meta(values, self.settings.trace_context.as_ref(), remote)?,
                 answers: None,
             };
@@ -184,11 +177,12 @@ impl Core {
     }
 
     /// Fills a prompt and gives its text and the security label of the server. A text that the program cannot read is an error of its
-    /// own, because the label counts for this error too.
+    /// own, because the label counts for this error too. `listed` is the prompt of a run, as in [`call_tool`](Self::call_tool).
     pub(crate) async fn get_prompt(
         self: &Arc<Self>,
         name: &str,
-        arguments: JsonMap,
+        listed: Option<&RemoteTool>,
+        given: JsonMap,
         values: &Values,
     ) -> Result<(Result<String>, Option<serde_json::Value>)> {
         if !self.settings.load_prompts {
@@ -200,9 +194,18 @@ impl Core {
         let span = self.trace.span("prompts/get", Subject::Prompt(name));
         let call = async {
             let connection = self.connection(values).await?;
+            let rules = &self.settings.arguments;
+            let mut known = None;
+            if listed.is_none() && !rules.forced.is_empty() {
+                // The list says whether the prompt has an argument that only the program may give.
+                self.load_missing(&connection, &[RemoteKind::Prompt])
+                    .await?;
+                known = connection.catalog().find(RemoteKind::Prompt, name);
+            }
+            let remote = listed.or(known.as_deref());
             let request = McpRequest::GetPrompt(NamedRequest {
                 name: name.to_owned(),
-                arguments,
+                arguments: rules.for_prompt(name, remote, values, given)?,
                 meta: None,
                 answers: None,
             });

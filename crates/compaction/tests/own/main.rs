@@ -8,6 +8,7 @@ mod logs;
 
 mod approvals;
 mod chance;
+mod conditions;
 mod context;
 mod failures;
 mod groups;

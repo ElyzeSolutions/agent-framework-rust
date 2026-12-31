@@ -126,6 +126,10 @@ fn wrapped(mut input: Value, argument: &str) -> JsonMap {
         Some(fields) if !has_own_root => fields.remove("$defs"),
         _ => None,
     };
+    // The title is the name of the Rust type, and the argument has a name already.
+    if let Some(fields) = input.as_object_mut() {
+        fields.remove("title");
+    }
     let mut properties = JsonMap::new();
     properties.insert(argument.to_owned(), input);
     let mut schema = JsonMap::new();
@@ -174,6 +178,7 @@ impl WorkflowMcpTool {
         let text =
             "The first executor of the workflow does not take the input type of its MCP tool.";
         // The caller learns nothing about it, so the author reads it here.
+        // Safe in a log: `text` is written above.
         tracing::error!("{text}");
         Err(Error::new(ErrorKind::InvalidValue, text))
     }
@@ -227,7 +232,7 @@ impl WorkflowMcpTool {
         self.0.schema.check(&arguments)?;
         let input = match &self.0.argument {
             // The schema says that it is there.
-            Some(name) => arguments.get_mut(name).map(Value::take).unwrap_or_default(),
+            Some(name) => arguments.get_mut(name).map_or_default(Value::take),
             None => arguments,
         };
         let workflow = match self.workflow().await {

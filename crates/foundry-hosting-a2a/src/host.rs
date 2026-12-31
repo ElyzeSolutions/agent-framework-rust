@@ -114,12 +114,11 @@ impl A2AHost {
 
 impl Protocol for A2AHost {
     fn install(self, server: FoundryServer) -> Result<FoundryServer> {
-        let (sessions, names) = match self.sessions {
-            Some(sessions) => (sessions, ""),
-            None => {
-                let config = server.config().now();
-                (sessions(self.state.clone(), &config)?, OWN_NAMES)
-            }
+        let (sessions, names) = if let Some(sessions) = self.sessions {
+            (sessions, "")
+        } else {
+            let config = server.config().now();
+            (sessions(self.state.clone(), &config)?, OWN_NAMES)
         };
         let job = Job::Agent(AgentJob {
             agent: self.agent,

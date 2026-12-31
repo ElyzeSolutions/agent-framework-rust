@@ -7,7 +7,8 @@ use agent_framework_foundry_hosting::AgentSource;
 use agent_framework_foundry_hosting_invocations::{InvocationRequest, InvocationsHost};
 use agent_framework_workflows::{Context, Executor, WorkflowAgent, WorkflowBuilder};
 
-use crate::support::{Caller, Sessions};
+use crate::support::Caller;
+use crate::support::sessions::Sessions;
 
 fn workflow_agent() -> WorkflowAgent {
     let echo = |messages: Vec<Message>, context: Context<(), String>| async move {

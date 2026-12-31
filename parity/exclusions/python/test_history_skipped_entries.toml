@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "Two entries of a state cannot share one message object."
+tests = [
+  "durabletask/tests/test_history_skipped_entries.py::test_aliased_replayable_and_skipped_occurrences_reject_before_any_identity_repair",
+  "durabletask/tests/test_history_skipped_entries.py::test_aliased_nonreplayable_occurrences_reject_without_mutating_storage",
+]

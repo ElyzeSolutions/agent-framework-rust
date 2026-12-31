@@ -53,7 +53,7 @@ async fn a_stop_at_each_request_to_the_store_leaves_a_clear_state() {
             let mut run = host.prepare(countdown(), answer("one")).await?;
             finish::<i64>(&mut run, WorkflowTurn::input(1_i64)).await
         };
-        let stopped = tokio::time::timeout(Duration::from_millis(100), work).await;
+        let stopped = tokio::time::timeout(Duration::from_millis(100), Box::pin(work)).await;
         host.stores.unhook();
         if stopped.is_ok() {
             break;

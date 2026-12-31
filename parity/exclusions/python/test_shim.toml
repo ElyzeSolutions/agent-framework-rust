@@ -1,0 +1,18 @@
+[[exclude]]
+reason = "Checks that a Python class has the methods of a protocol. The Rust compiler checks it."
+tests = [
+  "durabletask/tests/test_shim.py::TestDurableAISupportsAgentRunCompliance::test_agent_implements_protocol",
+]
+
+[[exclude]]
+reason = "The same as the test with both ids: in Rust the caller makes the session with the ids that it wants."
+tests = [
+  "durabletask/tests/test_shim.py::TestDurableAIAgentSessionManagement::test_get_session_without_session_id",
+]
+
+[[exclude]]
+reason = "Checks that a Python class is abstract. Rust has two types for the two places, and no common base."
+tests = [
+  "durabletask/tests/test_shim.py::TestDurableAgentProviderInterface::test_provider_cannot_be_instantiated",
+  "durabletask/tests/test_shim.py::TestDurableAgentProviderInterface::test_provider_defines_get_agent_method",
+]

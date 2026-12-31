@@ -1,7 +1,7 @@
 //! The requests and answers have the form of recorded calls to the service of `OpenAI`.
 
 use agent_framework_core::types::{Content, Error, ErrorKind};
-use agent_framework_core::{ResponseFormat, ToolChoice};
+use agent_framework_core::{ResponseFormat, Tool, ToolChoice};
 use agent_framework_testkit::{Act, ActingAgent, text_updates};
 use serde_json::{Value, json};
 
@@ -234,7 +234,7 @@ async fn tools_serialization_deserialization_async() {
     assert_eq!(message["content"], Value::Null);
     assert_eq!(answer["usage"]["total_tokens"], 43);
     let request = agent.requests().remove(0);
-    let names = request.options.tools.iter().map(|tool| tool.name());
+    let names = request.options.tools.iter().map(Tool::name);
     assert_eq!(names.collect::<Vec<_>>(), ["get_weather", "get_time"]);
 }
 

@@ -1,5 +1,6 @@
 //! Stored conversations.
 
+mod builder;
 mod key;
 mod overlap;
 mod results;
@@ -11,6 +12,7 @@ use serde_json::Value;
 
 use crate::json::{first_text, is_filled};
 
+pub use builder::SnapshotBuilder;
 pub use key::{ThreadKey, session_id};
 pub use overlap::extend_history;
 pub use results::place_results;

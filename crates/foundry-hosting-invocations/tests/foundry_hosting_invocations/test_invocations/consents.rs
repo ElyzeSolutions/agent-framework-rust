@@ -9,8 +9,9 @@ use agent_framework_foundry_hosting_invocations::{InvocationRequest, Invocations
 use agent_framework_testkit::{Act, ActingAgent};
 
 use super::host;
+use crate::support::Caller;
+use crate::support::sessions::Sessions;
 use crate::support::tools::{CONSENT_LINK, agent, connect, has_keys, script};
-use crate::support::{Caller, Sessions};
 
 const OTHER_LINK: &str = "https://consent.example.com/authorize";
 

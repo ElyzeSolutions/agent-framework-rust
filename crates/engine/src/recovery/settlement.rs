@@ -122,7 +122,7 @@ impl Settlement {
     /// All messages in the order of the conversation.
     ///
     /// A segment that starts with results answers calls that a history has. No service takes another message between a call and its
-    /// result. So decisions of a person go before these results, and everything else goes behind them.
+    /// result. So decisions of a person and calls go before these results, and everything else goes behind them.
     pub(super) fn restore(&self) -> Vec<Message> {
         let mut restored = Vec::new();
         for run in &self.runs {
@@ -132,7 +132,7 @@ impl Settlement {
                 .messages
                 .split_at_checked(answered)
                 .unwrap_or((&[], &run.messages));
-            let is_first = |message: &Message| answers.is_empty() || has_only_answers(message);
+            let is_first = |message: &Message| answers.is_empty() || goes_first(message);
             let input = || run.input_messages.iter();
             restored.extend(input().filter(|message| is_first(message)).cloned());
             restored.extend_from_slice(answers);
@@ -170,10 +170,13 @@ impl Settlement {
     }
 }
 
-fn has_only_answers(message: &Message) -> bool {
-    message.contents.iter().all(|content| {
+fn goes_first(message: &Message) -> bool {
+    let is_answer = |content: &Content| {
         content.as_approval_response().is_some() || content.as_function_result().is_some()
-    })
+    };
+    let contents = &message.contents;
+    let mut calls = contents.iter().filter_map(Content::as_function_call);
+    contents.iter().all(is_answer) || calls.next().is_some()
 }
 
 /// A record that cannot be read is an error. Without the error, the next run would take its results for new, or run a tool again.
@@ -289,6 +292,31 @@ pub(super) fn forget<'a>(
         session.remove(keys::SETTLEMENT);
     }
     Ok(())
+}
+
+/// Removes the results that a history has, with everything before them in their run. Gives what is left.
+pub(super) fn forget_stored(
+    session: &Session,
+    is_stored: impl Fn(&Message) -> bool,
+) -> Result<Vec<Message>> {
+    let left = session
+        .update(keys::SETTLEMENT, |record: &mut Settlement| {
+            for run in &mut record.runs {
+                if let Some(last) = run.messages.iter().rposition(&is_stored) {
+                    run.input_messages.clear();
+                    run.messages.drain(..=last);
+                }
+            }
+            record
+                .runs
+                .retain(|run| !(run.input_messages.is_empty() && run.messages.is_empty()));
+            record.restore()
+        })
+        .map_err(damaged)?;
+    if left.is_empty() {
+        session.remove(keys::SETTLEMENT);
+    }
+    Ok(left)
 }
 
 /// True when the record has only texts. They come from an earlier run that somebody stopped, or from the person in this run.

@@ -7,7 +7,7 @@ use agent_framework_core::Values;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use serde_json::Value;
 
-use crate::RemoteTool;
+use crate::{RemoteKind, RemoteTool};
 
 /// The key of data beside the arguments.
 pub(crate) const META: &str = "_meta";
@@ -114,6 +114,23 @@ impl ArgumentRules {
             }
         }
         Ok(result)
+    }
+
+    /// The names of the arguments that only the program gives to this tool or prompt.
+    pub(crate) fn forced_for(&self, remote: &RemoteTool) -> BTreeSet<String> {
+        let name = remote.remote_name();
+        let is_extra = |argument: &str| {
+            remote.kind() == RemoteKind::Tool && self.extra.contains(name, argument)
+        };
+        let forced = self
+            .forced
+            .iter()
+            .filter(|argument| remote.declares(argument) || is_extra(argument));
+        let is_meta = |argument: &str| remote.kind() == RemoteKind::Tool && argument == META;
+        forced
+            .filter(|argument| !is_meta(argument))
+            .cloned()
+            .collect()
     }
 
     /// The arguments for a prompt. All go out, and only the program gives the forced ones. The protocol has only texts here.

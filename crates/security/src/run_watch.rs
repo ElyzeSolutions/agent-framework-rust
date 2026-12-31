@@ -5,19 +5,24 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use agent_framework_core::transcript::{Entry, MessageKey, MessageList, Origin};
 use agent_framework_core::types::{
-    ChatResponse, ChatResponseUpdate, Content, ContentKind, Error, ErrorKind, Message, Result,
+    ChatResponse, ChatResponseUpdate, Content, ContentKind, Error, ErrorKind, Message, Result, Role,
 };
 use agent_framework_core::{
     BoxFuture, ChatContext, Middleware, MiddlewareFuture, Next, Session, StreamWatch, Turn, keys,
 };
+use agent_framework_engine::STOPPED_ANSWER;
+use serde_json::Value;
 
 use crate::memory::{News, all_hashes, hashes, of_conversation, of_token};
 use crate::provider::Labeler;
 use crate::replay::Reader;
-use crate::{Label, Scope};
+use crate::{Confidentiality, Integrity, Label, Scope};
 
 const NO_ORIGIN: &str =
     "Cannot label a compacted message without verified context provider inputs.";
+
+/// The name for the source of the messages that come while a run works.
+pub(crate) const LATE_MESSAGES: &str = "late_messages";
 
 /// Knows which labels the messages of the providers have.
 pub(crate) struct Sources {
@@ -72,20 +77,24 @@ struct Round<'a> {
 impl<'a> Round<'a> {
     fn read(&mut self, entry: &'a Entry, is_restored: bool) -> Result<()> {
         let message = &*entry.message;
+        // What a middleware of the program adds is gone after the call. It is trusted, unless it says something else about itself.
         match &entry.origin {
-            // A middleware of the program adds it, and it is gone after the call.
-            Origin::ThisCall => Ok(()),
-            Origin::Run => self.reader.cover([message]),
+            Origin::ThisCall => self.reader.claimed(message),
+            // A middleware made a list of its own.
+            Origin::Input if self.turn.is_none() && entry.key().is_none() => {
+                self.reader.claimed(message)
+            }
+            Origin::Run => own(&mut self.reader, message),
             // The loop has it already, so the start of the run read it.
             Origin::Input if self.turn.is_none() => self.reader.cover([message]),
-            // What a failed run of this session left. Its label was written before.
             Origin::History(id) if **id == *keys::SETTLEMENT && is_restored => {
-                self.reader.cover([message])
+                left(&mut self.reader, message)
             }
             Origin::Input => {
                 self.strangers.push(message);
                 self.sources.add_input(message)
             }
+            Origin::Late => self.late(message),
             Origin::History(id) => self.provided(id, message, true),
             Origin::Context(id) => self.provided(id, message, false),
         }
@@ -111,6 +120,20 @@ impl<'a> Round<'a> {
                 self.reader.cover([message])
             }
         }
+    }
+
+    /// A program can put a text into a run from anywhere, so it counts as a message of a provider.
+    fn late(&mut self, message: &Message) -> Result<()> {
+        if let Some(labeler) = &self.sources.labeler {
+            self.reader
+                .news
+                .labels
+                .push(labeler(LATE_MESSAGES, message));
+            // A history can save it, and give it to the next call.
+            self.sources.add_input(message)?;
+            return self.reader.cover([message]);
+        }
+        self.reader.provided(message)
     }
 
     fn asked(
@@ -144,8 +167,6 @@ impl<'a> Round<'a> {
 pub(crate) struct RunWatch {
     scope: Scope,
     session: Session,
-    /// The label of what a service did itself.
-    hosted: Label,
     seen: Mutex<Seen>,
 }
 
@@ -158,7 +179,6 @@ impl RunWatch {
     /// Reads the messages that the run starts with.
     pub(crate) fn start(
         scope: Scope,
-        hosted: Label,
         mut sources: Sources,
         turn: &Turn,
         messages: &MessageList,
@@ -179,7 +199,6 @@ impl RunWatch {
         Ok(Self {
             scope,
             session: turn.session.clone(),
-            hosted,
             seen: Mutex::new(Seen { keys, sources }),
         })
     }
@@ -226,7 +245,7 @@ impl Middleware<ChatContext> for RunWatch {
             next.run(context).await?;
             let watch = ReplyWatch {
                 scope: self.scope.clone(),
-                hosted: self.hosted.clone(),
+                has_work_of_service: false,
             };
             context.change_reply(|reply| reply.watch(watch));
             Ok(())
@@ -237,10 +256,85 @@ impl Middleware<ChatContext> for RunWatch {
 /// Reads a reply before a tool of it can start.
 struct ReplyWatch {
     scope: Scope,
-    hosted: Label,
+    /// The label has the work of the service in this reply already.
+    has_work_of_service: bool,
+}
+
+/// The label of work that a service did itself. The defaults for the tools of the program say nothing about it: a stranger wrote the
+/// page, and the service put data of the conversation into its search.
+fn of_service() -> Label {
+    Label::new(Integrity::Untrusted, Confidentiality::Private)
+}
+
+/// Reads a message that this conversation made. A reply was read when it came, and the tracker saw each result. So nothing changes,
+/// unless somebody else put the message there.
+pub(crate) fn own(reader: &mut Reader<'_>, message: &Message) -> Result<()> {
+    if reader.is_known(message)? {
+        return Ok(());
+    }
+    if has_work_of_service(message) {
+        reader.news.labels.push(of_service());
+    }
+    reader.claimed(message)?;
+    reader.cover([message])
+}
+
+/// Reads a message that the last run left when it ended too early. Most of them are messages of this conversation. But a run can end before
+/// anybody read its input, and then the message is still the one of a client.
+fn left(reader: &mut Reader<'_>, message: &Message) -> Result<()> {
+    // Only the framework sets the mark: the start of an answer. Nobody noted it, because the reply had no end.
+    let is_half = message.additional_properties.get(STOPPED_ANSWER) == Some(&Value::Bool(true));
+    if !is_half {
+        let mut unread = message.clone();
+        unread.contents.clear();
+        for content in &message.contents {
+            let is_seen = message.role == Role::TOOL && is_result(content);
+            if !is_seen && !is_noted(reader, message, content)? {
+                unread.contents.push(content.clone());
+            }
+        }
+        if !unread.contents.is_empty() {
+            let label = reader.labels_of(&[&unread])?;
+            reader.news.labels.push(label);
+        }
+    }
+    own(reader, message)
+}
+
+/// True when the label covers a content, also when the run gave it the name of the agent, an id or the mark of a request since then.
+fn is_noted(reader: &Reader<'_>, message: &Message, content: &Content) -> Result<bool> {
+    let mut plain = content.clone();
+    plain.user_input_request = false;
+    if let Some(call) = plain.as_function_call_mut() {
+        call.id = None;
+    }
+    for author in [message.author_name.clone(), None] {
+        for content in [content, &plain] {
+            let mut one = Message::new(message.role.clone(), vec![content.clone()]);
+            one.author_name.clone_from(&author);
+            if reader.is_known(&one)? {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 impl ReplyWatch {
+    /// Reads a part before anybody gets it. A reader can stop here, and then the session keeps the part.
+    fn see(&mut self, update: &ChatResponseUpdate) -> Result<()> {
+        if self.has_work_of_service || !update.contents.iter().any(is_hosted) {
+            return Ok(());
+        }
+        let labels = vec![of_service()];
+        self.scope.learn_more(News {
+            labels,
+            ..News::default()
+        })?;
+        self.has_work_of_service = true;
+        Ok(())
+    }
+
     fn read(&self, response: &ChatResponse) -> Result<()> {
         let mut news = News::default();
         for message in &response.messages {
@@ -248,7 +342,7 @@ impl ReplyWatch {
         }
         let mut contents = response.messages.iter().flat_map(|one| &one.contents);
         if contents.any(is_hosted) {
-            news.labels.push(self.hosted.clone());
+            news.labels.push(of_service());
         }
         let id = response.conversation_id.as_deref().map(of_conversation);
         let token = response.continuation_token.as_ref().map(of_token);
@@ -258,10 +352,32 @@ impl ReplyWatch {
 }
 
 impl StreamWatch<ChatResponseUpdate, ChatResponse> for ReplyWatch {
+    fn update(&mut self, update: ChatResponseUpdate) -> BoxFuture<'_, Result<ChatResponseUpdate>> {
+        let end = self.see(&update).map(|()| update);
+        Box::pin(std::future::ready(end))
+    }
+
     fn end(&mut self, end: Result<ChatResponse>) -> BoxFuture<'_, Result<ChatResponse>> {
         let end = end.and_then(|response| self.read(&response).map(|()| response));
         Box::pin(std::future::ready(end))
     }
+}
+
+/// The result of a tool of this conversation, when the message is one of a tool.
+const fn is_result(content: &Content) -> bool {
+    matches!(
+        content.kind,
+        ContentKind::FunctionResult(_)
+            | ContentKind::ShellResult(_)
+            | ContentKind::ComputerResult(_)
+    )
+}
+
+/// True when a message has work of the service. The results of the tools of this conversation are messages of a tool.
+fn has_work_of_service(message: &Message) -> bool {
+    let is_of_tool = message.role == Role::TOOL;
+    let mut contents = message.contents.iter();
+    contents.any(|content| is_hosted(content) && !(is_of_tool && is_result(content)))
 }
 
 /// Work that the service did itself. The model read its result, and nobody here could hide it. A kind that is not known counts too.

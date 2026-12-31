@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use agent_framework_core::types::{Error, ErrorKind, JsonMap};
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, SET_BY_THE_PROGRAM};
 use agent_framework_core::{Tool, ToolError};
 use agent_framework_declarative::{
     FunctionCallRequest, FunctionCallResponse, ToolApprovalRequest, ToolApprovalResponse,
@@ -81,6 +81,22 @@ async fn an_approved_function_of_the_host_waits_for_both_answers() {
         .answer(&call.request_id, FunctionCallResponse::result("clicked"))
         .await;
     assert_eq!(ran.outputs(), ["clicked"]);
+}
+
+#[tokio::test]
+async fn a_question_says_which_arguments_the_program_sets() {
+    let tool = Tool::declaration("orders", "", json!({"type": "object"})).needs_approval();
+    let tool = tool.change(|spec| spec.forced_arguments = ["tenant".to_owned()].into());
+    let factory = WorkflowFactory::new().tool("orders", tool);
+    let given = json!({"city": "Basel", "tenant": "t-2"});
+    let definition = json!({"actions": [
+        {"kind": "InvokeFunctionTool", "functionName": "orders", "arguments": given},
+    ]});
+    let ran = Flow::with(factory, definition).run(json!({})).await;
+    let [question] = <[ToolApprovalRequest; 1]>::try_from(ran.requests()).unwrap();
+    assert_eq!(Value::from(question.arguments.clone()), given);
+    let expected = json!({"city": "Basel", "tenant": SET_BY_THE_PROGRAM});
+    assert_eq!(Value::from(question.shown_arguments()), expected);
 }
 
 /// A failure is a value of the workflow. Only an error after which nothing is safe ends the run.

@@ -31,6 +31,45 @@ new = [
   "DurableChatHistoryProviderTests.cs::DurableChatHistoryProviderTests::ProviderDoesNotReplayMetadataOnlyRequestEnvelopesAsync",
   "DurableChatHistoryProviderTests.cs::DurableChatHistoryProviderTests::ProviderPersistsButDoesNotReplayMetadataOnlyResponsesAsync",
   "DurableChatHistoryProviderTests.cs::DurableChatHistoryProviderTests::ProviderMigratesIdsBeforeReplayFilteringAsync",
+  # durabletask: the removal of an answer at the end of its time. Python removes it with the next turn.
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::SuccessfulRunSchedulesCleanupAndColdDueTurnPersistsUnavailableAsync",
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::OversizedRetentionSaturatesWithoutFailingAfterExecutionAsync",
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::ImportedExpiredOutcomesCleanWithoutModelOrDeletionAndStayUnavailableAsync",
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::EarlyStaleAndNewGenerationChecksUseCurrentDeadlineAndClockAsync",
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::EarlyScheduledChecksWithBackwardClockAdvanceSchedulingWithoutExpiringPayloadAsync",
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::CleanupReschedulesNearDeadlineWithPositiveDelayAndExpiresOnlyDueResultsAsync",
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::BatchCleanupPersistsEveryDueTransitionAndSchedulesOnlyNextDeadlineAsync",
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::SuccessfulLaterRunRecoversImportedExpiredResultsWithoutRefreshingTheirTtlAsync",
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::MissingEntityCleanupDoesNotRecreateStateOrCallFactoryAsync",
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::OldScheduledCleanupCannotExpireReusedCorrelationInNewGenerationAsync",
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::NoExpiryCleanupPreservesStateAndSchedulesNothingAsync",
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::CleanupRejectsUnknownVersionWithoutPromotionAsync",
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::CleanupNeverPromotesLegacyStateAsync",
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::InvalidStateOrSerializationFailureCannotPartiallyCleanAsync",
+  # durabletask: only one check for the end of an answer waits for a conversation. Python has no such check.
+  "AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::HundredNewRunsHaveExactlyOnePendingSignalAsync",
+  "AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::HundredDuplicateDeliveriesScheduleExactlyOneSuccessorAsync",
+  "AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::EarlierDeadlineSupersedesOnceAndLaterRunsReusePendingCheckAsync",
+  "AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::LaterReplacementKeepsEarlierCheckUntilItConsumesAndRotatesAsync",
+  "AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::OverdueFailedDeliveryRecoveryReplacesStuckTokenExactlyOnceAsync",
+  "AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::ClearedDeletedNonExpiringAndForeignGenerationsNeverReviveOldChainAsync",
+  "AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::InvalidFutureScheduleMetadataBlocksWritersBeforeModelButRemainsOpaqueForDeliveryAsync",
+  "AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::ScheduleMetadataUnknownFieldsAndOtherExtensionsSurviveRotationAndClearAsync",
+  "AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::FailedCleanupRetainsTokenAndRetryConsumesItExactlyOnceAsync",
+  "AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::LegacyStaleChecksHaveZeroSettersAndSignalsBeforeAndAfterReloadAsync",
+  "AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::DeletedAndRecreatedDefaultOffLegacyEntityRejectsOldGenerationAsync",
+  "AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::InputBearingNullIsNotExplicitRecoveryAsync",
+  "AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::InputBearingChecksDoNotHideMixedOrUnsupportedStateAsync",
+  "AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::ImportedOffsetDeadlinesPersistUtcScheduleAndSurviveReloadAsync",
+  # durabletask: the numbers about retention at the limits of the counter, and the list of their names.
+  "DurableAgentTelemetryTests.cs::DurableAgentTelemetryTests::SharedMeterAndInstrumentNamesMatchPythonContract",
+  "DurableAgentTelemetryTests.cs::DurableAgentTelemetryTests::BoundedCumulativeEvidenceDoesNotNarrowAttemptTelemetry",
+  "DurableAgentTelemetryTests.cs::DurableAgentTelemetryTests::CounterOverflowIsAtomicAndDoesNotReportRemovalTelemetry",
+  # durabletask: what the model gets from a saved conversation with failed turns, summaries and removed turns.
+  "AgentEntityHistoryTests.cs::AgentEntityHistoryTests::LegacyMigrationUsesProviderReplayWithoutDuplicatingCurrentRequestAsync",
+  "AgentEntityHistoryTests.cs::AgentEntityHistoryTests::AgentWithoutContextPipelineDoesNotReplayErrorResponsesAsync",
+  "AgentEntityHistoryTests.cs::AgentEntityHistoryTests::EntityPreservesButDoesNotCreateCompactionEntriesAsync",
+  "AgentEntityHistoryTests.cs::AgentEntityHistoryTests::DraftSampleProfileTelemetryTests::DraftSampleProfileEvictsTranscriptButPreservesCompletionAndIdempotencyAsync",
 ]
 
 [same]
@@ -345,6 +384,11 @@ new = [
 "AgentEntityHistoryTests.cs::AgentEntityHistoryTests::CertifiedServiceFailureSealsFinalServiceOwnerWithoutEntityTranscriptAsync" = "durabletask/tests/test_invocation_safety.py::test_service_acceptance_retains_completed_leaf_before_later_service_failure"
 "AgentEntityHistoryTests.cs::AgentEntityHistoryTests::AutoRetentionCounterOverflowDoesNotCommitRunStateAsync" = "durabletask/tests/test_retention.py::TestAResponseIsNotEvictedBeforeItsCallerReadsIt::test_capacity_failure_preserves_every_recent_response"
 "AgentEntityHistoryTests.cs::AgentEntityHistoryTests::ServiceManagedPerCallDeclarationIsIgnoredWhenPerCallPersistenceIsDisabledAsync" = "durabletask/tests/test_durable_history_autoswap.py::TestServiceManagedSessions::test_a_client_side_run_does_get_its_history"
+"DurableAgentTelemetryTests.cs::DurableAgentTelemetryTests::NormalEvictionRecordsSharedMeasurementsWithoutIdentifiers" = "durabletask/tests/test_retention_telemetry.py::test_pressure_reports_only_applied_plan_and_exact_bytes"
+"DurableAgentTelemetryTests.cs::DurableAgentTelemetryTests::CapacityFailureIsAtomicAndRecordsUncommittedFailure" = "durabletask/tests/test_retention_telemetry.py::test_capacity_failure_never_reports_detached_deletion"
+"DurableAgentTelemetryTests.cs::DurableAgentTelemetryTests::BelowThresholdRecordsEvaluationBudgetAndBothPhases" = "durabletask/tests/test_retention_telemetry.py::test_under_budget_records_one_unchanged_size_pair"
+"DurableAgentTelemetryTests.cs::DurableAgentTelemetryTests::WriteAndOperationMeasurementsCarryCommitStatus" = "durabletask/tests/test_retention_telemetry.py::test_entity_write_outcomes_remain_unconfirmed_and_failure_rolls_back"
+"DurableAgentTelemetryTests.cs::DurableAgentTelemetryTests::KeepAllDoesNotEmitRetentionMetrics" = "durabletask/tests/test_retention_telemetry.py::test_no_budget_and_no_eager_deletion_does_not_initialize_metrics"
 
 [[skip]]
 reason = "The state and the signal for the check go to the scheduler together in one answer, so one of them cannot fail alone."
@@ -760,4 +804,50 @@ reason = "Python behaves differently: each failed turn is saved with its error, 
 tests = [
   "AgentEntityHistoryTests.cs::AgentEntityHistoryTests::ProviderLoadFailureDoesNotInvokeModelOrCommitWorkingStateAsync",
   "AgentEntityHistoryTests.cs::AgentEntityHistoryTests::ProviderStoreFailureDoesNotCommitWorkingStateAsync",
+]
+
+[[skip]]
+reason = "The state and the signal go to the scheduler together in one answer, so one of them cannot fail alone, and a stop before it writes nothing."
+tests = [
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::CleanupSchedulingFailureOrCancellationRollsBackExpiredResultsAsync",
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::RunSchedulingFailureOrCancellationLeavesNoCompletionAsync",
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::PreCancelledCleanupLeavesHydratedStateUnchangedAsync",
+  "AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::CleanupCommitFailureLeavesHydratedStateIntactForRetryAsync",
+]
+
+[[skip]]
+reason = "C# only: internal switches of .NET for the change to the second version of the state. Here the second version is always on."
+tests = ["AgentEntityResultExpirationTests.cs::AgentEntityResultExpirationTests::WriterDisabledCleanupFailsWithoutMutationOrSchedulingAsync"]
+
+[[skip]]
+reason = "C# only: internal switches of .NET for the change to the second version of the state. Here the second version is always on."
+tests = [
+  "AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::PublicRetentionSettingCannotEnableProductionMailboxWritesAsync",
+  "AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::LegacyWriterDoesNotInterpretOrCreateResultExpiryScheduleMetadataAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: each failed turn is saved with its error, so the caller gets an answer and nobody runs it again."
+tests = ["AgentEntityExpiryChainTests.cs::AgentEntityExpiryChainTests::FailedRunLeavesPendingTokenAndRetrySchedulesExactlyOnceAsync"]
+
+[[skip]]
+reason = "Python behaves differently: an entry without a message stays, so nothing goes without a message."
+tests = [
+  "DurableAgentTelemetryTests.cs::DurableAgentTelemetryTests::ZeroMessageEntryEvictionRecordsReclaimedBytesAndDeletion",
+  "DurableAgentTelemetryTests.cs::DurableAgentTelemetryTests::ZeroMessageCapacityFailureReportsDeletionStaged",
+]
+
+[[skip]]
+reason = "A sink gives no error, and its interface says that it must not panic."
+tests = ["DurableAgentTelemetryTests.cs::DurableAgentTelemetryTests::ThrowingListenerCannotAffectRetention"]
+
+[[skip]]
+reason = "C# only: options that several callbacks of a .NET program change before the start, and a test process for their environment variables."
+tests = ["AgentEntityPublicRetentionTests.cs::AgentEntityPublicRetentionTests::ConfigurationIsValidatedAndCapturedAtFinalizationAsync"]
+
+[[skip]]
+reason = "The generation of an address is a setting in the code of the orchestration, as in Python. A change of it is a change of the code, so running instances keep the old version of the orchestration."
+tests = [
+  "DurableAIAgentTests.cs::DurableAIAgentTests::RunAsync_PendingOrCompletedFirstTurnAcrossCutover_PreservesEntityVersionOnNextTurn",
+  "DurableAIAgentTests.cs::DurableAIAgentTests::RunAsync_PlainJsonSerializedResponseWithAgentId_PreservesEntityVersionAcrossMultiTurnOrchestration",
 ]

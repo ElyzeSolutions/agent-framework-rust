@@ -22,6 +22,9 @@ pub enum Origin {
     Context(Arc<str>),
     /// The model or a tool made it in this run.
     Run,
+    /// Somebody sent it while the run worked: a person, or a program with a text from anywhere. It can never answer a pause or start a
+    /// call.
+    Late,
     /// Somebody added it for this model call only. It is never kept.
     ThisCall,
 }

@@ -1,6 +1,6 @@
 //! Labels the result of a tool, and hides what the model must not see.
 
-use agent_framework_core::types::{Content, JsonMap, Result};
+use agent_framework_core::types::{Content, ContentKind, JsonMap, Result};
 use serde_json::{Value, json};
 
 use crate::claim::{SECURITY_LABEL, restrict};
@@ -77,6 +77,27 @@ impl Labeler<'_> {
         Ok((shown, result))
     }
 
+    /// The same for what a tool gives together with a question. Nothing is hidden: the person needs it for the answer. Only a person
+    /// sees a request, and everything else goes to the model too.
+    pub(crate) fn beside_question(&self, contents: Vec<Content>) -> Result<Vec<Content>> {
+        let mut visible = Vec::new();
+        let contents = contents.into_iter().map(|content| {
+            let is_request = matches!(content.kind, ContentKind::ConsentRequest(_))
+                || content.as_approval_request().is_some();
+            if is_request {
+                return content;
+            }
+            let (content, label, _) = self.one(content);
+            visible.push(label.clone());
+            with_label(content, &label)
+        });
+        let contents = contents.collect();
+        if !visible.is_empty() {
+            self.restrict(&combine(&visible).only_facts())?;
+        }
+        Ok(contents)
+    }
+
     /// Joins a label into the one of the conversation, also when a tool lost the state.
     pub(crate) fn restrict(&self, label: &Label) -> Result<()> {
         self.scope
@@ -98,7 +119,18 @@ impl Labeler<'_> {
             let label = combine([&known.label, self.arguments]);
             return (content, label, known.origin == Origin::Shown);
         }
-        let label = claim.map_or_else(|| self.usual.clone(), |claim| restrict(self.usual, &claim));
+        let mut label =
+            claim.map_or_else(|| self.usual.clone(), |claim| restrict(self.usual, &claim));
+        // A result in a result: what one part says counts for the whole.
+        let parts = content.as_function_result();
+        for part in parts
+            .iter()
+            .filter_map(|result| result.items.as_ref())
+            .flatten()
+        {
+            let (_, inner, _) = self.one(part.clone());
+            label = combine([&label, &inner]);
+        }
         #[cfg(feature = "mcp")]
         let label = crate::mcp::with_persons(label, &content);
         (content, label, false)

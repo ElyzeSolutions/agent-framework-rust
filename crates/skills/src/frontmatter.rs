@@ -46,6 +46,16 @@ impl SkillFrontmatter {
         Ok(frontmatter)
     }
 
+    /// The bytes of all texts.
+    #[must_use]
+    pub fn held_bytes(&self) -> usize {
+        let more = [&self.compatibility, &self.license, &self.allowed_tools];
+        let more = more.into_iter().flatten().map(String::len);
+        let metadata = self.metadata.iter().flatten();
+        let metadata = metadata.map(|(key, value)| key.len() + value.len());
+        self.name.len() + self.description.len() + more.chain(metadata).sum::<usize>()
+    }
+
     /// The name. The model loads the skill with it.
     #[must_use]
     pub fn name(&self) -> &str {

@@ -5,7 +5,7 @@ use std::time::Duration;
 use agent_framework_core::types::{
     AgentResponse, Content, ContentKind, ErrorContent, JsonMap, Message, Result, Role,
 };
-use chrono::{DateTime, TimeDelta, Utc};
+use chrono::{DateTime, Utc};
 use serde_json::Value;
 
 use super::check::{Instant, check_identifier, check_state, check_transition};
@@ -142,11 +142,9 @@ pub(super) fn record(
     if receipt(state, id).is_some() {
         return Ok(false);
     }
-    let end = TimeDelta::from_std(window)
-        .ok()
-        .filter(|window| !window.is_zero());
-    let end = (end.and_then(|window| now.checked_add_signed(window)))
-        .ok_or_else(|| invalid("The delivery window must be positive and not too long."))?;
+    let end = time::after(now, window).filter(|end| *end > now);
+    let end =
+        end.ok_or_else(|| invalid("The delivery window must be positive and not too long."))?;
     let answer = response.response()?;
     let is_message = matches!(
         status(&answer.additional_properties),
@@ -211,6 +209,25 @@ pub(super) fn expire(state: &mut JsonMap, now: DateTime<Utc>) -> Result<usize> {
     }
     commit(state, new, now)?;
     Ok(over.len())
+}
+
+/// The next time when an answer can go.
+pub(super) fn next_end(state: &JsonMap, now: DateTime<Utc>) -> Result<Option<DateTime<Utc>>> {
+    let clock = Instant::of(now);
+    let mut next: Option<(Instant, &Value)> = None;
+    for result in part(state, "terminalResults")
+        .into_iter()
+        .flat_map(JsonMap::values)
+    {
+        if let Some(text) = result.get("resultExpiresAt") {
+            let end = Instant::read(text, "resultExpiresAt")?;
+            if end > clock && next.as_ref().is_none_or(|(next, _)| end < *next) {
+                next = Some((end, text));
+            }
+        }
+    }
+    let text = next.and_then(|(_, text)| text.as_str());
+    Ok(text.and_then(time::read))
 }
 
 pub(super) fn lookup(

@@ -40,6 +40,8 @@ pub use agent::{
     Agent, AgentExt, AgentInfo, AgentSetup, AgentStream, Compaction, HistorySetup, IntoMessages,
     Run, RunRequest,
 };
+#[cfg(feature = "schema")]
+pub use agent::{TypedAnswer, TypedRun};
 pub use client::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
 pub use clock::{Clock, SystemClock};
 pub use compaction::{CompactionContext, CompactionStrategy, PreparedCompaction};

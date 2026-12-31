@@ -28,7 +28,7 @@ uuid.workspace = true
 agent-framework-rust-compaction.workspace = true
 agent-framework-rust-core = { workspace = true, features = ["schema", "testkit"] }
 agent-framework-rust-skills.workspace = true
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-testkit = { workspace = true, features = ["agent"] }
 schemars.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

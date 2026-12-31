@@ -74,6 +74,10 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 
 - `SkillsProvider::from_source` has no hidden cache, as in Python. A shared list could show the skills of one person to another one. .NET
   always adds a cache.
+- `CachingSkillsSource` has a limit for all keys together: 128 MiB and 10,000 entries (a list or a skill), see `SkillsCacheLimits`. The
+  longest unused list goes first. Python and .NET have no limit.
+- `CachingSkillsSource` without a key keeps nothing for a source whose skills belong to the person who asks (`SkillsSource::is_personal`),
+  for example the skills of an MCP server with `Credentials`. In Python and .NET all persons then share the list of the first one.
 - The model gets the text of a failed script when the tool loop allows it for all tools (`shows_errors_to_model`). .NET has one more setting
   for skills.
 - The template of the prompt is checked when the provider is built, not in the first run.
@@ -92,6 +96,11 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A history refuses a message that nobody could read again, for example one with more than 120 lists inside each other. Then it saves no
   message of this save. Python saves it, and later the complete conversation is unreadable.
 - A history that hides the messages of a compaction also knows its visible part when a caller sends it back. Python saves it again.
+- A save can work although the run hears of an error, for example when the answer of the database gets lost. The next run then finds the
+  calls of this run in the history by their framework ids, and does not save or send them a second time. Python has them two times, and a
+  service refuses this conversation.
+- When the caller sends the same message again after such an error, and the history has the complete run already, the message is a new
+  question.
 - In a vector history, an empty id of a message counts as no id. In Python all messages with an empty id are one record, so only the last
   one stays.
 - Several messages of one save with the same id are all kept in a vector history. Python keeps the last one.
@@ -305,7 +314,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A JSON value of the program goes to a tool only when the program allows its name with `McpServerBuilder::forward_values` or
   `extra_arguments`. In Python a server gets each value whose name it writes into its schema, for example a token for another server.
 - `McpServerBuilder::force_values` is for values that decide rights, for example a tenant. The value of the program replaces the one of the
-  model, and without one the call is an error. With `forward_values` the model wins, as in Python.
+  model, and without one the call is an error. With `forward_values` the model wins, as in Python. A person who approves the call sees the
+  text "set by the program" for it.
 - When a model call for a server fails (sampling), the server gets only the fixed text "Failed to get chat message content." Python adds the
   text of the error, which can have an address or an account. The program gets the cause with `Sampling::on_failure`, and in the error of
   its own call when the server asked in place of a result.
@@ -360,7 +370,14 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - The text of an error of an untrusted tool, or of a tool with hidden arguments, is replaced before the model can get it. The first error is
   the cause of the new one. The text of a trusted error counts as read, also when a middleware around the tracker tries the call again.
 - A conversation that the service keeps goes on only while the session has its label. Python can make a lost label again from a local history.
-- Work that the service did with its own tools makes the conversation untrusted.
+- Work that the service did with its own tools makes the conversation untrusted and private. The default labels for the tools of the program
+  do not change that.
+- A label on a message that a chat middleware adds counts. Without a label, such a message changes nothing, as in Python.
+- `SecureAgent` on an agent that has no place for its middleware is an error: a workflow, the A2A agent and the Copilot agent. Python runs a
+  workflow without the protection.
+- The policy decides about a tool that the caller runs before the caller gets the call: it blocks the call or asks a person, as for each other
+  tool. Python gives such a call to the caller without a check.
+- An answer that a gate gives in the place of a tool gets the label of a result of this tool. Python has no gates.
 - A result with two trackers, or a tracker and a policy with two different states, is an error.
 - Only the model of the own tracker reads hidden contents. Python has one more for the whole process.
 
@@ -419,6 +436,10 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
   stays, also without a framework id.
 - With a save after each model call, each request of a run has the order of the first one: a result stands directly behind its call, also
   when the person approved the call after another question.
+- Compaction can hide a call in the history while it waits for a person. When its result comes, the model sees the call again. In Python a
+  history with `skip_excluded` then gives the result without its call.
+- When the time limit passes while middleware or compaction works, the call that waits becomes the last one: it has no tools and no
+  deadline. A transport starts no request after the deadline, so without this rule the run would end without an answer.
 
 **When the observer stops the run**
 
@@ -440,6 +461,9 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 
 **Only in this version**
 
+- `ToolSpec::forced_arguments` names the arguments that the program sets. An approval request carries the names, and `Content::shown_call`
+  gives the call for a screen, with "set by the program" in place of the value of the model. The AG-UI and Responses servers show this one.
+  The call in the session and in the request stays the one of the model.
 - `ToolContext::progress` shows the reader how far a tool is. The model and the session never get it.
 - A `ToolGate` looks at each new call before a person is asked, before the caller gets it and before it runs. It can refuse or answer the
   call. It cannot approve one. `SkillsProvider::require_skill` uses it.
@@ -877,6 +901,15 @@ is not finished, and a new version can change it.
   turn. Finished results, and a note for each tool that was stopped, wait in the session. The next run sends them, and the same
   question again is not doubled. In Python the history has the half text or nothing, depending on the moment.
 - When no tool had started, the session has nothing of this run, also not the question.
+- A run that asks a person or the host something is different: a reader often goes away as soon as it sees the question. The session
+  has the whole conversation then, and the next run saves it. In Python and in .NET the history loses the question of the person, and
+  the model gets the result of the approved call without its call, which a service refuses.
+- An approved call that no message of the conversation has comes back from the record of the session, for example when a history forgot
+  it. The model and the history get it before its result.
+- A host that sends its result a second time, for example after a broken connection, changes nothing. In Python the model gets two
+  results for one call. A program that sends the whole conversation itself decides this itself.
+- `run.typed::<T>()` asks for an answer in the form of a Rust type and reads it, as `RunAsync<T>` in .NET. It reads the text of the
+  answer.
 - `ChatAgentBuilder::save_stopped_runs`, or the value `SaveStoppedRuns` for one run, keeps the question and the half answer. Python does
   not have it. It is off, unless the program asks for it. .NET has it as `PersistPartialMessagesOnCancellation`, and the mark on the
   messages has the same name. These points differ from .NET:
@@ -898,6 +931,9 @@ is not finished, and a new version can change it.
   does not have these changes either.
 - A message that the person writes during a run is in the answer and in the history, at the place where the model got it. Python shows the
   answer to a question that is not in the history.
+- A call of an earlier run without a result does not go to the model: a person or the host did not answer, and the next message was
+  something else. Python hides it only when the history has the approval request. A history that saves after each model call does not
+  have it, and the service then refuses each later request. The history keeps the call, so a late answer still works.
 - The counters of a run wait in the session also when a batch has an approval and a call of the host. Python loses them.
 
 **An agent as a tool that shares the session**
@@ -908,7 +944,8 @@ is not finished, and a new version can change it.
   starts with `_` belongs to the framework. Python shares each key that is not in its list, for example late messages.
 - The conversation of the outer agent is private too. With Python, both agents use the key `in_memory`: the inner agent reads the outer
   conversation, and writes its own one into it. With one save for each model call, its messages come between a call and its result, and
-  the service refuses the next request. An inner agent with a history under its own id still remembers its earlier calls.
+  the service refuses the next request. To let an inner agent remember its earlier calls, give it a history with its own id, for example
+  `SessionHistory::with_id("expert")`.
 
 **Compaction**
 
@@ -948,6 +985,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   from the .NET version.
 - The ready HTTP client follows no redirects and keeps no cookies, so no key reaches another host.
 - An error shows no user and no query of an address.
+- A context provider that brings middleware is an error, because the other agent runs the model and the tools. Python does not use the
+  middleware and says nothing.
 - A run that is not a stream uses the call for a whole answer. When an agent refuses a stream, it gets the message one more time as a
   whole call.
 - The session has the ids of the task before the reader sees the item. A reader that stops can go on later.
@@ -1167,6 +1206,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   (`WorkflowRun::value`) never are. Python has separate values for tools and for clients.
 - A new message without values clears the values of the run before.
 - The mark that holds back results of tools next to a call for a computer goes away with the run, also when the run is dropped.
+- An answer is always the word of the agent. An agent on another machine can write a message with the role of the system or of a user. In
+  Python the other agents get it with this role.
 
 **A workflow as an agent**
 
@@ -1178,6 +1219,11 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When the first executor does not take text, a text that is JSON is read as its type.
 - An output `null` gives no message.
 - Middleware for one run is refused, because no single agent gets it.
+- A workflow can say who remembers the conversation of a session (`WorkflowBuilder::conversation`). In Python each run gets the whole
+  history, and the agents also remember it themselves, so from the second question on they see a message several times and the input
+  grows twice. A workflow of the program does the same here, until it says something else. The ready teams never do it, see
+  **All teams**.
+- In a stream, the reader gets the answer of an agent that sends no updates. In Python the reader sees nothing of it.
 
 **Workflow functions**
 
@@ -1343,6 +1389,14 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   A sequential team passes the whole conversation on, as in Python.
 - What a person answers counts as messages of a user. In Python the answer can come with the role of the system or of an agent, also from
   another machine.
+- A team that works as an agent with a session shows each message to each agent one time. In Python the agents see the old messages again
+  with each question.
+  - A group chat, a Magentic team and a team with handoffs keep the conversation themselves, and get only the messages that they do not
+    have. A new process has none, so it gets the whole history one time. A checkpoint knows how far it goes.
+  - A sequential and a concurrent team get the whole history each time, and their agents forget the question before. So the first agent
+    also knows the last answer of the team. The agents do not remember their own calls of tools from an earlier question. .NET keeps them,
+    but there the first agent does not know the last answer.
+  - Another session starts with a clean team. In Python it goes on with the conversation of the session before it.
 - A builder makes each manager with a function, so two workflows of one builder never share its state. In Python they can.
 - The builder refuses a wrong setting when it builds, and not in each setter.
 - .NET turns the answers of other agents into messages of a user, and shows the answers of all participants as progress. Python does
@@ -1351,6 +1405,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **Concurrent**
 
 - The usual aggregator writes the name of the agent on an answer that has none.
+- A participant that says nothing has no part in the joined answer. Python then takes the last answer of an agent in the input.
 - One participant alone is allowed.
 
 **Group chat**
@@ -1588,6 +1643,10 @@ framework, so a .NET program cannot read it.
 - A durable conversation has no time to live, as in Python. In .NET it ends 14 days after its last turn. So a program that wants the same
   sets `with_time_to_live(Duration::from_hours(14 * 24))`; without it each conversation stays in the scheduler for ever, until somebody
   calls `reset` or `delete`.
+- The saved answer of a turn has an end, 60 seconds after the turn by default. As in Python the next turn removes it then, so in a
+  conversation without a next turn it stays in the state. `with_result_cleanup(true)` removes it at its end, as .NET always does, with the
+  same notes in the state. A chain of checks that .NET started goes on without the option.
+- A time that an answer stays is never too long: it ends with the year 9999, as in .NET. Python loses the turn then, after the model ran.
 
 **A turn after a restart**
 
@@ -1604,6 +1663,9 @@ framework, so a .NET program cannot read it.
   digits. A state with such a counter above 2^53 has another digest here, so its migration is refused.
 - The size of a state is the length of its compact JSON in UTF-8.
 - Retention removes the oldest groups and counts the bytes of each. A call with an open question to a person protects its group.
+- The numbers about retention have the names, the units and the meter of Python, and no other switch than the one of the telemetry. An
+  operation with an answer always says `returned` and `unknown`: the scheduler saves the state after the answer, and the entity never
+  sees that this failed. The hidden messages go at the end of the turn, so the sizes contain the new turn. Python removes them before it.
 - There is no setting for the retention of one provider and no common setting for all agents of a worker. Each agent has its own rules.
 - `Retention::default()` has no limit. `DurableAgent::new` sets the limit of the scheduler, because a larger state cannot be saved.
 - An empty object as the saved state is a new conversation.

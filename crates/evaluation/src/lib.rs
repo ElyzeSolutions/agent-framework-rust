@@ -4,6 +4,7 @@
 //! - [`Evaluator`]: scores items. A service can do it, or this program.
 //! - [`EvalResults`]: what an evaluator says. It has tests for a build that must fail when an answer is bad.
 
+mod answer;
 mod error;
 mod evaluator;
 mod expected;

@@ -6,6 +6,7 @@ use std::sync::Arc;
 use agent_framework_core::Tool;
 use agent_framework_core::types::{Content, FunctionCall, Message, Role};
 
+use crate::answer::is_function;
 use crate::{ConversationSplit, ConversationSplitter, ExpectedToolCall};
 
 /// One question with its answer. The conversation is the only source: question and answer come from it through the split.
@@ -70,10 +71,14 @@ impl EvalItem {
             .collect()
     }
 
-    /// Sets what the agent could call.
+    /// Sets what the agent could call. Tools of the service are left out: they have no schema.
     #[must_use]
     pub fn with_tools(mut self, tools: impl Into<Arc<[Tool]>>) -> Self {
         self.tools = tools.into();
+        if !self.tools.iter().all(is_function) {
+            let functions = self.tools.iter().filter(|tool| is_function(tool));
+            self.tools = functions.cloned().collect();
+        }
         self
     }
 

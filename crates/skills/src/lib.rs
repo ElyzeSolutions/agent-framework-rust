@@ -4,9 +4,12 @@
 //! descriptions. It loads the instructions of a skill when a task needs them, so many skills cost few tokens.
 //!
 //! - [`InlineSkill`]: a skill in code.
+//! - `FileSkillsSource`: skills in folders with a `SKILL.md` (feature `files`, on by default).
 //! - [`SkillsSource`]: where the skills of a run come from.
 //! - [`SkillsProvider`]: gives the skills to an agent.
 
+#[cfg(feature = "files")]
+mod file;
 mod frontmatter;
 mod inline;
 mod members;
@@ -17,6 +20,8 @@ mod skill;
 mod source;
 mod text;
 
+#[cfg(feature = "files")]
+pub use file::{FileScriptCall, FileSkill, FileSkillScript, FileSkillsSource, SkillScriptRunner};
 pub use frontmatter::SkillFrontmatter;
 pub use inline::InlineSkill;
 pub use members::SkillMembers;

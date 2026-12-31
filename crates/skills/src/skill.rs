@@ -34,6 +34,12 @@ pub trait Skill: Send + Sync {
         let _ = name;
         Box::pin(std::future::ready(Ok(None)))
     }
+
+    /// The skill as a skill of a folder. A script in a file runs only for such a skill. A skill around another one passes the call on.
+    #[cfg(feature = "files")]
+    fn as_file_skill(&self) -> Option<&crate::FileSkill> {
+        None
+    }
 }
 
 impl<T: Skill + ?Sized> Skill for Arc<T> {
@@ -54,6 +60,11 @@ impl<T: Skill + ?Sized> Skill for Arc<T> {
 
     fn script<'a>(&'a self, name: &'a str) -> BoxFuture<'a, Result<Option<Arc<dyn SkillScript>>>> {
         (**self).script(name)
+    }
+
+    #[cfg(feature = "files")]
+    fn as_file_skill(&self) -> Option<&crate::FileSkill> {
+        (**self).as_file_skill()
     }
 }
 

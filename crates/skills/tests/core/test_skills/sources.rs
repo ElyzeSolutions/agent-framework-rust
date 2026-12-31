@@ -2,6 +2,7 @@
 
 mod cache;
 mod composition;
+mod files;
 mod lists;
 
 use std::sync::Arc;

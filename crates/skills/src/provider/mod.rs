@@ -62,6 +62,23 @@ impl SkillsProvider {
         Self::from_source(DeduplicatingSkillsSource::new(skills))
     }
 
+    /// A provider for skills in folders. It reads them one time and keeps them for ever.
+    ///
+    /// For another life of the list, build the source yourself with [`from_source`](Self::from_source) and
+    /// [`CachingSkillsSource`](crate::CachingSkillsSource).
+    ///
+    /// ```no_run
+    /// use agent_framework_skills::{FileSkillsSource, SkillsProvider};
+    ///
+    /// let provider = SkillsProvider::from_files(FileSkillsSource::new(["skills"]));
+    /// ```
+    #[cfg(feature = "files")]
+    #[must_use]
+    pub fn from_files(files: crate::FileSkillsSource) -> Self {
+        let files = crate::CachingSkillsSource::new(files);
+        Self::from_source(DeduplicatingSkillsSource::new(files))
+    }
+
     /// A provider for a source.
     ///
     /// The source is used as it is and is asked before each run. There is no hidden cache, because one shared list would show the

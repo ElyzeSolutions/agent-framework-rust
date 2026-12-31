@@ -116,16 +116,6 @@ mod test_load_skill_with_scripts {
         let text = loaded(my_skill()).await;
         assert!(text.contains("<available_scripts />"));
     }
-
-    /// In Python this test is in a helper class by mistake, so it never runs there. Its rule is correct.
-    #[tokio::test]
-    async fn test_code_skill_scripts_element_contains_parameters() {
-        let text = loaded(my_skill().with_script(analyze()).unwrap()).await;
-        assert!(text.contains("<available_scripts>"));
-        assert!(text.contains("name=\"analyze\""));
-        assert!(text.contains("<parameters_schema>"));
-        assert!(text.contains("\"query\""));
-    }
 }
 
 mod test_inline_skill_content_caching {

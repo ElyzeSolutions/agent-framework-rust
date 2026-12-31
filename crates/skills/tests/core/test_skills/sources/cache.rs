@@ -17,14 +17,14 @@ fn counting() -> Counting {
 }
 
 /// A clock that stands still until a test moves it.
-struct TestClock(Mutex<Instant>);
+pub struct TestClock(Mutex<Instant>);
 
 impl TestClock {
-    fn new() -> Arc<Self> {
+    pub fn new() -> Arc<Self> {
         Arc::new(Self(Mutex::new(Instant::now())))
     }
 
-    fn move_on(&self, seconds: u64) {
+    pub fn move_on(&self, seconds: u64) {
         *self.0.lock().unwrap() += Duration::from_secs(seconds);
     }
 }

@@ -3,8 +3,11 @@
 
 mod cache;
 mod code_skills;
+mod file_access;
+mod files;
 mod marks;
 mod prompt;
+mod windows_access;
 
 use agent_framework_core::types::Content;
 use agent_framework_core::{ContextProvider, Tool, ToolContext, ToolError, Turn};

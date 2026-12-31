@@ -7,7 +7,7 @@ use agent_framework_core::types::{Error, ErrorKind, Result};
 use tracing::Instrument as _;
 
 use super::Core;
-use super::connection::{Connection, Host, Open};
+use super::connection::{Connection, Host, LineLimit, Open};
 use crate::McpError;
 use crate::link::{LinkSetup, McpHost, McpRequest, Target, in_time};
 use crate::sampling::Sampler;
@@ -105,6 +105,7 @@ impl Core {
             sampler: Sampler::new(&self.settings.name, self.settings.sampling.clone()),
             server: self.settings.name.clone(),
             is_over: AtomicBool::new(false),
+            lines: LineLimit::default(),
         });
         let shared: Arc<dyn McpHost> = Arc::<Host>::clone(&host);
         let setup = LinkSetup {

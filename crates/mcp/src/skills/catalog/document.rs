@@ -68,10 +68,14 @@ impl Document {
         })?;
         check_size(bytes.len())?;
         let media_type = part.get("mimeType").and_then(Value::as_str);
+        let media_type = media_type.filter(|name| name.len() <= MAX_MEDIA_TYPE);
+        let is_small = |meta: &&Value| {
+            meta.is_object() && crate::result::size_within(meta, MAX_META_BYTES).is_some()
+        };
         Ok(Self::Bytes(Arc::new(Blob {
             bytes,
             media_type: media_type.map(str::to_owned),
-            meta: part.get("_meta").filter(|meta| meta.is_object()).cloned(),
+            meta: part.get("_meta").filter(is_small).cloned(),
         })))
     }
 
@@ -106,6 +110,11 @@ impl Document {
         }
     }
 }
+
+/// The most bytes that a file keeps beside its own ones. The limits of a skill count only the bytes of its files.
+const MAX_META_BYTES: usize = 64 * 1024;
+/// The most letters of a media type.
+const MAX_MEDIA_TYPE: usize = 255;
 
 pub(super) fn too_large(uri: &str, max_bytes: usize) -> agent_framework_core::types::Error {
     wrong(format!(

@@ -284,7 +284,7 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   `extra_arguments`. In Python a server gets each value whose name it writes into its schema, for example a token for another server.
 - `ServerCommand::inherit_environment` gives a child process all variables of the program. Without it, the process gets only the usual
   ones, as in Python.
-- The values of the headers are taken out of the log lines of a server, and a line has a limit.
+- The values of the headers are taken out of the log lines of a server. A line has a limit, and a server can write 600 lines in a minute.
 
 **Lists and results**
 
@@ -297,12 +297,15 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A server that asks a person to fill a form gets the answer "decline".
 - A call that the server runs as a task ends after one hour (`TaskOptions::max_time`) with `McpError::TaskTimedOut`, and the server gets a
   cancel. .NET waits as long as the server says "working".
+- A result has at most 10,000 contents for the model. When the copies of its `_meta` would need more than 16 MiB, only the first content
+  has it.
 
 **Skills of a server**
 
 - `McpSkillsSource` reads the skills index, as Python. `McpSkillCatalog` uses the list of the protocol, as .NET. The program chooses one.
 - The cache of a catalog is shared, but each file is read with the sign-in of the run that found the skill.
 - An answer that does not say who may see it counts as private when persons sign in. In .NET it is public.
+- All pages of `skills/list` together have the limit of one answer. A file keeps at most 64 KiB of `_meta`.
 - A ZIP file can use only the methods "stored" and "deflated".
 - Numbers in the metadata of a skill have 64 bits. .NET keeps each digit.
 - The settings of a server for the skills extension must be a JSON object. .NET also takes other values.

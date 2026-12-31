@@ -201,6 +201,7 @@ impl AzureCredential {
     ///
     /// The chain goes on when a credential is not set up here. It stops with an error when one is set up and gives no token, for example
     /// an app with an old secret. The next one could be another identity with other rights.
+    /// After a managed identity and the two programs it always goes on: their errors do not tell the two cases apart.
     #[must_use]
     pub fn chain(credentials: impl IntoIterator<Item = Self>) -> Self {
         let members = credentials.into_iter().collect();

@@ -29,6 +29,7 @@ agent-framework-rust-types = { path = "crates/types", version = "0.1.0" }
 agent-framework-rust-vectors = { path = "crates/vectors", version = "0.1.0" }
 base64 = "0.22"
 bytes = "1.11"
+duckdb = { version = "1.20001", default-features = false }
 futures-core = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 hmac = "0.13"

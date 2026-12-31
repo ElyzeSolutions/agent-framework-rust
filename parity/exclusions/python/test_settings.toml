@@ -46,3 +46,7 @@ tests = [
 [[exclude]]
 reason = "In Rust each setting is read alone, so one cannot change another one."
 tests = ["core/tests/core/test_settings.py::TestMutuallyExclusive::test_other_fields_unaffected"]
+
+[[exclude]]
+reason = "The address is a text or a secret here, so the compiler refuses numbers, bytes and maps."
+tests = ["duckdb/tests/duckdb/test_settings.py::test_invalid_uri_rejected_without_echoing_value"]

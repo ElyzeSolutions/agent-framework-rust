@@ -146,6 +146,14 @@ This file lists what this version does in another way on purpose.
 - A statement ends after 30 seconds without a sign of the server, if the program chooses no other limit.
 - A program can use the store with its own database connection.
 
+**DuckDB**
+
+- The library of DuckDB is a feature that is off. The program chooses if it compiles the library or links one that is there. It can also
+  give its own driver.
+- When a caller stops in the middle of a write, nothing of the write stays. Python finishes it.
+- A vector has numbers of 32 bits without another choice. Python takes 64 bits.
+- The database that a program gives has its own transactions. Python writes into an open transaction of the program.
+
 ## Anthropic client
 
 **Contents and answers**

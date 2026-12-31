@@ -14,7 +14,7 @@ mod reqwest_transport;
 
 pub use error::{TransportError, TransportErrorKind};
 pub use product::{PRODUCT_SWITCH, name_product};
-pub use request::{CallInfo, TransportRequest};
+pub use request::{CallInfo, HeaderNames, TransportRequest};
 pub use response::{Body, TransportResponse};
 
 #[cfg(feature = "reqwest")]

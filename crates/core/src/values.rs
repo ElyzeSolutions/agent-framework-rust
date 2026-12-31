@@ -1,15 +1,36 @@
 //! Values of the program that go with a run.
 
+use std::fmt;
+
 use agent_framework_types::JsonMap;
 use serde_json::Value;
 
 /// Values of the program for tools, middleware and the transport. The model never sees them, and no store keeps them.
 ///
 /// A Rust value is found by its type, a JSON value by its name.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct Values {
     typed: http::Extensions,
     json: JsonMap,
+}
+
+/// A value can be a secret, so only the names are shown.
+impl fmt::Debug for Values {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Values")
+            .field("typed", &self.typed.len())
+            .field("json", &Names(&self.json))
+            .finish()
+    }
+}
+
+/// Shows the names of open JSON and not the values.
+pub(crate) struct Names<'a>(pub(crate) &'a JsonMap);
+
+impl fmt::Debug for Names<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_set().entries(self.0.keys()).finish()
+    }
 }
 
 impl Values {

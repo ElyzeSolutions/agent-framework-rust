@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod contents;
+mod debug;
 mod joining;
 mod json;
 mod limits;
@@ -10,4 +11,5 @@ mod phases;
 mod places;
 mod python_cases;
 mod reference;
+mod tool_definitions;
 mod unknown_items;

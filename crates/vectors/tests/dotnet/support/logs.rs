@@ -2,13 +2,13 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 
 use tracing::field::{Field, Visit};
 use tracing::level_filters::LevelFilter;
 use tracing::span::{Attributes, Id, Record};
 use tracing::subscriber::{DefaultGuard, Interest, set_default};
-use tracing::{Event, Level, Metadata, Subscriber};
+use tracing::{Dispatch, Event, Level, Metadata, Subscriber};
 
 #[derive(Debug, Clone)]
 pub struct Entry {
@@ -36,6 +36,15 @@ impl Visit for Entry {
     }
 }
 
+/// With only one reader, `tracing` asks the thread that logs a line first, and that can be a test without a reader. Then the line is off
+/// for everybody. A second reader that never goes away makes it ask all readers.
+static SECOND_READER: LazyLock<Dispatch> = LazyLock::new(|| {
+    Dispatch::new(Logs {
+        level: Level::TRACE,
+        entries: Arc::default(),
+    })
+});
+
 #[derive(Clone)]
 pub struct Logs {
     level: Level,
@@ -45,6 +54,7 @@ pub struct Logs {
 impl Logs {
     /// Keeps what this thread logs, until the guard goes away.
     pub fn start(level: Level) -> (Self, DefaultGuard) {
+        LazyLock::force(&SECOND_READER);
         let logs = Self {
             level,
             entries: Arc::default(),

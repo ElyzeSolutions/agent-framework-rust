@@ -8,6 +8,7 @@ mod element;
 mod json;
 mod vector;
 
+use std::fmt;
 use std::ops::Deref;
 
 use agent_framework_types::{Error, ErrorKind, JsonMap, Result, UsageDetails};
@@ -19,8 +20,10 @@ pub use client::{EmbeddingClient, EmbeddingClientExt, EmbeddingClientInfo, IntoI
 pub use element::Element;
 pub use vector::Vector;
 
+use crate::values::Names;
+
 /// What a caller wants from an embedding client.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct EmbeddingOptions {
     /// The model. Without it the client uses its own one.
@@ -42,6 +45,17 @@ pub struct EmbeddingOptions {
         skip_serializing_if = "JsonMap::is_empty"
     )]
     pub additional_properties: JsonMap,
+}
+
+/// The options of one provider can hold headers with a credential, so only their names are shown.
+impl fmt::Debug for EmbeddingOptions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("EmbeddingOptions")
+            .field("model", &self.model)
+            .field("dimensions", &self.dimensions)
+            .field("additional_properties", &Names(&self.additional_properties))
+            .finish()
+    }
 }
 
 impl EmbeddingOptions {

@@ -16,6 +16,10 @@ new = [
   "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::StreamingErrorUpdate_NoErrorInformation_HandlesGracefully",
   # openai: a poll is a GET of the response id without a body. Only `queued` and `in_progress` give a new token. `completed`, `cancelled`, `failed` and `incomplete` give none and keep the text.
   "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::GetResponseAsync_BackgroundResponses_PollingCall",
+  # openai: each update of a stream in the background has a token with the number of its event, and the last one has none. Python has no number, so its stream cannot go on after a known event.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::GetStreamingResponseAsync_BackgroundResponses",
+  # openai: with the token of event 9 the request is a GET with `starting_after=9`, and the rest of the stream arrives with its numbers. The end of the text brings the whole text again as a replacement, because this stream did not have all of it.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::GetStreamingResponseAsync_BackgroundResponses_StreamResumption",
   # approvals: the decision on a hosted MCP call is the only input item next to `previous_response_id`, for a user message and for a tool message. Then the call and its result are read.
   "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::McpToolCall_ApprovalRequired_NonStreaming",
   # approvals: a local approval answer is not sent, but the text or the function result in the same message is.
@@ -215,10 +219,8 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python behaves differently: its token has only the response id, so a stream cannot go on after a known event. In .NET each update has a token with its position."
+reason = "It needs the real service. The two offline tests with the same names in OpenAIResponseClientTests are written in Rust."
 tests = [
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::GetStreamingResponseAsync_BackgroundResponses",
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::GetStreamingResponseAsync_BackgroundResponses_StreamResumption",
   "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::GetStreamingResponseAsync_BackgroundResponses_StreamResumption",
 ]
 

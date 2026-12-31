@@ -61,3 +61,31 @@ This file lists what this version does in another way on purpose.
 - Two tests of Python send the event at the end alone: `test_streaming_completed_text_preserves_annotations_without_replaying_text` and
   `test_streaming_completed_text_without_annotations_emits_no_content`. Here they send the text first and then its end, and still prove that
   nothing is shown twice.
+
+## Anthropic client
+
+**Contents and answers**
+
+- A block of an unknown type stays in its place as an unknown content, and the next request sends it back. Python leaves it out.
+- The code that the sandbox of the service runs is also in a streamed answer. It comes when its block ends, and it is JSON. Python
+  drops it from a stream, and writes it in the form of a Python dictionary in a whole answer.
+- The arguments of a tool of an MCP server are in the final answer of a stream. Python drops them.
+- When the service pauses an answer that has a part of an unknown type, the caller gets the paused answer. The client cannot send back
+  all that the service wrote.
+- An error of the editor in the sandbox shows its text, or its code when there is no text.
+- A message without any content that the service can read is left out. Python sends an empty message, and the service refuses it.
+- A stream that is cut is an error, also when it has only text. Python gives the part that came as a complete answer. A stream without its
+  last event is complete when the service said why the answer ended.
+- An error inside of a stream has the kind that its type names, for example for a wrong key.
+
+**Requests**
+
+- One client serves the Claude API, Microsoft Foundry, Amazon Bedrock and Google Vertex AI. Python has a class for each.
+- At Bedrock and Vertex AI, the beta feature of the MCP connector is only in a request with an MCP server. These platforms refuse beta
+  features that they do not know.
+- All nested objects of the schema of an answer are closed. Python closes only the outer one, and the service refuses the request. An
+  inner object that is open on purpose is an error that names the place.
+- When there are more than four marks for the prompt cache, the last cache points of the messages count.
+- When a tool is hidden until the model searches for it, the client adds the search of the service.
+- Options that the service does not have give a warning.
+- Without credentials for Amazon or Google, the first request fails. The client does not start the login of another program.

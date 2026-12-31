@@ -22,6 +22,7 @@ agent-framework-rust-aws = { path = "crates/aws", version = "0.1.0" }
 agent-framework-rust-azurefunctions = { path = "crates/azurefunctions", version = "0.1.0" }
 agent-framework-rust-bedrock = { path = "crates/bedrock", version = "0.1.0" }
 agent-framework-rust-chatkit = { path = "crates/chatkit", version = "0.1.0" }
+agent-framework-rust-clients = { path = "crates/clients", version = "0.1.0" }
 agent-framework-rust-cohere = { path = "crates/cohere", version = "0.1.0" }
 agent-framework-rust-compaction = { path = "crates/compaction", version = "0.1.0" }
 agent-framework-rust-contentunderstanding = { path = "crates/contentunderstanding", version = "0.1.0" }
@@ -44,6 +45,7 @@ agent-framework-rust-hosting-openai = { path = "crates/hosting-openai", version 
 agent-framework-rust-hosting-telegram = { path = "crates/hosting-telegram", version = "0.1.0", default-features = false }
 agent-framework-rust-hyperlight = { path = "crates/hyperlight", version = "0.1.0" }
 agent-framework-rust-mcp = { path = "crates/mcp", version = "0.1.0" }
+agent-framework-rust-media = { path = "crates/media", version = "0.1.0" }
 agent-framework-rust-mem0 = { path = "crates/mem0", version = "0.1.0" }
 agent-framework-rust-mistral = { path = "crates/mistral", version = "0.1.0" }
 agent-framework-rust-mongodb = { path = "crates/mongodb", version = "0.1.0" }
@@ -54,7 +56,7 @@ agent-framework-rust-openai = { path = "crates/openai", version = "0.1.0" }
 agent-framework-rust-orchestrations = { path = "crates/orchestrations", version = "0.1.0" }
 agent-framework-rust-opentelemetry = { path = "crates/opentelemetry", version = "0.1.0" }
 agent-framework-rust-program = { path = "crates/program", version = "0.1.0" }
-agent-framework-rust-telemetry = { path = "crates/telemetry", version = "0.1.0" }
+agent-framework-rust-telemetry = { path = "crates/telemetry", version = "0.1.0", default-features = false }
 agent-framework-rust-purview = { path = "crates/purview", version = "0.1.0" }
 agent-framework-rust-redis = { path = "crates/redis", version = "0.1.0" }
 agent-framework-rust-security = { path = "crates/security", version = "0.1.0" }
@@ -99,6 +101,7 @@ tiberius = { version = "0.13", default-features = false, features = ["rustls", "
 tokio = { version = "1", default-features = false }
 tokio-postgres = { version = "0.7.19", default-features = false, features = ["runtime"] }
 tokio-postgres-rustls = { version = "0.14", features = ["aws-lc-rs"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 tokio-util = { version = "0.7", default-features = false, features = ["compat"] }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }

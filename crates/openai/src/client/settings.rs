@@ -170,7 +170,7 @@ fn openai_service(builder: &mut Builder, sources: &Settings, api: &Api) -> Servi
     }
     Service {
         provider: "openai",
-        model: model.or_else(|| sources.first(&api.openai_models)),
+        model: model.or_else(|| sources.first(api.openai_models)),
         org_id: builder
             .org_id
             .take()
@@ -185,10 +185,10 @@ fn openai_service(builder: &mut Builder, sources: &Settings, api: &Api) -> Servi
 
 fn openai(mut builder: Builder, sources: &Settings, api: &Api, key: Key) -> Result<Found> {
     let mut service = openai_service(&mut builder, sources, api);
-    if service.model.is_none() {
-        let [first, second] = api.openai_models;
+    if service.model.is_none() && !api.openai_models.is_empty() {
+        let names = api.openai_models.join("', '");
         return Err(missing(&format!(
-            "Model must be specified via the 'model' parameter or the '{first}', '{second}' environment variable."
+            "Model must be specified via the 'model' parameter or the '{names}' environment variable."
         )));
     }
     let mut headers = builder.headers;
@@ -219,15 +219,14 @@ fn azure(mut builder: Builder, sources: &Settings, api: &Api, had_no_key: bool) 
         check_address(endpoint.as_deref(), base_url.as_deref(), had_no_key)?;
     }
     let model = builder.model.take().or(deployment);
-    let model = model
-        .or_else(|| sources.first(&api.azure_models))
-        .ok_or_else(|| {
-            let [first, second] = api.azure_models;
-            missing(&format!(
-                "Azure OpenAI client requires a model, which can be provided via the 'model' parameter, or the \
-                 '{first}', '{second}' environment variable."
-            ))
-        })?;
+    let model = model.or_else(|| sources.first(api.azure_models));
+    if model.is_none() && !api.azure_models.is_empty() {
+        let names = api.azure_models.join("', '");
+        return Err(missing(&format!(
+            "Azure OpenAI client requires a model, which can be provided via the 'model' parameter, or the \
+             '{names}' environment variable."
+        )));
+    }
     let explicit = builder.api_version.take();
     let has_version = explicit.is_some();
     let version = explicit
@@ -235,7 +234,7 @@ fn azure(mut builder: Builder, sources: &Settings, api: &Api, had_no_key: bool) 
         .unwrap_or_else(|| api.azure_version.to_owned());
     let mut service = Service {
         provider: "azure.ai.openai",
-        model: Some(model),
+        model,
         api_version: Some(version.clone()),
         ..Service::default()
     };

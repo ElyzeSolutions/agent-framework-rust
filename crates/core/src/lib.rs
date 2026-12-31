@@ -14,6 +14,7 @@
 //! Each border is a small trait. So a part can change without the others, and a test can replace each part.
 
 mod agent;
+mod cache;
 mod client;
 mod clock;
 mod compaction;
@@ -42,6 +43,7 @@ pub use agent::{
 };
 #[cfg(feature = "schema")]
 pub use agent::{TypedAnswer, TypedRun};
+pub use cache::CacheStore;
 pub use client::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
 pub use clock::{Clock, SystemClock};
 pub use compaction::{CompactionContext, CompactionStrategy, PreparedCompaction};

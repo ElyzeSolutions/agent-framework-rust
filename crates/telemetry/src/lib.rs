@@ -3,6 +3,7 @@
 //! - [`ObservedClient`] tells about each request to a model. The tool loop puts it around its client by itself.
 //! - [`ObservedEmbeddingClient`] does the same for embeddings.
 //! - [`RunSpan`] tells about a run of an agent.
+//! - `ObservedMedia` tells about the clients for images, speech, files and live sessions. It needs the feature `media`.
 //! - [`LoggedClient`] and [`LoggedAgent`] write log lines, for a program that has no place for spans.
 //!
 //! Spans go to `tracing`. Measurements and messages go to a [`TelemetrySink`](agent_framework_core::telemetry::TelemetrySink). The
@@ -14,6 +15,8 @@ mod content;
 mod embeddings;
 mod events;
 mod logged;
+#[cfg(feature = "media")]
+mod media;
 mod operation;
 mod record;
 mod settings;
@@ -24,6 +27,8 @@ pub use agent::{AGENT_PROVIDER, RunFacts, RunSpan};
 pub use chat::ObservedClient;
 pub use embeddings::{LoggedEmbeddingClient, ObservedEmbeddingClient};
 pub use logged::{LoggedAgent, LoggedClient};
+#[cfg(feature = "media")]
+pub use media::ObservedMedia;
 pub use record::TelemetryConversation;
 
 /// The example of the README compiles.

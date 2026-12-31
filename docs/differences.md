@@ -8,6 +8,17 @@ This file lists what this version does in another way on purpose.
 - An approval request that uses the call id of a finished call again belongs to its own result. In Python a compaction can separate them.
 - `Debug` shows no text of an exception, no header value, no query of an address and no value of an open field.
 
+## Tools and options
+
+- An `Option` in the type of the arguments is a value that the model can leave out. Python and .NET ask for each argument without a
+  default, also for an optional type. `#[schemars(required)]` does the same: then the name must be there, also with `null`.
+- The limits of a Rust type (`#[schemars(range(...))]`, `#[schemars(length(...))]`) are in the schema, and a call outside of them is
+  refused, as with Pydantic. A pattern is only in the schema. A schema that the program writes itself is checked as in Python: its
+  names, types and fixed values, but not its limits.
+- A tool whose schema is not a JSON object is an error when a run takes the tool. In Python it is an error when the tool is made.
+- `ChatOptions::to_json` and `from_json` save the options, as in .NET. The tools are not in the JSON. A name that is not known is an
+  error, so that a mistake in a file is seen. In Python the options are a plain dictionary.
+
 ## Calls at the end of an answer
 
 A model writes a call of a tool before its provider knows how the answer ends. So each chat client confirms the calls at the end.
@@ -664,6 +675,110 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - `{"type": "text"}` as a response format asks for a text. Python sends it as a schema.
 - `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
 - A gateway can answer a streamed request with one JSON body. The client reads it. A stream without an event is an error, not an empty answer.
+
+## Layers around a model client
+
+These layers come from Microsoft.Extensions.AI for .NET. Python does not have them.
+
+**Cache of answers**
+
+- The program must say who shares an answer (`CacheScope`). .NET keeps answers for all callers, and a program must write its own key to
+  separate them. A request for which the scope has no value does not use the cache.
+- An answer that was cut at the limit of tokens, that the model or a filter refused, or that asks a person for something is not kept. .NET
+  keeps an answer with the end `length`.
+- A request of a conversation that the service keeps never uses the cache, and the rule of the program is not asked for it.
+- When the store fails, the model answers. In .NET the request fails.
+
+**Several clients**
+
+- A request that the caller stopped does not start at the next client.
+- Each client that is asked gets the values of the run too, also extra headers, as in .NET.
+- A choice by meaning looks only at the last message of the person, as in .NET. So does the choice of tools: .NET embeds the whole
+  conversation again for each request.
+- The tools that the program names, and the ones that run at the service, stay in the request.
+
+**Images as a tool of every model**
+
+- The client runs the image functions itself and asks the model again. .NET needs a second client inside of it that runs functions.
+- The model sees the images of the person, and reads the name of each image. .NET hides all images by default, so a question about a photo
+  gets no answer. The program can choose.
+- The name of an image comes from its bytes, so it stays the same in each request. .NET makes a new name for each request.
+- One request makes at most ten image calls. The program can change this.
+- When the service keeps the conversation and the run has other tools, the model makes one call at a time. The service wants the results of
+  all calls of an answer at once, but the image functions run here and the other tools run in the run.
+- When an image fails, the model reads that it failed, and the log has only the kind of the error.
+- The values of the run, for example headers, do not go to the image service.
+
+## Images, speech, files and vector stores
+
+These clients come from Microsoft.Extensions.AI for .NET. Python has only the image generation as a hosted tool of the service.
+
+**All clients**
+
+- The options of one service are open JSON (`extra`), and they win over the other options. .NET takes an options object of the service's
+  own library.
+- A file has a name and a media type. When the program gives no media type, the first bytes say it.
+- `logged()` writes private data only with the level `trace` and the switch for private data of the telemetry. In .NET the level is enough.
+
+**Speech**
+
+- The parts of a text or a sound have the kind `updating`, and only a whole one has the kind `updated`. .NET also calls the parts of a text
+  `TextUpdated`.
+- A stream that the service cut is an error, as for a chat model.
+- The models `tts-1` and `tts-1-hd` give only a whole sound. A reader of a stream gets it as one update, as in .NET.
+
+**Files**
+
+- One client works with the Files API and with the containers of the code interpreter. .NET has one client for each and one for both.
+- The purpose of a file has the name of the service, for example `user_data`. .NET shows the name of a C# constant.
+- An answer that says that a file was not deleted gives `false`.
+- The name of a downloaded file comes from the service, so only its last part counts, and a download never replaces a file.
+- A download into memory has a limit that the program names.
+
+**Files of this computer**
+
+- `FileData::read` and `FileData::save` load and save a file, as `DataContent` does in .NET. A name from somebody else never leads out of
+  the folder, and a save that is stopped leaves no file behind.
+
+## Live sessions
+
+Python has no live sessions. The contract follows .NET; these parts are different:
+
+- A session is connected when the program gets it. .NET can hand out a session that is not connected yet.
+- The options of a session change when the program sends new ones and when the service confirms them. .NET waits for the
+  confirmation, so a tool that the program just sent is unknown for a moment.
+- One reader at a time. A second one gets an error, and a later one goes on where the first one stopped. In .NET two readers take
+  messages from each other.
+- The end of the connection in order ends the stream. A broken connection is an error, so the program knows that the answer is cut.
+- The web socket belongs to the transport of the program. So the proxy, the certificates, the sign-in and the headers of a run are
+  the same as for each other request, and a test needs no network. A transport without web sockets says so.
+- The text of an event that is no JSON is in no error, because it can be private.
+- The older names of the events are read too, because other services with the same API still send them.
+
+**Traces of images, speech, files and live sessions** (`ObservedMedia`)
+
+- The names are the ones of .NET. The kind of a span is `internal`, as in Python; only a request about files has `client`.
+- The open options of a request are one attribute with JSON, only with private data, and without headers and query. .NET makes an
+  attribute of each one.
+- In a live session the span of an answer starts when the answer starts. In .NET each span has no length, and its times count from the
+  start of the reader.
+- Each answer has only its own words, one time each. .NET repeats all messages since the start of the reader in each span, and the parts
+  of a text and then the whole text. In a long talk this grows with the square of the messages.
+- The sound of the model is only named. One answer has several MB.
+- A session that does not open has a span with the error. .NET tells nothing.
+- The tokens of sound and of text are only on the span. In .NET they are also in the measurement of the tokens, so a sum over it counts
+  them two times.
+
+**Tools in live sessions** (`RealtimeToolClient`)
+
+- The reader gets the next messages while a tool works, so the sound does not stop. .NET reads nothing until the tool ends.
+- The model gets one request for its answer, when all tools are done and its running answer is over. .NET sends one after each item, and
+  the service refuses a request while the model still speaks.
+- At a limit of calls or of failures the model gets one answer without tools, as in a run of an agent. .NET leaves the calls without a
+  result at the first limit, and ends the reader with the error at the second one.
+- The limits begin again when the person says something. In .NET they count for the whole reader.
+- A tool that needs an approval never runs here: the reader ends, and the program decides. The .NET layer runs it.
+- A tool that asks for a person shows its question in a message of its own.
 
 ## TypeSafe client
 

@@ -38,6 +38,7 @@ pub(super) fn is_canonical(schema: &Value) -> bool {
 pub fn schema_of<T: schemars::JsonSchema>() -> Value {
     let settings = schemars::generate::SchemaSettings::draft2020_12()
         .with_transform(schemars::transform::RecursiveTransform(drop_number_format));
+    let settings = settings.with_transform(schemars::transform::RecursiveTransform(open_any_value));
     let mut schema = settings.into_generator().into_root_schema_for::<T>();
     schema.remove("$schema");
     // Some services refuse an object without this key, and a struct without fields has none.
@@ -55,6 +56,22 @@ fn drop_number_format(schema: &mut schemars::Schema) {
     let is_number = types_of(schema.as_value()).any(|name| matches!(name, "integer" | "number"));
     if is_number {
         schema.remove("format");
+    }
+}
+
+/// The schema of any value is `true` in a list and in a field. Python writes `{}`, and some services refuse `true`.
+#[cfg(feature = "schema")]
+fn open_any_value(schema: &mut schemars::Schema) {
+    let open = |schema: &mut Value| {
+        if *schema == Value::Bool(true) {
+            *schema = JsonMap::new().into();
+        }
+    };
+    if let Some(fields) = schema.get_mut("properties").and_then(Value::as_object_mut) {
+        fields.values_mut().for_each(open);
+    }
+    if let Some(items) = schema.get_mut("items") {
+        open(items);
     }
 }
 

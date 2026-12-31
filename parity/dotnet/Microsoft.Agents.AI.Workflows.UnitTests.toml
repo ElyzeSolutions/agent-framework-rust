@@ -76,6 +76,11 @@ new = [
   # sub-workflows: the executors of a sub-workflow share their state. The state of the parent is not visible there.
   "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step14_SharedState_WorksWithinSubworkflowAsync",
   "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step14a_SharedState_IsolatedAcrossSubworkflowBoundaryAsync",
+  # sequential and concurrent teams
+  "ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::Test_ConcurrentWorkflowBuilder_AgentsRunInParallelAsync",
+  "ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::Test_ConcurrentWorkflowBuilder_WithDescriptionPropagatesToWorkflow",
+  "SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_AgentsRunInOrderAsync",
+  "SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_WithDescriptionPropagatesToWorkflow",
 ]
 
 # The behavior of these tests is already covered by a Python test.
@@ -222,6 +227,29 @@ new = [
 "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step9Async" = "core/tests/workflow/test_sub_workflow.py::test_sub_workflow_with_interception"
 "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step13Async" = "core/tests/workflow/test_sub_workflow.py::test_sub_workflow_checkpoint_restore_preserves_sub_workflow_state"
 "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step13aAsync" = "core/tests/workflow/test_sub_workflow.py::test_sub_workflow_checkpoint_restore_preserves_sub_workflow_state"
+# sequential and concurrent teams
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_BuildSequential_InvalidArguments_Throws" = "orchestrations/tests/test_sequential.py::test_sequential_builder_rejects_empty_participants"
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_BuildSequential_DelegatesToBuilderAsync" = "orchestrations/tests/test_sequential.py::test_sequential_non_streaming_yields_only_last_agent_response"
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_BuildSequential_ChainOnlyAgentResponsesAsync" = "orchestrations/tests/test_sequential.py::test_chain_only_agent_responses_true_passes_only_agent_messages"
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_BuildSequential_WithWorkflowNameSetsNameOnWorkflow" = "orchestrations/tests/test_sequential.py::test_sequential_builder_uses_stable_default_and_custom_name"
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_BuildConcurrent_DelegatesToBuilderAsync" = "orchestrations/tests/test_concurrent.py::test_concurrent_default_aggregator_emits_assistants_only"
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_BuildConcurrent_WithWorkflowNameSetsNameOnWorkflow" = "orchestrations/tests/test_concurrent.py::test_concurrent_builder_uses_stable_default_and_custom_name"
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_BuildConcurrent_AggregatorIsHonoredAsync" = "orchestrations/tests/test_concurrent.py::test_concurrent_custom_aggregator_callback_is_used"
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_CreateSequentialBuilderWith_ReturnsConfigurableBuilder" = "orchestrations/tests/test_sequential.py::test_sequential_builder_uses_stable_default_and_custom_name"
+"AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_CreateConcurrentBuilderWith_ReturnsConfigurableBuilder" = "orchestrations/tests/test_concurrent.py::test_concurrent_builder_uses_stable_default_and_custom_name"
+"ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::Test_ConcurrentWorkflowBuilder_InvalidArguments_Throws" = "orchestrations/tests/test_concurrent.py::test_concurrent_builder_rejects_empty_participants"
+"ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::Test_ConcurrentWorkflowBuilder_DefaultDesignationsMatchSpec" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_concurrent_default_only_aggregator_is_output"
+"ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::Test_ConcurrentWorkflowBuilder_ExplicitDesignationsReplaceDefaults" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_concurrent_output_from_designates_workflow_output_participants"
+"ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::Test_ConcurrentWorkflowBuilder_DesignationForNonParticipantThrows" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_participant_output_config_validation"
+"ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::Test_ConcurrentWorkflowBuilder_WithNamePropagatesToWorkflow" = "orchestrations/tests/test_concurrent.py::test_concurrent_builder_uses_stable_default_and_custom_name"
+"SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_InvalidArguments_Throws" = "orchestrations/tests/test_sequential.py::test_sequential_builder_rejects_empty_participants"
+"SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_DefaultNextAgentReceivesFullConversationAsync" = "orchestrations/tests/test_sequential.py::test_chain_only_agent_responses_false_passes_full_conversation"
+"SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_WithChainOnlyAgentResponses_NextAgentReceivesOnlyPreviousOutputAsync" = "orchestrations/tests/test_sequential.py::test_chain_only_agent_responses_true_passes_only_agent_messages"
+"SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_DefaultDesignationsMatchSpec" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_sequential_default_only_terminator_is_output"
+"SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_ExplicitDesignationsReplaceDefaults" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_sequential_intermediate_output_from_all_other_selects_non_outputs"
+"SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_DesignationForNonParticipantThrows" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_participant_output_config_validation"
+"SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_WithNamePropagatesToWorkflow" = "orchestrations/tests/test_sequential.py::test_sequential_builder_uses_stable_default_and_custom_name"
+"SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::AsAgentForwarding::Test_SequentialWorkflowBuilder_AsAgent_OnlyTerminalDesignationSurfacesAsync" = "orchestrations/tests/test_sequential.py::test_sequential_as_agent_returns_only_last_agent_response"
 
 [[skip]]
 reason = "C# only: the test gives a null argument or an empty list. The Rust compiler refuses the first one, and `test_source_edge_group_invalid_number_of_targets` and `test_switch_case_edge_group_invalid_number_of_cases` cover the second one."
@@ -727,4 +755,21 @@ tests = [
 reason = "The test checks a race between the reader and the background thread of a .NET run. A Rust run has no background thread."
 tests = [
   "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step9_OffThread_MultiResponseResume_StatusIsStableAsync",
+]
+
+[[skip]]
+reason = "C# only: the test gives a null argument to a builder of an orchestration. The Rust compiler refuses it."
+tests = [
+  "AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_BuildConcurrent_InvalidArguments_Throws",
+  "AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_CreateSequentialBuilderWith_RejectsNull",
+  "AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_CreateConcurrentBuilderWith_RejectsNull",
+  "AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_CreateHandoffBuilderWith_RejectsNull",
+  "AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_CreateGroupChatBuilderWith_RejectsNull",
+  "AgentWorkflowBuilderTests.cs::AgentWorkflowBuilderTests::Test_AgentWorkflowBuilder_CreateMagenticBuilderWith_RejectsNull",
+]
+
+[[skip]]
+reason = "In .NET a chosen output replaces the output of the aggregator. In Python the aggregator of a concurrent team always gives an output, and `test_concurrent_output_from_designates_workflow_output_participants` checks it."
+tests = [
+  "ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::AsAgentForwarding::Test_ConcurrentWorkflowBuilder_AsAgent_OnlyTerminalDesignationSurfacesAsync",
 ]

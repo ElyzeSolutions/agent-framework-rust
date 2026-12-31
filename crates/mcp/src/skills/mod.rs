@@ -6,6 +6,7 @@
 mod archive;
 mod catalog;
 mod contents;
+mod guarded;
 mod index;
 mod loader;
 mod name;
@@ -17,16 +18,17 @@ pub use skill::McpSkill;
 use std::sync::Arc;
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
-use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{BoxFuture, Values};
+use agent_framework_core::types::{Content, Error, ErrorKind, Result};
+use agent_framework_core::{BoxFuture, ToolContext, Values};
 use agent_framework_skills::{
     FileSkillsSource, Skill, SkillFrontmatter, SkillsSource, SkillsSourceContext,
 };
 use tracing::{debug, info, warn};
 
+use self::guarded::Guarded;
 use self::index::{Entry, Index};
 use self::loader::Limits;
-use crate::{McpError, McpServer};
+use crate::{McpError, McpServer, ServerAnswer};
 
 const INDEX: &str = "skill://index.json";
 
@@ -131,7 +133,8 @@ impl McpSkillsSource {
                     .filter(|skill| skill.as_file_skill().is_some());
                 archives.any(|skill| skill.frontmatter().name() == name)
             };
-            let Some(skill) = loader::load(&self.server, &self.limits, entry, values).await? else {
+            let archive = loader::load(&self.server, &self.limits, entry, values).await?;
+            let Some((skill, label)) = archive else {
                 continue;
             };
             if is_known(skill.frontmatter().name()) {
@@ -141,7 +144,11 @@ impl McpSkillsSource {
                 );
                 continue;
             }
-            skills.push(Arc::new(skill));
+            skills.push(if self.server.core().settings.guard.is_some() {
+                Arc::new(Guarded::new(self.server.clone(), skill, label))
+            } else {
+                Arc::new(skill)
+            });
         }
         info!(
             server = self.server.name(),
@@ -197,6 +204,39 @@ impl SkillsSource for McpSkillsSource {
     ) -> BoxFuture<'a, Result<Vec<Arc<dyn Skill>>>> {
         Box::pin(self.find(&context.values))
     }
+}
+
+/// Shows the guard of the server the contents of a file of a skill.
+fn guarded(
+    server: &McpServer,
+    label: Option<&serde_json::Value>,
+    context: Option<&ToolContext>,
+    contents: Vec<Content>,
+) -> Result<Vec<Content>> {
+    let answer = ServerAnswer {
+        context,
+        remote: None,
+        label,
+    };
+    server.core().settings.guarded(answer, Ok(contents))
+}
+
+/// The same for the text of a skill.
+fn guarded_text(
+    server: &McpServer,
+    label: Option<&serde_json::Value>,
+    context: Option<&ToolContext>,
+    text: &str,
+) -> Result<Content> {
+    let contents = guarded(server, label, context, vec![Content::text(text)])?;
+    let mut contents = contents.into_iter();
+    contents
+        .next()
+        .filter(|_| contents.len() == 0)
+        .ok_or_else(|| {
+            let text = "The guard of an MCP server must keep the text of a skill as one content.";
+            Error::new(ErrorKind::InvalidValue, text)
+        })
 }
 
 /// Reads a resource. `None`: the server says that it does not have it.

@@ -36,6 +36,7 @@ agent-framework-rust-opentelemetry = { path = "crates/opentelemetry", version = 
 agent-framework-rust-program = { path = "crates/program", version = "0.1.0" }
 agent-framework-rust-telemetry = { path = "crates/telemetry", version = "0.1.0" }
 agent-framework-rust-purview = { path = "crates/purview", version = "0.1.0" }
+agent-framework-rust-security = { path = "crates/security", version = "0.1.0" }
 agent-framework-rust-skills = { path = "crates/skills", version = "0.1.0" }
 agent-framework-rust-sql = { path = "crates/sql", version = "0.1.0" }
 agent-framework-rust-testkit = { path = "crates/testkit" }

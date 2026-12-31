@@ -175,9 +175,7 @@ async fn check(way: Way, session: &str, given: &Value, is_valid: bool) {
     let key = state.key(&ana(), "session-1").unwrap();
     if session == "existing" {
         let known = Session::with_id("known");
-        known
-            .set("marker", json!({"values": ["unchanged"]}))
-            .unwrap();
+        known.set("marker", json!({"values": ["unchanged"]}));
         state.set_session(&key, &known).await.unwrap();
     }
     let saved = async || {

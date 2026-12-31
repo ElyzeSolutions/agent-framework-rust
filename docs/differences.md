@@ -1012,6 +1012,17 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - `data: [DONE]` comes only after a complete answer. After a failure the last event has the error.
 - The counts come in a stream only for `stream_options.include_usage`.
 
+**Agents as tools of an MCP server**
+
+- Each call has an owner. In Python the owner is a choice, and without it everybody who knows the id of a session can go on with it.
+- A mistake in the definition of a tool, also in a schema, is found when the program makes the tool. Python finds it at the first call, and
+  then the tool always fails.
+- A schema that points to another server is refused. The check of a call never loads anything.
+- `AgentMcpServer` is a whole server with several tools. Python leaves the server to the program. Over HTTP it takes only the names of hosts and
+  the web pages that the program lists, and it keeps no session of the protocol.
+- A caller that takes its call back stops the run.
+- A whole number can come as `3.0`, as in Python. The option of the run is the number 3.
+
 ## Orchestrations
 
 **All teams**

@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use super::messages_from_chat_completions;
 use crate::AllowedOptions;
-use crate::options::is_tool_choice;
+use agent_framework_hosting::options::is_tool_choice;
 
 /// The API allows no more texts that stop the model.
 const MOST_STOPS: usize = 4;

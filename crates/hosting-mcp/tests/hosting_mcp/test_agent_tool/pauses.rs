@@ -79,8 +79,9 @@ async fn check(pause: &str, has_text: bool, has_session: bool) {
         return;
     }
     let asked = request.as_approval_request().unwrap();
-    assert_eq!(asked.function_call.call_id, "call-1");
-    assert_eq!(asked.function_call.name, "gated");
+    let call = asked.function_call.as_function_call().unwrap();
+    assert_eq!(call.call_id, "call-1");
+    assert_eq!(call.name, "gated");
 
     let yes = request.to_approval_response(true).unwrap();
     let mut run = RunRequest::new(Message::new(Role::USER, vec![yes]));

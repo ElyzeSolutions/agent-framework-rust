@@ -33,6 +33,11 @@ them comes only with a new version of this package that can break your code.
 - `axum` 0.8: `agent_framework_a2a::axum`, with the feature `server`.
 - `reqwest` 0.13: `agent_framework_a2a::reqwest`, with the feature `client`.
 
+## Logs
+
+The library `a2a-client-lf` writes whole messages at the level `debug`, with the address of the agent and its query. Keep its targets
+at `info` in production, for example with `RUST_LOG=debug,a2a_client=info`.
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

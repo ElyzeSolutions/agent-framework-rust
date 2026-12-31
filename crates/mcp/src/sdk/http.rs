@@ -124,7 +124,22 @@ struct PersonClient {
 }
 
 type Headers = HashMap<HeaderName, HeaderValue>;
-type ClientResult<T> = Result<T, StreamableHttpError<reqwest::Error>>;
+type ClientError = StreamableHttpError<reqwest::Error>;
+type ClientResult<T> = Result<T, ClientError>;
+
+/// Of the address only scheme, host and port stay in the error: `rmcp` writes the error into the log, and the rest can hold a key.
+fn without_keys(error: ClientError) -> ClientError {
+    let StreamableHttpError::Client(error) = error else {
+        return error;
+    };
+    let origin = error.url().map(|url| url.origin().ascii_serialization());
+    let origin = origin.and_then(|origin| reqwest::Url::parse(&origin).ok());
+    let error = error.without_url();
+    StreamableHttpError::Client(match origin {
+        Some(origin) => error.with_url(origin),
+        None => error,
+    })
+}
 
 impl PersonClient {
     /// After an answer to the headers `sent`: true when there are new ones and the request may go out one more time.
@@ -198,7 +213,8 @@ impl StreamableHttpClient for PersonClient {
                     join(&person, headers.clone()),
                     limits,
                 )
-                .await;
+                .await
+                .map_err(without_keys);
             let refusal = result.as_ref().err().and_then(refusal);
             if !self.has_new_headers(refusal, person, &mut asked).await {
                 return result;
@@ -218,6 +234,7 @@ impl StreamableHttpClient for PersonClient {
         self.client
             .delete_session(uri, session_id, auth_header, headers)
             .await
+            .map_err(without_keys)
     }
 
     async fn get_stream(
@@ -262,7 +279,8 @@ impl StreamableHttpClient for PersonClient {
                     join(&person, headers.clone()),
                     limit,
                 )
-                .await;
+                .await
+                .map_err(without_keys);
             let refusal = result.as_ref().err().and_then(refusal);
             if !self.has_new_headers(refusal, person, &mut asked).await {
                 return result;

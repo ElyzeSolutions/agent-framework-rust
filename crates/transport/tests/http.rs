@@ -1,6 +1,7 @@
 //! The ready transport against a small server on this machine.
 #![cfg(test)]
 
+use std::error::Error as _;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -55,6 +56,24 @@ async fn send(transport: &HttpTransport, request: TransportRequest) -> Transport
         .await
         .unwrap()
         .unwrap()
+}
+
+/// Each client of a service over HTTP makes its errors from this one, and some services have the key in the address.
+#[tokio::test]
+async fn an_error_shows_no_key_of_the_address() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let place = listener.local_addr().unwrap();
+    let transport = HttpTransport::new(&format!("http://user:secret@{place}/secret/")).unwrap();
+    let request = || TransportRequest::new(Method::POST, "models?key=secret", "the body");
+    let cut = tokio::spawn(async move { listener.accept().await.map(drop) });
+    let broken = transport.send(request()).await.err().unwrap();
+    cut.await.unwrap().unwrap();
+    let closed = transport.send(request()).await.err().unwrap();
+    for error in [broken, closed] {
+        let source = error.source().unwrap();
+        let shown = format!("{error} {error:?} {source} {source:?}");
+        assert!(!shown.contains("secret"), "{shown}");
+    }
 }
 
 #[tokio::test]

@@ -7,6 +7,8 @@
 - `azure-ai-search`, `azure-storage`, `cosmos`, `qdrant` and `hosting-telegram` have the feature `reqwest`, which is on. Without it, the program brings the transport, and no TLS library is there.
 - `mcp`, `declarative` and `devui` have the feature `http`, which is on. Without it they have no HTTP client: MCP servers run as child processes or over a connection of the program, and definitions and DevUI take a client from the program.
 - Each crate gives on the crates of others that are in its interface, for example `agent_framework_mcp::http`, so a program needs no second version. The README of the crate names the major version of each.
+- A new field in a struct with a default is not a breaking change: write `..Default::default()` at the end. A struct that a program only receives, and one without a default, is `#[non_exhaustive]` and has a constructor where a program needs one. An enum that can grow is `#[non_exhaustive]` too.
+- `ErrorDetails::named` and `TraceContext::from_header` make these values from texts.
 - A pattern in a policy of a shell is a text (`Pattern::exact`, or from a `&str`), and no type of the crate `regex`.
 - Parts that are only for our own crates are not in the documentation and have no promise, for example the runners of edges in `workflows`.
 - The feature `mcp` of the crate `security` is off. A program that uses MCP servers with labels switches it on.
@@ -37,7 +39,7 @@
 - Spans for workflows: build, run, executors, edges and messages, with links from an executor to the senders of its messages, also after a restart from a checkpoint.
 - A log line has the text of an error, of a model, a tool or a service only when the program allows private data. Without it, it has the kind of the error and the status, the code and the request id of the service. `telemetry::log_text` and `log_private` do the same for your own lines.
 - An MCP server gets the place of each call in the trace (`traceparent`) without a setting. The span of a run with an MCP server ends with the run, not with the connection.
-- The exporters take own certificates from the program or from the usual variables, and the compression `deflate`.
+- The exporters take own certificates from the program or from the usual variables, the compression `deflate`, and with HTTP the user and the password of an address.
 - Agents and workflows from YAML: models, tools, MCP servers and output schemas, and workflows with variables, conditions, loops, questions to a person, agents, tools, HTTP and MCP. Formulas have the syntax of PowerFx. A definition reaches only what the program registered or allowed.
 - Seventeen short programs for a new user, in `examples`, each with a test that needs no key, and the page `docs/getting-started.md` that leads through them.
 - The crate `agent-framework-rust-opentelemetry` brings them to OpenTelemetry, and `agent-framework-rust-exporters` sets up OTLP, the console and the resource from the usual variables.

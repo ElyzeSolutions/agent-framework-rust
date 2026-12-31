@@ -162,6 +162,10 @@ usual, see [docs/hyperlight.md](https://github.com/ElyzeSolutions/agent-framewor
 ## What to expect of version 0.1
 
 - The interface can change with each 0.x version.
+- A new field in a struct with a default is not a breaking change. So write `..Default::default()` at the end, also when you set all
+  fields: `ChatOptions { temperature: Some(0.2), ..Default::default() }`. A struct without a default has a constructor with the same
+  rule: `Message { author_name: Some(name), ..Message::user("Hello") }`.
+- An enum that can grow needs a `_` arm in your `match`. The compiler tells you.
 - The tests of Microsoft Agent Framework for Python and .NET are the measure. They use prepared answers and never call a real model.
 - Some parts have not met the real service yet:
   [the list](https://github.com/ElyzeSolutions/agent-framework-rust/blob/main/docs/development.md#never-proven-for-real).

@@ -38,3 +38,4 @@
 - Context for an agent from an index or a knowledge base of Azure AI Search.
 - Redis and Valkey: a chat history that keeps calls and results together under a limit, a memory with a search for words and meanings, and a vector store with hashes or JSON documents.
 - Graph workflows: typed executors and edges that are checked before the run, rounds with checkpoints as JSON, questions to a person, workflows in workflows, agents as executors, a workflow as an agent, workflows as one async function, and drawings with Graphviz and Mermaid. The feature `evaluation` scores the agents and the output of a workflow. Checkpoints live in memory, in files, or in Azure Cosmos DB (feature `checkpoints` of the crate `cosmos`) with a wall between persons.
+- Hosts in Microsoft Foundry: `bind_hosted_user` binds a session to the first user of it, and refuses it for another one.

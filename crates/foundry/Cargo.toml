@@ -46,7 +46,6 @@ serde_json.workspace = true
 # reads a file, and deletes the files of a stopped call.
 tokio = { workspace = true, features = ["fs", "macros", "rt", "sync", "time"] }
 tracing.workspace = true
-# Separates the parts of an upload.
 
 [dev-dependencies]
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }

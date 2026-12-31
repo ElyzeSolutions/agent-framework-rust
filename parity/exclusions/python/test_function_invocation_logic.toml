@@ -1,0 +1,38 @@
+[[exclude]]
+reason = "It starts a Python web server and threads to test Python event loops. The Rust loop has no event loop of its own."
+tests = [
+  "core/tests/core/test_function_invocation_logic.py::test_function_invocation_inside_aiohttp_server",
+  "core/tests/core/test_function_invocation_logic.py::test_function_invocation_in_threaded_aiohttp_app",
+]
+
+[[exclude]]
+reason = "Microsoft skips this test in Python."
+tests = [
+  "core/tests/core/test_function_invocation_logic.py::test_function_invocation_config_max_consecutive_errors",
+]
+
+[[exclude]]
+reason = "It tests that chat options can come as a dictionary or as loose arguments. In Rust they always have one type."
+tests = [
+  "core/tests/core/test_function_invocation_logic.py::TestUpdateConversationId::test_chat_options_as_dict",
+  "core/tests/core/test_function_invocation_logic.py::TestUpdateConversationId::test_chat_options_as_typed_dict",
+  "core/tests/core/test_function_invocation_logic.py::TestUpdateConversationId::test_no_chat_options_falls_back_to_kwargs",
+]
+
+[[exclude]]
+reason = "It uses a Python object that refuses a copy as an argument of a tool. In Rust the arguments of a tool are JSON until the tool gets them."
+tests = [
+  "core/tests/core/test_function_invocation_logic.py::test_prepared_arguments_support_noncopyable_validator_output",
+]
+
+[[exclude]]
+reason = "It adds a bare Python function that becomes a tool by itself. In Rust a function is always made into a tool first."
+tests = [
+  "core/tests/core/test_function_invocation_logic.py::test_add_tools_accepts_plain_callable",
+]
+
+[[exclude]]
+reason = "It tests the context of a tool without a list of tools. In Rust each context has this list."
+tests = [
+  "core/tests/core/test_function_invocation_logic.py::test_progressive_tools_helpers_raise_without_live_tools",
+]

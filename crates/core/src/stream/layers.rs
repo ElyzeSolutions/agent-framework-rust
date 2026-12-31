@@ -96,14 +96,16 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
         V: Send + 'static,
         G: Send + 'static,
     {
-        // Somebody can read the whole stream first and convert it then.
-        match self.end {
-            End::Open => {}
-            End::Final(value) => return ResponseStream::from_response(response(value)),
-            End::Failed(error) => return ResponseStream::from_error(error),
-        }
         let mut response = Some(response);
-        let parts = self.parts.filter_map(move |part| {
+        // What somebody read already goes first.
+        let (end, rest) = match self.end {
+            End::Open => (None, self.parts),
+            End::Final(response) => (Some(Ok(Part::Final(response))), stream::empty().boxed()),
+            End::Failed(error) => (Some(Err(error)), stream::empty().boxed()),
+        };
+        let first = self.first.map(|update| Ok(Part::Update(update)));
+        let parts = stream::iter(first.into_iter().chain(end)).chain(rest);
+        let parts = parts.filter_map(move |part| {
             std::future::ready(match part {
                 Ok(Part::Update(value)) => Some(Ok(Part::Update(update(value)))),
                 Ok(Part::Final(value)) => {

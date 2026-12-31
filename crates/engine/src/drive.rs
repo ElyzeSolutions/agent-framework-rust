@@ -93,6 +93,7 @@ async fn last_answer(
         _ => None,
     };
     if run.close_late_messages(limit.is_some()).await? {
+        run.record_answer(&response)?;
         run.go_on_for_late(response);
         return Ok(None);
     }

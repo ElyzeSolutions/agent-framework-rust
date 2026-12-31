@@ -191,6 +191,17 @@ impl Run {
         Ok(())
     }
 
+    /// The run goes on after an answer without calls, because a late message waits. The record must have the answer before that message.
+    /// A service that keeps the conversation has it already.
+    pub(crate) fn record_answer(&mut self, response: &ChatResponse) -> Result<()> {
+        if self.setup.keeps_record() {
+            for message in &response.messages {
+                self.record_late(message)?;
+            }
+        }
+        Ok(())
+    }
+
     /// The late messages that a service has not accepted. A history of the program does not need them: its record has them.
     pub(super) fn take_late(&mut self) -> Vec<Message> {
         if self.setup.history == HistoryOwner::Program {

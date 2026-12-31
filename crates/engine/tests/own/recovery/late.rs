@@ -146,3 +146,37 @@ async fn a_token_of_finished_work_is_not_sent_again() {
         assert_eq!(sent(&requests[1]), ["tool:function_result:1"]);
     }
 }
+
+/// The model answers, a late message makes the run go on, and then the model fails. The person saw the first answer, so the next run
+/// must have it, in its place and one time.
+#[tokio::test]
+async fn an_answer_before_a_late_message_is_not_lost() {
+    for saves_each_call in [false, true] {
+        let client = FakeClient::new([
+            say("first answer"),
+            calls_on(None, vec![call("1", "lookup")]),
+            say("done"),
+        ]);
+        let inbox = Inbox::new();
+        inbox.put_at_close("m1", Message::user("also this"));
+        let mut agent = TestAgent::with_history(&client, &[gives("lookup", "found")]);
+        agent.saves_each_call = saves_each_call;
+        agent.late_messages = Some(Arc::new(inbox));
+        let session = Session::new();
+        let failing = agent.clone().chat(Fault::at([3]));
+        assert!(failing.run(&session, ["go"], false).await.end.is_err());
+        let session = reloaded(&session);
+        agent.late_messages = None;
+        agent.run(&session, ["next"], false).await.end.unwrap();
+        let expected = [
+            "user:text:go",
+            "assistant:text:first answer",
+            "user:text:also this",
+            "assistant:function_call:1",
+            "tool:function_result:1",
+            "user:text:next",
+        ];
+        assert_eq!(sent(&client.requests()[2]), expected, "{saves_each_call}");
+        assert_eq!(recorded(&session), []);
+    }
+}

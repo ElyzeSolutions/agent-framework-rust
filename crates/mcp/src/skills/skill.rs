@@ -119,6 +119,12 @@ impl Skill for McpSkill {
     ) -> BoxFuture<'a, Result<Option<Arc<dyn SkillResource>>>> {
         Box::pin(self.document(name))
     }
+
+    /// The text counts from the moment when it is loaded.
+    fn held_bytes(&self) -> usize {
+        let text = self.content.get().map_or(0, |(text, _)| text.len());
+        self.frontmatter.held_bytes() + self.address.len() + self.root.len() + text
+    }
 }
 
 /// It does not show the address and the values: they can have private data.

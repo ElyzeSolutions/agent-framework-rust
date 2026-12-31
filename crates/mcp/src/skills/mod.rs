@@ -46,7 +46,7 @@ const INVALID_PARAMS: i64 = -32602;
 ///
 /// The source asks the server for each run. Put a [`CachingSkillsSource`](agent_framework_skills::CachingSkillsSource) around it. A
 /// skill keeps the [`Values`] of the run that found it, because it needs the sign-in of this person later. So a cache for a server with
-/// [`Credentials`](crate::Credentials) needs a key for each person.
+/// [`Credentials`](crate::Credentials) needs a key for each person; without one it keeps nothing.
 #[derive(Clone)]
 pub struct McpSkillsSource {
     server: McpServer,
@@ -211,6 +211,11 @@ impl SkillsSource for McpSkillsSource {
             core.open(&core.connection(values).await?).await?;
             core.in_discovery_time(self.find(values)).await
         })
+    }
+
+    /// A skill reads with the sign-in of the run that found it.
+    fn is_personal(&self) -> bool {
+        self.server.core().settings.credentials.is_some()
     }
 }
 

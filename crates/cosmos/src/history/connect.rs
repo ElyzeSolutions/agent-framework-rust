@@ -27,7 +27,7 @@ pub(super) enum Place {
     Ready(Arc<dyn Container>),
     ToCreate {
         client: Arc<dyn CosmosClient>,
-        spec: ContainerSpec,
+        spec: Box<ContainerSpec>,
         /// Empty until the creation worked. So a failure is not kept, and two first uses create it one time.
         container: OnceCell<Arc<dyn Container>>,
     },
@@ -99,7 +99,7 @@ impl Connection {
             spec.default_ttl = ttl;
             Place::ToCreate {
                 client: Arc::clone(&client),
-                spec,
+                spec: Box::new(spec),
                 container: OnceCell::new(),
             }
         } else {

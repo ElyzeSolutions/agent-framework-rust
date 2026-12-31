@@ -123,7 +123,10 @@ async fn test_in_memory_search_tool_resolves_params_without_weakening_fixed_filt
     ];
     for (arguments, count) in cases {
         let answer = tool.invoke(object(arguments.clone()), <_>::default()).await;
-        assert_eq!(answer.unwrap().len(), count, "{arguments}");
+        let answer = answer.unwrap();
+        // The model reads an empty list as text.
+        let is_empty = answer == [agent_framework_types::Content::text("[]")];
+        assert_eq!(answer.len() - usize::from(is_empty), count, "{arguments}");
     }
 }
 

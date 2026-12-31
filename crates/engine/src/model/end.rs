@@ -1,9 +1,8 @@
 //! The innermost part of a model call: compaction, and then the client. It sees what all middleware made of the request.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, PoisonError};
 
-use agent_framework_core::transcript::{Change, CharacterEstimate, MessageList, Tokenizer};
+use agent_framework_core::transcript::{CharacterEstimate, MessageList, Tokenizer};
 use agent_framework_core::types::{Content, ContentKind, Error, ErrorKind, Result, UsageDetails};
 use agent_framework_core::{
     ChatContext, ChatOptions, ClientInfo, CompactionContext, CompactionStrategy, Endpoint, Halt,
@@ -11,6 +10,7 @@ use agent_framework_core::{
 };
 use serde::Serialize;
 
+use super::decisions::Decisions;
 use super::identity::with_identity;
 use crate::LOCAL_HISTORY_CONVERSATION;
 use crate::run::Setup;
@@ -20,7 +20,7 @@ pub(super) struct ModelEnd<'r> {
     pub(super) setup: &'r Setup,
     pub(super) last_usage: Option<&'r UsageDetails>,
     /// What compaction decided. The run takes it over.
-    pub(super) changes: Mutex<Vec<Change>>,
+    pub(super) decisions: Decisions,
     pub(super) was_called: AtomicBool,
     /// A request is open, and the service has not answered yet.
     pub(super) is_waiting: AtomicBool,
@@ -55,6 +55,7 @@ impl Endpoint<ChatContext> for ModelEnd<'_> {
 impl ModelEnd<'_> {
     /// Makes the request smaller. The marks stay in the request, so a second try does not do the work again.
     async fn compact(&self, context: &mut ChatContext) -> Result<(), Halt> {
+        self.decisions.take_from(&mut context.request.messages);
         let Some(strategy) = context.compaction.strategy.clone() else {
             return Ok(());
         };
@@ -81,11 +82,7 @@ impl ModelEnd<'_> {
         self.setup.observe(started).await?;
         let before = count(messages);
         let result = strategy.compact_with(messages, &about).await;
-        let changes = messages.take_changes();
-        self.changes
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .extend(changes);
+        self.decisions.take_from(messages);
         let verdict = match (before, count(messages)) {
             (Some(before), Some(after)) => {
                 let ended = RunEvent::compaction_ended(before, after);

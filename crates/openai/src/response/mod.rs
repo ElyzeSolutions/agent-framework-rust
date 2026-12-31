@@ -24,7 +24,6 @@ mod reading;
 pub(crate) mod repair;
 mod results;
 mod shell;
-mod sse;
 pub(crate) mod stream;
 pub(crate) mod text;
 mod texts;

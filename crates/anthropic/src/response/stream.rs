@@ -4,14 +4,13 @@ use agent_framework_core::Emitter;
 use agent_framework_core::types::{
     ChatResponse, ChatResponseJoiner, ChatResponseUpdate, Error, Result,
 };
-use agent_framework_transport::Body;
+use agent_framework_transport::{Body, Event, EventReader};
 use futures_util::{FutureExt as _, StreamExt as _};
 
 use super::errors::{interrupted, invalidated_by, invalidated_without_end, no_answer};
 use super::events::Events;
 use super::frames::FrameReader;
 use super::json::RawJson;
-use super::sse::{Event, EventReader};
 use super::{AnswerContext, Framing};
 
 /// One answer of the service.

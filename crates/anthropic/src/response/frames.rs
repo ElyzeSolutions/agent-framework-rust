@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use super::errors::unreadable;
 use super::json::Fields;
-use super::sse::Event;
+use agent_framework_transport::Event;
 
 /// The lengths and their checksum.
 const PRELUDE: usize = 12;
@@ -240,7 +240,7 @@ mod tests {
             let mut events = Vec::new();
             let read = FrameReader::default().read(&bad, &mut events);
             assert!(read.is_err(), "{place}");
-            assert!(events.is_empty());
+            assert_eq!(events, []);
         }
     }
 }

@@ -3,6 +3,7 @@
 
 mod identifiers;
 mod logs;
+mod policy;
 mod support;
 mod test_agents;
 mod test_as_tool_kwargs_propagation;

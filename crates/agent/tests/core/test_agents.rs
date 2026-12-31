@@ -1,6 +1,8 @@
 //! `test_agents.py`.
 
 mod as_tool;
+mod as_tool_approval_state;
+mod as_tool_approvals;
 mod as_tool_session;
 mod basics;
 mod context;

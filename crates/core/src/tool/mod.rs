@@ -87,7 +87,7 @@ pub trait ToolBody: Send + Sync {
 
     /// The memories of the agents that the tool can start, see [`Agent::state_ids`]. A tool with other tools inside gives theirs.
     fn state_ids(&self) -> Vec<StateId> {
-        self.agent().map_or_default(|agent| agent.state_ids())
+        self.agent().map_or_default(Agent::state_ids)
     }
 }
 

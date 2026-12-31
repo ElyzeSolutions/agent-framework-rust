@@ -120,6 +120,8 @@ fn no_text_about_a_client_shows_a_secret() {
         let builder = builder(&[("AWS_BEARER_TOKEN_BEDROCK", "hidden-variable")]);
         let builder = builder.access_key("id").secret_key("hidden-secret");
         let builder = builder.session_token("hidden-token");
+        let url = "https://user:hidden-password@example.com/?sig=hidden-query";
+        let builder = builder.base_url(url);
         builder.headers(headers.clone())
     };
     let session = Session::from(Credentials::new("id", "hidden").with_session_token("hidden"));

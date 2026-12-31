@@ -35,7 +35,9 @@ impl Pending {
     /// request has it again and the prompt cache stays good.
     pub(super) fn open(&mut self, call: &FunctionCall) -> String {
         self.count += 1;
-        let sent = if is_valid(&call.call_id) {
+        // Two open calls with one id would be an error too.
+        let is_taken = self.calls.iter().any(|known| known.sent == call.call_id);
+        let sent = if is_valid(&call.call_id) && !is_taken {
             call.call_id.clone()
         } else {
             format!("tool-call-{}", self.count)

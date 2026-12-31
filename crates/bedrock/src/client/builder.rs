@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_aws::{CredentialSource, Credentials, Login};
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Result, ShownUri};
 use agent_framework_core::{Environment, Secret, Settings};
 use agent_framework_transport::{Transport, TransportError};
 use http::HeaderMap;
@@ -201,7 +201,7 @@ impl<C> fmt::Debug for Builder<C> {
         f.debug_struct("Builder")
             .field("model", &self.model)
             .field("region", &self.region)
-            .field("base_url", &self.base_url)
+            .field("base_url", &self.base_url.as_deref().map(ShownUri))
             .finish_non_exhaustive()
     }
 }

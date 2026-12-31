@@ -88,6 +88,22 @@ fn an_id_that_the_service_refuses_is_replaced_on_both_sides() {
 }
 
 #[test]
+fn two_open_calls_with_one_id_become_two() {
+    let sent = conversation(vec![
+        assistant(vec![call("c1", "a"), call("c1", "b")]),
+        tool_result("c1", "1"),
+        tool_result("c1", "2"),
+    ]);
+    let id = |message: usize, block: usize, kind: &str| {
+        sent[message]["content"][block][kind]["toolUseId"].clone()
+    };
+    for (block, expected) in ["c1", "tool-call-2"].into_iter().enumerate() {
+        assert_eq!(id(0, block, "toolUse"), expected);
+        assert_eq!(id(1, block, "toolResult"), expected);
+    }
+}
+
+#[test]
 fn neighbors_with_one_role_become_one_message() {
     let sent = conversation(vec![
         Message::user("one"),

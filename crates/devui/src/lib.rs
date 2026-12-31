@@ -19,6 +19,7 @@ mod refusal;
 pub mod run;
 mod server;
 pub mod trace;
+mod way;
 
 #[cfg(feature = "declarative")]
 pub use entity::{DefinitionLoader, Factories, Needs};
@@ -27,6 +28,9 @@ pub use gather::{Backend, Dashboard, Gather, GatherServer, KnownEntity};
 pub use proxy::OpenAiProxy;
 pub use refusal::{Answer, Refusal};
 pub use server::{DevUi, Mode, Server};
+
+// Crates of others, for their types in this interface. The README names the versions.
+pub use axum;
 
 /// The example of the README compiles.
 #[cfg(doctest)]

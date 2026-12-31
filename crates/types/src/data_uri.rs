@@ -6,6 +6,7 @@ use crate::{Error, ErrorKind, Result};
 
 /// A `data:` address in its parts, as RFC 2397 defines them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct DataUri<'a> {
     /// The media type without parameters such as `charset`. An address without one means `text/plain`.
     pub media_type: &'a str,

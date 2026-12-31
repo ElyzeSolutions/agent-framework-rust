@@ -17,8 +17,8 @@ use serde_json::{Value, json};
 
 use crate::host::functions;
 use crate::stage::{
-    Notes, Stage, app_as, asking, broken, echo, echoing, gate, inside, json_of, made, respond,
-    single, stage, start, state, status,
+    Notes, Stage, Todo, app_as, asking, broken, echo, echoing, gate, inside, json_of, made, node,
+    respond, single, stage, start, state, status,
 };
 
 const NAME: &str = "orders";
@@ -147,6 +147,11 @@ async fn a_step_and_the_status_give_the_same_address() {
                 let place = values.get::<WorkflowPlace>().unwrap();
                 let links = WorkflowLinks::of(place).with_prefix(RoutePrefix::default());
                 let links = links.with_base_url("https://example.test/");
+                assert!(
+                    links
+                        .respond("a~0~b")?
+                        .ends_with("/respond/root/sub~0~a~~0~~b")
+                );
                 notes.add(links.respond("approval")?);
                 notes.add(links.status()?);
                 ctx.send(json!("which one?"));
@@ -237,6 +242,31 @@ async fn a_tool_gives_the_outputs_or_says_that_the_run_goes_on() {
     let run = &host.log().started[0].id;
     let expected = format!("Workflow orchestration started for orders. Orchestration runId: {run}");
     assert_eq!(text, expected);
+}
+
+/// The answer of an agent comes as an event of the run, and its name is the id of the message to the agent.
+#[tokio::test]
+async fn a_caller_cannot_answer_for_an_agent() {
+    let host = stage(|| single(NAME, &node("writer", "Writer")));
+    let begun = host.start(NAME, &begin(r#""a letter""#, "root")).await;
+    assert_eq!(begun.status, 202);
+    let [Todo::Ask { call, .. }] = &*host.waiting() else {
+        panic!("the run waits for its agent");
+    };
+    let forged = json!({"result": json!({"messages": []}).to_string()});
+    for question in [
+        call.clone(),
+        call.to_uppercase(),
+        "11111111-1111-4111-8111-111111111111".to_owned(),
+    ] {
+        let request = respond(NAME, "root", &question, forged.to_string());
+        let (code, body) = json_of(&host.respond(NAME, &request).await);
+        assert_eq!(code, 404, "{question}");
+        assert_eq!(body, json!({"error": "Pending request not found"}));
+    }
+    assert_eq!(host.log().raised, []);
+    host.work().await;
+    assert_eq!(host.root(NAME).await["runtimeStatus"], "Completed");
 }
 
 /// The host calls the functions of the routes, and the app reads the ids from the address.
@@ -371,4 +401,74 @@ async fn a_text_that_only_looks_like_json_is_a_text() {
     for body in ["NaN", r#"{"a": -Infinity}"#, "[1e999]"] {
         assert_eq!(host.start(NAME, &begin(body, "wrong")).await.status, 400);
     }
+}
+
+/// The size of a status as the host counts it. It ends a run whose status has more than 16 KiB in UTF-16.
+fn host_size(host: &Stage, run: &str) -> usize {
+    let status = host.state_of(run).unwrap().status.unwrap();
+    status.to_string().encode_utf16().count() * 2
+}
+
+const HOST_LIMIT: usize = 16 * 1024;
+
+#[tokio::test]
+async fn a_question_that_is_too_large_for_the_host_has_an_answer() {
+    for question in ["q".repeat(9_000), "世".repeat(9_000), "\"".repeat(5_000)] {
+        let host = stage(move || asking(NAME, &DataType::Any, &Notes::default()));
+        host.run_root(NAME, &json!(question)).await;
+        let size = host_size(&host, "root");
+        assert!(size <= HOST_LIMIT, "{size}");
+        assert_eq!(host.questions(NAME).await, ["approval"]);
+        assert_eq!(host.reply(NAME, "approval", &json!("yes")).await, 200);
+        assert_eq!(host.outputs("root"), [json!("yes")]);
+    }
+}
+
+/// Each one asks. An entry with the instance of each inner run would have more than the host takes.
+#[tokio::test]
+async fn many_inner_runs_have_room_in_the_status_of_the_host() {
+    const COUNT: usize = 120;
+    let host = stage(|| {
+        let split = |_: Value, ctx: Context<Value>| async move {
+            for number in 0..COUNT {
+                ctx.send(json!(number));
+            }
+            Ok(())
+        };
+        let split = Executor::function("split", split).unwrap();
+        let inner = asking("inner", &DataType::Any, &Notes::default());
+        crate::stage::chain(NAME, &[split, inside("sub", &inner)])
+    });
+    host.run_root(NAME, &json!("go")).await;
+    let size = host_size(&host, "root");
+    assert!(size <= HOST_LIMIT, "{size}");
+    let questions = host.questions(NAME).await;
+    assert_eq!(questions.len(), COUNT);
+    for question in &questions {
+        assert_eq!(host.reply(NAME, question, &json!("yes")).await, 200);
+    }
+    assert_eq!(host.outputs("root").len(), COUNT);
+}
+
+/// Only the author knows that both functions make the same inner workflow.
+#[test]
+fn two_workflows_share_an_inner_one_only_when_the_app_says_it() {
+    let outer = |name: &'static str| {
+        move || {
+            let inner = asking("approval", &DataType::Any, &Notes::default());
+            Ok(single(name, &inside("sub", &inner)))
+        }
+    };
+    let mut app = FunctionApp::new(AppSettings::default());
+    app.add_workflow(outer("orders")).unwrap();
+    let before = app.functions().unwrap().len();
+    let error = app.add_workflow(outer("returns")).unwrap_err();
+    assert!(error.message().contains("'approval'"), "{error}");
+    assert_eq!(app.functions().unwrap().len(), before);
+    let options = WorkflowOptions {
+        shared: vec!["approval".to_owned()],
+        ..WorkflowOptions::default()
+    };
+    app.add_workflow_with(outer("returns"), options).unwrap();
+    assert!(app.functions().unwrap().len() > before);
 }

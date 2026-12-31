@@ -7,7 +7,6 @@ use agent_framework_workflows::{
     CheckpointStorage, Context, DataValue, Executor, InMemoryCheckpointStorage, RequestInfo,
     RunState, Workflow, WorkflowBuilder, WorkflowCheckpoint, WorkflowData as _,
 };
-use futures_util::StreamExt as _;
 
 use super::{approver, increment, number, only, simple_loop};
 use crate::helpers::{TempFolder, named, read, shared, states};
@@ -94,12 +93,12 @@ async fn test_workflow_run_stream_from_checkpoint_with_responses() {
     let storage = folder.storage();
     let workflow = simple_loop().checkpoints(shared(&storage)).build().unwrap();
     let mut saved = WorkflowCheckpoint::new(workflow.name(), workflow.signature_hash());
-    let request = RequestInfo {
-        request_id: "request_123".into(),
-        source_executor_id: "test_executor".into(),
-        data: DataValue::new("Mock".to_owned()),
-        response_type: String::data_type(),
-    };
+    let request = RequestInfo::new(
+        "request_123",
+        "test_executor",
+        DataValue::new("Mock".to_owned()),
+        String::data_type(),
+    );
     saved
         .pending_request_info_events
         .insert("request_123".into(), request);

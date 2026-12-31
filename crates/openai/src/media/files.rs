@@ -130,14 +130,14 @@ impl OpenAiFileClient {
             let part = until_stop(&stop, next).await?;
             Ok(part.map(|part| (part, (body, connection, stop))))
         });
-        Ok(FileDownload {
-            media_type: Some(
+        Ok(FileDownload::new(
+            Some(
                 info.media_type
                     .unwrap_or_else(|| "application/octet-stream".to_owned()),
             ),
-            name: info.name,
-            body: body.boxed(),
-        })
+            info.name,
+            body.boxed(),
+        ))
     }
 
     async fn delete(&self, id: &str, options: &FileOptions) -> Result<bool> {

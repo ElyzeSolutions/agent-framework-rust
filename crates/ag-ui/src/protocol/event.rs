@@ -11,6 +11,7 @@ use super::Interrupt;
 /// `extra` has the fields that all events can have (`timestamp`, `rawEvent`, `metadata`, `subagentRunId`) and those that
 /// this version does not know. They are kept as they came.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Event {
     /// What happened.
     pub kind: EventKind,

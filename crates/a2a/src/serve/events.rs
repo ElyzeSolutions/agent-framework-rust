@@ -26,6 +26,7 @@ pub enum AnswerItem<'a> {
 
 /// The task that gets the events.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TaskPlace {
     /// The id of the task.
     pub task_id: String,
@@ -34,6 +35,15 @@ pub struct TaskPlace {
 }
 
 impl TaskPlace {
+    /// The place of a task.
+    #[must_use]
+    pub fn new(task_id: impl Into<String>, context_id: impl Into<String>) -> Self {
+        Self {
+            task_id: task_id.into(),
+            context_id: context_id.into(),
+        }
+    }
+
     /// A new state of the task.
     #[must_use]
     pub fn status(&self, state: TaskState, message: Option<WireMessage>) -> StreamResponse {

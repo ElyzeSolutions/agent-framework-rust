@@ -27,6 +27,7 @@ const DISABLED: u8 = 1 << 4;
 
 /// The version of the conventions of `OpenTelemetry` for generative AI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum Conventions {
     /// The newest ones. Messages are attributes of the spans.
     #[default]

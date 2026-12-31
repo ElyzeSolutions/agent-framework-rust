@@ -89,6 +89,8 @@ async fn an_answer_that_is_no_list_of_vectors_is_an_error() {
         json!({"embeddings": null}),
         json!({"embeddings": {"int8": [[1]]}}),
         vectors_of(&json!([["1"]])),
+        vectors_of(&json!([[1e40]])),
+        vectors_of(&json!([[-1e300]])),
         vectors_of(&json!([[0.1], [0.2]])),
     ] {
         let service = Service::with(200, body);
@@ -103,6 +105,7 @@ async fn an_answer_without_a_cost_is_good() {
         Value::Null,
         json!({}),
         json!({"billed_units": {"images": 1}}),
+        json!({"billed_units": {"input_tokens": 1e300, "image_tokens": 1}}),
     ] {
         let body = json!({"embeddings": {"float": [[1]]}, "meta": meta});
         let result = embed(&client_of(&Service::with(200, body)), "a").await;

@@ -38,10 +38,7 @@ fn id_of(content: &Content) -> String {
 }
 
 fn yes(id: impl Into<String>) -> ApprovalReply {
-    ApprovalReply {
-        id: id.into(),
-        approved: Some(true),
-    }
+    ApprovalReply::new(id, Some(true))
 }
 
 fn refusal(session: &Session, replies: &[ApprovalReply]) -> (RefusalKind, String) {
@@ -68,10 +65,7 @@ fn an_answer_means_the_question_of_the_session() {
     assert!(!shown.contains("_foundry"));
 
     let session = stored(&session);
-    let no = ApprovalReply {
-        id: ids[0].clone(),
-        approved: Some(false),
-    };
+    let no = ApprovalReply::new(ids[0].clone(), Some(false));
     let decisions = bind_approvals(&session, &[yes(&ids[1]), no]).unwrap();
     let read = |content: &Content| {
         let answer = content.as_approval_response().unwrap();
@@ -97,10 +91,7 @@ fn other_answers_are_refused_and_change_nothing() {
     let (_, text) = refusal(&session, &[yes(&a)]);
     assert!(text.starts_with("Answer exactly the complete pending"));
     assert!(refusal(&session, &[]).1.starts_with("Answer exactly"));
-    let unclear = ApprovalReply {
-        id: a,
-        approved: None,
-    };
+    let unclear = ApprovalReply::new(a, None);
     let (kind, text) = refusal(&session, &[unclear, yes(&b)]);
     assert_eq!(kind, RefusalKind::Turn);
     assert_eq!(text, "An approval reply requires a boolean decision.");

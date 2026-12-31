@@ -38,21 +38,27 @@ mod run;
 mod tool_loop;
 mod usage;
 
-pub use approvals::pending::{
-    bind_approval, collected_approval_ids, pending_approval_ids, pending_approvals,
-    queued_approval_ids, waiting_host_calls,
-};
-pub use chain::{Replies, run_middleware, run_until_stopped};
+pub use approvals::pending::{pending_approval_ids, pending_approvals};
 pub use config::LoopConfig;
 pub use contents::answer_to;
 pub use injection::{SessionInbox, enqueue_messages, pending_messages};
-pub use recovery::{
-    CallHistory, HeldAnswer, HeldSaves, HeldTurn, LOCAL_HISTORY_CONVERSATION, NamedMessages,
-    RequestKeys, RunInput, STOPPED_ANSWER, SaveEachCall, SaveGate, SavedCall, StoppedRun,
-    held_run_saved, is_stopped_by_person, run_saved, stopped_messages,
-};
+pub use recovery::{HeldSaves, STOPPED_ANSWER, SaveGate};
 pub use request::{HistoryOwner, LoopAnswer, LoopRequest, LoopStream, RunEnd, RunSession};
 pub use tool_loop::ToolLoop;
+
+/// The inside of the loop, for the other crates of this repository. They have no promise: each release can change or remove them.
+#[doc(hidden)]
+pub use approvals::pending::{
+    bind_approval, collected_approval_ids, queued_approval_ids, waiting_host_calls,
+};
+#[doc(hidden)]
+pub use chain::{Replies, run_middleware, run_until_stopped};
+#[doc(hidden)]
+pub use recovery::{
+    CallHistory, HeldAnswer, HeldTurn, LOCAL_HISTORY_CONVERSATION, NamedMessages, RequestKeys,
+    RunInput, SaveEachCall, SavedCall, StoppedRun, held_run_saved, is_stopped_by_person, run_saved,
+    stopped_messages,
+};
 
 /// The example of the README compiles.
 #[cfg(doctest)]

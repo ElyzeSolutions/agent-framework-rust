@@ -70,6 +70,7 @@ impl Served {
 
 /// The right to run the instance. When it is dropped between [`begin`](Self::begin) and [`finish`](Self::finish), the next run
 /// knows that this one stopped in the middle.
+#[must_use = "the next run starts when this value is dropped"]
 pub(super) struct Turn {
     served: Arc<Served>,
     _lock: OwnedMutexGuard<()>,

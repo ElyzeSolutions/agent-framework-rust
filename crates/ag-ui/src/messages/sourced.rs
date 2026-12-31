@@ -6,6 +6,7 @@ use agent_framework_core::types::{JsonMap, Message};
 ///
 /// The fact is a part of the value, so no field of a client can claim it.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Sourced<T> {
     /// The message.
     pub message: T,

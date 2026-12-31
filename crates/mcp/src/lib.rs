@@ -69,7 +69,7 @@ pub use elicitation::{
     Elicitation, ElicitationAddress, ElicitationAnswer, ElicitationHandler, ElicitationRequest,
     ElicitationWants,
 };
-pub use error::McpError;
+pub use error::{McpError, StartError};
 pub use guard::{ServerAnswer, ServerGuard};
 pub use link::{
     Answers, LinkFacts, LinkSetup, ListWatch, McpConnector, McpHost, McpLink, McpRequest,
@@ -90,6 +90,11 @@ pub use skills::{
 };
 pub use tasks::TaskOptions;
 pub use toolset::{McpReport, McpToolset};
+
+// Crates of others, for their types in this interface. The README names the versions.
+pub use http;
+#[cfg(feature = "http")]
+pub use reqwest;
 
 /// The example of the README compiles.
 #[cfg(doctest)]

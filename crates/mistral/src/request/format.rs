@@ -11,7 +11,6 @@ const USUAL_NAME: &str = "response";
 pub(super) fn write(format: &ResponseFormat) -> Option<Value> {
     match format {
         ResponseFormat::Text => None,
-        ResponseFormat::JsonObject => Some(json!({"type": "json_object"})),
         ResponseFormat::JsonSchema(format) => {
             let mut section = json!({
                 "name": format.name,
@@ -29,6 +28,7 @@ pub(super) fn write(format: &ResponseFormat) -> Option<Value> {
             Some("json_schema") => Some(envelope(map)),
             _ => Some(schema_alone(map)),
         },
+        _ => Some(json!({"type": "json_object"})),
     }
 }
 

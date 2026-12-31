@@ -106,11 +106,11 @@ impl Launcher for FakeAzure {
             _ => ("ok".to_owned(), 0),
         };
         self.calls.lock().unwrap().push(call);
-        let program = Program {
-            output: Box::new(std::io::Cursor::new(output.into_bytes())),
-            input: Box::new(tokio::io::sink()),
-            running: Box::new(Ended(code)),
-        };
+        let program = Program::new(
+            Box::new(std::io::Cursor::new(output.into_bytes())),
+            Box::new(tokio::io::sink()),
+            Box::new(Ended(code)),
+        );
         Box::pin(std::future::ready(Ok(program)))
     }
 }

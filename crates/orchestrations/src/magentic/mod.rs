@@ -10,9 +10,9 @@ mod types;
 
 use std::sync::Arc;
 
-use agent_framework_core::Agent;
 use agent_framework_core::telemetry::features;
 use agent_framework_core::types::{Error, Result};
+use agent_framework_core::{Agent, share};
 use agent_framework_workflows::{AgentExecutor, Context, Conversation, Executor, Memory, Workflow};
 
 pub use ledger::{MagenticProgressLedger, MagenticProgressLedgerItem};
@@ -101,7 +101,8 @@ impl MagenticBuilder {
     /// Lets this agent plan. Each workflow gets a new [`StandardMagenticManager`].
     ///
     /// Use [`MagenticBuilder::manager`] to change something of the [`StandardMagenticManager`], for example its prompts.
-    pub fn manager_agent(self, agent: Arc<dyn Agent>) -> Self {
+    pub fn manager_agent(self, agent: impl Agent + 'static) -> Self {
+        let agent: Arc<dyn Agent> = share(agent, |it| it);
         self.manager(move || StandardMagenticManager::new(Arc::clone(&agent)))
     }
 

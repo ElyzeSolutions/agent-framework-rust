@@ -4,7 +4,6 @@ use agent_framework_agent::ChatAgentBuilder;
 use agent_framework_core::types::Message;
 use agent_framework_core::{AgentExt as _, History, Session};
 use agent_framework_testkit::{FakeClient, SessionLog, in_time, saved_history, say};
-use futures_util::StreamExt as _;
 
 pub const BLOCKED: &str = "Response blocked by policy";
 pub const REPLY: &str = "model reply";

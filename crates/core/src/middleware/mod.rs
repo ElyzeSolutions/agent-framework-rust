@@ -5,6 +5,7 @@
 
 mod agent;
 mod chat;
+mod function;
 mod gate;
 mod set;
 mod tool;
@@ -15,6 +16,7 @@ use agent_framework_types::Error;
 
 pub use agent::AgentContext;
 pub use chat::ChatContext;
+pub use function::{AsyncMiddleware, from_async_fn, from_fn};
 pub use gate::{GateAnswer, ToolGate};
 pub use set::MiddlewareSet;
 pub use tool::{HiddenArguments, ToolCall};
@@ -156,38 +158,4 @@ impl<C: Stage> DetachedNext<C> {
     pub fn next(&self) -> Next<'_, C> {
         Next::new(&self.rest, &*self.end)
     }
-}
-
-struct FromFn<F>(F);
-
-impl<C, F> Middleware<C> for FromFn<F>
-where
-    C: Stage,
-    F: for<'a> Fn(&'a mut C, Next<'a, C>) -> MiddlewareFuture<'a, C> + Send + Sync,
-{
-    fn handle<'a>(&'a self, context: &'a mut C, next: Next<'a, C>) -> MiddlewareFuture<'a, C> {
-        (self.0)(context, next)
-    }
-}
-
-/// Makes a middleware of a function.
-///
-/// ```
-/// use agent_framework_core::{ToolCall, from_fn};
-///
-/// let timer = from_fn(|call: &mut ToolCall, next| {
-///     Box::pin(async move {
-///         let start = std::time::Instant::now();
-///         let result = next.run(call).await;
-///         println!("{} took {:?}", call.tool().name(), start.elapsed());
-///         result
-///     })
-/// });
-/// ```
-pub fn from_fn<C, F>(run: F) -> impl Middleware<C>
-where
-    C: Stage,
-    F: for<'a> Fn(&'a mut C, Next<'a, C>) -> MiddlewareFuture<'a, C> + Send + Sync,
-{
-    FromFn(run)
 }

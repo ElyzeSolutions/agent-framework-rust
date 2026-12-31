@@ -11,7 +11,6 @@ use agent_framework_harness::approval::{
     ToolApprovalRule, always_approve_tool, always_approve_tool_with_arguments,
 };
 use agent_framework_testkit::{Logs, in_time, restored};
-use futures_util::StreamExt as _;
 use serde_json::json;
 use tokio::sync::Notify;
 

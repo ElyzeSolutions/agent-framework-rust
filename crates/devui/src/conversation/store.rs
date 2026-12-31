@@ -59,6 +59,7 @@ pub enum Order {
 
 /// A part of the items of a conversation.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ItemPage {
     /// The items.
     pub items: Vec<Value>,

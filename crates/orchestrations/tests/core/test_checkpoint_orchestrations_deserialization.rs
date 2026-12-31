@@ -13,12 +13,12 @@ fn check<T: WorkflowData + PartialEq + std::fmt::Debug>(request: &T) {
 
 #[test]
 fn test_restricted_decode_roundtrips_orchestration_requests() {
-    check(&HandoffAgentUserRequest {
-        agent_response: Message::assistant("handoff response").into(),
-    });
-    check(&MagenticPlanReviewRequest {
-        plan: Message::assistant("review this plan"),
-        current_progress: None,
-        is_stalled: false,
-    });
+    check(&HandoffAgentUserRequest::new(
+        Message::assistant("handoff response").into(),
+    ));
+    check(&MagenticPlanReviewRequest::new(
+        Message::assistant("review this plan"),
+        None,
+        false,
+    ));
 }

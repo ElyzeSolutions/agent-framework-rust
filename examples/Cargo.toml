@@ -10,20 +10,20 @@ publish = false
 autotests = false
 
 [dependencies]
-agent-framework-rust-agent.workspace = true
-agent-framework-rust-anthropic.workspace = true
-agent-framework-rust-core = { workspace = true, features = ["schema"] }
-agent-framework-rust-declarative.workspace = true
-agent-framework-rust-harness.workspace = true
-agent-framework-rust-hosting = { workspace = true, features = ["axum"] }
-agent-framework-rust-hosting-openai = { workspace = true, features = ["axum"] }
-agent-framework-rust-mcp.workspace = true
-agent-framework-rust-ollama.workspace = true
-agent-framework-rust-openai.workspace = true
-agent-framework-rust-orchestrations.workspace = true
-agent-framework-rust-workflows.workspace = true
+agent-framework-rust = { path = "../crates/agent-framework-rust", features = [
+  "anthropic",
+  "azure-identity",
+  "declarative",
+  "harness",
+  "hosting",
+  "hosting-openai",
+  "mcp",
+  "ollama",
+  "openai",
+  "orchestrations",
+  "workflows",
+] }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
-futures-util.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true

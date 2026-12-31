@@ -213,3 +213,18 @@ async fn a_closed_toolset_connects_again_with_the_next_run() {
     assert_eq!(tool_names(&toolset, &Values::new()).await, ["a"]);
     assert_eq!(fake.connects(), 2);
 }
+
+/// A program can say that a server that failed gets no second chance.
+#[tokio::test(start_paused = true)]
+async fn a_rest_that_no_clock_can_show_does_not_end() {
+    let fake = with(&["a"]);
+    fake.fail_connect(McpError::Lost);
+    let toolset = McpToolset::new()
+        .rest_after_failure(Duration::MAX)
+        .server(named("server", &fake));
+    for _ in 0..3 {
+        assert!(tool_names(&toolset, &Values::new()).await.is_empty());
+        assert_eq!(fake.log().len(), 1);
+        tokio::time::advance(Duration::from_hours(24)).await;
+    }
+}

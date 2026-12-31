@@ -1,6 +1,6 @@
 //! The messages of one model call.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -16,11 +16,17 @@ use crate::{Entry, Marks, MessageKey, Origin};
 pub struct MessageList {
     entries: Vec<Entry>,
     changes: Vec<Change>,
+    /// Summaries that the run cannot take.
+    refused: usize,
     /// The ids of messages that are in the run and not in this list any more.
     removed_ids: Vec<String>,
+    /// The ids that compaction made up in this call.
+    made_up_ids: HashSet<String>,
 }
 
 /// A decision of compaction that goes back to the run.
+///
+/// Whoever takes the decisions must know each kind, because one that is left out is lost. So the compiler asks for all of them.
 #[derive(Debug, Clone)]
 pub enum Change {
     /// The marks of a message are different now.
@@ -53,7 +59,9 @@ impl MessageList {
         Self {
             entries,
             changes: Vec::new(),
+            refused: 0,
             removed_ids: Vec::new(),
+            made_up_ids: HashSet::new(),
         }
     }
 
@@ -197,6 +205,18 @@ impl MessageList {
         self.removed_ids.iter().map(String::as_str)
     }
 
+    /// Writes down that compaction made this id up, for a message that had none.
+    pub fn add_made_up_id(&mut self, id: impl Into<String>) {
+        self.made_up_ids.insert(id.into());
+    }
+
+    /// True for an id that compaction made up in this call. Only this list is sure to have it one time: a store can have another
+    /// message with it. So a message goes into a store without it.
+    #[must_use]
+    pub fn is_made_up_id(&self, id: &str) -> bool {
+        self.made_up_ids.contains(id)
+    }
+
     /// Writes down a decision of compaction for the run.
     pub fn record(&mut self, change: Change) {
         self.changes.push(change);
@@ -205,6 +225,17 @@ impl MessageList {
     /// Takes the decisions of compaction since the last call.
     pub fn take_changes(&mut self) -> Vec<Change> {
         std::mem::take(&mut self.changes)
+    }
+
+    /// Counts summaries that the run cannot take, because they cover messages that only this call has. So the next call pays for a
+    /// summary again, and somebody must hear of it.
+    pub fn refuse(&mut self, summaries: usize) {
+        self.refused = self.refused.saturating_add(summaries);
+    }
+
+    /// Takes the number of refused summaries since the last call.
+    pub fn take_refused(&mut self) -> usize {
+        std::mem::take(&mut self.refused)
     }
 }
 

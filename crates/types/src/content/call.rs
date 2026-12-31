@@ -3,7 +3,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::Value;
 
-use super::Content;
+use super::{Content, ContentKind};
 use crate::JsonMap;
 
 /// The only text about an error of a tool that goes into JSON. The real one can hold data that must stay in the process.
@@ -213,6 +213,7 @@ impl FunctionResult {
 
 /// A call that waits for the decision of a person.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[non_exhaustive]
 pub struct ApprovalRequest {
     /// For a local call the framework id of the call, for a hosted call the id of the provider.
     pub id: String,
@@ -220,8 +221,52 @@ pub struct ApprovalRequest {
     pub function_call: Box<Content>,
 }
 
+impl ApprovalRequest {
+    /// A question about this call. The id comes back with the answer.
+    #[must_use]
+    pub fn new(id: impl Into<String>, function_call: Content) -> Self {
+        Self {
+            id: id.into(),
+            function_call: Box::new(function_call),
+        }
+    }
+
+    /// The name of the tool that wants to run.
+    #[must_use]
+    pub fn tool_name(&self) -> &str {
+        match &self.function_call.kind {
+            ContentKind::FunctionCall(call) => &call.name,
+            ContentKind::McpCall(call) => &call.tool_name,
+            // No other content is a call.
+            _ => "",
+        }
+    }
+
+    /// The name of the server that has the tool, when the call has it.
+    #[must_use]
+    pub fn server_name(&self) -> Option<&str> {
+        match &self.function_call.kind {
+            ContentKind::FunctionCall(call) => call.server_name.as_deref(),
+            ContentKind::McpCall(call) => call.server_name.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// The arguments that the tool gets; empty when there are none.
+    #[must_use]
+    pub fn arguments(&self) -> JsonMap {
+        let arguments = match &self.function_call.kind {
+            ContentKind::FunctionCall(call) => call.arguments.as_ref(),
+            ContentKind::McpCall(call) => call.arguments.as_ref(),
+            _ => None,
+        };
+        arguments.map_or_default(Arguments::to_map)
+    }
+}
+
 /// The decision of a person.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[non_exhaustive]
 pub struct ApprovalResponse {
     /// The id of the request.
     pub id: String,
@@ -230,6 +275,18 @@ pub struct ApprovalResponse {
     /// The call of the request. It can be absent: the recorded call counts, never this one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub function_call: Option<Box<Content>>,
+}
+
+impl ApprovalResponse {
+    /// The answer to the question with this id.
+    #[must_use]
+    pub fn new(id: impl Into<String>, approved: bool) -> Self {
+        Self {
+            id: id.into(),
+            approved,
+            function_call: None,
+        }
+    }
 }
 
 #[expect(

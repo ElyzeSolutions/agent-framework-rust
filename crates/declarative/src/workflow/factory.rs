@@ -17,7 +17,7 @@ use super::plan::plan;
 use super::services::Services;
 use crate::definition::AllowedValues;
 use crate::factory::{AgentFactory, read_yaml};
-use crate::formula::{FormulaClock, FormulaLimits};
+use crate::formula::{FormulaClock, FormulaLimits, FormulaRandom};
 use crate::http::HttpRequestHandler;
 use crate::mcp::McpToolHandler;
 use crate::state::StateLimits;
@@ -62,6 +62,7 @@ pub struct WorkflowFactory {
     limits: StateLimits,
     formulas: FormulaLimits,
     clock: Option<FormulaClock>,
+    random: Option<FormulaRandom>,
 }
 
 impl WorkflowFactory {
@@ -180,6 +181,17 @@ impl WorkflowFactory {
         self
     }
 
+    /// Sets the random numbers of the formulas: `Rand()`, `RandBetween()`, `Shuffle()` and `GUID()`. Each run starts at the place that they
+    /// have now, so with [`FormulaRandom::seeded`] all runs choose the same values, for example in a test. Without this each run has its own
+    /// numbers.
+    ///
+    /// In both cases a run that goes on from a checkpoint chooses the same values as before.
+    #[must_use]
+    pub fn formula_random(mut self, random: FormulaRandom) -> Self {
+        self.random = Some(random);
+        self
+    }
+
     /// The names of the agents that the program gave.
     pub fn agent_names(&self) -> impl Iterator<Item = &str> {
         self.agents.keys().map(String::as_str)
@@ -279,6 +291,7 @@ impl WorkflowFactory {
                 .clock
                 .clone()
                 .unwrap_or_else(|| FormulaClock::system().clone()),
+            random: self.random.clone(),
         };
         plan(definition.actions(), &shared, services, |mut builder| {
             builder = builder
@@ -369,6 +382,7 @@ impl fmt::Debug for WorkflowFactory {
             .field("limits", &self.limits)
             .field("formula_limits", &self.formulas)
             .field("formula_clock", &self.clock)
+            .field("formula_random", &self.random)
             .finish_non_exhaustive()
     }
 }

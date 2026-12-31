@@ -264,6 +264,7 @@ impl<'de> Deserialize<'de> for Session {
 
 /// The right to run on a session. It ends when it is dropped, also when somebody drops a stream in the middle.
 #[derive(Debug)]
+#[must_use = "the run ends when this value is dropped, and another run can use the session"]
 pub struct RunLease(Arc<Held>);
 
 #[derive(Debug)]

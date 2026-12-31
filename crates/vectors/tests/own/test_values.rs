@@ -40,6 +40,39 @@ fn a_number_must_fit_the_field_of_the_database() {
     }
 }
 
+/// A range can be larger than each integer, and an integer can have more digits than a float.
+#[test]
+fn whole_numbers_stay_exact_or_are_refused() {
+    let all = NumberRange::whole(f64::MIN, f64::MAX);
+    let exact = [i64::MIN, -9_007_199_254_740_993, i64::MAX];
+    let vector = Vector::I64(exact.to_vec());
+    assert_eq!(all.encode(&vector, "A store").unwrap(), json!(exact));
+    let vector = Vector::U64(vec![0, u64::MAX]);
+    assert_eq!(
+        all.encode(&vector, "A store").unwrap(),
+        json!([0, u64::MAX])
+    );
+    let vector = Vector::F64(vec![
+        -9_223_372_036_854_775_808.0,
+        9_223_372_036_854_775_808.0,
+    ]);
+    assert_eq!(
+        all.encode(&vector, "A store").unwrap(),
+        json!([i64::MIN, 9_223_372_036_854_775_808_u64])
+    );
+    for number in [1e20, -1e19, 18_446_744_073_709_551_616.0] {
+        let error = all.encode(&Vector::F64(vec![number]), "A store");
+        let error = error.unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue, "{number}");
+        assert!(error.message().contains("64 bit"), "{error}");
+    }
+    // As a float this integer is the limit itself.
+    let range = NumberRange::whole(0.0, 9_007_199_254_740_992.0);
+    let vector = Vector::I64(vec![9_007_199_254_740_993]);
+    let error = range.encode(&vector, "A store").unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+}
+
 #[test]
 fn a_value_has_the_form_of_its_type() {
     let texts = FieldType::list_of(FieldType::Text);

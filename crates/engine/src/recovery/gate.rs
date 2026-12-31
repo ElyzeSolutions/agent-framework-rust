@@ -35,6 +35,8 @@ use super::settlement;
 /// Only a run that has the gate waits for it. A middleware that starts the run again gives each try the same gate, so all of them wait.
 /// A tool never gets the gate of its run: an agent inside of a tool saves its own history at once.
 ///
+/// The methods without documentation are for the agents of this repository. They have no promise: each release can change or remove them.
+///
 /// Agent middleware puts the gate into the values of its request. Chat middleware can put one into the metadata of its call: then the
 /// saves of this one model call wait for it, and not for the gate of the run. With [`HeldSaves::release_call`] the last answer of a run
 /// waits for both.
@@ -165,6 +167,7 @@ impl SaveGate {
     /// # Errors
     ///
     /// The save failed. A save that waits gives its error to [`HeldSaves::release`].
+    #[doc(hidden)]
     pub async fn save_answer(
         &self,
         answer: HeldAnswer,
@@ -179,6 +182,7 @@ impl SaveGate {
     /// # Errors
     ///
     /// The save failed. A save that waits gives its error to [`HeldSaves::release`].
+    #[doc(hidden)]
     pub async fn save_turn(
         &self,
         turn: HeldTurn,
@@ -194,6 +198,7 @@ impl SaveGate {
     /// # Errors
     ///
     /// The save failed. A save that waits gives its error to [`HeldSaves::release`].
+    #[doc(hidden)]
     pub async fn save_end(
         &self,
         session: Session,
@@ -213,6 +218,7 @@ impl SaveGate {
     /// # Errors
     ///
     /// A save failed, or the record in the session is damaged.
+    #[doc(hidden)]
     pub async fn start_run(&self, session: Option<&Session>) -> Result<()> {
         self.release_ends().await?;
         let Some(session) = session else {
@@ -237,6 +243,7 @@ impl SaveGate {
 
     /// The turns of this session that wait here and at the gates around this one, in their order. For a run that starts behind this gate
     /// they come after the stored history. Nobody else may read them: no check allowed them yet.
+    #[doc(hidden)]
     #[must_use]
     pub fn waiting(&self, session: &Session) -> Vec<HeldTurn> {
         let mut gates = Vec::new();
@@ -256,6 +263,7 @@ impl SaveGate {
 
     /// Leaves the turns of this session that wait now out of each history in the session. For a middleware that takes the session back to
     /// an older state and starts the agent again. A history at another place still gets them.
+    #[doc(hidden)]
     pub fn leave_out(&self, session: &Session) {
         for turn in self.waiting(session) {
             turn.leave_out();
@@ -268,6 +276,7 @@ impl SaveGate {
     /// # Errors
     ///
     /// A save failed. The ones after it still wait.
+    #[doc(hidden)]
     pub async fn release_ends(&self) -> Result<()> {
         loop {
             let (save, outer) = {

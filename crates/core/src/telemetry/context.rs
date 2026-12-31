@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 /// A message between two steps carries it, so the span of the second step can point to the span that sent the message, also in another
 /// process. It holds only random numbers. A text that is no such place is no error: then there is only no link.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct TraceContext {
     /// For example `00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01`.
     pub traceparent: String,
@@ -19,6 +20,13 @@ impl TraceContext {
         let flags = u8::from(sampled);
         Self {
             traceparent: format!("00-{trace_id:032x}-{span_id:016x}-{flags:02x}"),
+        }
+    }
+
+    /// The place from the text of a `traceparent` header. The text is not checked here: [`ids`](Self::ids) gives `None` for a wrong one.
+    pub fn from_header(traceparent: impl Into<String>) -> Self {
+        Self {
+            traceparent: traceparent.into(),
         }
     }
 

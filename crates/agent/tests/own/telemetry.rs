@@ -7,7 +7,6 @@ use agent_framework_core::{AgentExt as _, Session, Tool};
 use agent_framework_testkit::{
     FakeClient, Recorder, Recording, SpanRecord, answer, failing_tool, in_time, say, tool,
 };
-use futures_util::StreamExt as _;
 
 fn telemetry(recording: &Recording, sensitive: &str) -> Telemetry {
     let variables = [("ENABLE_SENSITIVE_DATA", sensitive)];

@@ -77,6 +77,7 @@ pub enum Edit {
 
 /// Some changes that follow each other, joined.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Changes {
     /// The number of the first change. It is the last number of the reader and 1. If not, the reader missed
     /// something and needs the state.
@@ -85,6 +86,14 @@ pub struct Changes {
     pub last: u64,
     /// What to do, in this order.
     pub ops: Vec<Edit>,
+}
+
+impl Changes {
+    /// The changes from the version `first` to `last`.
+    #[must_use]
+    pub fn new(first: u64, last: u64, ops: Vec<Edit>) -> Self {
+        Self { first, last, ops }
+    }
 }
 
 /// What a reader needs.

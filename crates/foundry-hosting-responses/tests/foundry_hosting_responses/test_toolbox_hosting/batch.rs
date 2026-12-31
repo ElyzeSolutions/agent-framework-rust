@@ -77,10 +77,7 @@ fn second_question() -> MiddlewareSet {
             {
                 own.id = Some(call.context.id.clone());
             }
-            let request = Content::from(ApprovalRequest {
-                id: id.clone(),
-                function_call: Box::new(own),
-            });
+            let request = Content::from(ApprovalRequest::new(id.clone(), own));
             let request = request
                 .with_property("_approval_request_id", id)
                 .with_property("_replacement_approval_request", true);

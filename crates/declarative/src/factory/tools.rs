@@ -102,7 +102,7 @@ impl ToolBody for Bound {
         let arguments = spec.check(arguments)?;
         match self.0.runner() {
             ToolRunner::Local(body) => body.check(self.0.spec(), arguments),
-            ToolRunner::Host | ToolRunner::Service(_) => Ok(arguments),
+            _ => Ok(arguments),
         }
     }
 

@@ -159,6 +159,7 @@ async fn start(options: ProgramOptions, launcher: Arc<dyn Launcher>) -> Result<C
         output,
         input,
         running,
+        ..
     } = launcher.launch(command).await?;
     let failed = |error| Error::new(ErrorKind::Agent, format!("{error}")).with_source(error);
     let output = Frames::new(output, options.max_message_bytes.unwrap_or(MESSAGE_BYTES));

@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use agent_framework_core::Secret;
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_transport::{HttpTransport, Transport, TransportRequest, TransportResponse};
+use agent_framework_transport::{Transport, TransportRequest, TransportResponse};
 use http::{HeaderName, HeaderValue, Method, StatusCode, Uri};
 use serde_json::Value;
 use tokio::sync::Mutex;
@@ -47,7 +47,7 @@ impl Dashboard {
     ///
     /// # Errors
     ///
-    /// The address is not one of the own computer. The key must not go to another one.
+    /// The address is not one of the own computer. The key must not go to another one. Or the feature `http` is off.
     pub fn new(address: &str, key: Option<Secret>) -> Result<Self> {
         let host = address.parse::<Uri>().ok();
         let host = host.as_ref().and_then(Uri::host).unwrap_or_default();
@@ -56,10 +56,7 @@ impl Dashboard {
                 "The dashboard must be on the own computer, for example http://localhost:18888.";
             return Err(Error::new(ErrorKind::InvalidValue, text));
         }
-        let transport = HttpTransport::new(address).map_err(|error| {
-            let text = "The address of the dashboard is not valid.";
-            Error::new(ErrorKind::InvalidValue, text).with_source(error)
-        })?;
+        let transport = crate::way::open(address, "The address of the dashboard is not valid.")?;
         Ok(Self::with_transport(transport, key))
     }
 

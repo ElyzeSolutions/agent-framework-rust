@@ -13,7 +13,6 @@ use agent_framework_core::{
 use agent_framework_testkit::{
     AgentReply, FakeClient, Reply, ScriptedAgent, answer, in_time, say, tool, update,
 };
-use futures_util::StreamExt as _;
 
 use crate::support::{Log, Noting};
 

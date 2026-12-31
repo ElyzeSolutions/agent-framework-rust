@@ -30,10 +30,10 @@ pub(super) enum Form {
 pub(super) fn read(format: Option<&ResponseFormat>) -> Form {
     match format {
         None | Some(ResponseFormat::Text) => Form::Free,
-        Some(ResponseFormat::JsonObject) => Form::Json(None),
         Some(ResponseFormat::JsonSchema(format)) => Form::Json(Some(Value::clone(&format.schema))),
         Some(ResponseFormat::Other(map)) if is_text(map) => Form::Free,
         Some(ResponseFormat::Other(map)) => Form::Json(schema(map).cloned().map(Into::into)),
+        Some(_) => Form::Json(None),
     }
 }
 

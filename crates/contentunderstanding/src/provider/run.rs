@@ -107,7 +107,10 @@ impl ContentUnderstandingProvider {
 
     /// Goes on with files that the service read, but that the model cannot use yet.
     async fn finish_uploads(&self, state: &mut State, notes: &mut Notes) {
-        let deadline = self.max_wait.map(|limit| Instant::now() + limit);
+        // A time that no clock can show is no limit, here and below.
+        let deadline = self
+            .max_wait
+            .and_then(|limit| Instant::now().checked_add(limit));
         let uploads = std::mem::take(&mut state.uploads);
         let uploads = uploads.into_iter().map(|(key, entry)| {
             // The document in the list is the newer copy.
@@ -161,7 +164,7 @@ impl ContentUnderstandingProvider {
                 }
                 DocumentStatus::Ready | DocumentStatus::Uploading => {
                     // The analysis and the upload of a file share its time.
-                    let deadline = self.max_wait.map(|limit| started + limit);
+                    let deadline = self.max_wait.and_then(|limit| started.checked_add(limit));
                     uploads.push((key, entry, deadline));
                 }
             }

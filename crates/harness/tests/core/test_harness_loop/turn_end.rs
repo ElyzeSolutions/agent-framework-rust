@@ -12,7 +12,6 @@ use agent_framework_core::{
 };
 use agent_framework_harness::looping::AgentLoop;
 use agent_framework_testkit::{FakeClient, in_time, say, update};
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 use tokio::sync::OnceCell;
 

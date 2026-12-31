@@ -2,9 +2,15 @@
 
 ## Unreleased
 
-- First version, in development.
+- First version.
 - The package `agent-framework-rust` has all parts behind features, so a program needs one dependency. Without a feature it has agents, tools and sessions, and no HTTP client.
 - `azure-ai-search`, `azure-storage`, `cosmos`, `qdrant` and `hosting-telegram` have the feature `reqwest`, which is on. Without it, the program brings the transport, and no TLS library is there.
+- `mcp`, `declarative` and `devui` have the feature `http`, which is on. Without it they have no HTTP client: MCP servers run as child processes or over a connection of the program, and definitions and DevUI take a client from the program.
+- Each crate gives on the crates of others that are in its interface, for example `agent_framework_mcp::http`, so a program needs no second version. The README of the crate names the major version of each.
+- A new field in a struct with a default is not a breaking change: write `..Default::default()` at the end. A struct that a program only receives, and one without a default, is `#[non_exhaustive]` and has a constructor where a program needs one. An enum that can grow is `#[non_exhaustive]` too.
+- `ErrorDetails::named` and `TraceContext::from_header` make these values from texts.
+- A pattern in a policy of a shell is a text (`Pattern::exact`, or from a `&str`), and no type of the crate `regex`.
+- Parts that are only for our own crates are not in the documentation and have no promise, for example the runners of edges in `workflows`.
 - The feature `mcp` of the crate `security` is off. A program that uses MCP servers with labels switches it on.
 - A call of a tool runs only when the provider confirmed the end of the answer: not after a filter, a guardrail, a limit, a failure or a cut stream. `confirm_answer` and `confirm_end` give the same rule to your own chat client.
 - Durable workflows: a workflow on the Durable Task Scheduler goes on after a restart of the program. Each executor is a step, each agent has a conversation of its own, and an inner workflow is a run of its own. A client starts runs, reads events and outputs, and answers questions, also those of inner workflows.
@@ -33,9 +39,11 @@
 - Spans for workflows: build, run, executors, edges and messages, with links from an executor to the senders of its messages, also after a restart from a checkpoint.
 - A log line has the text of an error, of a model, a tool or a service only when the program allows private data. Without it, it has the kind of the error and the status, the code and the request id of the service. `telemetry::log_text` and `log_private` do the same for your own lines.
 - An MCP server gets the place of each call in the trace (`traceparent`) without a setting. The span of a run with an MCP server ends with the run, not with the connection.
-- The exporters take own certificates from the program or from the usual variables, and the compression `deflate`.
+- The exporters take own certificates from the program or from the usual variables, the compression `deflate`, and with HTTP the user and the password of an address.
 - Agents and workflows from YAML: models, tools, MCP servers and output schemas, and workflows with variables, conditions, loops, questions to a person, agents, tools, HTTP and MCP. Formulas have the syntax of PowerFx. A definition reaches only what the program registered or allowed.
 - Seventeen short programs for a new user, in `examples`, each with a test that needs no key, and the page `docs/getting-started.md` that leads through them.
+- Sign in to Azure with `AzureCredential`: the Azure CLI, a managed identity, a workload identity, an app with a secret, or the first one that works. It uses the official library of Microsoft.
+- A builder takes a client, an agent or a provider as a value, as an `Arc` and as an `Arc<dyn ...>` with one method. A stream has its own `next`, and a question for approval its `tool_name` and `arguments`. An async function is a middleware with `from_async_fn`, and `FunctionWorkflow::builder_with_parts` gives each run its agents.
 - The crate `agent-framework-rust-opentelemetry` brings them to OpenTelemetry, and `agent-framework-rust-exporters` sets up OTLP, the console and the resource from the usual variables.
 - Requests to the model name the framework in `User-Agent`. Requests to Azure also say which features the process used. Two variables switch it off, the same ones as in Python.
 - Amazon Bedrock: a chat client of the Converse API with streams, tools, images, reasoning and structured answers, and an embedding client of the Titan models. Requests are signed with keys of the environment, of a profile or of your own source, or use an API key. A wrong clock of the machine is corrected.
@@ -71,5 +79,11 @@
 - Workflows from YAML: `formula_limits` of a `WorkflowFactory` sets the most characters and levels of a formula.
 - Formulas of YAML: dates and times (`Now`, `Date`, `DateAdd`, `DateDiff`, `Weekday` and others), formats for dates and numbers in `Text`,
   and languages in `Text`, `Value` and `DateValue`. `FormulaClock` sets the clock and the time zone.
+- Formulas of YAML: `AddColumns`, `DropColumns`, `ShowColumns`, `RenameColumns`, `SortByColumns`, `Summarize`, `Patch`, `Column`,
+  `ColumnNames`, names for a row (`Local.orders As Order`), trigonometry, logarithms, `StdevP`, `VarP`, `Dec2Hex`, `Hex2Dec`, `UniChar`,
+  `EncodeUrl`, `EncodeHTML`, `PlainText`, `IsNumeric`, `IsBlankOrError`, `Error` with `FirstError` and `AllErrors`, `GUID`, `Rand`,
+  `RandBetween` and `Shuffle`. `FormulaRandom` sets the random numbers, and a restart does not choose again.
+- Formulas of YAML count as the engine of Microsoft: a blank argument does not count in `Average` or `Min`, an empty text is zero in a
+  calculation, `Sort` puts `é` next to `e`, and functions such as `Abs` and `Concatenate` take a table and give one.
 - Hosts in Microsoft Foundry: one server can have several protocols for one agent, and refuses a second agent. `bind_hosted_user` binds a session to the first user of it, and refuses it for another one.
 - What waits for a slow reader of an A2A server has a limit in bytes (`A2AServerBuilder::waiting_bytes`). A text that the agent replaces is replaced for the caller too, and an answer that comes only at the end of a run is not lost.

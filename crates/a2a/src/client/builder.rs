@@ -128,6 +128,9 @@ impl A2AAgentBuilder {
     /// The HTTP client. Its own limits, cookies and redirects count, not [`timeouts`](Self::timeouts).
     ///
     /// The ready one keeps no cookies and follows no redirects.
+    ///
+    /// The type is a part of this interface: a new major version of `reqwest` comes only with a new version of this package that can
+    /// break your code. Take the client from [`agent_framework_a2a::reqwest`](crate::reqwest), then the versions always fit.
     pub fn http_client(mut self, http: reqwest::Client) -> Self {
         self.http = Some(http);
         self

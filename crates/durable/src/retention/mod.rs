@@ -45,6 +45,7 @@ pub(crate) type Place = (usize, usize);
 
 /// What happens to a message that compaction hid from the model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum RetentionMode {
     /// It stays in the store.
     #[default]
@@ -55,6 +56,7 @@ pub enum RetentionMode {
 
 /// How large the saved state may get.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum StateBudget {
     /// Nothing is removed. A state above the limit of the backend cannot be saved, and the turn fails.
     #[default]

@@ -22,6 +22,10 @@ mod web;
 pub use options::{AllowedOptions, GENERATION_OPTIONS};
 pub use page::{Page, Part};
 
+// Crates of others, for their types in this interface. The README names the versions.
+#[cfg(feature = "axum")]
+pub use axum;
+
 /// The example of the README compiles.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

@@ -33,11 +33,7 @@ fn ledger() -> MagenticProgressLedger {
 }
 
 fn review() -> MagenticPlanReviewRequest {
-    MagenticPlanReviewRequest {
-        plan: Message::assistant("the plan"),
-        current_progress: Some(ledger()),
-        is_stalled: true,
-    }
+    MagenticPlanReviewRequest::new(Message::assistant("the plan"), Some(ledger()), true)
 }
 
 /// Saves the value in a file and loads it.
@@ -68,18 +64,12 @@ async fn test_orchestration_type_survives_checkpoint_round_trip() {
         metadata: json!({"round": 1}).as_object().cloned(),
     })
     .await;
-    check(GroupChatParticipantMessage {
-        messages: messages.clone(),
-    })
-    .await;
-    check(GroupChatResponseMessage { message }).await;
+    check(GroupChatParticipantMessage::new(messages.clone())).await;
+    check(GroupChatResponseMessage::new(message)).await;
     check(MagenticResetSignal {}).await;
     let agent_response = AgentResponse::new(messages.clone());
-    check(HandoffAgentUserRequest { agent_response }).await;
-    check(AgentRequestInfoResponse {
-        messages: messages.clone(),
-    })
-    .await;
+    check(HandoffAgentUserRequest::new(agent_response)).await;
+    check(AgentRequestInfoResponse::new(messages.clone())).await;
     check(MagenticPlanReviewResponse { review: messages }).await;
     check(review()).await;
 }
@@ -102,7 +92,7 @@ async fn test_group_chat_with_a_custom_executor_participant_keeps_every_checkpoi
         .on(
             |_: GroupChatRequestMessage, ctx: Context<GroupChatResponseMessage>| async move {
                 let message = Message::assistant("custom reply");
-                ctx.send(GroupChatResponseMessage { message });
+                ctx.send(GroupChatResponseMessage::new(message));
                 Ok(())
             },
         )

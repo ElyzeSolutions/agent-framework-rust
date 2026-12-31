@@ -10,6 +10,7 @@ use super::execution::Outcome;
 /// How far a task is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum BackgroundTaskStatus {
     /// The agent works.
     Running,

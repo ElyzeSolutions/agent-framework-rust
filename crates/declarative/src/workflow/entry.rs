@@ -44,28 +44,23 @@ fn begin(shared: &Shared, ctx: Place, input: &DataValue) -> Result<()> {
     if is(Vec::<Message>::data_type()) {
         let messages = input.get::<Vec<Message>>().unwrap_or_default();
         if !is_started {
-            *state = fresh(shared, Record::new())?;
+            *state = shared.new_state(Record::new())?;
         }
         take_messages(state, messages)?;
     } else if is(Message::data_type()) {
-        *state = fresh(shared, Record::new())?;
+        *state = shared.new_state(Record::new())?;
         take_messages(state, input.get::<Message>().into_iter().collect())?;
     } else {
         match Value::from(&input.to_json()?) {
-            Value::Record(inputs) => *state = fresh(shared, inputs)?,
+            Value::Record(inputs) => *state = shared.new_state(inputs)?,
             other => {
                 let text = other.to_text();
-                *state = fresh(shared, Record::new().with("input", &*text))?;
+                *state = shared.new_state(Record::new().with("input", &*text))?;
                 state.set_last_message(&text, "")?;
             }
         }
     }
     call.close(None)
-}
-
-fn fresh(shared: &Shared, inputs: Record) -> Result<WorkflowState> {
-    let state = WorkflowState::with_limits(inputs, shared.limits)?;
-    Ok(shared.around(state))
 }
 
 /// The last message of the user is the input of this turn. The others are the conversation before it: the action of an agent adds the

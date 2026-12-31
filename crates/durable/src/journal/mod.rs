@@ -37,6 +37,13 @@ use record::Record;
 const MEETINGS: u32 = 5;
 /// A program removes old notes this often.
 const PURGE: Duration = Duration::from_hours(1);
+/// 100 years. A longer time counts as this one, because a clock cannot show each time.
+const LONGEST: Duration = Duration::from_hours(100 * 365 * 24);
+
+/// The moment after this time.
+fn after(now: SystemTime, time: Duration) -> SystemTime {
+    now + time.min(LONGEST)
+}
 
 /// The notes about turns, with the rules for them. A clone uses the same store.
 #[derive(Clone)]
@@ -145,7 +152,7 @@ impl Journal {
             }
         }
         // The others were faster each time, so one of them works on it.
-        Ok(Claim::Busy(self.clock.wall() + self.lease))
+        Ok(Claim::Busy(after(self.clock.wall(), self.lease)))
     }
 
     /// Removes the notes of a turn that is saved elsewhere, for example in its entity.
@@ -156,12 +163,18 @@ impl Journal {
         self.store.remove(key).await
     }
 
-    /// Removes all notes of a session that is gone.
+    /// Removes the notes of a session that ended at this time. What was written later belongs to a new conversation with the same name.
     ///
     /// # Errors
     /// The store does not answer.
-    pub async fn forget_session(&self, session: &str) -> Result<()> {
-        self.store.remove_session(session).await
+    pub async fn forget_session(&self, session: &str, end: SystemTime) -> Result<()> {
+        self.store
+            .remove_session(session, after(end, self.keep))
+            .await
+    }
+
+    pub(crate) fn now(&self) -> SystemTime {
+        self.clock.wall()
     }
 
     /// True once in an hour, for all clones together, and the first time.

@@ -11,7 +11,6 @@ use agent_framework_core::{
 use agent_framework_testkit::{
     FakeClient, Play, Reply, answer, in_time, options, results, say, update,
 };
-use futures_util::StreamExt as _;
 use serde_json::json;
 use tokio::sync::Notify;
 

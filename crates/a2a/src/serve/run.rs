@@ -12,7 +12,6 @@ use agent_framework_core::types::{
     AgentResponse, Error, ErrorKind, JsonMap, Message, Result, Role,
 };
 use agent_framework_core::{AgentStream, Delivery, RunRequest, StopToken};
-use futures_util::StreamExt as _;
 use tokio::sync::mpsc;
 
 use super::events::{AnswerItem, EventWriter, TaskPlace, answer_parts};

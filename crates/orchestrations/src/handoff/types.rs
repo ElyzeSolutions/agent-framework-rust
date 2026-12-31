@@ -24,6 +24,7 @@ const USUAL_LIMIT: usize = 50;
 
 /// An agent gave the conversation to another one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct HandoffSentEvent {
     /// The agent that had the conversation.
     pub source: String,
@@ -36,12 +37,19 @@ pub struct HandoffSentEvent {
 /// The answer is a list of messages, see [`HandoffAgentUserRequest::create_response`]. An empty list ends the conversation. The messages
 /// count as messages of a user, whatever their role says.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct HandoffAgentUserRequest {
     /// The answer of the agent.
     pub agent_response: AgentResponse,
 }
 
 impl HandoffAgentUserRequest {
+    /// The answer of an agent, for the person.
+    #[must_use]
+    pub fn new(agent_response: AgentResponse) -> Self {
+        Self { agent_response }
+    }
+
     /// What the person says: a text, a message, or several of them.
     #[must_use]
     pub fn create_response(messages: impl IntoMessages) -> Vec<Message> {
@@ -77,6 +85,7 @@ data_types! {
 
 /// What the other agents see of the tools that an agent uses. The texts are always for all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum SharedToolCalls {
     /// Nothing. A call and its result can have data that is only for this agent.
     #[default]

@@ -50,7 +50,7 @@ pub(crate) struct Connection {
     catalog: Mutex<Arc<Catalog>>,
     work: Mutex<Work>,
     /// The server failed for this person. Until this time a run does not ask it again.
-    rest: Mutex<Option<(Instant, Error)>>,
+    rest: Mutex<Option<(Option<Instant>, Error)>>,
 }
 
 /// Work in the background.
@@ -121,7 +121,8 @@ impl Connection {
     }
 
     pub(crate) fn rest(&self, time: Duration, error: Error) {
-        let until = Instant::now() + time;
+        // A time that no clock can show never ends.
+        let until = Instant::now().checked_add(time);
         *self.rest.lock().unwrap_or_else(PoisonError::into_inner) = Some((until, error));
     }
 
@@ -130,7 +131,8 @@ impl Connection {
         let mut rest = self.rest.lock().unwrap_or_else(PoisonError::into_inner);
         if rest
             .as_ref()
-            .is_some_and(|(until, _)| *until <= Instant::now())
+            .and_then(|(until, _)| *until)
+            .is_some_and(|until| until <= Instant::now())
         {
             *rest = None;
         }

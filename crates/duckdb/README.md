@@ -27,6 +27,13 @@ async fn find(near: Vec<f32>) -> Result<Vec<Value>> {
 - `driver`: the driver of DuckDB. The program chooses where the library of DuckDB comes from, see the documentation of the crate. Without
   the feature, the program gives its own driver.
 
+## Crates of others
+
+Types of these crates are in the interface. Use them from here, then your program needs no second version. A new major version of one of
+them comes only with a new version of this package that can break your code.
+
+- `duckdb` 1: `agent_framework_duckdb::duckdb`, with the feature `driver`.
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

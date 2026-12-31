@@ -14,6 +14,7 @@ use crate::providers::msgpack;
 
 /// The form of the contents in the record. The message itself is always there as JSON too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum ContentsFormat {
     /// JSON.
     #[default]

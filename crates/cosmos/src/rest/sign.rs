@@ -24,6 +24,7 @@ pub const COSMOS_SCOPE: &str = "https://cosmos.azure.com/.default";
 
 /// The right to use an account.
 #[derive(Clone)]
+#[non_exhaustive]
 pub enum Credential {
     /// A key of the account.
     Key(AccountKey),

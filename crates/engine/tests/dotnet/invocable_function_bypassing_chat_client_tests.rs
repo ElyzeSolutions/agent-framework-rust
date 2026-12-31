@@ -5,7 +5,6 @@ use agent_framework_core::{Session, Tool, keys};
 use agent_framework_testkit::{
     FakeClient, Reply, TestAgent, answer, broken_pair, in_time, saved_history, say, tool, update,
 };
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 #[tokio::test]

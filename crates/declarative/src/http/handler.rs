@@ -9,13 +9,14 @@ use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_transport::{TransportError, TransportErrorKind};
 use bytes::Bytes;
-use http::header::{ACCEPT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, HOST, TRANSFER_ENCODING};
+use http::header::{CONTENT_LENGTH, CONTENT_TYPE, HOST, TRANSFER_ENCODING};
 use http::{HeaderMap, HeaderName, HeaderValue, Method, Request, Uri};
-use reqwest::Url;
-use reqwest::redirect::Policy;
 use tokio::sync::OnceCell;
+use url::Url;
 
 use super::client::HttpClient;
+#[cfg(feature = "http")]
+use super::ready::own_client;
 use super::{Allowed, HttpRequestHandler, HttpRequestInfo, HttpRequestResult, address, decode};
 
 /// The longest body of an answer when nobody chose one: 10 MiB.
@@ -41,6 +42,8 @@ type Choose = dyn Fn(HttpRequestInfo) -> BoxFuture<'static, Result<Option<Arc<dy
 /// Its own client keeps no cookie, follows no redirect, and waits 5 seconds for the next part of an answer when the request has no
 /// time. A body can have 10 MiB,
 /// also after its content encodings `gzip` and `deflate` are taken away.
+///
+/// Its own client needs the feature `http`, which is on by default. Without it, give the handler a [`client`](Self::client).
 ///
 /// ```
 /// use agent_framework_declarative::{DefaultHttpRequestHandler, WorkflowFactory};
@@ -140,8 +143,8 @@ impl DefaultHttpRequestHandler {
         }
         let own = self.own.get_or_try_init(|| async {
             Ok::<_, Error>(OwnClients {
-                quick: own_client(Some(SILENCE))?,
-                patient: own_client(None)?,
+                quick: own_client(SILENCE, Some(SILENCE))?,
+                patient: own_client(SILENCE, None)?,
             })
         });
         let own = own.await?;
@@ -197,22 +200,10 @@ impl fmt::Debug for DefaultHttpRequestHandler {
     }
 }
 
-/// A client that keeps nothing between two requests: two workflows can share it.
-fn own_client(silence: Option<Duration>) -> Result<Arc<dyn HttpClient>> {
-    let encodings = HeaderValue::from_static("gzip, deflate");
-    let mut client = reqwest::Client::builder()
-        .redirect(Policy::none())
-        .connect_timeout(SILENCE)
-        .default_headers(HeaderMap::from_iter([(ACCEPT_ENCODING, encodings)]))
-        // The handler decodes itself, because it counts the bytes.
-        .no_gzip()
-        .no_deflate()
-        .no_brotli()
-        .no_zstd();
-    if let Some(silence) = silence {
-        client = client.read_timeout(silence);
-    }
-    Ok(Arc::new(client.build().map_err(Error::other)?))
+#[cfg(not(feature = "http"))]
+fn own_client(_: Duration, _: Option<Duration>) -> Result<Arc<dyn HttpClient>> {
+    let text = "The feature `http` is off, so the handler needs a client";
+    Err(Error::new(ErrorKind::InvalidValue, text))
 }
 
 fn request(info: &HttpRequestInfo, url: &Url) -> Result<Request<Bytes>> {

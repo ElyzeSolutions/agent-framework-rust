@@ -22,6 +22,7 @@ const GRACE: Duration = Duration::from_secs(10);
 
 /// What a program gave.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Outcome {
     /// The value of the last line.
     pub value: Value,
@@ -29,6 +30,18 @@ pub struct Outcome {
     pub printed: String,
     /// Whether the end of the printed text is missing.
     pub is_cut: bool,
+}
+
+impl Outcome {
+    /// What a program gave.
+    #[must_use]
+    pub fn new(value: Value, printed: impl Into<String>, is_cut: bool) -> Self {
+        Self {
+            value,
+            printed: printed.into(),
+            is_cut,
+        }
+    }
 }
 
 /// Runs a program to its end. A drop of this future ends the program and its calls of tools.

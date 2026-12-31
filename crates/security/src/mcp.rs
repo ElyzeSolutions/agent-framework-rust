@@ -17,6 +17,7 @@ const META: &str = "_meta";
 
 /// What the labels in the answers of a server count.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum ServerLabels {
     /// Nothing.
     Ignore,

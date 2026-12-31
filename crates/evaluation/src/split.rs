@@ -37,6 +37,7 @@ impl<F: Fn(&[Message]) -> usize + Send + Sync> ConversationSplitter for F {
 
 /// The usual ways to split a conversation. Without a message of a person, all messages belong to the answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum ConversationSplit {
     /// The question ends with the last message of a person. This asks: was the last answer good?
     #[default]

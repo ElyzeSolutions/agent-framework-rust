@@ -145,6 +145,7 @@ impl Records {
 
 /// The place of an answer that runs. At its end the answer is only in the store, and its events stay for a while.
 #[derive(Debug)]
+#[must_use = "the drop gives the place back"]
 pub(crate) struct Place {
     records: Arc<Records>,
     key: Key,

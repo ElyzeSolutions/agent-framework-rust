@@ -10,6 +10,7 @@ use crate::shown::ShownJson;
 
 /// What the regions of an annotation count from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CoordinateSpace {
     /// The text of the content that has the annotation.
     Content,

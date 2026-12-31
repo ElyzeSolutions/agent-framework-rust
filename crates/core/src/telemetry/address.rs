@@ -6,6 +6,7 @@ use http::Uri;
 
 /// Where a service is. User, password, path and query are not in it, because they can hold a key.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Origin {
     /// Scheme, host and port, for example `https://example.com:8443`.
     pub url: String,

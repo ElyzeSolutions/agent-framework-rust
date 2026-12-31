@@ -67,10 +67,7 @@ fn replacement(call: &Content, arguments: &JsonMap) -> Content {
         id.clone_from(body.id.as_ref().unwrap_or(&body.call_id));
     }
     let id = format!("{id}:replacement:{}", uuid::Uuid::new_v4().simple());
-    let request = ApprovalRequest {
-        id: id.clone(),
-        function_call: Box::new(call),
-    };
+    let request = ApprovalRequest::new(id.clone(), call);
     let mut request = Content::from(request);
     request.additional_properties = JsonMap::from_iter([
         ("_approval_request_id".to_owned(), Value::from(id)),

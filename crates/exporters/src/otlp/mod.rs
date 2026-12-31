@@ -6,10 +6,12 @@ mod http;
 mod options;
 mod tls;
 
+use std::fmt;
 use std::time::Duration;
 
 use ::http::HeaderMap;
 use agent_framework_core::SettingValue;
+use agent_framework_core::telemetry::Origin;
 use opentelemetry_sdk::metrics::Temporality;
 
 pub(crate) use exporters::{log_exporter, metric_exporter, span_exporter};
@@ -19,6 +21,7 @@ pub use tls::Tls;
 
 /// One of the three kinds of telemetry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Signal {
     /// Spans.
     Traces,
@@ -52,6 +55,7 @@ impl Signal {
 
 /// How telemetry is sent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum Protocol {
     /// gRPC. This is the default.
     #[default]
@@ -73,6 +77,7 @@ impl SettingValue for Protocol {
 
 /// How the bodies are made smaller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum Compression {
     /// They are sent as they are. This is the default.
     #[default]
@@ -95,8 +100,8 @@ impl SettingValue for Compression {
     }
 }
 
-/// Where one kind of telemetry goes.
-#[derive(Debug, Clone)]
+/// Where one kind of telemetry goes. A debug text has only the scheme, the host and the port of the address, because the rest can hold a key.
+#[derive(Clone)]
 #[non_exhaustive]
 pub struct Target {
     /// What goes there.
@@ -115,6 +120,22 @@ pub struct Target {
     pub tls: Tls,
     /// If measurements are the sum since the start or since the last request. It has a meaning only for [`Signal::Metrics`].
     pub temporality: Temporality,
+}
+
+impl fmt::Debug for Target {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let place = Origin::of(&self.endpoint).map(|origin| origin.url);
+        f.debug_struct("Target")
+            .field("signal", &self.signal)
+            .field("protocol", &self.protocol)
+            .field("endpoint", &place.unwrap_or_default())
+            .field("headers", &self.headers)
+            .field("timeout", &self.timeout)
+            .field("compression", &self.compression)
+            .field("tls", &self.tls)
+            .field("temporality", &self.temporality)
+            .finish()
+    }
 }
 
 impl Target {

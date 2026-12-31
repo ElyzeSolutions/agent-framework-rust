@@ -9,7 +9,7 @@ use crate::client::FakeClient;
 use crate::talk::{compact, hidden, hide, reasons, texts};
 
 fn keeping(messages: usize, client: &Arc<FakeClient>) -> SummarizationStrategy {
-    SummarizationStrategy::new(Arc::clone(client) as _)
+    SummarizationStrategy::new(Arc::clone(client))
         .with_target_count(messages)
         .unwrap()
         .with_threshold(0)

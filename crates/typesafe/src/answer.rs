@@ -102,6 +102,7 @@ impl Usage {
 
 /// All answers of a request. The `raw` of an answer has it: `answer.raw.get::<SystemOneResponse>()`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct SystemOneResponse {
     /// The model that answered.
     pub model: String,

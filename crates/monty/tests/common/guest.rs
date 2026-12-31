@@ -132,7 +132,7 @@ impl MontyRuntime for Interpreter {
         let task = tokio::spawn(async move {
             let done = match work.await {
                 Ok(value) => Ok(Step::Done(value)),
-                Err(HostFailure { kind, message }) => {
+                Err(HostFailure { kind, message, .. }) => {
                     Err(MontyError::Raised(format!("{kind}: {message}")))
                 }
             };

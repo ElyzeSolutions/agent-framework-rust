@@ -9,6 +9,7 @@ use serde_json::Number;
 /// The result of an analysis.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+#[non_exhaustive]
 pub struct AnalysisResult {
     /// The parts of the file. A document is one part, and a video has one part for each scene.
     #[serde(deserialize_with = "or_default")]
@@ -21,6 +22,7 @@ pub struct AnalysisResult {
 /// One part of a file.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+#[non_exhaustive]
 pub struct AnalyzedContent {
     /// `document` or `audioVisual`.
     pub kind: Option<String>,
@@ -93,6 +95,7 @@ pub struct Segment {
 /// Something that the service left out or could not do.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
+#[non_exhaustive]
 pub struct AnalysisWarning {
     /// The name of the problem.
     pub code: Option<String>,

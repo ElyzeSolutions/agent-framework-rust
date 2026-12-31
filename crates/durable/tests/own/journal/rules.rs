@@ -107,10 +107,7 @@ async fn notes_of_another_version_do_not_start_the_turn_again() {
         let (journal, clock) = journal(Arc::clone(&store));
         for (number, text) in texts.into_iter().enumerate() {
             let key = TurnKey::new("s", number.to_string());
-            let note = JournalNote {
-                text: text.to_owned(),
-                expires: clock.wall() + Duration::from_mins(5),
-            };
+            let note = JournalNote::new(text, clock.wall() + Duration::from_mins(5));
             store.write(&key, None, note).await.unwrap().unwrap();
             let claim = journal.claim(&key).await.unwrap();
             assert!(matches!(claim, Claim::Lost(Lost::Version)), "{text}");
@@ -167,7 +164,7 @@ async fn notes_go_away_with_the_turn_the_session_and_the_time() {
         }
         assert_eq!(left().await, [1, 2, 3]);
         for _ in 0..2 {
-            journal.forget_session("a").await.unwrap();
+            journal.forget_session("a", clock.wall()).await.unwrap();
         }
         assert_eq!(left().await, [2, 3]);
         clock.advance(Duration::from_hours(12));
@@ -178,17 +175,37 @@ async fn notes_go_away_with_the_turn_the_session_and_the_time() {
     }
 }
 
+/// The signal that removes the notes of an old conversation can come after the first turn of a new one.
+#[tokio::test]
+async fn the_end_of_a_session_does_not_touch_what_was_written_later() {
+    let (_folder, stores) = stores();
+    for store in stores {
+        let (journal, clock) = journal(Arc::clone(&store));
+        let keys = ["old", "new"].map(|turn| TurnKey::new("s", turn));
+        ours(journal.claim(&keys[0]).await.unwrap());
+        let end = clock.wall();
+        clock.advance(Duration::from_millis(1));
+        ours(journal.claim(&keys[1]).await.unwrap());
+        journal.forget_session("s", end).await.unwrap();
+        assert!(store.read(&keys[0]).await.unwrap().is_none());
+        assert!(store.read(&keys[1]).await.unwrap().is_some());
+    }
+}
+
 /// A worker that comes back after its turn was removed and started again must not write into the new one.
 #[tokio::test]
 async fn an_old_worker_cannot_write_into_a_new_turn_with_the_same_id() {
     let (_folder, stores) = stores();
     for store in stores {
-        let (journal, _clock) = journal(store);
+        let (journal, clock) = journal(store);
         let old = ours(journal.claim(&key()).await.unwrap());
         journal.forget(&key()).await.unwrap();
         old.save(&Session::new()).await.unwrap_err();
         let old = ours(journal.claim(&key()).await.unwrap());
-        journal.forget_session(&key().session).await.unwrap();
+        journal
+            .forget_session(&key().session, clock.wall())
+            .await
+            .unwrap();
         let new = ours(journal.claim(&key()).await.unwrap());
         old.finish(json!("old")).await.unwrap_err();
         new.finish(json!("new")).await.unwrap();
@@ -225,8 +242,12 @@ impl JournalStore for Unsure {
         self.inner.remove(key)
     }
 
-    fn remove_session<'a>(&'a self, session: &'a str) -> BoxFuture<'a, Result<()>> {
-        self.inner.remove_session(session)
+    fn remove_session<'a>(
+        &'a self,
+        session: &'a str,
+        expires: SystemTime,
+    ) -> BoxFuture<'a, Result<()>> {
+        self.inner.remove_session(session, expires)
     }
 
     fn purge(&self, now: SystemTime) -> BoxFuture<'_, Result<()>> {
@@ -290,4 +311,23 @@ async fn debug_shows_no_text_of_the_conversation() {
     let finished = journal.claim(&key()).await.unwrap();
     let shown = format!("{shown} {turn:?} {saved:?} {store:?} {journal:?} {finished:?}");
     assert!(!shown.contains(secret), "{shown}");
+}
+
+#[tokio::test]
+async fn the_longest_times_are_only_very_long() {
+    let (_folder, stores) = stores();
+    for store in stores {
+        let (mut journal, clock) = journal(store);
+        (journal.lease, journal.keep) = (Duration::MAX, Duration::MAX);
+        let turn = ours(journal.claim(&key()).await.unwrap());
+        clock.advance(Duration::from_hours(24 * 365));
+        let claim = journal.claim(&key()).await.unwrap();
+        assert!(matches!(claim, Claim::Busy(_)));
+        turn.finish(json!(1)).await.unwrap();
+        let claim = journal.claim(&key()).await.unwrap();
+        assert!(matches!(claim, Claim::Finished(answer) if answer == json!(1)));
+        let session = "@dafx-writer@k1";
+        journal.forget_session(session, clock.wall()).await.unwrap();
+        ours(journal.claim(&key()).await.unwrap());
+    }
 }

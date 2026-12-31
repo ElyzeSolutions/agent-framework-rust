@@ -19,6 +19,7 @@ const NO_RESPONSE: &str = "(no response)";
 
 /// One call of the Bot API. The program sends it.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct TelegramOperation {
     /// The method, for example `sendMessage`.
     pub method: &'static str,
@@ -27,7 +28,13 @@ pub struct TelegramOperation {
 }
 
 impl TelegramOperation {
-    pub(crate) fn new<const N: usize>(method: &'static str, payload: [(&str, Value); N]) -> Self {
+    /// A call of this method of the Bot API.
+    #[must_use]
+    pub fn new(method: &'static str, payload: JsonMap) -> Self {
+        Self { method, payload }
+    }
+
+    pub(crate) fn of<const N: usize>(method: &'static str, payload: [(&str, Value); N]) -> Self {
         let payload = payload.map(|(name, value)| (name.to_owned(), value));
         Self {
             method,
@@ -89,12 +96,12 @@ pub fn telegram_from_run(
     let chat = ("chat_id", Value::from(chat_id));
     let Some(photo) = images(response).into_iter().next() else {
         let text = Value::from(text_or_notice(&text));
-        return TelegramOperation::new("sendMessage", [chat, ("text", text)])
+        return TelegramOperation::of("sendMessage", [chat, ("text", text)])
             .with("parse_mode", parse_mode);
     };
     let caption = Some(cut(&text, TELEGRAM_MAX_CAPTION_LENGTH)).filter(|text| !text.is_empty());
     let parse_mode = parse_mode.filter(|_| caption.is_some());
-    TelegramOperation::new("sendPhoto", [chat, ("photo", photo.into())])
+    TelegramOperation::of("sendPhoto", [chat, ("photo", photo.into())])
         .with("caption", caption)
         .with("parse_mode", parse_mode)
 }
@@ -134,7 +141,7 @@ impl StreamedMessage {
             ("message_id", self.message_id.into()),
             ("text", text.into()),
         ];
-        TelegramOperation::new("editMessageText", fields)
+        TelegramOperation::of("editMessageText", fields)
     }
 }
 
@@ -220,7 +227,7 @@ impl Growing {
         let mut last = Vec::new();
         if text.is_empty() && !images.is_empty() {
             let fields = [chat(), ("message_id", message.message_id.into())];
-            last.push(TelegramOperation::new("deleteMessage", fields));
+            last.push(TelegramOperation::of("deleteMessage", fields));
         } else {
             let text = text_or_notice(&text);
             let parse_mode = message.parse_mode.as_deref();
@@ -230,7 +237,7 @@ impl Growing {
         }
         let photos = images
             .into_iter()
-            .map(|image| TelegramOperation::new("sendPhoto", [chat(), ("photo", image.into())]));
+            .map(|image| TelegramOperation::of("sendPhoto", [chat(), ("photo", image.into())]));
         last.extend(photos);
         last
     }

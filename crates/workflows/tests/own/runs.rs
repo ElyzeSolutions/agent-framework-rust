@@ -9,7 +9,6 @@ use agent_framework_workflows::{
     InMemoryCheckpointStorage, RunContext, RunState, Step, Workflow, WorkflowBuilder,
     WorkflowCheckpoint, WorkflowEvent,
 };
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
 /// Asks two questions, and gives each answer and each request that is taken back as an output.

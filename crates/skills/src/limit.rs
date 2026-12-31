@@ -7,7 +7,7 @@ use agent_framework_core::transcript::{
     Change, CharacterEstimate, Entry, MessageList, Origin, Tokenizer,
 };
 use agent_framework_core::types::{ContentKind, Message, Result, Role};
-use agent_framework_core::{BoxFuture, CompactionStrategy};
+use agent_framework_core::{BoxFuture, CompactionContext, CompactionStrategy};
 
 use crate::loaded::skill_of;
 use crate::provider::{LOAD_SKILL, READ_SKILL_RESOURCE};
@@ -50,8 +50,9 @@ impl LoadedSkillsLimit {
         self
     }
 
-    fn hide(&self, list: &mut MessageList) -> bool {
-        let counter = self.tokenizer.as_deref().unwrap_or(&CharacterEstimate);
+    fn hide(&self, list: &mut MessageList, context: &CompactionContext) -> bool {
+        let counter = context.counter(self.tokenizer.as_deref());
+        let counter = counter.unwrap_or(&CharacterEstimate);
         let loads = loads(&Visible::of(list.entries()), counter);
         let mut tokens: u64 = loads.iter().map(|load| load.tokens).sum();
         let answered = last_answer(list.entries());
@@ -87,7 +88,16 @@ impl CompactionStrategy for LoadedSkillsLimit {
     }
 
     fn compact<'a>(&'a self, messages: &'a mut MessageList) -> BoxFuture<'a, Result<bool>> {
-        Box::pin(std::future::ready(Ok(self.hide(messages))))
+        let changed = self.hide(messages, &CompactionContext::default());
+        Box::pin(std::future::ready(Ok(changed)))
+    }
+
+    fn compact_with<'a>(
+        &'a self,
+        messages: &'a mut MessageList,
+        context: &'a CompactionContext,
+    ) -> BoxFuture<'a, Result<bool>> {
+        Box::pin(std::future::ready(Ok(self.hide(messages, context))))
     }
 
     fn tokenizer(&self) -> Option<Arc<dyn Tokenizer>> {

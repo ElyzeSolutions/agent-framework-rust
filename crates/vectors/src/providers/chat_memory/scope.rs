@@ -111,6 +111,7 @@ impl MemoryScope {
 
 /// The scope for writing and the one for reading.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct MemoryScopes {
     /// To whom new memories belong.
     #[serde(rename = "storageScope")]
@@ -118,6 +119,14 @@ pub struct MemoryScopes {
     /// Which memories a search finds.
     #[serde(rename = "searchScope")]
     pub search: MemoryScope,
+}
+
+impl MemoryScopes {
+    /// The scope for writing and the one for reading.
+    #[must_use]
+    pub fn new(storage: MemoryScope, search: MemoryScope) -> Self {
+        Self { storage, search }
+    }
 }
 
 /// The same scope for both.

@@ -61,10 +61,7 @@ async fn test_filesystem_store_search_matches_lines_and_filters_globs() {
     let results = results.unwrap();
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].file_name, "a.md");
-    let line = FileMatch {
-        line_number: 2,
-        line: "ERROR happens\n".to_owned(),
-    };
+    let line = FileMatch::new(2, "ERROR happens\n");
     assert_eq!(results[0].matching_lines, [line]);
     assert!(results[0].snippet.contains("ERROR"));
     assert_eq!(found(&store, query).await, ["a.md", "b.txt"]);
@@ -75,10 +72,7 @@ async fn test_filesystem_store_search_reports_crlf_lines_verbatim() {
     let (_folder, store) = disk();
     write(&store, "notes.md", "alpha\r\nbeta match\r\ngamma\r\n").await;
     let results = store.search(&FileQuery::new("", "match")).await.unwrap();
-    let line = FileMatch {
-        line_number: 2,
-        line: "beta match\r\n".to_owned(),
-    };
+    let line = FileMatch::new(2, "beta match\r\n");
     assert_eq!(results[0].matching_lines, [line]);
 }
 

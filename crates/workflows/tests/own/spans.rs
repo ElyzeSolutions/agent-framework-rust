@@ -10,7 +10,6 @@ use agent_framework_workflows::{
     Context, Executor, FunctionWorkflow, RunContext, SubWorkflow, Workflow, WorkflowBuilder,
     WorkflowEvent, WorkflowMessage,
 };
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 fn telemetry(recorder: &Recorder, sensitive: &str) -> Telemetry {

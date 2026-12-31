@@ -192,6 +192,10 @@ impl WorkflowClient {
 
     /// The open requests of a run and of the workflows inside of it. The id of each one is for [`answer`](Self::answer).
     ///
+    /// The status has a limit, see [`StatusLimit`](super::StatusLimit). A question that has no room there has
+    /// [`CutData`](super::CutData) in its place. When there are more requests than the status can hold at all, the others come when some
+    /// have their answers.
+    ///
     /// # Errors
     ///
     /// The scheduler did not answer.
@@ -211,15 +215,10 @@ impl WorkflowClient {
                 continue;
             }
             let shown = shown(&state);
-            found.extend(
-                shown
-                    .pending_requests
-                    .into_iter()
-                    .map(|request| RequestInfo {
-                        request_id: format!("{path}{}", request.request_id),
-                        ..request
-                    }),
-            );
+            found.extend(shown.pending_requests.into_iter().map(|mut request| {
+                request.request_id = format!("{path}{}", request.request_id);
+                request
+            }));
             for (executor, children) in shown.subworkflows {
                 for number in children.keys().filter_map(|number| number.parse().ok()) {
                     if let Some(child) = self.child(&state, &executor, number).await? {
@@ -249,18 +248,13 @@ impl WorkflowClient {
                     state.id
                 )));
             }
-            // The id of a request can look like a path, and the request itself counts first.
-            let shown = shown(&state);
-            let is_own = shown
-                .pending_requests
-                .iter()
-                .any(|one| one.request_id == rest);
-            let Some(hop) = split_request_id(rest).filter(|_| !is_own) else {
+            let Some(hop) = split_request_id(rest) else {
                 break;
             };
+            let shown = shown(&state);
             let runs = shown.subworkflows.get(hop.executor);
             let runs = runs.is_some_and(|runs| runs.contains_key(&hop.ordinal.to_string()));
-            let child = if runs {
+            let child = if runs || shown.subworkflows_hidden > 0 {
                 self.child(&state, hop.executor, hop.ordinal).await?
             } else {
                 None

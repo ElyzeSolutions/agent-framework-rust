@@ -11,7 +11,9 @@ use serde_json::{Value, json};
 
 use super::replay::Start;
 use crate::invalid;
-use crate::names::{check_executor_id, child_instance_id, qualify_request_id, split_request_id};
+use crate::names::{
+    check_executor_id, child_instance_id, public_request_id, qualify_request_id, split_request_id,
+};
 
 const VERSION_KEY: &str = "_durable_workflow_version";
 const VERSION: u64 = 2;
@@ -28,6 +30,7 @@ const INNER_RESULT: &str = "__subworkflow_result__";
 ///
 /// A client knows only the outermost workflow, so all ids here lead there.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct WorkflowPlace {
     /// The instance of the outermost workflow.
     #[serde(rename = "root_instance_id")]
@@ -41,10 +44,13 @@ pub struct WorkflowPlace {
 }
 
 impl WorkflowPlace {
-    /// The id under which a client of the outermost workflow answers a request of this one.
+    /// The id under which a client of the outermost workflow answers a request of this one. Give the id with which the executor asks.
+    ///
+    /// When a run asks with the same id a second time, a client sees that request as `<id>#2`, and this address does not lead there.
+    /// So give each request an id of its own when you send its address to a person.
     #[must_use]
     pub fn request_id(&self, request: &str) -> String {
-        format!("{}{request}", self.path)
+        format!("{}{}", self.path, public_request_id(request))
     }
 
     pub(super) fn inside(&self, executor: &str, ordinal: u64) -> Self {

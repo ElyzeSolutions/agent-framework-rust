@@ -27,7 +27,8 @@ pub use options::{CodeActApproval, CodeActLimits, CodeActOptions, ValidationOpti
 pub use provider::CodeActProvider;
 use validator::CodeValidator;
 
-/// The parts of local code, for a program that makes its own tool.
+/// The inside, for the tests and the other crates of this repository. They have no promise: each release can change or remove them.
+#[doc(hidden)]
 pub mod parts {
     pub use super::function::{contents, needs_approval};
     pub use super::message::CodeResult;

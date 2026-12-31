@@ -1,17 +1,25 @@
 //! Requests with HTTP.
 
+use std::fmt::{Debug, Write as _};
 use std::io::Read as _;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use agent_framework_core::telemetry::Telemetry;
 use agent_framework_exporters::{Compression, Protocol, Setup};
 use agent_framework_testkit::in_another_process;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use flate2::read::{GzDecoder, ZlibDecoder};
 use opentelemetry_proto::tonic::collector::trace::v1::ExportTraceServiceRequest;
 use prost::Message as _;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
+use tracing::field::{Field, Visit};
+use tracing::{Event, Subscriber};
+use tracing_subscriber::layer::{Context, Layer, SubscriberExt as _};
 
-use super::{OTHER_SERVICE, start, work};
+use super::{OTHER_SERVICE, settings, start, work};
 
 /// Takes one request and answers with this head. Gives the head of the request.
 async fn serve(listener: TcpListener, answer: String) -> String {
@@ -52,6 +60,72 @@ async fn headers_do_not_follow_to_another_address() {
     assert!(head.contains("content-encoding: gzip"), "{head}");
     let nobody = tokio::time::timeout(Duration::from_millis(300), second.accept()).await;
     assert!(nobody.is_err());
+}
+
+/// Keeps the log lines of all threads: the library works on one of its own.
+#[derive(Clone, Default)]
+struct Log(Arc<Mutex<String>>);
+
+impl<S: Subscriber> Layer<S> for Log {
+    fn on_event(&self, event: &Event<'_>, _: Context<'_, S>) {
+        struct Values<'a>(&'a mut String);
+        impl Visit for Values<'_> {
+            fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
+                write!(self.0, "{field}={value:?} ").unwrap();
+            }
+        }
+        event.record(&mut Values(&mut self.0.lock().unwrap()));
+    }
+}
+
+/// The library writes the address and the error of each request that fails into the log.
+#[tokio::test]
+async fn an_address_shows_no_key_in_the_log() {
+    if !in_another_process("http::an_address_shows_no_key_in_the_log", &[]) {
+        return;
+    }
+    let log = Log::default();
+    let everything = tracing_subscriber::registry().with(log.clone());
+    tracing::subscriber::set_global_default(everything).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let place = listener.local_addr().unwrap();
+    let address =
+        format!("http://user-secret:user-secret@{place}/path-secret/v1/traces?key=query-secret");
+    let variable = [("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", &*address)];
+    let setup = || Setup::new().otlp_protocol(Protocol::Http);
+    let plan = setup().plan(&settings(&variable)).unwrap();
+    let telemetry = Telemetry::new(&settings(&variable)).unwrap();
+    let exporters = setup().start(&telemetry).unwrap();
+
+    // The service gets the whole address, and the user as a header.
+    let answer = "HTTP/1.1 400 Bad Request\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
+    let server = tokio::spawn(serve(listener, answer.to_owned()));
+    work(&exporters);
+    let refused = exporters.flush().await.unwrap_err();
+    let head = server.await.unwrap();
+    assert!(
+        head.starts_with("post /path-secret/v1/traces?key=query-secret "),
+        "{head}"
+    );
+    let login = STANDARD.encode("user-secret:user-secret").to_lowercase();
+    assert!(
+        head.contains(&format!("authorization: basic {login}")),
+        "{head}"
+    );
+
+    // Nobody listens there any more.
+    work(&exporters);
+    let closed = exporters.flush().await.unwrap_err();
+    let log = log.0.lock().unwrap().clone();
+    let shown = format!("{log} {refused:?} {closed:?} {plan:?} {exporters:?}");
+    for secret in ["user-secret", "path-secret", "query-secret", &login] {
+        assert!(!shown.contains(secret), "{secret}: {shown}");
+    }
+    assert!(
+        log.contains("HttpClient.StatusError") && log.contains("HttpClient.NetworkError"),
+        "{log}"
+    );
+    assert!(log.contains(&place.to_string()), "{log}");
 }
 
 /// The runtime has one thread. A service that does not answer must not block it, and the end comes after the limit.
@@ -158,6 +232,7 @@ async fn a_body_has_the_compression_of_the_program() {
                 plain.extend_from_slice(&body);
                 body.len()
             }
+            other => panic!("{other:?} is new"),
         };
         let request = ExportTraceServiceRequest::decode(&plain[..]).unwrap();
         assert_eq!(request.resource_spans.len(), 1);

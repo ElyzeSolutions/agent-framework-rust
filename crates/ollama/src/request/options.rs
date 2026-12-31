@@ -94,7 +94,6 @@ fn form(format: &ResponseFormat) -> Option<Value> {
     let json = || Some("json".into());
     match format {
         ResponseFormat::Text => None,
-        ResponseFormat::JsonObject => json(),
         ResponseFormat::JsonSchema(format) => Some(Value::clone(&format.schema)),
         ResponseFormat::Other(map) => {
             let schema = map.get("json_schema").and_then(|it| it.get("schema"));
@@ -105,6 +104,7 @@ fn form(format: &ResponseFormat) -> Option<Value> {
                 _ => Some(map.clone().into()),
             }
         }
+        _ => json(),
     }
 }
 

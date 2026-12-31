@@ -303,6 +303,7 @@ async fn restore(workflow: &Workflow, mut values: JsonMap) -> Result<(), BoxErro
 ///
 /// An executor of the outer workflow can answer it with [`SubWorkflowRequest::answer`], or ask the outside with it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct SubWorkflowRequest {
     /// The request.
     pub request: RequestInfo,
@@ -347,6 +348,7 @@ impl WorkflowData for SubWorkflowRequest {
 
 /// The answer to a [`SubWorkflowRequest`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct SubWorkflowResponse {
     /// The answer.
     pub data: DataValue,

@@ -17,12 +17,7 @@ use crate::test_request_info_and_response::{
 use crate::test_workflow::only;
 
 fn request(id: &str, data: DataValue, response_type: DataType) -> RequestInfo {
-    RequestInfo {
-        request_id: id.into(),
-        source_executor_id: "review_gateway".into(),
-        data,
-        response_type,
-    }
+    RequestInfo::new(id, "review_gateway", data, response_type)
 }
 
 /// A request goes through its text and comes back the same.

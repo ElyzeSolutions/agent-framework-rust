@@ -31,8 +31,7 @@ mod state;
 mod workflow;
 
 pub use agent::{
-    AgentContext, AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, AgentHost, AgentView,
-    RunValues, agent_answer_messages, agent_question_id,
+    AgentContext, AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, AgentHost, RunValues,
 };
 pub use as_agent::{
     RequestInfoArguments, RunCheckpoints, ShowSteps, WorkflowAgent, WorkflowAgentBuilder,
@@ -45,7 +44,7 @@ pub use data::{Any, At, Carries, DataType, DataTypes, DataValue, Open, WorkflowD
 pub use drawing::{DrawingFormat, WorkflowDrawing};
 pub use event::{ErrorDetails, EventOrigin, RunState, WorkflowEvent};
 pub use executor::{
-    BoxError, Context, Delivery, Executor, ExecutorBuilder, HandlerResult, Memory, SubWorkflow,
+    BoxError, Context, Executor, ExecutorBuilder, HandlerResult, Memory, SubWorkflow,
     SubWorkflowRequest, SubWorkflowResponse,
 };
 pub use function::{FunctionOutput, FunctionWorkflow, FunctionWorkflowBuilder, RunContext, Step};
@@ -53,12 +52,21 @@ pub use graph::{
     Condition, Conversation, Designation, Edge, EdgeGroup, EdgeGroupKind, GraphProblem, Node,
     Selection, Switch, SwitchCase, WorkflowBuilder, WorkflowGraph, Yielded,
 };
-pub use message::{MessageKind, RequestInfo, WorkflowMessage, internal_source};
+pub use message::{MessageKind, RequestInfo, WorkflowMessage};
 pub use run::{WorkflowResult, WorkflowRun, WorkflowStream};
-pub use runner::{DeliveryStatus, EdgeRunner, Route, RunnerContext};
 pub use spans::WorkflowSpan;
 pub use state::State;
 pub use workflow::Workflow;
+
+/// For a host of this repository that runs the steps of a workflow itself, as `durable` does. They have no promise: each release can change or remove them.
+#[doc(hidden)]
+pub use agent::{AgentView, agent_answer_messages, agent_question_id};
+#[doc(hidden)]
+pub use executor::Delivery;
+#[doc(hidden)]
+pub use message::internal_source;
+#[doc(hidden)]
+pub use runner::{DeliveryStatus, EdgeRunner, Route, RunnerContext};
 
 /// The example of the README compiles.
 #[cfg(doctest)]

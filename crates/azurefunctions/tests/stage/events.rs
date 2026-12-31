@@ -154,10 +154,10 @@ pub(super) fn ended(action: &Action) -> Option<(RunPhase, Option<Value>, Option<
         return None;
     };
     let output = end.result.as_deref().map(read);
-    let failure = end.failure_details.as_ref().map(|failure| RunFailure {
-        kind: failure.error_type.clone(),
-        message: failure.error_message.clone(),
-    });
+    let failure = end
+        .failure_details
+        .as_ref()
+        .map(|failure| RunFailure::new(failure.error_type.clone(), failure.error_message.clone()));
     let phase = match OrchestrationStatus::try_from(end.orchestration_status).unwrap() {
         OrchestrationStatus::Completed => RunPhase::Completed,
         OrchestrationStatus::Failed => RunPhase::Failed,

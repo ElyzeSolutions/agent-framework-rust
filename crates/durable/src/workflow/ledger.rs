@@ -264,11 +264,11 @@ impl Ledger {
             })
             .collect::<Result<_>>()?;
         let all: Vec<Placed> = seen.into_iter().chain(latest.iter().cloned()).collect();
-        let answer = DataValue::new(AgentExecutorResponse {
-            executor_id: agent.to_owned(),
-            agent_response: response,
-            full_conversation: all.iter().map(|one| one.message.clone()).collect(),
-        });
+        let answer = DataValue::new(AgentExecutorResponse::new(
+            agent,
+            response,
+            all.iter().map(|one| one.message.clone()).collect(),
+        ));
         // The entity has its own answer already.
         self.unsent(agent, &latest);
         if let Some(held) = answer.downcast_ref::<AgentExecutorResponse>() {

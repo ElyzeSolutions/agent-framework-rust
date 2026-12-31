@@ -40,6 +40,7 @@ pub struct WorkflowTurn {
 
 /// What the workflow gets in a turn.
 #[derive(Clone)]
+#[non_exhaustive]
 pub enum TurnAction {
     /// A message for the first executor.
     Input(DataValue),

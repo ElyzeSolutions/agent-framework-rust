@@ -8,7 +8,6 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{AgentStream, ContextProvider, Delivery, FinishedTurn, StopToken};
 use agent_framework_engine::SaveGate;
-use futures_util::StreamExt as _;
 use tokio::time::{Instant, sleep_until};
 
 use super::meter::Meter;
@@ -427,14 +426,14 @@ impl Run {
         // A provider can start an agent with these values, and that run has an end and saves of its own.
         values.typed_mut().remove::<RunEnd>();
         let gate = values.typed_mut().remove::<SaveGate>();
-        let turn = FinishedTurn {
-            agent: self.round.agent.clone(),
-            session: self.round.session.clone().unwrap_or_default(),
+        let turn = FinishedTurn::new(
+            self.round.agent.clone(),
+            self.round.session.clone().unwrap_or_default(),
             values,
-            context: Vec::new(),
-            input: self.round.original_input.clone(),
-            answer: answer.clone(),
-        };
+            Vec::new(),
+            self.round.original_input.clone(),
+            answer.clone(),
+        );
         let work = providers.finish(turn, RunEnd::Turn, gate.as_ref());
         self.rounds.until_stopped(work).await?
     }

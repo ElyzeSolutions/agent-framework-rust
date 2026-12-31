@@ -37,11 +37,20 @@ pub(super) enum Event {
 
 /// What came out of a run.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Report {
     /// What the code gave.
     pub result: RunResult,
     /// Its files, or why it gets none.
     pub files: Result<Vec<Content>, String>,
+}
+
+impl Report {
+    /// What came out of a run.
+    #[must_use]
+    pub fn new(result: RunResult, files: Result<Vec<Content>, String>) -> Self {
+        Self { result, files }
+    }
 }
 
 pub(super) struct Job {

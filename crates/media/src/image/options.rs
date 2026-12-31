@@ -79,6 +79,7 @@ impl fmt::Display for ImageSize {
 /// How the service gives an image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ImageFormat {
     /// An address. It usually works only for a short time.
     Uri,

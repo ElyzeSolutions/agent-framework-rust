@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
-use reqwest::Url;
+use url::Url;
 
 /// All characters of a name or a value that would mean something in a query.
 const PART: &AsciiSet = &NON_ALPHANUMERIC

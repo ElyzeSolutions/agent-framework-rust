@@ -71,6 +71,10 @@ pub use workflow::{
     AgUiWorkflow, WorkflowWriter, workflow_contents, workflow_interrupt, workflow_response,
 };
 
+// Crates of others, for their types in this interface. The README names the versions.
+#[cfg(feature = "axum")]
+pub use axum;
+
 /// The example of the README compiles.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

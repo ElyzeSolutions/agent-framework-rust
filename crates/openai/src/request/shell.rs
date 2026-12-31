@@ -233,16 +233,19 @@ fn outputs(result: &FunctionResult) -> Vec<Value> {
 
 /// A code can come as a number, a text or a boolean.
 fn whole_number(value: &Value) -> Option<i64> {
+    // The first float that is too large.
+    const LIMIT: f64 = 9_223_372_036_854_775_808.0;
     match value {
         Value::Bool(is_true) => Some(i64::from(*is_true)),
         Value::String(text) => text.trim().parse().ok(),
         #[expect(
             clippy::cast_possible_truncation,
-            reason = "a code with a fraction loses it; no code is larger than 32 bits"
+            reason = "a code with a fraction loses it, and the check keeps the number inside of the range"
         )]
-        number => number
-            .as_i64()
-            .or_else(|| number.as_f64().map(|code| code as i64)),
+        number => number.as_i64().or_else(|| {
+            let code = number.as_f64()?;
+            (-LIMIT..LIMIT).contains(&code).then_some(code as i64)
+        }),
     }
 }
 

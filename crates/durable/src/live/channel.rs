@@ -25,7 +25,8 @@ pub trait LiveChannel: Send + Sync {
 
     /// The events after this cursor, or from the start. Without a new event it can wait a moment, and then gives an empty page.
     ///
-    /// When events between the cursor and the first one are gone, the page begins with [`LiveKind::Missing`]. An error of the kind
+    /// When events between the cursor and the first one are gone, the page begins with [`LiveKind::Missing`] of the run of the first one.
+    /// An error of the kind
     /// `InvalidValue` says that the text is no cursor.
     fn read<'a>(
         &'a self,
@@ -46,6 +47,9 @@ pub trait LiveChannel: Send + Sync {
 pub struct LiveEvent {
     /// The run that wrote it. After a stop of the worker the next run of the turn has another one.
     pub run: String,
+    /// The later run of a turn has the higher number. A late event of an older run can come after the first ones of the new run.
+    #[serde(default)]
+    pub order: u64,
     /// What happened.
     #[serde(flatten)]
     pub kind: LiveKind,
@@ -56,8 +60,16 @@ impl LiveEvent {
     pub fn new(run: impl Into<String>, kind: LiveKind) -> Self {
         Self {
             run: run.into(),
+            order: 0,
             kind,
         }
+    }
+
+    /// Sets the place of the run among the runs of its turn.
+    #[must_use]
+    pub fn with_order(mut self, order: u64) -> Self {
+        self.order = order;
+        self
     }
 }
 
@@ -72,7 +84,8 @@ pub enum LiveKind {
     Update(Box<AgentResponseUpdate>),
     /// Some events are lost.
     Missing,
-    /// The agent is done. The answer is in the state in a moment, see [`RunHandle::answer`](crate::RunHandle::answer).
+    /// The agent is done. The worker writes it into the channel before the scheduler has the state, and
+    /// [`RunHandle::updates`](crate::RunHandle::updates) gives it when the answer is saved.
     Ended,
 }
 

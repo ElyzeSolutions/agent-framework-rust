@@ -10,6 +10,7 @@ use crate::{DataValue, RequestInfo, WorkflowData};
 /// The state of a run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[non_exhaustive]
 pub enum RunState {
     /// The run began.
     Started,
@@ -30,6 +31,7 @@ pub enum RunState {
 /// Who made an event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
+#[non_exhaustive]
 pub enum EventOrigin {
     /// The workflow itself.
     Framework,
@@ -39,6 +41,7 @@ pub enum EventOrigin {
 
 /// A failure as data.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ErrorDetails {
     /// The kind of the error.
     pub error_type: String,
@@ -53,6 +56,18 @@ pub struct ErrorDetails {
 }
 
 impl ErrorDetails {
+    /// The details of an error that is no [`Error`] of this process.
+    #[must_use]
+    pub fn named(error_type: impl Into<String>, message: impl Into<String>) -> Self {
+        Self {
+            error_type: error_type.into(),
+            message: message.into(),
+            traceback: None,
+            executor_id: None,
+            extra: None,
+        }
+    }
+
     /// Describes an error. Without `sensitive` the text of the error stays out, because it can hold data of a person.
     #[must_use]
     pub fn new(error: &Error, sensitive: bool) -> Self {

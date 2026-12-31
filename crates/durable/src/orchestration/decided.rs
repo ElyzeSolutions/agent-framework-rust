@@ -42,6 +42,7 @@ impl Default for Decisions {
 /// What happens when nobody decided in time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum AfterWait {
     /// All open requests get a no, and the agent goes on with that.
     #[default]
@@ -53,6 +54,7 @@ pub enum AfterWait {
 /// How a run with decisions ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum DecidedEnd {
     /// The agent gave an answer without an open request.
     Answered,

@@ -13,6 +13,7 @@ use crate::{
 
 /// The kinds of spans of a workflow, see [`WorkflowBuilder::hide_span`](crate::WorkflowBuilder::hide_span).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum WorkflowSpan {
     /// `workflow.build`: the check of the graph.
     Build,

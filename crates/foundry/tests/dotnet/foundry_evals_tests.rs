@@ -258,13 +258,7 @@ fn parse_rubric_scores_unusable_nested_scores_falls_back_to_top_level_scores() {
             {"id": "", "score": 5, "applicable": true, "weight": 1},
         ],
     }));
-    let expected = RubricScore {
-        id: "17".to_owned(),
-        score: Some(3),
-        applicable: true,
-        weight: 2,
-        reason: "Good answer".to_owned(),
-    };
+    let expected = RubricScore::new("17", Some(3), true, 2, "Good answer");
     assert_eq!(found, [expected]);
 }
 

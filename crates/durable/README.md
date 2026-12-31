@@ -17,6 +17,15 @@ fn tasks(agent: Arc<dyn Agent>) -> Result<Tasks> {
 }
 ```
 
+## Crates of others
+
+Types of these crates are in the interface. Use them from here, then your program needs no second version. A new major version of one of
+them comes only with a new version of this package that can break your code.
+
+- `durabletask-rust` 0.1: `agent_framework_durable::durabletask`.
+- `anyhow` 1: `agent_framework_durable::anyhow`.
+- `chrono` 0.4: `agent_framework_durable::chrono`.
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

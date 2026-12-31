@@ -9,6 +9,7 @@ mod forced_arguments;
 mod given_ids;
 mod hidden_arguments;
 mod hidden_halves;
+mod hidden_tools;
 mod hostile_input;
 mod injection;
 mod late_messages;

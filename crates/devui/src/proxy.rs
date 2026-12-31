@@ -4,13 +4,13 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use agent_framework_core::Environment;
-use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_transport::{
-    Body, Event, EventReader, HttpTransport, Transport, TransportError, TransportRequest,
-    TransportResponse,
+    Body, Event, EventReader, Login, Transport, TransportError, TransportRequest,
+    TransportResponse, fixed_token,
 };
 use futures_util::{Stream, StreamExt as _, stream};
-use http::{HeaderValue, Method, StatusCode, header};
+use http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use serde_json::{Value, json};
 
 use crate::json::Json as _;
@@ -47,24 +47,24 @@ impl OpenAiProxy {
         Self(Arc::new(transport))
     }
 
-    /// Uses the key of `OPENAI_API_KEY` and the address of `OPENAI_BASE_URL`. Without a key there is no way.
+    /// Uses the key of `OPENAI_API_KEY` and the address of `OPENAI_BASE_URL`. Without a key there is no way,
+    /// and also not without the feature `http`.
     ///
     /// # Errors
     ///
     /// The address is not a URL.
     pub fn from_environment(environment: &Environment) -> Result<Option<Self>> {
         let get = |name| environment.get(name).filter(|value| !value.is_empty());
-        let Some(key) = get("OPENAI_API_KEY") else {
+        let key = get("OPENAI_API_KEY").filter(|_| cfg!(feature = "http"));
+        let Some(key) = key else {
             return Ok(None);
         };
         let address = get("OPENAI_BASE_URL");
         let address = address.unwrap_or_else(|| "https://api.openai.com/v1".into());
-        let transport = HttpTransport::new(&address).map_err(|error| {
-            let text = "OPENAI_BASE_URL is not the address of a service.";
-            Error::new(ErrorKind::InvalidValue, text).with_source(error)
-        })?;
-        let transport = transport.with_token(Arc::<str>::from(key));
-        Ok(Some(Self::new(transport)))
+        let wrong = "OPENAI_BASE_URL is not the address of a service.";
+        let transport = crate::way::open(&address, wrong)?;
+        let login = Login::new(transport, HeaderMap::new()).with_token(fixed_token(&key));
+        Ok(Some(Self::new(login)))
     }
 
     async fn send(&self, path: &str, body: &Value) -> std::result::Result<Body, ServiceFailure> {

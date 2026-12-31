@@ -22,6 +22,7 @@ const LOCAL_HISTORY: &str = "agent_framework_local_history_persistence";
 
 /// The tokens of the parts of a request.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RequestTokens {
     /// The visible messages.
     pub messages: u64,
@@ -57,6 +58,7 @@ type ToolKey = (usize, u64);
 
 /// A request that does not fit. It is the detail of the error of [`RequestCounter::fit`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct OverBudget {
     /// The tokens of the smallest request that was possible.
     pub tokens: RequestTokens,
@@ -174,7 +176,6 @@ impl RequestCounter {
     fn answer_format(&self, format: &ResponseFormat) -> u64 {
         let tokens = match format {
             ResponseFormat::Text => return 0,
-            ResponseFormat::JsonObject => 0,
             ResponseFormat::JsonSchema(format) => {
                 let description = format
                     .description
@@ -183,6 +184,7 @@ impl RequestCounter {
                 self.json(&format.schema) + description
             }
             ResponseFormat::Other(format) => self.json(&Value::Object(format.clone())),
+            _ => 0,
         };
         tokens + self.per_item
     }

@@ -66,6 +66,9 @@ impl OracleStore {
     }
 }
 
+// Crates of others, for their types in this interface. The README names the versions.
+pub use oracledb;
+
 /// The example of the README compiles.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

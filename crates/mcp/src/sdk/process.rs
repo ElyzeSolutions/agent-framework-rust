@@ -33,7 +33,10 @@ const USUAL_VARIABLES: [&str; 12] = [
     "USERPROFILE",
 ];
 
-/// The command that starts an MCP server. `Debug` shows only the names of the environment.
+/// The command that starts an MCP server.
+///
+/// An argument or a variable can be a secret. So `Debug`, [`Target`] and the errors show the program, the number of its arguments and the
+/// names of the variables, and no value.
 #[derive(Clone, Default)]
 pub struct ServerCommand {
     program: OsString,
@@ -53,7 +56,8 @@ impl ServerCommand {
         }
     }
 
-    /// Adds an argument. Errors show the arguments, so give a secret to the server with [`env`](Self::env).
+    /// Adds an argument. Other programs on the same computer can see the arguments, so give a secret to the server with
+    /// [`env`](Self::env).
     #[must_use]
     pub fn arg(mut self, argument: impl Into<OsString>) -> Self {
         self.arguments.push(argument.into());
@@ -113,14 +117,15 @@ impl ServerCommand {
     }
 }
 
-/// The command as text, for messages.
+/// The program and the number of its arguments, for messages.
 impl fmt::Display for ServerCommand {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.program.to_string_lossy())?;
-        for argument in &self.arguments {
-            write!(f, " {}", argument.to_string_lossy())?;
+        let program = self.program.to_string_lossy();
+        match self.arguments.len() {
+            0 => write!(f, "{program}"),
+            1 => write!(f, "{program} (1 argument)"),
+            count => write!(f, "{program} ({count} arguments)"),
         }
-        Ok(())
     }
 }
 
@@ -128,7 +133,7 @@ impl fmt::Debug for ServerCommand {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ServerCommand")
             .field("program", &self.program)
-            .field("arguments", &self.arguments)
+            .field("arguments", &self.arguments.len())
             .field("environment", &self.environment.keys().collect::<Vec<_>>())
             .field("inherits_all", &self.inherits_all)
             .field("folder", &self.folder)
@@ -156,7 +161,7 @@ impl ProcessConnector {
             .max_line_length(setup.max_response_bytes.max(1));
         let (process, _) = builder
             .spawn()
-            .map_err(|error| McpError::Other(error.to_string()))?;
+            .map_err(|error| McpError::NotStarted(error.into()))?;
         super::open(process, &setup).await
     }
 }

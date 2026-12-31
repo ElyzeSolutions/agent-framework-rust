@@ -13,7 +13,7 @@ use agent_framework_foundry_hosting::{
     close_approvals, log_failure,
 };
 use agent_framework_hosting::{Outlet, TurnGuard, Work};
-use futures_util::{FutureExt as _, StreamExt as _};
+use futures_util::FutureExt as _;
 use serde_json::Value;
 
 use crate::failure::Failure;
@@ -271,10 +271,7 @@ fn bind(session: &Session, mut messages: Vec<Message>) -> Result<(Vec<Message>, 
     }
     let replies = contents().filter_map(Content::as_approval_response);
     let replies: Vec<ApprovalReply> = replies
-        .map(|reply| ApprovalReply {
-            id: reply.id.clone(),
-            approved: Some(reply.approved),
-        })
+        .map(|reply| ApprovalReply::new(reply.id.clone(), Some(reply.approved)))
         .collect();
     if replies.is_empty() {
         return Ok((messages, false));

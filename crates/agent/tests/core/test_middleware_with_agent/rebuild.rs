@@ -9,7 +9,6 @@ use agent_framework_core::{
     from_fn,
 };
 use agent_framework_testkit::{FakeClient, answer, in_time, results, say, tool, update};
-use futures_util::StreamExt;
 
 use super::{Log, nested, trace};
 

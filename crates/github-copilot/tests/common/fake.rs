@@ -236,15 +236,15 @@ impl FakeCopilot {
             let _life = life;
             fake.play(ours).await;
         });
-        Program {
-            output: Box::new(output),
-            input: Box::new(input),
-            running: Box::new(FakeProgram {
+        Program::new(
+            Box::new(output),
+            Box::new(input),
+            Box::new(FakeProgram {
                 fake: self.clone(),
                 end,
                 work: work.abort_handle(),
             }),
-        }
+        )
     }
 
     async fn play(&self, pipe: DuplexStream) {

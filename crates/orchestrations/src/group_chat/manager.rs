@@ -12,6 +12,7 @@ use crate::TeamMember;
 
 /// What a manager knows when it chooses the next speaker.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct GroupChatState {
     /// The number of the round, since the last input of a person. It begins with 0.
     pub current_round: usize,

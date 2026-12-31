@@ -16,6 +16,9 @@ pub(super) struct Record {
     version: u64,
     /// 1 for the first worker, 2 for the next one.
     pub(super) attempt: u32,
+    /// The number of all starts, also of the ones that ended in order and do not count as an attempt.
+    #[serde(default)]
+    pub(super) starts: u64,
     /// The worker that has the right to write. Empty: nobody works on the turn.
     pub(super) owner: String,
     /// The end of its right, in milliseconds since 1970.
@@ -36,6 +39,7 @@ impl Default for Record {
         Self {
             version: VERSION,
             attempt: 0,
+            starts: 0,
             owner: String::new(),
             until: 0,
             session: None,
@@ -81,6 +85,7 @@ impl Record {
     pub(super) fn next_attempt(self) -> Self {
         Self {
             attempt: self.attempt.saturating_add(1),
+            starts: self.starts.saturating_add(1),
             owner: uuid::Uuid::new_v4().simple().to_string(),
             ..self
         }

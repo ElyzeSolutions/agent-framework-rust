@@ -6,7 +6,6 @@ is a small trait, so a program can replace each part.
 ```rust,no_run
 use agent_framework_core::types::Result;
 use agent_framework_core::{Agent, AgentExt, Tool};
-use futures_util::StreamExt as _;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -36,6 +35,14 @@ async fn show(agent: &dyn Agent) -> Result<()> {
 ## Features
 
 - `schema`: the schema of tool arguments and structured answers from a Rust type. On by default.
+
+## Crates of others
+
+Types of these crates are in the interface. Use them from here, then your program needs no second version. A new major version of one of
+them comes only with a new version of this package that can break your code.
+
+- `schemars` 1: `agent_framework_core::schemars`, with the feature `schema`.
+- `serde_json` 1: `agent_framework_core::serde_json`.
 
 ## More
 

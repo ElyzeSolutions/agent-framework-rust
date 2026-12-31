@@ -42,7 +42,7 @@ pub use orchestration::{Decision, Decisions, OrchestratedAgent};
 pub use request::RunRequest;
 pub use retention::{Retention, RetentionMode, StateBudget, StateCapacityError};
 pub use session::DurableSession;
-pub use state::{SavedState, SessionState};
+pub use state::{ProofLimit, SavedState, SessionState};
 pub use worker::{Runner, RunningWorker, Tasks, Worker};
 pub use workflow::{DurableWorkflow, RunNews, WorkflowClient, WorkflowHandle};
 
@@ -55,6 +55,10 @@ use agent_framework_core::types::{Error, ErrorKind};
 fn invalid(text: impl Into<String>) -> Error {
     Error::new(ErrorKind::InvalidValue, text)
 }
+
+// Crates of others, for their types in this interface. The README names the versions.
+pub use anyhow;
+pub use chrono;
 
 /// The example of the README compiles.
 #[cfg(doctest)]

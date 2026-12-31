@@ -1,0 +1,34 @@
+[package]
+name = "agent-framework-rust-azure-identity"
+description = "Sign in to Azure with the Azure CLI, a managed identity, a workload identity or an app, for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-azure-identity"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "azure", "authentication"]
+categories = ["authentication", "asynchronous"]
+include.workspace = true
+
+[lib]
+name = "agent_framework_azure_identity"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
+async-trait = "0.1"
+# The official library of Microsoft. It knows how to ask each service for a token.
+azure_core = { version = "1", default-features = false, features = ["reqwest", "reqwest_rustls", "tokio"] }
+azure_identity = { version = "1", default-features = false }
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["net", "process", "time"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
+
+[lints]
+workspace = true

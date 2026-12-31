@@ -73,10 +73,7 @@ fn hierarchical(fake: &Fake, user: &'static str) -> CosmosHistory {
 }
 
 fn owner(user: &str) -> Owner {
-    Owner {
-        tenant_id: "tenant".into(),
-        user_id: user.into(),
-    }
+    Owner::new("tenant", user)
 }
 
 fn session() -> Session {

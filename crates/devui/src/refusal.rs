@@ -14,6 +14,7 @@ pub type Answer<T> = Result<T, Refusal>;
 
 /// An error with its body. The screen reads two forms: `{"detail": …}` and `{"error": {"message", "type", "code"}}`.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Refusal {
     /// The status of the HTTP answer.
     pub status: StatusCode,

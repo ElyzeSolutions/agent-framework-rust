@@ -9,7 +9,6 @@ use agent_framework_core::{
     AgentContext, AgentExt as _, ChatOptions, MiddlewareSet, Tool, from_fn,
 };
 use agent_framework_testkit::{FakeClient, Play, in_time, options, say};
-use futures_util::StreamExt as _;
 use serde_json::json;
 use tracing::Instrument as _;
 

@@ -1,6 +1,7 @@
 //! What a screen must not reach: the identity of a person, the arguments of an approval, and the place of other people.
 
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use agent_framework_ag_ui::{
     AgUiAgent, AgUiOptions, ApprovalError, ApprovalOwner, ApprovalStore, Conversation, Decided,
@@ -328,4 +329,12 @@ async fn a_screen_reaches_no_session_inside_a_workflow() {
     for key in ["approvals", "service handle", "own"] {
         assert!(seen.iter().all(|one| one.get(key).is_none()), "{seen:?}");
     }
+}
+
+#[test]
+fn a_session_can_be_kept_without_an_end() {
+    let store = ApprovalStore::new().uncertain_for(Duration::MAX).unwrap();
+    let state = object(&json!({"call_id": "call-1"}));
+    store.save_session(&at("thread"), state.clone()).unwrap();
+    assert_eq!(store.session(&at("thread")), Some(state));
 }

@@ -141,6 +141,7 @@ A feature with the name `hosting-openai` gives the module `agent_framework::host
 
 | Feature | What it is |
 | --- | --- |
+| `azure-identity` | Sign in to Azure: the Azure CLI, a managed identity, a workload identity or an app. |
 | `security` | Labels that keep secrets in and strange instructions out. |
 | `agent-hooks` | Hooks of the AGENT-HOOKS-0.1 contract. |
 | `purview` | Policies of Microsoft Purview. |
@@ -158,6 +159,30 @@ way to send requests and with ready routes. Without them (`default-features = fa
 Three features compile or load a large library, so they have their own names: `duckdb-driver`, `foundry-local-sdk` and `monty-pool`.
 The real virtual machines of Hyperlight are only in the crate `agent-framework-rust-hyperlight`, feature `wasm`: its build needs more than
 usual, see [docs/hyperlight.md](https://github.com/ElyzeSolutions/agent-framework-rust/blob/main/docs/hyperlight.md).
+
+## What to expect of version 0.1
+
+- The interface can change with each 0.x version.
+- A new field in a struct with a default is not a breaking change. So write `..Default::default()` at the end, also when you set all
+  fields: `ChatOptions { temperature: Some(0.2), ..Default::default() }`. A struct without a default has a constructor with the same
+  rule: `Message { author_name: Some(name), ..Message::user("Hello") }`.
+- An enum that can grow needs a `_` arm in your `match`. The compiler tells you.
+- The tests of Microsoft Agent Framework for Python and .NET are the measure. They use prepared answers and never call a real model.
+- Some parts have not met the real service yet:
+  [the list](https://github.com/ElyzeSolutions/agent-framework-rust/blob/main/docs/development.md#never-proven-for-real).
+- The code compiles for Windows, but the tests have not run there yet.
+
+## Crates of others
+
+Some types of other crates are in the interface. Use them from here, then your program needs no second version:
+
+- `agent_framework::core::serde_json` (version 1) and `agent_framework::core::schemars` (1). `#[derive(JsonSchema)]` still needs `schemars`
+  in your `Cargo.toml`.
+- `agent_framework::transport::http` (1) and `agent_framework::transport::bytes` (1).
+- `agent_framework::transport::reqwest` (0.13), with the feature `reqwest` and at least one client.
+- `axum` (0.8) in each module for a server, for example `agent_framework::hosting_openai::axum`.
+- The SDK or the driver of a service in the module for it, for example `agent_framework::mongodb::mongodb` (3). The README of each part names
+  them with their versions.
 
 ## More
 

@@ -17,11 +17,9 @@ fn as_open_ai_chat_completion_with_non_chat_completion_raw_representation_conver
     let usage = UsageDetails::new().with(UsageDetails::INPUT, 7);
     let usage = usage.with(UsageDetails::OUTPUT, 3);
     answer.usage_details = Some(usage.with(UsageDetails::TOTAL, 10));
-    let head = CompletionHead {
-        id: "chatcmpl_fallback".to_owned(),
-        created: 1_700_000_000,
-        ..CompletionHead::new("agent")
-    };
+    let mut head = CompletionHead::new("agent");
+    head.id = "chatcmpl_fallback".to_owned();
+    head.created = 1_700_000_000;
     let result = completion_from_run(&answer, &head).unwrap();
     assert_eq!(result["id"], "chatcmpl_fallback");
     assert_eq!(result["created"], 1_700_000_000);

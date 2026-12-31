@@ -196,7 +196,7 @@ async fn test_mixed_declaration_only_budget_survives_reclassification_to_approva
     let requests = client.requests();
     assert_eq!(requests.len(), 2);
     let choice = requests[1].options.tool_choice.as_ref();
-    assert_eq!(choice.unwrap().mode, ToolMode::None);
+    assert_eq!(choice.unwrap().mode(), ToolMode::None);
     assert!(!session.contains(keys::BUDGET));
 }
 

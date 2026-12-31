@@ -123,7 +123,7 @@ impl FakeClient {
 
     fn next_reply(&self, request: &ChatRequest) -> Reply {
         let choice = request.options.tool_choice.as_ref();
-        let has_no_tools = choice.is_some_and(|choice| choice.mode == ToolMode::None)
+        let has_no_tools = choice.is_some_and(|choice| choice.mode() == ToolMode::None)
             && request.call.purpose != CallPurpose::Settlement;
         if !has_no_tools {
             let reply = lock(&self.state.replies).pop_front();

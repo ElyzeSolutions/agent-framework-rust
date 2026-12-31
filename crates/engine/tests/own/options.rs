@@ -104,7 +104,7 @@ async fn what_the_loop_sets_for_one_request_does_not_stay() {
     let modes = client.requests();
     let modes = modes
         .iter()
-        .map(|one| one.options.tool_choice.as_ref().map(|one| one.mode));
+        .map(|one| one.options.tool_choice.as_ref().map(ToolChoice::mode));
     assert_eq!(modes.collect::<Vec<_>>(), [Some(ToolMode::Required), None]);
 }
 

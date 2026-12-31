@@ -162,6 +162,7 @@ impl Inner {
             functions: &self.functions,
             dialect: self.dialect.as_ref(),
             has_web_search: self.has_web_search(),
+            has_tool_list: self.sender.service.is_openai(),
         };
         writer.write(request)
     }

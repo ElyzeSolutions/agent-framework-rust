@@ -92,13 +92,20 @@ fn an_option_that_would_do_nothing_is_refused() {
 #[test]
 fn only_allowed_tools_go_to_the_service() {
     let options = |names: &[&str]| ChatOptions {
-        tool_choice: Some(ToolChoice::REQUIRED.only(names.iter().copied())),
+        tool_choice: Some(ToolChoice::REQUIRED.only(names.iter().copied()).unwrap()),
         ..with_tools(vec![get_weather()])
     };
     let one = body(options(&["get_weather"])).unwrap();
     assert_eq!(one["tools"].as_array().unwrap().len(), 1);
     assert_eq!(one["tool_choice"], "required");
-    assert_eq!(body(options(&["other"])).unwrap().get("tools"), None);
+    // Mistral has no tool that the model could call.
+    let error = body(options(&["other"])).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    let free = ChatOptions {
+        tool_choice: Some(ToolChoice::AUTO.only(["other"]).unwrap()),
+        ..with_tools(vec![get_weather()])
+    };
+    assert_eq!(body(free).unwrap().get("tools"), None);
 }
 
 /// Mistral refuses a message without a text and a call.

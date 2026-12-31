@@ -98,10 +98,10 @@ impl NearestTools {
     fn must_stay(&self, tool: &Tool, request: &ChatRequest) -> bool {
         let choice = request.options.tool_choice.as_ref();
         let is_named = choice.is_some_and(|choice| {
-            choice.function.as_deref() == Some(tool.name())
+            choice.function_name() == Some(tool.name())
                 || choice
-                    .allowed
-                    .iter()
+                    .allowed()
+                    .into_iter()
                     .flatten()
                     .any(|name| name == tool.name())
         });

@@ -87,15 +87,28 @@ fn test_tool_choice_required_with_function_name() {
     assert_eq!(choice(ToolChoice::function("get_weather")), expected);
 }
 
+/// Python drops the list. Here another service gets only the allowed tools, and `OpenAI` gets the list in its own field.
+fn limited(choice: ToolChoice) -> Value {
+    let tool = |name| Tool::declaration(name, "", json!({"type": "object"}));
+    let mut options = with_tools(vec![tool("get_weather"), tool("get_time")]);
+    options.tool_choice = Some(choice.only(["get_weather"]).unwrap());
+    let builder = builder().model("test-model");
+    let other = builder.other_service("other", "http://localhost/v1");
+    let body = other.build().unwrap().prepare(&hello(options)).unwrap();
+    let body = body.to_json().unwrap();
+    assert_eq!(body["tools"].as_array().unwrap().len(), 1);
+    assert_eq!(body["tools"][0]["function"]["name"], "get_weather");
+    body["tool_choice"].clone()
+}
+
 #[test]
 fn test_tool_choice_allowed_tools_falls_back_to_mode() {
-    assert_eq!(choice(ToolChoice::AUTO.only(["get_weather"])), "auto");
+    assert_eq!(limited(ToolChoice::AUTO), "auto");
 }
 
 #[test]
 fn test_tool_choice_allowed_tools_required_mode_falls_back() {
-    let only = ToolChoice::REQUIRED.only(["get_weather"]);
-    assert_eq!(choice(only), "required");
+    assert_eq!(limited(ToolChoice::REQUIRED), "required");
 }
 
 #[test]

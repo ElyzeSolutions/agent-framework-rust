@@ -112,7 +112,7 @@ async fn last_iteration_does_not_modify_original_options() {
     let play = play.config(|config| config.limits.model_calls = 1);
     play.whole().await.unwrap();
     let last = &client.requests()[1].options;
-    assert_eq!(last.tool_choice.as_ref().unwrap().mode, ToolMode::None);
+    assert_eq!(last.tool_choice.as_ref().unwrap().mode(), ToolMode::None);
     assert_eq!(options.tool_choice, Some(ToolChoice::AUTO));
     assert_eq!(options.tools.len(), 1);
     assert!(options.tools[0].is_same(&original));

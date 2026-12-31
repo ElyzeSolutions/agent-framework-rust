@@ -1,7 +1,7 @@
 //! The order of the steps of a run.
 
 use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Content, Result};
-use agent_framework_core::{CallPurpose, Emitter, FinalReason, ToolMode};
+use agent_framework_core::{CallPurpose, Emitter, FinalReason, ToolChoice};
 
 use crate::approvals::{Held, Start};
 use crate::batch::classify::{Sorted, classify_new};
@@ -178,11 +178,10 @@ impl Run {
         }
     }
 
-    /// `required` is for the first answer only. The model must be able to answer with a text after it.
+    /// `required` is for the first answer only. The model must be able to answer with a text after it. The list of the tools that it may
+    /// use holds for the whole run.
     fn reset_required_choice(&mut self) {
-        let choice = self.options.tool_choice.as_ref();
-        if choice.is_some_and(|choice| choice.mode == ToolMode::Required) {
-            self.options.tool_choice = None;
-        }
+        let choice = self.options.tool_choice.take();
+        self.options.tool_choice = choice.and_then(ToolChoice::after_call);
     }
 }

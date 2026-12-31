@@ -72,3 +72,4 @@
 - Formulas of YAML: dates and times (`Now`, `Date`, `DateAdd`, `DateDiff`, `Weekday` and others), formats for dates and numbers in `Text`,
   and languages in `Text`, `Value` and `DateValue`. `FormulaClock` sets the clock and the time zone.
 - Hosts in Microsoft Foundry: one server can have several protocols for one agent, and refuses a second agent. `bind_hosted_user` binds a session to the first user of it, and refuses it for another one.
+- `ToolChoice` has no public fields. `only` gives an error for a choice that contradicts itself, for example "exactly `delete`" with "only `read`". Every model client keeps the list of allowed tools: it sends the list where the service has a field for it, and only the allowed tools elsewhere.

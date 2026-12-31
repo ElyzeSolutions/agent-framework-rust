@@ -11,7 +11,7 @@ mod results;
 mod tools;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_core::{ChatRequest, Delivery, ToolMode};
+use agent_framework_core::{ChatRequest, Delivery, ToolChoice, ToolMode};
 use serde_json::{Value, json};
 
 use messages::{Conversation, ToolHistory};
@@ -59,11 +59,13 @@ pub(crate) fn write(request: &ChatRequest, default_model: Option<&str>) -> Resul
         Error::new(ErrorKind::InvalidValue, text)
     })?;
     let is_prompt = model.contains(":prompt/");
-    let has_no_choice =
-        (options.tool_choice.as_ref()).is_some_and(|choice| choice.mode == ToolMode::None);
 
     let mut fields = JsonMap::new();
-    let own_tools = tools::config(&options.tools, options.tool_choice.as_ref())?;
+    let own_tools = tools::config(options)?;
+    let is_none = |choice: &ToolChoice| choice.mode() == ToolMode::None;
+    // An empty list of allowed tools says the same as the choice "none".
+    let has_no_choice = options.tool_choice.as_ref().is_some_and(is_none)
+        || own_tools.is_none() && options.allowed_tools().is_limited();
     // Without `toolConfig` the service refuses calls and results in the history. A prompt has its own tools.
     let has_tools = own_tools.is_some() || more.contains_key("toolConfig") || is_prompt;
     let history = if has_no_choice && !has_tools {

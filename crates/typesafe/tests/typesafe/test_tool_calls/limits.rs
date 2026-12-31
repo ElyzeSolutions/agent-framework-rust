@@ -31,7 +31,7 @@ fn test_routable_tool_limit_is_enforced_before_compilation() {
 fn test_routable_tool_limit_is_applied_after_tool_filter() {
     let tools = many_tools(&json!({}));
     for choice in [
-        ToolChoice::AUTO.only(["tool_0"]),
+        ToolChoice::AUTO.only(["tool_0"]).unwrap(),
         ToolChoice::function("tool_0"),
     ] {
         let plan = plan(&tools, &choice).unwrap().unwrap();

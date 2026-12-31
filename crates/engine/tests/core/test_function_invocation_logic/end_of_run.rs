@@ -136,7 +136,7 @@ async fn test_middleware_termination_settles_real_results_on_service_conversatio
         assert_eq!((requests.len(), tool.call_count()), (2, 1));
         assert_eq!(*steps.lock().unwrap(), ["before", "after"]);
         let choice = requests[1].options.tool_choice.as_ref().unwrap();
-        assert_eq!(choice.mode, ToolMode::None);
+        assert_eq!(choice.mode(), ToolMode::None);
         assert_eq!(
             results(requests[1].messages.visible()),
             [("call", "real-tool-result")]

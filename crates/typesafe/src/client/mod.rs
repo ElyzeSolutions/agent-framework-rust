@@ -101,7 +101,7 @@ impl TypeSafeChatClient {
         let choice = chosen.tool_choice.clone().unwrap_or_default();
         let previous = previous_calls(request);
         let count: usize = previous.values().map(Vec::len).sum();
-        let is_done = choice.mode == ToolMode::Auto && count >= self.0.tool_calls;
+        let is_done = choice.mode() == ToolMode::Auto && count >= self.0.tool_calls;
         let plan = if is_done {
             None
         } else {

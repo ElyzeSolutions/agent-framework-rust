@@ -174,7 +174,7 @@ impl Writer<'_> {
             self.dialect,
         )?;
         tools.extend(tool_list(open, Some(self.dialect))?);
-        options::add_choice(&mut fields, options.tool_choice.as_ref(), !tools.is_empty())?;
+        options::add_choice(&mut fields, options, !tools.is_empty())?;
         add_format(options, &mut fields)?;
         let mut body = RequestBody {
             fields,

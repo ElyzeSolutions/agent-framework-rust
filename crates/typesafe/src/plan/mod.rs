@@ -96,8 +96,8 @@ impl ToolCallPlan {
         previous: &PreviousCalls,
     ) -> Result<Option<Self>, Error> {
         refuse_reserved(own_questions)?;
-        let is_required = choice.mode == ToolMode::Required;
-        if choice.mode == ToolMode::None {
+        let is_required = choice.mode() == ToolMode::Required;
+        if choice.mode() == ToolMode::None {
             return Ok(None);
         }
         if tools.is_empty() {
@@ -206,16 +206,15 @@ pub(crate) fn refuse_reserved(questions: &Questions) -> Result<(), Error> {
 
 fn choose<'a>(tools: &'a [Tool], choice: &ToolChoice) -> Result<Vec<&'a Tool>, Error> {
     let allowed: Option<BTreeSet<_>> = choice
-        .allowed
-        .as_ref()
+        .allowed()
         .map(|names| names.iter().map(String::as_str).collect());
     let is_chosen = |tool: &&Tool| {
         let name = tool.name();
         allowed.as_ref().is_none_or(|names| names.contains(name))
-            && choice.function.as_ref().is_none_or(|only| only == name)
+            && choice.function_name().is_none_or(|only| only == name)
     };
     let chosen: Vec<_> = tools.iter().filter(is_chosen).collect();
-    if let Some(name) = choice.function.as_ref().filter(|_| chosen.is_empty()) {
+    if let Some(name) = choice.function_name().filter(|_| chosen.is_empty()) {
         let text = format!("Required TypeSafe tool '{name}' is unavailable.");
         return Err(wrong_request(text));
     }

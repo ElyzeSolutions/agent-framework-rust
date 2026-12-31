@@ -47,6 +47,18 @@ pub struct Service {
     pub url: Option<String>,
 }
 
+impl Service {
+    /// True when the requests go to `OpenAI` itself. Another service with the same API can miss a new field.
+    pub(crate) fn is_openai(&self) -> bool {
+        let url = self.url.as_deref().and_then(|url| url.parse().ok());
+        url.as_ref().and_then(http::Uri::host).is_some_and(|host| {
+            let host = host.to_ascii_lowercase();
+            // A region has its own address, for example `eu.api.openai.com`.
+            host == "api.openai.com" || host.ends_with(".api.openai.com")
+        })
+    }
+}
+
 /// An address can have a user or a query, and these can be a secret.
 impl fmt::Debug for Service {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

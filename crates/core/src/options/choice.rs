@@ -35,15 +35,25 @@ impl ToolMode {
 }
 
 /// Whether the model must call a tool, and which one.
+///
+/// A choice never contradicts itself. The fields are private, and the constructors refuse what does not fit together.
+///
+/// ```
+/// use agent_framework_core::ToolChoice;
+///
+/// let some = ToolChoice::AUTO.only(["search", "read"])?;
+/// assert_eq!(some.allowed().map(<[String]>::len), Some(2));
+/// // Exactly `delete`, and only `read`: no model can do both.
+/// assert!(ToolChoice::function("delete").only(["read"]).is_err());
+/// # Ok::<(), agent_framework_core::types::Error>(())
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ToolChoice {
-    /// Whether the model calls tools.
-    pub mode: ToolMode,
-    /// The model must call this tool. Only with [`ToolMode::Required`].
-    pub function: Option<String>,
-    /// The model may use only these tools. The request still has all of them, so the prompt cache stays valid. Not with
-    /// [`ToolMode::None`].
-    pub allowed: Option<Vec<String>>,
+    mode: ToolMode,
+    /// Only with [`ToolMode::Required`]. When there is a list, the name is in it.
+    function: Option<String>,
+    /// Not with [`ToolMode::None`].
+    allowed: Option<Vec<String>>,
 }
 
 impl ToolChoice {
@@ -70,18 +80,77 @@ impl ToolChoice {
         }
     }
 
-    /// The model may use only the tools with these names.
-    #[must_use]
-    pub fn only<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Self {
+    /// The model may use only the tools with these names, in the whole run. An empty list allows no tool.
+    ///
+    /// # Errors
+    ///
+    /// The choice is [`ToolChoice::NONE`], or it asks for a function that is not in the list.
+    pub fn only<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Result<Self> {
         self.allowed = Some(names.into_iter().map(Into::into).collect());
-        self
+        self.checked()
+    }
+
+    fn checked(self) -> Result<Self> {
+        if self.mode != ToolMode::Required && self.function.is_some() {
+            return Err(wrong(
+                "tool_choice with mode other than 'required' cannot have 'required_function_name'",
+            ));
+        }
+        let Some(allowed) = &self.allowed else {
+            return Ok(self);
+        };
+        if self.mode == ToolMode::None {
+            return Err(wrong(
+                "tool_choice 'allowed_tools' is only valid when mode is 'auto' or 'required'",
+            ));
+        }
+        if self
+            .function
+            .as_ref()
+            .is_some_and(|name| !allowed.contains(name))
+        {
+            return Err(wrong(
+                "tool_choice 'required_function_name' must be one of 'allowed_tools'",
+            ));
+        }
+        Ok(self)
+    }
+
+    /// Whether the model calls tools.
+    #[must_use]
+    pub fn mode(&self) -> ToolMode {
+        self.mode
+    }
+
+    /// The tool that the model must call. The mode is then [`ToolMode::Required`].
+    #[must_use]
+    pub fn function_name(&self) -> Option<&str> {
+        self.function.as_deref()
+    }
+
+    /// The names of the only tools that the model may use. `None`: all tools of the request.
+    #[must_use]
+    pub fn allowed(&self) -> Option<&[String]> {
+        self.allowed.as_deref()
+    }
+
+    /// The choice after the model did what it had to do. It is free to answer now, but the list of the tools that it may use still counts.
+    #[must_use]
+    pub fn after_call(self) -> Option<Self> {
+        if self.mode != ToolMode::Required {
+            return Some(self);
+        }
+        self.allowed.is_some().then_some(Self {
+            allowed: self.allowed,
+            ..Self::AUTO
+        })
     }
 
     /// Reads the JSON form: `"auto"`, `"required"`, `"none"`, or a map with `mode` and the other fields. `null` is no choice.
     ///
     /// # Errors
     ///
-    /// The mode has another name, or a field does not fit the mode.
+    /// The mode has another name, or the fields do not fit together.
     pub fn from_json(value: &Value) -> Result<Option<Self>> {
         let map = match value {
             Value::Null => return Ok(None),
@@ -101,8 +170,7 @@ impl ToolChoice {
             function: read_function(map, mode)?,
             allowed: read_allowed(map)?,
         };
-        choice.validate()?;
-        Ok(Some(choice))
+        choice.checked().map(Some)
     }
 
     /// The JSON form, always as a map.
@@ -120,25 +188,6 @@ impl ToolChoice {
             map.insert("allowed_tools".to_owned(), allowed.clone().into());
         }
         Value::Object(map)
-    }
-
-    /// Checks that the fields fit the mode.
-    ///
-    /// # Errors
-    ///
-    /// A field does not fit the mode.
-    pub fn validate(&self) -> Result<()> {
-        if self.mode != ToolMode::Required && self.function.is_some() {
-            return Err(wrong(
-                "tool_choice with mode other than 'required' cannot have 'required_function_name'",
-            ));
-        }
-        if self.mode == ToolMode::None && self.allowed.is_some() {
-            return Err(wrong(
-                "tool_choice 'allowed_tools' is only valid when mode is 'auto' or 'required'",
-            ));
-        }
-        Ok(())
     }
 }
 

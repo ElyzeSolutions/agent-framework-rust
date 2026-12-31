@@ -61,18 +61,17 @@ fn instructions(options: &ChatOptions) -> Result<Option<String>> {
 /// Ollama has no option for the choice of a tool. A choice that it cannot keep is an error and never the same as `auto`.
 fn tools(options: &ChatOptions) -> Result<Vec<Value>> {
     if let Some(choice) = &options.tool_choice {
-        choice.validate()?;
-        if choice.mode == ToolMode::Required {
+        if choice.mode() == ToolMode::Required {
             return Err(wrong(
                 "Ollama does not support tool_choice mode 'required'. Use 'auto' or 'none'.",
             ));
         }
-        if choice.allowed.is_some() {
+        if choice.allowed().is_some() {
             return Err(wrong(
                 "Ollama does not support tool_choice 'allowed_tools'. Pass only the tools you want to allow.",
             ));
         }
-        if choice.mode == ToolMode::None {
+        if choice.mode() == ToolMode::None {
             return Ok(Vec::new());
         }
     }

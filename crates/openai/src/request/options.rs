@@ -1,7 +1,7 @@
 //! Options of a request become the fields of the body.
 
+use agent_framework_core::ChatOptions;
 use agent_framework_core::types::{JsonMap, Result};
-use agent_framework_core::{ChatOptions, ToolChoice};
 use serde_json::Value;
 
 use super::item::not_empty;
@@ -141,14 +141,17 @@ fn ask_for_encrypted_reasoning(fields: &mut JsonMap) -> Result<()> {
 /// A choice between tools means nothing without tools, and the service refuses it.
 pub(super) fn add_choice(
     fields: &mut JsonMap,
-    choice: Option<&ToolChoice>,
+    options: &ChatOptions,
     has_tools: bool,
 ) -> Result<()> {
     if !has_tools {
         fields.remove("parallel_tool_calls");
         fields.remove("tool_choice");
-    } else if let Some(choice) = choice {
-        fields.insert("tool_choice".to_owned(), super::tools::choice(choice)?);
+    } else if let Some(choice) = &options.tool_choice {
+        fields.insert(
+            "tool_choice".to_owned(),
+            super::tools::choice(choice, &options.tools)?,
+        );
     }
     Ok(())
 }

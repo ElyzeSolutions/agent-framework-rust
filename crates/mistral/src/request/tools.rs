@@ -5,16 +5,14 @@ use agent_framework_core::{ChatOptions, Tool, ToolChoice, ToolMode, ToolRunner};
 use serde_json::{Value, json};
 
 pub(super) fn add(options: &ChatOptions, fields: &mut JsonMap) -> Result<()> {
-    let choice = options.tool_choice.as_ref();
-    if let Some(choice) = choice {
-        choice.validate()?;
+    if let Some(choice) = &options.tool_choice {
         fields.insert("tool_choice".to_owned(), written(choice));
     }
     // Mistral cannot choose between some of the tools. So it gets only the allowed ones.
-    let allowed = choice.and_then(|choice| choice.allowed.as_ref());
-    let is_allowed =
-        |tool: &&Tool| allowed.is_none_or(|names| names.iter().any(|name| name == tool.name()));
-    let tools: Vec<_> = options.tools.iter().filter(is_allowed).map(tool).collect();
+    let allowed = options.allowed_tools();
+    let tools = options.tools.iter().filter(|tool| allowed.has(tool));
+    let tools: Vec<_> = tools.map(tool).collect();
+    allowed.check(tools.is_empty())?;
     if !tools.is_empty() {
         fields.insert("tools".to_owned(), tools.into());
     }
@@ -22,7 +20,7 @@ pub(super) fn add(options: &ChatOptions, fields: &mut JsonMap) -> Result<()> {
 }
 
 fn written(choice: &ToolChoice) -> Value {
-    match (choice.mode, &choice.function) {
+    match (choice.mode(), choice.function_name()) {
         (ToolMode::Auto, _) => "auto".into(),
         (ToolMode::None, _) => "none".into(),
         (ToolMode::Required, None) => "required".into(),

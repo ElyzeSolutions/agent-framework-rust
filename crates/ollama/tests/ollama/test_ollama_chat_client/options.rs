@@ -1,5 +1,5 @@
 use agent_framework_core::types::ErrorKind;
-use agent_framework_core::{ChatOptions, Tool, ToolChoice, ToolMode};
+use agent_framework_core::{ChatOptions, Tool, ToolChoice};
 use serde_json::{Value, json};
 
 use crate::service::{Server, ask, body, hello_world, open, test_answer, with_tools};
@@ -46,14 +46,10 @@ fn test_prepare_options_auto_tool_choice_keeps_tools() {
     }
 }
 
-/// An unknown mode is no value in Rust. A choice whose fields exclude each other is the mistake that is left.
+/// An unknown mode is no value in Rust, and no choice contradicts itself. The mistake that is left is in saved options.
 #[test]
 fn test_prepare_options_invalid_tool_choice_raises() {
-    let choice = ToolChoice {
-        mode: ToolMode::Auto,
-        ..ToolChoice::function("hello_world")
-    };
-    let error = body(choosing(Some(choice))).unwrap_err();
+    let error = ToolChoice::from_json(&json!("invalid")).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Content);
 }
 
@@ -62,8 +58,8 @@ fn test_prepare_options_unsupported_tool_choice_raises() {
     for choice in [
         ToolChoice::REQUIRED,
         ToolChoice::function("hello_world"),
-        ToolChoice::AUTO.only(["hello_world"]),
-        ToolChoice::REQUIRED.only(["hello_world"]),
+        ToolChoice::AUTO.only(["hello_world"]).unwrap(),
+        ToolChoice::REQUIRED.only(["hello_world"]).unwrap(),
     ] {
         let error = body(choosing(Some(choice))).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::ChatClientInvalidRequest);

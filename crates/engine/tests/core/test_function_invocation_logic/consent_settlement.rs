@@ -3,7 +3,7 @@
 use agent_framework_core::types::{
     ChatResponse, Content, ContentKind, ContinuationToken, Error, ErrorKind, JsonMap, Message, Role,
 };
-use agent_framework_core::{ChatRequest, Session, Tool, ToolError, ToolMode};
+use agent_framework_core::{ChatRequest, Session, Tool, ToolChoice, ToolError, ToolMode};
 use agent_framework_testkit::{
     FakeClient, Play, Reply, answer, contents, options, results, say, tool,
 };
@@ -37,7 +37,7 @@ fn is_consent(content: &Content) -> bool {
 
 fn mode(request: &ChatRequest) -> Option<ToolMode> {
     let choice = request.options.tool_choice.as_ref();
-    choice.map(|choice| choice.mode)
+    choice.map(ToolChoice::mode)
 }
 
 /// The results in a request: their type and their `call_id`.

@@ -5,6 +5,7 @@
     reason = "helpers take the result of `json!`, and a reference at each call says nothing"
 )]
 
+mod allowed_tools;
 mod calls;
 mod embedding;
 mod errors;

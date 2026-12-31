@@ -44,7 +44,7 @@ fn surfaces(kinds: &[Value]) -> usize {
 
 fn is_without_tools(client: &FakeClient, place: usize) -> bool {
     let choice = client.requests()[place].options.tool_choice.clone();
-    choice.is_some_and(|choice| choice.mode == ToolMode::None)
+    choice.is_some_and(|choice| choice.mode() == ToolMode::None)
 }
 
 #[tokio::test]

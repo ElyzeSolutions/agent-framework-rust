@@ -4,7 +4,7 @@ use std::fmt;
 
 use agent_framework_core::transcript::Entry;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Result, Role};
-use agent_framework_core::{ChatOptions, ChatRequest, Delivery, Instructions};
+use agent_framework_core::{ChatOptions, ChatRequest, Delivery, Instructions, Tool};
 use serde::{Serialize, Serializer};
 use serde_json::{Value, json};
 
@@ -71,6 +71,8 @@ pub(super) struct Writer<'a> {
     pub(super) functions: &'a Functions,
     pub(super) dialect: &'a dyn CompletionDialect,
     pub(super) has_web_search: bool,
+    /// The service has a field for the allowed tools. Then all tools go out, and the prompt cache stays valid.
+    pub(super) has_tool_list: bool,
 }
 
 impl Writer<'_> {
@@ -96,17 +98,7 @@ impl Writer<'_> {
             let text = "model must be a non-empty string";
             return Err(Error::new(ErrorKind::InvalidValue, text));
         }
-        let (mut tools, search) = tools::write(
-            &options.tools,
-            self.functions,
-            self.dialect,
-            self.has_web_search,
-        )?;
-        tools.extend(tool_list(options.extra.get("tools"), None)?);
-        if let Some(search) = search {
-            fields.insert("web_search_options".to_owned(), search.into());
-        }
-        options::add_choice(&mut fields, options.tool_choice.as_ref(), !tools.is_empty())?;
+        let tools = self.add_tools(options, &mut fields)?;
         options::add_format(options, &mut fields)?;
         let mut body = CompletionBody {
             fields,
@@ -117,6 +109,48 @@ impl Writer<'_> {
         ask_for_stream(&mut body.fields, request.delivery == Delivery::Streamed);
         self.dialect.finish(&mut body, request)?;
         Ok(body)
+    }
+
+    /// The tools, and the choice between them.
+    fn add_tools(&self, options: &ChatOptions, fields: &mut JsonMap) -> Result<Vec<JsonText>> {
+        let allowed = options.allowed_tools();
+        // The search on the web is no tool in this API, so no list can name it.
+        let is_sent =
+            |tool: &&Tool| allowed.has(tool) || self.has_tool_list && !tools::is_web_search(tool);
+        let (mut tools, search) = tools::write(
+            options.tools.iter().filter(is_sent),
+            self.functions,
+            self.dialect,
+            self.has_web_search,
+        )?;
+        let mut open = options.extra.get("tools").cloned();
+        let is_allowed = |tool: &Value| tool.as_object().is_none_or(|tool| allowed.has_json(tool));
+        if let Some(Value::Array(open)) = &mut open
+            && !self.has_tool_list
+        {
+            open.retain(is_allowed);
+        }
+        tools.extend(tool_list(open.as_ref(), None)?);
+        if let Some(search) = search {
+            fields.insert("web_search_options".to_owned(), search.into());
+        }
+        let listed = (self.has_tool_list && allowed.is_limited()).then(|| {
+            let own = options.tools.iter();
+            let own = own.filter(|tool| allowed.has(tool) && !tools::is_web_search(tool));
+            let open = open
+                .as_ref()
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten();
+            let open = open.filter_map(Value::as_object);
+            let open = open.filter(|tool| allowed.has_json(tool));
+            let listed = own.map(tools::named).chain(open.map(tools::named_json));
+            listed.collect::<Vec<_>>()
+        });
+        allowed.check(listed.as_ref().map_or(tools.is_empty(), Vec::is_empty))?;
+        let choice = options.tool_choice.as_ref();
+        options::add_choice(fields, choice, listed, !tools.is_empty());
+        Ok(tools)
     }
 
     /// The instructions and the messages that the model sees.

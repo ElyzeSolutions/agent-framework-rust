@@ -141,7 +141,7 @@ impl AzureSearchContext {
                         "The embedder gave no vector for the question.",
                     ));
                 };
-                let vector = documents::encode_vector(&first.vector, Number::Single)?;
+                let vector = Number::Single.range().encode(&first.vector, crate::STORE)?;
                 Ok(Some(
                     json!({ "kind": "vector", "vector": vector, "k": neighbors, "fields": field }),
                 ))

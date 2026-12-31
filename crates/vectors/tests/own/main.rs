@@ -4,3 +4,4 @@
 mod faulty;
 mod test_conformance;
 mod test_http;
+mod test_values;

@@ -1,7 +1,7 @@
 //! Records as points.
 
 use agent_framework_types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_vectors::store::StoredRecord;
+use agent_framework_vectors::store::{StoredRecord, has_type};
 use agent_framework_vectors::{Definition, Field, FieldType, Key, Vector};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -67,25 +67,11 @@ pub(crate) fn encode(record: &StoredRecord, definition: &Definition) -> Result<V
 fn encode_value(field: &Field, value: &Value) -> Result<Value> {
     check_numbers(value)?;
     let ty = field.ty().unwrap_or(&FieldType::Json);
-    let fits = match ty {
-        _ if value.is_null() => true,
-        FieldType::Json => true,
-        FieldType::Integer => value.is_i64(),
-        FieldType::Float => value.is_number(),
-        FieldType::Bool => value.is_boolean(),
-        FieldType::List(_) => value.is_array(),
-        // The server keeps the text. In one form only, so that a filter finds it.
-        FieldType::Uuid => {
-            let uuid = value.as_str().and_then(|text| Uuid::parse_str(text).ok());
-            if let Some(uuid) = uuid {
-                return Ok(json!(uuid.to_string()));
-            }
-            false
-        }
-        _ => value.is_string(),
-    };
-    if fits {
-        return Ok(value.clone());
+    if has_type(value, ty) {
+        // The server keeps the text of a UUID. In one form only, so that a filter finds it.
+        let uuid = value.as_str().filter(|_| *ty == FieldType::Uuid);
+        let uuid = uuid.and_then(|text| Uuid::parse_str(text).ok());
+        return Ok(uuid.map_or_else(|| value.clone(), |uuid| json!(uuid.to_string())));
     }
     let text = format!(
         "Qdrant payload field '{}' must have declared type '{ty}'.",

@@ -42,6 +42,7 @@ pub mod http;
 mod record;
 mod request;
 mod results;
+mod values;
 
 use std::sync::Arc;
 
@@ -54,6 +55,7 @@ pub use capabilities::Capabilities;
 pub use record::StoredRecord;
 pub use request::{ListRequest, Order, RawSearch, SearchMode};
 pub use results::{SearchResult, SearchResults};
+pub use values::{NumberRange, has_type, json_length};
 
 use crate::definition::Definition;
 use crate::key::Key;

@@ -1,7 +1,7 @@
 //! Records as documents, and the batches that write them.
 
 use agent_framework_types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_vectors::store::{StoredRecord, partly_written};
+use agent_framework_vectors::store::{StoredRecord, json_length, partly_written};
 use agent_framework_vectors::{Definition, Key, Vector};
 use http::Method;
 use serde_json::{Value, json};
@@ -9,7 +9,6 @@ use serde_json::{Value, json};
 use agent_framework_vectors::store::http::Call;
 
 use crate::connection::{SearchConnection, invalid};
-use crate::field::Number;
 use crate::index::Schema;
 
 /// The most documents of one request.
@@ -38,44 +37,6 @@ pub(crate) fn check_key(key: &Key) -> Result<&str> {
     }
 }
 
-/// Checks each number and gives the list for the service.
-pub(crate) fn encode_vector(vector: &Vector, number: Number) -> Result<Value> {
-    let Some(numbers) = vector.to_f64() else {
-        return Err(Error::new(
-            ErrorKind::InvalidType,
-            "Azure AI Search vectors must be dense numeric sequences, not source text, binary or sparse data.",
-        ));
-    };
-    let (smallest, biggest, is_whole) = number.range();
-    // A number that is not a number is in no range.
-    if !numbers
-        .iter()
-        .all(|value| (smallest..=biggest).contains(value))
-    {
-        return Err(Error::new(
-            ErrorKind::InvalidValue,
-            format!(
-                "Azure AI Search vector values must be finite and within [{smallest}, {biggest}]."
-            ),
-        ));
-    }
-    if !is_whole {
-        return Ok(vector.to_json());
-    }
-    if numbers.iter().any(|value| value.fract() != 0.0) {
-        return Err(Error::new(
-            ErrorKind::InvalidType,
-            "This Azure AI Search vector field takes only whole numbers.",
-        ));
-    }
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "the numbers are whole and in the range of a small integer"
-    )]
-    let whole = numbers.iter().map(|value| *value as i64);
-    Ok(whole.collect())
-}
-
 /// The document of a record.
 fn encode(record: StoredRecord, schema: &Schema) -> Result<Value> {
     let mut document = record.values;
@@ -84,7 +45,7 @@ fn encode(record: StoredRecord, schema: &Schema) -> Result<Value> {
             continue;
         };
         let vector = record.vectors.get(&field.name);
-        let vector = vector.map(|vector| encode_vector(vector, number));
+        let vector = vector.map(|vector| number.range().encode(vector, crate::STORE));
         document.insert(field.name.clone(), vector.transpose()?.unwrap_or_default());
     }
     Ok(document.into())
@@ -107,24 +68,6 @@ pub(crate) fn decode(mut document: JsonMap, definition: &Definition) -> Result<S
     Ok(record)
 }
 
-/// Counts what a value needs as JSON, without a copy of it.
-fn length(value: &Value) -> Result<usize> {
-    struct Counter(usize);
-    impl std::io::Write for Counter {
-        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            self.0 += bytes.len();
-            Ok(bytes.len())
-        }
-
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    let mut counter = Counter(0);
-    serde_json::to_writer(&mut counter, value)?;
-    Ok(counter.0)
-}
-
 /// Some documents of one request, with the keys that the answer must have.
 struct Batch {
     documents: Vec<Value>,
@@ -136,7 +79,7 @@ fn split(documents: Vec<(String, Value)>) -> Result<Vec<Batch>> {
     let mut batches: Vec<Batch> = Vec::new();
     let mut size = 0;
     for (position, (key, document)) in documents.into_iter().enumerate() {
-        let length = length(&document)?;
+        let length = json_length(&document)?;
         if length + ENVELOPE > MAX_BYTES {
             return Err(Error::new(
                 ErrorKind::InvalidValue,

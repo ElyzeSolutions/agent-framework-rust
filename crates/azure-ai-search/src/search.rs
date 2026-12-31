@@ -7,7 +7,6 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::connection::SearchConnection;
-use crate::documents::encode_vector;
 use crate::field::Number;
 use crate::filter::translate;
 use crate::index::Schema;
@@ -241,7 +240,11 @@ pub(crate) fn body(
     };
     let (kind, name, value) = match &request.vector {
         // The service takes the numbers of a question as 32 bit floats, for each type of the field.
-        Some(vector) => ("vector", "vector", encode_vector(vector, Number::Single)?),
+        Some(vector) => (
+            "vector",
+            "vector",
+            Number::Single.range().encode(vector, crate::STORE)?,
+        ),
         None => ("text", "text", json!(text()?)),
     };
     query.insert("kind".to_owned(), json!(kind));

@@ -1,6 +1,7 @@
 //! What a field of a definition means for the service.
 
 use agent_framework_types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_vectors::store::NumberRange;
 use agent_framework_vectors::{
     Element, Field, FieldType, IndexKind, Metric, VectorField, read_options,
 };
@@ -51,13 +52,17 @@ impl Number {
         })
     }
 
-    /// The smallest and the biggest value, and if the values are whole numbers.
-    pub(crate) fn range(self) -> (f64, f64, bool) {
+    /// The values that it can have.
+    pub(crate) fn range(self) -> NumberRange {
         match self {
-            Self::Single => (f64::from(f32::MIN), f64::from(f32::MAX), false),
-            Self::Half => (-65504.0, 65504.0, false),
-            Self::Int16 => (f64::from(i16::MIN), f64::from(i16::MAX), true),
-            Self::SByte => (f64::from(i8::MIN), f64::from(i8::MAX), true),
+            Self::Single => NumberRange::FLOAT32,
+            Self::Half => NumberRange {
+                smallest: -65504.0,
+                biggest: 65504.0,
+                is_whole: false,
+            },
+            Self::Int16 => NumberRange::whole(f64::from(i16::MIN), f64::from(i16::MAX)),
+            Self::SByte => NumberRange::INT8,
         }
     }
 }

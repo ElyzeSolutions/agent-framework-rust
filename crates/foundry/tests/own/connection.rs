@@ -1,5 +1,6 @@
 //! The way to a project: its address, the login and the headers.
 
+use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_core::{ChatClient as _, ChatOptions, Environment, Values};
 use agent_framework_foundry::FoundryChatClient;
@@ -8,7 +9,7 @@ use agent_framework_openai::response::ServiceError;
 use http::{HeaderMap, HeaderValue, StatusCode};
 use serde_json::json;
 
-use crate::foundry::{ENDPOINT, given, own, own_mask, send};
+use crate::foundry::{ENDPOINT, given, own, send};
 use crate::requests::{Service, hello, run};
 
 fn client(project: agent_framework_foundry::FoundryProject) -> FoundryChatClient {
@@ -106,6 +107,7 @@ fn headers_of_the_call_win_over_the_client_and_the_project() {
 
 #[test]
 fn the_environment_can_change_the_user_agent() {
+    let _process = FreshProcess::start();
     let version = env!("CARGO_PKG_VERSION");
     let token = " (feat=v1.1000000000000)";
     for (name, value, expected) in [
@@ -139,14 +141,14 @@ fn the_environment_can_change_the_user_agent() {
 #[test]
 fn a_stream_that_nobody_reads_is_no_use_of_a_feature() {
     let service = Service::new();
-    let mask = own_mask();
-    let project = own(&service).usage(mask).build().unwrap();
+    let process = FreshProcess::start();
+    let project = own(&service).build().unwrap();
     let client = client(project);
     drop(client.respond(hello(ChatOptions::default())));
-    assert_eq!(mask.token(), None);
+    assert_eq!(process.token(), None);
     assert!(service.requests().is_empty());
     send(&client, hello(ChatOptions::default())).unwrap();
-    assert_eq!(mask.token().as_deref(), Some("v1.1000000000000"));
+    assert_eq!(process.token().as_deref(), Some("v1.1000000000000"));
 }
 
 #[test]
@@ -179,4 +181,16 @@ fn a_refusal_of_a_project_has_its_status() {
     let service = Service::with_text(StatusCode::OK, "<html>".to_owned());
     let error = run(given(&service).application_insights()).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Integration);
+}
+
+#[test]
+fn a_project_address_with_a_secret_is_refused_or_not_shown() {
+    let service = Service::new();
+    let error = own(&service).endpoint("https://name:private@test.example/api");
+    let error = error.build().unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    assert!(!format!("{error:?}").contains("private"), "{error:?}");
+    let project = own(&service).endpoint("https://test.example/api?key=private");
+    let project = project.build().unwrap();
+    assert!(!format!("{project:?}").contains("private"), "{project:?}");
 }

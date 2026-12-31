@@ -1,12 +1,13 @@
 use std::time::Duration;
 
+use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_core::{ChatClient as _, ChatOptions, Environment};
 use agent_framework_foundry::{FoundryChatClient, FoundryChatClientBuilder};
 use http::{HeaderMap, HeaderValue, StatusCode};
 use serde_json::json;
 
-use crate::foundry::{ENDPOINT, Tokens, client_of, given, own, own_mask, send};
+use crate::foundry::{ENDPOINT, Tokens, client_of, given, own, send};
 use crate::requests::{Service, hello, run};
 
 fn header(service: &Service, name: &str) -> String {
@@ -27,6 +28,7 @@ fn refused(builder: FoundryChatClientBuilder) -> Error {
 
 #[test]
 fn test_foundry_feature_usage_policy_refreshes_user_agent() {
+    let _process = FreshProcess::start();
     for endpoint in [ENDPOINT, "https://project.openai.azure.com/openai/v1"] {
         let service = Service::new();
         let project = own(&service).endpoint(endpoint);
@@ -112,13 +114,13 @@ fn test_init_with_default_header() {
 
 #[test]
 fn test_init_with_project_endpoint_creates_project_client() {
+    let _process = FreshProcess::start();
     let service = Service::new();
     let seen = service.clone();
     let client = builder()
         .project_endpoint(format!("{ENDPOINT}/"))
         .model("test-model")
         .credential(Tokens::default())
-        .usage(own_mask())
         .connect_with(move |address| {
             assert_eq!(address, ENDPOINT);
             Ok(seen.clone())

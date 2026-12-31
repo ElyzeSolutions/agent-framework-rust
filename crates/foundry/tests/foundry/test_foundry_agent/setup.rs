@@ -1,12 +1,13 @@
 use std::time::Duration;
 
+use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::ErrorKind;
 use agent_framework_core::{ChatClient as _, ChatOptions};
 use agent_framework_foundry::agent::{HOSTED_SESSION_KEY, USER_IDENTITY_KEY};
 use http::{HeaderMap, HeaderValue};
 
 use crate::agents::{agent_client, builder, named};
-use crate::foundry::{ENDPOINT, Tokens, given, own_mask, send};
+use crate::foundry::{ENDPOINT, Tokens, given, send};
 use crate::requests::{Service, hello};
 
 /// The keys of a session that nobody outside of the program may set.
@@ -21,12 +22,12 @@ fn header(service: &Service, name: &str) -> String {
 #[test]
 fn test_raw_foundry_agent_chat_client_does_not_mark_openai_feature() {
     let service = Service::new();
-    let mask = own_mask();
-    let project = crate::foundry::own(&service).usage(mask).build().unwrap();
+    let process = FreshProcess::start();
+    let project = crate::foundry::own(&service).build().unwrap();
     let client = builder().project(project).agent_name("test-agent");
     send(&client.build().unwrap(), hello(ChatOptions::default())).unwrap();
     // Only the bit 49 is set.
-    assert_eq!(mask.token().as_deref(), Some("v1.2000000000000"));
+    assert_eq!(process.token().as_deref(), Some("v1.2000000000000"));
 }
 
 #[test]
@@ -52,13 +53,13 @@ fn test_raw_foundry_agent_chat_client_init_with_agent_name() {
 
 #[test]
 fn test_raw_foundry_agent_chat_client_creates_project_client_with_feature_policy() {
+    let _process = FreshProcess::start();
     let service = Service::new();
     let seen = service.clone();
     let client = builder()
         .project_endpoint(ENDPOINT)
         .credential(Tokens::default())
         .agent_name("test-agent")
-        .usage(own_mask())
         .connect_with(move |_| Ok(seen.clone()))
         .build()
         .unwrap();

@@ -323,6 +323,7 @@ dependencies = [
  "agent-framework-rust-openai",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
+ "agent-framework-rust-workflows",
  "bytes",
  "futures-util",
  "http",

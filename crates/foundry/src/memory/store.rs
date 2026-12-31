@@ -1,11 +1,11 @@
 //! The requests to a memory store.
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_openai::response::ServiceError;
 use http::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::features;
 use crate::project::{FoundryProject, encoded};
 
 /// The service offers memory stores as a preview.
@@ -143,7 +143,7 @@ impl Store {
     }
 
     async fn call(&self, method: Method, path: &str, body: Option<&Value>) -> Result<Value> {
-        self.project.mark(features::MEMORY);
+        mark_feature_used(features::FOUNDRY_MEMORY);
         let path = format!("{path}?api-version=v1");
         self.project.call(method, &path, body, PREVIEW).await
     }

@@ -1,7 +1,9 @@
 //! Tools that need a connection of the project, and tools for a computer.
 
+use std::fmt;
+
 use agent_framework_core::Tool;
-use agent_framework_core::types::JsonMap;
+use agent_framework_core::types::{JsonMap, ShownUri};
 
 use super::{Fields, connection};
 
@@ -77,7 +79,7 @@ fn browser(kind: &str, connection_id: impl Into<String>) -> Tool {
 }
 
 /// Remembers facts about a person in a memory store of the project. The tool is a preview.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct MemorySearch {
     /// The name of the store.
     pub memory_store_name: String,
@@ -89,6 +91,16 @@ pub struct MemorySearch {
     pub update_delay: Option<u32>,
     /// More settings.
     pub more: JsonMap,
+}
+
+/// The scope is about a person, so it is not shown.
+impl fmt::Debug for MemorySearch {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("MemorySearch")
+            .field("memory_store_name", &self.memory_store_name)
+            .field("update_delay", &self.update_delay)
+            .finish_non_exhaustive()
+    }
 }
 
 impl From<MemorySearch> for Tool {
@@ -126,7 +138,7 @@ impl From<ComputerUse> for Tool {
 }
 
 /// Asks another agent with the A2A protocol. The tool is a preview.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct A2aAgent {
     /// The address of the agent.
     pub base_url: Option<String>,
@@ -136,6 +148,16 @@ pub struct A2aAgent {
     pub project_connection_id: Option<String>,
     /// More settings.
     pub more: JsonMap,
+}
+
+/// The query of the address can have a key, so it is not shown.
+impl fmt::Debug for A2aAgent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("A2aAgent")
+            .field("base_url", &self.base_url.as_deref().map(ShownUri))
+            .field("project_connection_id", &self.project_connection_id)
+            .finish_non_exhaustive()
+    }
 }
 
 impl From<A2aAgent> for Tool {

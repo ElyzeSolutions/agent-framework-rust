@@ -7,7 +7,7 @@ use agent_framework_foundry::FoundryChatClient;
 use serde_json::{Value, json};
 
 use crate::agents::{Script, answered, builder, named, reference};
-use crate::foundry::{ENDPOINT, Tokens, given, own_mask, send};
+use crate::foundry::{ENDPOINT, Tokens, given, send};
 use crate::requests::{Service, hello, open, run};
 
 #[test]
@@ -139,7 +139,6 @@ fn mode3_agent_endpoint_materialized_ai_project_client_targets_parsed_project_ro
     let client = builder()
         .agent_endpoint(AGENT)
         .credential(Tokens::default())
-        .usage(own_mask())
         .connect_with(move |address| {
             seen.lock().unwrap().push(address.to_owned());
             Ok(transport.clone())

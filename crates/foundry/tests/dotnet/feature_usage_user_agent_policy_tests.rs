@@ -1,23 +1,18 @@
 //! `FeatureUsageUserAgentPolicyTests.cs`: who gets the token with the used features.
 
 use agent_framework_core::ChatOptions;
+use agent_framework_core::telemetry::{FreshProcess, mark_feature_used};
 use agent_framework_foundry::FoundryChatClient;
-use agent_framework_transport::usage::FeatureMask;
 use http::{HeaderMap, HeaderValue, Method};
 
-use crate::foundry::{own, own_mask, send};
+use crate::foundry::{own, send};
 use crate::requests::{Service, hello, run};
 
 /// The clients of one project at this address, with this `User-Agent`.
-fn client(
-    service: &Service,
-    endpoint: &str,
-    agent: &'static str,
-    mask: &'static FeatureMask,
-) -> FoundryChatClient {
+fn client(service: &Service, endpoint: &str, agent: &'static str) -> FoundryChatClient {
     let mut headers = HeaderMap::new();
     headers.insert("user-agent", HeaderValue::from_static(agent));
-    let project = own(service).endpoint(endpoint).headers(headers).usage(mask);
+    let project = own(service).endpoint(endpoint).headers(headers);
     let client = FoundryChatClient::builder().model("m");
     client.project(project.build().unwrap()).build().unwrap()
 }
@@ -31,7 +26,7 @@ fn agents(service: &Service) -> Vec<String> {
 
 fn gets_token(endpoint: &str) -> bool {
     let service = Service::new();
-    let client = client(&service, endpoint, "app/1.0", own_mask());
+    let client = client(&service, endpoint, "app/1.0");
     send(&client, hello(ChatOptions::default())).unwrap();
     agents(&service)[0].contains("(feat=")
 }
@@ -67,11 +62,11 @@ fn is_approved_origin_rejects_http_custom_lookalike_and_unrelated_origins() {
 #[test]
 fn policy_refreshes_live_token_on_every_eligible_request_async() {
     let service = Service::new();
-    let mask = own_mask();
+    let _process = FreshProcess::start();
     let endpoint = "https://project.services.ai.azure.com";
-    let client = client(&service, endpoint, "app/1.0 (feat=v1.ff)", mask);
+    let client = client(&service, endpoint, "app/1.0 (feat=v1.ff)");
     send(&client, hello(ChatOptions::default())).unwrap();
-    mask.mark(0);
+    mark_feature_used(0);
     send(&client, hello(ChatOptions::default())).unwrap();
     let expected = [
         "app/1.0 (feat=v1.1000000000000)",
@@ -83,10 +78,11 @@ fn policy_refreshes_live_token_on_every_eligible_request_async() {
 /// The names of the resources are no feature, so the token is empty here.
 #[test]
 fn policy_empty_token_preserves_base_header_byte_for_byte_async() {
+    let _process = FreshProcess::start();
     let agent = "vendor/2.0  app/1.0 (custom=value)";
     let service = Service::with(http::StatusCode::OK, &serde_json::json!({"value": []}));
     let endpoint = "https://project.services.ai.azure.com";
-    let client = client(&service, endpoint, agent, own_mask());
+    let client = client(&service, endpoint, agent);
     let found = run(client.project().application_insights()).unwrap();
     assert_eq!(found, None);
     assert_eq!(service.request().method, Method::GET);
@@ -98,7 +94,7 @@ fn policy_ineligible_origin_removes_stale_comment_without_changing_base_header_a
     let service = Service::new();
     let endpoint = "https://project.services.ai.azure.com.evil.test";
     let agent = "vendor/2.0  app/1.0 (feat=v1.1)";
-    let client = client(&service, endpoint, agent, own_mask());
+    let client = client(&service, endpoint, agent);
     send(&client, hello(ChatOptions::default())).unwrap();
     assert_eq!(agents(&service), ["vendor/2.0  app/1.0"]);
 }

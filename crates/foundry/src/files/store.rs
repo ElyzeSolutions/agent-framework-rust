@@ -3,6 +3,7 @@
 use std::path::Path;
 use std::time::Duration;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use http::Method;
 use serde::Deserialize;
@@ -12,7 +13,6 @@ use tokio::time::{Instant, sleep, timeout};
 use super::uploaded::Uploaded;
 use super::{FilePurpose, in_path, read};
 use crate::chat::FOLDER;
-use crate::features;
 use crate::project::{FoundryProject, wrong};
 
 /// The service wants it for each request about a store.
@@ -170,7 +170,7 @@ impl FoundryProject {
         }
         let path = format!("{FOLDER}vector_stores");
         let body = Value::Object(body);
-        self.mark(features::CHAT_CLIENT);
+        mark_feature_used(features::FOUNDRY_CHAT_CLIENT);
         let made = self.call(Method::POST, &path, Some(&body), &[VERSION]);
         read(made.await?, "a vector store")
     }

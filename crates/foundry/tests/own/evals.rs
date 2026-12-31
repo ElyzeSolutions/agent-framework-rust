@@ -1,5 +1,6 @@
 //! Evaluations: stop, drop, problems of the service, hostile answers, and what the log and `Debug` show.
 
+use agent_framework_core::telemetry::FreshProcess;
 use std::time::Duration;
 
 use agent_framework_core::StopToken;
@@ -14,7 +15,7 @@ use http::StatusCode;
 use serde_json::{Value, json};
 use tokio::time::timeout;
 
-use crate::foundry::{ENDPOINT, Tokens, own_mask};
+use crate::foundry::{ENDPOINT, Tokens};
 use crate::requests::run;
 use crate::runs::{Runs, asked, completed, converted, evaluate, item, results_of};
 
@@ -143,12 +144,17 @@ fn a_service_that_does_not_answer_holds_the_program_only_for_the_limit() {
 #[test]
 fn pages_without_an_end_are_read_once() {
     let page = |cursor: Value| json!({"has_more": true, "last_id": cursor, "data": [{"id": "", "status": "pass"}]});
-    // The same place again, and no place at all.
-    for pages in [vec![page("a".into()); 9], vec![page(Value::Null); 9]] {
+    // The same place again, two places in turns, and no place at all.
+    let turns = [page("a".into()), page("b".into())];
+    for pages in [
+        vec![page("a".into()); 9],
+        turns.iter().cycle().take(9).cloned().collect(),
+        vec![page(Value::Null); 9],
+    ] {
         let runs = Runs::new([completed(1)], pages);
         let results = evaluate(&runs.evals().build().unwrap(), &[item()]).unwrap();
         assert!(results.error.is_some());
-        assert!(results.items.len() <= 2, "{}", results.items.len());
+        assert!(results.items.len() <= 3, "{}", results.items.len());
         assert!(results.all_passed());
     }
 }
@@ -257,10 +263,10 @@ fn the_texts_of_an_item_are_never_in_the_log_or_in_debug() {
 
 #[test]
 fn a_run_counts_as_used_at_its_first_poll() {
-    let mask = own_mask();
+    let process = FreshProcess::start();
     let runs = Runs::good();
     let service = runs.clone();
-    let project = FoundryProject::builder().endpoint(ENDPOINT).usage(mask);
+    let project = FoundryProject::builder().endpoint(ENDPOINT);
     let project = project.credential(Tokens::default());
     let project = project
         .connect_with(move |_| Ok(service.clone()))
@@ -270,7 +276,7 @@ fn a_run_counts_as_used_at_its_first_poll() {
     let evals = evals.build().unwrap();
     let (items, context) = ([item()], EvalContext::default());
     let evaluation = evals.evaluate(&items, &context);
-    assert_eq!(mask.token(), None);
+    assert_eq!(process.token(), None);
     run(evaluation).unwrap();
-    assert_eq!(mask.token().as_deref(), Some("v1.10000000000000"));
+    assert_eq!(process.token().as_deref(), Some("v1.10000000000000"));
 }

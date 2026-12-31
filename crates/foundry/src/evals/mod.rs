@@ -15,6 +15,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::BoxFuture;
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_evaluation::{
     ConversationSplitter, EvalContext, EvalItem, EvalResults, Evaluator,
@@ -24,7 +25,6 @@ use serde_json::{Value, json};
 pub use builder::FoundryEvalsBuilder;
 pub use spec::{EvaluatorSpec, builtin};
 
-use crate::features;
 use crate::project::{FoundryProject, wrong};
 use criteria::ItemFields;
 use run::Plan;
@@ -201,7 +201,7 @@ impl FoundryEvals {
             criteria: criteria::criteria(&evaluators, &inner.model, None)?,
             source,
         };
-        inner.project.mark(features::EVALS);
+        mark_feature_used(features::FOUNDRY_EVALS);
         inner.run(plan, &context.stop).await
     }
 
@@ -268,7 +268,7 @@ impl Evaluator for FoundryEvals {
     ) -> BoxFuture<'a, Result<EvalResults>> {
         Box::pin(async move {
             let plan = self.plan(items, context)?;
-            self.0.project.mark(features::EVALS);
+            mark_feature_used(features::FOUNDRY_EVALS);
             self.0.run(plan, &context.stop).await
         })
     }

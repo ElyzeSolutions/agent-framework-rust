@@ -5,19 +5,19 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_core::telemetry::features;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Environment, Secret, Settings};
 use agent_framework_openai::client::{CredentialError, TokenCredential};
 use agent_framework_openai::embeddings::OpenAiEmbeddingClient;
-use agent_framework_transport::usage::FeatureMask;
 use agent_framework_transport::{BoxFuture, Transport, TransportError};
 use http::HeaderMap;
-use http::header::{HeaderValue, USER_AGENT};
+use http::header::USER_AGENT;
 
 use super::dialect::Models;
 use super::{FoundryEmbeddingClient, FoundryEmbeddingSettings, Inner, MODELS_SCOPE, address};
 use crate::chat::PROVIDER;
-use crate::project::{Connector, FoundryProject, FoundryProjectBuilder, Route, settings, wrong};
+use crate::project::{FoundryProject, FoundryProjectBuilder, Route, settings, wrong};
 
 /// Makes a [`FoundryEmbeddingClient`].
 ///
@@ -36,14 +36,12 @@ pub struct FoundryEmbeddingClientBuilder {
     transport: Option<Arc<dyn Transport>>,
     given: Option<FoundryProject>,
     project: FoundryProjectBuilder,
-    usage: Option<&'static FeatureMask>,
 }
 
 /// The connection that the settings describe.
 struct Found {
     transport: Arc<dyn Transport>,
     url: Option<String>,
-    usage: &'static FeatureMask,
     project_endpoint: Option<String>,
     endpoint: Option<String>,
 }
@@ -147,13 +145,6 @@ impl FoundryEmbeddingClientBuilder {
         self
     }
 
-    /// Counts the used features in another place, see [`FoundryProjectBuilder::usage`].
-    pub fn usage(mut self, mask: &'static FeatureMask) -> Self {
-        self.project = self.project.usage(mask);
-        self.usage = Some(mask);
-        self
-    }
-
     /// Makes the client. No request is sent, and no token is asked for.
     ///
     /// # Errors
@@ -176,7 +167,8 @@ impl FoundryEmbeddingClientBuilder {
             .environment(Environment::empty())
             .model(&model)
             .transport(found.transport)
-            .dialect(Models { usage: found.usage });
+            .dialect(Models)
+            .feature(features::FOUNDRY_EMBEDDING);
         if let Some(silence) = timeout {
             client = client.timeout(silence);
         }
@@ -197,7 +189,6 @@ impl FoundryEmbeddingClientBuilder {
             return Ok(Found {
                 transport,
                 url: None,
-                usage: self.usage.unwrap_or_else(FeatureMask::process),
                 project_endpoint: None,
                 endpoint: None,
             });
@@ -257,7 +248,6 @@ impl FoundryEmbeddingClientBuilder {
                 headers,
             }),
             url: Some(url),
-            usage: connector.usage,
             project_endpoint: Some(endpoint.to_owned()),
             endpoint: None,
         })
@@ -282,25 +272,16 @@ impl FoundryEmbeddingClientBuilder {
             }
         };
         let mut connector = self.project.connector(settings, credential, MODELS_SCOPE);
-        name_both(&mut connector);
+        // Here the name of the framework goes before the one of the program.
+        if connector.headers.contains_key(USER_AGENT) {
+            connector.agent.add_to(&mut connector.headers);
+        }
         Ok(Found {
             transport: connector.connect(&url)?,
             url: Some(url),
-            usage: connector.usage,
             project_endpoint: None,
             endpoint: Some(endpoint),
         })
-    }
-}
-
-/// Puts the name of the framework before the one that the program gave itself.
-fn name_both(connector: &mut Connector) {
-    let (Some(own), Some(product)) = (connector.headers.get(USER_AGENT), &connector.product) else {
-        return;
-    };
-    let both = [product.as_bytes(), own.as_bytes()].join(&b' ');
-    if let Ok(both) = HeaderValue::from_bytes(&both) {
-        connector.headers.insert(USER_AGENT, both);
     }
 }
 

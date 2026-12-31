@@ -7,6 +7,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Result, Role};
 use agent_framework_core::{BoxFuture, ContextProvider, FinishedTurn, Session, Turn};
 use serde::{Deserialize, Serialize};
@@ -15,8 +16,6 @@ use serde_json::{Value, json};
 pub use builder::FoundryMemoryBuilder;
 use builder::{MessageFilter, ScopeOf};
 use store::{Progress, Store, for_log};
-
-use crate::features;
 
 /// Gives an agent the memories of a memory store in a Foundry project, and lets the store learn from each run.
 ///
@@ -85,6 +84,17 @@ impl State {
             *self = Self::default();
         }
         self.scope.get_or_insert_with(|| scope.to_owned());
+    }
+}
+
+impl Inner {
+    /// Changes what the session keeps for this person. When the session belongs to another person in the meantime, nothing changes.
+    fn keep(&self, session: &Session, scope: &str, change: impl FnOnce(&mut State)) -> Result<()> {
+        session.update(&self.id, |state: &mut State| {
+            if state.scope.as_deref() == Some(scope) {
+                change(state);
+            }
+        })
     }
 }
 
@@ -202,7 +212,7 @@ impl FoundryMemory {
             },
             |found| found.memories,
         );
-        session.update(id, |state: &mut State| {
+        self.0.keep(session, scope, |state| {
             // Also after an error, so that a broken store does not slow down each run.
             state.initialized = true;
             let memories = found.iter().cloned();
@@ -220,12 +230,13 @@ impl FoundryMemory {
     ) -> Result<Vec<String>> {
         let Inner { id, store, .. } = &*self.0;
         let previous = session.read(id, |state: Option<&State>| {
+            let state = state.filter(|state| state.scope.as_deref() == Some(scope));
             state.and_then(|state| state.previous_search_id.clone())
         })?;
         let found = store.search(scope, items, previous, self.0.max_memories);
         let found = found.await?;
         if !found.memories.is_empty() && found.search_id.is_some() {
-            session.update(id, |state: &mut State| {
+            self.0.keep(session, scope, |state| {
                 state.previous_search_id = found.search_id;
             })?;
         }
@@ -282,7 +293,7 @@ impl FoundryMemory {
         })?;
         let update = store.update(&scope, items, previous, self.0.update_delay);
         if let Some(update) = update.await? {
-            turn.session.update(id, |state: &mut State| {
+            self.0.keep(&turn.session, &scope, |state| {
                 state.pending_update_id = Some(update.clone());
                 state.previous_update_id = Some(update);
             })?;
@@ -314,7 +325,7 @@ impl ContextProvider for FoundryMemory {
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            self.0.store.project.mark(features::MEMORY);
+            mark_feature_used(features::FOUNDRY_MEMORY);
             if let Err(error) = self.recall(turn).await {
                 self.warn("The run has no memories.", &error);
             }

@@ -9,9 +9,8 @@ mod wire;
 use std::fmt;
 use std::sync::Arc;
 
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Result, ShownUri};
 use agent_framework_transport::Transport;
-use agent_framework_transport::usage::FeatureMask;
 use http::Method;
 use serde_json::Value;
 
@@ -34,7 +33,6 @@ pub struct FoundryProject(Arc<Inner>);
 struct Inner {
     endpoint: Option<String>,
     transport: Arc<dyn Transport>,
-    usage: &'static FeatureMask,
     /// `None`: the transport is the one of the program.
     connector: Option<Connector>,
 }
@@ -54,7 +52,6 @@ impl FoundryProject {
         Self(Arc::new(Inner {
             endpoint: None,
             transport: Arc::new(transport),
-            usage: FeatureMask::process(),
             connector: None,
         }))
     }
@@ -98,17 +95,12 @@ impl FoundryProject {
     pub(crate) fn connector(&self) -> Option<&Connector> {
         self.0.connector.as_ref()
     }
-
-    /// Says that a feature of this crate was used.
-    pub(crate) fn mark(&self, feature: u8) {
-        self.0.usage.mark(feature);
-    }
 }
 
 impl fmt::Debug for FoundryProject {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FoundryProject")
-            .field("endpoint", &self.0.endpoint)
+            .field("endpoint", &self.endpoint().map(ShownUri))
             .finish_non_exhaustive()
     }
 }

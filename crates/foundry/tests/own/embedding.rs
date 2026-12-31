@@ -1,13 +1,14 @@
 //! Embeddings: the login of each address, the usage bit, hostile options and what `Debug` shows.
 
 use agent_framework_core::embedding::EmbeddingOptions;
+use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::ErrorKind;
 use agent_framework_foundry::FoundryEmbeddingClient;
 use http::StatusCode;
 use serde_json::{Value, json};
 
 use crate::embeddings::{MODELS, Scopes, alone, embed, embed_with, models, one};
-use crate::foundry::{ENDPOINT, given, own, own_mask};
+use crate::foundry::{ENDPOINT, given, own};
 use crate::requests::Service;
 
 #[test]
@@ -60,16 +61,16 @@ fn a_project_with_a_transport_of_the_program_has_no_way_to_its_models() {
 
 #[test]
 fn a_request_counts_as_used_just_before_it_is_sent() {
-    let (service, mask) = (one(), own_mask());
-    let project = own(&service).usage(mask).build().unwrap();
+    let (service, process) = (one(), FreshProcess::start());
+    let project = own(&service).build().unwrap();
     let builder = FoundryEmbeddingClient::builder()
         .model("m")
         .project(project);
     let client = builder.build().unwrap();
     embed(&client, &[]).unwrap();
-    assert_eq!(mask.token(), None);
+    assert_eq!(process.token(), None);
     embed(&client, &["a"]).unwrap();
-    assert_eq!(mask.token().as_deref(), Some("v1.8000000000000"));
+    assert_eq!(process.token().as_deref(), Some("v1.8000000000000"));
     let headers = service.request().headers;
     let agent = headers["user-agent"].to_str().unwrap();
     assert!(agent.ends_with("(feat=v1.8000000000000)"), "{agent}");
@@ -79,7 +80,7 @@ fn a_request_counts_as_used_just_before_it_is_sent() {
 fn a_gateway_does_not_get_the_usage_token() {
     let service = one();
     let (builder, _) = alone(&service, &[]);
-    let builder = builder.model("m").api_key("k").usage(own_mask());
+    let builder = builder.model("m").api_key("k");
     let client = builder.endpoint("https://gateway.example/foundry").build();
     embed(&client.unwrap(), &["a"]).unwrap();
     let headers = service.request().headers;

@@ -3,15 +3,11 @@
 use agent_framework_core::embedding::EmbeddingOptions;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_openai::embeddings::EmbeddingDialect;
-use agent_framework_transport::usage::FeatureMask;
 use serde_json::Value;
 
-use crate::features;
 use crate::project::wrong;
 
-pub(super) struct Models {
-    pub(super) usage: &'static FeatureMask,
-}
+pub(super) struct Models;
 
 impl EmbeddingDialect for Models {
     fn fields(&self, options: &EmbeddingOptions, fields: &mut JsonMap) -> Result<()> {
@@ -31,8 +27,6 @@ impl EmbeddingDialect for Models {
         if let Some(kind) = open("input_type").filter(|kind| kind.as_str() != Some("")) {
             fields.insert("input_type".to_owned(), kind.clone());
         }
-        // Nothing can stop the request after this.
-        self.usage.mark(features::EMBEDDINGS);
         Ok(())
     }
 }

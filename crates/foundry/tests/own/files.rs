@@ -1,5 +1,6 @@
 //! Files and vector stores when something goes wrong.
 
+use agent_framework_core::telemetry::FreshProcess;
 use std::time::Duration;
 
 use agent_framework_core::types::ErrorKind;
@@ -9,7 +10,7 @@ use http::{Method, StatusCode};
 use serde_json::json;
 use tokio::time::{sleep, timeout};
 
-use crate::foundry::{given, own, own_mask};
+use crate::foundry::{given, own};
 use crate::requests::{Service, run};
 use crate::stores::{NO_FILES, Shelf, files, store};
 
@@ -122,10 +123,10 @@ fn a_thing_that_is_not_deleted_is_an_error() {
 
 #[test]
 fn a_file_counts_as_a_use_of_the_chat_client() {
-    let mask = own_mask();
-    let project = own(&Service::new()).usage(mask).build().unwrap();
+    let process = FreshProcess::start();
+    let project = own(&Service::new()).build().unwrap();
     run(project.delete_file("a/b")).unwrap();
-    assert_eq!(mask.token().as_deref(), Some("v1.1000000000000"));
+    assert_eq!(process.token().as_deref(), Some("v1.1000000000000"));
 }
 
 #[test]

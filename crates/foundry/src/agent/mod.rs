@@ -32,7 +32,6 @@ pub use hosted::FoundryAgent;
 pub use identity::HostedSession;
 
 use crate::definition::AgentDefinition;
-use crate::features;
 use crate::project::{FoundryProject, call};
 
 /// The key of a session with the handle of a hosted agent. The handle names a machine of the service with files on it, so only the
@@ -218,16 +217,8 @@ impl ChatClient for FoundryAgentClient {
     }
 
     fn respond(&self, mut request: ChatRequest) -> ChatStream {
-        let client = self.clone();
-        let stop = request.call.stop.clone();
-        // A stream that nobody reads is not a use of the feature.
-        let mut stream = ChatStream::from_future(async move {
-            client.0.project.mark(features::AGENT);
-            client.clean(&mut request);
-            Ok(client.0.client.respond(request))
-        });
-        stream.follow(&stop);
-        stream
+        self.clean(&mut request);
+        self.0.client.respond(request)
     }
 }
 

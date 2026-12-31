@@ -2,7 +2,9 @@
 
 use agent_framework_core::Tool;
 use agent_framework_core::types::{Content, ErrorKind};
-use agent_framework_foundry::tools::{BingGrounding, BingSettings, CodeInterpreter, McpServer};
+use agent_framework_foundry::tools::{
+    A2aAgent, BingGrounding, BingSettings, CodeInterpreter, McpServer, MemorySearch,
+};
 use agent_framework_testkit::Logs;
 use serde_json::{Value, json};
 
@@ -85,4 +87,24 @@ fn a_function_in_the_form_of_the_service_keeps_its_name() {
     }
     let odd = raw_tool(json!({"type": null, "name": "f", "x": 1}));
     assert_eq!(sent_tool(odd).unwrap(), json!({"type": null, "x": 1}));
+}
+
+#[test]
+fn debug_shows_no_key_and_no_person() {
+    let address = || Some("https://test.example/x?key=private".to_owned());
+    let mcp = McpServer {
+        url: address(),
+        ..McpServer::default()
+    };
+    let agent = A2aAgent {
+        base_url: address(),
+        ..A2aAgent::default()
+    };
+    let memory = MemorySearch {
+        scope: "private".to_owned(),
+        ..MemorySearch::default()
+    };
+    let shown = format!("{mcp:?} {agent:?} {memory:?}");
+    assert!(shown.contains("test.example"), "{shown}");
+    assert!(!shown.contains("private"), "{shown}");
 }

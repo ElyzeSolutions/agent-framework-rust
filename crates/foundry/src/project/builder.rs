@@ -7,7 +7,6 @@ use std::time::Duration;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Environment, Settings};
 use agent_framework_openai::client::TokenCredential;
-use agent_framework_transport::usage::FeatureMask;
 use agent_framework_transport::{Transport, TransportError};
 use http::HeaderMap;
 
@@ -26,7 +25,6 @@ pub struct FoundryProjectBuilder {
     pub(crate) credential: Option<Arc<dyn TokenCredential>>,
     pub(crate) headers: HeaderMap,
     open: Option<Open>,
-    usage: Option<&'static FeatureMask>,
 }
 
 impl FoundryProjectBuilder {
@@ -85,18 +83,11 @@ impl FoundryProjectBuilder {
         self
     }
 
-    /// Counts the used features in another place than the one of the process, for example in a test.
-    #[must_use]
-    pub fn usage(mut self, mask: &'static FeatureMask) -> Self {
-        self.usage = Some(mask);
-        self
-    }
-
     /// Makes the connection. No request is sent, and no token is asked for.
     ///
     /// # Errors
     ///
-    /// The address or the credential is missing.
+    /// The address or the credential is missing, or the address has a password in it.
     pub fn build(self) -> Result<FoundryProject> {
         let settings = settings(self.env_file.as_deref(), &self.environment)?;
         self.open(&settings)
@@ -117,6 +108,14 @@ impl FoundryProjectBuilder {
                  environment variable.",
             ));
         }
+        // They would come back in the address of each client. The login has its own place.
+        let host = endpoint.split_once("://").map_or(&*endpoint, |it| it.1);
+        let host = host.split(['/', '?', '#']).next().unwrap_or_default();
+        if host.contains('@') {
+            return Err(wrong(
+                "The project endpoint must not have a user name or a password in it.",
+            ));
+        }
         let credential = self.credential.clone().ok_or_else(|| {
             wrong("Azure credential is required when using project_endpoint without a project_client.")
         })?;
@@ -124,7 +123,6 @@ impl FoundryProjectBuilder {
         Ok(FoundryProject(Arc::new(Inner {
             transport: connector.connect(&endpoint)?,
             endpoint: Some(endpoint),
-            usage: connector.usage,
             connector: Some(connector),
         })))
     }
@@ -138,9 +136,8 @@ impl FoundryProjectBuilder {
     ) -> Connector {
         let timeout = self.timeout;
         let ready = || -> Open { Arc::new(move |address: &str| open(address, timeout)) };
-        let usage = self.usage.unwrap_or_else(FeatureMask::process);
         let open = self.open.unwrap_or_else(ready);
-        Connector::new(settings, open, self.headers, (credential, scope), usage)
+        Connector::new(settings, open, self.headers, (credential, scope))
     }
 }
 

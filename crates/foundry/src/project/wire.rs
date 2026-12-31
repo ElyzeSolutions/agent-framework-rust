@@ -2,20 +2,13 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::Settings;
+use agent_framework_core::telemetry::UserAgent;
 use agent_framework_openai::client::TokenCredential;
-use agent_framework_transport::usage::{self, FeatureMask};
 use agent_framework_transport::{
-    BoxFuture, PRODUCT, Transport, TransportError, TransportErrorKind, TransportRequest,
-    TransportResponse,
+    BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest, TransportResponse,
 };
 use http::header::{AUTHORIZATION, USER_AGENT};
 use http::{HeaderMap, HeaderValue};
-
-const HOSTED_PRODUCT: &str = concat!(
-    "foundry-hosting/agent-framework-rust/",
-    env!("CARGO_PKG_VERSION")
-);
 
 /// Adds the login and the headers of a project.
 pub(super) struct Wire {
@@ -23,16 +16,8 @@ pub(super) struct Wire {
     pub(super) headers: HeaderMap,
     pub(super) credential: Arc<dyn TokenCredential>,
     pub(super) scope: &'static str,
-    /// The `User-Agent` when nobody gave one.
-    pub(super) product: Option<HeaderValue>,
-    /// `None`: this service must not get the usage token.
-    pub(super) usage: Option<&'static FeatureMask>,
-}
-
-/// The `User-Agent` of the framework.
-pub(super) fn product(settings: &Settings) -> HeaderValue {
-    let is_hosted = settings.text("FOUNDRY_HOSTING_ENVIRONMENT").is_some();
-    HeaderValue::from_static(if is_hosted { HOSTED_PRODUCT } else { PRODUCT })
+    /// The `User-Agent` when nobody gave one, and the token of the used features.
+    pub(super) agent: UserAgent,
 }
 
 impl Wire {
@@ -46,20 +31,6 @@ impl Wire {
         value.set_sensitive(true);
         Ok(value)
     }
-
-    /// Writes the current usage token. An old one never goes out.
-    fn stamp(&self, headers: &mut HeaderMap) {
-        let Some(agent) = headers.get(USER_AGENT).and_then(|it| it.to_str().ok()) else {
-            return;
-        };
-        let token = self.usage.and_then(FeatureMask::token);
-        let stamped = usage::with_token(agent, token.as_deref());
-        if stamped != agent
-            && let Ok(value) = HeaderValue::from_str(&stamped)
-        {
-            headers.insert(USER_AGENT, value);
-        }
-    }
 }
 
 impl Transport for Wire {
@@ -70,10 +41,10 @@ impl Transport for Wire {
         Box::pin(async move {
             let mut headers = self.headers.clone();
             headers.extend(std::mem::take(&mut request.headers));
-            if let Some(product) = &self.product {
-                headers.entry(USER_AGENT).or_insert_with(|| product.clone());
+            if !headers.contains_key(USER_AGENT) {
+                self.agent.add_to(&mut headers);
             }
-            self.stamp(&mut headers);
+            self.agent.stamp(&mut headers);
             if !headers.contains_key(AUTHORIZATION) {
                 headers.insert(AUTHORIZATION, self.login().await?);
             }

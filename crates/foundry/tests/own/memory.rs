@@ -1,11 +1,19 @@
 //! Memories: whose they are, and what happens when something goes wrong.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::Message;
-use agent_framework_core::{AgentExt as _, Session};
+use agent_framework_core::{AgentExt as _, ContextProvider as _, Session, Turn};
+use agent_framework_foundry::FoundryProject;
 use agent_framework_testkit::{FakeClient, Logs, say};
+use agent_framework_transport::{
+    BoxFuture, Transport, TransportError, TransportRequest, TransportResponse,
+};
 use http::StatusCode;
 use serde_json::{Value, json};
+use tokio::sync::Notify;
 
 use crate::memories::{Store, added, after, before, found, state};
 use crate::requests::run;
@@ -75,6 +83,70 @@ fn the_scope_can_come_from_the_session_and_nothing_of_one_person_goes_to_another
     let update = &store.bodies("update_memories")[1];
     assert_eq!(update["scope"], "ben");
     assert_eq!(update.get("previous_update_id"), None);
+}
+
+/// A store that holds its first answer until the test lets it go.
+struct Held {
+    store: Store,
+    is_first: AtomicBool,
+    gate: Arc<Notify>,
+}
+
+impl Transport for Held {
+    fn send(
+        &self,
+        request: TransportRequest,
+    ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
+        let answer = self.store.send(request);
+        let is_held = self.is_first.swap(false, Ordering::SeqCst);
+        Box::pin(async move {
+            if is_held {
+                self.gate.notified().await;
+            }
+            answer.await
+        })
+    }
+}
+
+#[test]
+fn a_slow_answer_for_one_person_does_not_go_into_the_state_of_another() {
+    let gate = Arc::new(Notify::new());
+    let held = Held {
+        store: Store::new([
+            found("a1", &["Anna likes tea."]),
+            found("b1", &["Ben likes coffee."]),
+        ]),
+        is_first: AtomicBool::new(true),
+        gate: Arc::clone(&gate),
+    };
+    let project = FoundryProject::from_transport(held);
+    let memory = Store::default().builder().project(project);
+    let memory = memory.scope_of(|session| session.get::<String>("user").unwrap().unwrap());
+    let memory = memory.build().unwrap();
+    let session = Session::new();
+    session.set("user", "anna".to_owned());
+    let turn = || {
+        let mut turn = Turn::default();
+        turn.session = session.clone();
+        turn.input = hello();
+        turn
+    };
+    let (mut anna, mut ben) = (turn(), turn());
+    run(async {
+        let second = async {
+            session.set("user", "ben".to_owned());
+            memory.before_run(&mut ben).await.unwrap();
+            gate.notify_one();
+        };
+        let (first, ()) = tokio::join!(memory.before_run(&mut anna), second);
+        first.unwrap();
+    });
+    assert!(added(&anna)[0].ends_with("Anna likes tea."));
+    assert!(added(&ben)[0].ends_with("Ben likes coffee."));
+    let state = state(&session);
+    assert_eq!(state["scope"], "ben");
+    let known = json!([{"content": "Ben likes coffee."}]);
+    assert_eq!(state["static_memories"], known);
 }
 
 #[test]

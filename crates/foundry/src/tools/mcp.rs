@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use agent_framework_core::types::{Error, JsonMap, Result};
+use agent_framework_core::types::{Error, JsonMap, Result, ShownUri};
 use agent_framework_core::{Tool, ToolRunner};
 use agent_framework_openai::request::McpServer as PlainServer;
 
@@ -31,12 +31,12 @@ pub struct McpServer {
     pub more: JsonMap,
 }
 
-/// The values of the headers are not shown.
+/// The values of the headers and the query of the address are not shown.
 impl fmt::Debug for McpServer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("McpServer")
             .field("name", &self.name)
-            .field("url", &self.url)
+            .field("url", &self.url.as_deref().map(ShownUri))
             .field("project_connection_id", &self.project_connection_id)
             .field("description", &self.description)
             .field("approval", &self.approval)

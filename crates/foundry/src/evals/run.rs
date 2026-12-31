@@ -1,5 +1,7 @@
 //! Starts a run at the service and waits for its end.
 
+use std::collections::HashSet;
+
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{StopReason, StopToken};
 use agent_framework_evaluation::{EvalItemResult, EvalResults, RunStatus};
@@ -108,6 +110,7 @@ impl Inner {
     async fn items(&self, run: &str) -> Result<(Vec<EvalItemResult>, Option<&'static str>)> {
         let mut items = Vec::new();
         let mut after: Option<String> = None;
+        let mut seen = HashSet::new();
         loop {
             let path = match &after {
                 None => format!("{run}/output_items"),
@@ -123,8 +126,9 @@ impl Inner {
             }
             let last = || read::owned(found.last()?, "id");
             let next = read::owned(&page, "last_id").or_else(last);
-            // Else the same page would come again without an end.
-            if next.is_none() || next == after {
+            // Else the same pages would come again without an end.
+            let is_new = next.as_ref().is_some_and(|next| seen.insert(next.clone()));
+            if !is_new {
                 return Ok((
                     items,
                     Some("the service does not say where the next ones are"),

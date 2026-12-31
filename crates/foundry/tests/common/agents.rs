@@ -142,8 +142,8 @@ impl Transport for Script {
         request: TransportRequest,
     ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
         let answer = self.answers.lock().unwrap().pop_front();
-        let answer = answer.expect("one more request than answers");
         let body: Value = serde_json::from_slice(&request.body).unwrap_or_default();
+        let answer = answer.unwrap_or_else(|| panic!("one more request than answers: {body}"));
         self.seen.lock().unwrap().push(request);
         let text = if body["stream"] == true {
             events_of(&answer)

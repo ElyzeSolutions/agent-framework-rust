@@ -44,6 +44,16 @@ features! {
     VECTOR_STORE_HISTORY_PROVIDER = 20, "core.vector_store_history_provider";
     /// A provider that searches a vector collection took part in a run.
     VECTOR_COLLECTION_CONTEXT_PROVIDER = 21, "core.vector_collection_context_provider";
+    /// A client for the models of Microsoft Foundry sent a request.
+    FOUNDRY_CHAT_CLIENT = 48, "foundry.chat_client";
+    /// A client for an agent of Microsoft Foundry sent a request.
+    FOUNDRY_AGENT = 49, "foundry.agent";
+    /// The memory of Microsoft Foundry took part in a run.
+    FOUNDRY_MEMORY = 50, "foundry.memory";
+    /// A client for embeddings of Microsoft Foundry sent a request.
+    FOUNDRY_EMBEDDING = 51, "foundry.embedding";
+    /// Microsoft Foundry evaluated answers.
+    FOUNDRY_EVALS = 52, "foundry.evals";
     /// A client of `OpenAI` or Azure `OpenAI` sent a request.
     OPENAI = 56, "openai";
     /// A client of Anthropic sent a request.

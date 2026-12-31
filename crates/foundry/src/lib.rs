@@ -16,7 +16,6 @@ mod consent;
 pub mod definition;
 pub mod embeddings;
 pub mod evals;
-mod features;
 pub mod files;
 pub mod memory;
 pub mod project;

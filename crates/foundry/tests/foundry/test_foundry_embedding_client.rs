@@ -16,7 +16,7 @@ use serde_json::json;
 use crate::embeddings::{
     MODELS, all_options, alone, embed, embed_with, fields, headers, models, numbers, one, vectors,
 };
-use crate::foundry::{ENDPOINT, Tokens, own, own_mask};
+use crate::foundry::{ENDPOINT, Tokens, own};
 use crate::requests::{Service, run};
 
 /// The address of the models that belong to [`ENDPOINT`] and to [`MODELS`].
@@ -481,7 +481,7 @@ mod test_foundry_embedding_client {
         });
         assert_eq!(saved, expected);
         let saved: FoundryEmbeddingSettings = serde_json::from_value(saved).unwrap();
-        let project: FoundryProject = own(&service).usage(own_mask()).build().unwrap();
+        let project: FoundryProject = own(&service).build().unwrap();
         let restored = FoundryEmbeddingClient::builder().environment(Environment::empty());
         let restored = restored.settings(saved).project(project).build().unwrap();
         assert_eq!(restored.settings(), client.settings());

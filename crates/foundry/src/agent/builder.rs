@@ -4,10 +4,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_core::telemetry::features;
 use agent_framework_core::types::Result;
 use agent_framework_core::{ChatClient as _, ClientInfo, Environment};
 use agent_framework_openai::client::{OpenAiChatClient, TokenCredential};
-use agent_framework_transport::usage::FeatureMask;
 use agent_framework_transport::{Transport, TransportError};
 use http::HeaderMap;
 
@@ -134,13 +134,6 @@ impl FoundryAgentClientBuilder {
         self
     }
 
-    /// Counts the used features in another place, see [`FoundryProjectBuilder::usage`].
-    #[must_use]
-    pub fn usage(mut self, mask: &'static FeatureMask) -> Self {
-        self.project = self.project.usage(mask);
-        self
-    }
-
     /// Makes the client. No request is sent, and no token is asked for.
     ///
     /// # Errors
@@ -186,7 +179,8 @@ impl FoundryAgentClientBuilder {
             .transport(Arc::clone(&route))
             .dialect(Bound::new(&name, version.as_deref(), self.is_preview))
             .answer_hook(AgentHook::default)
-            .provider(PROVIDER);
+            .provider(PROVIDER)
+            .feature(features::FOUNDRY_AGENT);
         if let Some(silence) = timeout {
             client = client.timeout(silence);
         }

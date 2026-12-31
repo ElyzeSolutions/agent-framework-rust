@@ -16,7 +16,6 @@ pub use builder::FoundryChatClientBuilder;
 pub(crate) use dialect::clean_include;
 pub(crate) use hook::FoundryHook;
 
-use crate::features;
 use crate::project::FoundryProject;
 
 /// The name of the provider in traces.
@@ -88,15 +87,7 @@ impl ChatClient for FoundryChatClient {
     }
 
     fn respond(&self, request: ChatRequest) -> ChatStream {
-        let client = self.clone();
-        let stop = request.call.stop.clone();
-        // A stream that nobody reads is not a use of the feature.
-        let mut stream = ChatStream::from_future(async move {
-            client.project.mark(features::CHAT_CLIENT);
-            Ok(client.inner.respond(request))
-        });
-        stream.follow(&stop);
-        stream
+        self.inner.respond(request)
     }
 }
 

@@ -12,6 +12,7 @@ mod uploaded;
 
 use std::path::Path;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use http::Method;
 use serde::Deserialize;
@@ -20,7 +21,6 @@ use serde_json::Value;
 pub use store::{FileCounts, VectorStore, VectorStoreOptions, VectorStoreStatus};
 
 use crate::chat::FOLDER;
-use crate::features;
 use crate::project::{FoundryProject, encoded, exchange, wrong};
 
 /// What a file is for. The service checks its content by it.
@@ -107,7 +107,7 @@ impl FoundryProject {
             return Err(wrong("A file needs a name."));
         }
         let request = form::upload(format!("{FOLDER}files"), name, content, purpose)?;
-        self.mark(features::CHAT_CLIENT);
+        mark_feature_used(features::FOUNDRY_CHAT_CLIENT);
         read(exchange(&*self.transport(), request).await?, "a file")
     }
 
@@ -128,7 +128,7 @@ impl FoundryProject {
         headers: &[(&'static str, &'static str)],
     ) -> Result<()> {
         let path = format!("{FOLDER}{part}/{}", in_path(id)?);
-        self.mark(features::CHAT_CLIENT);
+        mark_feature_used(features::FOUNDRY_CHAT_CLIENT);
         let answer = self.call(Method::DELETE, &path, None, headers).await?;
         if answer.get("deleted") == Some(&Value::Bool(false)) {
             let text = format!("The Foundry project did not delete '{id}'.");

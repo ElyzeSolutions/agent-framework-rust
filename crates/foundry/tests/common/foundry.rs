@@ -8,7 +8,6 @@ use agent_framework_foundry::project::FoundryProjectBuilder;
 use agent_framework_foundry::{FoundryChatClient, FoundryProject};
 use agent_framework_openai::client::{CredentialError, TokenCredential};
 use agent_framework_transport::BoxFuture;
-use agent_framework_transport::usage::FeatureMask;
 use futures_util::StreamExt as _;
 use serde_json::Value;
 
@@ -48,11 +47,6 @@ impl TokenCredential for Tokens {
     }
 }
 
-/// A count of features that no other test uses.
-pub fn own_mask() -> &'static FeatureMask {
-    Box::leak(Box::new(FeatureMask::new()))
-}
-
 /// A project that signs in itself and sends to this service.
 pub fn own(service: &Service) -> FoundryProjectBuilder {
     let service = service.clone();
@@ -60,7 +54,6 @@ pub fn own(service: &Service) -> FoundryProjectBuilder {
         .environment(Environment::empty())
         .endpoint(ENDPOINT)
         .credential(Tokens::default())
-        .usage(own_mask())
         .connect_with(move |_| Ok(service.clone()))
 }
 

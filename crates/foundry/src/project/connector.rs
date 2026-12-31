@@ -3,14 +3,20 @@
 use std::sync::Arc;
 
 use agent_framework_core::Settings;
+use agent_framework_core::telemetry::UserAgent;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_openai::client::TokenCredential;
-use agent_framework_transport::usage::{self, FeatureMask};
-use agent_framework_transport::{PRODUCT_SWITCH, Transport, TransportError};
-use http::{HeaderMap, HeaderValue};
+use agent_framework_transport::{Transport, TransportError};
+use http::HeaderMap;
 
-use super::wire::{Wire, product};
-use crate::features;
+use super::wire::Wire;
+
+/// Only these hosts, and the hosts below them, see which features a process used.
+const HOSTS: [&str; 3] = [
+    "inference.ai.azure.com",
+    "openai.azure.com",
+    "services.ai.azure.com",
+];
 
 /// Opens the way to one address.
 pub(super) type Open =
@@ -23,11 +29,8 @@ pub(crate) struct Connector {
     pub(crate) headers: HeaderMap,
     pub(super) credential: Arc<dyn TokenCredential>,
     pub(super) scope: &'static str,
-    /// The `User-Agent` of the framework.
-    pub(crate) product: Option<HeaderValue>,
-    /// The environment allows the usage token.
-    pub(super) sends_usage: bool,
-    pub(crate) usage: &'static FeatureMask,
+    /// What the requests say about the framework.
+    pub(crate) agent: UserAgent,
 }
 
 impl Connector {
@@ -36,21 +39,13 @@ impl Connector {
         open: Open,
         headers: HeaderMap,
         (credential, scope): (Arc<dyn TokenCredential>, &'static str),
-        usage: &'static FeatureMask,
     ) -> Self {
-        let is_on = |name| {
-            let value = settings.text(name).unwrap_or_default();
-            value.eq_ignore_ascii_case("true") || value == "1"
-        };
-        let is_named = !is_on(PRODUCT_SWITCH);
         Self {
             open,
             headers,
             credential,
             scope,
-            product: is_named.then(|| product(settings)),
-            sends_usage: is_named && !is_on(usage::DISABLED),
-            usage,
+            agent: UserAgent::new(settings),
         }
     }
 
@@ -60,14 +55,12 @@ impl Connector {
             let text = format!("The client cannot connect: {error}");
             Error::new(ErrorKind::InvalidValue, text).with_source(error)
         })?;
-        let gets_token = self.sends_usage && usage::is_approved(address, &features::HOSTS);
         Ok(Arc::new(Wire {
             inner,
             headers: self.headers.clone(),
             credential: Arc::clone(&self.credential),
             scope: self.scope,
-            product: self.product.clone(),
-            usage: gets_token.then_some(self.usage),
+            agent: self.agent.clone().for_service(address, &HOSTS),
         }))
     }
 }

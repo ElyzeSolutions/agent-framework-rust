@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "An agent of Python can get several history providers for the entity. This version has no such provider: the entity keeps the conversation once."
+tests = [
+  "durabletask/tests/test_shared_history_provider.py::test_validate_history_providers_rejects_multiple_primaries_but_allows_store_only_audit",
+]

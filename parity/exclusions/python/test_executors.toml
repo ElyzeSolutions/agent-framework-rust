@@ -1,0 +1,23 @@
+[[exclude]]
+reason = "The same as the tests of the client and of the agent: Python has a second class for the same settings and sessions, and Rust has one."
+tests = [
+  "durabletask/tests/test_executors.py::TestExecutorSessionCreation::test_client_executor_creates_durable_session",
+  "durabletask/tests/test_executors.py::TestExecutorSessionCreation::test_client_executor_forwards_kwargs_to_session",
+  "durabletask/tests/test_executors.py::TestExecutorSessionCreation::test_orchestration_executor_creates_durable_session",
+  "durabletask/tests/test_executors.py::TestClientAgentExecutorPollingConfiguration::test_executor_uses_default_polling_parameters",
+  "durabletask/tests/test_executors.py::TestClientAgentExecutorPollingConfiguration::test_executor_accepts_custom_polling_parameters",
+]
+
+[[exclude]]
+reason = "A session with own ids is made by the program in Rust, before it goes to the agent. So there are no arguments to forward."
+tests = [
+  "durabletask/tests/test_executors.py::TestExecutorSessionCreation::test_orchestration_executor_forwards_kwargs_to_session",
+]
+
+[[exclude]]
+reason = "Checks the task object of the Python SDK. In Rust an orchestration waits with a function call, and there is no task to look at."
+tests = [
+  "durabletask/tests/test_executors.py::TestOrchestrationAgentExecutorFireAndForget::test_orchestration_fire_and_forget_returns_completed_task",
+  "durabletask/tests/test_executors.py::TestDurableAgentTask::test_durable_agent_task_ignores_duplicate_completion",
+  "durabletask/tests/test_executors.py::TestDurableAgentTask::test_durable_agent_task_is_not_complete_initially",
+]

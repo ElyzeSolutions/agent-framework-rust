@@ -8,8 +8,8 @@ use agent_framework_core::types::{
     ErrorKind, Message, Result,
 };
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo,
-    ResponseStream, RunRequest, StreamWatch, Tool,
+    Agent, AgentInfo, AgentStream, BoxFuture, ChatClient, ChatOptions, ChatRequest, ChatStream,
+    ClientInfo, ResponseStream, RunRequest, StreamWatch, Tool,
 };
 use serde_json::Value;
 use tracing::{Level, debug, error, trace};
@@ -116,6 +116,10 @@ impl Agent for LoggedAgent {
 
     fn keeps_state(&self) -> bool {
         self.0.keeps_state()
+    }
+
+    fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
+        self.0.service_keeps(options)
     }
 }
 

@@ -1,0 +1,10 @@
+[[exclude]]
+reason = "The test starts a Python sample in a Functions host with a key for a real model."
+tests = [
+  "azurefunctions/tests/integration_tests/test_07_single_agent_orchestration_hitl.py::TestSampleHITLOrchestration::test_hitl_orchestration_approval",
+  "azurefunctions/tests/integration_tests/test_07_single_agent_orchestration_hitl.py::TestSampleHITLOrchestration::test_hitl_orchestration_rejection_with_feedback",
+  "azurefunctions/tests/integration_tests/test_07_single_agent_orchestration_hitl.py::TestSampleHITLOrchestration::test_hitl_orchestration_missing_topic",
+  "azurefunctions/tests/integration_tests/test_07_single_agent_orchestration_hitl.py::TestSampleHITLOrchestration::test_hitl_get_status",
+  "azurefunctions/tests/integration_tests/test_07_single_agent_orchestration_hitl.py::TestSampleHITLOrchestration::test_hitl_approval_invalid_payload",
+  "azurefunctions/tests/integration_tests/test_07_single_agent_orchestration_hitl.py::TestSampleHITLOrchestration::test_hitl_status_invalid_instance",
+]

@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "Python exchanges the history provider of an agent for its own one. This version puts the conversation into the session, so no provider changes."
+tests = [
+  "durabletask/tests/test_history_explicit_preparation.py::test_store_only_default_namespace_without_primary_or_compaction_raises",
+  "durabletask/tests/test_history_explicit_preparation.py::test_renamed_store_only_audit_coexists_with_injected_core_default_history",
+  "durabletask/tests/test_history_explicit_preparation.py::test_explicit_history_preserves_before_and_after_strategy_inputs",
+]

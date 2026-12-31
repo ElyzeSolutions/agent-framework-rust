@@ -15,6 +15,12 @@ agent-framework
   The YAML files in crates/declarative/tests/samples/agents and
   crates/declarative/tests/samples/workflows are unchanged samples and test files
 
+agent-framework-durable-extension
+  https://github.com/microsoft/agent-framework-durable-extension
+  Revision f390260
+  Copyright (c) Microsoft Corporation. MIT License, licenses/agent-framework.txt
+  The saved states and cases in crates/durable/tests/data are unchanged
+
 dotnet/extensions, Microsoft.Extensions.AI
   https://github.com/dotnet/extensions
   Tag v11.0.1, revision 1e8c914

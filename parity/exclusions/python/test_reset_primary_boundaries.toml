@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "In Python a program can put the provider for the messages of the entity into the agent, also two times. Here the entity itself fills one place of the session, so a second owner cannot exist."
+tests = [
+  "durabletask/tests/test_reset_primary_boundaries.py::test_multiple_durable_owners_reject_registration_before_writes_or_models",
+  "durabletask/tests/test_reset_primary_boundaries.py::test_ordinary_external_run_keeps_audit_final_flush_and_only_prunes_durable_transients",
+]

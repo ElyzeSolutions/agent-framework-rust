@@ -1,0 +1,24 @@
+[[exclude]]
+reason = "The Python entity keeps a copy of the state in memory between two operations, and the test damages that copy. Here each operation reads the saved state again."
+tests = [
+  "durabletask/tests/test_migration_write_binding.py::test_warm_run_checks_committed_binding_before_history_or_model",
+  "durabletask/tests/test_migration_write_binding.py::test_warm_cache_cannot_hide_invalid_committed_binding",
+  "durabletask/tests/test_migration_write_binding.py::test_warm_session_identity_checks_only_binding_projection",
+  "durabletask/tests/test_migration_write_binding.py::test_cold_writer_reads_committed_binding_instead_of_replacement_cache",
+  "durabletask/tests/test_migration_write_binding.py::test_rejected_detached_candidate_keeps_unrelated_pending_cache_edits",
+  "durabletask/tests/test_migration_write_binding.py::test_empty_cache_cannot_hide_used_committed_destination",
+  "durabletask/tests/test_migration_write_binding.py::test_retry_cannot_treat_an_uncommitted_cache_as_a_migration_receipt",
+]
+
+[[exclude]]
+reason = "A Python program can write any state into the entity. Here only the operations of the entity write its state, and only one of them notes a move."
+tests = [
+  "durabletask/tests/test_migration_write_binding.py::test_public_write_rejects_changed_committed_binding_before_write",
+  "durabletask/tests/test_migration_write_binding.py::test_each_committed_binding_field_is_immutable",
+  "durabletask/tests/test_migration_write_binding.py::test_absent_committed_evidence_id_cannot_be_added",
+  "durabletask/tests/test_migration_write_binding.py::test_public_write_cannot_install_a_valid_binding_from_another_migration",
+  "durabletask/tests/test_migration_write_binding.py::test_first_public_write_cannot_introduce_malformed_reserved_metadata",
+  "durabletask/tests/test_migration_write_binding.py::test_migration_admission_does_not_extend_to_a_replacement_candidate",
+  "durabletask/tests/test_migration_write_binding.py::test_nested_state_setter_rejection_preserves_outer_migration",
+  "durabletask/tests/test_migration_write_binding.py::test_migration_admission_is_cleared_on_every_setter_exit",
+]

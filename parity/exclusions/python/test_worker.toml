@@ -1,0 +1,16 @@
+[[exclude]]
+reason = "The test only checks that a constructor takes an argument or a missing one. The compiler checks that here, and other tests check what a listener gets."
+tests = [
+  "durabletask/tests/test_worker.py::TestDurableAIAgentWorkerCallbacks::test_worker_level_callback_accepted",
+  "durabletask/tests/test_worker.py::TestDurableAIAgentWorkerCallbacks::test_agent_level_callback_accepted",
+  "durabletask/tests/test_worker.py::TestDurableAIAgentWorkerCallbacks::test_none_callback_accepted",
+]
+
+[[exclude]]
+reason = "The test only checks that a method calls the same method of a mock of the Python SDK. The tests of the worker start and stop a real one."
+tests = [
+  "durabletask/tests/test_worker.py::TestDurableAIAgentWorkerLifecycle::test_start_delegates_to_underlying_worker",
+  "durabletask/tests/test_worker.py::TestDurableAIAgentWorkerLifecycle::test_stop_delegates_to_underlying_worker",
+  "durabletask/tests/test_worker.py::TestDurableAIAgentWorkerLifecycle::test_start_works_with_no_agents",
+  "durabletask/tests/test_worker.py::TestDurableAIAgentWorkerLifecycle::test_start_works_with_multiple_agents",
+]

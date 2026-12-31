@@ -68,6 +68,7 @@ struct Inner {
     cancel: Option<build::Cancel>,
     check: Option<build::CheckAnswer>,
     nested: Option<Workflow>,
+    forget: Vec<build::Forget>,
     agent: Option<Arc<dyn Agent>>,
     lock: Mutex<()>,
 }
@@ -317,6 +318,16 @@ impl Executor {
             values.insert(name.clone(), memory.save()?);
         }
         Ok(Some(values))
+    }
+
+    /// The executor forgets the conversation. So do the ones of a workflow inside of it.
+    pub(crate) fn forget(&self) {
+        for forget in &self.0.forget {
+            forget();
+        }
+        if let Some(nested) = &self.0.nested {
+            nested.graph().executors().iter().for_each(Self::forget);
+        }
     }
 
     /// Takes the own state of a checkpoint. A value that is not in it stays as it is.

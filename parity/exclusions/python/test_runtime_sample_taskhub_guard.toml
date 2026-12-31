@@ -1,0 +1,15 @@
+[[exclude]]
+reason = "The test checks a guard in the Python samples, not a part of the library."
+tests = [
+  "durabletask/tests/test_runtime_sample_taskhub_guard.py::test_guard_cases_cover_all_standalone_workers_and_clients",
+  "durabletask/tests/test_runtime_sample_taskhub_guard.py::test_worker_requires_non_default_taskhub_before_constructing_scheduler",
+  "durabletask/tests/test_runtime_sample_taskhub_guard.py::test_worker_rejects_invalid_taskhub",
+  "durabletask/tests/test_runtime_sample_taskhub_guard.py::test_worker_accepts_env_taskhub",
+  "durabletask/tests/test_runtime_sample_taskhub_guard.py::test_worker_preserves_explicit_taskhub_case",
+  "durabletask/tests/test_runtime_sample_taskhub_guard.py::test_client_requires_non_default_taskhub_before_constructing_scheduler",
+  "durabletask/tests/test_runtime_sample_taskhub_guard.py::test_client_rejects_invalid_taskhub",
+  "durabletask/tests/test_runtime_sample_taskhub_guard.py::test_client_accepts_env_taskhub",
+  "durabletask/tests/test_runtime_sample_taskhub_guard.py::test_client_preserves_explicit_taskhub_case",
+  "durabletask/tests/test_runtime_sample_taskhub_guard.py::test_function_settings_templates_require_fresh_hub_acknowledgement",
+  "durabletask/tests/test_runtime_sample_taskhub_guard.py::test_function_env_template_requires_fresh_hub_acknowledgement",
+]

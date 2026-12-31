@@ -1,14 +1,16 @@
 //! The innermost part of a model call: compaction, and then the client. It sees what all middleware made of the request.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use agent_framework_core::transcript::{CharacterEstimate, MessageList, Tokenizer};
-use agent_framework_core::types::{Content, ContentKind, Error, ErrorKind, Result, UsageDetails};
+use agent_framework_core::types::{
+    ChatResponse, ChatResponseUpdate, Content, ContentKind, Error, ErrorKind, Result, UsageDetails,
+};
 use agent_framework_core::{
-    CallPurpose, ChatClient as _, ChatContext, ChatOptions, ClientInfo, CompactionContext,
-    CompactionStrategy, Endpoint, FinalReason, Halt, Instructions, MiddlewareFuture, ModelCallInfo,
-    RunEvent, ToolChoice,
+    BoxFuture, CallPurpose, ChatClient as _, ChatContext, ChatOptions, ClientInfo,
+    CompactionContext, CompactionStrategy, Endpoint, FinalReason, Halt, Instructions,
+    MiddlewareFuture, ModelCallInfo, RunEvent, StreamWatch, ToolChoice,
 };
 use agent_framework_telemetry::ObservedClient;
 use serde::Serialize;
@@ -29,6 +31,33 @@ pub(super) struct ModelEnd<'r> {
     pub(super) is_waiting: AtomicBool,
     /// The time of the run was over before the request of a turn was sent. So this request asks for the last answer.
     pub(super) is_late: AtomicBool,
+    pub(super) answered: Answered,
+}
+
+/// The last complete answer of the service in one model call. Middleware can fail after it.
+#[derive(Clone, Default)]
+pub(super) struct Answered(Arc<Mutex<Option<ServiceAnswer>>>);
+
+/// What stays known of an answer of the service.
+pub(super) struct ServiceAnswer {
+    pub(super) conversation_id: Option<String>,
+}
+
+impl Answered {
+    pub(super) fn take(&self) -> Option<ServiceAnswer> {
+        let mut answer = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        answer.take()
+    }
+}
+
+impl StreamWatch<ChatResponseUpdate, ChatResponse> for Answered {
+    fn end(&mut self, end: Result<ChatResponse>) -> BoxFuture<'_, Result<ChatResponse>> {
+        let answer = end.as_ref().ok().map(|response| ServiceAnswer {
+            conversation_id: response.conversation_id.clone(),
+        });
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = answer;
+        Box::pin(std::future::ready(end))
+    }
 }
 
 impl Endpoint<ChatContext> for ModelEnd<'_> {
@@ -57,6 +86,9 @@ impl Endpoint<ChatContext> for ModelEnd<'_> {
             };
             if self.setup.config.is_enabled {
                 reply = with_identity(reply);
+            }
+            if self.setup.observer.is_some() {
+                reply = reply.watch(self.answered.clone());
             }
             reply.follow(&self.setup.stop);
             // A middleware can try again after a refused request, so it must hear of the refusal here.

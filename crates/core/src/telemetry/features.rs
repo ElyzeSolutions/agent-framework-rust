@@ -44,6 +44,8 @@ features! {
     VECTOR_STORE_HISTORY_PROVIDER = 20, "core.vector_store_history_provider";
     /// A provider that searches a vector collection took part in a run.
     VECTOR_COLLECTION_CONTEXT_PROVIDER = 21, "core.vector_collection_context_provider";
+    /// The client of Foundry Local sent a request.
+    FOUNDRY_LOCAL = 54, "foundry_local";
     /// A client of `OpenAI` or Azure `OpenAI` sent a request.
     OPENAI = 56, "openai";
     /// A client of Anthropic sent a request.

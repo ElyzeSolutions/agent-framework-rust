@@ -104,6 +104,18 @@ macro_rules! group_strategy {
                 Box::pin(async move { Ok(self.compact_now(messages)) })
             }
 
+            fn compact_with<'a>(
+                &'a self,
+                messages: &'a mut agent_framework_core::transcript::MessageList,
+                context: &'a agent_framework_core::CompactionContext,
+            ) -> agent_framework_core::BoxFuture<'a, agent_framework_core::types::Result<bool>> {
+                Box::pin(async move {
+                    let own = self.counter();
+                    let counter = context.counter(own.as_deref());
+                    Ok($crate::strategy::run(messages, counter, |groups| self.decide(groups)))
+                })
+            }
+
             fn tokenizer(&self) -> Option<std::sync::Arc<dyn agent_framework_core::transcript::Tokenizer>> {
                 self.counter()
             }

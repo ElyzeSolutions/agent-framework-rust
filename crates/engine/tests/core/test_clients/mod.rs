@@ -1,7 +1,7 @@
 //! Tests of a client. In Python a client has the tool loop, the middleware and the compaction. Here [`ToolLoop`] puts them around it.
 //!
-//! The tests with an agent are open until there is an agent. The tests of the counter of tokens, and of summaries of summaries, are open
-//! until the loop uses the strategies of the compaction crate.
+//! The tests that need an agent or the strategies of the compaction crate are in the tests of the agent crate. The two tests of a counter
+//! of a client without a strategy are in the tests of the clients crate.
 //!
 //! [`ToolLoop`]: agent_framework_engine::ToolLoop
 

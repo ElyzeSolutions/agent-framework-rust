@@ -25,7 +25,11 @@ pub(crate) fn decisions(
     let mut changes = view.marks_of_messages(before);
     changes.extend(view.marks_of_replaced());
     changes.extend(view.summaries());
-    (changes, view.candidates.len() - view.accepted.len())
+    let is_refused = |(index, one): &(usize, &Candidate<'_>)| {
+        !view.outermost.contains_key(index) && !recorded.contains(one.id)
+    };
+    let refused = view.candidates.iter().enumerate().filter(is_refused);
+    (changes, refused.count())
 }
 
 /// A new message of a strategy that says which messages it covers.

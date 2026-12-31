@@ -268,8 +268,20 @@ impl CompactionStrategy for SummarizationStrategy {
 
     fn compact<'a>(&'a self, messages: &'a mut MessageList) -> BoxFuture<'a, Result<bool>> {
         Box::pin(async move {
+            self.compact_with(messages, &CompactionContext::default())
+                .await
+        })
+    }
+
+    fn compact_with<'a>(
+        &'a self,
+        messages: &'a mut MessageList,
+        context: &'a CompactionContext,
+    ) -> BoxFuture<'a, Result<bool>> {
+        Box::pin(async move {
             let mut scope = Scope::open(messages);
-            let mut groups = Groups::of(scope.list(), Some(self.tokenizer.as_ref()));
+            let counter = context.counter(Some(self.tokenizer.as_ref()));
+            let mut groups = Groups::of(scope.list(), counter);
             if let Some((old, summary)) = self.write(&groups, self.threshold).await? {
                 groups.summarize_as(&old, summary, reason::SUMMARIZED);
             }
@@ -282,7 +294,7 @@ impl CompactionStrategy for SummarizationStrategy {
     fn prepare<'a>(
         &'a self,
         mut messages: MessageList,
-        _: &'a CompactionContext,
+        context: &'a CompactionContext,
     ) -> BoxFuture<'a, Result<Option<PreparedCompaction>>> {
         Box::pin(async move {
             let ids = messages.entries().iter();
@@ -291,7 +303,8 @@ impl CompactionStrategy for SummarizationStrategy {
                 .filter(|id| !id.is_empty())
                 .collect();
             let mut scope = Scope::open(&mut messages);
-            let groups = Groups::of(scope.list(), Some(self.tokenizer.as_ref()));
+            let counter = context.counter(Some(self.tokenizer.as_ref()));
+            let groups = Groups::of(scope.list(), counter);
             // A message without an id can get another one from the run, when the list of a request is longer. Then the summary
             // would hide a message that it does not cover.
             let old = self.old_groups(&groups, self.threshold / 2);

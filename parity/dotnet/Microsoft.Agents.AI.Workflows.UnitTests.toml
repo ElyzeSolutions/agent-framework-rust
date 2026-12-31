@@ -1,0 +1,730 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  # drawing: two nested workflows with the same executor ids keep their own nodes in DOT.
+  "WorkflowVisualizerTests.cs::WorkflowVisualizerTests::ToDotString_NamespacesNodesInNestedWorkflow",
+  # drawing: a fan-out, all kinds of edges together, one single executor, and an edge back to the same executor. The Python tests draw none of these in DOT.
+  "WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_FanOut_Edges",
+  "WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_Mixed_EdgeTypes",
+  "WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_SingleNode_Workflow",
+  "WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_SelfLoop_Edge",
+  # drawing: the same large and mixed graphs in Mermaid.
+  "WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_Mermaid_Complex_Workflow",
+  "WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_Mermaid_Mixed_EdgeTypes",
+  # drawing: an edge can have a label. Signs with a meaning in Mermaid, and line breaks, cannot break the drawing. Python has no labels.
+  "WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_Mermaid_Edge_Label_With_Pipe",
+  "WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_Mermaid_Edge_Label_With_Special_Chars",
+  "WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_Mermaid_Edge_Label_With_Newline",
+  # graph: the order in which edges are added does not matter. An executor that gets its way from the start later is no error.
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::Test_Validation_AddEdgesOutOfOrderDoesNotImpactReachability",
+  # graph: an edge or a fan-out for messages of one type, or for all messages except one type, without own code.
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::ForwardMessage_WithSingleTarget_CreatesDirectEdge",
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::ForwardMessage_WithMultipleTargets_CreatesFanOutEdge",
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::ForwardExcept_WithSingleTarget_CreatesDirectEdge",
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::ForwardExcept_WithMultipleTargets_CreatesFanOutEdge",
+  # events: a reader that asks an output for another type gets nothing, and the event keeps its value and its executor.
+  "OutputTagTests.cs::OutputTagTests::WorkflowOutputEvent_ExtractsOnlyAssignableResults",
+  # runner: a fan-in keeps several messages of one source, takes no message for another target, and starts again empty after it has delivered.
+  "EdgeRunnerTests.cs::EdgeRunnerTests::Test_FanInEdgeRunnerAsync",
+  # runner: when all sources of a fan-in deliver at the same moment, exactly one of them delivers the full list.
+  "EdgeRunnerTests.cs::EdgeRunnerTests::Test_FanInEdgeRunner_ConcurrentProcessingAsync",
+  # executors: a handler for plain JSON gets each message that no other handler takes.
+  "RouteBuilderTests.cs::RouteBuilderTests::AddCatchAll_VoidOverloads_RouteUnexpectedMessageAsync",
+  # executors: a ready executor joins all messages to one value with a function. The function gets nothing before the first message, and it can clear the value.
+  "AggregatingExecutorTests.cs::AggregatingExecutorTests::AggregatingExecutor_HandleAsync_AggregatesIncrementallyAsync",
+  "AggregatingExecutorTests.cs::AggregatingExecutorTests::AggregatingExecutor_HandleAsync_FirstCallReceivesNullAggregateAsync",
+  "AggregatingExecutorTests.cs::AggregatingExecutorTests::AggregatingExecutor_HandleAsync_AggregatorReturningNullClearsStateAsync",
+  "AggregatingExecutorTests.cs::AggregatingExecutorTests::AggregatingExecutor_HandleAsync_PersistsStateBetweenCallsAsync",
+  # requests: an answer of a wrong type is refused with the name of the type, and the request stays open for the right answer.
+  "DynamicRequestPortTests.cs::DynamicRequestPortTests::DynamicRequestPortRejectsWrongPayloadTypesAsync",
+  # requests: an answer with an unknown id is refused, and the open request stays open.
+  "ExternalResponsePortCorrelationTests.cs::ExternalResponsePortCorrelationTests::AddExternalResponseAsync_RejectsUnknownRequestIdAsync",
+  # state: a value can be read as plain JSON or as its type, before and after the end of the round, and also after a checkpoint. Another type gives nothing or an error, and the value stays.
+  "StateManagerTests.cs::StateManagerTests::Test_LoadPortableValueStateAsync",
+  "StateManagerTests.cs::StateManagerTests::Test_LoadPortableValueState_AfterSerializationAsync",
+  # state: two executors in a loop see the changes of each other in the next round, with and without checkpoints.
+  "InProcessStateTests.cs::InProcessStateTests::InProcessRun_StateShouldPersist_NotCheckpointedAsync",
+  "InProcessStateTests.cs::InProcessStateTests::InProcessRun_StateShouldPersist_CheckpointedAsync",
+  # checkpoints: the save function of an executor runs only when the run has a storage, and its restore function runs only when a checkpoint is loaded.
+  "InProcessExecutorEventsTests.cs::InProcessExecutorEventsTests::Test_InProcessExecution_InvokesCheckpointingEventIFFCheckpointingEnabledAsync",
+  "InProcessExecutorEventsTests.cs::InProcessExecutorEventsTests::Test_InProcessExecution_InvokesRestoredEventIFFRestoringCheckpointAsync",
+  # checkpoints: each load of a checkpoint calls the restore function of each executor exactly once.
+  "CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Restore_InvokesSharedCallbackOncePerLoadAsync",
+  # checkpoints: when an executor fails in its restore function, the run fails, and the same workflow can load the checkpoint again later.
+  "CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Restore_FailedPublicationCanBeRetriedAsync",
+  # checkpoints: a resumed run with an open request ends as idle with open requests.
+  "CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Resume_WithPendingRequests_RunStatusIsPendingRequestsAsync",
+  # checkpoints: a workflow that went on can go back to an older checkpoint. The old request comes again and takes another answer.
+  "CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Restore_WithPendingRequests_RepublishesRequestInfoEventsAsync",
+  # checkpoints: the number of the round goes on from the checkpoint, in the same workflow and in a new one.
+  "CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Restore_ContinuesStepNumberFromCheckpointAsync",
+  # checkpoints: one checkpoint with a half-filled fan-in can be resumed two times with the same result. The first run does not change what the storage keeps.
+  "CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Resume_FanInBarrierCheckpointCanBeResumedTwiceAsync",
+  # data: a value from a checkpoint that was asked for a wrong type still gives the right type later.
+  "PortableValueTests.cs::PortableValueTests::PortableValue_DelayedValueRemainsAvailableAfterIncompatibleRequest",
+  # checkpoints: a database can change the order of the keys in the JSON of a checkpoint, and the checkpoint still loads.
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_OutOfOrderMetadataProperties_WithOptionEnabled_Succeeds",
+  # agents: a joined answer keeps the reason for the end that an agent gave last.
+  "MessageMergerTests.cs::MessageMergerTests::Test_MessageMerger_PropagatesFinishReasonFromUpdates",
+  # requests: a workflow used as an agent asks for a number. The number arrives as a number, and null or a text is an error before an executor sees it.
+  "WorkflowSessionTests.cs::WorkflowSessionTests::TypedRequestPort_ValidatesToolResultBeforeDeliveryAsync",
+  # requests: a game with several questions. Each answer leads to the next question until the number is right.
+  "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step4Async",
+  # checkpoints: the same game goes back to an earlier checkpoint and is played again to the end: in the same workflow, in a new workflow, and in a new workflow with a storage in files.
+  "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step5Async",
+  "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step5aAsync",
+  "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step5bAsync",
+  # sub-workflows: the executors of a sub-workflow share their state. The state of the parent is not visible there.
+  "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step14_SharedState_WorksWithinSubworkflowAsync",
+  "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step14a_SharedState_IsolatedAcrossSubworkflowBoundaryAsync",
+]
+
+# The behavior of these tests is already covered by a Python test.
+[same]
+"WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_ToDotString_Basic" = "core/tests/workflow/test_viz.py::test_workflow_viz_to_digraph"
+"WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_Complex_Workflow" = "core/tests/workflow/test_viz.py::test_workflow_viz_complex_workflow"
+"WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_Conditional_Edge" = "core/tests/workflow/test_viz.py::test_workflow_viz_conditional_edge"
+"WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_FanIn_EdgeGroup" = "core/tests/workflow/test_viz.py::test_workflow_viz_fan_in_edge_group"
+"WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_ToMermaidString_Basic" = "core/tests/workflow/test_viz.py::test_workflow_viz_to_mermaid_basic"
+"WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_Mermaid_Conditional_Edge" = "core/tests/workflow/test_viz.py::test_workflow_viz_mermaid_conditional_edge"
+"WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_Mermaid_ConditionalEdge_ArrowSyntax" = "core/tests/workflow/test_viz.py::test_workflow_viz_mermaid_conditional_edge"
+"WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_Mermaid_FanIn_EdgeGroup" = "core/tests/workflow/test_viz.py::test_workflow_viz_mermaid_fan_in_edge_group"
+"WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_Mermaid_IdentifiersWithSpaces" = "core/tests/workflow/test_viz.py::test_workflow_viz_mermaid_distinct_executor_ids"
+"WorkflowVisualizerTests.cs::WorkflowVisualizerTests::Test_WorkflowViz_Mermaid_IdentifiersWithUnicode" = "core/tests/workflow/test_viz.py::test_workflow_viz_mermaid_distinct_executor_ids"
+"WorkflowBuilderTests.cs::WorkflowBuilderTests::Test_Validation_FailsWhenUnreachableExecutors" = "core/tests/workflow/test_validation.py::test_graph_connectivity_unreachable_executors"
+"WorkflowBuilderTests.cs::WorkflowBuilderTests::Test_RebindToDifferent_Disallowed" = "core/tests/workflow/test_validation.py::test_duplicate_executor_ids_fail_validation"
+"WorkflowBuilderTests.cs::WorkflowBuilderTests::RebindExecutor_WithDifferentInstanceOfSameType_RejectsReplacement" = "core/tests/workflow/test_validation.py::test_duplicate_executor_ids_fail_validation"
+"WorkflowBuilderTests.cs::WorkflowBuilderTests::Test_RebindToSameish_Allowed" = "core/tests/workflow/test_validation.py::test_self_loop_detection_warning"
+"WorkflowBuilderTests.cs::WorkflowBuilderTests::Test_LateImplicitBinding_Executor" = "core/tests/workflow/test_validation.py::test_self_loop_detection_warning"
+"WorkflowBuilderTests.cs::WorkflowBuilderTests::Test_Workflow_NameAndDescription" = "core/tests/workflow/test_serialization.py::TestSerializationWorkflowClasses::test_workflow_name_description_serialization"
+"WorkflowBuilderTests.cs::WorkflowBuilderTests::AddChain_CreatesSequentialDirectEdges" = "core/tests/workflow/test_workflow_builder.py::test_chain_with_direct_instances"
+"WorkflowBuilderTests.cs::WorkflowBuilderTests::AddSwitch_CreatesFanOutEdgeWithCasesAndDefault" = "core/tests/workflow/test_edge.py::test_switch_case_edge_group_send_message"
+"WorkflowBuilderTests.cs::WorkflowBuilderTests::AddExternalCall_CreatesRequestPortAndRoundTripEdges" = "core/tests/workflow/test_request_info_and_response.py::TestRequestInfoAndResponse::test_calculation_workflow"
+"WorkflowBuilderTests.cs::WorkflowBuilderTests::Test_WithOutputFrom_RegistersWithEmptyTagSet" = "core/tests/workflow/test_output_designation.py::test_is_terminal_executor_strict_list_returns_true_only_for_designated"
+"WorkflowBuilderTests.cs::WorkflowBuilderTests::Test_WithOutputFrom_MultipleExecutorsAllUntagged" = "core/tests/workflow/test_workflow_builder.py::test_with_output_from_with_multiple_executors"
+"WorkflowBuilderTests.cs::WorkflowBuilderTests::Test_WithIntermediateOutputFrom_AddsIntermediateTag" = "core/tests/workflow/test_output_designation.py::test_is_intermediate_executor_explicit_list_returns_true_only_for_designated"
+"WorkflowBuilderTests.cs::WorkflowBuilderTests::Test_WithIntermediateOutputFrom_OnlyRegistersWithoutPriorWithOutputFrom" = "core/tests/workflow/test_output_designation.py::test_is_intermediate_executor_explicit_list_returns_true_only_for_designated"
+"OutputFilterTests.cs::OutputFilterTests::OutputFilter_CanOutput_ReturnsTrueForRegisteredExecutor" = "core/tests/workflow/test_output_designation.py::test_is_terminal_executor_strict_list_returns_true_only_for_designated"
+"OutputFilterTests.cs::OutputFilterTests::OutputFilter_CanOutput_ReturnsFalseForUnregisteredExecutor" = "core/tests/workflow/test_output_designation.py::test_is_terminal_executor_strict_list_returns_true_only_for_designated"
+"OutputFilterTests.cs::OutputFilterTests::OutputFilter_CanOutput_ReturnsFalseForNonExistentExecutor" = "core/tests/workflow/test_output_designation.py::test_strict_designated_set_only_terminal_for_members"
+"OutputFilterTests.cs::OutputFilterTests::Test_OutputFilter_ReturnsEmptyTagSetWhenRegisteredViaWithOutputFrom" = "core/tests/workflow/test_output_designation.py::test_is_terminal_executor_strict_list_returns_true_only_for_designated"
+"OutputFilterTests.cs::OutputFilterTests::Test_OutputFilter_ReturnsIntermediateTagWhenRegisteredViaWithIntermediateOutputFrom" = "core/tests/workflow/test_output_designation.py::test_is_intermediate_executor_explicit_list_returns_true_only_for_designated"
+"OutputFilterTests.cs::OutputFilterTests::Test_OutputFilter_TryGetTagsReturnsFalseForUnregisteredExecutor" = "core/tests/workflow/test_output_designation.py::test_is_intermediate_executor_explicit_list_returns_true_only_for_designated"
+"WorkflowInfoOutputSerializationTests.cs::WorkflowInfoOutputSerializationTests::CheckpointCompatibility_RequiresTheSameRoutes" = "core/tests/workflow/test_checkpoint_validation.py::test_resume_fails_when_graph_mismatch"
+"EdgeRunnerTests.cs::EdgeRunnerTests::DirectEdge_RecordsDeliveryOutcomeAsync" = "core/tests/workflow/test_edge.py::test_single_edge_group_tracing_target_mismatch"
+"EdgeRunnerTests.cs::EdgeRunnerTests::DirectEdge_RecordsConditionExceptionAsync" = "core/tests/workflow/test_edge.py::test_single_edge_group_tracing_exception_respects_sensitive_data"
+"EdgeRunnerTests.cs::EdgeRunnerTests::FanInEdge_RecordsBufferedDeliveryAsync" = "core/tests/workflow/test_edge.py::test_fan_in_edge_group_tracing_buffered"
+"EdgeRunnerTests.cs::EdgeRunnerTests::Test_DirectEdgeRunnerAsync" = "core/tests/workflow/test_edge.py::test_single_edge_group_send_message_with_condition_pass"
+"EdgeRunnerTests.cs::EdgeRunnerTests::Test_FanOutEdgeRunnerAsync" = "core/tests/workflow/test_edge.py::test_source_edge_group_with_selection_func_send_message_with_target"
+"EdgeRunnerTests.cs::EdgeRunnerTests::Test_FanOutEdgeRunner_DeduplicatesAssignedTargetsAsync" = "core/tests/workflow/test_edge.py::test_source_edge_group_with_selection_func_send_message_with_duplicate_selection_keeps_order"
+"EdgeRunnerTests.cs::EdgeRunnerTests::Test_FanOutEdge_TargetAssignedTwiceRunsOnceAsync" = "core/tests/workflow/test_edge.py::test_source_edge_group_with_selection_func_send_message_with_duplicate_selection"
+"EdgeConnectionTests.cs::EdgeConnectionTests::CreateChecked_RejectsRepeatedEndpoints" = "core/tests/workflow/test_validation.py::test_edge_duplication_validation_fails"
+"EdgeMapSmokeTests.cs::EdgeMapSmokeTests::Test_EdgeMap_MaintainsFanInEdgeStateAsync" = "core/tests/workflow/test_edge.py::test_target_edge_group_send_message_buffer"
+"RepresentationTests.cs::RepresentationTests::Test_SpecializedExecutor_InfosAsync" = "core/tests/workflow/test_serialization.py::TestSerializationWorkflowClasses::test_executor_serialization"
+"RepresentationTests.cs::RepresentationTests::Test_EdgeInfos" = "core/tests/workflow/test_serialization.py::TestSerializationWorkflowClasses::test_switch_case_edge_group_serialization"
+"RepresentationTests.cs::RepresentationTests::Test_Sample_WorkflowInfosAsync" = "core/tests/workflow/test_serialization.py::TestSerializationWorkflowClasses::test_workflow_serialization"
+"FunctionExecutorTests.cs::FunctionExecutorTests::Test_FunctionExecutor__1_InvokesDelegateSuccessfullyAsync" = "core/tests/workflow/test_executor.py::test_executor_invoked_event_contains_input_data"
+"FunctionExecutorTests.cs::FunctionExecutorTests::Test_FunctionExecutor__1_SendTypesAreRegistered" = "core/tests/workflow/test_executor.py::test_executor_output_types_property"
+"FunctionExecutorTests.cs::FunctionExecutorTests::Test_FunctionExecutor__1_YieldTypesAreRegistered" = "core/tests/workflow/test_executor.py::test_executor_workflow_output_types_property"
+"RouteBuilderTests.cs::RouteBuilderTests::AddHandler_VoidOverloads_RouteExpectedMessageAsync" = "core/tests/workflow/test_executor.py::test_executor_with_valid_handlers"
+"RouteBuilderTests.cs::RouteBuilderTests::AddHandler_DuplicateRegistrationWithoutOverwrite_ThrowsArgumentException" = "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_duplicate_handler_registration"
+"RouteBuilderTests.cs::RouteBuilderTests::AddCatchAll_DuplicateRegistrationWithoutOverwrite_ThrowsInvalidOperationException" = "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_duplicate_handler_registration"
+"RouteBuilderTests.cs::RouteBuilderTests::AddPortHandler_RoutesMatchingExternalResponseAsync" = "core/tests/workflow/test_request_info_and_response.py::TestRequestInfoAndResponse::test_calculation_workflow"
+"PolymorphicOutputTests.cs::PolymorphicOutputTests::ReturningExactType_WhenSameTypeIsDeclared_ShouldSucceedAsync" = "core/tests/workflow/test_executor.py::test_executor_completed_event_includes_yielded_outputs"
+"DynamicRequestPortTests.cs::DynamicRequestPortTests::Test_DynamicRequestPort_DeliversExpectedResponseAsync" = "core/tests/workflow/test_request_info_and_response.py::TestRequestInfoAndResponse::test_calculation_workflow"
+"ExternalResponsePortCorrelationTests.cs::ExternalResponsePortCorrelationTests::AddExternalResponseAsync_AllowsMatchingPortIdAsync" = "core/tests/workflow/test_request_info_and_response.py::TestRequestInfoAndResponse::test_approval_workflow"
+"WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::StatefulExecutor_WithTypedResultRoutesMessagesAndRetainsStateAsync" = "core/tests/workflow/test_workflow.py::test_workflow_multiple_runs_preserve_state"
+"WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::Ownership_RejectsConflictingRunnersAndParentsAsync" = "core/tests/workflow/test_workflow.py::test_workflow_concurrent_execution_prevention"
+"WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::Ownership_RejectsReleaseFromTheWrongRunnerAsync" = "core/tests/workflow/test_workflow.py::test_workflow_partial_stream_does_not_clobber_successor_active_run"
+"InProcessExecutionTests.cs::InProcessExecutionTests::RunAsyncShouldExecuteWorkflowAsync" = "core/tests/workflow/test_workflow.py::test_workflow_run"
+"InProcessExecutionTests.cs::InProcessExecutionTests::RunAsyncAndStreamAsyncShouldProduceSimilarResultsAsync" = "core/tests/workflow/test_workflow.py::test_agent_streaming_vs_non_streaming"
+"InProcessExecutionTests.cs::InProcessExecutionTests::RunAsync_ReleasesWorkflowAfterExecutorInitializationFailsAsync" = "core/tests/workflow/test_runner.py::test_runner_accepts_new_run_after_previous_failure"
+"InProcessExecutionTests.cs::InProcessExecutionTests::RunStreamingAsync_ReleasesWorkflowAfterStartExecutorInitializationFailsAsync" = "core/tests/workflow/test_runner.py::test_runner_accepts_new_run_after_previous_failure"
+"InProcessExecutionTests.cs::InProcessExecutionTests::RunAsync_ReleasesWorkflowAfterStartExecutorInitializationFailsAsync" = "core/tests/workflow/test_runner.py::test_runner_accepts_new_run_after_previous_failure"
+"InProcessExecutionTests.cs::InProcessExecutionTests::StreamingRun_ReleasesWorkflowWhenDisposedDuringExecutorInitializationAsync" = "core/tests/workflow/test_workflow.py::test_public_stream_close_immediately_drains_live_executor_without_gc"
+"CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Resume_WithPendingRequests_RepublishesRequestInfoEventsAsync" = "core/tests/workflow/test_request_info_event_rehydrate.py::test_checkpoint_with_pending_request_info_events"
+"CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Resume_RespondToPendingRequest_CompletesWithoutDuplicateAsync" = "core/tests/workflow/test_request_info_event_rehydrate.py::test_checkpoint_restore_with_responses_does_not_reemit_handled_requests"
+"CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Resume_PreservesFanInBarrierBufferedMessagesAsync" = "core/tests/workflow/test_checkpoint.py::test_workflow_resume_restores_partially_filled_fan_in_buffer"
+"CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Resume_PreservesFanInBarrierBufferedMessages_MultiSourceAsync" = "core/tests/workflow/test_checkpoint.py::test_workflow_resume_restores_partially_filled_fan_in_buffer"
+"CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Resume_PreservesFanInBarrierBufferedMessages_InSubworkflowAsync" = "core/tests/workflow/test_sub_workflow.py::test_sub_workflow_checkpoint_restore_preserves_partially_filled_fan_in"
+"CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Resume_SubworkflowWithPendingRequests_RepublishesQualifiedRequestInfoEventsAsync" = "core/tests/workflow/test_sub_workflow.py::test_sub_workflow_checkpoint_restore_no_duplicate_requests"
+"CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Resume_RejectsDifferentEdgeMultiplicityBeforeImportingQueuedMessagesAsync" = "core/tests/workflow/test_checkpoint_validation.py::test_resume_fails_when_graph_mismatch"
+"CheckpointManagerLatestTests.cs::CheckpointManagerLatestTests::GetLatestCheckpointAsync_FileStore_ReturnsLastCommittedAsync" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_get_latest"
+"CheckpointParentTests.cs::CheckpointParentTests::Checkpoint_FirstCheckpoint_ShouldHaveNullParentAsync" = "core/tests/workflow/test_checkpoint.py::test_workflow_checkpoint_chaining_via_previous_checkpoint_id"
+"CheckpointParentTests.cs::CheckpointParentTests::Checkpoint_SubsequentCheckpoints_ShouldChainParentsAsync" = "core/tests/workflow/test_checkpoint.py::test_workflow_checkpoint_chaining_via_previous_checkpoint_id"
+"CheckpointParentTests.cs::CheckpointParentTests::Checkpoint_AfterResume_ShouldHaveResumedCheckpointAsParentAsync" = "core/tests/workflow/test_runner.py::test_runner_post_resume_checkpoint_chains_to_resumed_checkpoint"
+"FileSystemJsonCheckpointStoreTests.cs::FileSystemJsonCheckpointStoreTests::Store_CreatesDirectoryAndAllowsReopeningAfterDisposeAsync" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_directory_creation"
+"FileSystemJsonCheckpointStoreTests.cs::FileSystemJsonCheckpointStoreTests::CreateCheckpointAsync_ShouldNotEscapeRootFolderAsync" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_rejects_relative_path_outside_storage"
+"FileSystemJsonCheckpointStoreTests.cs::FileSystemJsonCheckpointStoreTests::CreateCheckpointAsync_EscapesInvalidCharsAsync" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_preserves_posix_literal_ids"
+"FileSystemJsonCheckpointStoreTests.cs::FileSystemJsonCheckpointStoreTests::RetrieveCheckpointAsync_ShouldReturnPersistedDataAsync" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_save_and_load"
+"FileSystemJsonCheckpointStoreTests.cs::FileSystemJsonCheckpointStoreTests::RetrieveIndexAsync_ShouldOnlyReturnCheckpointsForRequestedSessionAsync" = "core/tests/workflow/test_checkpoint_storage_conformance.py::test_list_checkpoints_filters_by_workflow_name"
+"PortableValueTests.cs::PortableValueTests::Test_PortableValueRoundtripAsync" = "core/tests/workflow/test_checkpoint.py::test_memory_checkpoint_storage_roundtrip_json_native_types"
+"PortableValueTests.cs::PortableValueTests::Test_PortableValueRoundtripObjectAsync" = "core/tests/workflow/test_checkpoint.py::test_memory_checkpoint_storage_roundtrip_dataclass"
+"PortableValueTests.cs::PortableValueTests::Test_DelayedSerializationRoundtripAsync" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_roundtrip_json_native_types"
+"PortableValueTests.cs::PortableValueTests::Test_DelayedSerializationRoundtripObjectAsync" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_roundtrip_dataclass"
+"JsonSerializationTests.cs::JsonSerializationTests::JsonMarshaller_RuntimeTypeRoundTripsRegisteredCheckpointPayload" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_roundtrip_dataclass"
+"JsonSerializationTests.cs::JsonSerializationTests::JsonMarshaller_RejectsNullCheckpointPayloadForEitherReadPath" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_load_invalid_json_raises"
+"JsonSerializationTests.cs::JsonSerializationTests::Test_PortableValue_JsonRoundtrip_BuiltInType" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_roundtrip_json_native_types"
+"JsonSerializationTests.cs::JsonSerializationTests::Test_PortableValue_JsonRoundTrip_InternalType" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_roundtrip_dataclass"
+"JsonSerializationTests.cs::JsonSerializationTests::Test_PortableValue_JsonRoundTrip_CustomType" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_roundtrip_dataclass"
+"JsonSerializationTests.cs::JsonSerializationTests::Test_ExternalRequest_JsonRoundtrip" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_roundtrip_pending_request_info_events"
+"JsonSerializationTests.cs::JsonSerializationTests::Test_ExternalResponse_JsonRoundtrip" = "core/tests/workflow/test_checkpoint.py::test_workflow_response_entry_checkpoint_records_response_and_replays"
+"JsonSerializationTests.cs::JsonSerializationTests::Test_PortableMessageEnvelope_JsonRoundtrip_BuiltInType" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_roundtrip_messages_with_complex_data"
+"JsonSerializationTests.cs::JsonSerializationTests::Test_PortableMessageEnvelope_JsonRoundtrip_InternalType" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_roundtrip_messages_with_complex_data"
+"JsonSerializationTests.cs::JsonSerializationTests::Test_PortableMessageEnvelope_JsonRoundtrip_CustomType" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_roundtrip_messages_with_complex_data"
+"JsonSerializationTests.cs::JsonSerializationTests::Test_RunnerStateData_JsonRoundtrip" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_roundtrip_full_checkpoint"
+"JsonSerializationTests.cs::JsonSerializationTests::Test_EdgeStateData_JsonRoundtrip" = "core/tests/workflow/test_runner.py::test_runner_checkpoint_roundtrips_partially_filled_fan_in_buffer"
+"JsonSerializationTests.cs::JsonSerializationTests::Test_ExecutorStateData_JsonRoundTrip" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_roundtrip_full_checkpoint"
+"JsonSerializationTests.cs::JsonSerializationTests::Test_Checkpoint_JsonRoundTripAsync" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_roundtrip_full_checkpoint"
+"JsonSerializationTests.cs::JsonSerializationTests::Test_InMemoryCheckpointManager_JsonRoundTripAsync" = "core/tests/workflow/test_checkpoint.py::test_memory_checkpoint_storage_roundtrip_full_checkpoint"
+"JsonSerializationTests.cs::JsonSerializationTests::Test_SessionState_JsonRoundtrip_WithPendingRequests" = "core/tests/workflow/test_checkpoint.py::test_file_checkpoint_storage_roundtrip_pending_request_info_events"
+"JsonSerializationTests.cs::JsonSerializationTests::Test_SessionState_JsonRoundtrip_WithoutPendingRequests" = "core/tests/workflow/test_workflow_agent.py::TestWorkflowAgent::test_multi_turn_session_roundtrip_serialization"
+"AgentEventsTests.cs::AgentEventsTests::WorkflowBuilder_WithAgents_EmitsWorkflowOutputEventAsync" = "core/tests/workflow/test_workflow.py::test_agent_streaming_vs_non_streaming"
+"AgentEventsTests.cs::AgentEventsTests::StreamingRun_WorkflowStartedEvent_ShouldBeEmittedBefore_SuperStepStartedAsync" = "core/tests/workflow/test_workflow_states.py::test_started_and_completed_event_origins"
+"AgentEventsTests.cs::AgentEventsTests::StreamingRun_LockstepExecution_ShouldEmit_WorkflowStartedEventAsync" = "core/tests/workflow/test_workflow_states.py::test_started_and_completed_event_origins"
+"AIAgentHostExecutorTests.cs::AIAgentHostExecutorTests::Test_AgentHostExecutor_EmitsStreamingUpdatesIFFConfiguredAsync" = "core/tests/workflow/test_workflow.py::test_agent_streaming_vs_non_streaming"
+"AIAgentHostExecutorTests.cs::AIAgentHostExecutorTests::Test_AgentHostExecutor_EmitsResponseIFFConfiguredAsync" = "core/tests/workflow/test_workflow.py::test_agent_streaming_vs_non_streaming"
+"AIAgentHostExecutorTests.cs::AIAgentHostExecutorTests::Test_AgentHostExecutor_InterceptsRequestsIFFConfiguredAsync" = "core/tests/workflow/test_agent_executor_tool_calls.py::test_agent_executor_tool_call_with_approval"
+"AIAgentHostExecutorTests.cs::AIAgentHostExecutorTests::Test_AgentHostExecutor_ForwardsExternalApprovalAnswerBeforeResultAsync" = "core/tests/workflow/test_agent_executor_tool_calls.py::test_agent_executor_resume_preserves_content_roles_and_request_order"
+"SpecializedExecutorSmokeTests.cs::SpecializedExecutorSmokeTests::Test_AIAgentStreamingMessage_AggregationAsync" = "core/tests/workflow/test_full_conversation.py::test_agent_executor_populates_full_conversation_non_streaming"
+"SpecializedExecutorSmokeTests.cs::SpecializedExecutorSmokeTests::Test_AIAgent_ExecutorId_Use_Agent_NameAsync" = "core/tests/workflow/test_agent_utils.py::test_resolve_agent_id_with_name"
+"SpecializedExecutorSmokeTests.cs::SpecializedExecutorSmokeTests::Test_AIAgent_ExecutorId_Use_Agent_ID_When_Name_Not_ProvidedAsync" = "core/tests/workflow/test_agent_utils.py::test_resolve_agent_id_without_name"
+"MessageMergerTests.cs::MessageMergerTests::Test_MessageMerger_AssemblesMessage" = "core/tests/workflow/test_workflow_agent.py::TestWorkflowAgentMergeUpdates::test_merge_updates_ordering_by_response_and_message_id"
+"MessageMergerTests.cs::MessageMergerTests::Test_MessageMerger_KeepsResponsesContiguousInFirstSeenOrder" = "core/tests/workflow/test_workflow_agent.py::TestWorkflowAgentMergeUpdates::test_merge_updates_ordering_by_response_and_message_id"
+"MessageMergerTests.cs::MessageMergerTests::Test_MessageMerger_PreservesFunctionCallResultOrder" = "core/tests/workflow/test_workflow_agent.py::TestWorkflowAgentMergeUpdates::test_merge_updates_function_result_ordering_github_2977"
+"MessageMergerTests.cs::MessageMergerTests::Test_MessageMerger_AggregatesUsageAndAdditionalCounts" = "core/tests/workflow/test_workflow_agent.py::TestWorkflowAgentMergeUpdates::test_merge_updates_metadata_aggregation"
+"Futures/Futures.AgentResponseOutputFilteringAndTaggingTests.cs::FuturesTests::AgentResponseOutputFilteringAndTaggingTests::Test_Runner_UndesignatedAgentResponseIsFilteredWhenFuturesOnAsync" = "core/tests/workflow/test_workflow.py::test_output_executors_filters_outputs_streaming"
+"Futures/Futures.AgentResponseOutputFilteringAndTaggingTests.cs::FuturesTests::AgentResponseOutputFilteringAndTaggingTests::Test_Runner_DesignatedTerminalAgentResponseHasEmptyTagsAsync" = "core/tests/workflow/test_workflow.py::test_output_executors_filters_outputs_streaming"
+"Futures/Futures.AgentResponseOutputFilteringAndTaggingTests.cs::FuturesTests::AgentResponseOutputFilteringAndTaggingTests::Test_Runner_DesignatedIntermediateAgentResponseHasIntermediateTagAsync" = "core/tests/workflow/test_output_executors_contract.py::test_all_other_streaming_events_mark_non_outputs_as_intermediate"
+"Futures/Futures.AgentResponseOutputFilteringAndTaggingTests.cs::FuturesTests::AgentResponseOutputFilteringAndTaggingTests::Test_Runner_DesignatedIntermediateAgentResponseUpdateHasIntermediateTagAsync" = "core/tests/workflow/test_workflow_agent_intermediate.py::test_workflow_agent_streaming_update_payloads_preserve_classification"
+"Futures/Futures.AgentResponseOutputFilteringAndTaggingTests.cs::FuturesTests::AgentResponseOutputFilteringAndTaggingTests::Test_Runner_DesignatedIntermediatePocoHasIntermediateTagAsync" = "core/tests/workflow/test_output_executors_contract.py::test_all_other_streaming_events_mark_non_outputs_as_intermediate"
+"Futures/Futures.AgentResponseOutputFilteringAndTaggingTests.cs::FuturesTests::AgentResponseOutputFilteringAndTaggingTests::Test_Runner_DesignatedTerminalPocoHasEmptyTagsAsync" = "core/tests/workflow/test_workflow.py::test_output_executors_filters_outputs_streaming"
+"Futures/Futures.AgentResponseOutputFilteringAndTaggingTests.cs::FuturesTests::AgentResponseOutputFilteringAndTaggingTests::Test_Runner_LegacyPocoIsFilteredAsync" = "core/tests/workflow/test_workflow.py::test_output_executors_filters_outputs_non_streaming"
+"WorkflowAgentCheckpointIdentityTests.cs::WorkflowAgentCheckpointIdentityTests::WorkflowAgentSession_WithStableInnerAgentIds_ResumesAcrossReconstructionAsync" = "core/tests/workflow/test_checkpoint_validation.py::test_resume_succeeds_when_graph_matches"
+"WorkflowAgentCheckpointIdentityTests.cs::WorkflowAgentCheckpointIdentityTests::WorkflowAgentSession_WithoutStableInnerAgentIds_FailsAcrossReconstructionAsync" = "core/tests/workflow/test_checkpoint_validation.py::test_resume_fails_when_graph_mismatch"
+"WorkflowAgentCheckpointIdentityTests.cs::WorkflowAgentCheckpointIdentityTests::WorkflowAgentSession_WithStableIdsButChangedInnerNames_FailsAcrossReconstructionAsync" = "core/tests/workflow/test_checkpoint_validation.py::test_resume_fails_when_graph_mismatch"
+"WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::AsAIAgent_WithOptions_ReadsSettingsAtCreation" = "core/tests/workflow/test_workflow_agent.py::TestWorkflowAgent::test_workflow_as_agent_with_description_and_context_providers"
+"WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::AsAIAgent_WithNullId_GeneratesAnId" = "core/tests/workflow/test_workflow_agent.py::TestWorkflowAgent::test_workflow_as_agent_method"
+"WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_AsAgent_FunctionCallContentPreservedInRequestInfoAsync" = "core/tests/workflow/test_workflow_agent.py::TestWorkflowAgent::test_end_to_end_request_info_handling"
+"WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_AsAgent_ToolApprovalRequestContentPreservedInRequestInfoAsync" = "core/tests/workflow/test_workflow_agent.py::TestWorkflowAgent::test_process_request_info_event_passes_through_function_approval_request"
+"WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_AsAgent_FunctionCallRoundtrip_ResponseIsProcessedAsync" = "core/tests/workflow/test_workflow_agent.py::TestWorkflowAgent::test_request_info_non_approval_flows_end_to_end"
+"WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_AsAgent_ToolApprovalRoundtrip_ResponseIsProcessedAsync" = "core/tests/workflow/test_workflow_agent.py::TestWorkflowAgent::test_function_approval_request_flows_end_to_end_approved"
+"WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_AsAgent_FailsWhenNotChatProtocolAsync" = "core/tests/workflow/test_workflow_agent.py::TestWorkflowAgent::test_workflow_as_agent_cannot_handle_agent_inputs"
+"WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_SingleAgent_AsAgent_OutgoingMessagesInHistoryAsync" = "core/tests/workflow/test_workflow_agent.py::TestWorkflowAgent::test_multi_turn_session_stores_responses"
+"WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::IntermediateForwarding::Test_WorkflowHostAgent_IntermediateAgentResponseForwardedInStreamingAsync" = "core/tests/workflow/test_workflow_agent_intermediate.py::test_workflow_agent_forwards_intermediate_events_without_content_rewrite"
+"WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::IntermediateForwarding::Test_WorkflowHostAgent_TerminalAgentResponseForwardedUnconditionallyWhenFuturesOnAsync" = "core/tests/workflow/test_workflow_agent_intermediate.py::test_workflow_agent_terminal_text_stays_text_not_reasoning"
+"WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::IntermediateForwarding::Test_WorkflowHostAgent_UndesignatedExecutorEmitsNoAgentResponseEventWhenFuturesOnAsync" = "core/tests/workflow/test_workflow_agent_intermediate.py::test_workflow_agent_hidden_yields_do_not_surface_streaming"
+"WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::IntermediateForwarding::Test_WorkflowHostAgent_IntermediateTagAvailableViaRawRepresentationAsync" = "core/tests/workflow/test_workflow_agent_intermediate.py::test_workflow_agent_streaming_update_payloads_preserve_classification"
+"SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step1Async" = "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_execution_in_workflow"
+"SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step1aAsync" = "core/tests/workflow/test_function_executor.py::TestFunctionExecutor::test_execution_in_workflow"
+"SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step2Async" = "core/tests/workflow/test_workflow.py::test_workflow_switch_case_with_async_condition"
+"SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step3Async" = "core/tests/workflow/test_workflow.py::test_workflow_with_simple_cycle_and_exit_condition"
+"SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step8Async" = "core/tests/workflow/test_sub_workflow.py::test_concurrent_sub_workflow_execution"
+"SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step9Async" = "core/tests/workflow/test_sub_workflow.py::test_sub_workflow_with_interception"
+"SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step13Async" = "core/tests/workflow/test_sub_workflow.py::test_sub_workflow_checkpoint_restore_preserves_sub_workflow_state"
+"SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step13aAsync" = "core/tests/workflow/test_sub_workflow.py::test_sub_workflow_checkpoint_restore_preserves_sub_workflow_state"
+
+[[skip]]
+reason = "C# only: the test gives a null argument or an empty list. The Rust compiler refuses the first one, and `test_source_edge_group_invalid_number_of_targets` and `test_switch_case_edge_group_invalid_number_of_cases` cover the second one."
+tests = [
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::ForwardMessage_InvalidArguments_Throw",
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::ForwardExcept_InvalidArguments_Throw",
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::AddChain_InvalidArguments_Throw",
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::AddExternalCall_InvalidArguments_Throw",
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::AddSwitch_InvalidArguments_Throw",
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::SwitchBuilder_InvalidArguments_Throw",
+]
+
+[[skip]]
+reason = "In .NET a graph can name an executor by its id before the executor exists. In Python and in Rust the graph takes the executor itself, so there is no place that stays empty."
+tests = [
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::Test_Validation_FailsWhenUnboundExecutors",
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::Test_LateBinding_Executor",
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::BindExecutor_RejectsPlaceholderWithoutPreventingConcreteBinding",
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::Test_WithOutputFrom_TracksExecutorBinding",
+]
+
+[[skip]]
+reason = ".NET asks each executor to declare if several runs may share it and how it is reset, and it makes a new executor for a run from a factory. In Python and in Rust a workflow has one set of executors, one run at a time, and the executors keep their values between the runs. A function that builds the workflow gives each user a workflow of their own."
+tests = [
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::RebindFunction_WithConflictingSharingDeclarations_Throws",
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::RebindFunction_WithMatchingSharingDeclarations_PreservesBinding",
+  "WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::MixedWorkflow_RequiresExplicitResetSupportForReuseAsync",
+  "WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::SharedExecutor_RequiresResetSupportForReuseAsync",
+  "WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::SharedExecutor_ResetsBeforeReuseAsync",
+  "WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::ShareableExecutor_CanBeReusedWithoutResetAsync",
+  "WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::FunctionBinding_RequiresResetSupportForReuseAsync",
+  "WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::FunctionBinding_AdaptsPartialHandlerSignaturesAsync",
+  "WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::FunctionBinding_ConcurrentExecutionHonorsSharingDeclarationAsync",
+  "WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::FactoryBinding_CreatesNewExecutorForEachSessionAsync",
+  "WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::HostedSharedExecutor_RequiresResetSupportBetweenSessionsAsync",
+  "WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::StatefulExecutor_RequiresInterfaceResetImplementationAsync",
+  "WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::OutputExecutor_ResetClearsMessagesAfterInterruptedTurnAsync",
+  "WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::HostedStatefulExecutor_RestoresEachSessionAsync",
+  "WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::HostedChatExecutor_StartsWithNewMessagesAfterInterruptedTurnAsync",
+]
+
+[[skip]]
+reason = "Python accepts a chain that comes back to an earlier executor: it is a loop."
+tests = [
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::AddChain_WhenExecutorRepeats_Throws",
+]
+
+[[skip]]
+reason = "In .NET an executor can be chosen for the final outputs and for the intermediate ones, and a choice can be repeated. Python refuses both (`test_output_validation_fails_for_designation_overlap` and `test_output_validation_fails_for_duplicate_designation`)."
+tests = [
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::Test_WithOutputFrom_ThenIntermediate_AccumulatesTags",
+  "WorkflowBuilderTests.cs::WorkflowBuilderTests::Test_WithIntermediateOutputFrom_RepeatedDedupes",
+  "OutputFilterTests.cs::OutputFilterTests::Test_OutputFilter_ReturnsIntermediateTagForAccumulatedDesignation",
+  "Futures/Futures.AgentResponseOutputFilteringAndTaggingTests.cs::FuturesTests::AgentResponseOutputFilteringAndTaggingTests::Test_Runner_TagsAccumulateOutputThenIntermediateAsync",
+  "Futures/Futures.AgentResponseOutputFilteringAndTaggingTests.cs::FuturesTests::AgentResponseOutputFilteringAndTaggingTests::Test_Runner_TagsAccumulateIntermediateThenOutputAsync",
+  "Futures/Futures.AgentResponseOutputFilteringAndTaggingTests.cs::FuturesTests::AgentResponseOutputFilteringAndTaggingTests::Test_Runner_RepeatedTerminalDesignationDedupesAsync",
+]
+
+[[skip]]
+reason = ".NET marks an output with a tag, a small structure around a text. In Python and in Rust an output and an intermediate output are two events."
+tests = [
+  "OutputTagTests.cs::OutputTagTests::Test_OutputTag_KnownValues",
+  "OutputTagTests.cs::OutputTagTests::Test_OutputTag_EqualityIsOrdinalOnValue",
+  "OutputTagTests.cs::OutputTagTests::Test_OutputTag_DefaultStructValueIsDistinct",
+  "OutputTagTests.cs::OutputTagTests::Test_OutputTag_GetHashCodeMatchesEquals",
+  "OutputTagTests.cs::OutputTagTests::Test_OutputTag_JsonConverter_RoundtripsValueAsString",
+  "OutputTagTests.cs::OutputTagTests::Test_OutputTag_ConstructorIsInternal",
+  "BackwardsCompatibility/JsonCheckpointSerializationTests.cs::JsonCheckpointSerializationTests::Test_WorkflowOutputEvent_SingleTagCtorPopulatesTags",
+  "BackwardsCompatibility/JsonCheckpointSerializationTests.cs::JsonCheckpointSerializationTests::Test_WorkflowOutputEvent_NoTagsCtorIsUntagged",
+  "BackwardsCompatibility/JsonCheckpointSerializationTests.cs::JsonCheckpointSerializationTests::Test_WorkflowOutputEvent_MultiTagCtorPreservesAllTags",
+]
+
+[[skip]]
+reason = ".NET stores a description of the whole graph in the checkpoint and has a class for each part of it. Python and Rust store one hash of the graph, and `test_checkpoint_validation.py` covers it."
+tests = [
+  "BackwardsCompatibility/JsonCheckpointSerializationTests.cs::JsonCheckpointSerializationTests::Test_JsonCheckpoint_WorkflowOutputExecutorsReadsLegacyArrayShape",
+  "BackwardsCompatibility/JsonCheckpointSerializationTests.cs::JsonCheckpointSerializationTests::Test_JsonCheckpoint_WorkflowOutputExecutorsWritesMapShape",
+  "WorkflowInfoOutputSerializationTests.cs::WorkflowInfoOutputSerializationTests::OutputRegistrations_RoundTripInCurrentMapFormat",
+  "WorkflowInfoOutputSerializationTests.cs::WorkflowInfoOutputSerializationTests::OutputRegistrations_InvalidShapeReportsTheContract",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_EdgeConnection_JsonRoundtrip",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_TypeId_JsonRoundtrip",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_ExecutorInfo_JsonRoundtrip",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_RequestPortInfo_JsonRoundtrip",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_DirectEdgeInfo_JsonRoundtrip",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_FanOutEdgeInfo_JsonRoundtrip",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_FanInEdgeInfo_JsonRoundtrip",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_EdgeInfoPolymorphism_JsonRoundtrip",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_WorkflowInfo_JsonRoundtripAsync",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_ExecutorIdentity_JsonRoundtrip",
+  "JsonSerializationTests.cs::JsonSerializationTests::SanityCheck_JsonTypeInfo",
+]
+
+[[skip]]
+reason = "In Python the choice of the outputs is not a part of the graph in a checkpoint. A resumed workflow can show other outputs."
+tests = [
+  "WorkflowInfoOutputSerializationTests.cs::WorkflowInfoOutputSerializationTests::CheckpointCompatibility_RequiresTheSameOutputRegistration",
+]
+
+[[skip]]
+reason = "In .NET a question to the outside goes through a port, an executor of its own with a request type and an answer type. In Python and in Rust an executor asks by itself, and an open request is known by its id and its types."
+tests = [
+  "WorkflowInfoOutputSerializationTests.cs::WorkflowInfoOutputSerializationTests::CheckpointCompatibility_RequiresBothRequestPortTypes",
+  "EdgeMapSmokeTests.cs::EdgeMapSmokeTests::Test_EdgeMap_RoutesStaticPortAsync",
+  "EdgeMapSmokeTests.cs::EdgeMapSmokeTests::Test_EdgeMap_RoutesDynamicPortAsync",
+  "EdgeMapSmokeTests.cs::EdgeMapSmokeTests::Test_EdgeMap_DoesNotRouteUnregisteredPortAsync",
+  "RouteBuilderTests.cs::RouteBuilderTests::AddPortHandler_WithoutExternalRequestContext_ThrowsInvalidOperationException",
+  "RouteBuilderTests.cs::RouteBuilderTests::AddPortHandler_UnknownPort_ReturnsExceptionResultAsync",
+  "RequestInfoExecutorTests.cs::RequestInfoExecutorTests::HandleAsync_RejectsForwardingToRequestPortWithDifferentRequestTypeAsync",
+  "RequestInfoExecutorTests.cs::RequestInfoExecutorTests::HandleAsync_ForwardsDerivedRequestToRequestPortWithBaseRequestTypeAsync",
+  "RequestInfoExecutorTests.cs::RequestInfoExecutorTests::HandleAsync_ForwardsToRequestPortWithMatchingRequestTypeAsync",
+  "RequestInfoExecutorTests.cs::RequestInfoExecutorTests::ResolveType_SkipsIncompatibleSameNameTypeLoadedBeforeCompatibleType",
+  "DynamicRequestPortTests.cs::DynamicRequestPortTests::Test_DynamicRequestPort_ThrowsOnWrongPortAsync",
+  "ExternalResponsePortCorrelationTests.cs::ExternalResponsePortCorrelationTests::AddExternalResponseAsync_RejectsForgedPortIdAsync",
+  "ExternalResponsePortCorrelationTests.cs::ExternalResponsePortCorrelationTests::AddExternalResponseAsync_AllowsLegitimateResponseAfterRejectedForgeryAsync",
+  "WorkflowSessionTests.cs::WorkflowSessionTests::RequestEnvelope_RestoresOriginalToolIdentityAsync",
+  "WorkflowSessionTests.cs::WorkflowSessionTests::ResolveEnvelopeType_ReturnsPortTypeWhenPortDeclaresMatchingType",
+  "WorkflowSessionTests.cs::WorkflowSessionTests::ResolveEnvelopeType_ResolvesAcrossAssemblyVersionMutation",
+  "WorkflowSessionTests.cs::WorkflowSessionTests::ResolveEnvelopeType_ResolvesAcrossGenericArgumentVersionMutation",
+  "WorkflowSessionTests.cs::WorkflowSessionTests::ResolveEnvelopeType_ReturnsNullWhenPortIdIsUnknown",
+  "WorkflowSessionTests.cs::WorkflowSessionTests::ResolveEnvelopeType_ReturnsNullWhenRecordedTypeDoesNotMatchPortType",
+  "WorkflowSessionTests.cs::WorkflowSessionTests::TryGetRequestEnvelope_ReturnsEnvelopeWhenPortDeclaresEnvelopeType",
+  "WorkflowSessionTests.cs::WorkflowSessionTests::TryGetRequestEnvelope_ReturnsFalseWhenPortTypeIsNotEnvelope",
+  "WorkflowSessionTests.cs::WorkflowSessionTests::TryGetRequestEnvelope_ReturnsFalseWhenRecordedTypeDoesNotMatchPortType",
+]
+
+[[skip]]
+reason = "Python refuses a graph with the same edge two times (`test_edge_duplication_validation_fails`)."
+tests = [
+  "EdgeRunnerTests.cs::EdgeRunnerTests::Test_FanOutEdgeRunner_DeduplicatesRepeatedSinksAsync",
+  "RepresentationTests.cs::RepresentationTests::Test_WorkflowInfo_EdgeMultiplicityMustMatch",
+  "RepresentationTests.cs::RepresentationTests::Test_WorkflowInfo_EquivalentDuplicateEdgesMatch",
+]
+
+[[skip]]
+reason = "C# only: the test compares a helper object that is a key of a dictionary. A Rust compiler makes this comparison, and an edge group has a text id."
+tests = [
+  "EdgeConnectionTests.cs::EdgeConnectionTests::ConnectionIdentity_PreservesEndpointOrderInLookups",
+]
+
+[[skip]]
+reason = ".NET puts an object between the graph and an executor (a binding with a factory, or a number for an edge). In Python and in Rust the graph holds the executor itself."
+tests = [
+  "RepresentationTests.cs::RepresentationTests::CustomExecutorBinding_RejectsFactoryResultWithWrongIdentifierAsync",
+  "RepresentationTests.cs::RepresentationTests::ExecutorBinding_MatchesIdentifierAcrossRepresentations",
+  "RepresentationTests.cs::RepresentationTests::EdgeId_MatchesOnlyTheSameEdgeOrNumericIndex",
+  "RepresentationTests.cs::RepresentationTests::EdgeId_EqualsMatchingIndexButNotNull",
+  "RepresentationTests.cs::RepresentationTests::ExecutorBinding_RejectsFactoryResultWithWrongIdAsync",
+  "RepresentationTests.cs::RepresentationTests::ExecutorBinding_RejectsUnresolvedPlaceholderAsync",
+  "RepresentationTests.cs::RepresentationTests::Test_ExecutorBinding_InfosAsync",
+]
+
+[[skip]]
+reason = "C# only: the test compares executor ids without regard to upper and lower case, or writes them with a prefix as a JSON key. In Python and in Rust an id is a plain text and must be equal."
+tests = [
+  "ExecutorIdentityTests.cs::ExecutorIdentityTests::CheckpointKeys_RoundTripNamedAndUnnamedExecutors",
+  "ExecutorIdentityTests.cs::ExecutorIdentityTests::CheckpointKeys_RejectUnprefixedNamedExecutors",
+  "ExecutorIdentityTests.cs::ExecutorIdentityTests::IdentityLookup_UsesCaseInsensitiveKeysAndDistinguishesMissingId",
+  "ExecutorIdentityTests.cs::ExecutorIdentityTests::ObjectEquality_RecognizesOnlyMatchingIds",
+]
+
+[[skip]]
+reason = "In .NET the return value of a handler can be sent on or shown as an output by itself, with options for it. A Python and a Rust handler returns nothing: it calls `send` or `output`."
+tests = [
+  "FunctionExecutorTests.cs::FunctionExecutorTests::Test_FunctionExecutor__2_InvokesDelegateSuccessfullyAsync",
+  "FunctionExecutorTests.cs::FunctionExecutorTests::Test_FunctionExecutor__2_SendTypesAreRegistered",
+  "FunctionExecutorTests.cs::FunctionExecutorTests::Test_FunctionExecutor__2_YieldTypesAreRegistered",
+  "FunctionExecutorTests.cs::FunctionExecutorTests::Test_FunctionExecutor__1_ExecutorOptionsAreNoOp",
+  "FunctionExecutorTests.cs::FunctionExecutorTests::Test_FunctionExecutor__2_ExecutorOptionsCauseCorrectRegistration_AndAutoBehaviorAsync",
+  "RouteBuilderTests.cs::RouteBuilderTests::AddHandler_ResultOverloads_RouteExpectedMessageAsync",
+  "RouteBuilderTests.cs::RouteBuilderTests::AddCatchAll_ResultOverloads_RouteUnexpectedMessageAsync",
+  "RouteBuilderTests.cs::RouteBuilderTests::AddHandlerUntyped_VoidAndResultOverloads_RouteExpectedMessageAsync",
+]
+
+[[skip]]
+reason = "C# only: a flag replaces a handler that is already there, and a value class of .NET has a method of its own. In Rust an executor is built once with its list of handlers."
+tests = [
+  "RouteBuilderTests.cs::RouteBuilderTests::AddHandler_ForPortableValue_ThrowsInvalidOperationException",
+  "RouteBuilderTests.cs::RouteBuilderTests::AddHandler_OverwriteWithoutExistingRegistration_ThrowsArgumentException",
+  "RouteBuilderTests.cs::RouteBuilderTests::AddHandler_OverwriteExistingRegistration_RoutesUpdatedHandlerAsync",
+  "RouteBuilderTests.cs::RouteBuilderTests::AddCatchAll_OverwriteExistingRegistration_RoutesUpdatedHandlerAsync",
+]
+
+[[skip]]
+reason = "C# only: an old way to find the handlers of a class by reflection. In Rust the handlers are given to the builder."
+tests = [
+  "ReflectionSmokeTest.cs::RoutingReflectionTests::Test_ReflectAndExecute_DefaultHandlerAsync",
+  "ReflectionSmokeTest.cs::RoutingReflectionTests::Test_ReflectAndExecute_HandlerReturnsVoidAsync",
+  "ReflectionSmokeTest.cs::RoutingReflectionTests::Test_ReflectAndExecute_HandlerReturnsValueAsync",
+]
+
+[[skip]]
+reason = "The test needs a class that inherits from another class. Rust has no such classes, and its compiler refuses an output of another type."
+tests = [
+  "PolymorphicOutputTests.cs::PolymorphicOutputTests::ReturningDerivedType_WhenBaseTypeIsDeclared_ShouldSucceedAsync",
+  "PolymorphicOutputTests.cs::PolymorphicOutputTests::ReturningGrandchildType_WhenBaseTypeIsDeclared_ShouldSucceedAsync",
+  "PolymorphicOutputTests.cs::PolymorphicOutputTests::ReturningUnrelatedType_WhenBaseTypeIsDeclared_ShouldFailAsync",
+]
+
+[[skip]]
+reason = "Ready functions for the first message, the last one and all of them. In Rust each of them is a closure of one line for `Executor::aggregate`."
+tests = [
+  "StreamingAggregatorsTests.cs::StreamingAggregatorsTests::Test_StreamingAggregators_First",
+  "StreamingAggregatorsTests.cs::StreamingAggregatorsTests::Test_StreamingAggregators_First_WithConversion",
+  "StreamingAggregatorsTests.cs::StreamingAggregatorsTests::Test_StreamingAggregators_Last",
+  "StreamingAggregatorsTests.cs::StreamingAggregatorsTests::Test_StreamingAggregators_Last_WithConversion",
+  "StreamingAggregatorsTests.cs::StreamingAggregatorsTests::Test_StreamingAggregators_Union",
+  "StreamingAggregatorsTests.cs::StreamingAggregatorsTests::Test_StreamingAggregators_Union_WithConversion",
+]
+
+[[skip]]
+reason = "In .NET each executor can have a private state and named shared states, a change is visible to others only in the next round, and two changes of one key are an error. In Python all executors share one state of the run, a change is visible at once, and the last one wins. An executor keeps its own values in its memory."
+tests = [
+  "StateManagerTests.cs::StateManagerTests::Test_SharedScope_ReadKeysAsync",
+  "StateManagerTests.cs::StateManagerTests::Test_PrivateScope_ReadKeysAsync",
+  "StateManagerTests.cs::StateManagerTests::Test_SharedScope_ValueLifecycleAsync",
+  "StateManagerTests.cs::StateManagerTests::Test_PrivateScope_ValueLifecycleAsync",
+  "StateManagerTests.cs::StateManagerTests::Test_SharedScope_ConflictingUpdatesAsync",
+  "StateManagerTests.cs::StateManagerTests::Test_PrivateScope_ConflictingUpdatesAsync",
+  "StateKeyObjectTests.cs::StateKeyObjectTests::Test_ScopeId_Equality",
+  "StateKeyObjectTests.cs::StateKeyObjectTests::ScopeId_CollapsesOnlySharedExecutorViewsInASet",
+  "StateKeyObjectTests.cs::StateKeyObjectTests::ScopeId_DoesNotEqualNullOrExecutorName",
+  "StateKeyObjectTests.cs::StateKeyObjectTests::ScopeId_ComparisonOperatorsHandleAbsentScopes",
+  "StateKeyObjectTests.cs::StateKeyObjectTests::Test_UpdateKey_Equality",
+  "StateKeyObjectTests.cs::StateKeyObjectTests::Test_UpdateKey_IsMatchingScope",
+  "InProcessStateTests.cs::InProcessStateTests::InProcessRun_StateShouldError_TwoExecutorsAsync",
+  "WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::StatefulExecutor_InitializesOnlyWhenStateIsMissingAsync",
+  "WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::StatefulExecutor_PreservesNestedReadUpdatesDuringInitializationAsync",
+  "WorkflowExecutorStateTests.cs::WorkflowExecutorStateTests::StatefulExecutor_ResetReloadsValueStateAsync",
+  "JsonSerializationTests.cs::JsonSerializationTests::JsonMarshaller_RoundTripsNamedScopeKeyContainingDelimiters",
+  "JsonSerializationTests.cs::JsonSerializationTests::JsonMarshaller_ReportsInvalidStateDictionaryKey",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_ScopeId_JsonRoundtrip",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_ScopeKey_JsonRoundtrip",
+]
+
+[[skip]]
+reason = "The test is for a private helper of .NET that counts the rounds for a debugger. The events of a round have their own tests."
+tests = [
+  "InProcStepTracerTests.cs::InProcStepTracerTests::ToString_FormatsPopulatedGroupsInOrdinalOrder",
+  "InProcStepTracerTests.cs::InProcStepTracerTests::Advance_ClearsPreviousStepDiagnosticsAfterReload",
+]
+
+[[skip]]
+reason = "The test is for a private signal between two threads of .NET. A Rust run is one future that the reader of the events drives, so nothing waits for such a signal."
+tests = [
+  "InputWaiterTests.cs::InputWaiterTests::InputWaiter_WaitForInputAsync_CompletesAfterSignalAsync",
+  "InputWaiterTests.cs::InputWaiterTests::InputWaiter_WaitForInputAsync_BlocksUntilSignaledAsync",
+  "InputWaiterTests.cs::InputWaiterTests::InputWaiter_SignalInput_DoubleSignalDoesNotThrow",
+  "InputWaiterTests.cs::InputWaiterTests::InputWaiter_WaitForInputAsync_RespectsCancellationAsync",
+  "InputWaiterTests.cs::InputWaiterTests::InputWaiter_WaitForInputAsync_DoesNotCompleteWhenNotSignaledAsync",
+  "InputWaiterTests.cs::InputWaiterTests::InputWaiter_WaitForInputAsync_CanBeSignaledMultipleTimesSequentiallyAsync",
+  "InputWaiterTests.cs::InputWaiterTests::InputWaiter_WaitForInputAsync_CompletesWhenTimeoutExpiresAsync",
+]
+
+[[skip]]
+reason = "In .NET an agent in a workflow collects messages until a separate turn token arrives. Python has no turn token: a request says if the agent answers now (`should_respond`), and a text, a message or a list starts the agent at once."
+tests = [
+  "InProcessExecutionTests.cs::InProcessExecutionTests::StreamAsyncWithTurnTokenShouldExecuteWorkflowAsync",
+  "ChatProtocolExecutorTests.cs::ChatProtocolExecutorTests::ChatProtocolExecutor_DescribedProtocol_IsChatProtocol",
+  "ChatProtocolExecutorTests.cs::ChatProtocolExecutorTests::ChatProtocolExecutor_Handles_ListOfChatMessagesAsync",
+  "ChatProtocolExecutorTests.cs::ChatProtocolExecutorTests::ChatProtocolExecutor_Handles_ArrayOfChatMessagesAsync",
+  "ChatProtocolExecutorTests.cs::ChatProtocolExecutorTests::ChatProtocolExecutor_Handles_SingleChatMessageAsync",
+  "ChatProtocolExecutorTests.cs::ChatProtocolExecutorTests::ChatProtocolExecutor_AccumulatesAndClearsMessagesPerTurnAsync",
+  "ChatProtocolExecutorTests.cs::ChatProtocolExecutorTests::ChatProtocolExecutor_WithStringRole_ConvertsStringToMessageAsync",
+  "ChatProtocolExecutorTests.cs::ChatProtocolExecutorTests::ChatProtocolExecutor_EmptyCollection_HandledCorrectlyAsync",
+  "ChatProtocolExecutorTests.cs::ChatProtocolExecutorTests::ChatProtocolExecutor_RoutesCollectionTypesAsync",
+  "ChatProtocolExecutorTests.cs::ChatProtocolExecutorTests::ChatProtocolExecutor_MultipleTurns_EachTurnProcessesSeparatelyAsync",
+  "ChatProtocolExecutorTests.cs::ChatProtocolExecutorTests::ChatProtocolExecutor_InitialWorkflowMessages_RoutedCorrectlyAsync",
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_AsAgent_MatchingResponse_DoesNotCauseExtraTurnAsync",
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_AsAgent_ResponseOnlyToNonStartExecutor_StartExecutorIsStillActivatedAsync",
+]
+
+[[skip]]
+reason = "A .NET run works in the background before somebody reads its events. In Python and in Rust the reader drives the run."
+tests = [
+  "InProcessExecutionTests.cs::InProcessExecutionTests::RunStreamingAsyncWaitToTakeStreamAsync",
+]
+
+[[skip]]
+reason = "C# only: an executor that fails when it is disposed. A Rust value is dropped without an error."
+tests = [
+  "InProcessExecutionTests.cs::InProcessExecutionTests::RunAsync_ReleasesWorkflowAfterExecutorDisposalFailsAsync",
+]
+
+[[skip]]
+reason = "In .NET the restore function of an executor can read and write the state of the run. In Python and in Rust it gets only the values that this executor saved."
+tests = [
+  "CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Resume_RestoresAllStateBeforeSubclassHooksAsync",
+  "CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Restore_LaterFailurePreservesPublishedStateAsync",
+  "CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Restore_LaterFailureDiscardsHookUpdatesAsync",
+]
+
+[[skip]]
+reason = "A .NET run stays open and has a queue of answers that wait. In Python and in Rust the answers are given together with the call that goes on."
+tests = [
+  "CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Restore_ClearsQueuedExternalResponsesBeforeImportAsync",
+]
+
+[[skip]]
+reason = "An option of .NET that keeps the open requests of a checkpoint silent. Python always shows them again, and a caller can ignore the events."
+tests = [
+  "CheckpointResumeTests.cs::CheckpointResumeTests::Checkpoint_Resume_WithRepublishDisabled_DoesNotEmitRequestInfoEventsAsync",
+]
+
+[[skip]]
+reason = "C# only: the full name of a .NET type has the version and the key of its library. A type in a Rust checkpoint has a name that the program gives, without a version."
+tests = [
+  "CheckpointVersionToleranceTests.cs::CheckpointVersionToleranceTests::Test_Checkpoint_Resumes_AfterAssemblyVersionRewriteAsync",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_IsMatch_RoundTripsRealType",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_IsMatch_IgnoresAssemblyVersion",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_IsMatch_IgnoresCultureAndPublicKeyToken",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_IsMatch_AcceptsSimpleAssemblyNameOnly",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_IsMatch_RejectsDifferentSimpleAssemblyName",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_IsMatch_RejectsDifferentTypeName",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_IsMatch_ToleratesMalformedAssemblyName",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_IsMatchPolymorphic_IgnoresAssemblyVersion",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::IsMatch_RejectsUnrelatedHierarchyAndUnboundTypeParameter",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::IsMatch_RejectsCheckpointIdentityWithoutAssemblyName",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_Equals_IgnoresAssemblyVersion",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_Equals_RejectsDifferentSimpleAssemblyName",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_Equals_RejectsDifferentTypeName",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_Dictionary_LookupAcrossVersions",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_Equals_TreatsIdenticalStringsAsEqual",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_NormalizeTypeName_ReturnsInputWhenNoAssemblyQualifier",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_NormalizeTypeName_StripsVersionCultureAndPublicKeyTokenTriplets",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_NormalizeTypeName_StripsTripletsFromNestedGenericArguments",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_IsMatch_IgnoresVersionInGenericArguments",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_Equals_IgnoresVersionInGenericArguments",
+  "TypeIdVersionToleranceTests.cs::TypeIdVersionToleranceTests::Test_Dictionary_LookupAcrossGenericArgumentVersions",
+]
+
+[[skip]]
+reason = "The .NET storage keeps a list of all checkpoints in an open file of its own. Python and Rust have one file for each checkpoint and no list, so there is nothing to close, to repair or to filter by parent."
+tests = [
+  "FileSystemJsonCheckpointStoreTests.cs::FileSystemJsonCheckpointStoreTests::CreateCheckpointAsync_AfterDispose_RejectsWriteAsync",
+  "FileSystemJsonCheckpointStoreTests.cs::FileSystemJsonCheckpointStoreTests::CreateCheckpointAsync_ShouldPersistIndexToDiskBeforeDisposeAsync",
+  "FileSystemJsonCheckpointStoreTests.cs::FileSystemJsonCheckpointStoreTests::RetrieveIndexAsync_ShouldNotReturnDuplicates_WhenIndexContainsDuplicateEntriesAsync",
+  "FileSystemJsonCheckpointStoreTests.cs::FileSystemJsonCheckpointStoreTests::RetrieveIndexAsync_ShouldReturnDistinctCheckpointsInCommitOrderAsync",
+  "FileSystemJsonCheckpointStoreTests.cs::FileSystemJsonCheckpointStoreTests::RetrieveIndexAsync_ShouldFilterByParentCheckpointAsync",
+  "FileSystemJsonCheckpointStoreTests.cs::FileSystemJsonCheckpointStoreTests::RetrieveIndexAsync_ShouldKeepLegacyEntriesDiscoverableWithParentFilterAsync",
+  "FileSystemJsonCheckpointStoreTests.cs::FileSystemJsonCheckpointStoreTests::RetrieveIndexAsync_ShouldKeepLegacyChildDiscoverableWithUnrelatedParentFilterAsync",
+]
+
+[[skip]]
+reason = "C# only: the test uses a value of unknown type as a key of a dictionary. A Rust program compares the values by their type."
+tests = [
+  "PortableValueTests.cs::PortableValueTests::PortableValue_UsesValueAndTypeForKeyEquality",
+  "PortableValueTests.cs::PortableValueTests::PortableValue_EqualsMatchingValueButNotNull",
+  "JsonSerializationTests.cs::JsonSerializationTests::PortableValue_ComparesIndependentlyRestoredPayloads",
+]
+
+[[skip]]
+reason = "The test says that .NET fails on another order of the JSON keys without an option. Rust never depends on the order."
+tests = [
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_OutOfOrderMetadataProperties_WithoutOption_Fails",
+]
+
+[[skip]]
+reason = "C# only: the test asks if one event class inherits from another one. Rust events are one enum."
+tests = [
+  "AgentEventsTests.cs::AgentEventsTests::AgentResponseUpdateEvent_IsWorkflowOutputEvent",
+  "AgentEventsTests.cs::AgentEventsTests::AgentResponseEvent_IsWorkflowOutputEvent",
+]
+
+[[skip]]
+reason = ".NET writes the id of the executor into the additional properties of each answer. In Python the event has the id, and a workflow used as an agent gives it as the author when the agent gave no name (`test_agent_response_update_gets_executor_id_as_author_name`)."
+tests = [
+  "AgentEventsTests.cs::AgentEventsTests::AgentResponseUpdateEvent_OverwritesExecutorIdAdditionalProperty",
+  "AgentEventsTests.cs::AgentEventsTests::AgentResponseEvent_OverwritesExecutorIdAdditionalProperty",
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_AsAgent_ResponseUpdatesIncludeWorkflowExecutorIdAdditionalPropertyAsync",
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_AsAgent_ResponseUpdatesOverwriteProviderExecutorIdAdditionalPropertyAsync",
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::IntermediateForwarding::Test_WorkflowHostAgent_AgentResponseEventMessagesIncludeWorkflowExecutorIdAdditionalPropertyAsync",
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::IntermediateForwarding::Test_WorkflowHostAgent_AgentResponseEventObservabilityUpdateIncludesWorkflowExecutorIdAdditionalPropertyAsync",
+]
+
+[[skip]]
+reason = "In .NET the executor makes a message id when the model gives none. Python hands the updates on as they are."
+tests = [
+  "AIAgentHostExecutorTests.cs::AIAgentHostExecutorTests::Test_AgentHostExecutor_AssignsStableMessageIdToContentfulStreamingUpdatesAsync",
+]
+
+[[skip]]
+reason = ".NET can turn the messages of other agents into user messages before an agent reads them. In Python an agent executor does not change roles. A `filter` of `AgentExecutor` can do it."
+tests = [
+  "AIAgentHostExecutorTests.cs::AIAgentHostExecutorTests::Test_AgentHostExecutor_ReassignsRolesIFFConfiguredAsync",
+  "AIAgentsAbstractionsExtensionsTests.cs::AIAgentsAbstractionsExtensionsTests::CopyWithAssistantToUserForOtherParticipants_DoesNotMutateOriginalMessages",
+]
+
+[[skip]]
+reason = "The .NET executor sends single messages on and must choose which contents another agent can read. In Python and in Rust it sends the whole answer together with the whole conversation, and the next agent or a `filter` decides. The client of a model leaves out what its service cannot read."
+tests = [
+  "AIAgentHostExecutorTests.cs::AIAgentHostExecutorTests::Test_AgentHostExecutor_ForwardsCompletedCallRatherThanSubstitutedAnswerAsync",
+  "AIAgentHostExecutorTests.cs::AIAgentHostExecutorTests::Test_AgentHostExecutor_IncompleteApprovalOutput_IsNotForwardedAsync",
+  "AIAgentHostExecutorTests.cs::AIAgentHostExecutorTests::Test_AgentHostExecutor_DoesNotRebroadcastIncomingApprovalAnswersAsync",
+  "AIAgentHostExecutorTests.cs::AIAgentHostExecutorTests::Test_AgentHostExecutor_FiltersNonPortableContentFromForwardedMessagesAsync",
+  "AIAgentHostExecutorTests.cs::AIAgentHostExecutorTests::Test_AgentHostExecutor_StripsRawRepresentationFromForwardedMessagesAsync",
+  "AIAgentHostExecutorTests.cs::AIAgentHostExecutorTests::Test_AgentHostExecutor_PreservesForwardableContentInMixedMessagesAsync",
+  "AIAgentHostExecutorTests.cs::AIAgentHostExecutorTests::Test_AgentHostExecutor_DropsMessageWithOnlyNonPortableContentAsync",
+]
+
+[[skip]]
+reason = "A small class of .NET that sends each message on as it is. In Rust it is a handler of one line."
+tests = [
+  "ChatForwardingExecutorTests.cs::ChatForwardingExecutorTests::Test_ChatForwardingExecutor_DoesNotForwardStringByDefaultAsync",
+  "ChatForwardingExecutorTests.cs::ChatForwardingExecutorTests::Test_ChatForwardingExecutor_ForwardsStringIfConfiguredAsync",
+  "ChatForwardingExecutorTests.cs::ChatForwardingExecutorTests::Test_ChatForwardingExecutor_ForwardsChatMessageUnmodifiedAsync",
+  "ChatForwardingExecutorTests.cs::ChatForwardingExecutorTests::Test_ChatForwardingExecutor_ForwardsChatMessageListUnmodifiedAsync",
+  "ChatForwardingExecutorTests.cs::ChatForwardingExecutorTests::Test_ChatForwardingExecutor_ForwardsChatMessageArrayUnchangedAsync",
+  "ChatForwardingExecutorTests.cs::ChatForwardingExecutorTests::Test_ChatForwardingExecutor_ForwardsMessageCollectionAsListAsync",
+  "ChatForwardingExecutorTests.cs::ChatForwardingExecutorTests::Test_ChatForwardingExecutor_ForwardsTurnTokenUnmodifiedAsync",
+]
+
+[[skip]]
+reason = ".NET keeps the messages of one answer in the order in which they came, and joins a thought without an id to the next message. Python sorts them by their time and puts updates without a message id at the end of their answer (`test_merge_updates_ordering_by_response_and_message_id`)."
+tests = [
+  "MessageMergerTests.cs::MessageMergerTests::Test_MessageMerger_PreservesFirstSeenMessageOrder",
+  "MessageMergerTests.cs::MessageMergerTests::Test_MessageMerger_PreservesIdentifierlessMessageOrder",
+  "MessageMergerTests.cs::MessageMergerTests::Test_MessageMerger_SeparatesIdentifierlessSegments",
+  "MessageMergerTests.cs::MessageMergerTests::Test_MessageMerger_FoldsIdentifierlessReasoningIntoFollowingMessage",
+  "MessageMergerTests.cs::MessageMergerTests::Test_MessageMerger_DoesNotFoldIdentifierlessReasoningIntoDifferentRole",
+  "MessageMergerTests.cs::MessageMergerTests::Test_MessageMerger_PreservesMessageOrderWhenReasoningLacksCreatedAt",
+  "MessageMergerTests.cs::MessageMergerTests::Test_MessageMerger_MergesReasoningAndTextIntoSingleMessageWhenReasoningLacksMessageId",
+  "MessageMergerTests.cs::MessageMergerTests::Test_MessageMerger_FoldsIdentifierlessReasoningIntoFollowingMessageAcrossResponseBuckets",
+]
+
+[[skip]]
+reason = "A switch of .NET keeps an old behavior for the outputs of agents. Python has no such switch."
+tests = [
+  "Futures/Futures.AgentResponseOutputFilteringAndTaggingTests.cs::FuturesTests::AgentResponseOutputFilteringAndTaggingTests::Test_Runner_LegacyAgentResponseBypass_RaisesUntaggedEventAsync",
+  "Futures/Futures.AgentResponseOutputFilteringAndTaggingTests.cs::FuturesTests::AgentResponseOutputFilteringAndTaggingTests::Test_Runner_LegacyAgentResponseUpdateBypass_RaisesUntaggedEventAsync",
+  "Futures/Futures.AgentResponseOutputFilteringAndTaggingTests.cs::FuturesTests::AgentResponseOutputFilteringAndTaggingTests::Test_Runner_LegacyBypassIgnoresDesignationAsync",
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::IntermediateForwarding::Test_WorkflowHostAgent_TerminalAgentResponseGatedWhenFuturesOffAsync",
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::IntermediateForwarding::Test_WorkflowHostAgent_UndesignatedAgentResponseSurfacesWhenFuturesOffAsync",
+]
+
+[[skip]]
+reason = "In .NET the session of a workflow agent holds the checkpoints or points to a storage, and helper functions change that. In Python and in Rust the caller gives the storage and the id of a checkpoint to the run."
+tests = [
+  "WorkflowSessionTests.cs::WorkflowSessionTests::WorkflowSession_RejectsUnsupportedExecutionEnvironment",
+  "WorkflowSessionTests.cs::WorkflowSessionTests::WorkflowSession_RestoreRejectsConflictingCheckpointManager",
+  "WorkflowSessionTests.cs::WorkflowSessionTests::CompletedResponseHandlerIsNotRepeatedAfterDownstreamFailureAsync",
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::WithCheckpointing_AgentThatDoesNotHostAWorkflow_IsLeftAlone",
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::WithCheckpointing_WorkflowAgentWithoutAnExplicitStore_IsRedirected",
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::WithCheckpointing_AppliedTwice_StopsAfterTheFirstRedirection",
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::WithCheckpointing_CallerAlreadyChoseAStore_DoesNotOverrideIt",
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::WithCheckpointing_WorkflowAgentBehindAWrapper_IsLeftAlone",
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::CheckpointRecovery_UsesTheCurrentCheckpointWhenNoIdIsGivenAsync",
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::DeserializeSession_RejectsSwitchingFromEmbeddedToExternalCheckpointsAsync",
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::DeserializeSession_PreservesExternalCheckpointReferenceAsync",
+]
+
+[[skip]]
+reason = "C# only: the test gives a null argument. The Rust compiler refuses it."
+tests = [
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::AsAIAgent_NullOptions_Throws",
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::WithCheckpointing_NullArguments_Throw",
+]
+
+[[skip]]
+reason = "C# only: a caller asks an agent for a service by its type to learn if a workflow is behind it. In Rust `WorkflowAgent` is a type with its own methods."
+tests = [
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::GetService_WorkflowAgent_ExposesItsMetadata",
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::GetService_WorkflowAgent_DoesNotAnswerTheBaseAgentMetadataType",
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::GetService_WorkflowAgentWithItsOwnStore_SaysSo",
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::GetService_WorkflowSession_ExposesCheckpointRecoveryAsync",
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::GetService_NonWorkflowSession_HasNoCheckpointRecovery",
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::GetService_WorkflowAgentBehindAWrapper_IsStillFound",
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::GetService_AgentThatDoesNotHostAWorkflow_HasNoWorkflowMetadata",
+  "WorkflowHostingExtensionsTests.cs::WorkflowHostingExtensionsTests::GetService_WithAServiceKey_ReturnsNothing",
+]
+
+[[skip]]
+reason = "In .NET a failed workflow gives an error content in the answer of the agent. In Python and in Rust the run of the agent fails with this error."
+tests = [
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_AsAgent_ErrorContentStreamedOutAsync",
+]
+
+[[skip]]
+reason = "In .NET one input can have answers to open requests together with new messages. Python refuses other contents while requests are open, and an answer for an unknown request is an error."
+tests = [
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_AsAgent_MixedResponseAndRegularMessage_BothProcessedAsync",
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_AsAgent_ResponseThenRegularAcrossMessages_NoDuplicateFunctionCallAsync",
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_AsAgent_MixedResponseAndRegularMessage_CrossExecutorStartExecutorIsReawakenedAsync",
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_AsAgent_UnmatchedResponse_TriggersTurnAndKeepsProgressingAsync",
+]
+
+[[skip]]
+reason = "In .NET the final answer of a workflow agent has only the final outputs. In Python it has the intermediate outputs too (`test_workflow_agent_text_accessor_includes_forwarded_intermediate_text`)."
+tests = [
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::Test_AsAgent_UsesDesignatedWorkflowOutputInsteadOfIntermediateAgentResponsesAsync",
+]
+
+[[skip]]
+reason = "A .NET executor gives its updates and also the whole answer, so the agent must remove what came two times. In Python and in Rust it gives the updates or the answer, never both."
+tests = [
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::IntermediateForwarding::Test_WorkflowHostAgent_EmptyAgentResponseDoesNotCreateObservabilityUpdateAsync",
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::IntermediateForwarding::Test_WorkflowHostAgent_DistinctCompletedResponseFromSameExecutorIsForwardedAsync",
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::IntermediateForwarding::Test_WorkflowHostAgent_DistinctCompletedMessageFromSameResponseIsForwardedAsync",
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::IntermediateForwarding::Test_WorkflowHostAgent_WhitespaceMessageIdDoesNotSuppressCompletionAsync",
+  "WorkflowHostSmokeTests.cs::WorkflowHostSmokeTests::IntermediateForwarding::Test_WorkflowHostAgent_UnstreamedMessageFromSameResponseIsForwardedAsync",
+]
+
+[[skip]]
+reason = "The test checks a race between the reader and the background thread of a .NET run. A Rust run has no background thread."
+tests = [
+  "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step9_OffThread_MultiResponseResume_StatusIsStableAsync",
+]

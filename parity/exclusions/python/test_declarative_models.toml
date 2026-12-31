@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "The Python objects can turn back into dictionaries. The Rust definitions are only read."
+tests = [
+  "declarative/tests/test_declarative_models.py::TestBinding::test_binding_to_dict",
+]
+
+[[exclude]]
+reason = "The test puts a value of a wrong type into an object after it was made. The Rust compiler refuses that."
+tests = [
+  "declarative/tests/test_declarative_models.py::TestPropertySchema::test_property_schema_unexpected_nested_properties_left_untouched",
+]

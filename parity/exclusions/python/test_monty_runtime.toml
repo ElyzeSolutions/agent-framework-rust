@@ -1,0 +1,3 @@
+[[exclude]]
+reason = "Rust never had the old name of the limit, so there are no two names for one limit."
+tests = ["monty/tests/monty/test_monty_runtime.py::test_legacy_and_feed_duration_limits_are_rejected_as_ambiguous"]

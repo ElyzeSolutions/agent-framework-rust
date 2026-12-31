@@ -1,0 +1,112 @@
+//! A value of a definition whose formulas are read already.
+
+use agent_framework_core::types::Result;
+
+use crate::formula::{Formula, FormulaError};
+use crate::state::WorkflowState;
+use crate::value::{Record, Value};
+
+/// A field of an action. A text that starts with `=` is a formula, also inside of a record or a table.
+#[derive(Clone, Debug)]
+pub(crate) enum Term {
+    Fixed(Value),
+    Formula(Formula),
+    /// A formula that cannot be read. It is an error when the workflow needs the value.
+    Broken(FormulaError),
+    Record(Vec<(String, Term)>),
+    Table(Vec<Term>),
+}
+
+impl Term {
+    pub(crate) fn read(value: &Value) -> Self {
+        match value {
+            Value::Text(text) => match text.strip_prefix('=') {
+                Some(formula) => Self::parse(formula),
+                None => Self::Fixed(value.clone()),
+            },
+            Value::Record(record) => {
+                let fields = record.iter();
+                let fields = fields.map(|(name, value)| (name.to_owned(), Self::read(value)));
+                Self::Record(fields.collect())
+            }
+            Value::Table(rows) => Self::Table(rows.iter().map(Self::read).collect()),
+            value => Self::Fixed(value.clone()),
+        }
+    }
+
+    /// A formula without its `=`.
+    pub(crate) fn parse(formula: &str) -> Self {
+        Formula::parse(formula).map_or_else(Self::Broken, Self::Formula)
+    }
+
+    /// The first formula that cannot be read.
+    pub(crate) fn broken(&self) -> Option<&FormulaError> {
+        match self {
+            Self::Broken(error) => Some(error),
+            Self::Record(fields) => fields.iter().find_map(|(_, term)| term.broken()),
+            Self::Table(rows) => rows.iter().find_map(Self::broken),
+            Self::Fixed(_) | Self::Formula(_) => None,
+        }
+    }
+
+    /// The value now.
+    pub(crate) fn value(&self, state: &WorkflowState) -> Result<Value> {
+        Ok(match self {
+            Self::Fixed(value) => value.clone(),
+            Self::Formula(formula) => state.eval_formula(formula)?,
+            Self::Broken(error) => return Err(error.clone().into()),
+            Self::Record(fields) => {
+                let mut record = Record::new();
+                for (name, term) in fields {
+                    record.insert(name.as_str(), term.value(state)?);
+                }
+                record.into()
+            }
+            Self::Table(rows) => {
+                let rows = rows.iter().map(|row| row.value(state));
+                Value::Table(rows.collect::<Result<_>>()?)
+            }
+        })
+    }
+
+    /// The text now. Nothing is empty.
+    pub(crate) fn text(&self, state: &WorkflowState) -> Result<String> {
+        Ok(self.value(state)?.to_text().into_owned())
+    }
+}
+
+/// A text for a person: a formula, or a text with `{Local.name}` in it.
+#[derive(Clone, Debug)]
+pub(crate) enum Prose {
+    Term(Term),
+    Template(String),
+}
+
+impl Prose {
+    /// Reads a text, or the `text` of a record around it.
+    pub(crate) fn read(value: &Value) -> Self {
+        let value = value.get("text").unwrap_or(value);
+        match value {
+            Value::Text(text) if !text.starts_with('=') => Self::Template(text.clone()),
+            Value::Record(record) => Self::Template(unquoted(record).unwrap_or_default()),
+            value => Self::Term(Term::read(value)),
+        }
+    }
+
+    /// The text now.
+    pub(crate) fn text(&self, state: &WorkflowState) -> Result<String> {
+        match self {
+            Self::Term(term) => term.text(state),
+            Self::Template(text) => state.interpolate(text),
+        }
+    }
+}
+
+/// YAML reads `text: {Local.name}` without quotation marks as a map with one name and no value.
+fn unquoted(record: &Record) -> Option<String> {
+    let mut fields = record.iter();
+    match (fields.next()?, fields.next()) {
+        ((name, Value::Blank), None) => Some(format!("{{{name}}}")),
+        _ => None,
+    }
+}

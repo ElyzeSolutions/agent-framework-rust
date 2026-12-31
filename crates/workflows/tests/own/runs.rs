@@ -1,0 +1,136 @@
+//! Answers, taken back requests and checkpoints of a graph.
+
+use std::sync::Arc;
+
+use agent_framework_core::types::ErrorKind;
+use agent_framework_workflows::{
+    CheckpointStorage, Context, DataValue, Executor, FileCheckpointStorage, FunctionWorkflow,
+    InMemoryCheckpointStorage, RunContext, RunState, Step, Workflow, WorkflowBuilder,
+    WorkflowCheckpoint,
+};
+use serde_json::{Value, json};
+
+/// Asks two questions, and gives each answer and each request that is taken back as an output.
+fn two_questions() -> Workflow {
+    let build = Executor::builder("asker").on(|_: String, ctx: Context<(), String>| async move {
+        ctx.ask_with_id::<_, String>("a", "first?".to_owned());
+        ctx.ask_with_id::<_, String>("b", "second?".to_owned());
+        Ok(())
+    });
+    let build = build.on_answer(
+        |question: String, answer: String, ctx: Context<(), String>| async move {
+            ctx.output(format!("{question} {answer}"));
+            Ok(())
+        },
+    );
+    let build = build.on_cancel(|request, ctx| async move {
+        ctx.output(DataValue::new(format!("{} is gone", request.request_id)));
+        Ok(())
+    });
+    WorkflowBuilder::new(build.build().unwrap())
+        .build()
+        .unwrap()
+}
+
+/// A person can correct the answer before the run starts. The handler gets only the last one.
+#[tokio::test]
+async fn the_last_answer_counts() {
+    let workflow = two_questions();
+    workflow.run("go".to_owned()).await.unwrap();
+    let run = workflow.resume().answer("a", "no".to_owned());
+    let result = run.answer("a", "yes".to_owned()).await.unwrap();
+    assert_eq!(result.outputs::<String>(), ["first? yes"]);
+    assert_eq!(workflow.open_requests().len(), 1);
+}
+
+/// One run cannot answer a request and take it back. It is refused before anything changes.
+#[tokio::test]
+async fn an_answer_to_a_request_that_goes_is_refused() {
+    let workflow = two_questions();
+    workflow.run("go".to_owned()).await.unwrap();
+    let run = workflow.resume().answer("a", "yes".to_owned());
+    let error = run.cancel(["a", "b"]).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue, "{error}");
+    assert_eq!(workflow.open_requests().len(), 2);
+
+    let run = workflow.resume().answer("a", "yes".to_owned());
+    let result = run.cancel(["b"]).await.unwrap();
+    assert_eq!(result.outputs::<String>(), ["b is gone", "first? yes"]);
+    assert_eq!(workflow.status(), RunState::Idle);
+}
+
+/// A wrong answer next to a taken back request changes nothing, also after a checkpoint is read.
+#[tokio::test]
+async fn a_wrong_answer_takes_no_request_back() {
+    let storage = InMemoryCheckpointStorage::new();
+    let shared = || Arc::new(storage.clone());
+    let workflow = two_questions();
+    let run = workflow.run("go".to_owned()).storage(shared());
+    run.await.unwrap();
+    let saved = storage.latest(workflow.name()).await.unwrap().unwrap();
+    let run = workflow.resume().storage(shared());
+    let run = run.checkpoint(&saved.checkpoint_id);
+    let run = run.answer("a", 5_i64).cancel(["b"]);
+    run.await.unwrap_err();
+    assert_eq!(workflow.open_requests().len(), 2);
+}
+
+fn nested(levels: usize) -> Value {
+    (0..levels).fold(json!("[{\"\\"), |inner, _| json!([inner]))
+}
+
+/// What a storage accepts, it can read again. A value that is too deep for the reader is refused at once.
+#[tokio::test]
+async fn a_storage_refuses_what_nobody_can_read() {
+    let folder = tempfile::tempdir().unwrap();
+    let storages: [Box<dyn CheckpointStorage>; 2] = [
+        Box::new(InMemoryCheckpointStorage::new()),
+        Box::new(FileCheckpointStorage::new(folder.path()).unwrap()),
+    ];
+    for storage in storages {
+        let mut checkpoint = WorkflowCheckpoint::new("deep", "graph");
+        checkpoint.state.insert("value".to_owned(), nested(125));
+        let id = storage.save(&checkpoint).await.unwrap();
+        let loaded = storage.load(&id).await.unwrap();
+        assert_eq!(loaded.state, checkpoint.state);
+
+        checkpoint.state.insert("value".to_owned(), nested(126));
+        let error = storage.save(&checkpoint).await.unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::WorkflowCheckpoint, "{error}");
+        let kept = storage.load(&id).await.unwrap();
+        assert_eq!(kept.state["value"], nested(125));
+    }
+}
+
+/// The search for results of another version looks only at the start of the run, so many steps stay cheap.
+#[tokio::test]
+async fn many_steps_take_linear_time() {
+    let workflow = FunctionWorkflow::builder("many", |count: i64, run: RunContext| async move {
+        let step = Step::new("one", |number: i64, _| async move { Ok(number) });
+        let mut sum = 0;
+        for number in 0..count {
+            sum += run.step(&step, number).await?;
+        }
+        Ok(sum)
+    });
+    let run = workflow.build().run(20_000_i64);
+    let limit = std::time::Duration::from_secs(60);
+    let result = tokio::time::timeout(limit, run).await.unwrap().unwrap();
+    assert_eq!(result.outputs::<i64>(), [199_990_000]);
+}
+
+/// The log of a program often has the `Debug` text of an event or a checkpoint. It has no word of the conversation in it.
+#[tokio::test]
+async fn debug_shows_no_value() {
+    let storage = InMemoryCheckpointStorage::new();
+    let workflow = two_questions();
+    let run = workflow.run("private-1".to_owned());
+    let result = run.storage(Arc::new(storage.clone())).await.unwrap();
+    let mut saved = storage.latest(workflow.name()).await.unwrap().unwrap();
+    saved.state.insert("note".to_owned(), json!("private-2"));
+    saved.metadata.insert("who".to_owned(), json!("private-3"));
+    let shown = format!("{result:?} {saved:?} {storage:?}");
+    assert!(!shown.contains("private"), "{shown}");
+    assert!(!shown.contains("first?"), "{shown}");
+    assert!(shown.contains("note"), "{shown}");
+}

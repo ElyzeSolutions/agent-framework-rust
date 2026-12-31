@@ -120,6 +120,7 @@ impl Job {
             return self.mapper.cancel();
         }
         let error = &failure.error;
+        // Safe in a log: `what` is a text of this program.
         tracing::error!(
             entity_id,
             error = error_name(error),

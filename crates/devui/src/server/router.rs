@@ -25,6 +25,7 @@ async fn meta(State(site): Shared) -> Response {
 }
 
 async fn unknown(request: Request) -> Refusal {
+    // Safe in a log: `method` is a word such as `GET`.
     tracing::debug!(method = %request.method(), "an unknown route");
     Refusal::detail(StatusCode::NOT_FOUND, "Not Found")
 }

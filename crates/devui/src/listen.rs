@@ -78,6 +78,7 @@ impl Place {
             let _ = tracing::subscriber::set_global_default(subscriber);
         }
         self.show_token();
+        // Safe in a log: `address` is the place of this server, without the token.
         tracing::info!(address = self.address(), "the server is ready");
         if self.opens_browser {
             browser::open(&self.address());

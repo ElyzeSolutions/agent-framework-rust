@@ -160,6 +160,7 @@ impl Azure {
         arguments.extend(["--source", folder, "--env-vars", &variable]);
         arguments.extend(["--ingress", "external", "--target-port", "8080"]);
         let shown = redact(&arguments.join(" "), token);
+        // Safe in a log: `shown` has the names that the developer gave to the resources, and `redact` took the token out.
         tracing::info!("Running: az {shown}");
 
         let mut program = self.start("az", &arguments).await?;

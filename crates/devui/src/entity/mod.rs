@@ -14,6 +14,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_agent::ChatAgent;
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{Agent, BoxFuture, schema_of};
 use agent_framework_workflows::{Workflow, WorkflowCheckpoint};
@@ -223,8 +224,7 @@ impl Entity {
             match tokio::time::timeout(LONGEST, hook()).await {
                 Ok(Ok(())) => tracing::debug!(entity_id = id, "a cleanup hook ran"),
                 Ok(Err(error)) => {
-                    let error = agent_framework_core::telemetry::error_name(&error);
-                    tracing::warn!(entity_id = id, error, "a cleanup hook failed");
+                    tracing::warn!(entity_id = id, error = %log_text(&error), "a cleanup hook failed");
                 }
                 Err(_) => tracing::warn!(entity_id = id, "a cleanup hook did not end in time"),
             }

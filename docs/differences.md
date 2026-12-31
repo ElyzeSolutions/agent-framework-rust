@@ -1303,6 +1303,37 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - `data: [DONE]` comes only after a complete answer. After a failure the last event has the error.
 - The counts come in a stream only for `stream_options.include_usage`.
 
+**Agents as tools of an MCP server**
+
+- Each call has an owner. In Python the owner is a choice, and without it everybody who knows the id of a session can go on with it.
+- A mistake in the definition of a tool, also in a schema, is found when the program makes the tool. Python finds it at the first call, and
+  then the tool always fails.
+- A schema that points to another server is refused. The check of a call never loads anything.
+- `AgentMcpServer` is a whole server with several tools. Python leaves the server to the program. Over HTTP it takes only the names of hosts and
+  the web pages that the program lists, and it keeps no session of the protocol.
+- A caller that takes its call back stops the run.
+- A whole number can come as `3.0`, as in Python. The option of the run is the number 3.
+
+**Workflows**
+
+- `WorkflowState` keeps the checkpoints of each conversation, as in .NET. Python leaves them to the program.
+- Each turn gets a new workflow. Python and .NET can share one, and Python warns about it. An executor keeps values between its runs, so
+  a workflow with an executor of an earlier one is refused, also when it is in a workflow inside of it.
+- `AgentState` refuses a workflow as an agent, as in Python, because it keeps the state of its conversation. Python also refuses a function
+  that makes a new one for each request. Here this is allowed, because nothing is shared.
+- A workflow of a server needs a name, because its checkpoints belong to the name.
+- Only the newest checkpoint of a conversation stays.
+- After a failed turn the conversation is as before it. A stopped turn is finished at the next turn. A tool of the lost round can run again.
+- An input that the workflow cannot take is an error. .NET goes on without it and writes a warning.
+- `WorkflowMcpTool` gets the type of the input from the program and compares it with the workflow. Python reads it from the workflow.
+- Messages in a list are texts in the result of the tool. Python writes their JSON.
+- .NET puts an item `executor_action` for each step of a workflow into the answer. Official clients do not know it, so here the program
+  asks for it with `ResponsesSettings::steps` (feature `workflows`). The results of the steps are a choice of their own, because the
+  workflow does not show them in its answer. Python has no such item.
+- The text of a failed step is a general one. .NET has a setting that shows the text of the error. Here an agent or a middleware around the
+  workflow can add an error content to the update of the failed step, and the caller reads its text.
+- A step in the input of a request is left out, as in .NET, so a caller can send a whole answer back.
+
 ## The screen for developers (DevUI)
 
 **Who may use it**
@@ -1367,37 +1398,6 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - It needs a token by default. A server behind it gets neither this token nor the cookies of the browser, and its own rules for foreign
   pages do not reach the browser.
 - A path with a `..` in it is refused. The name of a server can have a slash, and then the longest name counts.
-**Agents as tools of an MCP server**
-
-- Each call has an owner. In Python the owner is a choice, and without it everybody who knows the id of a session can go on with it.
-- A mistake in the definition of a tool, also in a schema, is found when the program makes the tool. Python finds it at the first call, and
-  then the tool always fails.
-- A schema that points to another server is refused. The check of a call never loads anything.
-- `AgentMcpServer` is a whole server with several tools. Python leaves the server to the program. Over HTTP it takes only the names of hosts and
-  the web pages that the program lists, and it keeps no session of the protocol.
-- A caller that takes its call back stops the run.
-- A whole number can come as `3.0`, as in Python. The option of the run is the number 3.
-
-**Workflows**
-
-- `WorkflowState` keeps the checkpoints of each conversation, as in .NET. Python leaves them to the program.
-- Each turn gets a new workflow. Python and .NET can share one, and Python warns about it. An executor keeps values between its runs, so
-  a workflow with an executor of an earlier one is refused, also when it is in a workflow inside of it.
-- `AgentState` refuses a workflow as an agent, as in Python, because it keeps the state of its conversation. Python also refuses a function
-  that makes a new one for each request. Here this is allowed, because nothing is shared.
-- A workflow of a server needs a name, because its checkpoints belong to the name.
-- Only the newest checkpoint of a conversation stays.
-- After a failed turn the conversation is as before it. A stopped turn is finished at the next turn. A tool of the lost round can run again.
-- An input that the workflow cannot take is an error. .NET goes on without it and writes a warning.
-- `WorkflowMcpTool` gets the type of the input from the program and compares it with the workflow. Python reads it from the workflow.
-- Messages in a list are texts in the result of the tool. Python writes their JSON.
-- .NET puts an item `executor_action` for each step of a workflow into the answer. Official clients do not know it, so here the program
-  asks for it with `ResponsesSettings::steps` (feature `workflows`). The results of the steps are a choice of their own, because the
-  workflow does not show them in its answer. Python has no such item.
-- The text of a failed step is a general one. .NET has a setting that shows the text of the error. Here an agent or a middleware around the
-  workflow can add an error content to the update of the failed step, and the caller reads its text.
-- A step in the input of a request is left out, as in .NET, so a caller can send a whole answer back.
-
 ## Orchestrations
 
 **All teams**

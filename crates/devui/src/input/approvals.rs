@@ -142,6 +142,7 @@ impl Answering<'_> {
     /// The answer for the agent, with the call of the question. Nothing when the question is not open here.
     pub(super) fn answer(&mut self, id: &str, approved: bool) -> Option<Content> {
         let refused = |reason: &str| {
+            // Safe in a log: `reason` is a text of this file.
             tracing::warn!(
                 request_id = id,
                 reason,

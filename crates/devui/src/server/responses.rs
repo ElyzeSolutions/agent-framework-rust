@@ -58,10 +58,7 @@ pub(super) async fn create(
     }
     let order = RunOrder::from_json(body)?;
     // The body holds the words of a person, so the log has only the name.
-    tracing::info!(
-        entity_id = order.entity_id.as_deref().unwrap_or("none"),
-        "Extracted entity_id"
-    );
+    tracing::info!(entity_id = order.entity_id, "Extracted entity_id");
     let is_stream = order.stream;
     let running = site.runner.start(order)?;
     if is_stream {

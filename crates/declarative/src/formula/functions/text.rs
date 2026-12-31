@@ -1,0 +1,226 @@
+//! Texts. A place in a text counts characters from 1.
+
+use std::borrow::Cow;
+
+use super::call::{Call, give};
+use super::{ANY, Function};
+use crate::formula::error::FormulaError;
+use crate::formula::eval::Evaluated;
+use crate::formula::syntax::ExprKind;
+use crate::value::{Number, Value};
+
+pub(super) const FUNCTIONS: &[Function] = &[
+    Function::new("Boolean", 1, 1, |call| {
+        let value = call.value(0)?;
+        if value.is_blank() {
+            return Ok(value);
+        }
+        give(call.boolean(0)?)
+    }),
+    Function::new("Char", 1, 1, |call| {
+        let code = u8::try_from(call.size(0)?).ok().filter(|code| *code > 0);
+        let code = code.ok_or_else(|| call.fail("The number of a character is 1 to 255"))?;
+        give(char::from(code).to_string())
+    }),
+    Function::new("Concat", 1, ANY, concat),
+    Function::new("Concatenate", 1, ANY, |call| join(call, None)),
+    Function::new("EndsWith", 2, 2, |call| {
+        let (text, end) = (call.text(0)?.to_lowercase(), call.text(1)?.to_lowercase());
+        give(text.ends_with(&end))
+    }),
+    Function::new("Find", 2, 3, find),
+    Function::new("Left", 2, 2, |call| {
+        let (text, count) = (call.text(0)?, call.size(1)?);
+        give(text.chars().take(count).collect::<String>())
+    }),
+    Function::new("Len", 1, 1, |call| give(call.text(0)?.chars().count())),
+    Function::new("Lower", 1, 1, |call| give(call.text(0)?.to_lowercase())),
+    Function::new("Mid", 2, 3, |call| {
+        let (text, start) = (call.text(0)?, start(&call, 1)?);
+        let count = if call.count() > 2 {
+            call.size(2)?
+        } else {
+            usize::MAX
+        };
+        give(text.chars().skip(start).take(count).collect::<String>())
+    }),
+    Function::new("Proper", 1, 1, |call| give(proper(&call.text(0)?))),
+    Function::new("Replace", 4, 4, |call| {
+        let (text, start, count) = (call.text(0)?, start(&call, 1)?, call.size(2)?);
+        let mut result: String = text.chars().take(start).collect();
+        result.push_str(&call.text(3)?);
+        result.extend(text.chars().skip(start.saturating_add(count)));
+        give(result)
+    }),
+    Function::new("Right", 2, 2, |call| {
+        let (text, count) = (call.text(0)?, call.size(1)?);
+        let all = text.chars().count();
+        give(
+            text.chars()
+                .skip(all.saturating_sub(count))
+                .collect::<String>(),
+        )
+    }),
+    Function::new("Split", 2, 2, split),
+    Function::new("StartsWith", 2, 2, |call| {
+        let (text, start) = (call.text(0)?.to_lowercase(), call.text(1)?.to_lowercase());
+        give(text.starts_with(&start))
+    }),
+    Function::new("Substitute", 3, 4, substitute),
+    Function::new("Text", 1, 1, |call| give(call.text(0)?.into_owned()))
+        .hint(" A format is not supported."),
+    Function::new("Trim", 1, 1, |call| {
+        let text = call.text(0)?;
+        let words = text.split(' ').filter(|word| !word.is_empty());
+        give(words.collect::<Vec<_>>().join(" "))
+    }),
+    Function::new("TrimEnds", 1, 1, |call| {
+        give(call.text(0)?.trim_matches(' '))
+    }),
+    Function::new("Upper", 1, 1, |call| give(call.text(0)?.to_uppercase())),
+    Function::new("Value", 1, 1, |call| {
+        let value = call.value(0)?;
+        match &*value {
+            Value::Blank => give(Value::Blank),
+            Value::Text(text) if text.trim().is_empty() => give(Value::Blank),
+            Value::Text(text) => {
+                let number = Number::parse(text);
+                give(number.ok_or_else(|| call.fail("The text is not a number"))?)
+            }
+            _ => give(call.number(0)?),
+        }
+    })
+    .hint(" A language is not supported."),
+];
+
+/// The characters before a place that counts from 1.
+fn start(call: &Call<'_>, index: usize) -> Result<usize, FormulaError> {
+    let place = call.size(index)?;
+    place
+        .checked_sub(1)
+        .ok_or_else(|| call.fail("The first place of a text is 1"))
+}
+
+/// With a table, the text of each row and an optional text between them. Else it joins all arguments.
+fn concat(call: Call<'_>) -> Evaluated<'_> {
+    let first = call.value(0)?;
+    if first.as_table().is_none() || call.count() == 1 {
+        return join(call, Some(first));
+    }
+    if call.count() > 3 {
+        return Err(call.fail("With a table, 'Concat' takes a formula and a separator"));
+    }
+    let rows = call.rows_of(first)?;
+    let mut text = String::new();
+    for (index, row) in rows.iter().enumerate() {
+        let next = call.in_row(row, |call| {
+            let mut next = if index > 0 && call.count() > 2 {
+                call.text(2)?.into_owned()
+            } else {
+                String::new()
+            };
+            next.push_str(&call.text(1)?);
+            Ok::<_, FormulaError>(next)
+        })?;
+        call.spend(1)?;
+        text.push_str(&next);
+    }
+    give(text)
+}
+
+/// Joins the arguments. The rows of a table follow each other.
+fn join<'v>(call: Call<'v>, mut first: Option<Cow<'v, Value>>) -> Evaluated<'v> {
+    let mut text = String::new();
+    for index in 0..call.count() {
+        // Some authors write a text in single quotes. That is a name for the parser.
+        if let ExprKind::QuotedName(name) = &call.argument(index)?.kind {
+            text.push_str(name);
+            continue;
+        }
+        let value = match first.take() {
+            Some(value) => value,
+            None => call.value(index)?,
+        };
+        match &*value {
+            Value::Table(rows) => {
+                for row in rows {
+                    text.push_str(&crate::formula::convert::single(row).to_text());
+                }
+            }
+            value => text.push_str(&value.to_text()),
+        }
+        call.spend(text.len() / call.count().max(1))?;
+    }
+    call.spend(text.len())?;
+    give(text)
+}
+
+/// Blank when the text is not there. Capital letters count.
+fn find(call: Call<'_>) -> Evaluated<'_> {
+    if call.value(0)?.is_blank() || call.value(1)?.is_blank() {
+        return give(Value::Blank);
+    }
+    let (wanted, text) = (call.text(0)?, call.text(1)?);
+    let skipped = if call.count() > 2 {
+        start(&call, 2)?
+    } else {
+        0
+    };
+    let from = match text.char_indices().nth(skipped) {
+        Some((byte, _)) => byte,
+        None if skipped <= text.chars().count() => text.len(),
+        None => return Err(call.fail("The start is after the end of the text")),
+    };
+    let (before, after) = text.split_at_checked(from).unwrap_or((&text, ""));
+    let Some(place) = after.find(&*wanted) else {
+        return give(Value::Blank);
+    };
+    let between = after.get(..place).unwrap_or_default();
+    give(before.chars().count() + between.chars().count() + 1)
+}
+
+fn proper(text: &str) -> String {
+    let mut is_inside = false;
+    let mut result = String::with_capacity(text.len());
+    for c in text.chars() {
+        if is_inside {
+            result.extend(c.to_lowercase());
+        } else {
+            result.extend(c.to_uppercase());
+        }
+        is_inside = c.is_alphanumeric() || c == '\'';
+    }
+    result
+}
+
+fn split(call: Call<'_>) -> Evaluated<'_> {
+    let (text, separator) = (call.text(0)?, call.text(1)?);
+    // Each part is a value of its own.
+    call.spend(text.len())?;
+    let parts: Vec<Value> = if separator.is_empty() {
+        text.chars().map(|c| c.to_string().into()).collect()
+    } else {
+        text.split(&*separator).map(Value::from).collect()
+    };
+    give(Value::Table(parts))
+}
+
+/// Replaces each place, or only one when there is a number.
+fn substitute(call: Call<'_>) -> Evaluated<'_> {
+    let (text, old, new) = (call.text(0)?, call.text(1)?, call.text(2)?);
+    if old.is_empty() {
+        return give(text.into_owned());
+    }
+    let places = text.matches(&*old).count();
+    call.spend(places.saturating_mul(new.len()))?;
+    if call.count() < 4 {
+        return give(text.replace(&*old, &new));
+    }
+    let wanted = start(&call, 3)?;
+    let Some((place, _)) = text.match_indices(&*old).nth(wanted) else {
+        return give(text.into_owned());
+    };
+    let (before, after) = text.split_at_checked(place).unwrap_or((&text, ""));
+    let after = after.strip_prefix(&*old).unwrap_or(after);
+    give(format!("{before}{new}{after}"))
+}

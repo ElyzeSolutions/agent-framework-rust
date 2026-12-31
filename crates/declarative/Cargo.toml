@@ -1,0 +1,35 @@
+[package]
+name = "agent-framework-rust-declarative"
+description = "Agents and workflows from YAML for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_declarative"
+
+[dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-core.workspace = true
+# The order of the author is a part of a definition: tools, properties, lines of arguments.
+indexmap = "2"
+# The numbers of a formula: 0.1 + 0.2 is 0.3, as in PowerFx.
+rust_decimal = { version = "1.43", default-features = false, features = ["std"] }
+# YAML as a stream of events, so that a limit stops a document before it is in memory.
+saphyr-parser = "0.5"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+tracing.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-openai = { path = "../openai", default-features = false }
+agent-framework-rust-testkit.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "time"] }
+
+[lints]
+workspace = true

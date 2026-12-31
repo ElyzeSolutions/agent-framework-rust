@@ -260,8 +260,11 @@ impl Executor {
             executor_id: self.shared_id(),
             data,
         });
-        let result = to_result(work.await);
-        let done = scope.close();
+        let mut result = to_result(work.await);
+        let mut done = scope.close();
+        if let Some(done) = &mut done {
+            result = done.result(result);
+        }
         drop(open);
         board.emit(match &result {
             Ok(()) => WorkflowEvent::ExecutorCompleted {
@@ -291,7 +294,11 @@ impl Executor {
         let sources = vec![self.id().to_owned()];
         let scope = Scope::new(self, sources, request_id, board, facts, Span::none());
         let _open = Open(Arc::clone(&scope));
-        to_result(cancel(request, Context::new(scope)).await)
+        let result = to_result(cancel(request, Context::new(Arc::clone(&scope))).await);
+        match scope.close() {
+            Some(mut done) => done.result(result),
+            None => result,
+        }
     }
 
     /// The own state for a checkpoint. `None` when the executor keeps nothing. The runner calls it; a host with a runner of its own

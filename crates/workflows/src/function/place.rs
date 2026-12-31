@@ -5,18 +5,23 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::Waker;
 
 use agent_framework_core::Values;
-use agent_framework_core::types::{JsonMap, Result};
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tokio::sync::{oneshot, watch};
 
-use super::key::{self, Calls};
+use super::key::{self, Calls, Inside};
 use crate::checkpoint::checkpoint_error;
+use crate::graph::{canonical, sha256};
+use crate::run::SESSION;
 use crate::{BoxError, DataValue, RequestInfo, WorkflowCheckpoint, WorkflowEvent};
 
 const STEPS: &str = "_step_cache";
 const COUNTS: &str = "_step_cache_auto_request_info_counts";
 const MESSAGE: &str = "_original_message";
 const ANSWERS: &str = "_answers";
+const QUESTIONS: &str = "_questions";
+const INSIDE: &str = "_step_cache_inside";
 
 /// The kept result of a step.
 #[derive(Clone)]
@@ -24,6 +29,7 @@ pub(super) struct Kept {
     pub(super) value: Value,
     /// How many questions without an id the step asked. The next question then gets the same number as before.
     pub(super) asked: usize,
+    pub(super) inside: Inside,
 }
 
 /// Everything that a later run needs to go on.
@@ -33,6 +39,10 @@ pub(super) struct Replay {
     pub(super) state: JsonMap,
     pub(super) steps: BTreeMap<String, Kept>,
     pub(super) answers: BTreeMap<String, DataValue>,
+    /// The fingerprint of each question that was shown, by its id. An answer counts only for the question that its author saw.
+    pub(super) questions: BTreeMap<String, String>,
+    /// The session of an agent that got the open questions.
+    pub(super) owner: Option<String>,
     pub(super) requests: BTreeMap<String, RequestInfo>,
 }
 
@@ -43,6 +53,8 @@ impl Replay {
             state: JsonMap::new(),
             steps: BTreeMap::new(),
             answers: BTreeMap::new(),
+            questions: BTreeMap::new(),
+            owner: None,
             requests: BTreeMap::new(),
         }
     }
@@ -57,16 +69,28 @@ impl Replay {
         let counts: JsonMap = steps
             .map(|(key, one)| (key.clone(), one.asked.into()))
             .collect();
+        let with_inside = self
+            .steps
+            .iter()
+            .filter(|(_, one)| one.inside != Inside::default());
+        let insides: BTreeMap<&String, &Inside> =
+            with_inside.map(|(key, one)| (key, &one.inside)).collect();
         checkpoint.state.clone_from(&self.state);
         for (key, value) in [
             (STEPS, Value::Object(values)),
             (COUNTS, Value::Object(counts)),
             (MESSAGE, serde_json::to_value(&self.message)?),
             (ANSWERS, serde_json::to_value(&self.answers)?),
+            (QUESTIONS, serde_json::to_value(&self.questions)?),
+            (INSIDE, serde_json::to_value(insides)?),
         ] {
             checkpoint.state.insert(key.to_owned(), value);
         }
         checkpoint.pending_request_info_events = self.requests.clone();
+        if let Some(owner) = &self.owner {
+            let owner = owner.as_str().into();
+            checkpoint.metadata.insert(SESSION.to_owned(), owner);
+        }
         Ok(checkpoint)
     }
 
@@ -75,6 +99,9 @@ impl Replay {
         let mut take = |key: &str| state.remove(key).unwrap_or_default();
         let (values, counts) = (take(STEPS), take(COUNTS));
         let (message, answers) = (take(MESSAGE), take(ANSWERS));
+        let mut insides: BTreeMap<String, Inside> = read(take(INSIDE))?;
+        let questions = read(take(QUESTIONS))?;
+        let owner = checkpoint.metadata.get(SESSION);
         let Value::Object(values) = values else {
             return Err(checkpoint_error(
                 "The checkpoint has no kept results of steps. It is not from a function workflow.",
@@ -85,19 +112,32 @@ impl Replay {
             key::check(&key)?;
             let asked = counts.get(&key).and_then(Value::as_u64).unwrap_or(0);
             let asked = usize::try_from(asked).unwrap_or(0);
-            steps.insert(key, Kept { value, asked });
+            let inside = insides.remove(&key).unwrap_or_default();
+            let kept = Kept {
+                value,
+                asked,
+                inside,
+            };
+            steps.insert(key, kept);
         }
         Ok(Self {
             message: serde_json::from_value(message)?,
-            answers: match answers {
-                Value::Null => BTreeMap::new(),
-                answers => serde_json::from_value(answers)?,
-            },
+            answers: read(answers)?,
+            questions,
+            owner: owner.and_then(Value::as_str).map(str::to_owned),
             state,
             steps,
             requests: checkpoint.pending_request_info_events,
         })
     }
+}
+
+/// Reads a part of the state. An older checkpoint does not have each one.
+fn read<T: DeserializeOwned + Default>(value: Value) -> Result<T> {
+    if value.is_null() {
+        return Ok(T::default());
+    }
+    Ok(serde_json::from_value(value)?)
 }
 
 /// A checkpoint that waits for the storage. The run owns it, so it is saved also when its step is dropped.
@@ -112,6 +152,7 @@ pub(super) struct Active {
     /// The step, or a step inside of it, waits for an answer.
     asks: bool,
     asked: usize,
+    inside: Inside,
 }
 
 pub(super) struct Place {
@@ -154,6 +195,7 @@ impl Place {
             parent,
             asks: false,
             asked: 0,
+            inside: Inside::default(),
         };
         self.active.insert(id, step);
         id
@@ -163,10 +205,53 @@ impl Place {
         self.active.remove(&step);
     }
 
-    /// The number of questions without an id of a step, and whether it waits for an answer.
-    pub(super) fn asks_of(&self, step: u64) -> (usize, bool) {
-        let step = self.active.get(&step);
-        step.map_or((0, false), |step| (step.asked, step.asks))
+    /// The result of a step with everything that it did inside. `None` when it waits for an answer: then its result is not the real one.
+    pub(super) fn kept(&self, step: u64, value: Value) -> Option<Kept> {
+        let step = self.active.get(&step).filter(|step| !step.asks)?;
+        Some(Kept {
+            value,
+            asked: step.asked,
+            inside: step.inside.clone(),
+        })
+    }
+
+    /// A step started another one.
+    pub(super) fn enter_key(&mut self, step: Option<u64>, key: &str) {
+        self.change_line(step, |step| step.inside.steps.push(key.to_owned()));
+    }
+
+    /// Begins a question. Gives its answer when there is one.
+    ///
+    /// # Errors
+    ///
+    /// The id belongs to another question.
+    pub(super) fn answer_to(
+        &mut self,
+        step: Option<u64>,
+        id: &str,
+        question: &DataValue,
+    ) -> Result<Option<DataValue>> {
+        self.calls.ask(id)?;
+        self.change_line(step, |step| step.inside.questions.push(id.to_owned()));
+        let print = question.to_json().ok();
+        let print = print.map(|question| sha256(&canonical(&question)));
+        if let Some(answer) = self.replay.answers.get(id) {
+            let shown = self.replay.questions.get(id);
+            if shown.is_some() && shown != print.as_ref() {
+                return Err(Error::new(
+                    ErrorKind::InvalidValue,
+                    format!(
+                        "The question '{id}' changed after it was answered. Make the values of a question in a step, so they stay the \
+                         same."
+                    ),
+                ));
+            }
+            return Ok(Some(answer.clone()));
+        }
+        if let Some(print) = print {
+            self.replay.questions.insert(id.to_owned(), print);
+        }
+        Ok(None)
     }
 
     fn change_line(&mut self, step: Option<u64>, change: impl Fn(&mut Active)) {
@@ -228,6 +313,7 @@ pub(super) struct Run {
 
 impl Run {
     pub(super) fn new(name: Arc<str>, signature: String, replay: Replay) -> Self {
+        let calls = Calls::after(&replay.steps);
         Self {
             name,
             signature,
@@ -237,7 +323,7 @@ impl Run {
             place: Mutex::new(Place {
                 replay,
                 events: VecDeque::new(),
-                calls: Calls::default(),
+                calls,
                 saves: VecDeque::new(),
                 waker: None,
                 active: HashMap::new(),

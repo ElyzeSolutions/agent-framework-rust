@@ -27,6 +27,7 @@ uuid.workspace = true
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }
 agent-framework-rust-testkit.workspace = true
 regex.workspace = true
+tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 
 [lints]

@@ -1,5 +1,6 @@
 //! Puts a workflow together, edge by edge.
 
+use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 use agent_framework_core::telemetry::{Telemetry, features, mark_feature_used};
@@ -378,10 +379,8 @@ impl WorkflowBuilder {
             return Err(GraphProblem::Outputs(text.to_owned()).into_error());
         }
         for (kind, ids) in [("output", &outputs), ("intermediate", &intermediates)] {
-            let double: std::collections::BTreeSet<&String> = ids
-                .iter()
-                .filter(|id| ids.iter().filter(|other| other == id).count() > 1)
-                .collect();
+            let mut seen = HashSet::new();
+            let double: BTreeSet<&String> = ids.iter().filter(|id| !seen.insert(*id)).collect();
             if !double.is_empty() {
                 let text = format!("Duplicate {kind} executor designation(s): {}", list(double));
                 return Err(GraphProblem::Outputs(text).into_error());

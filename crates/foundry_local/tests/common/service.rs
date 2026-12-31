@@ -359,7 +359,7 @@ pub fn add_call(is_streamed: bool) -> HttpReply {
     completion(message, is_streamed, "tool_calls")
 }
 
-fn completion(mut message: Value, is_streamed: bool, finish_reason: &str) -> HttpReply {
+pub fn completion(mut message: Value, is_streamed: bool, finish_reason: &str) -> HttpReply {
     message["role"] = "assistant".into();
     let usage = json!({"prompt_tokens": 5, "completion_tokens": 3, "total_tokens": 8});
     let mut body = json!({

@@ -119,7 +119,7 @@ impl Folders {
 impl Drop for Folders {
     fn drop(&mut self) {
         if let Err(error) = self.remove_all() {
-            tracing::warn!(%error, "the files of a Hyperlight sandbox could not be removed");
+            tracing::warn!(kind = %error.kind(), "the files of a Hyperlight sandbox could not be removed");
         }
     }
 }

@@ -7,13 +7,13 @@ mod service;
 
 use std::sync::Arc;
 
-use agent_framework_core::types::JsonMap;
-use agent_framework_core::{ChatOptions, Environment};
+use agent_framework_core::types::{JsonMap, Message};
+use agent_framework_core::{ChatClient as _, ChatOptions, ChatRequest, Delivery, Environment};
 use agent_framework_foundry_local::FoundryLocalClient;
-use agent_framework_testkit::FakeTransport;
+use agent_framework_testkit::{FakeTransport, check_no_local_call};
 use serde_json::{Value, json};
 
-use service::{FakeService, URL, build, exchange, hello, lazy, of, refused, run, send};
+use service::{FakeService, URL, build, completion, exchange, hello, lazy, of, refused, run, send};
 
 fn extra(value: Value) -> ChatOptions {
     let Value::Object(extra) = value else {
@@ -73,6 +73,23 @@ fn a_loaded_model_does_not_wait_for_another_one() {
         gate.open.notify_one();
         loading.await.unwrap().unwrap();
     });
+}
+
+/// The service cut the answer, so nobody runs the call in it.
+#[test]
+fn a_call_of_an_answer_without_a_good_end_does_not_run() {
+    for (delivery, is_streamed) in [(Delivery::Streamed, true), (Delivery::Whole, false)] {
+        let function = json!({"name": "add", "arguments": "{}"});
+        let call = json!({"index": 0, "id": "c1", "type": "function", "function": function});
+        let reply = completion(json!({"tool_calls": [call]}), is_streamed, "length");
+        let server = FakeTransport::new().otherwise(reply);
+        run(async {
+            let client = lazy(&FakeService::running(), &server).await;
+            let request = ChatRequest::new(vec![Message::user("Hi")], ChatOptions::default());
+            let answer = client.respond(request.with_delivery(delivery));
+            check_no_local_call(answer).await.unwrap_err();
+        });
+    }
 }
 
 #[test]

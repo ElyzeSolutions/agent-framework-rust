@@ -96,11 +96,15 @@ impl Executor {
 
     /// The answer for a failure. The usual one says only what cannot hold data of the program.
     fn failure(&self, error: &HyperlightError) -> Vec<Content> {
-        if matches!(
-            error,
-            HyperlightError::Unavailable(_) | HyperlightError::Input(_)
-        ) {
-            tracing::error!(%error, "the code did not run");
+        // The reason can hold data of the program, so the log does not have it.
+        match error {
+            HyperlightError::Unavailable(_) => {
+                tracing::error!("Hyperlight is not available, so the code did not run");
+            }
+            HyperlightError::Input(_) => {
+                tracing::error!("the files for the code cannot be used, so it did not run");
+            }
+            _ => {}
         }
         let details = if self.detailed_errors {
             error.to_string()

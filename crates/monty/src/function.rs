@@ -85,8 +85,9 @@ impl Executor {
 
     /// The answer for a failure. The usual one says only what cannot hold data of the program.
     fn failure(&self, error: &MontyError) -> Vec<Content> {
-        if let MontyError::Unavailable(reason) = error {
-            tracing::error!(reason, "Monty is not available");
+        // The reason can hold data of the program, so the log does not have it.
+        if matches!(error, MontyError::Unavailable(_)) {
+            tracing::error!("Monty is not available, so the code did not run");
         }
         let details = if self.detailed_errors {
             Some(error.to_string())

@@ -10,6 +10,7 @@ cargo test --locked
 ```
 
 `rust-toolchain.toml` names the Rust version. The checks of all features need the library of DuckDB and load the SDK of Foundry Local.
+The feature `wasm` of Hyperlight is not in them, because it needs a build of its own: [hyperlight.md](hyperlight.md).
 
 ```bash
 .github/features.sh agent-framework-rust-openai    # one crate alone, without and with its default features; without a name: each crate
@@ -17,8 +18,6 @@ cargo deny check                                   # licences and known problems
 ```
 
 [releasing.md](releasing.md) explains a release and the parts of a new crate.
-
-The feature `wasm` of Hyperlight needs a special build: [hyperlight.md](hyperlight.md).
 
 ## Rules for the code
 

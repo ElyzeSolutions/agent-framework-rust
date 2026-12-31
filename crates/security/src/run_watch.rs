@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use agent_framework_core::transcript::{Entry, MessageKey, MessageList, Origin};
 use agent_framework_core::types::{
-    ChatResponse, ChatResponseUpdate, Content, ContentKind, Error, ErrorKind, Message, Result,
+    ChatResponse, ChatResponseUpdate, Content, ContentKind, Error, ErrorKind, Message, Result, Role,
 };
 use agent_framework_core::{
     BoxFuture, ChatContext, Middleware, MiddlewareFuture, Next, Session, StreamWatch, Turn, keys,
@@ -75,12 +75,11 @@ impl<'a> Round<'a> {
         match &entry.origin {
             // A middleware of the program adds it, and it is gone after the call.
             Origin::ThisCall => Ok(()),
-            Origin::Run => self.reader.cover([message]),
+            Origin::Run => own(&mut self.reader, message),
             // The loop has it already, so the start of the run read it.
             Origin::Input if self.turn.is_none() => self.reader.cover([message]),
-            // What a failed run of this session left. Its label was written before.
             Origin::History(id) if **id == *keys::SETTLEMENT && is_restored => {
-                self.reader.cover([message])
+                own(&mut self.reader, message)
             }
             Origin::Input => {
                 self.strangers.push(message);
@@ -222,6 +221,7 @@ impl Middleware<ChatContext> for RunWatch {
             next.run(context).await?;
             let watch = ReplyWatch {
                 scope: self.scope.clone(),
+                has_work_of_service: false,
             };
             context.change_reply(|reply| reply.watch(watch));
             Ok(())
@@ -232,6 +232,8 @@ impl Middleware<ChatContext> for RunWatch {
 /// Reads a reply before a tool of it can start.
 struct ReplyWatch {
     scope: Scope,
+    /// The label has the work of the service in this reply already.
+    has_work_of_service: bool,
 }
 
 /// The label of work that a service did itself. The defaults for the tools of the program say nothing about it: a stranger wrote the
@@ -240,7 +242,34 @@ fn of_service() -> Label {
     Label::new(Integrity::Untrusted, Confidentiality::Private)
 }
 
+/// Reads a message that this conversation made. A reply was read when it came, and the tracker saw each result. So nothing changes,
+/// unless somebody else put the message there.
+pub(crate) fn own(reader: &mut Reader<'_>, message: &Message) -> Result<()> {
+    if reader.is_known(message)? {
+        return Ok(());
+    }
+    if has_work_of_service(message) {
+        reader.news.labels.push(of_service());
+    }
+    reader.claimed(message)?;
+    reader.cover([message])
+}
+
 impl ReplyWatch {
+    /// Reads a part before anybody gets it. A reader can stop here, and then the session keeps the part.
+    fn see(&mut self, update: &ChatResponseUpdate) -> Result<()> {
+        if self.has_work_of_service || !update.contents.iter().any(is_hosted) {
+            return Ok(());
+        }
+        let labels = vec![of_service()];
+        self.scope.learn_more(News {
+            labels,
+            ..News::default()
+        })?;
+        self.has_work_of_service = true;
+        Ok(())
+    }
+
     fn read(&self, response: &ChatResponse) -> Result<()> {
         let mut news = News::default();
         for message in &response.messages {
@@ -258,10 +287,30 @@ impl ReplyWatch {
 }
 
 impl StreamWatch<ChatResponseUpdate, ChatResponse> for ReplyWatch {
+    fn update(&mut self, update: ChatResponseUpdate) -> BoxFuture<'_, Result<ChatResponseUpdate>> {
+        let end = self.see(&update).map(|()| update);
+        Box::pin(std::future::ready(end))
+    }
+
     fn end(&mut self, end: Result<ChatResponse>) -> BoxFuture<'_, Result<ChatResponse>> {
         let end = end.and_then(|response| self.read(&response).map(|()| response));
         Box::pin(std::future::ready(end))
     }
+}
+
+/// The same for a message. The results of the tools of this conversation are messages of a tool.
+fn has_work_of_service(message: &Message) -> bool {
+    let is_result = |content: &Content| {
+        matches!(
+            content.kind,
+            ContentKind::FunctionResult(_)
+                | ContentKind::ShellResult(_)
+                | ContentKind::ComputerResult(_)
+        )
+    };
+    let is_of_tool = message.role == Role::TOOL;
+    let mut contents = message.contents.iter();
+    contents.any(|content| is_hosted(content) && !(is_of_tool && is_result(content)))
 }
 
 /// Work that the service did itself. The model read its result, and nobody here could hide it. A kind that is not known counts too.

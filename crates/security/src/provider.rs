@@ -12,7 +12,7 @@ use agent_framework_core::{
 
 use crate::memory::hashes;
 use crate::replay::Reader;
-use crate::run_watch::{RunWatch, Sources};
+use crate::run_watch::{RunWatch, Sources, own};
 use crate::{Label, LabelTracker, PolicyEnforcer, SECURITY_INSTRUCTIONS, Scope};
 
 const ID: &str = "secure_agent";
@@ -154,6 +154,23 @@ impl SecureAgent {
         }
         scope.cover(covered)
     }
+
+    /// Reads the answer of a run. A middleware around the model can have put something into it that no reply had.
+    fn read_answer(&self, session: &Session, messages: &[Message]) -> Result<()> {
+        let scope = self.scope(session);
+        if !scope.has_label()? {
+            return Ok(());
+        }
+        let mut reader = Reader::new(&scope, session)?;
+        for message in messages {
+            own(&mut reader, message)?;
+        }
+        let news = reader.news;
+        if news.labels.is_empty() {
+            return scope.cover(news.covered);
+        }
+        scope.learn_more(news).map(drop)
+    }
 }
 
 impl ContextProvider for SecureAgent {
@@ -185,7 +202,7 @@ impl ContextProvider for SecureAgent {
     }
 
     fn after_run<'a>(&'a self, turn: &'a FinishedTurn) -> BoxFuture<'a, Result<()>> {
-        let end = self.remember(&turn.session, &turn.answer.messages);
+        let end = self.read_answer(&turn.session, &turn.answer.messages);
         Box::pin(std::future::ready(end))
     }
 }

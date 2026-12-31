@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use agent_framework_core::Values;
-use agent_framework_core::types::{Error, Result};
+use agent_framework_core::types::{Error, ErrorKind, Result};
 use tokio::sync::Mutex;
 
 use super::answer::{Listed, Page, one_skill};
@@ -13,6 +13,7 @@ use super::skill::Shared;
 use super::{Setup, wrong};
 use crate::McpError;
 use crate::link::McpRequest;
+use crate::result::size_within;
 use crate::skills::{INVALID_PARAMS, RESOURCE_NOT_FOUND};
 
 struct Loaded {
@@ -60,6 +61,9 @@ impl List {
         let limits = &self.setup.limits;
         let (mut skills, mut places) = (Vec::new(), HashSet::new());
         let (mut end, mut scope, mut cursor) = (None, None, None);
+        // Each answer has this limit, and all pages together have the same one, as in the lists of tools.
+        let limit = self.setup.server.core().settings.max_response_bytes.get();
+        let mut bytes_left = limit;
         for _ in 0..limits.pages {
             let request = McpRequest::ListSkills { cursor };
             let server = self.setup.server.core();
@@ -73,6 +77,12 @@ impl List {
                     "Skill discovery exceeds the maximum allowed skill count ({limit})."
                 )));
             }
+            let Some(bytes) = size_within(&answer, bytes_left) else {
+                let cause = McpError::TooLarge { limit };
+                let text = format!("Failed to load skills: {cause}");
+                return Err(cause.into_error(ErrorKind::InvalidValue, text));
+            };
+            bytes_left -= bytes;
             let page = Page::read(answer)?;
             let of_page = page.terms.cache_scope;
             let of_page = self.setup.scope_of(of_page, self.has_key, "skills/list")?;

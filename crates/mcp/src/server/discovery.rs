@@ -78,6 +78,23 @@ impl Core {
         self.load(connection, kinds, true).await
     }
 
+    /// The definitions of the tools as the server gives them now. Nothing is kept or left out.
+    pub(crate) async fn definitions(
+        self: &Arc<Self>,
+        connection: &Arc<Connection>,
+    ) -> Result<Vec<JsonMap>> {
+        let open = self.open(connection).await?;
+        let tools = self.list(&open, RemoteKind::Tool).await;
+        tools.map_err(|stop| match stop {
+            Stop::Failed(error) => error,
+            Stop::Lost { cause, .. } => {
+                let text = "Failed to load tools - connection lost.";
+                cause.into_error(ErrorKind::ToolExecution, text)
+            }
+            Stop::Replaced => failed("The connection changed while the tools loaded."),
+        })
+    }
+
     async fn load(
         self: &Arc<Self>,
         connection: &Arc<Connection>,

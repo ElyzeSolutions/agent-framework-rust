@@ -16,15 +16,63 @@ pub trait TokenCredential: Send + Sync {
     /// Returns a token for this scope, without the word `Bearer`.
     fn token<'a>(&'a self, scope: &'a str) -> BoxFuture<'a, Result<String, CredentialError>>;
 
-    /// Returns a token for this scope in one tenant. A credential that knows only one tenant needs no code for it: the default asks
-    /// for a token of that tenant.
+    /// Returns a token for this scope in one tenant.
+    ///
+    /// The default is an error, because a token of another tenant is a wrong one. A credential that passes its calls to another one must
+    /// pass on this call too. For one that signs in to only one tenant, see [`OneTenant`].
     fn token_of_tenant<'a>(
         &'a self,
         scope: &'a str,
         tenant: &'a str,
     ) -> BoxFuture<'a, Result<String, CredentialError>> {
-        let _ = tenant;
-        self.token(scope)
+        let _ = (scope, tenant);
+        Box::pin(async { Err(no_tenant()) })
+    }
+}
+
+/// The error of a credential that does not know tenants.
+pub(crate) fn no_tenant() -> CredentialError {
+    "the credential cannot choose a tenant: implement `token_of_tenant` (or `fetch_of_tenant`), or name its only tenant with `OneTenant`"
+        .into()
+}
+
+/// Says in which tenant a credential signs in. A token for that tenant is the token of the credential, and each other tenant is an error.
+///
+/// ```
+/// use agent_framework_transport::{OneTenant, token_from};
+///
+/// let credential = token_from(|| async { Ok("a token".to_owned()) });
+/// let credential = OneTenant::new("00000000-0000-0000-0000-000000000000", credential);
+/// ```
+pub struct OneTenant<C> {
+    tenant: String,
+    credential: C,
+}
+
+impl<C: TokenCredential> OneTenant<C> {
+    /// This credential signs in to this tenant. Write the tenant as the caller does: Purview uses its id, and not its domain.
+    pub fn new(tenant: impl Into<String>, credential: C) -> Self {
+        Self {
+            tenant: tenant.into(),
+            credential,
+        }
+    }
+}
+
+impl<C: TokenCredential> TokenCredential for OneTenant<C> {
+    fn token<'a>(&'a self, scope: &'a str) -> BoxFuture<'a, Result<String, CredentialError>> {
+        self.credential.token(scope)
+    }
+
+    fn token_of_tenant<'a>(
+        &'a self,
+        scope: &'a str,
+        tenant: &'a str,
+    ) -> BoxFuture<'a, Result<String, CredentialError>> {
+        if tenant.eq_ignore_ascii_case(&self.tenant) {
+            return self.credential.token(scope);
+        }
+        Box::pin(async { Err("the credential signs in to another tenant".into()) })
     }
 }
 

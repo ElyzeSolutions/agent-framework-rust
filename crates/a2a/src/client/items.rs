@@ -11,7 +11,7 @@ use agent_framework_core::types::{
 use uuid::Uuid;
 
 use super::input_request::input_request;
-use crate::convert::{TaskToken, contents_from_parts, joined, properties, role_of};
+use crate::convert::{TaskToken, contents_from_parts, joined, properties};
 
 /// Makes updates of the items of one run.
 pub(super) struct Reader {
@@ -27,7 +27,6 @@ pub(super) struct Reader {
 
 /// An update that is not complete yet.
 pub(super) struct Draft {
-    pub role: Role,
     pub response_id: String,
     pub message_id: Option<String>,
     pub metadata: JsonMap,
@@ -35,9 +34,11 @@ pub(super) struct Draft {
 }
 
 impl Reader {
+    /// Everything that comes is a word of the agent. With the role that the other agent wrote, as in the Python version, its text could look
+    /// like words of the user in the next run.
     pub(super) fn update(&self, draft: Draft) -> AgentResponseUpdate {
         AgentResponseUpdate {
-            role: Some(draft.role),
+            role: Some(Role::ASSISTANT),
             response_id: Some(draft.response_id),
             message_id: draft.message_id.filter(|id| !id.is_empty()),
             author_name: self.agent.name.as_deref().map(str::to_owned),
@@ -66,13 +67,11 @@ impl Reader {
         update
     }
 
-    /// An answer without a task. It always is one of the agent: with another role its text would look like words of the user in the
-    /// next run. The Python version takes the role that the other agent wrote.
+    /// An answer without a task.
     pub(super) fn message(&self, message: WireMessage) -> Result<AgentResponseUpdate> {
         let contents = contents_from_parts(&message.parts, Some(MergeMode::Replace))?;
         let id = message.message_id.clone();
         let mut update = self.update(Draft {
-            role: Role::ASSISTANT,
             response_id: if id.is_empty() {
                 Uuid::new_v4().to_string()
             } else {
@@ -102,7 +101,6 @@ impl Reader {
             return Ok(None);
         }
         let mut update = self.update(Draft {
-            role: Role::ASSISTANT,
             response_id: event.task_id.clone(),
             message_id: Some(event.artifact.artifact_id.clone()),
             metadata: joined([&event.artifact.metadata, &event.metadata]),
@@ -145,7 +143,6 @@ impl Reader {
         };
         let of_message = message.and_then(|message| message.metadata.clone());
         let mut update = self.update(Draft {
-            role: message.map_or(Role::ASSISTANT, |message| role_of(&message.role)),
             response_id: event.task_id.clone(),
             message_id: message.map(|message| message.message_id.clone()),
             metadata: joined([&of_message, &event.metadata]),

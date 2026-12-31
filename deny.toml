@@ -9,13 +9,15 @@ allow = ["Apache-2.0", "BSD-3-Clause", "CDLA-Permissive-2.0", "ISC", "MIT", "Uni
 confidence-threshold = 0.93
 # Only the optional DuckDB driver brings it. CC0-1.0 gives all rights away.
 exceptions = [
-    { crate = "tiny-keccak", allow = ["CC0-1.0"] },
-    # Only the build script of the optional SDK of Foundry Local uses these three, to unpack its native library.
-    { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },
-    { crate = "ppmd-rust", allow = ["CC0-1.0", "MIT-0"] },
-    { crate = "zstd-sys", allow = ["BSD-2-Clause"] },
-    # Only the optional pool of Monty brings it, and only on Windows. The exception of LLVM takes nothing away from Apache-2.0.
-    { crate = "winx", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "tiny-keccak", allow = ["CC0-1.0"] },
+  # The Boost licence is as free as MIT. The Redis client brings this crate.
+  { crate = "xxhash-rust", allow = ["BSL-1.0"] },
+  # Only the build script of the optional SDK of Foundry Local uses these three, to unpack its native library.
+  { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },
+  { crate = "ppmd-rust", allow = ["CC0-1.0", "MIT-0"] },
+  { crate = "zstd-sys", allow = ["BSD-2-Clause"] },
+  # Only the optional pool of Monty brings it, and only on Windows. The exception of LLVM takes nothing away from Apache-2.0.
+  { crate = "winx", allow = ["Apache-2.0 WITH LLVM-exception"] },
 ]
 private = { ignore = true }
 

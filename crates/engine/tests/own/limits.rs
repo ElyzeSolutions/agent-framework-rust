@@ -3,11 +3,14 @@
 use std::num::NonZero;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use agent_framework_core::types::JsonMap;
 use agent_framework_core::{CallPurpose, FinalReason, Tool, ToolContext, ToolMode};
 use agent_framework_engine::RunEnd;
-use agent_framework_testkit::{FakeClient, Play, answer, contents, options, results, say};
+use agent_framework_testkit::{
+    FakeClient, ManualClock, Play, answer, contents, options, results, say, tool,
+};
 use serde_json::json;
 
 use super::{call, gives};
@@ -31,6 +34,31 @@ async fn an_exact_limit_gives_places_in_the_order_of_the_model() {
     let refused = refused.as_function_result().unwrap();
     assert_eq!(refused.exception, None, "nothing failed");
     assert_eq!(client.calls(), 2);
+}
+
+/// A transport starts no request after the deadline. The answer that ends the run must still come.
+#[tokio::test]
+async fn the_last_call_after_the_time_limit_has_no_deadline() {
+    let clock = ManualClock::new();
+    let work = tool("work", &[], {
+        let clock = clock.clone();
+        move |_| {
+            clock.advance(Duration::from_secs(10));
+            "ok".to_owned()
+        }
+    });
+    let client = FakeClient::new([answer(vec![call("1", "work")])]).with_final(say("done"));
+    let play = Play::new(&client, options(std::slice::from_ref(&work))).config(|config| {
+        config.limits.time = Some(Duration::from_secs(5));
+        config.clock = Arc::new(clock);
+    });
+    let answer = play.whole().await.unwrap();
+    assert_eq!(answer.end, RunEnd::Limited(FinalReason::Time));
+    let requests = client.requests();
+    let deadlines = requests
+        .iter()
+        .map(|request| request.call.deadline.is_some());
+    assert_eq!(deadlines.collect::<Vec<_>>(), [true, false]);
 }
 
 #[tokio::test]

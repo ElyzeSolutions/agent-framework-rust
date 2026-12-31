@@ -6,7 +6,9 @@ mod blocked;
 mod forged;
 mod hosted;
 mod legacy;
+mod namespaces;
 mod policy;
+mod queue;
 mod reused_ids;
 mod stored;
 mod surfaces;
@@ -19,6 +21,11 @@ use agent_framework_core::Tool;
 use agent_framework_testkit::{FakeClient, Reply};
 
 use crate::support::*;
+
+/// `require_confirmation=False`
+fn unconfirmed() -> AgUiOptions {
+    AgUiOptions::new().confirm(false)
+}
 
 /// `_build_weather_approval_endpoint`: the agent has asked if it may look at the weather in Seattle.
 struct Weather {

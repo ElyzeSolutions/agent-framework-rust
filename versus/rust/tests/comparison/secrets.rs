@@ -6,6 +6,7 @@
 use std::io;
 use std::sync::{Arc, Mutex};
 
+use agent_framework_testkit::in_another_process;
 use serde_json::{Map, Value};
 use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::fmt::format::FmtSpan;
@@ -235,6 +236,11 @@ impl<'a> MakeWriter<'a> for Lines {
 
 #[test]
 fn no_private_text_is_in_a_log_line_without_the_switch() {
+    // `tracing` keeps for all threads which lines somebody reads. Another test that ends its reader could switch these off.
+    let test = "secrets::no_private_text_is_in_a_log_line_without_the_switch";
+    if !in_another_process(test, &[]) {
+        return;
+    }
     let mut found = Vec::new();
     for (name, scenario) in marked(None) {
         let lines = Lines::default();

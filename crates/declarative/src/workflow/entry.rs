@@ -65,7 +65,7 @@ fn begin(shared: &Shared, ctx: Place, input: &DataValue) -> Result<()> {
 
 fn fresh(shared: &Shared, inputs: Record) -> Result<WorkflowState> {
     let state = WorkflowState::with_limits(inputs, shared.limits)?;
-    Ok(state.allowed_values(shared.values.clone()))
+    Ok(shared.around(state))
 }
 
 /// The last message of the user is the input of this turn. The others are the conversation before it: the action of an agent adds the

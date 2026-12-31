@@ -8,8 +8,9 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, ChatResponse, ChatResponseUpdate, JsonMap, Result,
 };
 use agent_framework_core::{
-    Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatContext, ChatOptions, Middleware,
-    MiddlewareFuture, Next, OwnState, RunLease, RunRequest, Session, StateId, StreamWatch, Tool,
+    Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatContext, ChatOptions, HostNote,
+    Middleware, MiddlewareFuture, Next, OwnState, RunLease, RunRequest, Session, StateId,
+    StreamWatch, Tool,
 };
 use serde_json::Value;
 
@@ -160,6 +161,10 @@ impl Agent for FoundryAgent {
 
     fn history_keys(&self) -> Vec<String> {
         self.agent.history_keys()
+    }
+
+    fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        self.agent.note(session, note)
     }
 
     fn keeps_state(&self) -> bool {

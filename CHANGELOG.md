@@ -12,12 +12,14 @@
 - Conditions for compaction: `when` and `until` say when a strategy starts and when it has done enough, and `run_when` gives a condition to any strategy.
 - Filters for what a history saves and gives (`History::filter_input`, `filter_answers`, `filter_loaded`) and for what one context provider sees (`FilteredProvider`). `ProvidedAgent` puts context providers around any agent.
 - Embeddings, vector stores, filters and search as a tool, with a store in memory and conformance tests for the author of a store. Answers and embeddings can be kept in the same shared cache.
+- Decisions: closed questions with probabilities as answers, with a client for the Decisions API of OpenAI. The questions can come from a Rust type, and the answers become a value of it.
 - Evaluations: checks of answers in the program, a trait for services that score, gates for a build, and runs of an agent with test questions.
 - Settings of a client or a store from the program, a `.env` file and the environment, with secrets that no log shows.
 - Long-term memory with Mem0 as a context provider, for the platform and for a server of your own.
 - Policies of Microsoft Purview as a middleware for an agent and for model calls. A forbidden prompt does not reach the model, and a forbidden answer does not reach the reader.
 - Clients for images, speech to text, text to speech, files and vector stores, also at OpenAI and at Azure.
 - Live sessions with sound and text over one web socket, at OpenAI and at Azure. A transport of your own can open the web socket. A layer runs the tools that the model calls, while the person and the model go on.
+- Several calls of one answer that a history has as several messages go out as one message to Chat Completions and Mistral, and as one turn to Gemini. These services refuse a call whose result does not follow directly.
 - Tools check the limits of a Rust type, for example `#[schemars(range(min = 1))]`, before they run.
 - `ChatOptions` can be saved as JSON and read again. `FileData` can be saved to a file.
 - Spans and measurements for images, speech, files and live sessions (`ObservedMedia`), one span for each answer in a live session.
@@ -44,7 +46,8 @@
 - Foundry Local: a client for models on this computer. The program brings the way to the service, or the feature `sdk` does.
 - `execute_code` in Monty, an interpreter for a part of Python without access to the computer, and in Hyperlight, a small virtual machine. Files, network, tools, time, memory and output have rules and limits. The program brings the interpreter or the machine, or the features `pool` of Monty and `wasm` of Hyperlight do, and without one the code does not run.
 - Tools, prompts, skills, sampling and questions of MCP servers over HTTP and child processes, with a sign-in for each person, limits, long tasks and tools that the model loads when it needs them. A program can list resources and templates and ask for values of an argument. The feature `mcp-oauth` signs a person in at the server itself.
-- AG-UI: an agent or a workflow for a screen, with streams of events, shared state, approvals, tools of the screen, stored conversations and surfaces of A2UI. The endpoint works with every web framework, and the feature `axum` has a route. One person never sees or stops the work of another one. A chat client for such an endpoint is there too.
+- `Agent::note` and `ContextProvider::note`: a host tells an agent which messages it kept itself and which questions a person closed. The security labels of a stored conversation stay right with it, also when a run fails.
+- AG-UI: an agent or a workflow for a screen, with streams of events, shared state, approvals, tools of the screen, stored conversations and surfaces of A2UI. The endpoint works with every web framework, and the feature `axum` has a route. One person never sees or stops the work of another one, and a conversation has one run at a time. A chat client for such an endpoint is there too.
 - A person who approves a call sees which arguments the program sets, for example with `force_values` of an MCP server. The text is "set by the program", and the value of the model is not shown.
 - A local shell for an agent, with one session or a new shell for each command, a policy, limits of the output, an approval and a hook. A stopped or dropped run ends everything that the command started.
 - A local shell can get only the variables of the program that you name (`LocalShellOptions::inherit`). A command does not run when its working directory is gone.
@@ -63,4 +66,7 @@
 - The Responses host in Microsoft Foundry takes toolboxes (`ResponsesHost::offer_toolboxes`): each answer opens them for its own caller, asks for a consent when one is needed, and ends the connections. It also binds each session to its hosted user.
 - Agents as a bot of Telegram: functions for the JSON of the Bot API, a bot client that shows its token nowhere, and a server for the webhook with a secret, a rule for the chats, sessions for each person, limits, and answers that grow in the chat.
 - Agents behind the chat window of OpenAI ChatKit: the JSON of threads, items and events, a converter from the items of a thread to messages, and events for the browser from the answer of an agent.
+- Workflows from YAML: `formula_limits` of a `WorkflowFactory` sets the most characters and levels of a formula.
+- Formulas of YAML: dates and times (`Now`, `Date`, `DateAdd`, `DateDiff`, `Weekday` and others), formats for dates and numbers in `Text`,
+  and languages in `Text`, `Value` and `DateValue`. `FormulaClock` sets the clock and the time zone.
 - Hosts in Microsoft Foundry: one server can have several protocols for one agent, and refuses a second agent. `bind_hosted_user` binds a session to the first user of it, and refuses it for another one.

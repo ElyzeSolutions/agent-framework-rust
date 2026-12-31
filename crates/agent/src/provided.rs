@@ -7,8 +7,8 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, ContentKind, Error, ErrorKind, Message, Result,
 };
 use agent_framework_core::{
-    Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatOptions, ContextProvider, OwnState,
-    RunRequest, StateId, StreamWatch, Tool, Turn,
+    Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatOptions, ContextProvider, HostNote,
+    OwnState, RunRequest, Session, StateId, StreamWatch, Tool, Turn,
 };
 
 use crate::providers::with_additions;
@@ -86,8 +86,7 @@ impl Agent for ProvidedAgent {
     }
 
     fn provider_keys(&self) -> Vec<String> {
-        let own = self.providers.iter().map(|one| one.id().to_owned());
-        self.next.provider_keys().into_iter().chain(own).collect()
+        [self.next.provider_keys(), self.providers.keys()].concat()
     }
 
     fn own_state(&self) -> Option<&dyn OwnState> {
@@ -119,6 +118,11 @@ impl Agent for ProvidedAgent {
 
     fn history_keys(&self) -> Vec<String> {
         self.next.history_keys()
+    }
+
+    fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        self.next.note(session, note)?;
+        self.providers.note(session, note)
     }
 }
 

@@ -9,8 +9,8 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{
     Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatClient, ChatOptions, ChatRequest,
-    ChatStream, ClientInfo, OwnState, ResponseStream, RunRequest, StateId, StreamWatch, Tool,
-    share,
+    ChatStream, ClientInfo, HostNote, OwnState, ResponseStream, RunRequest, Session, StateId,
+    StreamWatch, Tool, share,
 };
 use serde_json::Value;
 use tracing::{Level, debug, error, trace};
@@ -103,6 +103,10 @@ impl Agent for LoggedAgent {
 
     fn history_keys(&self) -> Vec<String> {
         self.0.history_keys()
+    }
+
+    fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        self.0.note(session, note)
     }
 
     fn own_state(&self) -> Option<&dyn OwnState> {
@@ -208,6 +212,17 @@ impl Watch {
         debug!(count, "{}: completed.", self.work_name);
     }
 
+    /// The work is done, and this came out.
+    pub(crate) fn answered(&mut self, answer: impl FnOnce() -> String) {
+        self.is_over = true;
+        if self.has_content {
+            // Safe in a log: `answer` runs only when the switch for private data is on.
+            trace!(messages = answer(), "{}: completed.", self.work_name);
+        } else {
+            debug!("{}: completed.", self.work_name);
+        }
+    }
+
     pub(crate) fn failed(&mut self, error: &Error) {
         self.is_over = true;
         let work_name = self.work_name;
@@ -240,14 +255,8 @@ impl<U: Told + Send + 'static, F: Told + Send + 'static> StreamWatch<U, F> for W
     }
 
     fn end(&mut self, end: Result<F>) -> BoxFuture<'_, Result<F>> {
-        self.is_over = true;
-        let work_name = self.work_name;
         match &end {
-            Ok(answer) if self.has_content => {
-                // Safe in a log: `told` runs only when the switch for private data is on.
-                trace!(messages = answer.told(), "{work_name}: completed.");
-            }
-            Ok(_) => debug!("{work_name}: completed."),
+            Ok(answer) => self.answered(|| answer.told()),
             Err(error) => self.failed(error),
         }
         Box::pin(std::future::ready(end))

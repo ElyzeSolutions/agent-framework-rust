@@ -159,7 +159,8 @@ impl Files {
         history_item_ids: Vec<String>,
     ) -> StoreResult<()> {
         let id = id_of(&response).to_owned();
-        if self.is_live(&id) {
+        // The id of a deleted answer is not free again, because its items can still be a part of other answers.
+        if self.answer(&id).exists() || self.mark(&id).exists() {
             return Err(exists());
         }
         let conversation = conversation_of(&response).map(str::to_owned);
@@ -170,10 +171,6 @@ impl Files {
         };
         write(&self.index(&id), &index)?;
         self.write_answer(&id, response)?;
-        match fs::remove_file(self.mark(&id)) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(failed(&error)),
-            _ => {}
-        }
         if let Some(conversation) = conversation {
             let path = self.path("conversations", &conversation, ".json");
             let mut saved: Conversation = read(&path)?.unwrap_or_default();
@@ -222,8 +219,24 @@ impl Files {
         if !self.is_live(id) {
             return Ok(false);
         }
-        let marked = fs::write(self.mark(id), "deleted");
-        marked.map(|()| true).map_err(|error| failed(&error))
+        fs::write(self.mark(id), "deleted").map_err(|error| failed(&error))?;
+        // The answer is gone now. A name that stays in the list of its conversation is only slower to read.
+        if let Err(error) = self.leave_conversation(id) {
+            tracing::warn!(kind = ?error.kind(), "A deleted response stays in the list of its conversation");
+        }
+        Ok(true)
+    }
+
+    /// Takes an answer out of the list of its conversation.
+    fn leave_conversation(&self, id: &str) -> StoreResult<()> {
+        let answer: Option<JsonMap> = read(&self.answer(id))?;
+        let Some(conversation) = answer.as_ref().and_then(conversation_of) else {
+            return Ok(());
+        };
+        let path = self.path("conversations", conversation, ".json");
+        let mut saved: Conversation = read(&path)?.unwrap_or_default();
+        saved.response_ids.retain(|known| known != id);
+        write(&path, &saved)
     }
 
     fn input_items(&self, id: &str, page: &ItemPage) -> StoreResult<Option<Vec<JsonMap>>> {

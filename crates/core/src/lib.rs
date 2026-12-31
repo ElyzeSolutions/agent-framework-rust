@@ -7,6 +7,7 @@
 //! - [`Middleware`]: code around a run, a model call or a tool call.
 //! - [`ContextProvider`]: adds messages, instructions and tools to a run, and learns from its answer.
 //! - [`Agent`]: something that can run.
+//! - [`decision`]: closed questions with probabilities as answers.
 //! - [`embedding`]: texts and images as vectors.
 //! - [`Settings`]: what a client reads from a file and from the environment.
 //! - [`telemetry`]: what the parts tell about their work.
@@ -19,6 +20,7 @@ mod client;
 mod clock;
 mod compaction;
 mod confirm;
+pub mod decision;
 pub mod embedding;
 mod middleware;
 mod observer;
@@ -39,8 +41,8 @@ pub use agent_framework_transcript as transcript;
 pub use agent_framework_types as types;
 
 pub use agent::{
-    Agent, AgentExt, AgentInfo, AgentSetup, AgentStream, Compaction, HistorySetup, IntoMessages,
-    OwnState, Owner, Run, RunRequest, StateId,
+    Agent, AgentExt, AgentInfo, AgentSetup, AgentStream, Compaction, HistorySetup, HostNote,
+    IntoMessages, OwnState, Owner, Run, RunRequest, StateId,
 };
 #[cfg(feature = "schema")]
 pub use agent::{TypedAnswer, TypedRun};

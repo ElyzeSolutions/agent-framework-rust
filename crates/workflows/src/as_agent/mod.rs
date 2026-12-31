@@ -24,8 +24,10 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_agent::Providers;
+use agent_framework_core::types::Result;
 use agent_framework_core::{
-    Agent, AgentInfo, AgentSetup, AgentStream, ChatOptions, OwnState, RunRequest, StateId, Tool,
+    Agent, AgentInfo, AgentSetup, AgentStream, ChatOptions, HostNote, OwnState, RunRequest,
+    Session, StateId, Tool,
 };
 
 pub use build::WorkflowAgentBuilder;
@@ -94,8 +96,7 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
 
     /// Those of its own providers. The agents inside work in sessions of their own, and nothing of this session reaches them.
     fn provider_keys(&self) -> Vec<String> {
-        let all = self.0.providers.iter();
-        all.map(|one| one.id().to_owned()).collect()
+        self.0.providers.keys()
     }
 
     /// Nothing. The workflow keeps its questions in its state, and the approvals of an agent inside are in the session of that agent.
@@ -111,8 +112,7 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
 
     /// Those of its own histories, for the same reason as [`provider_keys`](Agent::provider_keys).
     fn history_keys(&self) -> Vec<String> {
-        let all = self.0.providers.histories();
-        all.map(|history| history.store.id().to_owned()).collect()
+        self.0.providers.history_keys()
     }
 
     fn state_ids(&self) -> Vec<StateId> {
@@ -123,6 +123,11 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
 
     fn keeps_state(&self) -> bool {
         true
+    }
+
+    /// Only for its own providers: the sessions of the agents inside are not the one of the host.
+    fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        self.0.providers.note(session, note)
     }
 
     fn own_state(&self) -> Option<&dyn OwnState> {

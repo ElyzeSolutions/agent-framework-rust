@@ -3,9 +3,10 @@
 use std::fmt;
 use std::sync::Arc;
 
+use agent_framework_core::types::Result;
 use agent_framework_core::{
-    Agent, AgentInfo, AgentSetup, AgentStream, ChatOptions, OwnState, RunRequest, StateId,
-    StopToken, Tool,
+    Agent, AgentInfo, AgentSetup, AgentStream, ChatOptions, HostNote, OwnState, RunRequest,
+    Session, StateId, StopToken, Tool,
 };
 use futures_util::StreamExt as _;
 
@@ -144,5 +145,9 @@ impl Agent for A2uiAgent {
 
     fn own_state(&self) -> Option<&dyn OwnState> {
         self.agent.own_state()
+    }
+
+    fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        self.agent.note(session, note)
     }
 }

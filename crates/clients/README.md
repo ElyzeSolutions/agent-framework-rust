@@ -1,7 +1,8 @@
 # agent-framework-rust-clients
 
 Layers around a model client: a cache of answers, routing, another client after a failure, images for every model, smaller requests and a
-selection of tools. Each layer is a model client too.
+selection of tools. Each layer is a model client too. There are also layers around a client for closed questions (decisions), whose answers become a value of
+your own Rust type.
 
 ```rust,no_run
 use std::sync::Arc;

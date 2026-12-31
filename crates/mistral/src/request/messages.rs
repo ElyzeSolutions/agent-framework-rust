@@ -3,13 +3,15 @@
 use std::borrow::Cow;
 
 use agent_framework_core::types::{
-    Content, ContentKind, FunctionCall, FunctionResult, Letters, Message, spaced_json,
+    Content, ContentKind, FunctionCall, FunctionResult, JsonMap, Letters, Message, spaced_json,
 };
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
 /// Mistral takes only ids with exactly so many letters and digits.
 const ID_LENGTH: usize = 9;
+
+const CALLS: &str = "tool_calls";
 
 pub(super) fn write<'a>(
     instructions: Option<String>,
@@ -24,7 +26,11 @@ pub(super) fn write<'a>(
                 out.extend(text.map(system));
             }
             "user" => out.push(user(message)),
-            "assistant" => out.extend(assistant(message)),
+            "assistant" => {
+                if let Some(turn) = assistant(message) {
+                    add_turn(&mut out, turn);
+                }
+            }
             "tool" => out.extend(message.contents.iter().filter_map(tool)),
             role => tracing::warn!(role, "Skipping unsupported message role for Mistral"),
         }
@@ -87,7 +93,7 @@ fn file(content: &Content) -> Option<Value> {
 }
 
 /// Mistral refuses a message without a text and without a call, for example one with only a reasoning. So there is none for it.
-fn assistant(message: &Message) -> Option<Value> {
+fn assistant(message: &Message) -> Option<JsonMap> {
     let calls = message.contents.iter();
     let calls: Vec<_> = calls
         .filter_map(Content::as_function_call)
@@ -97,13 +103,37 @@ fn assistant(message: &Message) -> Option<Value> {
     if text.is_none() && calls.is_empty() {
         return None;
     }
-    let mut out = json!({"role": "assistant", "content": text});
-    if let Some(out) = out.as_object_mut()
-        && !calls.is_empty()
-    {
-        out.insert("tool_calls".to_owned(), calls.into());
+    let mut out = JsonMap::new();
+    out.insert("role".to_owned(), "assistant".into());
+    out.insert("content".to_owned(), text.into());
+    if !calls.is_empty() {
+        out.insert(CALLS.to_owned(), calls.into());
     }
     Some(out)
+}
+
+/// Mistral refuses a call whose result does not follow directly. A history can have one message for each call of an answer, so what the
+/// model says after an open call joins the message of that call.
+fn add_turn(out: &mut Vec<Value>, turn: JsonMap) {
+    let last = out.last_mut().and_then(Value::as_object_mut);
+    let Some(open) = last.filter(|last| last.contains_key(CALLS)) else {
+        out.push(turn.into());
+        return;
+    };
+    for (key, value) in turn {
+        match (open.get_mut(&key), value) {
+            (_, Value::Null) => {}
+            (Some(Value::Array(known)), Value::Array(mut more)) => known.append(&mut more),
+            (Some(Value::String(known)), Value::String(more)) if key == "content" => {
+                known.push('\n');
+                known.push_str(&more);
+            }
+            (Some(Value::Null) | None, more) => {
+                open.insert(key, more);
+            }
+            _ => {}
+        }
+    }
 }
 
 fn call(call: &FunctionCall) -> Value {

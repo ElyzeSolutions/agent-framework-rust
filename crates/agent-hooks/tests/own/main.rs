@@ -7,6 +7,7 @@ mod ends;
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod guards;
 mod limits;
+mod rounds;
 #[path = "../common/runs.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod runs;

@@ -80,6 +80,7 @@ pub trait ImageGenerator: Send + Sync {
     fn generate(&self, request: ImageRequest) -> BoxFuture<'_, Result<ImageResponse>>;
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<T: ImageGenerator + ?Sized> ImageGenerator for Arc<T> {
     fn info(&self) -> &ServiceInfo {
         (**self).info()

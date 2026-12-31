@@ -12,7 +12,18 @@ use serde_json::{Error, Result, Value};
 
 /// The JSON of a value. `key` is its place in the state, for the text of an error.
 pub(super) fn to_json<T: Serialize + ?Sized>(key: &str, value: &T) -> Result<Value> {
-    let mut place = format!("state.{key}");
+    checked(format!("Session state value at state.{key}"), value)
+}
+
+/// The JSON of a value, when JSON can hold all of its numbers.
+///
+/// # Errors
+/// The value has no JSON form, or it has a number that is not finite. `serde_json` alone writes `null` for such a number.
+pub fn finite_json<T: Serialize + ?Sized>(value: &T) -> Result<Value> {
+    checked("The number at $".to_owned(), value)
+}
+
+fn checked<T: Serialize + ?Sized>(mut place: String, value: &T) -> Result<Value> {
     value.serialize(Check(&mut place))?;
     serde_json::to_value(value)
 }
@@ -102,7 +113,7 @@ impl<'a> Serializer for Check<'a> {
         if value.is_finite() {
             return Ok(());
         }
-        let text = format!("Session state value at {} must be a finite float.", self.0);
+        let text = format!("{} must be a finite float.", self.0);
         Err(Error::custom(text))
     }
 

@@ -64,7 +64,7 @@ async fn an_endless_loop_ends_with_its_time() {
         "while True:\n    pass",
         "while True:\n    try:\n        while True:\n            pass\n    except BaseException:\n        pass",
         "import time\ntime.sleep(600)",
-        "x = 7 ** (7 ** 9)",
+        "sum(range(10 ** 12))",
     ] {
         let start = Instant::now();
         let contents = execute(&tool, code).await;
@@ -83,6 +83,7 @@ async fn memory_has_a_limit() {
         "value = bytearray(1 << 30)\nprint('REACHED')",
         "value = []\nwhile True:\n    value.append('x' * 100_000 + str(len(value)))",
         "def deeper(n):\n    return deeper(n + 1) + 1\ndeeper(0)\nprint('REACHED')",
+        "x = 7 ** (7 ** 9)\nprint('REACHED')",
     ] {
         let contents = execute(&tool, code).await;
         assert_eq!(errors(&contents).len(), 1, "{contents:?}");

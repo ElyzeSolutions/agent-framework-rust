@@ -88,6 +88,7 @@ pub trait Transport: Send + Sync {
     }
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<T: Transport + ?Sized> Transport for Arc<T> {
     fn send(
         &self,

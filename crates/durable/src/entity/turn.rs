@@ -21,13 +21,16 @@ use crate::journal::{Claim, JournalObserver, Left, TurnJournal, TurnKey};
 use crate::live::{LiveTurn, TurnInfo};
 use crate::request::RunRequest;
 use crate::retention::{End, Watch};
-use crate::state::{SessionState, StoredResponse};
+use crate::state::{SessionState, StoredResponse, is_readable};
 use crate::worker::{EntityCall, EntityReply, Fault};
 
 /// A second delivery looks this often whether the first worker is done.
 const LOOK: Duration = Duration::from_millis(500);
 /// After an error of the store of the notes.
 const PAUSE: Duration = Duration::from_secs(1);
+
+/// A tool or a caller can give such a value, and the model can write one.
+const TOO_DEEP: &str = "A message of this turn has JSON that is nested too deep to be saved.";
 
 /// The parts of a turn that stay the same while it runs.
 struct Open<'a> {
@@ -86,7 +89,17 @@ impl Settings {
             new: &new,
         };
         let now = self.now();
+        let before = state.clone();
         self.commit(&mut state, turn, &end, now)?;
+        if !is_readable(state.json()) {
+            // The turn ran, so it needs an end. Only its messages cannot stay.
+            let end = self.ended_without_answer(id, "InvalidValue", TOO_DEEP)?;
+            state = before;
+            self.commit(&mut state, turn, &end, now)?;
+            if !is_readable(state.json()) {
+                return Err(invalid(TOO_DEEP).into());
+            }
+        }
         let end = self.move_end(&mut state, &call, now)?;
         let check = self.plan_cleanup(&mut state, &call, now)?;
         self.fit(&mut state, &old, id, now)?;
@@ -196,12 +209,12 @@ impl Settings {
     /// The end of a turn that ran before, and nobody knows how far. The conversation stays as it was.
     fn unknown(&self, open: &Open<'_>) -> Result<Finished> {
         let text = "The program stopped in the middle of this turn, and it cannot say how far the turn came. It does not start again, because a tool can have had its effect.";
-        self.ended_without_answer(open, "TurnLost", text)
+        self.ended_without_answer(&open.request.correlation_id, "TurnLost", text)
     }
 
-    fn ended_without_answer(&self, open: &Open<'_>, code: &str, text: &str) -> Result<Finished> {
+    fn ended_without_answer(&self, id: &str, code: &str, text: &str) -> Result<Finished> {
         let now = self.now();
-        let answer = failed(code, text, &open.request.correlation_id, now);
+        let answer = failed(code, text, id, now);
         let answer = StoredResponse::new(&answer, None)?;
         Ok(Finished::new(
             answer,

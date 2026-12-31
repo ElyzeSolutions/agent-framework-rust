@@ -1,6 +1,7 @@
 //! The program that does the work: names, code and parallel runs.
 
 mod handler;
+mod replayed;
 mod runner;
 mod running;
 mod tasks;

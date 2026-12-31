@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "A value in Rust cannot hold itself."
+tests = [
+  "durabletask/tests/test_workflow_start_admission.py::test_start_workflow_rejects_cycles_before_scheduling",
+]

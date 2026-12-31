@@ -1085,6 +1085,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - No request follows a redirect, so a token never goes to another host. Python follows it and takes away the mark of the features.
 - A token that still works stays in use when a new one cannot be fetched, with a warning. It is only for its own scope and tenant.
 - An address with a name or a password in it is refused. An error about an address never repeats it.
+- The address of a project and of its models needs `https`, because a token or a key goes there. Python also sends it over `http`.
+  `allow_http_on_this_machine` allows `http` for this machine only, for a test.
 - A project can come with its own transport. A header of one call wins over one of the client, and that one over one of the project.
 
 **Requests for a consent**

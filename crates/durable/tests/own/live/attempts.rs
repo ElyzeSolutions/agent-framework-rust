@@ -1,48 +1,6 @@
 //! A second worker does the turn again, and the events of both come to one reader.
 
-use agent_framework_core::types::AgentResponseUpdate;
-
 use super::*;
-
-struct Desk {
-    room: Room,
-    live: Arc<MemoryLive>,
-    handle: RunHandle,
-    key: TurnKey,
-}
-
-impl Desk {
-    /// A turn that no worker does, so the test writes its events.
-    fn open(limit: usize) -> Self {
-        let live = Arc::new(MemoryLive::new().with_limit(limit));
-        let room = Room::open(Arc::clone(&live) as _, &FakeClient::default(), Vec::new());
-        let address = room.agent().create_session().address().unwrap().unwrap();
-        let handle = room.agent().handle(address, "t").unwrap();
-        let key = TurnKey::new(handle.address().entity().unwrap().to_string(), "t");
-        Self {
-            room,
-            live,
-            handle,
-            key,
-        }
-    }
-
-    async fn push(&self, events: Vec<LiveEvent>) {
-        self.live.push(&self.key, events).await.unwrap();
-    }
-
-    /// The first events that a reader gets, and its place after them.
-    async fn read(&self, after: Option<String>, count: usize) -> (Vec<String>, String) {
-        let updates = self.handle.updates(after).take(count);
-        let updates: Vec<_> = in_time(updates.map(|one| one.unwrap()).collect()).await;
-        let words = updates.iter().map(|one| word(&one.kind)).collect();
-        (words, updates.last().unwrap().cursor.clone())
-    }
-}
-
-fn text(text: &str) -> LiveKind {
-    LiveKind::Update(Box::new(AgentResponseUpdate::text_part(text)))
-}
 
 /// The worker with this number in the turn.
 fn events(order: u64, kinds: Vec<LiveKind>) -> Vec<LiveEvent> {
@@ -55,6 +13,7 @@ fn events(order: u64, kinds: Vec<LiveKind>) -> Vec<LiveEvent> {
 #[tokio::test]
 async fn a_reader_changes_to_a_new_run_without_its_start() {
     let desk = Desk::open(3);
+    desk.finish().await;
     desk.push(events(1, vec![LiveKind::Started, text("old ")]))
         .await;
     let (words, cursor) = desk.read(None, 2).await;
@@ -75,13 +34,13 @@ async fn a_reader_changes_to_a_new_run_without_its_start() {
     // Also after the first of them, a reader that comes back loses nothing.
     let (_, place) = desk.read(Some(cursor), 1).await;
     assert_eq!(seen(&desk.handle, Some(place)).await, all[1..]);
-    drop(desk.room);
 }
 
 /// The first worker lost the turn and is slow. Its start comes after the one of the second worker.
 #[tokio::test]
 async fn a_late_start_of_an_older_run_does_not_take_the_reader_back() {
     let desk = Desk::open(100);
+    desk.finish().await;
     desk.push(events(2, vec![LiveKind::Started, text("new ")]))
         .await;
     let late = vec![LiveKind::Started, text("late"), LiveKind::Ended];
@@ -92,6 +51,28 @@ async fn a_late_start_of_an_older_run_does_not_take_the_reader_back() {
     assert_eq!(seen(&desk.handle, None).await, all);
     let (_, cursor) = desk.read(None, 2).await;
     assert_eq!(seen(&desk.handle, Some(cursor)).await, ["text", "<end>"]);
+}
+
+/// The worker sends the end before the scheduler has the state, and it can die in between. Who hears of the end must find the answer.
+#[tokio::test]
+async fn the_end_comes_when_the_answer_is_saved() {
+    let desk = Desk::open(100);
+    let first = vec![LiveKind::Started, text("one"), LiveKind::Ended];
+    desk.push(events(1, first)).await;
+    let mut updates = Box::pin(desk.handle.updates(None));
+    let mut next = async || word(&in_time(updates.next()).await.unwrap().unwrap().kind);
+    assert_eq!([next().await, next().await], ["<start>", "one"]);
+    let end = tokio::time::timeout(Duration::from_millis(250), next()).await;
+    assert!(end.is_err(), "{end:?}");
+    // Another worker does the turn again, so the first end was none.
+    desk.push(events(2, vec![LiveKind::Started, text("two")]))
+        .await;
+    assert_eq!([next().await, next().await], ["<start>", "two"]);
+    desk.push(events(2, vec![LiveKind::Ended])).await;
+    desk.finish().await;
+    assert_eq!(next().await, "<end>");
+    assert!(desk.handle.look().await.unwrap().is_some());
+    assert!(in_time(updates.next()).await.is_none());
 }
 
 /// The events of two real runs of one turn are in order: with notes and without them.

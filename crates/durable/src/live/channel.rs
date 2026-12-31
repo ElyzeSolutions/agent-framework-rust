@@ -84,7 +84,8 @@ pub enum LiveKind {
     Update(Box<AgentResponseUpdate>),
     /// Some events are lost.
     Missing,
-    /// The agent is done. The answer is in the state in a moment, see [`RunHandle::answer`](crate::RunHandle::answer).
+    /// The agent is done. The worker writes it into the channel before the scheduler has the state, and
+    /// [`RunHandle::updates`](crate::RunHandle::updates) gives it when the answer is saved.
     Ended,
 }
 

@@ -35,9 +35,9 @@ pub struct LiveUpdate {
 impl RunHandle {
     /// The parts of the answer while the agent writes them. `after`: the cursor of the last event that the reader has.
     ///
-    /// The stream ends with [`LiveKind::Ended`]. It also ends when the answer is in the state, and when nothing came for the time of
-    /// [`Polling`](super::Polling). So call [`answer`](Self::answer) after it in each case. Without a
-    /// [channel](super::DurableClient::with_live) it has no event. Only a text that is no cursor gives an error.
+    /// The stream ends with [`LiveKind::Ended`], and then the answer is in the state. It also ends without it when the answer is there
+    /// and the event got lost, and when nothing came for the time of [`Polling`](super::Polling). So call [`answer`](Self::answer) after it
+    /// in each case. Without a [channel](super::DurableClient::with_live) it has no event. Only a text that is no cursor gives an error.
     ///
     /// After a second [`LiveKind::Started`] a reader throws away the text from before. It also comes when the store does not have the
     /// start of the new run any more, and then [`LiveKind::Missing`] follows. An older run cannot write into the text of a new one.
@@ -57,6 +57,7 @@ impl RunHandle {
             run,
             ready: VecDeque::new(),
             page: VecDeque::new(),
+            end: None,
             is_answered: false,
             last_news: Instant::now(),
         });
@@ -132,6 +133,8 @@ struct Reader {
     /// Events that the reader gets before the next one of the page.
     ready: VecDeque<LiveUpdate>,
     page: VecDeque<(String, LiveEvent)>,
+    /// The end of the run. The worker sends it before the scheduler has the state, so the reader gets it when the answer is there.
+    end: Option<LiveUpdate>,
     /// The answer is there, so an empty page is the end.
     is_answered: bool,
     last_news: Instant,
@@ -147,6 +150,10 @@ impl Reader {
                 self.take(cursor, event);
                 continue;
             }
+            // The answer is often there already, and a read of the channel can wait.
+            if self.end.is_some() && self.has_answer().await {
+                return self.end.take().map(Ok);
+            }
             let page = self.channel.read(&self.turn, self.cursor.as_deref());
             match timeout(CALL, page).await {
                 Ok(Ok(page)) if !page.is_empty() => {
@@ -156,12 +163,10 @@ impl Reader {
                 Ok(Err(error)) if error.kind() == ErrorKind::InvalidValue => {
                     return Some(Err(error));
                 }
-                _ if self.is_answered => return None,
+                _ if self.is_answered => return self.end.take().map(Ok),
                 _ => {
                     // The last events can come between the read and this look, so one more read follows.
-                    let look = timeout(CALL, self.handle.look()).await;
-                    self.is_answered = matches!(look, Ok(Ok(Some(_))));
-                    if !self.is_answered {
+                    if !self.has_answer().await {
                         if self.last_news.elapsed() >= self.handle.client.polling.limit {
                             return None;
                         }
@@ -170,6 +175,14 @@ impl Reader {
                 }
             }
         }
+    }
+
+    async fn has_answer(&mut self) -> bool {
+        if !self.is_answered {
+            let look = timeout(CALL, self.handle.look()).await;
+            self.is_answered = matches!(look, Ok(Ok(Some(_))));
+        }
+        self.is_answered
     }
 
     /// Makes one event ready for the reader. A worker that lost its turn can still write, and its events do not count.
@@ -205,10 +218,16 @@ impl Reader {
                 kind,
             }));
         }
-        self.ready.push_back(LiveUpdate {
+        let update = LiveUpdate {
             cursor: run.cursor(&cursor),
             kind: event.kind,
-        });
+        };
         self.cursor = Some(cursor);
+        self.end = None;
+        if matches!(update.kind, LiveKind::Ended) {
+            self.end = Some(update);
+        } else {
+            self.ready.push_back(update);
+        }
     }
 }

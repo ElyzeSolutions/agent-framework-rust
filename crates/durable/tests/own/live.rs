@@ -9,15 +9,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_agent::ChatAgent;
-use agent_framework_core::types::{Content, JsonMap, Result};
+use agent_framework_core::types::{AgentResponseUpdate, Content, JsonMap, Result};
 use agent_framework_core::{BoxFuture, Tool};
 use agent_framework_durable::client::RunHandle;
 use agent_framework_durable::journal::TurnKey;
 use agent_framework_durable::live::{LiveChannel, LiveEvent, LiveKind, LivePage, MemoryLive};
 use agent_framework_durable::orchestration::register_decided_runs;
 use agent_framework_durable::{
-    DurableAgent, DurableClient, MemoryHub, Polling, RemoteAgent, RunRequest, RunningWorker, Tasks,
-    Worker,
+    DurableAgent, DurableClient, DurableSession, MemoryHub, Polling, RemoteAgent, RunRequest,
+    RunningWorker, Tasks, Worker,
 };
 use agent_framework_testkit::{FakeClient, Reply, in_time, update};
 use futures_util::StreamExt;
@@ -66,6 +66,60 @@ impl Room {
         let request = RunRequest::new("hi", id).unwrap();
         self.agent().start(&request, None).await.unwrap()
     }
+}
+
+/// A turn whose events the test writes. The worker has another channel.
+struct Desk {
+    room: Room,
+    live: Arc<MemoryLive>,
+    session: DurableSession,
+    handle: RunHandle,
+    key: TurnKey,
+}
+
+impl Desk {
+    /// `limit`: so many events the channel keeps.
+    fn open(limit: usize) -> Self {
+        let live = Arc::new(MemoryLive::new().with_limit(limit));
+        let model = FakeClient::default();
+        let mut room = Room::open(Arc::new(MemoryLive::new()), &model, Vec::new());
+        room.live = Arc::clone(&live) as _;
+        let session = room.agent().create_session();
+        let address = session.address().unwrap().unwrap();
+        let handle = room.agent().handle(address, "t").unwrap();
+        let key = TurnKey::new(handle.address().entity().unwrap().to_string(), "t");
+        Self {
+            room,
+            live,
+            session,
+            handle,
+            key,
+        }
+    }
+
+    /// Now the state has the answer.
+    async fn finish(&self) {
+        let request = RunRequest::new("hi", "t").unwrap();
+        let agent = self.room.agent();
+        let turn = agent.start(&request, Some(&self.session)).await.unwrap();
+        assert!(in_time(turn.answer()).await.response.text().ends_with("hi"));
+    }
+
+    async fn push(&self, events: Vec<LiveEvent>) {
+        self.live.push(&self.key, events).await.unwrap();
+    }
+
+    /// The first events that a reader gets, and its place after them.
+    async fn read(&self, after: Option<String>, count: usize) -> (Vec<String>, String) {
+        let updates = self.handle.updates(after).take(count);
+        let updates: Vec<_> = in_time(updates.map(|one| one.unwrap()).collect()).await;
+        let words = updates.iter().map(|one| word(&one.kind)).collect();
+        (words, updates.last().unwrap().cursor.clone())
+    }
+}
+
+fn text(text: &str) -> LiveKind {
+    LiveKind::Update(Box::new(AgentResponseUpdate::text_part(text)))
 }
 
 /// All that a reader gets, as short words.

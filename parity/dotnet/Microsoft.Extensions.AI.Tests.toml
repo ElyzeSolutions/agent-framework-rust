@@ -226,6 +226,18 @@ new = [
   "TextToSpeech/LoggingTextToSpeechClientTests.cs::LoggingTextToSpeechClientTests::GetStreamingAudioAsync_LogsUpdateReceived",
   "Files/HostedFileClientBuilderTests.cs::HostedFileClientBuilderTests::BuildsPipelineInOrderAdded",
   "Image/ImageGeneratorBuilderTests.cs::ImageGeneratorBuilderTests::BuildsPipelineInOrderAdded",
+  # Images as a tool of every model: functions take the place of the tool, and the reader sees the contents of a service at the same place.
+  "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::GetResponseAsync_WithoutImageGenerationTool_PassesThrough",
+  "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::GetResponseAsync_WithImageGenerationTool_ReplacesTool",
+  "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::GetResponseAsync_WithMixedTools_ReplacesOnlyImageGenerationTool",
+  "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::UseImageGeneration_WithProvidedImageGenerator_Works",
+  "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::GetStreamingResponseAsync_WithImageGenerationTool_ReplacesTool",
+  "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::GetResponseAsync_WithNullOptions_DoesNotThrow",
+  "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::GetResponseAsync_WithEmptyTools_DoesNotModify",
+  "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::GetResponseAsync_WithFunctionCallContent_ReplacesWithImageGenerationToolCallContent",
+  "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::GetStreamingResponseAsync_WithFunctionCallContent_ReplacesWithImageGenerationToolCallContent",
+  "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::GetResponseAsync_FunctionCallContent_SurroundingContentPreservedInOrder",
+  "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::GetStreamingResponseAsync_FunctionCallContent_SurroundingContentPreservedInOrder",
 ]
 
 # The Python test with the same behavior.
@@ -869,4 +881,13 @@ tests = [
   "Image/LoggingImageGeneratorTests.cs::LoggingImageGeneratorTests::UseLogging_AvoidsInjectingNopGenerator",
   "SpeechToText/LoggingSpeechToTextClientTests.cs::LoggingSpeechToTextClientTests::UseLogging_AvoidsInjectingNopClient",
   "TextToSpeech/LoggingTextToSpeechClientTests.cs::LoggingTextToSpeechClientTests::UseLogging_AvoidsInjectingNopClient",
+]
+
+[[skip]]
+reason = "C# only: null checks of arguments, the dependency injection of .NET, and a function that changes the client object in its builder."
+tests = [
+  "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::ImageGeneratingChatClient_InvalidArgs_Throws",
+  "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::UseImageGeneration_WithNullBuilder_Throws",
+  "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::UseImageGeneration_ServiceProviderIntegration_Works",
+  "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::UseImageGeneration_WithConfigureCallback_CallsCallback",
 ]

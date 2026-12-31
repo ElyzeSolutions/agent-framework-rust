@@ -336,6 +336,16 @@ These layers come from Microsoft.Extensions.AI for .NET. Python does not have th
   conversation again for each request.
 - The tools that the program names, and the ones that run at the service, stay in the request.
 
+**Images as a tool of every model**
+
+- The client runs the image functions itself and asks the model again. .NET needs a second client inside of it that runs functions.
+- The model sees the images of the person, and reads the name of each image. .NET hides all images by default, so a question about a photo
+  gets no answer. The program can choose.
+- The name of an image comes from its bytes, so it stays the same in each request. .NET makes a new name for each request.
+- One request makes at most ten image calls. The program can change this.
+- When an image fails, the model reads that it failed, and the log has only the kind of the error.
+- The values of the run, for example headers, do not go to the image service.
+
 ## Images, speech, files and vector stores
 
 These clients come from Microsoft.Extensions.AI for .NET. Python has only the image generation as a hosted tool of the service.

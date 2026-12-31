@@ -3,6 +3,7 @@
 
 mod cache;
 mod cache_store;
+mod images;
 mod reduced;
 mod routing;
 mod tools;

@@ -7,7 +7,12 @@ use agent_framework_core::{
     BoxFuture, CacheStore, ChatClient, ChatOptions, ChatRequest, ChatStream, ClientInfo, Compaction,
 };
 
-use crate::{CacheScope, CachedClient, ReducedClient, ToolSelectingClient, ToolSelector};
+use agent_framework_media::image::ImageGenerator;
+
+use crate::{
+    CacheScope, CachedClient, ImageGeneratingClient, ReducedClient, ToolSelectingClient,
+    ToolSelector,
+};
 
 type Shared = Arc<dyn ChatClient>;
 type Layer = Box<dyn FnOnce(Shared) -> Shared + Send>;
@@ -69,6 +74,11 @@ impl ChatClientBuilder {
     /// Sends only the tools that fit the request. See [`ToolSelectingClient`].
     pub fn select_tools(self, selector: impl ToolSelector + 'static) -> Self {
         self.wrap(move |next| ToolSelectingClient::new(next, selector))
+    }
+
+    /// Makes the images that the model asks for. See [`ImageGeneratingClient`], also for more settings with [`wrap`](Self::wrap).
+    pub fn images(self, images: impl ImageGenerator + 'static) -> Self {
+        self.wrap(move |next| ImageGeneratingClient::new(next, images))
     }
 
     /// The client with all its layers.

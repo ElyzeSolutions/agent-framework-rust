@@ -9,6 +9,17 @@ use sha2::{Digest, Sha256};
 pub(crate) fn hash_of(value: &Value) -> String {
     let mut hash = Sha256::new();
     feed(&mut hash, value);
+    hex(hash)
+}
+
+/// A hash of this text.
+pub(crate) fn hash_of_text(text: &str) -> String {
+    let mut hash = Sha256::new();
+    hash.update(text);
+    hex(hash)
+}
+
+fn hex(hash: Sha256) -> String {
     let bytes = hash.finalize();
     bytes
         .iter()

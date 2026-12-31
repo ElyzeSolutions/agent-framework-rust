@@ -112,3 +112,22 @@ fn with_input(input: Vec<Content>, results: Vec<Content>) -> Vec<Content> {
     all.extend(results);
     all
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A service refuses a second result for one call.
+    #[test]
+    fn a_result_of_the_run_wins_over_one_of_the_caller() {
+        let result = |id: &str, text: &str| Content::function_result(id, text);
+        let input = vec![result("1", "caller"), result("2", "caller")];
+        let own = vec![result("2", "run"), result("3", "run")];
+        let expected = [
+            result("1", "caller"),
+            result("2", "run"),
+            result("3", "run"),
+        ];
+        assert_eq!(with_input(input, own), expected);
+    }
+}

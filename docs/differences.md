@@ -323,6 +323,7 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - A conversation that the service keeps goes on only while the session has its label. Python can make a lost label again from a local history.
 - Work that the service did with its own tools makes the conversation untrusted and private. The default labels for the tools of the program
   do not change that.
+- A label on a message that a chat middleware adds counts. Without a label, such a message changes nothing, as in Python.
 - A result with two trackers, or a tracker and a policy with two different states, is an error.
 - Only the model of the own tracker reads hidden contents. Python has one more for the whole process.
 

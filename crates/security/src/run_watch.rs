@@ -75,9 +75,13 @@ struct Round<'a> {
 impl<'a> Round<'a> {
     fn read(&mut self, entry: &'a Entry, is_restored: bool) -> Result<()> {
         let message = &*entry.message;
+        // What a middleware of the program adds is gone after the call. It is trusted, unless it says something else about itself.
         match &entry.origin {
-            // A middleware of the program adds it, and it is gone after the call.
-            Origin::ThisCall => Ok(()),
+            Origin::ThisCall => self.reader.claimed(message),
+            // A middleware made a list of its own.
+            Origin::Input if self.turn.is_none() && entry.key().is_none() => {
+                self.reader.claimed(message)
+            }
             Origin::Run => own(&mut self.reader, message),
             // The loop has it already, so the start of the run read it.
             Origin::Input if self.turn.is_none() => self.reader.cover([message]),

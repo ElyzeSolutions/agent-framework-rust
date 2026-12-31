@@ -262,7 +262,6 @@ async fn the_label_on_a_content_beside_a_question_counts() {
 
 /// A middleware adds what a search found, for one request, and says that a stranger wrote it.
 #[tokio::test]
-#[ignore = "L7: the label on a message of a chat middleware does not count"]
 async fn the_label_on_a_message_of_a_middleware_counts() {
     let adds = from_fn(|call: &mut ChatContext, next| {
         Box::pin(async move {

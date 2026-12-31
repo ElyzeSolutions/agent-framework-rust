@@ -83,6 +83,11 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
     fn respond(&self, request: RunRequest) -> AgentStream {
         run::start(self.clone(), request)
     }
+
+    /// The workflow has the state and the open requests.
+    fn keeps_state(&self) -> bool {
+        true
+    }
 }
 
 impl<W: Hosted> fmt::Debug for WorkflowAgent<W> {

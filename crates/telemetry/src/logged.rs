@@ -105,6 +105,10 @@ impl Agent for LoggedAgent {
     fn history_keys(&self) -> Vec<String> {
         self.0.history_keys()
     }
+
+    fn keeps_state(&self) -> bool {
+        self.0.keeps_state()
+    }
 }
 
 /// Writes about one request or one run. When it is dropped before the end, somebody stopped the work.

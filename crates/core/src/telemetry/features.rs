@@ -54,6 +54,8 @@ features! {
     CLAUDE = 62, "claude";
     /// An agent of Copilot Studio ran.
     COPILOTSTUDIO = 63, "copilotstudio";
+    /// An agent of GitHub Copilot ran.
+    GITHUB_COPILOT = 64, "github_copilot";
     /// A store in Azure Cosmos DB was used.
     AZURE_COSMOS = 66, "azure_cosmos";
     /// The provider of Azure Content Understanding took part in a run.

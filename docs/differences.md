@@ -526,6 +526,20 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - `LoggedClient` and `LoggedAgent` come from .NET. They write private data only when the program allows it, also on the level "trace".
 - The time until the first part of a stream and between two parts is measured, as in .NET.
 
+**Workflows**
+
+- One run has one span. .NET also has a span for the session around it.
+- `error.type` is the kind of the Rust error. The text of an error follows the switch for private data.
+- A blank name of a workflow and a blank id of a conversation are left out, as in .NET.
+- The build of a workflow counts as a used feature only when it works, as in .NET. Python counts it before the checks.
+- A message carries the trace context of its sender, also in a checkpoint. It has the id of the span inside, so there is no second
+  list with ids. Python stores both.
+- Links between spans need a place that knows the numbers of a trace, for example the crate `agent-framework-rust-opentelemetry`.
+- A message that a task of an executor sends belongs to the span of the executor.
+- A run that is stopped or dropped is no error on its span.
+- The texts of errors in the events of a run follow the telemetry switch, until the program decides with `sensitive_data`.
+- `hide_span` leaves out one kind of span. It comes from .NET.
+
 **Exporters**
 
 - The set-up gives a layer for `tracing`. The program adds it to its subscriber, because a process has only one.

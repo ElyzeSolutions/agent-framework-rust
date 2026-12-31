@@ -24,7 +24,6 @@ tests = [
 reason = "The test checks how the names of a Python enum are printed. In Rust the names are texts."
 tests = [
   "core/tests/core/test_observability.py::test_otel_attr_repr_and_str",
-  "core/tests/core/test_observability.py::test_edge_group_delivery_status_str_and_repr",
 ]
 
 [[exclude]]

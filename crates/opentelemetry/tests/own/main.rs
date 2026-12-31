@@ -1,6 +1,8 @@
 //! What a store of `OpenTelemetry` gets from a request to a model. The names in the tests of the other crates come from `tracing`.
 #![cfg(test)]
 
+mod workflows;
+
 use std::sync::Arc;
 
 use agent_framework_core::telemetry::Telemetry;

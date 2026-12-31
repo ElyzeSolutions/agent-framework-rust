@@ -558,6 +558,7 @@ dependencies = [
  "agent-framework-rust-core",
  "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",
+ "agent-framework-rust-workflows",
  "opentelemetry",
  "opentelemetry_sdk",
  "serde_json",

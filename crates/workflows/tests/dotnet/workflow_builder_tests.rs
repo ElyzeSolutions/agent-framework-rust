@@ -1,6 +1,5 @@
 //! .NET: `WorkflowBuilderTests.cs`.
 
-use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_workflows::{
     Condition, DataValue, EdgeGroup, EdgeGroupKind, Executor, Selection, WorkflowBuilder,
 };
@@ -123,21 +122,4 @@ async fn forward_except_with_multiple_targets_creates_fan_out_edge() {
     ];
     let except = Condition::refuses::<String>();
     assert_eq!(chosen(except, &values).await, [2, 2, 0, 0]);
-}
-
-/// In .NET this is the class `WorkflowFeatureUsageTests` of the same file.
-mod workflow_feature_usage_tests {
-    use super::*;
-
-    #[test]
-    fn build_when_validation_fails_does_not_mark_core_workflow() {
-        let process = FreshProcess::start();
-        let [start, alone] = ["start", "alone"].map(forward);
-        // Nothing leads to the second executor.
-        let build = WorkflowBuilder::new(&start).edge(&alone, &alone);
-        assert!(build.build().is_err());
-        assert_eq!(process.token(), None);
-        WorkflowBuilder::new(&start).build().unwrap();
-        assert!(process.token().is_some());
-    }
 }

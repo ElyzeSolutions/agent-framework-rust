@@ -18,6 +18,7 @@ mod route_builder_tests;
 mod sample_smoke_test;
 mod state_manager_tests;
 mod workflow_builder_tests;
+mod workflow_feature_usage_tests;
 mod workflow_run_activity_stop_tests;
 mod workflow_session_tests;
 mod workflow_visualizer_tests;

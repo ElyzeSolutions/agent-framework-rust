@@ -94,11 +94,12 @@ This file lists what this version does in another way on purpose.
 **A run**
 
 - Several files are read at the same time (up to 4), so their waiting times do not add up.
-- The state changes at the end of all work. After a run that somebody stopped, the person can send the same file again.
+- The state changes at the end of all work. After a run that somebody stopped, the person can send the same file again. Two runs of one
+  session at once keep the files of both.
 - After a failure, the name of a file is free again. Python refuses the same name for the rest of the session.
 - A media type can have parameters, capital letters or an older name (`audio/x-wav`). A file name also comes from the content itself.
 - A name has no hidden letters, for example letters that change the direction of the text.
-- An error shows the code and the message of the service, but not the query of an address, because it can be the key of a file. The log
+- An error shows the code and the message of the service, but never the query of an address, because it can be the key of a file. The log
   has no name of a file and no message.
 - `list_documents` sorts the files by name.
 

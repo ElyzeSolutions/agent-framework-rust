@@ -72,3 +72,76 @@ pub(crate) struct State {
     #[serde(flatten)]
     pub other: JsonMap,
 }
+
+impl State {
+    /// Takes over what another copy of the state changed since `before`. So two runs at once do not undo the work of each other.
+    pub(crate) fn take_changes(&mut self, before: &Self, after: Self) {
+        for (key, entry) in after.documents {
+            if before.documents.get(&key) != Some(&entry) {
+                self.documents.insert(key, entry);
+            }
+        }
+        // Work that the other run ended is not open again.
+        let is_ended =
+            |key: &String| before.analyses.contains_key(key) && !self.analyses.contains_key(key);
+        let mut analyses = after.analyses;
+        analyses.retain(|key, _| !is_ended(key));
+        self.analyses
+            .retain(|key, _| !before.analyses.contains_key(key));
+        self.analyses.extend(analyses);
+        let has = |uploads: &[(String, DocumentEntry)], key: &String| {
+            uploads.iter().any(|(other, _)| other == key)
+        };
+        let mut uploads = after.uploads;
+        uploads.retain(|(key, _)| !has(&before.uploads, key) || has(&self.uploads, key));
+        self.uploads
+            .retain(|(key, _)| !has(&before.uploads, key) && !has(&uploads, key));
+        self.uploads.extend(uploads);
+        for id in after.file_ids {
+            if !self.file_ids.contains(&id) {
+                self.file_ids.push(id);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::State;
+
+    fn state(analyses: &[&str], uploads: &[&str]) -> State {
+        let entry = |name: &str| json!({"status": "ready", "filename": name, "media_type": "", "analyzer_id": ""});
+        let analyses = analyses.iter().map(|name| {
+            let pending = json!({"continuation_token": "op", "analyzer_id": ""});
+            ((*name).to_owned(), pending)
+        });
+        let uploads: Vec<_> = uploads
+            .iter()
+            .map(|name| json!([name, entry(name)]))
+            .collect();
+        let analyses = serde_json::Value::from_iter(analyses);
+        let state = json!({"_pending_tokens": analyses, "_pending_uploads": uploads});
+        serde_json::from_value(state).unwrap()
+    }
+
+    /// One run saw `a` and `b`. While it worked, another run ended `a` and began `c`.
+    #[test]
+    fn work_that_another_run_ended_is_not_open_again() {
+        let before = state(&["a", "b"], &["a", "b"]);
+        for (after, expected) in [
+            (["a", "b"].as_slice(), ["b", "c"].as_slice()),
+            (&["a"], &["c"]),
+            (&["b", "d"], &["b", "c", "d"]),
+        ] {
+            let mut now = state(&["b", "c"], &["b", "c"]);
+            now.take_changes(&before, state(after, after));
+            let analyses: Vec<_> = now.analyses.keys().collect();
+            let mut uploads: Vec<_> = now.uploads.iter().map(|(key, _)| key).collect();
+            uploads.sort();
+            assert_eq!(analyses, expected);
+            assert_eq!(uploads, expected);
+        }
+    }
+}

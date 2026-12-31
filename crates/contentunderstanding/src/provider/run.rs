@@ -47,7 +47,8 @@ impl ContentUnderstandingProvider {
     /// The state goes into the session at the end, in one step. So a run that somebody stops leaves no half of a file behind, and the
     /// person can send the same files again.
     pub(super) async fn prepare(&self, turn: &mut Turn) -> Result<()> {
-        let mut state = self.state(&turn.session)?;
+        let before = self.state(&turn.session)?;
+        let mut state = before.clone();
         let mut notes = Notes::default();
         let had_work = !state.analyses.is_empty() || !state.uploads.is_empty();
         self.finish_analyses(&mut state, &mut notes).await;
@@ -59,7 +60,8 @@ impl ContentUnderstandingProvider {
         }
         let has_documents = !state.documents.is_empty();
         if is_new {
-            turn.session.set(&self.id, state);
+            let change = |now: &mut State| now.take_changes(&before, state);
+            turn.session.update(&self.id, change)?;
         }
         if !notes.0.is_empty() {
             turn.add_messages(&self.id, notes.0);

@@ -166,3 +166,31 @@ async fn two_sessions_at_once_do_not_mix() {
     assert!(has_note(&second, "two.pdf") && !has_note(&second, "one.pdf"));
     assert_eq!(provider.documents(&one).unwrap().len(), 1);
 }
+
+/// Each run changes only its own files in the state.
+#[tokio::test(start_paused = true)]
+async fn two_runs_of_one_session_at_once_keep_all_files() {
+    let (service, is_ready) = slow_service();
+    let (provider, session) = (provider(&service), waiting_session("old.pdf"));
+    let ready = async {
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        is_ready.store(true, Ordering::Relaxed);
+    };
+    tokio::join!(
+        before(&provider, &session, message("Read", [pdf("one.pdf")])),
+        before(&provider, &session, message("Read", [pdf("two.pdf")])),
+        ready,
+    );
+    for name in ["old.pdf", "one.pdf", "two.pdf"] {
+        assert_eq!(status(&provider, &session, name), DocumentStatus::Ready);
+    }
+    assert_eq!(state(&session)["_pending_tokens"], json!({}));
+
+    is_ready.store(false, Ordering::Relaxed);
+    tokio::join!(
+        before(&provider, &session, message("Read", [pdf("three.pdf")])),
+        before(&provider, &session, message("Read", [pdf("four.pdf")])),
+    );
+    let waiting = &state(&session)["_pending_tokens"];
+    assert!(waiting["three.pdf"].is_object() && waiting["four.pdf"].is_object());
+}

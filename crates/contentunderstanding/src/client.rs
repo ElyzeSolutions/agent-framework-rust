@@ -201,7 +201,7 @@ impl ContentUnderstandingClient {
             let failure = match self.send(request.clone()).await {
                 Ok(answer) => break answer,
                 Err(failure) if failure.can_start_again() && tries < STARTS => failure,
-                Err(failure) => return Err(without_query(failure.error, source)),
+                Err(failure) => return Err(failure.error),
             };
             sleep(step(
                 failure.wait.or(Some(Duration::from_secs(tries.into()))),
@@ -355,7 +355,7 @@ fn refused(text: &str, status: Option<StatusCode>, error: Option<ServiceError>) 
             .collect::<String>()
     });
     let code = code.filter(|code| !code.is_empty());
-    let message = message.map(|message| one_line(&message, LONGEST_MESSAGE));
+    let message = message.map(|message| one_line(&without_queries(&message), LONGEST_MESSAGE));
     let message = message.filter(|message| !message.is_empty());
     let text = match (&code, message) {
         (None, None) => format!("{text}."),
@@ -366,23 +366,27 @@ fn refused(text: &str, status: Option<StatusCode>, error: Option<ServiceError>) 
     failed(text).with_detail(ServiceFailure { status, code })
 }
 
-/// The query of an address can be a key for the file. The service can repeat the address, so the query is taken out.
-fn without_query(error: Error, source: &Source) -> Error {
-    let Source::Url(url) = source else {
-        return error;
-    };
-    let Some((_, query)) = url.split_once('?').filter(|(_, query)| !query.is_empty()) else {
-        return error;
-    };
-    if !error.message().contains(query) {
-        return error;
+/// The query of an address can be the key of a file, and the service can repeat the address. So all behind a `?` goes, up to the end of the
+/// word.
+fn without_queries(message: &str) -> String {
+    let is_end = |letter: char| letter.is_whitespace() || letter == '"' || letter == '>';
+    let mut out = String::with_capacity(message.len());
+    for word in message.split_inclusive(is_end) {
+        let start = ["?", "%3F", "%3f"]
+            .iter()
+            .filter_map(|mark| word.find(mark));
+        let Some((address, query)) = start.min().and_then(|start| word.split_at_checked(start))
+        else {
+            out.push_str(word);
+            continue;
+        };
+        out.push_str(address);
+        // A question ends with the same letter.
+        let query = query.trim_end_matches(is_end);
+        out.push_str(if query == "?" { "?" } else { "?***" });
+        out.extend(word.chars().next_back().filter(|letter| is_end(*letter)));
     }
-    let text = error.message().replace(query, "***");
-    let clean = Error::new(error.kind(), text);
-    match error.detail::<ServiceFailure>() {
-        Some(failure) => clean.with_detail(failure.clone()),
-        None => clean,
-    }
+    out
 }
 
 /// A text without controls and long spaces, up to this number of letters.

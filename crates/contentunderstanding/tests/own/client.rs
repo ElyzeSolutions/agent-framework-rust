@@ -128,6 +128,25 @@ async fn an_error_does_not_show_the_key_of_an_address() {
     assert!(shown.contains("cannot load"), "{shown}");
 }
 
+/// The service loads the file later, so the address can also come with the result. A long message ends in the middle of the key.
+#[tokio::test]
+async fn a_failed_analysis_does_not_show_the_key_of_an_address() {
+    let long = format!("{} https://files.test/a.pdf?sig=secret", "a".repeat(460));
+    for text in [
+        "cannot load https://files.test/a.pdf?sp=r&sig=secret, try again",
+        "cannot load \"https://files.test/a.pdf?sig=secret\" now",
+        "cannot load https%3A%2F%2Ffiles.test%2Fa.pdf%3Fsig%3Dsecret now",
+        &long,
+    ] {
+        let failed = json!({"status": "Failed", "error": {"code": "Download", "message": text}});
+        let service = FakeTransport::new().reply(HttpReply::json(&failed));
+        let error = client(&service).wait(&Operation::new("op1")).await;
+        let error = error.unwrap_err();
+        assert!(!error.message().contains("sec"), "{error}");
+        assert!(error.message().contains("files.test"), "{error}");
+    }
+}
+
 #[tokio::test]
 async fn an_answer_in_another_form_is_an_error() {
     for body in [

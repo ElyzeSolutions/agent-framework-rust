@@ -159,7 +159,7 @@ impl Known {
         let has_name = !call.name.is_empty();
         if let Some(id) = &call.id {
             let is_again = *id == self.id
-                && self.arguments.is_complete
+                && self.arguments.is_complete()
                 && matches!(&call.arguments, Some(Arguments::Text(text)) if self.arguments.is_equal(text));
             return if is_again { Part::Repeated } else { Part::Next };
         }
@@ -175,7 +175,7 @@ impl Known {
             Some(Arguments::Text(text)) => text.as_str(),
             _ => return Part::Next,
         };
-        if !self.arguments.is_complete || !text.trim_start().starts_with(['{', '[']) {
+        if !self.arguments.is_complete() || !text.trim_start().starts_with(['{', '[']) {
             return Part::Next;
         }
         if has_name && self.parts > 1 && self.arguments.is_equal(text) {
@@ -211,8 +211,8 @@ impl Known {
         }
         match &call.arguments {
             Some(Arguments::Text(text)) if !text.trim().is_empty() => self.arguments.push(text),
-            Some(Arguments::Map(_)) => self.arguments.is_complete = true,
-            _ => self.is_named_again |= self.arguments.is_complete && !call.name.is_empty(),
+            Some(Arguments::Map(_)) => self.arguments.end = End::Complete,
+            _ => self.is_named_again |= self.arguments.is_complete() && !call.name.is_empty(),
         }
     }
 }
@@ -224,15 +224,28 @@ struct Text {
     depth: usize,
     is_in_text: bool,
     is_escaped: bool,
-    /// The JSON object or list has its end.
-    is_complete: bool,
+    end: End,
+}
+
+/// Whether the JSON object or list has its end.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum End {
+    #[default]
+    Open,
+    Complete,
     /// More came behind the end. So the text is no JSON, and nobody has to read it again for each part.
-    is_over: bool,
+    Passed,
 }
 
 impl Text {
+    fn is_complete(&self) -> bool {
+        self.end != End::Open
+    }
+
     fn push(&mut self, more: &str) {
-        self.is_over |= self.is_complete;
+        if self.is_complete() {
+            self.end = End::Passed;
+        }
         self.text.push_str(more);
         for byte in more.bytes() {
             if std::mem::take(&mut self.is_escaped) {
@@ -245,7 +258,9 @@ impl Text {
                 b'{' | b'[' => self.depth += 1,
                 b'}' | b']' => {
                     self.depth = self.depth.saturating_sub(1);
-                    self.is_complete |= self.depth == 0;
+                    if self.depth == 0 && self.end == End::Open {
+                        self.end = End::Complete;
+                    }
                 }
                 _ => {}
             }
@@ -255,6 +270,7 @@ impl Text {
     fn is_equal(&self, other: &str) -> bool {
         let read = |text: &str| serde_json::from_str::<Value>(text).ok();
         self.text == other
-            || !self.is_over && read(&self.text).is_some_and(|own| Some(own) == read(other))
+            || self.end != End::Passed
+                && read(&self.text).is_some_and(|own| Some(own) == read(other))
     }
 }

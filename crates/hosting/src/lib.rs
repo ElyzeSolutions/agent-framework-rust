@@ -1,0 +1,35 @@
+//! What each server around an agent needs, without a web framework.
+//!
+//! - [`Owner`]: who asks. The program finds it in the sign-in of each request. There is no owner that everybody shares.
+//! - [`AgentState`]: the agent, and the sessions of its conversations. Runs in one conversation wait for each other.
+//! - [`Work`]: a run in a task of its own. It stops when nobody reads it, and it still saves its session.
+//! - [`Journal`]: the events of an answer that goes on without a reader. A reader can come back and read on.
+//! - [`Shelf`]: values in memory with a limit.
+//! - [`HostError`]: an error for the caller. It never has the reason of a failed run.
+//!
+//! The feature `axum` adds [`web`]: the owner of a request, limits of bodies, and events as an answer.
+
+mod agents;
+mod error;
+mod ids;
+mod journal;
+mod owner;
+mod sessions;
+mod shelf;
+pub mod sse;
+mod state;
+mod turns;
+#[cfg(feature = "axum")]
+pub mod web;
+mod work;
+
+pub use agents::Agents;
+pub use error::{HostError, HostResult};
+pub use ids::{IdGenerator, new_id};
+pub use journal::{Journal, JournalReader, Missed};
+pub use owner::{Owner, scoped_session_key};
+pub use sessions::RecentSessions;
+pub use shelf::{Shelf, ShelfLimits};
+pub use state::{AgentState, OpenSession};
+pub use turns::{TurnGuard, Turns};
+pub use work::{Outlet, StopAtDrop, Work};

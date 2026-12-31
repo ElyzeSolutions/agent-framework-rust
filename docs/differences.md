@@ -406,3 +406,21 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - The skills of a card are only the ones that the program names. Python takes them from the providers of the agent.
 - A schema with references is followed to find the types of an input.
+
+## Agents behind a server
+
+**Owner and session**
+
+- Each request has an owner, and the program gives it. There is no default that shares sessions. Python leaves this to the program.
+- The id of a new session comes from the owner and from the id that the caller sent. So a store or a service that knows only the id of
+  the session keeps two owners apart. Python uses the id of the caller.
+- `AgentState` takes an agent or a function that makes one. Python also takes an awaitable, because its types cannot tell them apart.
+- Runs in one session wait for each other, so no run deletes the messages of the other one.
+- The session is also saved after a run that failed or that nobody reads any more. Python saves it only after a good run.
+- The store without a setting keeps the 1000 sessions that were used last. In Python it grows without end.
+
+**Connections and errors**
+
+- A run stops when its caller goes away. The reader sets the pace: at most 16 events wait for a slow one.
+- The caller gets a general text for a failure of the agent, and the log has the reason.
+- A stream that is silent for 15 seconds sends a comment, so that no proxy closes it. Clients skip comments.

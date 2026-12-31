@@ -1,0 +1,326 @@
+//! The agent of a server and its sessions.
+
+use std::sync::Arc;
+
+use agent_framework_agent::{SessionKey, SessionStore};
+use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::{Agent, AgentStream, BoxFuture, RunRequest, Session, StopToken};
+use tokio::sync::OnceCell;
+
+use crate::owner::hash_of;
+use crate::{Owner, RecentSessions, TurnGuard, Turns};
+
+type Factory = Box<dyn Fn() -> BoxFuture<'static, Result<Arc<dyn Agent>>> + Send + Sync>;
+
+/// The agent of a server, and the sessions of its conversations. A clone is the same state.
+///
+/// It has no route and knows no protocol. A program with its own routes can use it alone:
+///
+/// ```
+/// use agent_framework_core::types::{AgentResponse, Result};
+/// use agent_framework_core::{AgentStream, RunRequest, StopToken};
+/// use agent_framework_hosting::{AgentState, Owner};
+///
+/// async fn answer(state: &AgentState, user: &str, chat: &str, text: &str) -> Result<AgentResponse> {
+///     let key = state.key(&Owner::new(user)?, chat)?;
+///     let stop = StopToken::new();
+///     let session = state.open(&key, &stop).await?;
+///     let agent = state.agent().await?;
+///     let request = RunRequest::new(text);
+///     session.run(&*agent, request, &stop, AgentStream::finish).await
+/// }
+/// ```
+#[derive(Clone)]
+pub struct AgentState(Arc<Inner>);
+
+struct Inner {
+    name: Arc<str>,
+    source: Arc<Source>,
+    store: Arc<dyn SessionStore>,
+    turns: Turns<SessionKey>,
+}
+
+enum Source {
+    Ready(Arc<dyn Agent>),
+    Once(Factory, OnceCell<Arc<dyn Agent>>),
+    EachTime(Factory),
+}
+
+impl std::fmt::Debug for AgentState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AgentState")
+            .field("name", &self.0.name)
+            .finish_non_exhaustive()
+    }
+}
+
+impl AgentState {
+    /// The state of this agent. Its sessions stay in memory: see [`RecentSessions`].
+    ///
+    /// The name of the agent is a part of the keys of its sessions. Without a name it is the id, which can be new in each process.
+    pub fn new(agent: impl Agent + 'static) -> Self {
+        Self::from_shared(Arc::new(agent))
+    }
+
+    /// The same as [`new`](Self::new), for an agent that others use too.
+    #[must_use]
+    pub fn from_shared(agent: Arc<dyn Agent>) -> Self {
+        let info = agent.info();
+        let name = info.name.clone();
+        let name = name.unwrap_or_else(|| Arc::clone(&info.id));
+        Self::with_source(name, Source::Ready(agent))
+    }
+
+    /// An agent that the first request makes. All requests use this one. When it fails, the next request tries again.
+    pub fn from_factory<A, F>(
+        name: impl Into<Arc<str>>,
+        make: impl Fn() -> F + Send + Sync + 'static,
+    ) -> Self
+    where
+        A: Agent + 'static,
+        F: Future<Output = Result<A>> + Send + 'static,
+    {
+        Self::with_source(name.into(), Source::Once(factory(make), OnceCell::new()))
+    }
+
+    /// A new agent for each run, for example with the rights of one person.
+    pub fn from_factory_each_time<A, F>(
+        name: impl Into<Arc<str>>,
+        make: impl Fn() -> F + Send + Sync + 'static,
+    ) -> Self
+    where
+        A: Agent + 'static,
+        F: Future<Output = Result<A>> + Send + 'static,
+    {
+        Self::with_source(name.into(), Source::EachTime(factory(make)))
+    }
+
+    fn with_source(name: Arc<str>, source: Source) -> Self {
+        Self(Arc::new(Inner {
+            name,
+            source: Arc::new(source),
+            store: Arc::new(RecentSessions::default()),
+            turns: Turns::default(),
+        }))
+    }
+
+    /// Keeps the sessions here.
+    #[must_use]
+    pub fn sessions(self, store: Arc<dyn SessionStore>) -> Self {
+        Self(Arc::new(Inner {
+            name: Arc::clone(&self.0.name),
+            source: Arc::clone(&self.0.source),
+            store,
+            turns: Turns::default(),
+        }))
+    }
+
+    /// The name of the agent.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.0.name
+    }
+
+    /// The agent.
+    ///
+    /// # Errors
+    ///
+    /// The factory of the program failed.
+    pub async fn agent(&self) -> Result<Arc<dyn Agent>> {
+        match &*self.0.source {
+            Source::Ready(agent) => Ok(Arc::clone(agent)),
+            Source::Once(make, made) => made.get_or_try_init(make).await.cloned(),
+            Source::EachTime(make) => make().await,
+        }
+    }
+
+    /// The store of the sessions.
+    #[must_use]
+    pub fn session_store(&self) -> &Arc<dyn SessionStore> {
+        &self.0.store
+    }
+
+    /// The key of a session of this owner with this agent.
+    ///
+    /// # Errors
+    ///
+    /// The id is empty, or the agent has a blank name.
+    pub fn key(&self, owner: &Owner, session_id: &str) -> Result<SessionKey> {
+        let key = SessionKey::new(session_id)?;
+        key.with("agent", &*self.0.name)?
+            .with("user", owner.as_str())
+    }
+
+    /// A copy of a session. When there is none, a new one is saved first.
+    ///
+    /// Use [`open`](Self::open) for a run: it also lets two runs in one conversation wait for each other.
+    ///
+    /// # Errors
+    ///
+    /// The store failed.
+    pub async fn session(&self, key: &SessionKey) -> Result<Session> {
+        let _turn = self.0.turns.wait(key).await;
+        if let Some(session) = self.0.store.load(key).await? {
+            return Ok(session);
+        }
+        let session = new_session(key)?;
+        self.0.store.save(key, &session).await?;
+        Ok(session)
+    }
+
+    /// Saves a session.
+    ///
+    /// # Errors
+    ///
+    /// The store failed.
+    pub async fn set_session(&self, key: &SessionKey, session: &Session) -> Result<()> {
+        self.0.store.save(key, session).await
+    }
+
+    /// Opens a session for a run, or starts a new one. The next run with the same key waits until this one is dropped: else the last
+    /// one to save would delete the messages of the other one.
+    ///
+    /// # Errors
+    ///
+    /// The store failed, or somebody stopped the run while it waited.
+    pub async fn open(&self, key: &SessionKey, stop: &StopToken) -> Result<OpenSession> {
+        let opened = self.open_existing(key, stop).await?;
+        match opened {
+            Ok(session) => Ok(session),
+            Err(turn) => Ok(self.opened(key, new_session(key)?, turn)),
+        }
+    }
+
+    /// The same as [`open`](Self::open), but it starts no new session.
+    ///
+    /// # Errors
+    ///
+    /// The store failed, or somebody stopped the run while it waited.
+    pub async fn open_known(
+        &self,
+        key: &SessionKey,
+        stop: &StopToken,
+    ) -> Result<Option<OpenSession>> {
+        Ok(self.open_existing(key, stop).await?.ok())
+    }
+
+    async fn open_existing(
+        &self,
+        key: &SessionKey,
+        stop: &StopToken,
+    ) -> Result<std::result::Result<OpenSession, TurnGuard>> {
+        let work = async {
+            let turn = self.0.turns.wait(key).await;
+            Ok(match self.0.store.load(key).await? {
+                Some(session) => Ok(self.opened(key, session, turn)),
+                None => Err(turn),
+            })
+        };
+        tokio::select! {
+            biased;
+            reason = stop.stopped() => Err(Error::new(ErrorKind::Cancelled, reason.as_str())),
+            opened = work => opened,
+        }
+    }
+
+    fn opened(&self, key: &SessionKey, session: Session, turn: TurnGuard) -> OpenSession {
+        OpenSession {
+            session,
+            key: key.clone(),
+            store: Arc::clone(&self.0.store),
+            _turn: turn,
+        }
+    }
+
+    /// How many conversations have a run now, or wait for one.
+    #[must_use]
+    pub fn busy_sessions(&self) -> usize {
+        self.0.turns.busy()
+    }
+}
+
+fn factory<A, F>(make: impl Fn() -> F + Send + Sync + 'static) -> Factory
+where
+    A: Agent + 'static,
+    F: Future<Output = Result<A>> + Send + 'static,
+{
+    Box::new(move || {
+        let agent = make();
+        Box::pin(async move { Ok(Arc::new(agent.await?) as Arc<dyn Agent>) })
+    })
+}
+
+/// A new session. Its id depends on all parts of the key: a history outside of the agent finds its messages with it, and two people
+/// can have the same id for a conversation.
+fn new_session(key: &SessionKey) -> Result<Session> {
+    let mut id = key.session_id().to_owned();
+    for (name, value) in key.owners() {
+        id = hash_of(&[name, value, &id])?;
+    }
+    Ok(Session::with_id(id))
+}
+
+/// The session of one run. Other runs with the same key wait until it is dropped.
+pub struct OpenSession {
+    session: Session,
+    key: SessionKey,
+    store: Arc<dyn SessionStore>,
+    _turn: TurnGuard,
+}
+
+impl std::fmt::Debug for OpenSession {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OpenSession")
+    }
+}
+
+impl OpenSession {
+    /// The session. It is a copy of the one in the store.
+    #[must_use]
+    pub fn session(&self) -> &Session {
+        &self.session
+    }
+
+    /// Saves the session.
+    ///
+    /// # Errors
+    ///
+    /// The store failed.
+    pub async fn save(&self) -> Result<()> {
+        self.store.save(&self.key, &self.session).await
+    }
+
+    /// Saves the session from now on with another key. The one with the old key stays as it is.
+    pub fn keep_as(&mut self, key: SessionKey) {
+        self.key = key;
+    }
+
+    /// Runs the agent in this session and saves the session after it, also when the run failed: tools can have run.
+    ///
+    /// Call it in a [`Work`](crate::Work). A dropped call saves nothing.
+    ///
+    /// # Errors
+    ///
+    /// The run failed, or the store failed after a good run.
+    pub async fn run<T, B: Future<Output = Result<T>>>(
+        &self,
+        agent: &dyn Agent,
+        mut request: RunRequest,
+        stop: &StopToken,
+        read: impl FnOnce(AgentStream) -> B,
+    ) -> Result<T> {
+        request.session = Some(self.session.clone());
+        request.stop = stop.clone();
+        // The run ends with its stream, before the session is saved.
+        let end = read(agent.respond(request)).await;
+        match (end, self.save().await) {
+            (Ok(answer), saved) => saved.map(|()| answer),
+            (Err(error), saved) => {
+                if let Err(second) = saved {
+                    tracing::warn!(error = %second, "the session of a failed run was not saved");
+                }
+                Err(error)
+            }
+        }
+    }
+}

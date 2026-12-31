@@ -115,6 +115,7 @@ dependencies = [
  "bytes",
  "futures-util",
  "http",
+ "schemars",
  "serde",
  "serde_json",
  "tempfile",

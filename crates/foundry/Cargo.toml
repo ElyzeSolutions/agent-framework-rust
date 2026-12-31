@@ -32,6 +32,7 @@ tracing.workspace = true
 agent-framework-rust-testkit.workspace = true
 bytes.workspace = true
 futures-util.workspace = true
+schemars.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 

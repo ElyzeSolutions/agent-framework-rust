@@ -133,11 +133,7 @@ impl FoundryAgentClientBuilder {
                 "Agent name is required. Set via 'agent_name' parameter or 'FOUNDRY_AGENT_NAME' environment variable.",
             )
         })?;
-        if !is_name(&name) {
-            return Err(wrong(
-                "Agent name is not valid. It has 1 to 63 letters, digits and hyphens, and no hyphen at its start or its end.",
-            ));
-        }
+        check_name(&name)?;
         let version = setting(self.version, &settings, "FOUNDRY_AGENT_VERSION");
         let version = version.filter(|version| !version.is_empty());
         let timeout = self.project.timeout;
@@ -186,10 +182,16 @@ impl FoundryAgentClientBuilder {
 }
 
 /// The rule of the service. The name goes into an address, so it is checked before each use.
-fn is_name(name: &str) -> bool {
+pub(crate) fn check_name(name: &str) -> Result<()> {
     let is_letter = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-';
-    name.len() <= 63
+    let is_name = (1..=63).contains(&name.len())
         && name.bytes().all(is_letter)
         && !name.starts_with('-')
-        && !name.ends_with('-')
+        && !name.ends_with('-');
+    if is_name {
+        return Ok(());
+    }
+    Err(wrong(
+        "Agent name is not valid. It has 1 to 63 letters, digits and hyphens, and no hyphen at its start or its end.",
+    ))
 }

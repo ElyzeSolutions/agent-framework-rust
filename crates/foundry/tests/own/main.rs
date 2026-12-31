@@ -13,6 +13,7 @@ mod agents;
 mod answers;
 mod connection;
 mod consent;
+mod definition;
 #[path = "../common/foundry.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod foundry;

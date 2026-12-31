@@ -3,12 +3,14 @@
 //! - [`project`]: the connection to a Foundry project. All clients of this crate use it.
 //! - [`chat`]: the models of a project.
 //! - [`agent`]: the agents that live in a project.
+//! - [`definition`]: what a project knows about an agent, and how a program publishes one.
 //! - [`memory`]: what a project remembers about a person.
 //! - [`tools`]: the tools that Foundry runs.
 
 pub mod agent;
 pub mod chat;
 mod consent;
+pub mod definition;
 mod features;
 pub mod memory;
 pub mod project;
@@ -16,5 +18,6 @@ pub mod tools;
 
 pub use agent::{FoundryAgent, FoundryAgentClient, FoundryAgentClientBuilder};
 pub use chat::{FoundryChatClient, FoundryChatClientBuilder};
+pub use definition::{AgentDefinition, to_prompt_agent};
 pub use memory::{FoundryMemory, FoundryMemoryBuilder};
 pub use project::FoundryProject;

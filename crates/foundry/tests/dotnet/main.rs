@@ -23,6 +23,7 @@ mod foundry_chat_client_tests;
 mod foundry_feature_usage_activation_tests;
 mod foundry_hosted_request_tests;
 mod foundry_memory_provider_tests;
+mod foundry_prompt_agent_converter_tests;
 #[path = "../common/memories.rs"]
 mod memories;
 mod project_responses_client_extensions_tests;

@@ -24,6 +24,7 @@ use http::Method;
 use serde_json::Value;
 
 pub use builder::FoundryAgentClientBuilder;
+pub(crate) use builder::check_name;
 pub use hosted::FoundryAgent;
 
 use crate::features;

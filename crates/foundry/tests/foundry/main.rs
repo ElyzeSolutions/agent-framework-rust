@@ -23,3 +23,4 @@ mod test_foundry_agent;
 mod test_foundry_chat_client;
 mod test_foundry_memory_provider;
 mod test_oauth_helpers;
+mod test_to_prompt_agent;

@@ -3,8 +3,6 @@
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use agent_framework_core::Settings;
-use agent_framework_core::telemetry::UserAgent;
 use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_transport::{
     BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest, TransportResponse,
@@ -106,15 +104,6 @@ impl Transport for Wire {
 
     fn server_address(&self) -> Option<&str> {
         self.inner.server_address()
-    }
-}
-
-/// Says which framework sends the request, when the settings do not turn it off.
-pub(super) fn add_product(headers: &mut HeaderMap, sources: &Settings) {
-    let agent = UserAgent::new(sources);
-    agent.add_to(headers);
-    if let Some((name, value)) = agent.version_header() {
-        headers.insert(name, HeaderValue::from_static(value));
     }
 }
 

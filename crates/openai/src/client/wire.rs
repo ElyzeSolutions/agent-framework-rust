@@ -48,10 +48,7 @@ impl Login {
         settings: &Settings,
     ) -> Self {
         let agent = UserAgent::new(settings).for_service(address, &HOSTS);
-        agent.add_to(&mut headers);
-        if let Some((name, value)) = agent.version_header() {
-            headers.insert(name, HeaderValue::from_static(value));
-        }
+        agent.name_client(&mut headers);
         Self {
             headers,
             key,

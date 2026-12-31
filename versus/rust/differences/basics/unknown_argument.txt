@@ -1,0 +1,19 @@
+whole.turns[0].requests[1].body.input[2].output: expected "Error: Argument parsing failed.", got "Sunny, 21 degrees"
+whole.turns[0].response.messages[1].contents[0].exception: expected "FunctionInvocationError", got nothing
+whole.turns[0].response.messages[1].contents[0].items[0].text: expected "Error: Argument parsing failed.", got "Sunny, 21 degrees"
+whole.turns[0].response.messages[1].contents[0].result: expected "Error: Argument parsing failed.", got "Sunny, 21 degrees"
+whole.turns[0].session.state.in_memory.messages[2].contents[0].exception: expected "FunctionInvocationError", got nothing
+whole.turns[0].session.state.in_memory.messages[2].contents[0].items[0].text: expected "Error: Argument parsing failed.", got "Sunny, 21 degrees"
+whole.turns[0].session.state.in_memory.messages[2].contents[0].result: expected "Error: Argument parsing failed.", got "Sunny, 21 degrees"
+whole.turns[0].tools: expected nothing, got [{"arguments":{"city":"Bern","unit":"celsius"},"outcome":"returned","tool":"get_weather"}]
+stream.turns[0].requests[1].body.input[2].output: expected "Error: Argument parsing failed.", got "Sunny, 21 degrees"
+stream.turns[0].response.messages[1].contents[0].exception: expected "FunctionInvocationError", got nothing
+stream.turns[0].response.messages[1].contents[0].items[0].text: expected "Error: Argument parsing failed.", got "Sunny, 21 degrees"
+stream.turns[0].response.messages[1].contents[0].result: expected "Error: Argument parsing failed.", got "Sunny, 21 degrees"
+stream.turns[0].session.state.in_memory.messages[2].contents[0].exception: expected "FunctionInvocationError", got nothing
+stream.turns[0].session.state.in_memory.messages[2].contents[0].items[0].text: expected "Error: Argument parsing failed.", got "Sunny, 21 degrees"
+stream.turns[0].session.state.in_memory.messages[2].contents[0].result: expected "Error: Argument parsing failed.", got "Sunny, 21 degrees"
+stream.turns[0].tools: expected nothing, got [{"arguments":{"city":"Bern","unit":"celsius"},"outcome":"returned","tool":"get_weather"}]
+stream.turns[0].updates[8].contents[0].exception: expected "FunctionInvocationError", got nothing
+stream.turns[0].updates[8].contents[0].items[0].text: expected "Error: Argument parsing failed.", got "Sunny, 21 degrees"
+stream.turns[0].updates[8].contents[0].result: expected "Error: Argument parsing failed.", got "Sunny, 21 degrees"

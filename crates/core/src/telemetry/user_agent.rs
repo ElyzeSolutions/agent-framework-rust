@@ -110,6 +110,15 @@ impl UserAgent {
         self.product.is_some().then_some(VERSION_HEADER)
     }
 
+    /// Names the framework in the headers that a client adds to each request: [`add_to`](Self::add_to) and
+    /// [`version_header`](Self::version_header).
+    pub fn name_client(&self, headers: &mut HeaderMap) {
+        self.add_to(headers);
+        if let Some((name, value)) = self.version_header() {
+            headers.insert(name, HeaderValue::from_static(value));
+        }
+    }
+
     /// Writes the name of the framework before the name of the program, or alone.
     pub fn add_to(&self, headers: &mut HeaderMap) {
         let Some(product) = &self.product else {

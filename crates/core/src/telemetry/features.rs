@@ -48,6 +48,8 @@ features! {
     OPENAI = 56, "openai";
     /// A client of Anthropic sent a request.
     ANTHROPIC = 57, "anthropic";
+    /// A client of Amazon Bedrock sent a request.
+    BEDROCK = 58, "bedrock";
     /// A store in Azure Cosmos DB was used.
     AZURE_COSMOS = 66, "azure_cosmos";
     /// The provider of Azure Content Understanding took part in a run.
@@ -58,4 +60,8 @@ features! {
     PURVIEW = 70, "purview";
     /// The memory in Azure Cosmos DB took part in a run.
     AZURE_COSMOS_MEMORY = 82, "azure_cosmos_memory";
+    /// The client of NVIDIA sent a request.
+    NVIDIA = 89, "nvidia";
+    /// The client of Cohere sent a request.
+    COHERE = 90, "cohere";
 }

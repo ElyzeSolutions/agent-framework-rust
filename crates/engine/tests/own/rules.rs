@@ -78,8 +78,7 @@ async fn the_messages_of_the_caller_never_change() {
 }
 
 #[tokio::test]
-#[ignore = "finding 1"]
-async fn review_result_closes_its_own_occurrence() {
+async fn a_result_closes_the_call_that_its_id_names() {
     let (first, second) = (gives("first", "one"), gives("second", "two"));
     let mut a = call("shared", "first");
     let mut b = call("shared", "second");
@@ -96,8 +95,7 @@ async fn review_result_closes_its_own_occurrence() {
 }
 
 #[tokio::test]
-#[ignore = "finding 5"]
-async fn review_two_complete_json_calls_have_distinct_ids() {
+async fn two_complete_calls_under_one_provider_id_are_two_calls() {
     use agent_framework_testkit::update;
 
     let part = update(vec![Content::function_call("same", "work", "{}")]);

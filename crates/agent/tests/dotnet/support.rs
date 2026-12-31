@@ -5,13 +5,13 @@ use std::sync::{Arc, Mutex};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::transcript::Entry;
 use agent_framework_core::types::{
-    AgentResponse, ChatResponse, Content, Error, ErrorKind, Message, Result,
+    AgentResponse, ChatResponse, Content, Error, ErrorKind, Message, Result, Role,
 };
 use agent_framework_core::{
     BoxFuture, ChatRequest, ClientInfo, ContextProvider, FinishedTurn, HistoryStore, Run, Session,
     Turn,
 };
-use agent_framework_testkit::{FakeClient, in_time, say};
+use agent_framework_testkit::{FakeClient, in_time, kinds, say};
 
 /// Runs whole or as a stream, and gives the answer.
 pub async fn play(run: Run<'_, ChatAgent>, is_streamed: bool) -> Result<AgentResponse> {
@@ -156,4 +156,21 @@ pub fn session_of(id: &str) -> Session {
 
 pub fn call(call_id: &str, name: &str) -> Content {
     Content::function_call(call_id, name, "{}")
+}
+
+/// The questions to a person in an answer.
+pub fn questions(answer: &AgentResponse) -> Vec<Content> {
+    answer.user_input_requests().cloned().collect()
+}
+
+/// The person says yes or no to all questions of an answer.
+pub fn decide(asked: &AgentResponse, approved: bool) -> Message {
+    let questions = asked.user_input_requests();
+    let decisions = questions.map(|question| question.to_approval_response(approved).unwrap());
+    Message::new(Role::USER, decisions.collect::<Vec<_>>())
+}
+
+/// True when a decision of a person is in these messages.
+pub fn has_decision<'a>(messages: impl IntoIterator<Item = &'a Message>) -> bool {
+    kinds(messages).contains(&"function_approval_response")
 }

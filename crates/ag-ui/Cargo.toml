@@ -40,6 +40,8 @@ uuid.workspace = true
 agent-framework-rust-ag-ui = { path = ".", features = ["axum"] }
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-testkit.workspace = true
+# A workflow as an agent behind a screen.
+agent-framework-rust-workflows.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "test-util", "time"] }
 tower-service = "0.3"

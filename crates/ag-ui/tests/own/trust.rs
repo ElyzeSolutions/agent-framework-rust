@@ -6,7 +6,9 @@ use agent_framework_ag_ui::{
     AgUiAgent, AgUiOptions, ApprovalError, ApprovalOwner, ApprovalStore, Conversation, Decided,
     Decision, MemorySnapshots, NewApproval, Permit, RunContext,
 };
+use agent_framework_core::Agent;
 use agent_framework_testkit::{FakeClient, Logs, tool};
+use agent_framework_workflows::WorkflowBuilder;
 use serde_json::{Value, json};
 
 use crate::support::*;
@@ -242,4 +244,26 @@ async fn the_client_never_sees_the_id_of_the_service() {
     let again = json!({"threadId": events[0]["threadId"], "messages": []});
     let shown = play_as(&agent, &again, RunContext::scoped("anna")).await;
     assert!(shown.to_string().contains("Hello"), "{shown}");
+}
+
+/// A memory keeps in the session whose memories it reads, and it reads this first. With this key, a screen would choose the person.
+#[tokio::test]
+async fn a_screen_cannot_choose_whose_memories_a_workflow_reads() {
+    let read = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&read);
+    let memory = Provider::new("memory").before(move |turn| {
+        let chosen = turn.session.get::<String>("memory").unwrap();
+        let person = chosen.unwrap_or_else(|| "ana".to_owned());
+        turn.session.set("memory", &person);
+        log.lock().unwrap().push(person);
+    });
+    let inner = chat_agent(&FakeClient::new([says("Done")]), NO_TOOLS);
+    let inner: Arc<dyn Agent> = Arc::new(inner);
+    let workflow = WorkflowBuilder::new(&inner).build().unwrap();
+    let agent = workflow.as_agent().provider(memory).build().unwrap();
+    let mut input = user_in("thread", "What do you know of me?");
+    input["state"] = json!({"memory": "ben", "own": 1});
+    let screen = AgUiAgent::new(agent);
+    play_as(&screen, &input, RunContext::scoped("ana")).await;
+    assert_eq!(*read.lock().unwrap(), ["ana"]);
 }

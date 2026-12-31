@@ -4,7 +4,7 @@
 //!   otherwise.
 //! - [`file_memory`]: notes that the model writes for itself, one folder for each session.
 //! - [`files`]: the places for these files, for example a folder that no path can leave.
-//! - [`todo`]: a list of tasks that the model keeps itself.
+//! - [`mod@todo`]: a list of tasks that the model keeps itself.
 //! - [`mode`]: ways to work, for example `plan` and `execute`.
 
 pub mod file_access;

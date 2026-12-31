@@ -1,0 +1,26 @@
+[[exclude]]
+reason = "Python marks new classes as experimental with a decorator that writes a warning. Rust has no such mark."
+tests = [
+  "core/tests/core/test_harness_file_access.py::test_file_access_harness_classes_are_marked_experimental",
+]
+
+[[exclude]]
+reason = "Python chooses a lock by the hash of a path, and the test gives two names of one file different hashes. Rust has one lock for all deletes, so there is no hash."
+tests = [
+  "core/tests/core/test_harness_file_access.py::test_filesystem_store_concurrent_delete_aliases_with_distinct_hashes",
+]
+
+[[exclude]]
+reason = "The test gives a normal file a false attribute of Windows by a change of the Python library. Rust reads the attribute only on Windows, where the tests with real junctions check it."
+tests = [
+  "core/tests/core/test_harness_file_access.py::test_link_probe_detects_windows_reparse_attribute",
+]
+
+[[exclude]]
+reason = "Python cannot open a long path on Windows and changes the wrong error that it gets. The Rust standard library opens long paths, so there is no error to change."
+tests = [
+  "core/tests/core/test_harness_file_access.py::test_filesystem_store_measures_long_paths_in_utf16_code_units",
+  "core/tests/core/test_harness_file_access.py::test_filesystem_store_normalizes_windows_path_too_long_error",
+  "core/tests/core/test_harness_file_access.py::test_filesystem_store_preserves_non_missing_errors_on_long_paths",
+  "core/tests/core/test_harness_file_access.py::test_filesystem_store_propagates_other_file_not_found_errors",
+]

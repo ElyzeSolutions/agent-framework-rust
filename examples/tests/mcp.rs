@@ -1,4 +1,4 @@
-use agent_framework_core::types::Content;
+use agent_framework::Content;
 use agent_framework_testkit::{FakeClient, answer, in_time, results, say};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};

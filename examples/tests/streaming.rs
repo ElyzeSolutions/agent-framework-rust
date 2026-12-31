@@ -1,4 +1,4 @@
-use agent_framework_core::types::Content;
+use agent_framework::Content;
 use agent_framework_testkit::{FakeClient, in_time, update};
 
 use super::*;

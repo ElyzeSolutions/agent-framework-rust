@@ -65,6 +65,10 @@ pub use agent_framework_anthropic as anthropic;
 #[cfg(feature = "azure-ai-search")]
 pub use agent_framework_azure_ai_search as azure_ai_search;
 
+/// Sign in to Azure: the Azure CLI, a managed identity, a workload identity or an app.
+#[cfg(feature = "azure-identity")]
+pub use agent_framework_azure_identity as azure_identity;
+
 /// Sessions in Azure Blob Storage.
 #[cfg(feature = "azure-storage")]
 pub use agent_framework_azure_storage as azure_storage;

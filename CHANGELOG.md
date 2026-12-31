@@ -31,6 +31,8 @@
 - The exporters take own certificates from the program or from the usual variables, and the compression `deflate`.
 - Agents and workflows from YAML: models, tools, MCP servers and output schemas, and workflows with variables, conditions, loops, questions to a person, agents, tools, HTTP and MCP. Formulas have the syntax of PowerFx. A definition reaches only what the program registered or allowed.
 - Seventeen short programs for a new user, in `examples`, each with a test that needs no key, and the page `docs/getting-started.md` that leads through them.
+- Sign in to Azure with `AzureCredential`: the Azure CLI, a managed identity, a workload identity, an app with a secret, or the first one that works. It uses the official library of Microsoft.
+- A builder takes a client, an agent or a provider as a value, as an `Arc` and as an `Arc<dyn ...>` with one method. A stream has its own `next`, and a question for approval its `tool_name` and `arguments`. An async function is a middleware with `from_async_fn`, and `FunctionWorkflow::builder_with_parts` gives each run its agents.
 - The crate `agent-framework-rust-opentelemetry` brings them to OpenTelemetry, and `agent-framework-rust-exporters` sets up OTLP, the console and the resource from the usual variables.
 - Requests to the model name the framework in `User-Agent`. Requests to Azure also say which features the process used. Two variables switch it off, the same ones as in Python.
 - Amazon Bedrock: a chat client of the Converse API with streams, tools, images, reasoning and structured answers, and an embedding client of the Titan models. Requests are signed with keys of the environment, of a profile or of your own source, or use an API key. A wrong clock of the machine is corrected.

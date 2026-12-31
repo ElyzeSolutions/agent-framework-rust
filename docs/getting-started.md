@@ -4,23 +4,21 @@ This page takes you from an empty folder to an agent that answers, and then thro
 
 ## Your first agent
 
-1. Make a program and add the dependencies. There is no release yet, so they come from the repository.
+1. Make a program and add the dependencies. There is no release yet, so the framework comes from the repository.
 
    ```toml
    [dependencies]
-   agent-framework-rust-agent = { git = "https://github.com/ElyzeSolutions/agent-framework-rust" }
-   agent-framework-rust-core = { git = "https://github.com/ElyzeSolutions/agent-framework-rust", features = ["schema"] }
-   agent-framework-rust-openai = { git = "https://github.com/ElyzeSolutions/agent-framework-rust" }
+   agent-framework-rust = { git = "https://github.com/ElyzeSolutions/agent-framework-rust", features = ["openai"] }
+   schemars = "1"
+   serde = { version = "1", features = ["derive"] }
    tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
    ```
 
 2. Write `src/main.rs`.
 
    ```rust,no_run
-   use agent_framework_agent::ChatAgent;
-   use agent_framework_core::AgentExt;
-   use agent_framework_core::types::Result;
-   use agent_framework_openai::client::OpenAiChatClient;
+   use agent_framework::openai::client::OpenAiChatClient;
+   use agent_framework::{AgentExt, ChatAgent, Result};
 
    #[tokio::main]
    async fn main() -> Result<()> {
@@ -35,8 +33,9 @@ This page takes you from an empty folder to an agent that answers, and then thro
 
 3. Set `OPENAI_API_KEY` and `OPENAI_MODEL`, and start it with `cargo run`.
 
-`AgentExt` brings the method `run`. The feature `schema` makes the description of a tool from a Rust type. You need it from the second
-program on, together with the crates `schemars` and `serde`.
+`AgentExt` brings the method `run`. `schemars` and `serde` make the description of a tool from a Rust type. You need them from the second
+program on. Each other part of the framework is a feature, for example `workflows` or `mcp`. The
+[page of the package](../crates/agent-framework-rust/README.md#features) lists them.
 
 ## Choose a model
 
@@ -45,9 +44,23 @@ The programs below take the model from the variable `AGENT_PROVIDER`.
 | `AGENT_PROVIDER` | Variables |
 | --- | --- |
 | `openai` (default) | `OPENAI_API_KEY`, `OPENAI_MODEL` |
-| `openai`, at Azure | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_MODEL` |
+| `azure` | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_MODEL` |
 | `anthropic` | `ANTHROPIC_API_KEY`, `ANTHROPIC_CHAT_MODEL` |
 | `ollama`, on your computer | `OLLAMA_MODEL`, and `OLLAMA_HOST` for another address |
+
+Azure needs no key. Sign in one time with `az login`, and the program takes your identity:
+
+```rust,no_run
+use agent_framework::azure_identity::AzureCredential;
+use agent_framework::openai::client::OpenAiChatClient;
+
+# fn client() -> agent_framework::Result<OpenAiChatClient> {
+OpenAiChatClient::builder().credential(AzureCredential::default_chain()?).build()
+# }
+```
+
+This needs the feature `azure-identity`. In Azure the same program takes its managed identity or its workload identity. Set `AZURE_TOKEN_CREDENTIALS` to `prod` there. With a key,
+use `OpenAiChatClient::from_environment()` and `AZURE_OPENAI_API_KEY`.
 
 With Ollama you need no account. Use a model that can call tools.
 
@@ -106,8 +119,11 @@ and no key.
 | `await agent.run(text, session=session)` | `agent.run(text).session(&session).await?` |
 | `agent.run(text, stream=True)` | `agent.run(text).stream()` |
 | `agent.create_session()` | `Session::new()` |
-| `options={"response_format": MyModel}`, `answer.value` | `ResponseFormat::of::<MyType>()`, `answer.parse()?` |
+| `options={"response_format": MyModel}`, `answer.value` | `agent.run(text).typed::<MyType>().await?`, `answer.value` |
+| `async for update in stream` | `while let Some(update) = stream.next().await` |
+| `AzureCliCredential()`, `DefaultAzureCredential()` | `AzureCredential::cli()`, `AzureCredential::default_chain()?` |
 | `@workflow` on a function | `FunctionWorkflow::builder(name, function).build()` |
+| `SequentialBuilder(participants=[a, b]).build()` | `SequentialBuilder::new([a, b]).build()?` |
 | `WorkflowBuilder(start_executor=a).add_edge(a, b)` | `WorkflowBuilder::new(&a).edge(&a, &b)` |
 | `create_harness_agent(…)` | `HarnessBuilder::new(client)…build()?` |
 

@@ -12,3 +12,4 @@
 - Documents, images, sound and videos for every model, read by Azure Content Understanding: as a text with fields and pages in the context, or in a store for search.
 - Live texts of the Responses API say what they are for, where they belong and where they end. Texts and function calls that come only at the end of a stream arrive, and a stream in the background can go on after each event.
 - Tools, prompts, skills and sampling of MCP servers over HTTP and child processes, with a sign-in for each person, limits, long tasks and tools that the model loads when it needs them.
+- Agents on other machines over the A2A protocol, and a server that offers an agent to others: with tasks, streams, conversations, separate callers, and a card with the skills of the agent.

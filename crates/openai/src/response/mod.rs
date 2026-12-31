@@ -1,11 +1,48 @@
 //! Turns what the service sends back into answers of the framework.
 //!
 //! The client calls these functions and knows nothing else of this module. None of them keeps something between two requests.
+//!
+//! - [`read_body`]: a whole body becomes one answer.
+//! - [`read_events`]: the events of a body become updates, one for each event, and the final answer.
+//! - [`service_error`] and [`no_answer`]: there is no answer.
+//!
+//! What the framework has no place for is in the raw values: [`RawJson`] is the text of the service, and [`AnswerFacts`] says how the
+//! answer ended.
+
+mod calls;
+mod citations;
+mod collector;
+mod computer;
+mod errors;
+mod hook;
+mod items;
+mod json;
+mod lifecycle;
+mod media_types;
+mod parser;
+mod repair;
+mod results;
+mod shell;
+mod sse;
+mod stream;
+mod text;
+mod whole;
+
+use std::sync::Arc;
 
 use agent_framework_core::ChatStream;
-use agent_framework_core::types::{ChatResponse, Error, ErrorKind, Result};
-use agent_framework_transport::{Body, TransportError};
-use http::{HeaderMap, StatusCode};
+use agent_framework_core::types::{ChatResponse, Content, Message, Result};
+use agent_framework_transport::Body;
+use bytes::Bytes;
+use http::HeaderMap;
+
+pub use errors::{
+    ContentFilterCode, ContentFilterError, ContentFilterResult, ContentFilterSeverity, Interrupted,
+    ServiceError, no_answer, service_error,
+};
+pub use hook::AnswerHook;
+pub use json::RawJson;
+pub use lifecycle::AnswerFacts;
 
 /// What the parser must know about the request and the head of its answer.
 #[derive(Debug, Clone, Default)]
@@ -13,40 +50,46 @@ use http::{HeaderMap, StatusCode};
 pub struct AnswerContext {
     /// The headers of the answer.
     pub headers: HeaderMap,
+    /// The model of the client. Each update has it until the service names the model that it used.
+    pub model: Option<String>,
     /// The option `store` of the request.
     pub store: Option<bool>,
     /// The name of the tool that runs shell commands on this machine.
     pub local_shell: Option<String>,
     /// The id of the answer that this request continues. The request is a `GET` then.
     pub continues: Option<String>,
+    /// What another provider changes.
+    pub hook: Option<Arc<dyn AnswerHook>>,
+}
+
+impl AnswerContext {
+    /// The model that really answered. Azure gives the name of the deployment in the body, and the model only here.
+    fn served_model(&self) -> Option<String> {
+        errors::header(&self.headers, "x-ms-served-model").map(str::to_owned)
+    }
 }
 
 /// Reads a whole body with a status of success.
 ///
+/// An answer with the state `failed`, `incomplete` or `cancelled` is a result and no error. [`AnswerFacts`] says why it ended.
+///
 /// # Errors
 ///
-/// The body is not an answer of the Responses API.
-pub fn read_body(_body: &[u8], _context: &AnswerContext) -> Result<ChatResponse> {
-    Err(missing())
+/// The body is not an answer of the Responses API, or an item of the computer tool breaks its rules.
+pub fn read_body(body: &[u8], context: &AnswerContext) -> Result<ChatResponse> {
+    whole::read(&RawJson(Bytes::copy_from_slice(body)), context)
 }
 
 /// Reads the events of a body with a status of success. The final answer is all updates together.
-pub fn read_events(_body: Body, _context: AnswerContext) -> ChatStream {
-    ChatStream::from_error(missing())
+///
+/// Each event gives one update at once. The stream ends with an error when the service sends one, and also when the body ends before
+/// the answer does. Such an error has [`Interrupted`] as a detail. The updates before it are not a complete answer.
+pub fn read_events(body: Body, context: AnswerContext) -> ChatStream {
+    stream::read(body, context)
 }
 
-/// The error for a status that is not a success.
-#[must_use]
-pub fn service_error(_status: StatusCode, _headers: &HeaderMap, _body: &[u8]) -> Error {
-    missing()
-}
-
-/// The error for a request without an answer.
-#[must_use]
-pub fn no_answer(error: TransportError) -> Error {
-    missing().with_source(error)
-}
-
-fn missing() -> Error {
-    Error::new(ErrorKind::ChatClient, "The parser is not written yet.")
+/// All contents of these messages.
+fn contents_of(messages: &mut [Message]) -> impl Iterator<Item = &mut Content> {
+    let messages = messages.iter_mut();
+    messages.flat_map(|message| &mut message.contents)
 }

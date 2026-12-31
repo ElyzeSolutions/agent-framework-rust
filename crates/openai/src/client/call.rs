@@ -94,6 +94,7 @@ impl Inner {
         out.headers.insert(ACCEPT, HeaderValue::from_static(accept));
         add_headers(&mut out.headers, &request)?;
         let model = model.or_else(|| options.model.clone().or_else(|| self.service.model.clone()));
+        context.model.clone_from(&model);
         out.call.model = model.map(Into::into);
         out.call.streamed = streamed;
         out.call.run_id = Some(request.call.run_id).filter(|id| !id.is_empty());

@@ -1,7 +1,7 @@
 //! What the model, the log and the saved form say about an error of a tool.
 
-use agent_framework_core::types::{ChatResponse, Content, Error, ErrorKind, JsonMap};
 use agent_framework_core::Tool;
+use agent_framework_core::types::{ChatResponse, Content, Error, ErrorKind, JsonMap};
 use agent_framework_testkit::{
     FakeClient, Logs, Play, answer, contents, failing_tool, options, say, update,
 };

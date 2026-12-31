@@ -1,9 +1,10 @@
 //! The order of the messages before the first model call.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use agent_framework_core::transcript::Entry;
-use agent_framework_core::types::{Content, ContentKind};
+use agent_framework_core::types::{Content, ContentKind, Message, Role};
 
 use crate::run::Run;
 
@@ -26,6 +27,7 @@ impl Run {
     /// approval makes one. It only changes the order, and only for the model.
     pub(crate) fn arrange_input(&mut self) {
         self.drop_answered_requests();
+        split_host_results(self.conversation.entries_mut());
         put_results_behind_calls(self.conversation.entries_mut());
     }
 }
@@ -56,6 +58,48 @@ fn kind_of(entry: &Entry) -> Kind {
     } else {
         Kind::Other
     }
+}
+
+/// A caller can send the result of its own call and a text in one message, and a history keeps this message. The result gets a
+/// message of its own in front of the text, so that it can go behind its call.
+fn split_host_results(entries: &mut Vec<Entry>) {
+    let is_result = |content: &Content| content.as_function_result().is_some();
+    let is_mixed = |entry: &Entry| {
+        let contents = &entry.message.contents;
+        entry.message.role == Role::USER
+            && contents.iter().any(is_result)
+            && !contents.iter().all(is_result)
+    };
+    if !entries.iter().any(is_mixed) {
+        return;
+    }
+    let mut host_calls: HashSet<String> = HashSet::new();
+    let mut split = Vec::with_capacity(entries.len() + 1);
+    for mut entry in std::mem::take(entries) {
+        let contents = entry.message.contents.iter();
+        let calls = contents.filter(|content| content.user_input_request);
+        let calls = calls.filter_map(Content::as_function_call);
+        host_calls.extend(calls.map(|call| call.call_id.clone()));
+        if is_mixed(&entry) {
+            let mut rest = Message::clone(&entry.message);
+            let (results, others): (Vec<_>, Vec<_>) =
+                rest.contents.into_iter().partition(|content| {
+                    let result = content.as_function_result();
+                    result.is_some_and(|result| host_calls.contains(&result.call_id))
+                });
+            if !results.is_empty() {
+                let mut own = Entry::new(Message::tool(results), entry.origin.clone());
+                own.marks.clone_from(&entry.marks);
+                split.push(own);
+                rest.contents = others;
+                entry.message = Arc::new(rest);
+            }
+        }
+        if !entry.message.contents.is_empty() {
+            split.push(entry);
+        }
+    }
+    *entries = split;
 }
 
 /// Moves a message with results up, directly behind the last of its calls. It stays when one of its results has no open call, when

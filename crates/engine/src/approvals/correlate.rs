@@ -11,7 +11,7 @@ use std::collections::{BTreeSet, HashMap};
 use agent_framework_core::types::{Content, ContentKind, Message, Role};
 
 use super::state::{call_in, request_id};
-use crate::contents::{id_of, is_hosted_approval};
+use crate::contents::{id_of, is_hosted_approval, is_hosted_call};
 
 /// The place of a part: its message, and its place in the message.
 pub(crate) type Place = (usize, usize);
@@ -39,6 +39,8 @@ pub(crate) struct Occurrence<'a> {
     /// The batch of pauses. A batch can have more than one message.
     pub(crate) batch: Option<usize>,
     turn: usize,
+    /// The service runs the call.
+    is_hosted: bool,
     pub(crate) calls: Vec<Place>,
     pub(crate) requests: Vec<Place>,
     pub(crate) responses: Vec<Place>,
@@ -150,6 +152,7 @@ impl<'a> Correlation<'a> {
         let batch = (kind == Kind::Host).then(|| self.current_batch());
         let index = self.add(kind, id, &body.call_id, batch);
         if let Some(call) = self.occurrences.get_mut(index) {
+            call.is_hosted = is_hosted_call(content);
             call.calls.push(place);
         }
     }
@@ -176,7 +179,7 @@ impl<'a> Correlation<'a> {
         let is_hosted = is_hosted_approval(content);
         let known = self.by_request.get(request).copied();
         let known = known.or_else(|| id.and_then(|id| self.by_id.get(id)).copied());
-        let known = known.or_else(|| self.newest_plain(call_id).filter(|_| !is_hosted));
+        let known = known.or_else(|| self.newest_plain(call_id, is_hosted));
         let known = known.filter(|index| {
             let known = self.occurrences.get(*index);
             known.is_some_and(|known| !known.is_closed && known.call_id == call_id)
@@ -199,11 +202,12 @@ impl<'a> Correlation<'a> {
     }
 
     /// The newest open call without a request. A request without a framework id can only belong to it.
-    fn newest_plain(&self, call_id: &str) -> Option<usize> {
+    /// A request of the service belongs to a call of the service.
+    fn newest_plain(&self, call_id: &str, is_hosted: bool) -> Option<usize> {
         let mut open = self.open.get(call_id)?.iter().map(|(_, _, index)| *index);
         open.find(|index| {
             let call = self.occurrences.get(*index);
-            call.is_some_and(|call| call.kind == Kind::Plain)
+            call.is_some_and(|call| call.kind == Kind::Plain && call.is_hosted == is_hosted)
         })
     }
 
@@ -278,6 +282,7 @@ impl<'a> Correlation<'a> {
             call_id,
             batch,
             turn: self.turn,
+            is_hosted: false,
             calls: Vec::new(),
             requests: Vec::new(),
             responses: Vec::new(),

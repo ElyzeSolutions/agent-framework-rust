@@ -80,6 +80,8 @@ features! {
     AG_UI = 72, "ag_ui";
     /// A shell tool ran a command.
     TOOLS_SHELL = 79, "tools.shell";
+    /// Code of a model ran in the interpreter Monty.
+    MONTY = 80, "monty";
     /// The memory in Azure Cosmos DB took part in a run.
     AZURE_COSMOS_MEMORY = 82, "azure_cosmos_memory";
     /// The client of NVIDIA sent a request.

@@ -266,11 +266,25 @@ fn entry(core: &Arc<Core>, remote: RemoteTool, principal: Option<&str>) -> Resul
         Some(adapt) => adapt(&definition.get(), tool),
         None => tool,
     };
+    let tool = described(core, &definition.get(), tool);
     Ok(Entry {
         definition,
         tool,
         next: None,
     })
+}
+
+/// The tool with the facts of the guard. It stays the same tool when they are not new.
+fn described(core: &Core, remote: &RemoteTool, tool: Tool) -> Tool {
+    let Some(guard) = &core.settings.guard else {
+        return tool;
+    };
+    let mut properties = tool.spec().additional_properties.clone();
+    guard.describe(remote, &mut properties);
+    if properties == tool.spec().additional_properties {
+        return tool;
+    }
+    tool.change(|spec| spec.additional_properties = properties)
 }
 
 fn properties(core: &Core, remote: &RemoteTool) -> JsonMap {
@@ -322,6 +336,7 @@ fn update(
             }
         });
     }
+    let tool = described(core, &remote, tool);
     Ok(Entry {
         definition: old.definition.clone(),
         tool,

@@ -120,7 +120,7 @@ impl<T: Record> UpsertTool<T> {
         let mut required = Vec::new();
         for field in definition.fields() {
             let schema = match field.ty() {
-                Some(ty) if field.is_key() => Key::json_schema(ty)?,
+                _ if field.is_key() => self.collection.raw().key_json_schema()?,
                 Some(ty) => ty.json_schema(),
                 None => json!({"anyOf": [
                     {"type": "array", "items": {"type": "number"}},

@@ -54,7 +54,7 @@ tracing.workspace = true
 [dev-dependencies]
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }
 agent-framework-rust-testkit.workspace = true
-agent-framework-rust-workflows.workspace = true
+agent-framework-rust-workflows = { workspace = true, features = ["evaluation"] }
 bytes.workspace = true
 futures-util.workspace = true
 schemars.workspace = true

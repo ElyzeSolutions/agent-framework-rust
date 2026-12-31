@@ -4,10 +4,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use agent_framework_agent::{ChatAgent, OwnKeys, SessionHistory, run_end};
-use agent_framework_core::types::{Content, Error, ErrorKind, FunctionCall};
+use agent_framework_core::transcript::MessageList;
+use agent_framework_core::types::{Content, Error, ErrorKind, FunctionCall, Message, Result};
 use agent_framework_core::{
-    Agent, AgentContext, AgentExt, AgentInfo, History, MiddlewareSet, Session, StopToken, Tool,
-    ToolContext, from_fn,
+    Agent, AgentContext, AgentExt, AgentInfo, ContextProvider, History, MiddlewareSet, Session,
+    StopToken, Tool, ToolContext, Turn, from_fn,
 };
 use agent_framework_engine::RunEnd;
 use agent_framework_testkit::{FakeClient, Reply, answer, in_time, say, tool, update};
@@ -244,6 +245,64 @@ async fn an_agent_is_shared_between_tasks() {
     for (n, answer) in answers.into_iter().enumerate() {
         assert_eq!(answer.unwrap(), format!("test response - {n}"));
     }
+}
+
+/// Remembers the whole list of messages before the loop starts, and can refuse it.
+struct Ready {
+    seen: Log,
+    refuses: bool,
+}
+
+impl ContextProvider for Ready {
+    fn id(&self) -> &'static str {
+        "ready"
+    }
+
+    fn context_ready(&self, turn: &mut Turn, messages: &MessageList) -> Result<()> {
+        let texts: Vec<String> = messages.visible().map(Message::text).collect();
+        self.seen
+            .add(format!("{} {}", texts.join(", "), turn.continues));
+        if self.refuses {
+            return Err(Error::new(ErrorKind::MiddlewareFailure, "not with this"));
+        }
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn a_provider_sees_all_messages_before_the_loop_starts_and_can_refuse_them() {
+    for refuses in [false, true] {
+        let (log, seen) = (Log::default(), Log::default());
+        let client = FakeClient::new([say("hi")]);
+        let ready = Ready {
+            seen: seen.clone(),
+            refuses,
+        };
+        // The other provider comes later in the list, and its message is there already.
+        let builder = ChatAgent::builder(client.clone()).provider(ready);
+        let agent = builder.provider(Noting::new("late", &log)).build().unwrap();
+        let end = in_time(agent.run("in").session(&Session::new())).await;
+        assert_eq!(end.is_err(), refuses);
+        assert_eq!(client.calls(), usize::from(!refuses));
+        assert_eq!(seen.take(), ["from late, in false"]);
+    }
+}
+
+#[tokio::test]
+async fn a_provider_knows_that_the_service_has_more_messages() {
+    let seen = Log::default();
+    let ready = Ready {
+        seen: seen.clone(),
+        refuses: true,
+    };
+    let agent = ChatAgent::builder(FakeClient::new([say("hi")]));
+    let agent = agent.provider(ready).build().unwrap();
+    let session = Session::new();
+    session.set_service_id(Some(json!("conversation-1")));
+    in_time(agent.run("in").session(&session))
+        .await
+        .unwrap_err();
+    assert_eq!(seen.take(), ["in true"]);
 }
 
 #[test]

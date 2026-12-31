@@ -14,8 +14,8 @@ use super::settings::{Settings, ToolsFor};
 use crate::arguments::META;
 use crate::link::{McpRequest, NamedRequest, in_time};
 use crate::result::{
-    Budget, HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, limit_text, prompt_text,
-    take_host_properties, tool_contents,
+    Budget, HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, label_of, limit_text,
+    prompt_text, take_host_properties, tool_contents,
 };
 use crate::trace::Subject;
 use crate::{Approval, McpError, RemoteKind, RemoteTool, arguments, questions, tasks};
@@ -24,6 +24,11 @@ use crate::{Approval, McpError, RemoteKind, RemoteTool, arguments, questions, ta
 pub(crate) struct Called(JsonMap);
 
 impl Called {
+    /// The security label that the server gave the result.
+    pub(crate) fn label(&self) -> Option<serde_json::Value> {
+        label_of(&self.0)
+    }
+
     /// The contents for the model. `keep` gets what is only for the program.
     ///
     /// A failure of the tool is an error, and the program still gets the whole result.
@@ -171,13 +176,14 @@ impl Core {
         Ok(())
     }
 
-    /// Fills a prompt and gives its text.
+    /// Fills a prompt and gives its text and the security label of the server. A text that the program cannot read is an error of its
+    /// own, because the label counts for this error too.
     pub(crate) async fn get_prompt(
         self: &Arc<Self>,
         name: &str,
         arguments: JsonMap,
         values: &Values,
-    ) -> Result<String> {
+    ) -> Result<(Result<String>, Option<serde_json::Value>)> {
         if !self.settings.load_prompts {
             return Err(Error::new(
                 ErrorKind::ToolExecution,
@@ -197,10 +203,10 @@ impl Core {
         };
         let result = self.traced(&span, call).await?;
         let text = match &self.settings.parse_prompt {
-            Some(parse) => parse(&result)?,
-            None => prompt_text(&result),
+            Some(parse) => parse(&result),
+            None => Ok(prompt_text(&result)),
         };
-        Ok(self.limited(text))
+        Ok((text.map(|text| self.limited(text)), label_of(&result)))
     }
 
     /// A text for the model, cut at the limit of the settings.

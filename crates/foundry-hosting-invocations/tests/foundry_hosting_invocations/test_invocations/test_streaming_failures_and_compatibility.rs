@@ -6,7 +6,7 @@ use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
 use agent_framework_foundry_hosting::{AgentSource, SessionConflict};
 use agent_framework_foundry_hosting_invocations::{InvocationRequest, InvocationsHost};
-use agent_framework_testkit::{Act, Logs, Recorder, ScriptedAgent, text_updates};
+use agent_framework_testkit::{Act, ActingAgent, Logs, Recorder, text_updates};
 use serde_json::json;
 
 use super::host;
@@ -31,7 +31,7 @@ impl Agent for Finalizing {
         let session = request.session.unwrap();
         session.set("started", true);
         let is_broken = self.is_broken;
-        let agent = ScriptedAgent::streaming(&["ready"]);
+        let agent = ActingAgent::streaming(&["ready"]);
         let inner = agent.respond(RunRequest::default());
         inner.map_response(move |answer| {
             if is_broken {
@@ -51,7 +51,7 @@ fn finalizing(is_broken: bool, sessions: &Sessions) -> Caller {
 
 fn failing_factory(sessions: &Sessions) -> InvocationsHost {
     let source = AgentSource::from_factory(|_: Arc<InvocationRequest>| async {
-        Err::<ScriptedAgent, _>(secret("secret agent initialization failure"))
+        Err::<ActingAgent, _>(secret("secret agent initialization failure"))
     });
     InvocationsHost::new(source).sessions(Arc::new(sessions.clone()))
 }
@@ -75,7 +75,7 @@ async fn test_provider_stream_failure_is_framed_and_persists_safe_state() {
             text_updates("msg-1", texts),
             secret("private provider details"),
         );
-        let caller = Caller::local(host(&ScriptedAgent::new(act), &sessions));
+        let caller = Caller::local(host(&ActingAgent::new(act), &sessions));
         let reply = caller.say("hello", true).await;
         reply.assert_broken();
         assert_eq!(reply.deltas(), texts);
@@ -125,7 +125,7 @@ async fn test_http_stream_failure_before_first_delta_is_an_error_event() {
 /// The body of an answer can be dropped in another task than the one that asked.
 #[tokio::test]
 async fn test_cross_task_stream_close_restores_context_and_saves_session() {
-    let agent = ScriptedAgent::new(Act::Wait(text_updates("msg-1", &["first"])));
+    let agent = ActingAgent::new(Act::Wait(text_updates("msg-1", &["first"])));
     let sessions = Sessions::default();
     let caller = Caller::local(host(&agent, &sessions));
     let body = json!({"messages": "hello", "stream": true});
@@ -155,7 +155,7 @@ async fn test_save_failure_after_delta_does_not_report_success() {
     let logs = Logs::start();
     let sessions = Sessions::default();
     sessions.fail_save(Some(secret("private write failure")));
-    let caller = Caller::local(host(&ScriptedAgent::streaming(&["one"]), &sessions));
+    let caller = Caller::local(host(&ActingAgent::streaming(&["one"]), &sessions));
     let reply = caller.say("hello", true).await;
     reply.assert_broken();
     assert_eq!(reply.events().len(), 2);
@@ -171,7 +171,7 @@ async fn test_custom_store_conflict_is_reported_as_a_session_conflict() {
         let sessions = Sessions::default();
         let conflict = Error::new(ErrorKind::Storage, "a private conflict detail");
         sessions.fail_save(Some(conflict.with_source(SessionConflict)));
-        let caller = Caller::local(host(&ScriptedAgent::streaming(&["ok"]), &sessions));
+        let caller = Caller::local(host(&ActingAgent::streaming(&["ok"]), &sessions));
         let reply = caller.say("hello", is_stream).await;
         reply.assert_conflict();
         assert!(!reply.body.contains("private conflict detail"));
@@ -181,7 +181,7 @@ async fn test_custom_store_conflict_is_reported_as_a_session_conflict() {
 
 #[tokio::test]
 async fn test_invalid_json_uses_client_status_on_actual_http_route() {
-    let agent = ScriptedAgent::saying("ok");
+    let agent = ActingAgent::saying("ok");
     let caller = Caller::local(host(&agent, &Sessions::default()));
     let response = caller.ask("POST", "/invocations", r#"{"messages":"#).await;
     let reply = crate::support::read(response).await;

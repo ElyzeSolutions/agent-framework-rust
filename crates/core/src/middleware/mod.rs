@@ -17,9 +17,9 @@ pub use agent::AgentContext;
 pub use chat::ChatContext;
 pub use gate::{GateAnswer, ToolGate};
 pub use set::MiddlewareSet;
-pub use tool::ToolCall;
+pub use tool::{HiddenArguments, ToolCall};
 
-use crate::BoxFuture;
+use crate::{BoxFuture, Session};
 
 /// How a middleware around a run or around a model call ends the work early.
 ///
@@ -76,6 +76,9 @@ pub trait Middleware<C: Stage>: Send + Sync {
     fn session_keys(&self) -> Vec<String> {
         Vec::new()
     }
+
+    /// A person said no to these requests of the session. A middleware that keeps something for a request can remove it.
+    fn on_rejected(&self, _session: &Session, _request_ids: &[&str]) {}
 }
 
 /// The innermost step of a chain. The framework implements it.

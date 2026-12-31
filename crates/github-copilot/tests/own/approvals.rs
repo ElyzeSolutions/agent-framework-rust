@@ -16,15 +16,15 @@ use crate::common::{
 };
 use crate::{Runs, delete, file};
 
-struct Scene {
-    fake: FakeCopilot,
-    agent: GitHubCopilotAgent,
-    session: Session,
+pub struct Scene {
+    pub fake: FakeCopilot,
+    pub agent: GitHubCopilotAgent,
+    pub session: Session,
     runs: Runs,
 }
 
 impl Scene {
-    fn new<T: IntoIterator<Item = Step>>(turns: impl IntoIterator<Item = T>) -> Self {
+    pub fn new<T: IntoIterator<Item = Step>>(turns: impl IntoIterator<Item = T>) -> Self {
         let fake = FakeCopilot::new(turns);
         let runs = Runs::default();
         let agent = fake.builder().tools(delete(&runs)).build().unwrap();
@@ -36,15 +36,15 @@ impl Scene {
         }
     }
 
-    async fn try_run(&self, input: impl IntoMessages) -> Result<AgentResponse> {
+    pub async fn try_run(&self, input: impl IntoMessages) -> Result<AgentResponse> {
         in_time(self.agent.run(input).session(&self.session)).await
     }
 
-    async fn run(&self, input: impl IntoMessages) -> AgentResponse {
+    pub async fn run(&self, input: impl IntoMessages) -> AgentResponse {
         self.try_run(input).await.unwrap()
     }
 
-    fn runs(&self) -> usize {
+    pub fn runs(&self) -> usize {
         self.runs.lock().unwrap().len()
     }
 }
@@ -69,16 +69,16 @@ fn wants_to_run() -> Vec<Step> {
     ]
 }
 
-fn questions(answer: &AgentResponse) -> Vec<Content> {
+pub fn questions(answer: &AgentResponse) -> Vec<Content> {
     answer.user_input_requests().cloned().collect()
 }
 
-fn call_of(question: &Content) -> &FunctionCall {
+pub fn call_of(question: &Content) -> &FunctionCall {
     let request = question.as_approval_request().unwrap();
     request.function_call.as_function_call().unwrap()
 }
 
-fn answered(question: &Content, approved: bool) -> Message {
+pub fn answered(question: &Content, approved: bool) -> Message {
     let answer = question.to_approval_response(approved).unwrap();
     Message::new(Role::USER, vec![answer])
 }
@@ -96,7 +96,10 @@ async fn a_call_waits_in_the_session_and_runs_after_a_yes() {
     // The caller can keep the session as JSON in between.
     let saved = serde_json::to_value(&scene.session).unwrap();
     let waiting = &saved["state"][keys::APPROVALS]["pending_approval_requests"];
-    assert_eq!(waiting[0]["id"], "q-1");
+    // The ids of Copilot can come again, so the request has its own.
+    let id = &questions[0].as_approval_request().unwrap().id;
+    assert_eq!(waiting[0]["id"], *id);
+    assert!(id != "q-1" && id != "call-1");
 
     let answer = scene.run(answered(&questions[0], true)).await;
     assert_eq!(answer.text(), "Done.");
@@ -183,7 +186,7 @@ async fn a_tool_that_needs_a_person_never_runs_without_one() {
 async fn an_answer_to_another_question_changes_nothing() {
     let scene = Scene::new([wants_to_delete("a.txt")]);
     let answer = scene.run("Delete a.txt").await;
-    let forged = Content::approval_response("q-2", true, None);
+    let forged = Content::approval_response("q-1", true, None);
     let forged = Message::new(Role::USER, vec![forged]);
     let error = scene.try_run(forged).await.unwrap_err();
     assert_eq!(error.kind(), ErrorKind::AgentInvalidRequest);
@@ -319,7 +322,8 @@ async fn a_function_can_leave_a_question_for_a_person() {
     assert_eq!(fake.answer("q-1")["kind"], "approve-once");
     assert_eq!(fake.answers("q-2").len(), 0);
     let questions = questions(&answer);
-    assert_eq!(questions[0].as_approval_request().unwrap().id, "q-2");
+    assert_eq!(questions.len(), 1);
+    assert_eq!(call_of(&questions[0]).call_id, "call-2");
 }
 
 /// The hook of the caller says yes before Copilot asks, so the tool runs at once.

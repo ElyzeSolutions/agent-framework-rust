@@ -141,3 +141,15 @@ tests = [
   "core/tests/core/test_mcp.py::test_mcp_header_scoped_client_tags_send_requests",
   "core/tests/core/test_mcp.py::test_mcp_header_scoped_client_delegates_unwrapped_attributes",
 ]
+
+[[exclude]]
+reason = "Without a tracker a Python error becomes a content with a label. In Rust it stays an error, and the policy refuses each call without a tracker."
+tests = [
+  "core/tests/core/test_mcp.py::test_mcp_parser_failure_without_tracker_returns_serializable_labeled_error",
+]
+
+[[exclude]]
+reason = "Python forgets the label of an error that a middleware around the tracker keeps for itself. This middleware saw the text, so in Rust the label stays. See `server_labels::a_retry_around_the_tracker_keeps_the_label_of_the_first_error`."
+tests = [
+  "core/tests/core/test_mcp.py::test_retried_mcp_error_does_not_commit_swallowed_label",
+]

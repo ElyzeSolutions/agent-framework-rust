@@ -4,7 +4,7 @@ use agent_framework_agent::ChatAgent;
 use agent_framework_core::ChatOptions;
 use agent_framework_foundry_hosting::{AgentSource, FoundryServer};
 use agent_framework_foundry_hosting_invocations::InvocationsHost;
-use agent_framework_testkit::{FakeClient, ScriptedAgent, say};
+use agent_framework_testkit::{ActingAgent, FakeClient, say};
 use serde_json::json;
 
 use crate::support::local;
@@ -21,7 +21,7 @@ pub(super) fn background_agent(is_background: bool) -> (ChatAgent, FakeClient) {
 
 #[test]
 fn test_accepts_supports_agent_run() {
-    let host = InvocationsHost::new(AgentSource::new(ScriptedAgent::saying("hi")).unwrap());
+    let host = InvocationsHost::new(AgentSource::new(ActingAgent::saying("hi")).unwrap());
     assert!(FoundryServer::from(local()).with(host).is_ok());
 }
 

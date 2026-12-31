@@ -1,5 +1,5 @@
 use agent_framework_core::types::{AgentResponseUpdate, Annotation, Content, Role};
-use agent_framework_testkit::{Act, ScriptedAgent, agent_update};
+use agent_framework_testkit::{Act, ActingAgent, agent_update};
 use serde_json::{Value, json};
 
 use crate::server::{hosting, of};
@@ -24,7 +24,7 @@ fn text(text: &str, notes: Vec<Annotation>) -> Content {
 }
 
 async fn events_of(updates: Vec<AgentResponseUpdate>) -> Vec<Value> {
-    let agent = ScriptedAgent::new(Act::Stream(updates));
+    let agent = ActingAgent::new(Act::Stream(updates));
     hosting(agent).stream(json!({"input": "test"})).await
 }
 
@@ -158,7 +158,7 @@ async fn response_preserves_citation_metadata_async() {
         vec![text("Hello world", notes.clone())],
     )];
 
-    let agent = ScriptedAgent::new(Act::Stream(whole.clone()));
+    let agent = ActingAgent::new(Act::Stream(whole.clone()));
     let answer = hosting(agent).respond(json!({"input": "test"})).await;
     assert_eq!(answer["output"][0]["content"][0]["annotations"], expected);
     for updates in [whole, pieces] {

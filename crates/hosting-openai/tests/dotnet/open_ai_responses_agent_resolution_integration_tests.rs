@@ -1,6 +1,6 @@
 use agent_framework_hosting::{AgentState, Agents};
 use agent_framework_hosting_openai::responses::ResponsesServer;
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 use serde_json::{Value, json};
 
 use crate::server::{kinds, site_of, streamed, text};
@@ -9,7 +9,7 @@ use crate::site::Site;
 fn site() -> Site {
     let mut agents = Agents::new();
     for (name, words) in [("one", "I am one"), ("two", "I am two")] {
-        let agent = ScriptedAgent::saying(words).with_info(|info| info.name = Some(name.into()));
+        let agent = ActingAgent::saying(words).with_info(|info| info.name = Some(name.into()));
         agents = agents.with(AgentState::new(agent)).unwrap();
     }
     site_of(&ResponsesServer::choosing(agents))

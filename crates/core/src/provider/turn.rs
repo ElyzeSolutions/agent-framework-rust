@@ -1,6 +1,6 @@
 //! The notebook of one run.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agent_framework_types::{AgentResponse, JsonMap, Message};
@@ -25,6 +25,9 @@ pub struct Turn {
     pub options: ChatOptions,
     /// The new messages of the caller.
     pub input: Vec<Message>,
+    /// The run goes on with something that the model service has: a conversation id, a continuation token, or another option of the
+    /// client. Nobody here sees these messages.
+    pub continues: bool,
     /// Values of the program.
     pub values: Values,
     /// Instructions of providers, in order. They go after the ones of the agent.
@@ -37,7 +40,12 @@ pub struct Turn {
     context: Vec<(Arc<str>, Vec<Message>)>,
     /// A provider has several lists, so the order of all messages is fixed.
     has_exact_order: bool,
+    /// What the summaries of this run took the place of, by the id of the list and the id of the message.
+    replaced: HashMap<(Arc<str>, String), Vec<NamedMessage>>,
 }
+
+/// A message, and the id of the provider that gave it.
+type NamedMessage = (Arc<str>, Arc<Message>);
 
 impl Turn {
     /// The messages of the providers so far, each list with the id of its provider. After compaction a provider can have several
@@ -87,6 +95,30 @@ impl Turn {
         let mut known = HashSet::new();
         self.has_exact_order = !context.iter().all(|(id, _)| known.insert(id));
         self.context = context;
+    }
+
+    /// Says which messages a new one takes the place of. For compaction: `id` is the list of the new message, and an empty
+    /// `originals` says that nobody knows where its text comes from.
+    pub fn set_replaced(
+        &mut self,
+        id: &Arc<str>,
+        message_id: impl Into<String>,
+        originals: Vec<(Arc<str>, Arc<Message>)>,
+    ) {
+        let key = (Arc::clone(id), message_id.into());
+        self.replaced.insert(key, originals);
+    }
+
+    /// The original messages of a message that compaction wrote in this run, each one with the id of its provider. `None`: a provider
+    /// gave the message itself.
+    #[must_use]
+    pub fn replaced(
+        &self,
+        id: &Arc<str>,
+        message: &Message,
+    ) -> Option<&[(Arc<str>, Arc<Message>)]> {
+        let key = (Arc::clone(id), message.message_id.clone()?);
+        self.replaced.get(&key).map(Vec::as_slice)
     }
 
     /// Adds instructions.

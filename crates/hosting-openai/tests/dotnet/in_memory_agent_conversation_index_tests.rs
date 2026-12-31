@@ -15,7 +15,10 @@ struct Index {
 
 impl Index {
     fn new() -> Self {
-        Self { store: MemoryConversations::default(), owner: Owner::new("ana").unwrap() }
+        Self {
+            store: MemoryConversations::default(),
+            owner: Owner::new("ana").unwrap(),
+        }
     }
 
     async fn add(&self, agent: &str, id: &str) -> bool {
@@ -35,7 +38,11 @@ impl Index {
     /// The conversations of the agent, the oldest one first.
     async fn of(&self, agent: &str) -> Vec<String> {
         let found = self.store.of_agent(&self.owner, agent).await.unwrap();
-        found.into_iter().rev().map(|conversation| conversation.id).collect()
+        found
+            .into_iter()
+            .rev()
+            .map(|conversation| conversation.id)
+            .collect()
     }
 }
 

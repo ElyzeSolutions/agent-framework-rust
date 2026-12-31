@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::{Error, ErrorKind, JsonMap};
+use agent_framework_core::types::{AgentResponseUpdate, Error, ErrorKind, JsonMap};
 use agent_framework_core::{AgentExt, Session, StopToken, Tool, ToolContext, ToolError};
 use agent_framework_testkit::{in_time, tool};
 use futures_util::StreamExt;
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::sync::Notify;
 
-use crate::common::{FakeCopilot, Step, calls, delta, idle, message, stream};
+use crate::common::{FakeCopilot, Step, calls, delta, idle, message, message_of, stream};
 use crate::endless;
 
 fn done() -> Vec<Step> {
@@ -164,4 +164,37 @@ async fn a_long_stream_is_read_in_time() {
     let (parts, answer) = in_time(stream(fake.agent().run("Hi"))).await.unwrap();
     assert_eq!(parts.len(), 30_000);
     assert_eq!(answer.text().len(), 150_000);
+}
+
+/// The parts of a message can be incomplete, and then the whole message has the rest.
+#[tokio::test]
+async fn a_whole_message_completes_its_parts() {
+    let inner = |mut event: Value| {
+        event["agentId"] = "helper".into();
+        event
+    };
+    for (parts, whole, shown) in [
+        (vec!["Hel"], "Hello", vec!["Hel", "lo"]),
+        (vec!["Hel", "lo"], "Hello", vec!["Hel", "lo"]),
+        (vec![], "Hello", vec!["Hello"]),
+        // The parts say something else. The message counts.
+        (vec!["Hol"], "Hello", vec!["Hol", "Hello"]),
+    ] {
+        let mut steps: Vec<Step> = parts.into_iter().map(|part| delta(part).into()).collect();
+        // The same message two times says nothing new.
+        steps.extend(
+            [
+                message(whole),
+                message(whole),
+                inner(message_of("message-2", "Mine.")),
+            ]
+            .map(Step::from),
+        );
+        steps.push(idle().into());
+        let fake = FakeCopilot::new([steps]);
+        let (parts, answer) = in_time(stream(fake.agent().run("Hi"))).await.unwrap();
+        let texts: Vec<_> = parts.iter().map(AgentResponseUpdate::text).collect();
+        assert_eq!(texts, shown);
+        assert_eq!(answer.text(), whole);
+    }
 }

@@ -6,7 +6,7 @@ use agent_framework_core::types::{AgentResponse, Content};
 use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
 use agent_framework_foundry::toolbox::HostedRequest;
 use agent_framework_foundry_hosting::{MemoryStateStores, RequestContext};
-use agent_framework_testkit::{Logs, ScriptedAgent};
+use agent_framework_testkit::{ActingAgent, Logs};
 use serde_json::json;
 
 use super::container;
@@ -39,7 +39,7 @@ async fn nobody_answers_the_question_of_another_person() {
 /// A body and a query can say everything. Only the headers of the service count.
 #[tokio::test]
 async fn a_body_cannot_name_the_user() {
-    let agent = ScriptedAgent::saying("ok");
+    let agent = ActingAgent::saying("ok");
     let state = MemoryStateStores::new();
     let caller = Caller::hosted(container(agent.clone(), &state));
     let caller = caller.with_session("sandbox-1&user_id=user-2");
@@ -52,7 +52,7 @@ async fn a_body_cannot_name_the_user() {
 /// Nobody can say which of two headers the service wrote.
 #[tokio::test]
 async fn a_second_user_header_is_refused() {
-    let agent = ScriptedAgent::saying("ok");
+    let agent = ActingAgent::saying("ok");
     let host = container(agent.clone(), &MemoryStateStores::new());
     let server = agent_framework_foundry_hosting::FoundryServer::from(hosted("")).with(host);
     let request = http::Request::post("/invocations?agent_session_id=sandbox-1")

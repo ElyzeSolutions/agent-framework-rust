@@ -9,11 +9,12 @@ use http::{HeaderMap, HeaderValue, Method};
 use serde_json::{Value, json};
 
 use super::connection::{Connection, Reply};
-use super::create;
 use super::path::partition_header;
 use super::patience::{Patience, Repeat};
+use super::{create, merge};
 use crate::{
-    Container, CosmosError, CosmosErrorKind, ItemResult, Operation, PartitionKey, Query, Scope,
+    Answer, Container, CosmosError, CosmosErrorKind, ItemResult, Operation, PartitionKey, Query,
+    Rows, Scope,
 };
 
 /// So many parts of a container are read at the same time.
@@ -68,13 +69,23 @@ impl RestContainer {
         }
     }
 
-    /// All pages of a query, in one partition or in one part of the container.
-    async fn pages(&self, query: &Query, part: Option<&str>) -> Result<Vec<Value>, CosmosError> {
-        let parameters: Vec<_> = query
-            .parameters
-            .iter()
+    /// All pages of a query, in one partition or in one part of the container. `rows` are the ones of this request.
+    async fn pages(
+        &self,
+        query: &Query,
+        rows: Option<&Rows>,
+        part: Option<&str>,
+    ) -> Result<Answer, CosmosError> {
+        let parameters = query.parameters.iter();
+        let mut parameters: Vec<_> = parameters
             .map(|(name, value)| json!({ "name": name, "value": value }))
             .collect();
+        if let Some(rows) = rows {
+            if let Some(skip) = rows.skip {
+                parameters.push(json!({ "name": "@skip", "value": skip }));
+            }
+            parameters.push(json!({ "name": "@top", "value": rows.top }));
+        }
         let body = json!({ "query": query.text, "parameters": parameters }).to_string();
         let mut headers = HeaderMap::new();
         headers.insert(IS_QUERY, HeaderValue::from_static("True"));
@@ -87,7 +98,7 @@ impl RestContainer {
         if let Some(part) = part {
             headers.insert(PART, header(part)?);
         }
-        let mut found = Vec::new();
+        let mut found = Answer::new(Vec::new());
         loop {
             match self.connection.tokens_for(&self.path, part) {
                 Some(tokens) => headers.insert("x-ms-session-token", tokens),
@@ -102,7 +113,12 @@ impl RestContainer {
                 let text = "The answer of Azure Cosmos DB to a query has no documents.";
                 return Err(CosmosError::new(CosmosErrorKind::Other, text));
             };
-            found.extend(documents);
+            found.results.extend(documents);
+            add_cost(
+                &mut found,
+                charge_of(&reply),
+                reply.header("x-ms-activity-id"),
+            );
             let Some(next) = reply.headers.remove("x-ms-continuation") else {
                 return Ok(found);
             };
@@ -156,22 +172,38 @@ impl RestContainer {
         Ok(parts)
     }
 
-    async fn everywhere(&self, query: &Query) -> Result<Vec<Value>, CosmosError> {
+    async fn everywhere(&self, query: &Query) -> Result<Answer, CosmosError> {
         let parts = match self.known_parts() {
             Some(parts) => parts,
             None => self.read_parts().await?,
         };
-        let mut found = Vec::new();
+        if let [part] = &*parts {
+            return self.pages(query, query.rows.as_ref(), Some(part)).await;
+        }
+        let rows = query.rows.as_ref().map(merge::rows_of_each_part);
+        let mut found = Answer::new(Vec::new());
         for some in parts.chunks(PARTS_AT_ONCE) {
-            let pages = some.iter().map(|part| self.pages(query, Some(part)));
-            found.extend(try_join_all(pages).await?.into_iter().flatten());
+            let pages = some
+                .iter()
+                .map(|part| self.pages(query, rows.as_ref(), Some(part)));
+            for answer in try_join_all(pages).await? {
+                found.results.extend(answer.results);
+                add_cost(
+                    &mut found,
+                    answer.request_charge,
+                    answer.activity_id.as_deref(),
+                );
+            }
+        }
+        if let Some(rows) = &query.rows {
+            merge::choose(&mut found.results, rows);
         }
         Ok(found)
     }
 
-    async fn run_query(&self, query: &Query) -> Result<Vec<Value>, CosmosError> {
+    async fn run_query(&self, query: &Query) -> Result<Answer, CosmosError> {
         if matches!(query.scope, Scope::Partition(_)) {
-            return self.pages(query, None).await;
+            return self.pages(query, query.rows.as_ref(), None).await;
         }
         let mut moves = 0;
         loop {
@@ -201,25 +233,41 @@ impl RestContainer {
             headers.insert(name, HeaderValue::from_static(value));
         }
         headers.insert(PARTITION, header(&partition_header(partition))?);
-        let mut patience = Patience::new(Repeat::WhenNothingHappened);
+        let is_read = |operation: &Operation| matches!(operation, Operation::Read { .. });
+        let repeat = if operations.iter().all(is_read) {
+            Repeat::Always
+        } else {
+            Repeat::WhenNothingHappened
+        };
+        let mut patience = Patience::new(repeat);
         loop {
             if let Some(tokens) = self.connection.tokens_for(&self.path, None) {
                 headers.insert("x-ms-session-token", tokens);
             }
             let reply = self
-                .send(
-                    "docs",
-                    Method::POST,
-                    headers.clone(),
-                    body.clone(),
-                    Repeat::WhenNothingHappened,
-                )
+                .send("docs", Method::POST, headers.clone(), body.clone(), repeat)
                 .await?;
             match read_results(reply.body, operations.len()) {
                 Ok(results) => return Ok(results),
                 Err(error) => patience.after(error).await?,
             }
         }
+    }
+}
+
+/// What an answer cost. An answer without a number costs nothing.
+fn charge_of(reply: &Reply) -> Option<f64> {
+    let charge = reply.header("x-ms-request-charge").unwrap_or("0");
+    charge
+        .parse()
+        .ok()
+        .filter(|charge: &f64| charge.is_finite())
+}
+
+fn add_cost(found: &mut Answer, charge: Option<f64>, activity: Option<&str>) {
+    found.request_charge = found.request_charge.zip(charge).map(|(all, one)| all + one);
+    if let Some(activity) = activity.filter(|activity| !activity.is_empty()) {
+        found.activity_id = Some(activity.to_owned());
     }
 }
 
@@ -245,6 +293,9 @@ fn operation_json(operation: &Operation) -> Value {
     match operation {
         Operation::Create(document) => {
             json!({ "operationType": "Create", "resourceBody": document })
+        }
+        Operation::Upsert(document) => {
+            json!({ "operationType": "Upsert", "resourceBody": document })
         }
         Operation::Replace {
             id,
@@ -312,7 +363,7 @@ fn unclear() -> CosmosError {
 }
 
 impl Container for RestContainer {
-    fn query<'a>(&'a self, query: &'a Query) -> BoxFuture<'a, Result<Vec<Value>, CosmosError>> {
+    fn run<'a>(&'a self, query: &'a Query) -> BoxFuture<'a, Result<Answer, CosmosError>> {
         Box::pin(self.run_query(query))
     }
 
@@ -324,10 +375,7 @@ impl Container for RestContainer {
         Box::pin(self.run_batch(partition, operations))
     }
 
-    fn check(&self) -> BoxFuture<'_, Result<(), CosmosError>> {
-        Box::pin(async {
-            create::read(&self.connection, &self.path).await?;
-            Ok(())
-        })
+    fn describe(&self) -> BoxFuture<'_, Result<Value, CosmosError>> {
+        Box::pin(async { Ok(create::read(&self.connection, &self.path).await?.body) })
     }
 }

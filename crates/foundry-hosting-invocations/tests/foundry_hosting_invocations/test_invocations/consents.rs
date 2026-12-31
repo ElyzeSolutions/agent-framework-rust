@@ -6,7 +6,7 @@ use agent_framework_core::types::{Content, Error, ErrorKind};
 use agent_framework_foundry::toolbox::ConsentOrigins;
 use agent_framework_foundry_hosting::AgentSource;
 use agent_framework_foundry_hosting_invocations::{InvocationRequest, InvocationsHost};
-use agent_framework_testkit::{Act, ScriptedAgent};
+use agent_framework_testkit::{Act, ActingAgent};
 
 use super::host;
 use crate::support::tools::{CONSENT_LINK, agent, connect, has_keys, script};
@@ -30,7 +30,7 @@ fn with_tool(link: &'static str) -> InvocationsHost {
 /// The program cannot make the agent without a consent.
 fn at_the_start(link: &'static str) -> InvocationsHost {
     let source = AgentSource::from_factory(move |_: Arc<InvocationRequest>| async move {
-        Err::<ScriptedAgent, _>(needs_consent(link))
+        Err::<ActingAgent, _>(needs_consent(link))
     });
     InvocationsHost::new(source).sessions(Arc::new(Sessions::default()))
 }
@@ -54,7 +54,7 @@ async fn test_consent_that_a_tool_needs_becomes_a_request_frame_without_a_reques
 #[tokio::test]
 async fn test_consent_error_from_the_agent_becomes_a_request_frame() {
     for is_stream in [false, true] {
-        let failing = ScriptedAgent::new(Act::Break(Vec::new(), needs_consent(CONSENT_LINK)));
+        let failing = ActingAgent::new(Act::Break(Vec::new(), needs_consent(CONSENT_LINK)));
         let run = host(&failing, &Sessions::default());
         for host in [at_the_start(CONSENT_LINK), run] {
             let paused = Caller::local(host).say("connect", is_stream).await;

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_core::transcript::MessageList;
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
-use agent_framework_core::{BoxFuture, ContextProvider, FinishedTurn, Turn, share};
+use agent_framework_core::{BoxFuture, ContextProvider, FinishedTurn, StateId, Turn, share};
 
 type Before = Box<dyn Fn(&Turn) -> Vec<Message> + Send + Sync>;
 type After = Box<dyn Fn(&FinishedTurn) -> Vec<Message> + Send + Sync>;
@@ -136,5 +136,9 @@ impl ContextProvider for FilteredProvider {
 
     fn once_per_turn(&self) -> bool {
         self.next.once_per_turn()
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        self.next.state_ids()
     }
 }

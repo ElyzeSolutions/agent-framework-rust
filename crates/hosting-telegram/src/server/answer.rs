@@ -5,9 +5,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_agent::SessionKey;
+use agent_framework_core::StopToken;
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{Session, StopToken};
-use agent_framework_hosting::{HostError, Outlet, Work, unless_stopped};
+use agent_framework_hosting::{Outlet, Work, unless_stopped};
 use futures_util::StreamExt as _;
 use serde_json::Value;
 use tokio::time::{Instant, sleep, timeout};
@@ -98,27 +98,14 @@ impl Reply {
         Ok(rule(command.normal(), self.origin.clone()).await?)
     }
 
-    /// Puts an empty session in the place of the old one. A run that still works in it ends first, else it would save the old one again.
-    ///
-    /// The new one has an id of its own: a history outside of the agent finds its messages with the id, so the usual id of this person
-    /// would bring the old conversation back.
+    /// The next message of this person begins a new conversation.
     async fn forget(&self) -> Result<()> {
         let stop = StopToken::new();
-        let wait = self.site.state.open(&self.key, &stop);
-        let opened = tokio::select! {
-            // Nobody can open a session that is too long, so no run works in it, and a new one is the way out.
-            opened = wait => match opened {
-                Err(error) if error.downcast_ref::<HostError>().is_none() => return Err(error),
-                opened => opened.ok(),
-            },
-            why = self.halt() => return Err(Error::new(ErrorKind::Cancelled, why)),
-        };
-        self.site
-            .state
-            .set_session(&self.key, &Session::new())
-            .await?;
-        drop(opened);
-        Ok(())
+        let done = self.site.state.start_again(&self.key, &stop);
+        tokio::select! {
+            done = done => done,
+            why = self.halt() => Err(Error::new(ErrorKind::Cancelled, why)),
+        }
     }
 
     async fn say(&self, text: &str) {

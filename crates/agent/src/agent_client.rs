@@ -69,10 +69,15 @@ impl AgentClient {
     ///
     /// For a [`ChatAgent`], [`ChatAgent::as_client`] also passes on what its model can do.
     pub fn new(agent: impl Agent + 'static) -> Self {
+        let agent: Arc<dyn Agent> = share(agent, |it| it);
+        let info = ClientInfo {
+            state_ids: agent.state_ids(),
+            ..ClientInfo::default()
+        };
         Self {
-            agent: share(agent, |it| it),
+            agent,
             model: None,
-            info: ClientInfo::default(),
+            info,
             bound: None,
         }
     }
@@ -90,6 +95,7 @@ impl AgentClient {
             server_address: known.server_address.clone(),
             continuation_options: if has_token { &[TOKEN] } else { &[] },
             has_no_streams: known.has_no_streams,
+            state_ids: agent.state_ids(),
             ..ClientInfo::default()
         };
         Self {
@@ -126,6 +132,8 @@ impl AgentClient {
 
     fn bind(mut self, session: Session, id: String) -> Self {
         self.info.stores_by_default = true;
+        // All requests go into one conversation, so who uses the client shares it.
+        self.info.state_ids.push(session.owner().state_id());
         self.bound = Some(Bound { session, id });
         self
     }

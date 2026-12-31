@@ -292,7 +292,7 @@ impl AgentExecutor for ForCaller {
         context: ExecutorContext,
     ) -> BoxStream<'static, Result<StreamResponse, A2AError>> {
         match &self.worker {
-            Worker::Agent(executor) => executor.cancel(context),
+            Worker::Agent(executor) => executor.cancel_for(context, self.caller.as_deref()),
             Worker::Own(executor) => executor.cancel(context),
         }
     }

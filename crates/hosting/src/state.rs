@@ -6,7 +6,7 @@ use agent_framework_agent::{SessionKey, SessionStore};
 use agent_framework_core::telemetry::{error_name, features, mark_feature_used};
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Error, ErrorKind, Result};
 use agent_framework_core::{
-    Agent, AgentStream, BoxFuture, RunRequest, Session, StopToken, StreamWatch, share,
+    Agent, AgentStream, BoxFuture, RunRequest, Session, StateId, StopToken, StreamWatch, share,
 };
 use tokio::sync::OnceCell;
 
@@ -147,15 +147,23 @@ impl AgentState {
         let agent = match &*self.0.source {
             Source::Ready(agent) => Arc::clone(agent),
             Source::Once(make, made) => Arc::clone(made.get_or_try_init(make).await?),
-            Source::EachTime(make) => return make().await,
+            Source::EachTime(make) => {
+                let agent = make().await?;
+                // A copy of a workflow, or a tool with an old agent behind it, has the memory of the request before.
+                if StateId::take_all(&agent.state_ids()) {
+                    return Ok(agent);
+                }
+                return refuse(
+                    "The function gave an agent that remembers something of an earlier request, so two people would share it. Make this \
+                     agent, and each one behind its tools, new for each request.",
+                );
+            }
         };
         if agent.keeps_state() {
-            let text = "This agent keeps the state of its conversation itself, so all requests would share it. Make a new one for each \
-                        request, or host a workflow with `WorkflowState`.";
-            // The caller learns nothing about it, so the author reads it here.
-            // Safe in a log: `text` is written above.
-            tracing::error!("{text}");
-            return Err(Error::new(ErrorKind::InvalidValue, text));
+            return refuse(
+                "This agent keeps the state of its conversation itself, or an agent behind one of its tools does it. So all requests would \
+                 share it. Make a new one for each request, or host a workflow with `WorkflowState`.",
+            );
         }
         Ok(agent)
     }
@@ -198,13 +206,32 @@ impl AgentState {
         Ok(session)
     }
 
-    /// Saves a session.
+    /// Saves a session. For an empty one in the place of the old one use [`start_again`](Self::start_again).
     ///
     /// # Errors
     ///
-    /// The store failed.
+    /// The store failed. A store can refuse a session that takes the place of one that nobody loaded.
     pub async fn set_session(&self, key: &SessionKey, session: &Session) -> Result<()> {
         self.0.store.save(key, session).await
+    }
+
+    /// Puts an empty session in the place of the old one, for a person who wants a new conversation. A run that still works in the old one
+    /// ends first, else it would save the old one again.
+    ///
+    /// The new session has an id of its own, not the one of the key: a history outside of the agent finds its messages with the id, so
+    /// the id of the key would bring the old conversation back.
+    ///
+    /// # Errors
+    ///
+    /// The store failed, or somebody stopped it while it waited.
+    pub async fn start_again(&self, key: &SessionKey, stop: &StopToken) -> Result<()> {
+        let work = async {
+            let _turn = self.0.turns.wait(key).await;
+            // A store can refuse a session that takes the place of one that nobody loaded.
+            self.0.store.delete(key).await?;
+            self.0.store.save(key, &Session::new()).await
+        };
+        unless_stopped(stop, work).await
     }
 
     /// Opens a session for a run, or starts a new one. The next run with the same key waits until this one is dropped: else the last
@@ -445,4 +472,11 @@ impl StreamWatch<AgentResponseUpdate, AgentResponse> for ShareThread {
             Ok(update)
         })
     }
+}
+
+/// The caller learns nothing about a mistake of the program, so the author reads it in the log.
+fn refuse<T>(text: &'static str) -> Result<T> {
+    // Safe in a log: `text` is a sentence of this file.
+    tracing::error!("{text}");
+    Err(Error::new(ErrorKind::InvalidValue, text))
 }

@@ -7,7 +7,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{Agent, OwnState, Owner};
+use agent_framework_core::{Agent, OwnState, Owner, Tool};
 
 /// Why a request cannot run: the text and the code for the client.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,6 +117,16 @@ fn tools_of_workflow(state: &dyn OwnState) -> Vec<String> {
     search.found
 }
 
+/// True when the agent keeps something itself. What only its tools keep does not count: the search looks at each of them.
+fn remembers(agent: &Arc<dyn Agent>) -> bool {
+    let all = agent.state_ids();
+    if agent.own_state().is_some() || all.is_empty() {
+        return agent.keeps_state();
+    }
+    let tools: Vec<_> = agent.tools().iter().flat_map(Tool::state_ids).collect();
+    all.iter().any(|id| !tools.contains(id))
+}
+
 /// Looks for tools that are a workflow. It sees the tools that an agent has at any time, not those that a provider adds
 /// during a run, and not a workflow that the code of a tool calls.
 #[derive(Default)]
@@ -139,7 +149,7 @@ impl Search {
                 let Some(inner) = tool.agent() else {
                     continue;
                 };
-                if !inner.keeps_state() {
+                if !remembers(inner) {
                     next.push(Arc::clone(inner));
                 } else if self.names.insert(tool.name().to_owned()) {
                     self.found.push(tool.name().to_owned());

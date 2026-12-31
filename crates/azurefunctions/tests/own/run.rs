@@ -1,8 +1,10 @@
 //! A request to an agent, from the caller to the answer.
 
-use agent_framework_azurefunctions::{AppSettings, HttpRequest};
+use std::sync::Arc;
+
+use agent_framework_azurefunctions::{AppSettings, FunctionApp, HttpRequest};
 use agent_framework_durable::AddressVersion;
-use agent_framework_testkit::Logs;
+use agent_framework_testkit::{ActingAgent, Logs};
 use http::Method;
 use serde_json::{Value, json};
 
@@ -135,4 +137,14 @@ async fn no_log_has_a_text_of_the_conversation() {
     send(&host, json!({"message": "my-secret-plan"})).await;
 
     assert!(!logs.texts().join("\n").contains("my-secret-plan"));
+}
+
+/// All conversations would share its memory, and another host of the app would not have it.
+#[test]
+fn an_app_refuses_an_agent_that_remembers_something_itself() {
+    let agent = ActingAgent::saying("ok").with_info(|info| info.name = Some("keeper".into()));
+    let mut app = FunctionApp::new(AppSettings::default());
+    let error = app.add_agent(Arc::new(agent.remembering())).unwrap_err();
+    assert!(error.message().contains("would share it"), "{error}");
+    assert_eq!(app.agents().count(), 0);
 }

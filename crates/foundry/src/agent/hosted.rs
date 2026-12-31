@@ -9,7 +9,7 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{
     Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatContext, ChatOptions, Middleware,
-    MiddlewareFuture, Next, OwnState, RunLease, RunRequest, Session, StreamWatch, Tool,
+    MiddlewareFuture, Next, OwnState, RunLease, RunRequest, Session, StateId, StreamWatch, Tool,
 };
 use serde_json::Value;
 
@@ -162,8 +162,8 @@ impl Agent for FoundryAgent {
         self.agent.history_keys()
     }
 
-    fn keeps_state(&self) -> bool {
-        self.agent.keeps_state()
+    fn state_ids(&self) -> Vec<StateId> {
+        self.agent.state_ids()
     }
 
     fn own_state(&self) -> Option<&dyn OwnState> {

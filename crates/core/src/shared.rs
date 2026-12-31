@@ -10,7 +10,8 @@ use crate::embedding::{EmbeddingClient, EmbeddingClientInfo, EmbeddingOptions, E
 use crate::{
     Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatClient, ChatOptions, ChatRequest,
     ChatStream, ClientInfo, CompactionContext, CompactionStrategy, ContextProvider, FinishedTurn,
-    History, OwnState, PreparedCompaction, RunRequest, Session, Tool, ToolSource, Turn, Values,
+    History, OwnState, PreparedCompaction, RunRequest, Session, StateId, Tool, ToolSource, Turn,
+    Values,
 };
 
 /// Puts a value into an `Arc`. An `Arc` of the wanted type stays the same one and gets no second one around it.
@@ -86,6 +87,10 @@ macro_rules! pass_on {
                 (**self).provider_keys()
             }
 
+            fn state_ids(&self) -> Vec<StateId> {
+                (**self).state_ids()
+            }
+
             fn keeps_state(&self) -> bool {
                 (**self).keeps_state()
             }
@@ -147,6 +152,10 @@ macro_rules! pass_on {
 
             fn once_per_turn(&self) -> bool {
                 (**self).once_per_turn()
+            }
+
+            fn state_ids(&self) -> Vec<StateId> {
+                (**self).state_ids()
             }
 
             fn as_history(&self) -> Option<&History> {

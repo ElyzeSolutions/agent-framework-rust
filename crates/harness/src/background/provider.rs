@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
-use agent_framework_core::{Agent, BoxFuture, ContextProvider, RunLimits, Session, Turn};
+use agent_framework_core::{Agent, BoxFuture, ContextProvider, RunLimits, Session, StateId, Turn};
 
 use super::release::Release;
 use super::state::{BackgroundTaskInfo, BackgroundTaskStatus};
@@ -260,6 +260,11 @@ impl BackgroundAgentsProvider {
 impl ContextProvider for BackgroundAgentsProvider {
     fn id(&self) -> &str {
         &self.settings.id
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        let agents = self.settings.agents.iter();
+        agents.flat_map(|known| known.agent.state_ids()).collect()
     }
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {

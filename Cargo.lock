@@ -1212,7 +1212,6 @@ name = "agent-framework-rust-program"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
- "process-wrap",
  "rustix",
  "tokio",
 ]

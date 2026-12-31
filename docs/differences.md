@@ -481,6 +481,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - A call that runs at the provider never matches a rule for a tool of the program, also when the provider does not name its server.
 - Two requests with one id are an error before the caller sees one of them.
 - A request goes out of the queue only when the caller gets it. When a run stops before it used the answers, they stay in the session.
+- What a person writes beside an answer, or in the place of one, waits in the session while another request is open: text, files and whole
+  messages. The model gets it one time, behind the results and in the written order. Python loses it.
 - A second run of a session that has an active run is an error. It cannot take the answers of the first one.
 - The tokens of the answer are the ones of all automatic runs, also when the run is not streamed. Python gives only the last ones.
 - The history has each approval request that the model caused, also one that a rule approved or that waits in the queue. Python leaves

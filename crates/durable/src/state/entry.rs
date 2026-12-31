@@ -9,9 +9,9 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::data;
-use super::shared::{messages_to_core, usage_to_core};
+use super::shared::{Owner, messages_to_core, usage_to_core};
 use super::stored::StoredMessage;
-use crate::invalid;
+use crate::{invalid, time};
 
 /// What an entry is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,7 +106,7 @@ impl<'a> Entry<'a> {
     ///
     /// A message has no form that this program can read.
     pub fn messages(&self) -> Result<Vec<Message>> {
-        messages_to_core(self.0)
+        messages_to_core(self.0, Owner::Entry)
     }
 
     /// The token counts of an answer.
@@ -153,7 +153,10 @@ impl<'a> Entry<'a> {
         Ok(AgentResponse {
             messages: self.messages()?,
             usage_details: self.usage()?,
-            created_at: self.created_at().map(str::to_owned),
+            // A text that is no time can be anything, and it must not reach the caller.
+            created_at: (self.created_at())
+                .filter(|text| time::read(text).is_some())
+                .map(str::to_owned),
             additional_properties: properties,
             ..AgentResponse::default()
         })

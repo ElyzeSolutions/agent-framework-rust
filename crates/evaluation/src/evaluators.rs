@@ -45,8 +45,13 @@ impl Evaluators {
         self
     }
 
-    /// An empty list of results looks as if nothing failed, so it is an error to have no evaluator.
-    pub(crate) fn ensure_some(&self) -> Result<()> {
+    /// An empty list of results looks as if nothing failed, so it is an error to have no evaluator. Ask this before the work that makes
+    /// the items, because that work costs money.
+    ///
+    /// # Errors
+    ///
+    /// There is no evaluator and no check.
+    pub fn ensure_some(&self) -> Result<()> {
         if !self.0.is_empty() {
             return Ok(());
         }

@@ -1,0 +1,23 @@
+[[exclude]]
+reason = "The test checks only a helper of the Python tests."
+tests = [
+  "durabletask/tests/test_runtime_transactions.py::test_json_state_provider_roundtrip_is_source_independent_and_counts_writes",
+  "durabletask/tests/test_runtime_transactions.py::test_json_state_provider_fail_before_write_counts_attempt_and_preserves_raw",
+]
+
+[[exclude]]
+reason = "The entity here keeps no copy of the state between two operations: each one gets the saved text and gives back a new one."
+tests = [
+  "durabletask/tests/test_runtime_transactions.py::test_state_setter_copies_candidate_and_does_not_alias_caller_state",
+  "durabletask/tests/test_runtime_transactions.py::test_provider_hook_cannot_commit_independently_of_enclosing_agent_operation",
+  "durabletask/tests/test_runtime_transactions.py::test_same_provider_rereads_backend_after_uncertain_write_before_retry",
+  "durabletask/tests/test_runtime_transactions.py::test_uncertain_write_refresh_failure_blocks_execution_until_a_valid_read",
+  "durabletask/tests/test_runtime_transactions.py::test_rejected_state_setter_restores_committed_cache",
+]
+
+[[exclude]]
+reason = "A number that is not finite cannot be in a JSON value of Rust."
+tests = [
+  "durabletask/tests/test_runtime_transactions.py::test_nan_session_property_setter_rolls_back_raw_and_cache",
+  "durabletask/tests/test_runtime_transactions.py::test_nan_session_persist_state_rolls_back_raw_and_cache",
+]

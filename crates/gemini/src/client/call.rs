@@ -10,7 +10,7 @@ use http::header::{ACCEPT, CONTENT_TYPE, HeaderValue};
 use serde_json::Value;
 
 use super::Inner;
-use crate::response::{CHAT, Next, Reader, Whole, read_stream, stuck, unreadable};
+use crate::response::{CHAT, Next, Reader, Whole, confirmed, read_stream, stuck, unreadable};
 
 /// An answer can hold images.
 const LONGEST_BODY: usize = 256 * 1024 * 1024;
@@ -53,7 +53,8 @@ pub(super) async fn open(client: Arc<Inner>, request: ChatRequest) -> Result<Cha
         signatures: &call.client.signatures,
         model: call.model.clone(),
     };
-    Ok(ChatStream::from_response(reader.whole(answer)))
+    let answer = confirmed(reader.whole(answer), true)?;
+    Ok(ChatStream::from_response(answer))
 }
 
 impl Call {

@@ -1,0 +1,19 @@
+[[exclude]]
+reason = "The test shows that Python uses the newer one of its two state classes, with an object that has attributes. Rust has one state with plain values."
+tests = [
+  "declarative/tests/test_graph_executors.py::TestFactoryStateMemberRoutes::test_factory_uses_modern_member_resolution",
+]
+
+[[exclude]]
+reason = "Python can run without its formula engine, which is another package. In Rust the engine is always there."
+tests = [
+  "declarative/tests/test_graph_executors.py::TestPowerFxConditionalImport::test_import_guard_exists",
+  "declarative/tests/test_graph_executors.py::TestPowerFxConditionalImport::test_eval_raises_when_engine_unavailable",
+]
+
+[[exclude]]
+reason = "Python gives loose keyword arguments of a run to the client, the tools and the servers, and must keep them apart. In Rust the values of a run have a type, and only a tool that asks for the type gets one."
+tests = [
+  "declarative/tests/test_graph_executors.py::TestExecutorKwargsForwarding::test_client_runtime_buckets_never_reach_functions_or_mcp",
+  "declarative/tests/test_graph_executors.py::TestExecutorKwargsForwarding::test_invoke_agent_merges_caller_options",
+]

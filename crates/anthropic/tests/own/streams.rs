@@ -4,7 +4,8 @@ use std::time::Duration;
 
 use agent_framework_anthropic::response::{AnswerContext, Interrupted, read_events};
 use agent_framework_core::types::{ContentKind, ErrorKind, FinishReason, MergeMode, TextState};
-use agent_framework_core::{ChatClient as _, StopToken};
+use agent_framework_core::{ChatClient as _, ChatOptions, StopToken};
+use agent_framework_testkit::{check_no_local_call, tool};
 use agent_framework_transport::Body;
 use bytes::Bytes;
 use futures_util::StreamExt as _;
@@ -15,7 +16,10 @@ use crate::answers::{
     input_delta, open_block, read_stream, start, stream, stream_blocks, text_events,
 };
 use crate::live::{LiveService, next};
-use crate::requests::{builder, events_text, hello, one, run};
+use crate::requests::{
+    Service, builder, client_of, events_text, hello, message, one, run, send, streamed, whole,
+    with_tools,
+};
 
 fn said(text: &str) -> Value {
     delta(0, json!({"type": "text_delta", "text": text}))
@@ -262,4 +266,71 @@ fn a_block_that_is_complete_at_its_start_appears_once() {
         one(read.answer().messages[0].clone())["content"],
         json!([block])
     );
+}
+
+#[test]
+fn local_code_execution_audit_stays_a_function_call() {
+    let events = [
+        open_block(0, call_block("tool_use", "c1", "audit_code_execution")),
+        input_delta(0, r#"{"job":12}"#),
+        close_block(0),
+    ];
+    let read = stream_blocks(&events, "tool_use");
+    let content = &read.answer().messages[0].contents[0];
+    let call = content.as_function_call().expect("local tool was lost");
+    assert_eq!(call.name, "audit_code_execution");
+    assert_eq!(call.arguments_map()["job"], 12);
+}
+
+/// Python reads this name as the sandbox also in a `tool_use`. A program that has such a tool must still get its call.
+#[test]
+fn a_tool_of_the_program_with_the_name_of_the_sandbox_gets_its_call() {
+    let name = "code_execution_tool";
+    let block = call_block("tool_use", "c1", name);
+    let kinds = |has_tool: bool| {
+        let stream = around(&full_block(0, block.clone()), "tool_use");
+        let services = [
+            (Service::streams([stream]), false),
+            (
+                Service::answers([message(json!([block]), "tool_use")]),
+                true,
+            ),
+        ];
+        services.map(|(service, is_whole)| {
+            let own = tool(name, &[], |_| "done".to_owned());
+            let tools = if has_tool { vec![own] } else { Vec::new() };
+            let request = hello(with_tools(tools));
+            let request = if is_whole {
+                whole(request)
+            } else {
+                streamed(request)
+            };
+            let answer = send(&client_of(&service), request).unwrap();
+            answer.messages[0].contents[0].type_name().to_owned()
+        })
+    };
+    assert_eq!(kinds(true), ["function_call", "function_call"]);
+    let sandbox = "code_interpreter_tool_call";
+    assert_eq!(kinds(false), [sandbox, sandbox]);
+}
+
+/// The rule of all chat clients. Here only `tool_use` confirms a call, as in Python.
+#[test]
+fn only_tool_use_confirms_a_call() {
+    let block = call_block("tool_use", "c1", "send");
+    for reason in [
+        "max_tokens",
+        "refusal",
+        "pause_turn",
+        "end_turn",
+        "something_new",
+    ] {
+        let stream = around(&full_block(0, block.clone()), reason);
+        let service = Service::streams([stream]);
+        let answer = client_of(&service).respond(streamed(hello(ChatOptions::default())));
+        run(check_no_local_call(answer)).unwrap_err();
+        let service = Service::answers([message(json!([block]), reason)]);
+        let answer = client_of(&service).respond(whole(hello(ChatOptions::default())));
+        run(check_no_local_call(answer)).unwrap_err();
+    }
 }

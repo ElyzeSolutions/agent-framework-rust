@@ -1,0 +1,12 @@
+[[exclude]]
+reason = "A value that comes out of the state is a copy, so nobody can change the state through it."
+tests = [
+  "durabletask/tests/test_history_payload.py::test_error_input_details_are_detached_when_staged",
+  "durabletask/tests/test_history_payload.py::test_content_projection_cannot_mutate_stored_arbitrary_payload",
+]
+
+[[exclude]]
+reason = "The test counts the calls of an internal function."
+tests = [
+  "durabletask/tests/test_history_payload.py::test_flush_rebuilds_full_identity_index_only_at_boundaries",
+]

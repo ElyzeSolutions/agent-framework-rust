@@ -25,7 +25,7 @@ const FRAMEWORK_NAMES: [&str; 9] = [
     META,
 ];
 
-/// Names of arguments that go to a tool although its schema does not have them.
+/// Names of arguments that go to a tool although its schema does not have them. A value of the program with such a name goes out too.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ExtraArguments {
     all: BTreeSet<String>,
@@ -69,23 +69,26 @@ impl ExtraArguments {
 
 /// The arguments for the server. Values of the program fill what the model did not give.
 ///
-/// `tool` is `None` for a tool that is not in the list. Then only the extra names go out.
+/// A server writes its schema itself. So a value of the program goes out only when the program names it, in `forwarded` for tools that
+/// declare it, or in `extra`. `tool` is `None` for a tool that is not in the list. Then only the extra names go out.
 pub(crate) fn for_server(
     name: &str,
     tool: Option<&RemoteTool>,
     extra: &ExtraArguments,
+    forwarded: &BTreeSet<String>,
     values: &Values,
     arguments: JsonMap,
 ) -> JsonMap {
+    let is_declared = |argument: &str| tool.is_some_and(|tool| tool.declares(argument));
+    let is_extra = |argument: &str| argument != META && extra.contains(name, argument);
+    let is_forwarded =
+        |argument: &str| argument != META && forwarded.contains(argument) && is_declared(argument);
     let is_allowed = |argument: &str| {
-        let is_declared = || {
-            !FRAMEWORK_NAMES.contains(&argument) && tool.is_some_and(|tool| tool.declares(argument))
-        };
-        argument != META && (extra.contains(name, argument) || is_declared())
+        is_extra(argument) || !FRAMEWORK_NAMES.contains(&argument) && is_declared(argument)
     };
     let mut result = JsonMap::new();
     for (argument, value) in values.all_json() {
-        if is_allowed(argument) {
+        if is_extra(argument) || is_forwarded(argument) {
             result.insert(argument.clone(), value.clone());
         }
     }

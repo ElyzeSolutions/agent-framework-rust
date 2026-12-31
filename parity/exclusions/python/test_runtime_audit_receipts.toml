@@ -1,0 +1,17 @@
+[[exclude]]
+reason = "In Python a store of the program tells the entity which messages it took. A store here either takes all messages or fails, so all messages count after a good run."
+tests = [
+  "durabletask/tests/test_runtime_audit_receipts.py::test_failed_primary_before_or_after_audit_leaves_unaccepted_inputs_for_cold_redelivery",
+]
+
+[[exclude]]
+reason = "The test stops the conversation in the state between its inputs and its answer. This version writes both in one step."
+tests = [
+  "durabletask/tests/test_runtime_audit_receipts.py::test_durable_primary_partial_input_save_remains_receipt_evidence",
+]
+
+[[exclude]]
+reason = "A copy of the conversation in the state has all turns, also the ones that the service keeps. Python leaves them out. The list of differences names it."
+tests = [
+  "durabletask/tests/test_runtime_audit_receipts.py::test_service_true_false_true_cold_runs_do_not_promote_audit_to_receipt_owner",
+]

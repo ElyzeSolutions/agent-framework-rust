@@ -1,0 +1,19 @@
+[[exclude]]
+reason = "The test gives a Python object that is no JSON, for example one that contains itself. The type of the state here holds only JSON."
+tests = [
+  "durabletask/tests/test_state_migration_contracts.py::test_digest_rejects_non_json_and_nonfinite_nested_values",
+  "durabletask/tests/test_state_migration_contracts.py::test_digest_rejects_cycles_and_nonobject_source",
+]
+
+[[exclude]]
+reason = "The caller gives the time of the migration here, so the function never reads a clock, and a time always has a zone."
+tests = [
+  "durabletask/tests/test_state_migration_contracts.py::test_one_utc_clock_capture_for_migration_metadata_and_bounded_delivery",
+  "durabletask/tests/test_state_migration_contracts.py::test_now_requires_an_aware_datetime",
+]
+
+[[exclude]]
+reason = "The test counts the calls of a Python helper. The migration here takes the state by shared reference and cannot change it."
+tests = [
+  "durabletask/tests/test_state_migration_contracts.py::test_source_is_canonically_encoded_once_for_hash_and_detachment",
+]

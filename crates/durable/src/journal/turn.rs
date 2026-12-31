@@ -56,6 +56,11 @@ impl TurnJournal {
         }
     }
 
+    /// 1 for the first worker that does this turn.
+    pub(crate) async fn attempt(&self) -> u32 {
+        self.notes.lock().await.record.attempt
+    }
+
     /// What an earlier worker left in the middle of this turn.
     ///
     /// # Errors

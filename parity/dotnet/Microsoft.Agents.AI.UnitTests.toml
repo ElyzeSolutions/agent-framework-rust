@@ -248,6 +248,11 @@ new = [
   # harness: a streamed run with automatic approvals reports the usage of all model calls, also when it stops at its limit (max_iterations = 3 gives four model calls).
   "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunStreamingAsync_AutoApprovalLoop_SurfacesUsageFromEveryInvocationAsync",
   "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunStreamingAsync_StopsAtIterationCap_AggregatesUsageAcrossEveryTurnAsync",
+  # harness: the same for a run that is not streamed. Python returns only the usage of the last automatic run there; Rust adds all, because the caller pays for all.
+  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_AutoApprovalLoop_AggregatesUsageAcrossInvocationsAsync",
+  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_StopsAtIterationCap_AggregatesUsageAcrossEveryTurnAsync",
+  # harness: an 'always' for a request that waits in the queue and that the caller did not see has no effect. Python accepts it.
+  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_AlwaysApproveWrapperForQueuedRequest_CreatesNoRuleAsync",
   # agents (saved history): two messages with different ids are different messages, also when the text is the same. Both are stored.
   "Compaction/ChatMessageContentEqualityTests.cs::ChatMessageContentEqualityTests::DifferentMessageIdReturnsFalse",
   # agents (saved history): the same id is enough. Role and contents do not count then. The Python test changes only the text, not the role.
@@ -586,6 +591,11 @@ new = [
   "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::ProvideAIContextAsync_InjectsEmptyTodoMessageAsync",
   # harness: the list message shows [done] or [open], the title and the description, and the next run shows the changed list.
   "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::ProvideAIContextAsync_InjectsTodoListMessageAsync",
+  # harness: the program can switch the message with the todo list off, or write it itself from a copy of the list. A change of the copy changes nothing.
+  "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::ProvideAIContextAsync_SuppressTodoListMessage_NoMessageInjectedAsync",
+  "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::ProvideAIContextAsync_CustomTodoListMessageBuilder_UsesCustomFormatterAsync",
+  "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::ProvideAIContextAsync_SuppressWinsOverBuilder_NoMessageInjectedAsync",
+  "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::ProvideAIContextAsync_BuilderReceivesSnapshot_MutationDoesNotAffectStateAsync",
   # harness: the default instructions of the todo list are sent to the model.
   "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::Options_Null_UsesDefaultInstructionsAsync",
   # harness: own instructions replace the default instructions of the todo list completely.
@@ -813,6 +823,61 @@ new = [
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_WhenProviderCancelsWithoutCallerCancellation_DoesNotThrowAsync",
   # chat memory: message invoking, before the call, no results, returns only input messages
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_BeforeAIInvoke_NoResults_ReturnsOnlyInputMessagesAsync",
+  # harness: (outer loop) several conditions: they are asked in order, the first one that wants a round wins, and all see the same notes.
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_MultipleEvaluators_FirstReinvokeWinsAndShortCircuitsAsync",
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_MultipleEvaluators_LaterEvaluatorCanContinueAsync",
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_MultipleEvaluators_AllStop_StopsAsync",
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_FeedbackLog_IsSharedAcrossEvaluatorsAsync",
+  # harness: (outer loop) the messages of the loop can have an author name, or stay out of the answer and out of the stream.
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_Aggregates_OnBehalfOfFeedbackAndResponsesAsync",
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_ExcludeOnBehalfOfMessages_OmitsThemFromResponseAsync",
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunStreamingAsync_ExcludeOnBehalfOfMessages_OmitsThemFromUpdatesAsync",
+  # harness: (outer loop) in a stream, a message of the loop has an id of its own and the response id of the round that it starts.
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunStreamingAsync_ContinueWithMessages_GetsGeneratedMessageIdAndInheritsIdsAsync",
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunStreamingAsync_NoInnerUpdates_GeneratesResponseIdForOnBehalfOfAsync",
+  # harness: (outer loop) the answer does not have the first input a second time in a fresh context. Python shows it in each round.
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_FreshContext_SurfacesOnlyAggregatedFeedbackAsync",
+  # harness: (outer loop) a round without a note does not send the last note again. Python does.
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_NonFresh_LatestEmpty_DoesNotReinjectStaleFeedbackAsync",
+  # harness: (outer loop) with `count_all_rounds` the last answer has the tokens of all rounds. Without it, it has its own ones, as in Python.
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_LastResponseOnly_StillAggregatesUsageAcrossIterationsAsync",
+  # harness: (outer loop) the ready condition for a word: an empty word is refused, and the text of the next input has places for the word and the last answer.
+  "Harness/Loop/CompletionMarkerLoopEvaluatorTests.cs::CompletionMarkerLoopEvaluatorTests::CompletionMarkerLoopEvaluator_InvalidMarker_Throws",
+  "Harness/Loop/CompletionMarkerLoopEvaluatorTests.cs::CompletionMarkerLoopEvaluatorTests::EvaluateAsync_MarkerAbsent_ContinuesWithDefaultFeedbackAsync",
+  "Harness/Loop/CompletionMarkerLoopEvaluatorTests.cs::CompletionMarkerLoopEvaluatorTests::EvaluateAsync_MarkerAbsent_CustomTemplate_IsHonoredAsync",
+  "Harness/Loop/CompletionMarkerLoopEvaluatorTests.cs::CompletionMarkerLoopEvaluatorTests::EvaluateAsync_MarkerAbsent_CustomTemplate_SubstitutesLastResponseAsync",
+  "Harness/Loop/CompletionMarkerLoopEvaluatorTests.cs::CompletionMarkerLoopEvaluatorTests::EvaluateAsync_MarkerAbsent_DefaultTemplate_DoesNotIncludeLastResponseAsync",
+  # harness: (outer loop) the program can set the text that carries what the judge says is missing.
+  "Harness/Loop/AIJudgeLoopEvaluatorTests.cs::AIJudgeLoopEvaluatorTests::EvaluateAsync_CustomFeedbackMessageTemplate_IsHonoredAsync",
+  # harness: (outer loop) the program can set the text about the open items.
+  "Harness/Loop/TodoCompletionLoopEvaluatorTests.cs::TodoCompletionLoopEvaluatorTests::EvaluateAsync_CustomTemplate_IsHonoredAsync",
+  # harness: (outer loop) a feedback without a visible sign is no feedback. Python hands it on as it is.
+  "Harness/Loop/LoopEvaluationTests.cs::LoopEvaluationTests::Continue_WhitespaceFeedback_NormalizesToNull",
+  # harness: the ready rule that approves each call. The rule does not look at the call, so the run covers the test of the rule alone too.
+  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_AllToolsAutoApprovalRule_ApprovesAnyToolAsync",
+  # harness: background agents
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::DefaultInstructions_ContainsToolReferenceAndAgentListAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::CustomAgentListBuilder_UsedForAgentListAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::StateKeys_ReturnsExpectedKeys",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::GetAllTasks_ReturnsRunningTasksAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::GetAllTasks_ShowsCompletedTasksAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::StartBackgroundTask_ConcurrentSessionCreation_RetainsDistinctTasksAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::WaitForFirstCompletion_StaleWaiterLeavesContinuationRunningAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::WaitForFirstCompletion_CancellationLeavesTaskRunningAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::StartBackgroundTask_DoesNotCorruptCurrentRunContextAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_CancelRunningFalseWithCompletedTask_SucceedsAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_MarksRunningTasksAsFailedAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_CompletedButUnrefreshedTask_KeepsResultAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_ConcurrentWithStart_LeavesNoRegisteredSessionsAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_ConcurrentReleases_AllWaitForCleanupAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_ConcurrentRelease_ObservesOwnCancellationAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_ConcurrentRelease_DoesNotInheritFirstCallerFailureAsync",
+  # harness: background agents
+  "Harness/Loop/BackgroundTaskCompletionLoopEvaluatorTests.cs::BackgroundTaskCompletionLoopEvaluatorTests::EvaluateAsync_CustomTemplate_IsHonoredAsync",
+  "Harness/Loop/BackgroundTaskCompletionLoopEvaluatorTests.cs::BackgroundTaskCompletionLoopEvaluatorTests::GetIncompleteTasks_TaskWithNoInFlightReference_IsTreatedAsLostAndExcludedAsync",
+  # telemetry: the program switches off the spans of the requests to the model. The span of the run stays.
+  "OpenTelemetryAgentTests.cs::OpenTelemetryAgentTests::AutoWireChatClient_Disabled_DoesNotEmitChatSpan_Async",
+  "OpenTelemetryAgentTests.cs::OpenTelemetryAgentTests::AutoWireChatClient_StreamingDisabled_DoesNotEmitChatSpan_Async",
   # copilotstudio: a session that is JSON null, a list or a text is an error.
   "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::DeserializeSession_NonObjectState_ThrowsArgumentExceptionAsync",
   # copilotstudio: a service id of another agent (not a text) is refused before any request, whole and streamed.
@@ -2215,12 +2280,6 @@ tests = [
 ]
 
 [[skip]]
-reason = ".NET ignores 'always' for a request that is still in the queue and that the caller did not see. Python accepts it and makes the rule, because the request is already recorded in the session."
-tests = [
-  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_AlwaysApproveWrapperForQueuedRequest_CreatesNoRuleAsync",
-]
-
-[[skip]]
 reason = "The .NET limit is an option of the approval agent, and at the limit the caller gets the open request. In Python the limit is max_iterations of the loop, and at the limit the model gives a last answer without tools."
 tests = [
   "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_AutoApprovedToolRequestedForever_StopsAtIterationCapAsync",
@@ -2232,13 +2291,6 @@ tests = [
 reason = ".NET has a separate last turn at its limit of automatic runs, and this test repeats the check of double request ids for that turn. Python has one check for all turns, and Rust tests it with the other double id tests."
 tests = [
   "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_CappedResponseWithDifferentCallsUnderSameRequestId_ThrowsAsync",
-]
-
-[[skip]]
-reason = "In a run that is not streamed, .NET adds the usage of all automatic runs. Python returns only the usage of the last one, although its streamed run adds all."
-tests = [
-  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_AutoApprovalLoop_AggregatesUsageAcrossInvocationsAsync",
-  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_StopsAtIterationCap_AggregatesUsageAcrossEveryTurnAsync",
 ]
 
 [[skip]]
@@ -2995,12 +3047,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python behaves differently: by default the next round gets the text of the last answer as progress. .NET does not repeat it."
-tests = [
-  "Harness/Loop/CompletionMarkerLoopEvaluatorTests.cs::CompletionMarkerLoopEvaluatorTests::EvaluateAsync_MarkerAbsent_DefaultTemplate_DoesNotIncludeLastResponseAsync",
-]
-
-[[skip]]
 reason = "Python behaves differently: a ready-made condition says \"stop\" when its provider is missing. .NET raises an error. A Python test proves the Python rule."
 tests = [
   "Harness/Loop/BackgroundTaskCompletionLoopEvaluatorTests.cs::BackgroundTaskCompletionLoopEvaluatorTests::EvaluateAsync_NoBackgroundAgentsProvider_ThrowsAsync",
@@ -3020,12 +3066,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python behaves differently: the feedback of the condition goes to the functions of the application without a change. .NET makes blank feedback absent."
-tests = [
-  "Harness/Loop/LoopEvaluationTests.cs::LoopEvaluationTests::Continue_WhitespaceFeedback_NormalizesToNull",
-]
-
-[[skip]]
 reason = "Python behaves differently: a round without feedback gets the default text \"Continue working on the task\" and the progress. .NET sends no message."
 tests = [
   "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_ContinueWithoutFeedback_SendsInitialOnceThenNoneAsync",
@@ -3040,28 +3080,10 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python behaves differently: when a round adds no progress entry, the last old entry is sent again. .NET sends nothing."
-tests = [
-  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_NonFresh_LatestEmpty_DoesNotReinjectStaleFeedbackAsync",
-]
-
-[[skip]]
 reason = "Python behaves differently: the log has only texts, and a round without a text adds no entry. The .NET log has one entry for each round, also an empty one. That the messages of the application go to the agent and into the answer is in the list of new tests (RunAsync_ContinueWithMessages_AreSurfacedWithoutAuthorNameOverrideAsync)."
 tests = [
   "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_ContinueWithMessages_RecordsNullFeedbackEntryAsync",
   "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_ContinueWithMessages_SendsMessagesVerbatimAndRecordsNullFeedbackAsync",
-]
-
-[[skip]]
-reason = "Python behaves differently: with a fresh context, the joined answer has the original messages again in each round. .NET shows only the feedback."
-tests = [
-  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_FreshContext_SurfacesOnlyAggregatedFeedbackAsync",
-]
-
-[[skip]]
-reason = "Python behaves differently: with \"last answer only\" the usage is that of the last round. .NET returns the sum of all rounds."
-tests = [
-  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_LastResponseOnly_StillAggregatesUsageAcrossIterationsAsync",
 ]
 
 [[skip]]
@@ -3465,6 +3487,46 @@ tests = [
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullVectorStore",
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullCollectionName",
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullStateInitializer",
+]
+
+[[skip]]
+reason = "Rust: `AgentLoop::new` takes the first condition, so nobody can write a loop without one."
+tests = [
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::Constructor_EmptyEvaluators_Throws",
+]
+
+[[skip]]
+reason = "Rust: the rule is a method of the approval middleware and has no form of its own. The test of the run with this rule covers it."
+tests = [
+  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::AllToolsAutoApprovalRule_ApprovesAnyToolAsync",
+]
+
+[[skip]]
+reason = "Rust: a rule is asked only about a function call. The type does not accept another content."
+tests = [
+  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::MatchesRule_NonFunctionCallContent_ReturnsFalse",
+]
+
+[[skip]]
+reason = "The timer of .NET has a longest time. The one of Rust takes each time."
+tests = [
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::Constructor_ExcessiveWaitTimeout_Throws",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::Constructor_MaximumWaitTimeout_Succeeds",
+]
+
+[[skip]]
+reason = "In .NET an agent makes its session with a call that waits and can fail. In Rust a session is there at once, so nothing can come in between."
+tests = [
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::StartBackgroundTask_SessionCreationFails_DoesNotLeaveTaskAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_ConcurrentPendingStarts_LeavesNoTasksAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_DuringStart_RefusesToRegisterTaskAsync",
+]
+
+[[skip]]
+reason = "The types do not allow it: a time cannot be negative, and nobody can put code into the stop of a task."
+tests = [
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_NegativeTimeout_ThrowsWithoutReleasingAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_CancellationThrows_LeavesSessionUnreleasedAsync",
 ]
 
 [[skip]]

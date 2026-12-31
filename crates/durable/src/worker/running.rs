@@ -13,7 +13,7 @@ use crate::backend::{MemoryHub, Scheduler};
 use crate::sdk_gaps::{memory_worker, parallel_worker};
 
 /// After the end of the grace, a step has this time to give itself back.
-const GIVE_BACK: Duration = Duration::from_secs(5);
+pub(super) const GIVE_BACK: Duration = Duration::from_secs(5);
 
 /// The settings of a worker.
 #[derive(Debug, Clone)]

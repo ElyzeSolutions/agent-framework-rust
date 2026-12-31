@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "In Python a queue in the session holds messages that a middleware adds to the next request, and a refused request would lose them. Here messages that come late are taken in one step with their note in the session, and the tests of the engine check that."
+tests = [
+  "durabletask/tests/test_service_commit_boundaries.py::test_real_message_injection_queue_progress_blocks_whole_run_retry",
+]

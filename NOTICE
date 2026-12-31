@@ -12,6 +12,8 @@ agent-framework
   Copyright (c) Microsoft Corporation. MIT License, licenses/agent-framework.txt
   Two Python programs are unchanged: runner.py and validator.py in
   crates/tools/src/code_act/python
+  The YAML files in crates/declarative/tests/samples/agents and
+  crates/declarative/tests/samples/workflows are unchanged samples and test files
 
 agent-framework-durable-extension
   https://github.com/microsoft/agent-framework-durable-extension

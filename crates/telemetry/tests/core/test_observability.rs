@@ -4,6 +4,7 @@ mod agents;
 mod agents_ends;
 mod agents_instructions;
 mod chat;
+mod embeddings;
 mod errors;
 mod instructions;
 mod measurements;

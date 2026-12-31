@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The Python entity keeps a copy of the state in memory between two operations, and the test damages that copy. Here each operation reads the saved state again."
+tests = [
+  "durabletask/tests/test_migration_retry_identity.py::test_nonobject_warm_migrated_session_is_rejected_without_repair",
+]

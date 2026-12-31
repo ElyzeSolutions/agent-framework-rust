@@ -1,0 +1,19 @@
+[[exclude]]
+reason = "The value of the test is no JSON. The properties and results of this version are JSON by their type, so the compiler refuses it."
+tests = [
+  "durabletask/tests/test_history_staging_validation.py::test_save_rejects_unencodable_response_before_publishing",
+  "durabletask/tests/test_history_staging_validation.py::test_generic_request_rejects_direct_metadata_omitted_by_core_before_publishing",
+  "durabletask/tests/test_history_staging_validation.py::test_finalizer_rejects_direct_opaque_metadata_without_consuming_pending_results",
+  "durabletask/tests/test_history_staging_validation.py::test_error_response_rejection_keeps_earlier_input_and_pending_delivery",
+  "durabletask/tests/test_history_staging_validation.py::test_bad_response_metadata_keeps_earlier_input_save_without_accepting_delivery",
+  "durabletask/tests/test_history_staging_validation.py::test_failed_result_conversion_retains_pending_identity_and_corrected_retry_once",
+]
+
+[[exclude]]
+reason = "Python completes a failed run from a list of tool results that wait. In this version the engine saves each result in the session at once, so there is no such list."
+tests = [
+  "durabletask/tests/test_history_staging_validation.py::test_finalizer_filter_failure_keeps_pending_reference_before_append_and_retry_once",
+  "durabletask/tests/test_history_staging_validation.py::test_finalizer_copy_failure_preserves_exact_exception_and_pending_retry",
+  "durabletask/tests/test_history_staging_validation.py::test_finalizer_keeps_existing_unanswered_tool_result_filter",
+  "durabletask/tests/test_history_staging_validation.py::test_finalizer_noop_still_consumes_pending_without_validating_ineligible_payload",
+]

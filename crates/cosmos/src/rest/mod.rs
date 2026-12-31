@@ -3,6 +3,7 @@
 mod connection;
 mod container;
 mod create;
+mod merge;
 mod path;
 mod patience;
 mod session;
@@ -26,7 +27,7 @@ use container::RestContainer;
 
 /// Talks to one account over its REST API.
 ///
-/// It knows what the stores of this crate need: queries, batches in one partition, and the creation of databases and containers. It
+/// It knows what the stores of this crate need: queries, batches in one partition, and the life of databases and containers. It
 /// waits and tries again when the service is busy. After an unclear answer it repeats only reads.
 #[derive(Clone)]
 pub struct RestClient(Arc<Connection>);
@@ -106,6 +107,28 @@ impl CosmosClient for RestClient {
             create::container(&self.0, database, spec).await?;
             self.container(database, &spec.name)
         })
+    }
+
+    fn check_database<'a>(&'a self, name: &'a str) -> BoxFuture<'a, Result<(), CosmosError>> {
+        Box::pin(async move {
+            let path = format!("dbs/{}", path::name("database", name)?);
+            create::read(&self.0, &path).await.map(drop)
+        })
+    }
+
+    fn containers<'a>(
+        &'a self,
+        database: &'a str,
+    ) -> BoxFuture<'a, Result<Vec<String>, CosmosError>> {
+        Box::pin(create::containers(&self.0, database))
+    }
+
+    fn delete_container<'a>(
+        &'a self,
+        database: &'a str,
+        name: &'a str,
+    ) -> BoxFuture<'a, Result<(), CosmosError>> {
+        Box::pin(create::delete_container(&self.0, database, name))
     }
 
     fn close(&self) -> BoxFuture<'_, ()> {

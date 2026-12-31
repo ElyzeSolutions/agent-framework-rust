@@ -4,7 +4,7 @@ use agent_framework_core::types::{JsonMap, Result};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
-use crate::state::check_counter;
+use crate::state::{Instant, check_counter};
 use crate::{invalid, time};
 
 const NAME: &str = "truncation";
@@ -14,9 +14,12 @@ const LAST: &str = "lastEvictedAt";
 
 /// The record after `removed` more messages went. Fields that this program does not know stay.
 ///
+/// The clock of this worker can be behind the one of the last worker. A last time before the first one would make the state invalid, so
+/// the time never goes back.
+///
 /// # Errors
 ///
-/// The count is above the largest number that .NET can read.
+/// The count is above the largest number that .NET can read, or the record is not valid.
 pub(crate) fn next(data: &JsonMap, removed: usize, now: DateTime<Utc>) -> Result<JsonMap> {
     let mut record = data
         .get(NAME)
@@ -32,10 +35,16 @@ pub(crate) fn next(data: &JsonMap, removed: usize, now: DateTime<Utc>) -> Result
         .and_then(|removed| before.checked_add(removed));
     let count = count
         .ok_or_else(|| invalid("truncation.evictedMessageCount exceeds the Int64 maximum."))?;
-    let now = Value::from(time::write(now));
+    let last = record
+        .get(LAST)
+        .map(|last| Instant::read(last, "truncation.lastEvictedAt"));
+    let is_later = (last.transpose()?).is_none_or(|last| last < Instant::of(now));
     record.insert(COUNT.to_owned(), count.into());
-    record.entry(FIRST).or_insert_with(|| now.clone());
-    record.insert(LAST.to_owned(), now);
+    if is_later {
+        let now = Value::from(time::write(now));
+        record.entry(FIRST).or_insert_with(|| now.clone());
+        record.insert(LAST.to_owned(), now);
+    }
     Ok(record)
 }
 

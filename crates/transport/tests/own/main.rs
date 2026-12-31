@@ -1,5 +1,9 @@
-//! What `Debug` shows of a request and of an answer.
+//! What `Debug` shows of a request and of an answer, the form, and the tokens.
 #![cfg(test)]
+
+mod form;
+mod tenants;
+mod tokens;
 
 use agent_framework_transport::{Body, TransportRequest, TransportResponse};
 use http::header::{AUTHORIZATION, SET_COOKIE};

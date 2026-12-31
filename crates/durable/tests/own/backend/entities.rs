@@ -120,9 +120,22 @@ async fn a_worker_that_stops_gives_its_step_back() {
     in_time(worker.stop()).await.unwrap();
     hub.signal(signal("b", "add", 1)).await.unwrap();
     assert_eq!(hub.entity(&id("a")).await.unwrap(), None);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
     let _next = start(&hub, tasks);
-    until_state(&hub, "a", Some("2")).await;
-    until_state(&hub, "b", Some("3")).await;
+    // Both run at the same time, so each of them can be the second call.
+    in_time(async {
+        loop {
+            let a = hub.entity(&id("a")).await.unwrap();
+            let b = hub.entity(&id("b")).await.unwrap();
+            if let (Some(a), Some(b)) = (a, b) {
+                assert_ne!(a, b);
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
 }
 
 /// A running step ends in the normal way when it needs less than the grace.

@@ -6,12 +6,15 @@
 //! A finished turn leaves two records. The *result* holds the answer for a limited time. The *receipt* stays for good, because it
 //! is the proof that the turn must not run again.
 
+mod canonical;
 mod check;
 mod delivery;
 mod entry;
 mod failure;
+mod identity;
 mod json;
 mod legacy;
+mod migration;
 mod shared;
 mod stored;
 mod transcript;
@@ -25,14 +28,21 @@ use serde_json::{Value, json};
 
 use crate::invalid;
 
+pub use canonical::snapshot_digest;
 pub use delivery::Outcome;
 pub use entry::{Entry, EntryKind};
+pub use identity::message_identity;
 pub use legacy::LegacyState;
+pub use migration::{Migration, OldTurns};
 pub use shared::StoredResponse;
 pub use stored::StoredMessage;
-pub use transcript::{NewMessages, message_identity};
+pub use transcript::NewMessages;
 
-pub(crate) use check::check_counter;
+pub(crate) use canonical::is_digest;
+pub(crate) use check::{Instant, check_counter};
+pub(crate) use delivery::outcome_of;
+pub(crate) use shared::{has_profile, message_to_shared};
+pub(crate) use transcript::{add_answer, core_message};
 
 /// The version that this program writes.
 pub const SCHEMA: &str = "2.0.0";
@@ -145,7 +155,7 @@ impl SessionState {
     ///
     /// # Errors
     ///
-    /// The clock is before the end of a turn in the state.
+    /// A time in the state is not valid.
     pub fn expire(&mut self, now: DateTime<Utc>) -> Result<usize> {
         delivery::expire(&mut self.0, now)
     }
@@ -179,10 +189,29 @@ impl SessionState {
         Ok(())
     }
 
+    /// Notes the rules that this program followed, so that a program with other rules leaves the state alone.
+    pub(crate) fn stamp(&mut self) {
+        let mark = json!({"contract": CONTRACT, "version": SCHEMA});
+        self.0.insert("dafxSchema".to_owned(), mark);
+    }
+
     /// The saved session of the framework.
     #[must_use]
     pub fn session(&self) -> Option<&JsonMap> {
         self.data().get("session").and_then(Value::as_object)
+    }
+
+    /// Removes the conversation and the session. The finished turns stay known, and so do the messages that the agent took.
+    ///
+    /// # Errors
+    ///
+    /// The rest of the state is not valid without them.
+    pub fn clear(&mut self) -> Result<()> {
+        self.change(|data| {
+            data.insert("conversationHistory".to_owned(), json!([]));
+            data.remove("session");
+            Ok(())
+        })
     }
 
     /// Saves the session of the framework.

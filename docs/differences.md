@@ -427,6 +427,18 @@ This file lists what this version does in another way on purpose.
 - An error names the wrong field and not its value.
 - An address with a name and a password, or with a query, is an error when the client is made.
 
+## Foundry Local client
+
+- `build` finds the service and the model and is async. In Python the constructor blocks its thread for the time of a download.
+- The client talks to a `LocalService`, which the program gives. Python always uses the SDK of Microsoft.
+- The settings of the manager belong to the program: `open_service` makes the manager. The parameters of Python for it do not exist here.
+- Only one client of a process prepares a model at a time. Dropping the future does not stop native work: it comes to its end, and only
+  then the next client starts.
+- When a client cannot be made, a web service that it started stops again, also after an error at the last step.
+- `do_sample` and `early_stopping` are errors before something is sent. The service ignores them, and Python sends them.
+- `max_completion_tokens` in `extra_body` becomes `max_tokens`, which is the name that this service knows.
+- The connection closes when the last clone of the client goes away. There is no `close`.
+
 ## Agent, session and stream
 
 `versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.

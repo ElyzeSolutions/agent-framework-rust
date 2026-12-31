@@ -370,6 +370,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-foundry-local"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-engine",
+ "agent-framework-rust-openai",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "http",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "agent-framework-rust-gemini"
 version = "0.1.0"
 dependencies = [

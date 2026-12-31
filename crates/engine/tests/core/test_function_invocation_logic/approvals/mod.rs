@@ -2,10 +2,15 @@
 
 mod asking;
 mod binding;
+mod budget;
+mod changed;
+mod consent;
 mod decisions;
+mod deferred;
 mod errors;
 mod history;
 mod hosted;
+mod matching;
 mod mixed;
 mod occurrence;
 mod reading;

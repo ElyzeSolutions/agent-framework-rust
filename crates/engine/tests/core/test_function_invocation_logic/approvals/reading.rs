@@ -6,6 +6,7 @@ use agent_framework_engine::{
     collected_approval_ids, pending_approval_ids, pending_approvals, queued_approval_ids,
     waiting_host_calls,
 };
+use agent_framework_testkit::{FakeClient, answer};
 use serde_json::{Value, json};
 
 use super::{hosted_call, local_call, yes};
@@ -121,4 +122,18 @@ fn test_loading_queued_approval_ids_reads_all_middleware_states_without_mutating
         .collect();
     assert_eq!(collected, ["queued-default"]);
     assert_eq!((session.state().unwrap(), session.revision()), before);
+}
+
+/// A look keeps the typed value. In Rust the type is private, so the test compares the number of changes and the JSON form.
+#[tokio::test]
+async fn test_loading_pending_approval_ids_does_not_convert_typed_state() {
+    let session = Session::new();
+    let (tool, _) = super::guarded("tool");
+    let call = local_call("occurrence", "call", "tool", json!({}));
+    let client = FakeClient::new([answer(vec![call])]);
+    super::turn(&client, &[tool], &session, Vec::new(), false).await;
+    let before = (super::stored(&session), session.revision());
+    let ids = pending_approval_ids(&session).unwrap();
+    assert_eq!(ids.into_iter().collect::<Vec<_>>(), ["occurrence"]);
+    assert_eq!((super::stored(&session), session.revision()), before);
 }

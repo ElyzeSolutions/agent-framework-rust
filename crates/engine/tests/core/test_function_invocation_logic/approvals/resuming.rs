@@ -1,11 +1,13 @@
 //! What a run gives when it goes on after a decision.
 
+use std::sync::{Arc, Mutex};
+
 use agent_framework_core::types::{Content, Message, Role};
 use agent_framework_core::{
     MiddlewareSet, Session, Tool, ToolCall, ToolContext, ToolError, from_fn, keys,
 };
 use agent_framework_testkit::{
-    BROKE_OUT, FakeClient, Play, Played, answer, failing_tool, options, say,
+    BROKE_OUT, FakeAgent, FakeClient, Play, Played, answer, failing_tool, options, say,
 };
 use serde_json::{Value, json};
 
@@ -41,7 +43,7 @@ async fn first_run(
 }
 
 /// The counters stay in the session while a request waits. This one is for a tool of the service.
-fn keep_counters(session: &Session) {
+pub(super) fn keep_counters(session: &Session) {
     let hosted = super::hosted_call("hosted", "search", json!({}), "server");
     let hosted = Content::approval_request("hosted", hosted).to_json();
     let add = |state: &mut Value| {
@@ -52,7 +54,7 @@ fn keep_counters(session: &Session) {
     session.set(keys::BUDGET, json!({}));
 }
 
-fn counted_calls(session: &Session) -> i64 {
+pub(super) fn counted_calls(session: &Session) -> i64 {
     let budget: Value = session.get(keys::BUDGET).unwrap().unwrap();
     budget["total_function_calls"].as_i64().unwrap()
 }
@@ -241,5 +243,76 @@ async fn test_approval_resume_error_limit_forces_final_no_tool_response() {
             .unwrap();
         assert_eq!(result.exception.as_deref(), Some("approval failure"));
         assert_eq!(response.text(), BROKE_OUT);
+    }
+}
+
+#[tokio::test]
+async fn test_second_generation_tools_preserve_middleware_on_approval_resume() {
+    for (is_approved, is_streamed) in [(false, false), (false, true), (true, false), (true, true)] {
+        let loader = |name: &str, next: Tool, text: &'static str| {
+            let run = move |_: Value, context: ToolContext| {
+                context.tools.add(std::slice::from_ref(&next)).unwrap();
+                std::future::ready(text)
+            };
+            Tool::with_schema(name, "", json!({"type": "object"}), run)
+        };
+        let (target, calls) = guarded("guarded_tool");
+        let second = loader("second_loader", target.clone(), "target loaded");
+        let first = loader("first_loader", second, "second loader loaded");
+        let log: Arc<Mutex<Vec<String>>> = Arc::default();
+        let names = Arc::clone(&log);
+        let watch = from_fn(move |call: &mut ToolCall, next| {
+            names.lock().unwrap().push(call.tool().name().to_owned());
+            Box::pin(async move { next.run(call).await })
+        });
+        let middleware = MiddlewareSet::new().with_tool(watch);
+        let client = FakeClient::new([
+            answer(vec![empty_call("1", "first_loader")]),
+            answer(vec![empty_call("2", "second_loader")]),
+            answer(vec![empty_call("3", "guarded_tool")]),
+            say(DONE),
+        ]);
+        let agent = FakeAgent::new(&client, &[first.clone()]);
+        let agent = agent.middleware(middleware.clone());
+        let session = Session::new();
+        let first_run = agent
+            .play("Load guarded tool.", &session, is_streamed)
+            .await;
+        assert!(
+            !first_run
+                .kinds()
+                .contains(&vec!["function_result", "function_approval_request"])
+        );
+        let mut requests = first_run.requests();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(*log.lock().unwrap(), ["first_loader", "second_loader"]);
+        assert!(is_idle(&calls));
+
+        // The next run gets the tool from its caller.
+        let agent = FakeAgent::new(&client, &[first, target]);
+        let agent = agent.middleware(middleware);
+        let request = requests.remove(0);
+        let decision = if is_approved {
+            yes(&request)
+        } else {
+            no(&request)
+        };
+        let last = agent
+            .play(vec![user(vec![decision])], &session, is_streamed)
+            .await;
+        let text = if is_approved {
+            "guarded_tool result"
+        } else {
+            REFUSED
+        };
+        let messages = &last.response().messages;
+        assert_eq!(agent_framework_testkit::results(messages), [("3", text)]);
+        assert_eq!(messages.last().unwrap().text(), DONE);
+        let updates = last.updates.iter().flat_map(|update| &update.contents);
+        let shown = updates.filter_map(Content::as_function_result);
+        assert_eq!(shown.count(), usize::from(is_streamed));
+        assert_eq!(seen(&calls).len(), usize::from(is_approved));
+        let names = log.lock().unwrap();
+        assert_eq!(names[2..], vec!["guarded_tool"; usize::from(is_approved)]);
     }
 }

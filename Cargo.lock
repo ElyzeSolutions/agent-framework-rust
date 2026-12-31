@@ -309,6 +309,7 @@ dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-durable",
+ "agent-framework-rust-hosting",
  "agent-framework-rust-testkit",
  "axum",
  "base64 0.22.1",

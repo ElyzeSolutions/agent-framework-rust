@@ -1756,6 +1756,12 @@ framework, so a .NET program cannot read it.
 - `agentResponse` is also there for answers of older states.
 - An entity without a saved text has no answer yet. In Python this is an error.
 
+**Whose conversation**
+
+- `AppSettings::owner` reads who the caller is from the headers of the sign-in, over HTTP and for tools. A conversation then belongs
+  to its caller, and the same id of another person is another conversation. In Python each caller with the key of the function can go
+  on with each conversation whose id it knows. Without the setting it is the same here.
+
 **Addresses and logs**
 
 - Names and ids have an escape for each sign that has another meaning in an address.

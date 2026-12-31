@@ -4,6 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_durable::{AddressVersion, DurableAgent, Polling};
+use agent_framework_hosting::web::OwnerRule;
 
 use crate::AuthLevel;
 
@@ -32,6 +33,13 @@ pub struct AppSettings {
     /// An app with the second one goes on with the conversations of an older program only when [`configure`](Self::configure) says so:
     /// [`DurableAgent::with_old_sessions`]. Until then the older program must do the work for them.
     pub address_version: AddressVersion,
+    /// Who asks. The rule reads the headers that a sign-in in front of the app wrote, over HTTP and for tools. Only the sign-in may write
+    /// them: it must take them out of a request of a caller.
+    ///
+    /// With a rule, a conversation belongs to the caller that started it. The same id of another caller is another conversation, and a
+    /// caller without an owner gets the status 401. Conversations from the time without a rule do not go on. Without a rule, the key of
+    /// the function is the only check.
+    pub owner: Option<OwnerRule>,
     /// The durable settings of all agents. Without it they are the ones of [`DurableAgent::new`]: without a journal, and conversations
     /// stay until somebody deletes them.
     pub configure: Option<Configure>,
@@ -47,6 +55,7 @@ impl Default for AppSettings {
             polling: Polling::default(),
             body_limit: 1 << 20,
             address_version: AddressVersion::default(),
+            owner: None,
             configure: None,
         }
     }
@@ -62,6 +71,7 @@ impl fmt::Debug for AppSettings {
             .field("polling", &self.polling)
             .field("body_limit", &self.body_limit)
             .field("address_version", &self.address_version)
+            .field("owner", &self.owner.is_some())
             .field("configure", &self.configure.is_some())
             .finish()
     }

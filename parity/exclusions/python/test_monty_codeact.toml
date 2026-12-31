@@ -1,0 +1,16 @@
+[[exclude]]
+reason = "A tool never changes in Rust, so no label can come after its registration. A replacement is a new registration, and it warns."
+tests = [
+    "monty/tests/monty/test_monty_codeact.py::test_run_snapshot_warns_for_fides_metadata_added_after_registration",
+    "monty/tests/monty/test_monty_codeact.py::test_run_snapshot_warns_when_fides_metadata_keys_change",
+    "monty/tests/monty/test_monty_codeact.py::test_run_snapshot_warns_when_fides_metadata_value_changes",
+    "monty/tests/monty/test_monty_codeact.py::test_fides_metadata_change_warns_once_across_run_snapshots",
+]
+
+[[exclude]]
+reason = "The option is a `bool` in Rust. The compiler refuses other types."
+tests = ["monty/tests/monty/test_monty_codeact.py::test_detailed_error_option_rejects_non_boolean_values"]
+
+[[exclude]]
+reason = "A written file is opened folder by folder without links, so there is no second look at its path. The other tests of the capture replace a file and a folder by a link."
+tests = ["monty/tests/monty/test_monty_codeact.py::test_capture_written_files_rechecks_path_after_opening"]

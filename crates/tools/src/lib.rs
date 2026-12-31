@@ -2,10 +2,12 @@
 //!
 //! - [`shell`]: commands in a local shell or in a container, with a policy, limits and an approval.
 //! - [`code_act`]: Python code of the model that can call the other tools.
+//! - [`sandbox`]: the parts around a real sandbox, for the crates that have one.
 //! - [`process`]: a program that ends together with everything that it started. The others use it.
 //!
 //! These tools can do whatever the program itself can do. So a person approves each call, unless the program says otherwise.
 
 pub mod code_act;
 pub mod process;
+pub mod sandbox;
 pub mod shell;

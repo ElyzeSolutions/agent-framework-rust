@@ -66,6 +66,8 @@ features! {
     FOUNDRY_EVALS = 52, "foundry.evals";
     /// A program connected to a toolbox of Microsoft Foundry.
     FOUNDRY_TOOLBOX = 53, "foundry.toolbox";
+    /// The client of Foundry Local sent a request.
+    FOUNDRY_LOCAL = 54, "foundry_local";
     /// A client of `OpenAI` or Azure `OpenAI` sent a request.
     OPENAI = 56, "openai";
     /// A client of Anthropic sent a request.
@@ -102,6 +104,10 @@ features! {
     CHATKIT = 73, "chatkit";
     /// A shell tool ran a command.
     TOOLS_SHELL = 79, "tools.shell";
+    /// Code of a model ran in the interpreter Monty.
+    MONTY = 80, "monty";
+    /// Code of a model ran in a virtual machine of Hyperlight.
+    HYPERLIGHT = 81, "hyperlight";
     /// The memory in Azure Cosmos DB took part in a run.
     AZURE_COSMOS_MEMORY = 82, "azure_cosmos_memory";
     /// A server ran an agent for its callers.

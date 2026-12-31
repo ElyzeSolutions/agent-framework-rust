@@ -520,6 +520,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-foundry-local"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-engine",
+ "agent-framework-rust-openai",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "http",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "agent-framework-rust-gemini"
 version = "0.1.0"
 dependencies = [
@@ -646,6 +664,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-hyperlight"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-tools",
+ "base64 0.22.1",
+ "futures-util",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "agent-framework-rust-mcp"
 version = "0.1.0"
 dependencies = [
@@ -723,6 +758,25 @@ dependencies = [
  "sha2",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "agent-framework-rust-monty"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-tools",
+ "base64 0.22.1",
+ "futures-util",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1075,6 +1129,24 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "agent-framework-rust-typesafe"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "http",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

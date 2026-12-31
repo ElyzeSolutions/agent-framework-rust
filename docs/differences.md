@@ -522,6 +522,78 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
 - A gateway can answer a streamed request with one JSON body. The client reads it. A stream without an event is an error, not an empty answer.
 
+## TypeSafe client
+
+- The client talks to the service itself, so no library of TypeSafe is needed. A request that failed is not sent again: this is the work of
+  the transport, as for all clients here. The library for Python tries two more times.
+- A run that asks for a stream ends with the error before a tool that a person approved runs. Python has the same rule, but only in the class
+  of this client. Here a client says it with `ClientInfo::has_no_streams`.
+- The client gives one call of a tool for each turn when the model may choose. `tool_calls` changes the number. Python changes the settings
+  of the loop for it, and here a client does not know the loop.
+- `{"$ref": …}` that points to itself is a schema that does not fit. Python follows it until its stack ends.
+- A list of constants in `oneOf` counts as an enum, and `"type": ["string", "null"]` as a type that can be empty. Schemas of Rust types have
+  these forms.
+- An error names the wrong field and not its value.
+- An address with a name and a password, or with a query, is an error when the client is made.
+
+## Foundry Local client
+
+- `build` finds the service and the model and is async. In Python the constructor blocks its thread for the time of a download.
+- The client talks to a `LocalService`, which the program gives. Python always uses the SDK of Microsoft.
+- The settings of the manager belong to the program: `open_service` makes the manager. The parameters of Python for it do not exist here.
+- Only one client of a process prepares a model at a time. Dropping the future does not stop native work: it comes to its end, and only
+  then the next client starts.
+- When a client cannot be made, a web service that it started stops again, also after an error at the last step.
+- `do_sample` and `early_stopping` are errors before something is sent. The service ignores them, and Python sends them.
+- `max_completion_tokens` in `extra_body` becomes `max_tokens`, which is the name that this service knows.
+- The connection closes when the last clone of the client goes away. There is no `close`.
+
+## Code in Monty
+
+- The interpreter is behind the trait `MontyRuntime`, and the program gives it. Python always starts its own library. Without an interpreter
+  the answer is an error, and the code does not run.
+- The usual limits also have 256 MiB of memory, 30 seconds of sleep, 1000 calls of tools and 65536 letters of the last value. Python limits
+  only the time and the number of questions. The state of a run shows the limits that really hold.
+- When the interpreter does not keep its time, the run ends from this side 10 seconds later.
+- The model sees some reasons also without `detailed_errors`: a wrong type, the end of the time, a missing interpreter and an unknown name.
+  These texts have only the code and the limits. A text that can hold data of the program stays hidden, as in Python.
+- The declarations for the check of the types come from the schema of a tool, so each tool gives back `Any`. A name that is not a plain ASCII
+  name in Python is left out, and the code uses `call_tool` or `**kwargs` for it. A type that refers to itself ends as `Any`.
+- `remove_tool` and `remove_file_mount` say whether something was there. Python raises an error.
+- A mount is a `FileMount`. The short forms of Python with a text or a tuple do not exist.
+- A written file is opened folder by folder without links, so nobody can put a link in its place. Python opens the path and looks again.
+- A mount with more than 200 000 entries or 64 levels is read up to there, and the result says that files are missing.
+- Two parts of a program that use the same folder do not wait for each other. All runs of one provider do.
+- The old name for the limit of time does not exist.
+
+## Code in Hyperlight
+
+- The virtual machine is behind the trait `SandboxRuntime`, and the program gives it. Python loads its own library. Without a runtime there is
+  no provider, and when the machine does not start, the answer is an error. The code never runs in another way.
+- The sandboxes are in the group `Sandboxes`, which the program can share, limit and close. Python keeps one sandbox for each different
+  setting for ever. Here 4 stay, and the one that nobody used for the longest time ends.
+- A sandbox knows only the names of the tools. The tools run in the task that called `execute_code`. So a replaced tool, or another rule for the
+  texts of errors, needs no new sandbox, and each run calls its own tools. Python starts a new sandbox for these.
+- When the caller goes away or the time is over, a tool that still runs is dropped at once. In Python a tool runs in the thread of the
+  sandbox, and the caller waits until the tool ends.
+- A run whose sandbox ended before it began moves to a new sandbox. Python gives it an error.
+- A failure is a result with the content `error`. Python raises an exception for a sandbox that does not start or breaks, and the loop makes a
+  text from it. The model sees that the time is over, that Hyperlight is not available and that the sandboxes are closed also without
+  `detailed_errors`. Other reasons can hold data of the program, so they stay hidden, as in Python.
+- When the files of a run cannot be removed, the model reads nothing about it, because its result is complete. The next run gets a new sandbox.
+  Python adds an error to the result.
+- There are more limits: 1000 calls of tools, 65536 printed letters for each output, and 256 MiB, 200 000 entries and 64 levels for the files
+  that the code can read. The program can also set the memory for the data and for the calls inside of each other, as in .NET. The state of a
+  run shows the limits.
+- A run waits for files that appear late only when the runtime asks for it. Python always waits up to a second when there is no file.
+- A path of a file that is too long for the system does not stop the clearing of the output: each folder first moves to the top. Python
+  has a limit for the depth and then needs a new sandbox.
+- A mount and a rule for the network are the types `FileMount` and `AllowedDomain`. The short forms of Python with a text or a tuple do not
+  exist. A rule with a password in the address, a host with strange letters and a method with other signs than letters are errors, because
+  the model reads these names. The error does not repeat the text.
+- When a file is mounted into a mounted folder, the file wins in any order of the options. In Python the last one wins.
+- `remove_tool`, `remove_file_mount` and `remove_allowed_domain` say whether something was there. Python raises an error.
+
 ## Copilot Studio agent
 
 - The token comes from the program: a text, a function that gives it for each request, or a `SignIn` of the program. Python signs the

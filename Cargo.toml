@@ -25,16 +25,19 @@ agent-framework-rust-engine = { path = "crates/engine", version = "0.1.0" }
 agent-framework-rust-evaluation = { path = "crates/evaluation", version = "0.1.0" }
 agent-framework-rust-exporters = { path = "crates/exporters", version = "0.1.0" }
 agent-framework-rust-foundry = { path = "crates/foundry", version = "0.1.0" }
+agent-framework-rust-foundry-local = { path = "crates/foundry_local", version = "0.1.0" }
 agent-framework-rust-gemini = { path = "crates/gemini", version = "0.1.0" }
 agent-framework-rust-harness = { path = "crates/harness", version = "0.1.0" }
 agent-framework-rust-hosting = { path = "crates/hosting", version = "0.1.0", default-features = false }
 agent-framework-rust-hosting-mcp = { path = "crates/hosting-mcp", version = "0.1.0", default-features = false }
 agent-framework-rust-hosting-openai = { path = "crates/hosting-openai", version = "0.1.0", default-features = false }
+agent-framework-rust-hyperlight = { path = "crates/hyperlight", version = "0.1.0" }
 agent-framework-rust-mcp = { path = "crates/mcp", version = "0.1.0" }
 agent-framework-rust-mem0 = { path = "crates/mem0", version = "0.1.0" }
 agent-framework-rust-mistral = { path = "crates/mistral", version = "0.1.0" }
 agent-framework-rust-mongodb = { path = "crates/mongodb", version = "0.1.0" }
 agent-framework-rust-ollama = { path = "crates/ollama", version = "0.1.0" }
+agent-framework-rust-monty = { path = "crates/monty", version = "0.1.0" }
 agent-framework-rust-nvidia = { path = "crates/nvidia", version = "0.1.0" }
 agent-framework-rust-openai = { path = "crates/openai", version = "0.1.0" }
 agent-framework-rust-orchestrations = { path = "crates/orchestrations", version = "0.1.0" }
@@ -50,6 +53,7 @@ agent-framework-rust-testkit = { path = "crates/testkit" }
 agent-framework-rust-tools = { path = "crates/tools", version = "0.1.0" }
 agent-framework-rust-transcript = { path = "crates/transcript", version = "0.1.0" }
 agent-framework-rust-transport = { path = "crates/transport", version = "0.1.0" }
+agent-framework-rust-typesafe = { path = "crates/typesafe", version = "0.1.0" }
 agent-framework-rust-types = { path = "crates/types", version = "0.1.0" }
 agent-framework-rust-vectors = { path = "crates/vectors", version = "0.1.0" }
 agent-framework-rust-workflows = { path = "crates/workflows", version = "0.1.0" }

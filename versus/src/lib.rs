@@ -29,8 +29,9 @@ pub use outcome::{Outcome, RequestRecord, RunError, TurnOutcome};
 pub use play::{play, sent_events};
 pub use runner::{Program, Runner};
 pub use scenario::{
-    Agent, Approval, Compaction, Context, Decision, History, HostResult, Middleware, Mode,
-    Scenario, StandingApprovals, Stop, StoredHistoryCompaction, Tool, ToolResult, Turn,
+    Agent, Approval, Compaction, Context, Decision, History, HostResult, McpServer, McpTool,
+    Middleware, Mode, Scenario, StandingApprovals, Stop, StoredHistoryCompaction, Telemetry, Tool,
+    ToolResult, Turn, Workflow,
 };
 pub use store::{LoadedScenario, Store};
 

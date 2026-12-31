@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::answer::Answer;
-use crate::scenario::{Mode, Scenario, Stop, Tool, Turn};
+use crate::scenario::{Agent, Mode, Scenario, Stop, Tool, Turn};
 
 impl Scenario {
     /// Finds settings that do not fit together.
@@ -18,11 +18,11 @@ impl Scenario {
         if self.modes.is_empty() || self.turns.is_empty() {
             return Err("it needs a mode and a turn".to_owned());
         }
-        let mut names = BTreeSet::new();
-        for tool in &self.agent.tools {
-            tool.check()?;
-            if !names.insert(tool.name.as_str()) {
-                return Err(format!("the tool {} is there twice", tool.name));
+        self.agent.check()?;
+        for agent in self.workflow.iter().flat_map(|workflow| &workflow.agents) {
+            agent.check()?;
+            if agent.name.is_none() {
+                return Err("an agent of a workflow needs a name".to_owned());
             }
         }
         for (index, turn) in self.turns.iter().enumerate() {
@@ -54,14 +54,36 @@ impl Scenario {
     }
 }
 
+impl Agent {
+    fn check(&self) -> Result<(), String> {
+        let mut names = BTreeSet::new();
+        for tool in &self.tools {
+            tool.check()?;
+            if !names.insert(tool.name.as_str()) {
+                return Err(format!("the tool {} is there twice", tool.name));
+            }
+        }
+        for tool in self.mcp.iter().flat_map(|server| &server.tools) {
+            if tool.result.is_some() == tool.error.is_some() {
+                return Err(format!("the tool {} needs a result or an error", tool.name));
+            }
+        }
+        Ok(())
+    }
+}
+
 impl Tool {
     fn check(&self) -> Result<(), String> {
         let does_something = self.result.is_some() || !self.results.is_empty();
-        if self.host_answers == does_something {
+        let work = [self.host_answers, does_something, self.agent.is_some()];
+        if work.into_iter().filter(|work| *work).count() != 1 {
             return Err(format!(
-                "the tool {} needs a result or \"host_answers\", not both",
+                "the tool {} needs one of a result, \"agent\" and \"host_answers\"",
                 self.name
             ));
+        }
+        if let Some(agent) = &self.agent {
+            agent.check()?;
         }
         if self.result.is_some() && !self.results.is_empty() {
             return Err(format!(

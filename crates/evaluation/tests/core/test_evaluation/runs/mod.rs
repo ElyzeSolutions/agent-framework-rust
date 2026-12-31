@@ -1,5 +1,6 @@
 //! The tools in the answer of a real agent.
 
+mod loops;
 mod test_evaluate_agent_tools;
 mod test_to_eval_item;
 
@@ -12,7 +13,8 @@ use agent_framework_core::types::{
     TOOL_DEFINITIONS,
 };
 use agent_framework_core::{
-    AgentExt as _, BoxFuture, ContextProvider, RecordTools, Tool, ToolContext, ToolRunner, Turn,
+    AgentExt as _, BoxFuture, ContextProvider, RecordTools, Run, Tool, ToolContext, ToolRunner,
+    Turn,
 };
 use agent_framework_evaluation::EvalItem;
 use agent_framework_skills::{InlineSkill, SkillFrontmatter, SkillsProvider};
@@ -33,7 +35,11 @@ fn saved<T: serde::Serialize + serde::de::DeserializeOwned>(value: &T) -> T {
 }
 
 async fn run(agent: &ChatAgent, text: &str, is_streamed: bool) -> Answered {
-    let run = agent.run(text).value(RecordTools);
+    read(agent.run(text), is_streamed).await
+}
+
+async fn read(run: Run<'_, ChatAgent>, is_streamed: bool) -> Answered {
+    let run = run.value(RecordTools);
     if !is_streamed {
         let answer = in_time(run).await.unwrap();
         let all = vec![saved(&answer), answer];

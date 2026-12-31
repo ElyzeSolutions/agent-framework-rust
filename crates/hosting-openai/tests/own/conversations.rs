@@ -92,3 +92,65 @@ async fn the_list_of_an_agent_follows_the_limit_of_the_store() {
     let rest = store.of_agent(&ben, "helper").await.unwrap();
     assert!(rest.is_empty(), "{rest:?}");
 }
+
+/// A conversation with an agent, without HTTP.
+struct Chat {
+    answers: ResponsesServer,
+    talks: ConversationsServer,
+    owner: Owner,
+    id: String,
+}
+
+impl Chat {
+    async fn new(agent: &ActingAgent) -> Self {
+        let owner = Owner::new("ana").unwrap();
+        let store = Arc::new(MemoryConversations::default());
+        let answers = ResponsesServer::new(AgentState::new(agent.clone())).conversations(Arc::<
+            MemoryConversations,
+        >::clone(
+            &store
+        ));
+        let talks = ConversationsServer::new(store);
+        let talk = talks.create(&owner, &fields(json!({}))).await.unwrap();
+        Self {
+            answers,
+            talks,
+            owner,
+            id: talk["id"].as_str().unwrap().to_owned(),
+        }
+    }
+
+    async fn ask(&self, text: &str) {
+        let body = fields(json!({"input": text, "conversation": self.id}));
+        in_time(self.answers.create(&self.owner, &body))
+            .await
+            .unwrap();
+    }
+
+    async fn add(&self, text: &str) {
+        let item = json!({"type": "message", "role": "user", "content": text});
+        let body = fields(json!({"items": [item]}));
+        let added = self.talks.add_items(&self.owner, &self.id, &body).await;
+        added.unwrap();
+    }
+}
+
+/// The item stands in front of the answer that was on its way, so its place says nothing about who knows it.
+#[tokio::test]
+async fn an_item_that_comes_during_a_run_reaches_the_next_one() {
+    let gate = Arc::new(Semaphore::new(0));
+    let act = Act::Gate(Vec::new(), Arc::clone(&gate), Box::new(Act::say("One")));
+    let agent = ActingAgent::new(act).then(Act::say("More"));
+    let chat = Chat::new(&agent).await;
+
+    tokio::join!(chat.ask("Hi"), async {
+        agent.until_open(1).await;
+        chat.add("While you worked").await;
+        gate.add_permits(1);
+    });
+    chat.ask("Next").await;
+    chat.ask("Last").await;
+
+    let expected: [&[&str]; 3] = [&["Hi"], &["While you worked", "Next"], &["Last"]];
+    assert_eq!(agent.inputs(), expected);
+}

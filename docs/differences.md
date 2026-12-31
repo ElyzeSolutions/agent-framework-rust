@@ -1282,7 +1282,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **Conversations API**
 
 - Python has none. As in .NET, a program can keep conversations with their items. The store of the program is behind `ConversationStore`.
-- A conversation belongs to its owner. Items that somebody adds between two runs reach the agent with the next one.
+- A conversation belongs to its owner. Items that somebody adds between two runs or during one reach the agent with the next one, one time.
 - An answer in a conversation needs one that exists, when the server has a store.
 
 **Chat Completions API**

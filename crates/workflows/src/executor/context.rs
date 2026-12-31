@@ -98,6 +98,12 @@ impl<S, Y> Context<S, Y> {
         });
     }
 
+    /// Ends the run after this round. All that this round gave counts, and what waits goes away: messages, open requests, and the
+    /// messages that a fan-in collected. In an inner workflow it ends the outer run, too.
+    pub fn halt(&self) {
+        self.scope.halt();
+    }
+
     /// Shows a warning to the reader of the run.
     pub fn warn(&self, message: impl Into<String>) {
         self.scope.emit(WorkflowEvent::Warning {
@@ -171,6 +177,24 @@ impl<S, Y> Context<S, Y> {
     /// The value has another type.
     pub fn get_state<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
         self.scope.state().get(key)
+    }
+
+    /// Reads a value of the shared state, or sets it when the state has none.
+    ///
+    /// # Errors
+    ///
+    /// The value in the state has another type, or the new one has no JSON form.
+    pub fn get_or_set_state<T: Serialize + DeserializeOwned>(
+        &self,
+        key: &str,
+        first: impl FnOnce() -> T,
+    ) -> Result<T> {
+        if let Some(value) = self.get_state(key)? {
+            return Ok(value);
+        }
+        let value = first();
+        self.set_state(key, &value)?;
+        Ok(value)
     }
 
     /// Sets a value of the shared state. It counts when this round ends well.

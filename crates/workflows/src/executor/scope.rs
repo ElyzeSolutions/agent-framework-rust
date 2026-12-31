@@ -154,6 +154,10 @@ impl Scope {
         self.write(|_| self.board.emit(event));
     }
 
+    pub(super) fn halt(&self) {
+        self.write(|_| self.board.halt(self.shared_id()));
+    }
+
     pub(super) fn ask(&self, id: &str, question: DataValue, answer: DataType) {
         if !self.executor.can_answer(question.data_type(), &answer) {
             warn!(

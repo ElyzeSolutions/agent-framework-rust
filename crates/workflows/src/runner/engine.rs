@@ -10,7 +10,10 @@ use tracing::{info, warn};
 use super::{EdgeRunner, RunnerContext};
 use crate::checkpoint::checkpoint_error;
 use crate::run::SESSION;
-use crate::{CheckpointStorage, RunState, WorkflowCheckpoint, WorkflowGraph, WorkflowMessage};
+use crate::{
+    CheckpointStorage, Executor, RunState, Workflow, WorkflowCheckpoint, WorkflowGraph,
+    WorkflowMessage,
+};
 
 const EXECUTOR_STATE: &str = "_executor_state";
 const EDGE_STATE: &str = "_edge_state";
@@ -23,6 +26,8 @@ pub(crate) struct Engine {
     /// The places in `edges` for each source.
     pub(super) by_source: HashMap<String, Vec<usize>>,
     pub(super) max_iterations: usize,
+    /// The workflows inside of executors.
+    pub(super) inner: Vec<Workflow>,
     progress: Mutex<Progress>,
 }
 
@@ -54,10 +59,12 @@ impl Engine {
                 by_source.entry(source.to_owned()).or_default().push(place);
             }
         }
+        let inner = graph.executors().iter().filter_map(Executor::workflow);
         Ok(Self {
             edges,
             by_source,
             max_iterations,
+            inner: inner.cloned().collect(),
             progress: Mutex::new(Progress {
                 running: false,
                 status: RunState::Idle,

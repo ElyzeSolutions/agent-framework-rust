@@ -254,6 +254,9 @@ impl SubWorkflow {
         for output in result.intermediate_values() {
             ctx.show_progress(output.clone());
         }
+        if result.is_halted() {
+            ctx.halt();
+        }
         for request in result.requests() {
             if self.propagate_requests {
                 let (question, answer) = (request.data.clone(), request.response_type.clone());

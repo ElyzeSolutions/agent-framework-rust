@@ -981,6 +981,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - A condition for one type is false for a value of another type. In Python the function gets the value and can fail.
 - `Condition::takes`, `Condition::refuses`, `Selection::all_when` and `Executor::aggregate` come from .NET. So do the texts at edges.
+- `Context::halt` comes from .NET (`RequestHaltAsync`): the run ends after its round, and an event `halted` says who ended it. In Rust the
+  messages, the open requests and the half-full joins of the ended run go away, so the next run starts clean. In .NET they stay.
+- `Context::get_or_set_state` comes from .NET (`ReadOrInitStateAsync`).
 
 **Agents in a workflow**
 

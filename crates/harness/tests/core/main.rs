@@ -2,11 +2,13 @@
 #![cfg(test)]
 
 mod background;
+mod harness;
 mod identifiers;
 mod logs;
 mod stores;
 mod support;
 mod talk;
+mod test_harness_agent;
 mod test_harness_background_agents;
 mod test_harness_file_access;
 mod test_harness_file_memory;

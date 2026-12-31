@@ -513,6 +513,7 @@ dependencies = [
  "agent-framework-rust-engine",
  "agent-framework-rust-skills",
  "agent-framework-rust-testkit",
+ "agent-framework-rust-tools",
  "futures-util",
  "regex",
  "rustix",

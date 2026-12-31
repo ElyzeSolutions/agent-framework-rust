@@ -8,6 +8,7 @@ mod background_agents;
 mod border;
 mod looping;
 mod names;
+mod outside;
 mod patterns;
 mod reference;
 #[path = "../core/support.rs"]

@@ -5,15 +5,17 @@ use std::sync::Arc;
 use agent_framework_agent::{MemorySessionStore, SessionHistory};
 use agent_framework_compaction::CompactionProvider;
 use agent_framework_core::telemetry::FreshProcess;
-use agent_framework_core::{ContextProvider, HistoryStore, Session, Turn};
+use agent_framework_core::{Agent as _, ContextProvider, HistoryStore, RunRequest, Session, Turn};
 use agent_framework_harness::files::MemoryFileStore;
-use agent_framework_harness::{FileAccessProvider, ModeProvider, TodoProvider};
+use agent_framework_harness::{FileAccessProvider, HarnessBuilder, ModeProvider, TodoProvider};
 use agent_framework_skills::{
     FileSkillsSource, InMemorySkillsSource, InlineSkill, SkillFrontmatter, SkillsProvider,
     SkillsSource, SkillsSourceContext,
 };
 
 use crate::background::{Worker, provider};
+use crate::harness::talk;
+use crate::talk::Talk;
 
 fn skills() -> InMemorySkillsSource {
     let facts = SkillFrontmatter::new("inline", "Inline skill.").unwrap();
@@ -81,4 +83,37 @@ async fn skill_sources_and_programmatic_skills_activate_on_load_or_use_async() {
         source.skills(&context).await.unwrap();
         assert_eq!(process.token(), Some(bit(feature)));
     }
+}
+
+/// A harness without a part that has a feature of its own. The history of the session has one: the number 12.
+fn small() -> Talk {
+    talk(HarnessBuilder::without_standing_approvals)
+}
+
+#[test]
+fn construction_does_not_activate_harness_or_core_agent() {
+    let process = FreshProcess::start();
+    drop(small());
+    assert_eq!(process.token(), None);
+}
+
+const USED: u128 = 1 << 0 | 1 << 1 | 1 << 12;
+
+#[tokio::test]
+async fn non_streaming_execution_activates_harness_and_delegated_chat_client_agent_async() {
+    let process = FreshProcess::start();
+    small().goes("hello").await;
+    assert_eq!(process.token(), Some(format!("v1.{USED:x}")));
+}
+
+#[tokio::test]
+async fn streaming_execution_is_cold_and_activates_harness_and_delegated_chat_client_agent_async() {
+    let process = FreshProcess::start();
+    let talk = small();
+    let mut request = RunRequest::new("hello");
+    request.session = Some(talk.session.clone());
+    let stream = talk.agent.respond(request);
+    assert_eq!(process.token(), None);
+    stream.finish().await.unwrap();
+    assert_eq!(process.token(), Some(format!("v1.{USED:x}")));
 }

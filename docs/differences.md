@@ -367,6 +367,16 @@ This file lists what this version does in another way on purpose.
   Without that, a task gets only its text, as in Python.
 - The span of a task has a link to the call that started it. In Python it is a child of it, also when the call ended long before.
 
+## Agent of the harness
+
+- **One provider for skills.** Python makes one provider for `skills_provider` and a second one for `skills_paths`. Both have the same tools, so the model sees each name two times, and services refuse that. Rust joins the skills in one provider. Of two skills with the same name, the first one stays.
+- **Settings of the agent come through the usual builder.** Python repeats the options of the agent in `create_harness_agent`. In Rust `HarnessBuilder::agent` gives the `ChatAgentBuilder`, so each option of an agent works there. Its tools, providers and middleware stand behind the ones of the harness.
+- **The shell is a tool and a provider.** Python takes an executor and makes both from it. `HarnessBuilder::shell` takes the finished tool, with its approval rule, and the provider that tells the model about the system.
+- **No warnings about parts that can change.** Python warns at the first use of some parts. Rust has no such stage.
+- **The mark for the telemetry comes at the run.** Python sets it when the program makes the agent. In Rust, as in .NET, an agent that never runs marks nothing.
+- **Skills only from places that the program names.** .NET also looks into the working directory. Python and Rust do not, because a file that somebody puts there could give orders to the model.
+- **The search on the web is on when the service has one.** This is as in Python. The model can then send words of the conversation to the search service. `without_web_search` switches it off.
+
 ## Vector stores in SQL databases
 
 **All stores**

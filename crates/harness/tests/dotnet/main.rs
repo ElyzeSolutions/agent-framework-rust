@@ -8,6 +8,9 @@ mod background_agents_provider_tests;
 mod background_task_completion_loop_evaluator_tests;
 mod completion_marker_loop_evaluator_tests;
 mod feature_usage_activation_tests;
+#[path = "../core/harness.rs"]
+mod harness;
+mod harness_agent_tests;
 mod loop_agent_tests;
 mod loop_evaluation_tests;
 #[path = "../core/support.rs"]

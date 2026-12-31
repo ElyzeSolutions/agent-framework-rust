@@ -1,5 +1,7 @@
-//! Parts that give an agent more to work with. Each one works without the others.
+//! Parts that give an agent more to work with. Each one works without the others, and [`HarnessBuilder`] makes an agent with all of
+//! them.
 //!
+//! - [`mod@agent`]: the agent with all parts.
 //! - [`approval`]: approvals that count for several calls, and approvals without a person.
 //! - [`background`]: other agents that work while the agent goes on.
 //! - [`file_access`]: reads, writes and searches files that sessions can share. A person approves each call, unless the program says
@@ -10,6 +12,7 @@
 //! - [`mod@todo`]: a list of tasks that the model keeps itself.
 //! - [`mode`]: ways to work, for example `plan` and `execute`.
 
+pub mod agent;
 pub mod approval;
 pub mod background;
 pub mod file_access;
@@ -24,6 +27,7 @@ pub mod todo;
 mod tools;
 mod work;
 
+pub use agent::HarnessBuilder;
 pub use approval::ToolApproval;
 pub use background::BackgroundAgentsProvider;
 pub use file_access::FileAccessProvider;

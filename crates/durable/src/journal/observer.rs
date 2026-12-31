@@ -4,6 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use agent_framework_core::types::ErrorKind;
 use agent_framework_core::{BoxFuture, RunEvent, RunObserver, Session, Verdict};
 
 use super::TurnJournal;
@@ -38,7 +39,8 @@ impl JournalObserver {
         }
     }
 
-    /// True when the run stopped because a note was not saved. Such a run did not fail: another worker can go on with it.
+    /// True when the run stopped because a note was not saved. Such a run did not fail: another worker can go on with it. A note that can
+    /// never be saved is a failure of the run instead, see [`JournalStore::write`](super::JournalStore::write).
     #[must_use]
     pub fn is_broken(&self) -> bool {
         self.is_broken.load(Ordering::Acquire)
@@ -72,7 +74,9 @@ impl JournalObserver {
         match self.journal.save(&self.session).await {
             Ok(()) => Verdict::Continue,
             Err(error) => {
-                self.is_broken.store(true, Ordering::Release);
+                // A note that no store takes stops each worker at the same place, so this one ends the turn.
+                let is_final = error.kind() == ErrorKind::InvalidValue;
+                self.is_broken.store(!is_final, Ordering::Release);
                 Verdict::Stop(error)
             }
         }

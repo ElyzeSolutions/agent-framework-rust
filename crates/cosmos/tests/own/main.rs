@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod checkpoints;
+mod journal;
 mod memory;
 mod python_documents;
 mod rest;

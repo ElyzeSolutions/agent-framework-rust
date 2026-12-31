@@ -81,6 +81,10 @@ pub(super) async fn filter_before_top(stage: &Stage<'_>) -> Result<(), Failure> 
 
 pub(super) async fn threshold(stage: &Stage<'_>) -> Result<(), Failure> {
     let collection = &stage.with_items(&items()).await?;
+    let ask = || async { Ok(find(collection, query().top(10)).await?.len()) };
+    stage
+        .same("the matches without a threshold", items().len(), ask)
+        .await?;
     let all = collection.search(query().top(10)).await?.collect().await?;
     let Some(middle) = all.get(2).and_then(|found| found.score) else {
         return Err(Failure::NotThere("The search gives no scores.".to_owned()));
@@ -132,6 +136,11 @@ pub(super) async fn empty(stage: &Stage<'_>) -> Result<(), Failure> {
 /// A caller can stop to read in the middle. The collection still works after it.
 pub(super) async fn dropped(stage: &Stage<'_>) -> Result<(), Failure> {
     let collection = &stage.with_items(&items()).await?;
+    // An index for search can see the records later than a read by key.
+    let ask = || find(collection, query().top(1));
+    stage
+        .same("the best match before the searches", names(["a"]), ask)
+        .await?;
     for _ in 0..20 {
         let mut results = collection.search(query().top(5)).await?;
         if results.next().await.transpose()?.is_none() {

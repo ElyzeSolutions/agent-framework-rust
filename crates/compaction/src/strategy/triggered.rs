@@ -106,6 +106,8 @@ impl AgentTriggeredCompactionStrategy {
         let original = list.entries().to_vec();
         for place in request.hidden() {
             if let Some(entry) = list.entries_mut().get_mut(place) {
+                // The other strategy must not see it, also when a program keeps it. `show_again` gives the pin back.
+                entry.marks.pinned = false;
                 entry.marks.exclude(reason::TRIGGER);
             }
         }
@@ -285,6 +287,7 @@ fn show_again(entries: &mut Vec<Entry>, original: &[Entry], places: &HashSet<usi
             continue;
         }
         if let Some(entry) = now.and_then(|now| entries.get_mut(now)) {
+            entry.marks.pinned = old.marks.pinned;
             entry.marks.excluded = old.marks.excluded;
             entry
                 .marks

@@ -6,10 +6,13 @@ mod client;
 #[path = "../support/logs.rs"]
 mod logs;
 
+mod context;
 mod failures;
 mod groups;
 mod long;
 mod pairs;
+mod pinned;
+mod prepared;
 mod provider;
 mod reference;
 mod request;

@@ -1,13 +1,14 @@
 //! The results of the agents of a workflow, and of the workflow itself.
 
 use agent_framework_core::types::Message;
-use agent_framework_evaluation::{
-    RunStatus, WorkflowCase, WorkflowEvaluation, agent_items, overall_item,
-};
+use agent_framework_evaluation::RunStatus;
 use agent_framework_testkit::tool;
 use agent_framework_workflows::WorkflowEvent;
+use agent_framework_workflows::evaluation::{
+    WorkflowCase, WorkflowEvaluation, agent_items, overall_item,
+};
 
-use crate::common::{Recorder, Speaker, chain, completed, done, invoked, output};
+use crate::scored::{Recorder, Speaker, chain, completed, done, invoked, output};
 
 /// An agent that gave one answer to one question.
 fn turn(id: &str, question: &str, answer: &str) -> [WorkflowEvent; 2] {

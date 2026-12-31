@@ -1,4 +1,4 @@
-//! Runs a workflow with test questions, and scores its agents and its output.
+//! Runs a workflow with test questions, and scores its agents and its output. It needs the feature `evaluation`.
 
 mod items;
 
@@ -7,15 +7,14 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{RecordTools, StopToken};
-use agent_framework_workflows::{DataValue, Workflow, WorkflowData, WorkflowEvent, WorkflowResult};
-
-pub use items::{agent_items, overall_item};
-
-use crate::stop::ensure_running;
-use crate::{
+use agent_framework_evaluation::{
     Check, ConversationSplitter, EvalContext, EvalItem, EvalResults, Evaluator, Evaluators,
     RunStatus,
 };
+
+pub use items::{agent_items, overall_item};
+
+use crate::{DataValue, Workflow, WorkflowData, WorkflowEvent, WorkflowResult};
 
 /// One test question for a workflow, or a run that is over, with what somebody expects.
 ///
@@ -85,8 +84,9 @@ type NewWorkflow<'a> = dyn Fn() -> Result<Workflow> + Send + Sync + 'a;
 ///
 /// ```
 /// use agent_framework_core::types::Result;
-/// use agent_framework_evaluation::{Case, WorkflowCase, WorkflowEvaluation, keyword_check};
+/// use agent_framework_evaluation::{Case, keyword_check};
 /// use agent_framework_workflows::Workflow;
+/// use agent_framework_workflows::evaluation::{WorkflowCase, WorkflowEvaluation};
 ///
 /// # async fn show(workflow: &Workflow) -> Result<()> {
 /// let case = WorkflowCase::from("Plan a trip to Paris").expect_output("A plan for Paris");
@@ -285,8 +285,17 @@ impl<'a> WorkflowEvaluation<'a> {
         Ok(items)
     }
 
+    /// After the stop, nobody makes one more workflow.
+    fn ensure_running(&self) -> Result<()> {
+        let Some(reason) = self.stop.reason() else {
+            return Ok(());
+        };
+        let text = format!("The evaluation was stopped: {}.", reason.as_str());
+        Err(Error::new(ErrorKind::Cancelled, text).with_detail(reason))
+    }
+
     async fn ask(&self, input: &DataValue) -> Result<WorkflowResult> {
-        ensure_running(&self.stop)?;
+        self.ensure_running()?;
         let fresh = self.new_workflow.as_ref().map(|make| make()).transpose()?;
         let workflow = fresh.as_ref().unwrap_or(self.workflow);
         // The run ends itself in order after the stop, so nobody drops it here.

@@ -6,3 +6,4 @@ mod criteria;
 mod project_runs;
 mod results;
 mod service;
+mod workflows;

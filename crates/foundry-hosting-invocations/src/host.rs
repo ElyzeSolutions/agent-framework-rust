@@ -10,15 +10,13 @@ use agent_framework_core::{Agent, BoxFuture};
 use agent_framework_foundry::toolbox::ConsentOrigins;
 use agent_framework_foundry_hosting::{
     AgentSource, ExtraFields, FoundryServer, FoundrySessions, LiveConfig, LocalStateStores,
-    OpenTurns, ParsedAgentRequest, Protocol, SessionStores, StateStores, session_key,
+    ParsedAgentRequest, Protocol, SessionStores, StateStores, session_key,
 };
-use agent_framework_hosting::Turns;
-use agent_framework_hosting::web::WebLimits;
 use serde_json::Value;
 
+use crate::common::{Common, Settings, install};
 use crate::parse::default_turn;
 use crate::request::{InvocationRequest, Place};
-use crate::routes;
 
 /// The store of the host also has the sessions of the Responses protocol. This start of a name keeps the two apart.
 const OWN_NAMES: &str = "invocations/";
@@ -49,10 +47,7 @@ pub struct InvocationsHost {
     extra: ExtraFields,
     sessions: Option<Arc<dyn SessionStores>>,
     state: Option<Arc<dyn StateStores>>,
-    consents: ConsentOrigins,
-    openapi: Option<Value>,
-    limits: WebLimits,
-    telemetry: Telemetry,
+    settings: Settings,
 }
 
 impl fmt::Debug for InvocationsHost {
@@ -73,10 +68,7 @@ impl InvocationsHost {
             extra: ExtraFields::default(),
             sessions: None,
             state: None,
-            consents: ConsentOrigins::default(),
-            openapi: None,
-            limits: WebLimits::default(),
-            telemetry: Telemetry::process().clone(),
+            settings: Settings::default(),
         }
     }
 
@@ -119,25 +111,25 @@ impl InvocationsHost {
 
     /// The places of the pages for a consent. A turn that asks for a consent at another place fails.
     pub fn consent_origins(mut self, origins: ConsentOrigins) -> Self {
-        self.consents = origins;
+        self.settings.consents = origins;
         self
     }
 
     /// The description of the API for `GET /invocations/docs/openapi.json`.
     pub fn openapi(mut self, description: Value) -> Self {
-        self.openapi = Some(description);
+        self.settings.openapi = Some(description);
         self
     }
 
     /// The most bytes of a body. The default is 20 MiB.
     pub fn largest_body(mut self, bytes: usize) -> Self {
-        self.limits.body = bytes;
+        self.settings.limits.body = bytes;
         self
     }
 
     /// Other switches than the ones of the process. They say whether the text of an error can be in the log.
     pub fn telemetry(mut self, telemetry: Telemetry) -> Self {
-        self.telemetry = telemetry;
+        self.settings.telemetry = telemetry;
         self
     }
 }
@@ -156,30 +148,20 @@ impl Protocol for InvocationsHost {
                 (sessions, OWN_NAMES)
             }
         };
-        let host = Arc::new(Host {
-            config,
+        let host = Host {
+            common: Common::new(config, self.settings),
             agent: self.agent,
             parse: self.parse,
             extra: self.extra,
             sessions,
             names,
-            consents: self.consents,
-            openapi: self.openapi,
-            limits: self.limits,
-            telemetry: self.telemetry,
-            turns: Turns::default(),
-            open: OpenTurns::default(),
-        });
-        let open = Arc::clone(&host);
-        let server = server.with_routes(routes::routes(host));
-        Ok(server.on_drain(move || async move {
-            open.open.close().await;
-            Ok(())
-        }))
+        };
+        Ok(install(server, host))
     }
 }
 
-fn default_state(
+/// The store of the program. Without one, files on your own machine.
+pub(crate) fn default_state(
     state: Option<Arc<dyn StateStores>>,
     config: &LiveConfig,
 ) -> Result<Arc<dyn StateStores>> {
@@ -187,13 +169,13 @@ fn default_state(
     match state {
         Some(state) => Ok(state),
         None if config.is_hosted => Err(wrong(
-            "A host in the service needs the state store of the project. Give it with InvocationsHost::state.",
+            "A host in the service needs the state store of the project. Give it with `state`.",
         )),
         None => Ok(Arc::new(LocalStateStores::of(&config))),
     }
 }
 
-fn wrong(text: &str) -> Error {
+pub(crate) fn wrong(text: &str) -> Error {
     Error::new(ErrorKind::InvalidValue, text)
 }
 
@@ -214,18 +196,12 @@ pub(crate) fn is_background(extra: &agent_framework_core::types::JsonMap) -> boo
 
 /// What all requests share.
 pub(crate) struct Host {
-    pub(crate) config: LiveConfig,
+    pub(crate) common: Common,
     pub(crate) agent: AgentSource<InvocationRequest>,
     parse: Option<Arc<Parse>>,
     extra: ExtraFields,
     sessions: Arc<dyn SessionStores>,
     names: &'static str,
-    pub(crate) consents: ConsentOrigins,
-    pub(crate) openapi: Option<Value>,
-    pub(crate) limits: WebLimits,
-    pub(crate) telemetry: Telemetry,
-    pub(crate) turns: Turns<String>,
-    pub(crate) open: OpenTurns,
 }
 
 impl Host {

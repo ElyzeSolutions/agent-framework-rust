@@ -16,8 +16,12 @@
 //!
 //! For another form of the body, give the host a parser of your own.
 //!
+//! [`InvocationsWorkflowHost`] does the same for a workflow. Its answer is the list of all outputs and questions.
+//!
 //! The session belongs to the user and the sandbox that the service names in its headers. Nothing in the body can change them.
 
+mod answer;
+mod common;
 mod failure;
 mod frames;
 mod host;
@@ -26,6 +30,8 @@ mod projection;
 mod request;
 mod routes;
 mod turn;
+mod workflow;
 
 pub use host::InvocationsHost;
 pub use request::InvocationRequest;
+pub use workflow::InvocationsWorkflowHost;

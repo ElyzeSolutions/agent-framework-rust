@@ -4,7 +4,8 @@ use std::borrow::Cow;
 
 use agent_framework_core::types::Error;
 use agent_framework_foundry_hosting::{
-    ErrorSource, InvalidHostedRequest, RefusalKind, SessionConflict, is_session_conflict,
+    ConflictKind, ErrorSource, InvalidHostedRequest, RefusalKind, SessionConflict,
+    WorkflowConflict, is_session_conflict,
 };
 use agent_framework_hosting::web::json;
 use agent_framework_hosting::{HostError, sse};
@@ -66,6 +67,33 @@ impl Failure {
         Self::new(status, "conversation_locked", text, ErrorSource::User)
     }
 
+    /// The workflow or a store failed.
+    pub(crate) fn workflow() -> Self {
+        let status = StatusCode::INTERNAL_SERVER_ERROR;
+        let text = "Workflow invocation failed.";
+        Self::new(
+            status,
+            "workflow_invocation_failed",
+            text,
+            ErrorSource::User,
+        )
+    }
+
+    /// The workflow gives something that this host cannot send.
+    pub(crate) fn workflow_output(message: impl Into<Cow<'static, str>>) -> Self {
+        let status = StatusCode::INTERNAL_SERVER_ERROR;
+        let code = "invalid_workflow_output";
+        Self::new(status, code, message, ErrorSource::User)
+    }
+
+    /// The turn is complete, but its answer was too large to be kept.
+    pub(crate) fn no_replay() -> Self {
+        let text = "This call completed, but its output was larger than max_stored_output_bytes and was not stored. Do not send the \
+                    call again; continue with the next turn.";
+        let status = StatusCode::CONFLICT;
+        Self::new(status, "replay_unavailable", text, ErrorSource::User)
+    }
+
     /// The text that an error has for the caller. `None`: the error is not for the caller.
     pub(crate) fn of_refusal(error: &Error) -> Option<Self> {
         InvalidHostedRequest::find(error).map(Self::from)
@@ -80,6 +108,49 @@ impl Failure {
             return SessionConflict.into();
         }
         Self::invocation()
+    }
+
+    /// The same for a workflow: also the reasons why its saved state does not take a turn.
+    pub(crate) fn of_workflow_refusal(error: &Error) -> Option<Self> {
+        if let Some(refusal) = InvalidHostedRequest::find(error) {
+            return Some(Self::of_turn(refusal, "invalid_workflow_turn"));
+        }
+        let (code, text) = if let Some(conflict) = WorkflowConflict::find(error) {
+            match conflict.kind() {
+                ConflictKind::Blocked => (
+                    "workflow_blocked",
+                    "This workflow turn was interrupted or failed; start a new Foundry sandbox.",
+                ),
+                _ => ("workflow_conflict", conflict.message()),
+            }
+        } else if is_session_conflict(error) {
+            let text = "Another request advanced this workflow; reload before retrying.";
+            ("workflow_conflict", text)
+        } else {
+            return None;
+        };
+        let status = StatusCode::CONFLICT;
+        Some(Self::new(status, code, text, ErrorSource::User))
+    }
+
+    /// The failure of a workflow or of its store.
+    pub(crate) fn of_workflow(error: &Error) -> Self {
+        Self::of_workflow_refusal(error).unwrap_or_else(Self::workflow)
+    }
+
+    /// True when the caller cannot do anything about it.
+    pub(crate) fn is_server(&self) -> bool {
+        self.status.is_server_error()
+    }
+
+    fn of_turn(refusal: &InvalidHostedRequest, code: &'static str) -> Self {
+        let (status, code) = match refusal.kind() {
+            RefusalKind::Turn => (StatusCode::BAD_REQUEST, code),
+            RefusalKind::Continuation => (StatusCode::CONFLICT, code),
+            _ => (StatusCode::BAD_REQUEST, "invalid_request"),
+        };
+        let message = refusal.message().to_owned();
+        Self::new(status, code, message, ErrorSource::User)
     }
 
     /// Writes a failure into the log that has no other error behind it. Its text is for the caller, so it has no secret.
@@ -106,13 +177,7 @@ impl Failure {
 
 impl From<&InvalidHostedRequest> for Failure {
     fn from(refusal: &InvalidHostedRequest) -> Self {
-        let (status, code) = match refusal.kind() {
-            RefusalKind::Turn => (StatusCode::BAD_REQUEST, "invalid_agent_turn"),
-            RefusalKind::Continuation => (StatusCode::CONFLICT, "invalid_agent_turn"),
-            _ => (StatusCode::BAD_REQUEST, "invalid_request"),
-        };
-        let message = refusal.message().to_owned();
-        Self::new(status, code, message, ErrorSource::User)
+        Self::of_turn(refusal, "invalid_agent_turn")
     }
 }
 

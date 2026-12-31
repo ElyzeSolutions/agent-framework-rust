@@ -7,10 +7,10 @@ use agent_framework_agent::{SessionKey, SessionStore};
 use agent_framework_core::types::{Content, Error, ErrorKind, Message, Result};
 use agent_framework_core::{Agent, Delivery, RunRequest, Session, StopToken, Values};
 use agent_framework_engine::pending_approvals;
-use agent_framework_foundry::toolbox::{HostedRequest, consent_requests};
+use agent_framework_foundry::toolbox::consent_requests;
 use agent_framework_foundry_hosting::{
-    ApprovalReply, ErrorSource, InvalidHostedRequest, ParsedAgentRequest, RequestContext,
-    bind_approvals, close_approvals, log_failure,
+    ApprovalReply, ErrorSource, InvalidHostedRequest, ParsedAgentRequest, bind_approvals,
+    close_approvals, log_failure,
 };
 use agent_framework_hosting::{Outlet, TurnGuard, Work};
 use futures_util::{FutureExt as _, StreamExt as _};
@@ -20,7 +20,7 @@ use crate::failure::Failure;
 use crate::frames::{Requests, answered_call, consents};
 use crate::host::{Host, check_agent};
 use crate::projection::Projection;
-use crate::request::{InvocationRequest, Place};
+use crate::request::{InvocationRequest, Place, asker};
 
 /// What a turn gives to its reader. The end is always the last item.
 pub(crate) enum Item {
@@ -55,7 +55,7 @@ impl Turn {
 
     async fn work(self, stop: StopToken, out: Outlet<Item>) {
         let host = Arc::clone(&self.host);
-        let open = host.open.start();
+        let open = host.common.open.start();
         let Self { guard, .. } = self;
         let running = Running {
             host: &host,
@@ -105,10 +105,12 @@ impl Running<'_> {
             let closed = close_approvals(&session).map_err(|error| self.failed(&error))?;
             self.save(store.as_ref(), &key, &closed).await?;
         }
+        // Tools find here who asks.
+        let context = &self.request.context;
         let run = RunRequest {
             session: Some(session.clone()),
             options: input.options,
-            values: values(&self.request.context),
+            values: Values::new().with(context.clone()).with(asker(context)),
             delivery: self.delivery,
             stop: self.stop.clone(),
             ..RunRequest::new(messages)
@@ -120,7 +122,10 @@ impl Running<'_> {
         });
         let end = match answer {
             Ok((text, requests)) => {
-                let (origins, takes_results) = (&self.host.consents, self.host.takes_results());
+                let (origins, takes_results) = (
+                    &self.host.common.settings.consents,
+                    self.host.takes_results(),
+                );
                 // A session that waits for something that no caller can give must not be saved.
                 let frames = requests.into_frames(&session, origins, takes_results);
                 let frames = frames.inspect_err(Failure::log)?;
@@ -139,7 +144,7 @@ impl Running<'_> {
         tokio::select! {
             biased;
             _ = self.stop.stopped() => Err(stopped()),
-            _ = self.host.open.closing().stopped() => Err(stopped()),
+            _ = self.host.common.open.closing().stopped() => Err(stopped()),
             done = work => done,
         }
     }
@@ -164,7 +169,7 @@ impl Running<'_> {
         store.save(key, session).await.map_err(|error| {
             // Also when nobody reads the answer any more: the work of the run is lost.
             log_failure(
-                &self.host.telemetry,
+                &self.host.common.settings.telemetry,
                 "Failed to persist invocation session",
                 &error,
             );
@@ -175,7 +180,7 @@ impl Running<'_> {
     async fn run(&self, agent: &dyn Agent, run: RunRequest) -> Result<Answer> {
         let mut requests = Requests::default();
         let mut stream = agent.respond(run);
-        stream.follow(self.host.open.closing());
+        stream.follow(self.host.common.open.closing());
         if self.delivery == Delivery::Whole {
             let answer = stream.finish().await?;
             for message in &answer.messages {
@@ -192,10 +197,8 @@ impl Running<'_> {
                 Ok(new) => self.send(new).await,
                 Err(error) => {
                     if let Err(second) = stream.close().await {
-                        self.log_failure(
-                            "Failed to close interrupted Invocations agent stream",
-                            &second,
-                        );
+                        let what = "Failed to close interrupted Invocations agent stream";
+                        self.log(what, &second);
                     }
                     return Err(error);
                 }
@@ -210,7 +213,7 @@ impl Running<'_> {
     async fn send(&self, new: String) {
         tokio::select! {
             () = self.out.send(Item::Delta(new)) => {}
-            _ = self.host.open.closing().stopped() => {}
+            _ = self.host.common.open.closing().stopped() => {}
         }
     }
 
@@ -218,7 +221,8 @@ impl Running<'_> {
     fn pause_or(&self, error: &Error, failure: impl FnOnce() -> Failure) -> Result<End, Failure> {
         if let Some(contents) = consent_requests(error) {
             // The agent did not finish, so requests from before the error do not go out.
-            let frames = consents(&contents, &self.host.consents).inspect_err(Failure::log)?;
+            let frames = consents(&contents, &self.host.common.settings.consents)
+                .inspect_err(Failure::log)?;
             let text = String::new();
             return Ok(End { text, frames });
         }
@@ -241,21 +245,9 @@ impl Running<'_> {
     /// A caller that leaves is no failure.
     fn log(&self, what: &str, error: &Error) {
         if !(self.stop.is_stopped() && error.kind() == ErrorKind::Cancelled) {
-            log_failure(&self.host.telemetry, what, error);
+            log_failure(&self.host.common.settings.telemetry, what, error);
         }
     }
-}
-
-/// Tools find here who asks. All of it comes from the headers of the service.
-fn values(context: &RequestContext) -> Values {
-    let mut hosted = HostedRequest::new();
-    if let Some(user) = &context.user_id {
-        hosted = hosted.user(user.to_string());
-    }
-    if let Some(call) = &context.call_id {
-        hosted = hosted.call(call.as_str());
-    }
-    Values::new().with(context.clone()).with(hosted)
 }
 
 /// Checks the answers in the input against the open questions of the session, before the agent sees them. The caller only decides. The

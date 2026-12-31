@@ -369,6 +369,67 @@ async fn a_text_beside_a_partial_answer_is_not_lost() {
     assert_eq!(parts[2], "user:text:text 0");
 }
 
+#[test]
+fn a_result_of_another_call_under_a_known_provider_id_is_new() {
+    let result = |id: &str| {
+        let mut content = Content::function_result("shared", id);
+        content.as_function_result_mut().unwrap().id = Some(id.into());
+        Message::tool(vec![content])
+    };
+    let session = Session::new();
+    session.set(
+        keys::SETTLEMENT,
+        json!({"runs": [{
+            "input_messages": [], "request_keys": [], "messages": [result("old")]
+        }]}),
+    );
+    let input = agent_framework_engine::RunInput::read(
+        &reloaded(&session),
+        vec![result("old"), result("new")],
+    )
+    .unwrap();
+    assert_eq!(results(&input.left), [("shared", "old")]);
+    assert_eq!(results(&input.new), [("shared", "new")]);
+}
+
+#[tokio::test]
+async fn two_equal_messages_beside_a_partial_answer_stay_two() {
+    let calls = vec![call("1", "one"), call("2", "two")];
+    let client = FakeClient::new([
+        calls_on(Some("first"), calls),
+        with_conversation(say("done"), "last"),
+    ]);
+    let tools = [
+        gives("one", "a").needs_approval(),
+        gives("two", "b").needs_approval(),
+    ];
+    let agent = agent_on(Some("first"), client, &tools);
+    let session = Session::new();
+    let requests = asked(&agent.run(&session, ["go"], false).await);
+    let partial = vec![
+        decided(&requests[..1], false),
+        Message::user("again"),
+        Message::user("again"),
+    ];
+    agent.run(&session, partial, false).await.end.unwrap();
+    assert_eq!(agent.client.calls(), 1);
+    agent
+        .run(
+            &reloaded(&session),
+            vec![decided(&requests[1..], false)],
+            false,
+        )
+        .await
+        .end
+        .unwrap();
+    let sent = agent.client.requests();
+    let repeated = sent[1]
+        .messages
+        .visible()
+        .filter(|message| message.text() == "again");
+    assert_eq!(repeated.count(), 2);
+}
+
 /// Two calls wait for the host. When it answered, one of them has become a call of the host too, so the other one waits again.
 #[tokio::test]
 async fn a_call_that_waits_a_second_time_is_not_lost() {

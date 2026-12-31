@@ -127,3 +127,34 @@ async fn a_broken_answer_does_not_move_the_conversation() {
     assert_eq!(session.service_id(), Some(json!("resp_1")));
     assert_eq!(recorded_results(&session).len(), 1);
 }
+
+#[tokio::test]
+async fn a_settlement_has_no_result_that_came_from_the_service() {
+    use agent_framework_core::{MiddlewareSet, ToolCall, ToolError, from_fn};
+    use agent_framework_testkit::{Play, options};
+
+    let client = storing(FakeClient::new([
+        calls_on(
+            Some("first"),
+            vec![
+                call("remote", "lookup"),
+                Content::function_result("remote", "known"),
+                call("local", "finish"),
+            ],
+        ),
+        with_conversation(say("done"), "second"),
+    ]));
+    let end = from_fn(|call: &mut ToolCall, _| {
+        call.output = Some(vec![Content::text("ok")]);
+        Box::pin(async { Err(ToolError::EndRun(None)) })
+    });
+    Play::new(&client, options(&[gives("finish", "ok")]))
+        .middleware(MiddlewareSet::new().with_tool(end))
+        .whole()
+        .await
+        .unwrap();
+    assert_eq!(
+        results(client.requests()[1].messages.visible()),
+        [("local", "ok")]
+    );
+}

@@ -86,7 +86,6 @@ impl Core {
             );
             return false;
         }
-        let _pause = connection.pauses.start();
         let _only_one = connection.renewing.lock().await;
         if connection.headers.get() != refusal.sent {
             // Another request asked already.

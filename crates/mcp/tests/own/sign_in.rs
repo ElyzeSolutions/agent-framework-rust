@@ -352,6 +352,35 @@ async fn many_calls_wait_for_one_sign_in() {
     in_time(server.close()).await;
 }
 
+/// The connection is open already, so the server refuses each call for itself.
+#[tokio::test]
+async fn calls_that_are_refused_together_ask_one_time() {
+    let has_ended = Arc::new(AtomicBool::new(false));
+    let ended = Arc::clone(&has_ended);
+    let rule: Rule = Arc::new(move |given, _| {
+        let good = if ended.load(Ordering::SeqCst) {
+            "t-2"
+        } else {
+            "t-1"
+        };
+        (given != good).then(|| refuse(401, CHALLENGE))
+    });
+    let http = site(false, rule).await;
+    let source = Arc::new(Source {
+        wait: Duration::from_millis(300),
+        ..Source::new("t-1", ["t-2"])
+    });
+    let server = builder(&http, &source).build().unwrap();
+    call(&server).await.unwrap();
+    has_ended.store(true, Ordering::SeqCst);
+    let calls = (0..5).map(|_| call(&server));
+    for result in futures_util::future::join_all(calls).await {
+        assert_eq!(result.unwrap(), "done");
+    }
+    assert_eq!(source.asked(), 1);
+    in_time(server.close()).await;
+}
+
 #[tokio::test]
 async fn the_sign_in_goes_away_with_the_last_call() {
     let http = site(false, only("t-2")).await;

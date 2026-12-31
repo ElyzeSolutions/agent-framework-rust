@@ -1,5 +1,12 @@
 //! The state of a conversation stays below its budget.
 
+mod test_exclusions_are_not_consent_to_delete;
+
+/// The whole way: a conversation of many turns on the entity.
+mod test_the_whole_loop_stays_under_budget;
+
+mod test_eviction_leaves_evidence;
+
 use agent_framework_durable::retention::{HIGH_WATERMARK, LOW_WATERMARK};
 use agent_framework_durable::{Retention, RetentionMode, SessionState, StateBudget};
 use chrono::TimeDelta;
@@ -155,45 +162,6 @@ mod test_budget_enforcement {
             });
             assert!(refused(&mut state, BUDGET, (0.85, 0.7)).floor > BUDGET);
         }
-    }
-}
-
-mod test_exclusions_are_not_consent_to_delete {
-    use super::*;
-
-    fn marks(state: &SessionState) -> Vec<Value> {
-        let messages = state.entries().flat_map(|entry| entry.stored_messages());
-        let marked = messages.filter(|message| message.is_excluded());
-        marked
-            .map(|message| message.json()["extensionData"].clone())
-            .collect()
-    }
-
-    #[test]
-    fn test_a_user_s_exclusions_survive_eviction() {
-        let mut state = excluded(&talk(60), |number| number >= 114);
-        let before = marks(&state);
-        assert!(budget(&mut state, BUDGET).unwrap() > 0);
-        assert_eq!(before.len(), 6);
-        assert_eq!(marks(&state), before);
-    }
-
-    #[test]
-    fn test_eviction_is_not_limited_to_what_compaction_excluded() {
-        let mut state = excluded(&talk(60), |number| number < 110);
-        assert!(budget(&mut state, BUDGET).unwrap() > 0);
-    }
-
-    #[test]
-    fn test_every_surviving_exclusion_keeps_its_annotation() {
-        let state = excluded(&talk(60), |number| number >= 60);
-        let mut smaller = state.clone();
-        let removed = budget(&mut smaller, BUDGET).unwrap();
-        assert!(removed > 60);
-        let (all, left) = (marks(&state), marks(&smaller));
-        assert!(left.len() > 10);
-        assert!(all.ends_with(&left));
-        assert_eq!(left.len(), ids(&smaller).len());
     }
 }
 
@@ -359,60 +327,6 @@ mod test_the_agents_instructions_survive_the_budget {
     }
 }
 
-mod test_eviction_leaves_evidence {
-    use super::*;
-
-    #[test]
-    fn test_nothing_is_recorded_when_nothing_is_evicted() {
-        let mut state = talk(2);
-        budget(&mut state, BUDGET).unwrap();
-        assert!(
-            !state.json()["data"]
-                .as_object()
-                .unwrap()
-                .contains_key("truncation")
-        );
-    }
-
-    #[test]
-    fn test_eviction_is_recorded() {
-        let mut state = talk(60);
-        let removed = budget(&mut state, BUDGET).unwrap();
-        let time = "2026-09-08T12:00:00.123456+00:00";
-        let record =
-            json!({"evictedMessageCount": removed, "firstEvictedAt": time, "lastEvictedAt": time});
-        assert_eq!(state.json()["data"]["truncation"], record);
-    }
-
-    #[test]
-    fn test_the_count_accumulates_across_evictions() {
-        let mut state = talk(60);
-        let first = budget(&mut state, BUDGET).unwrap();
-        for turn in 60..120 {
-            let message = text(&format!("u{turn}"), "user", &"u".repeat(400));
-            push(
-                &mut state,
-                "request",
-                Some(&format!("c{turn}")),
-                old(),
-                &[message],
-            );
-        }
-        let second = budget(&mut state, BUDGET).unwrap();
-        assert!(second > 0);
-        assert_eq!(count(&state), first + second);
-    }
-
-    #[test]
-    fn test_the_record_survives_a_round_trip() {
-        let mut state = talk(60);
-        budget(&mut state, BUDGET).unwrap();
-        let read = SessionState::from_json(state.json().clone()).unwrap();
-        assert_eq!(read, state);
-        assert!(count(&read).as_u64().unwrap() > 0);
-    }
-}
-
 mod test_state_shape {
     use super::*;
 
@@ -510,110 +424,5 @@ mod test_mailbox_delivery_survives_transcript_eviction {
         assert_eq!(gone.additional_properties["correlation_id"], "c0");
         assert_eq!(gone.additional_properties["durable_outcome"], "succeeded");
         assert_eq!(crate::service::codes(&gone), ["response_expired"]);
-    }
-}
-
-/// The whole way: a conversation of many turns on the entity.
-mod test_the_whole_loop_stays_under_budget {
-    use std::sync::Arc;
-    use std::time::Duration;
-
-    use agent_framework_core::ChatRequest;
-    use agent_framework_core::types::{Message, Role};
-    use agent_framework_durable::{Retention, RetentionMode, StateBudget};
-    use agent_framework_testkit::{FakeClient, ManualClock, Reply, say};
-    use serde_json::{Value, json};
-
-    use super::BUDGET;
-    use crate::host::{Host, chat};
-    use crate::retention::ids;
-
-    const LIMIT: u64 = 60_000;
-    const TURNS: usize = 20;
-    const WINDOW: Duration = Duration::from_mins(1);
-
-    fn reply(request: &ChatRequest) -> agent_framework_core::types::ChatResponse {
-        let users = request
-            .messages
-            .visible()
-            .filter(|one| one.role == Role::USER);
-        let asked = users.last().map_or_default(Message::text);
-        say(format!("answering:{asked} {}", "x".repeat(4_000)))
-    }
-
-    async fn drive(mode: RetentionMode, budget: StateBudget) -> (Host, Vec<String>) {
-        let client = FakeClient::new((0..TURNS).map(|_| Reply::decide(reply)));
-        let clock = ManualClock::new();
-        let rules = Retention::new().with_mode(mode).with_budget(budget);
-        let agent = chat(&client)
-            .with_retention(rules)
-            .with_delivery_window(WINDOW)
-            .with_clock(Arc::new(clock.clone()));
-        let mut host = Host::new(agent);
-        let mut replies = Vec::new();
-        for turn in 0..TURNS {
-            let id = format!("corr-{turn}");
-            let answer = host.say(&format!("question {turn}"), &id).await;
-            let state = host.state();
-            let saved = state.result(&id).unwrap().unwrap().response().unwrap();
-            assert_eq!(json!(saved), json!(answer));
-            replies.push(saved.text());
-            let data = host.raw()["data"].clone();
-            let results = data["terminalResults"].as_object().unwrap();
-            assert_eq!(results.keys().collect::<Vec<_>>(), [&id]);
-            let receipts = data["completionReceipts"].as_object().unwrap();
-            assert_eq!(receipts.len(), turn + 1);
-            if let StateBudget::Bytes(budget) = budget {
-                assert!(size(&host) * 100 < budget * 85);
-            }
-            clock.advance(WINDOW + Duration::from_secs(1));
-        }
-        (host, replies)
-    }
-
-    fn size(host: &Host) -> u64 {
-        host.saved.as_ref().unwrap().len() as u64
-    }
-
-    #[tokio::test]
-    async fn test_keep_all_with_a_budget_stays_bounded_across_many_turns() {
-        for budget in [BUDGET, LIMIT] {
-            let (host, _) = drive(RetentionMode::KeepAll, StateBudget::Bytes(budget)).await;
-            assert!(size(&host) <= budget);
-        }
-    }
-
-    #[tokio::test]
-    async fn test_follow_compaction_falls_back_to_pressure_eviction() {
-        let budget = StateBudget::Bytes(LIMIT);
-        let (host, _) = drive(RetentionMode::FollowCompaction, budget).await;
-        assert!(size(&host) <= LIMIT);
-        assert!((2..TURNS * 2).contains(&ids(&host.state()).len()));
-    }
-
-    #[tokio::test]
-    async fn test_every_turn_still_gets_its_own_answer() {
-        let (_, replies) = drive(RetentionMode::KeepAll, StateBudget::Bytes(LIMIT)).await;
-        for (turn, reply) in replies.iter().enumerate() {
-            let start = format!("answering:question {turn} x");
-            assert!(reply.starts_with(&start));
-        }
-    }
-
-    #[tokio::test]
-    async fn test_history_is_actually_trimmed_not_just_small() {
-        let (host, _) = drive(RetentionMode::KeepAll, StateBudget::Bytes(LIMIT)).await;
-        let kept = ids(&host.state()).len();
-        assert!((2..TURNS * 2).contains(&kept));
-        let gone = &host.raw()["data"]["truncation"]["evictedMessageCount"];
-        assert_eq!(*gone, TURNS * 2 - kept);
-    }
-
-    #[tokio::test]
-    async fn test_keep_all_without_a_budget_lets_it_grow_past_the_limit() {
-        let (host, _) = drive(RetentionMode::KeepAll, StateBudget::Off).await;
-        assert!(size(&host) > LIMIT);
-        assert_eq!(ids(&host.state()).len(), TURNS * 2);
-        assert_eq!(host.raw()["data"].get("truncation"), None::<&Value>);
     }
 }

@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-vectors"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "embeddings", "vector"]
+categories = ["artificial-intelligence", "database"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_vectors"
@@ -49,3 +54,6 @@ tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

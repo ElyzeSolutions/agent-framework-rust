@@ -62,8 +62,7 @@ async fn agent_in(file: &str) -> Result<(), String> {
     let agent = "kind: Prompt\nname: Helper\n";
     std::fs::write(place.path().join("outside.yaml"), agent).unwrap();
     std::fs::write(folder.join("inside.yaml"), agent).unwrap();
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(place.path().join("outside.yaml"), folder.join("link.yaml"))
+    agent_framework_testkit::symlink(place.path().join("outside.yaml"), folder.join("link.yaml"))
         .unwrap();
     let file = file.replace("PLACE", place.path().to_str().unwrap());
     let workflow = folder.join("workflow.yaml");
@@ -83,15 +82,13 @@ async fn agent_in(file: &str) -> Result<(), String> {
 async fn an_agent_file_never_leaves_its_folder() {
     assert_eq!(agent_in("inside.yaml").await, Ok(()));
     assert_eq!(agent_in("./inside.yaml").await, Ok(()));
-    let mut outside = vec![
+    let outside = [
         "../outside.yaml",
         "PLACE/outside.yaml",
         "a/../../outside.yaml",
         "",
+        "link.yaml",
     ];
-    if cfg!(unix) {
-        outside.push("link.yaml");
-    }
     for file in outside {
         let error = agent_in(file).await.unwrap_err();
         assert!(

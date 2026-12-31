@@ -274,8 +274,15 @@ fn entry(core: &Arc<Core>, remote: RemoteTool, principal: Option<&str>) -> Resul
     })
 }
 
-/// The tool with the facts of the guard. It stays the same tool when they are not new.
+/// The tool with the names of the arguments that the program sets, and with the facts of the guard. It stays the same tool when they are
+/// not new.
 fn described(core: &Core, remote: &RemoteTool, tool: Tool) -> Tool {
+    let forced = core.settings.arguments.forced_for(remote);
+    let tool = if forced == tool.spec().forced_arguments {
+        tool
+    } else {
+        tool.change(|spec| spec.forced_arguments = forced)
+    };
     let Some(guard) = &core.settings.guard else {
         return tool;
     };

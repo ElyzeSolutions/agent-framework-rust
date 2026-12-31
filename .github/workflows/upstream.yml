@@ -1,0 +1,76 @@
+name: Upstream
+
+# Looks each week for new tests of Microsoft and writes them into one issue.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  compare:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      found: ${{ steps.news.outputs.found }}
+      text: ${{ steps.news.outputs.text }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Rust
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Build the tool
+        run: cargo build --locked --package parity
+      - name: Compare our lists with the newest versions
+        id: news
+        run: |
+          code=0
+          target/debug/parity news > "$RUNNER_TEMP/news.md" || code=$?
+          cat "$RUNNER_TEMP/news.md" >> "$GITHUB_STEP_SUMMARY"
+          # 1 says that there is news. Everything else is an error.
+          [ "$code" -le 1 ] || exit "$code"
+          end="end-$(openssl rand -hex 16)"
+          {
+            [ "$code" -eq 1 ] && echo "found=true" || echo "found=false"
+            echo "text<<$end"
+            # An issue has at most 65536 characters.
+            head -c 60000 "$RUNNER_TEMP/news.md" | iconv -c -f UTF-8 -t UTF-8
+            printf '\n%s\n' "$end"
+          } >> "$GITHUB_OUTPUT"
+
+  issue:
+    if: ${{ needs.compare.outputs.found == 'true' }}
+    needs: compare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: "New tests of Microsoft"
+      TEXT: ${{ needs.compare.outputs.text }}
+    steps:
+      - name: Write the issue
+        run: |
+          {
+            printf '%s\n' "$TEXT"
+            echo "[parity/README.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/parity/README.md) says how to take a new version."
+          } > "$RUNNER_TEMP/issue.md"
+          number=$(gh issue list --state open --author "app/github-actions" --limit 100 --json number,title |
+            jq --arg title "$TITLE" 'map(select(.title == $title))[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file "$RUNNER_TEMP/issue.md"
+          else
+            gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/issue.md"
+          fi

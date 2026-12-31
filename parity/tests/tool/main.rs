@@ -9,6 +9,7 @@ mod catalog;
 mod compare;
 mod conditions;
 mod log_lines;
+mod news;
 mod wrappers;
 
 use std::fs;

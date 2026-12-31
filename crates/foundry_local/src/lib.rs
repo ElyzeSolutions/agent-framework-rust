@@ -42,3 +42,8 @@ pub use foundry_local_sdk;
 #[cfg(feature = "sdk")]
 pub use sdk::SdkService;
 pub use service::{Catalog, Device, Download, LocalModel, LocalService};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

@@ -38,3 +38,8 @@ pub use state::{StateLimits, WorkflowState};
 pub use value::{Number, Record, Value};
 pub use workflow::{WorkflowDefinition, WorkflowFactory};
 pub use yaml::from_yaml;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

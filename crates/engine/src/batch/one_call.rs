@@ -14,6 +14,7 @@ use agent_framework_core::{
 use futures_util::FutureExt as _;
 
 use super::changed::{Approved, is_replacement};
+use super::classify::with_forced;
 use super::waves::counts;
 use super::{After, Ended, Executable, result};
 use crate::run::Setup;
@@ -170,8 +171,15 @@ async fn run_call(
         // A result of middleware is not for the arguments that the person sees now.
         state.call.output = None;
     }
-    let (mut ended, status) = finish(&scope.setup, &call, state.call.output, end);
+    let (mut ended, status) = finish(&scope.setup, &call, state.call.output.take(), end);
     ended.counts &= is_counted;
+    // The loop or middleware asks a person about this call. Only the tool knows which arguments the program sets.
+    for content in &mut ended.contents {
+        if is_about(content, state.call.tool()) {
+            let request = std::mem::replace(content, Content::text(""));
+            *content = with_forced(request, state.call.tool());
+        }
+    }
     if status == ToolStatus::Completed {
         let mut contents = ended.contents.iter_mut();
         if let Some(result) = contents.find(|content| content.as_function_result().is_some()) {
@@ -179,6 +187,13 @@ async fn run_call(
         }
     }
     (ended, status)
+}
+
+/// Is this a question to a person about a call of the tool?
+fn is_about(content: &Content, tool: &Tool) -> bool {
+    let call = content.as_approval_request();
+    let call = call.and_then(|request| request.function_call.as_function_call());
+    call.is_some_and(|call| call.name == tool.name())
 }
 
 fn panic_text(panic: &(dyn Any + Send)) -> String {

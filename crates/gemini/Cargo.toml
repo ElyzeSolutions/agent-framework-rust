@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-gemini"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "gemini", "google"]
+categories = ["artificial-intelligence", "api-bindings"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_gemini"

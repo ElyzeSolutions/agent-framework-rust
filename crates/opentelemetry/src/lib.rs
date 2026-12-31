@@ -37,7 +37,16 @@ pub use sink::OpenTelemetrySink;
 /// The name and the version that all spans, measurements and messages of the framework have as their source.
 #[must_use]
 pub fn scope() -> InstrumentationScope {
-    InstrumentationScope::builder("agent_framework")
+    scope_of("agent_framework")
+}
+
+fn scope_of(name: &'static str) -> InstrumentationScope {
+    InstrumentationScope::builder(name)
         .with_version(env!("CARGO_PKG_VERSION"))
         .build()
 }
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

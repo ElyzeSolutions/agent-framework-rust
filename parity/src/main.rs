@@ -7,6 +7,7 @@ mod files;
 mod judge;
 mod log_lines;
 mod names;
+mod news;
 mod render;
 mod report;
 mod results;
@@ -56,6 +57,11 @@ fn run(arguments: &Arguments, out: &mut impl Write) -> Result<bool, Error> {
             for (file, tests) in catalog::write(root, clones)? {
                 writeln!(out, "{tests:>6} {file}")?;
             }
+        }
+        Command::News => {
+            let news = news::read(root)?;
+            out.write_all(news.text.as_bytes())?;
+            return Ok(!news.found);
         }
         Command::Check => {
             let mut problems = judge::judge(root)?.problems;

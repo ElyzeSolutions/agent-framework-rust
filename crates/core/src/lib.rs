@@ -37,7 +37,8 @@ pub use agent_framework_transcript as transcript;
 pub use agent_framework_types as types;
 
 pub use agent::{
-    Agent, AgentExt, AgentInfo, AgentStream, Compaction, IntoMessages, Run, RunRequest,
+    Agent, AgentExt, AgentInfo, AgentSetup, AgentStream, Compaction, HistorySetup, IntoMessages,
+    Run, RunRequest,
 };
 #[cfg(feature = "schema")]
 pub use agent::{TypedAnswer, TypedRun};
@@ -81,3 +82,8 @@ use std::pin::Pin;
 
 /// A future that a trait object can return.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

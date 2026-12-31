@@ -38,7 +38,7 @@ pub use shared::StoredResponse;
 pub use stored::StoredMessage;
 pub use transcript::NewMessages;
 
-pub(crate) use canonical::is_digest;
+pub(crate) use canonical::{is_digest, text_digest};
 pub(crate) use check::{Instant, check_counter};
 pub(crate) use delivery::outcome_of;
 pub(crate) use identity::has_types;
@@ -50,6 +50,8 @@ pub const SCHEMA: &str = "2.0.0";
 
 /// The name of the rules behind [`SCHEMA`].
 const CONTRACT: &str = "dafx.agent-state";
+
+const EXTENSIONS: &str = "extensionData";
 
 /// The saved state of one conversation. It is always valid. `Debug` shows no text.
 #[derive(Clone, PartialEq)]
@@ -159,6 +161,25 @@ impl SessionState {
     /// A time in the state is not valid.
     pub fn expire(&mut self, now: DateTime<Utc>) -> Result<usize> {
         delivery::expire(&mut self.0, now)
+    }
+
+    /// The next time after `now` when the time of an answer is over.
+    pub(crate) fn next_end(&self, now: DateTime<Utc>) -> Result<Option<DateTime<Utc>>> {
+        delivery::next_end(&self.0, now)
+    }
+
+    /// A value that a program keeps beside the data.
+    pub(crate) fn extension(&self, name: &str) -> Option<&Value> {
+        self.0.get(EXTENSIONS)?.get(name)
+    }
+
+    pub(crate) fn set_extension(&mut self, name: &str, value: Value) -> Result<()> {
+        let extensions = self.0.entry(EXTENSIONS).or_insert_with(|| json!({}));
+        let extensions = extensions.as_object_mut();
+        let extensions =
+            extensions.ok_or_else(|| invalid("state.extensionData must be a JSON object."))?;
+        extensions.insert(name.to_owned(), value);
+        Ok(())
     }
 
     /// Checks that this state can take the place of an older one: each finished turn is still there, and only an answer whose time

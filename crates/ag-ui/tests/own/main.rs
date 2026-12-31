@@ -3,6 +3,7 @@
 
 mod client;
 mod client_runs;
+mod forced_arguments;
 mod ids;
 mod outside;
 #[path = "../ag_ui/support/mod.rs"]

@@ -40,3 +40,8 @@ pub use state::state;
 pub const TYPESAFE_URL: &str = "https://api.typesafe.ai";
 /// The model for a request and a client that name none.
 pub const USUAL_MODEL: &str = "jev-latest";
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

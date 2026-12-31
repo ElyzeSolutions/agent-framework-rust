@@ -10,6 +10,7 @@ mod scope;
 
 use std::fmt;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use agent_framework_core::Agent;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
@@ -71,6 +72,8 @@ struct Inner {
     forget: Vec<build::Forget>,
     agent: Option<Arc<dyn Agent>>,
     lock: Mutex<()>,
+    /// A host has it for one request.
+    is_reserved: AtomicBool,
 }
 
 /// One message on its way into a handler.
@@ -181,6 +184,11 @@ impl Executor {
     #[must_use]
     pub fn agent(&self) -> Option<&Arc<dyn Agent>> {
         self.0.agent.as_ref()
+    }
+
+    /// Takes the executor for one request. False when somebody has it already.
+    pub(crate) fn reserve(&self) -> bool {
+        !self.0.is_reserved.swap(true, Ordering::AcqRel)
     }
 
     /// Asks the executor about an answer to one of its requests, see [`ExecutorBuilder::check_answers`].

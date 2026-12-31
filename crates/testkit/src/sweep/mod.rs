@@ -13,7 +13,7 @@ use std::sync::Arc;
 use agent_framework_agent::ChatAgentBuilder;
 use agent_framework_core::HistoryStore;
 use agent_framework_core::types::Message;
-use futures_util::future::join_all;
+use futures_util::{StreamExt as _, stream};
 
 pub use troubles::{TroubledHistory, WriteTrouble, WriteTroubles};
 
@@ -23,6 +23,9 @@ use crate::say;
 
 /// No run of the sweep has so many steps or writes.
 const MOST: usize = 80;
+
+/// So many conversations play at the same time.
+const AT_ONCE: usize = 12;
 
 /// The place of a history for one conversation.
 pub struct SweptPlace {
@@ -100,7 +103,9 @@ impl<F: AsyncFn() -> SweptPlace> HistorySweep<F> {
                 cases.push(self.each_number(end, way));
             }
         }
-        join_all(cases).await;
+        // Each case can have a server and connections of its own, and a process has a limit of open files.
+        let cases = stream::iter(cases).buffer_unordered(AT_ONCE);
+        cases.collect::<()>().await;
     }
 
     async fn each_number(&self, end: End, way: Way) {

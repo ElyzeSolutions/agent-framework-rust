@@ -84,14 +84,13 @@ async fn test_file_checkpoint_storage_rejects_relative_path_outside_storage() {
     is_refused(&storage.load("../outside").await.unwrap_err());
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn test_file_checkpoint_storage_rejects_symlink_outside_storage() {
     let folder = TempFolder::new();
     let storage = FileCheckpointStorage::new(folder.0.join("checkpoints")).unwrap();
     let target = folder.0.join("outside.json");
     fs::write(&target, "").unwrap();
-    std::os::unix::fs::symlink(&target, storage.folder().join("link.json")).unwrap();
+    agent_framework_testkit::symlink(&target, storage.folder().join("link.json")).unwrap();
     is_refused(&storage.load("link").await.unwrap_err());
 }
 

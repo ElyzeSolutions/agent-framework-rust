@@ -28,6 +28,7 @@ mod toolboxes;
 
 mod every_host;
 mod forced;
+mod parallel_calls;
 mod toolbox;
 mod turns;
 mod whole;

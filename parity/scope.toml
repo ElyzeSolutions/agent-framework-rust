@@ -68,8 +68,11 @@ in = [
 in = [
   "tests/test_aisearch_context_provider.py",
   "tests/test_vector_store.py",
-  "tests/test_vector_store_integration.py",
 ]
+
+[[azure-ai-search.out]]
+reason = "Live tests against a service or an emulator."
+files = ["tests/test_vector_store_integration.py"]
 
 [azure-contentunderstanding]
 in = [
@@ -93,17 +96,23 @@ files = [
 [azure-cosmos]
 in = [
   "tests/azure_cosmos/test_vector_store.py",
-  "tests/azure_cosmos/test_vector_store_integration.py",
   "tests/test_cosmos_checkpoint_storage.py",
   "tests/test_cosmos_history_provider.py",
 ]
 
+[[azure-cosmos.out]]
+reason = "Live tests against a service or an emulator."
+files = ["tests/azure_cosmos/test_vector_store_integration.py"]
+
 [azure-documentdb]
 in = [
-  "tests/azure_documentdb/test_integration.py",
   "tests/azure_documentdb/test_settings.py",
   "tests/azure_documentdb/test_vector_store.py",
 ]
+
+[[azure-documentdb.out]]
+reason = "Live tests against a service or an emulator."
+files = ["tests/azure_documentdb/test_integration.py"]
 
 [azurefunctions]
 in = [
@@ -631,10 +640,13 @@ in = [
 [mongodb]
 in = [
   "tests/mongodb/test_filters.py",
-  "tests/mongodb/test_integration.py",
   "tests/mongodb/test_settings.py",
   "tests/mongodb/test_vector_store.py",
 ]
+
+[[mongodb.out]]
+reason = "Live tests against a service or an emulator."
+files = ["tests/mongodb/test_integration.py"]
 
 [monty]
 in = [
@@ -731,12 +743,15 @@ in = [
 [redis]
 in = [
   "tests/test_context_provider_edges.py",
-  "tests/test_context_provider_integration.py",
   "tests/test_context_provider_sdk.py",
   "tests/test_providers.py",
   "tests/test_vector_settings.py",
   "tests/test_vector_store.py",
 ]
+
+[[redis.out]]
+reason = "Live tests against a service or an emulator."
+files = ["tests/test_context_provider_integration.py"]
 
 [sql-server]
 in = [

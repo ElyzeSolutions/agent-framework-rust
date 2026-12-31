@@ -1,0 +1,44 @@
+[[exclude]]
+reason = "Python has two client classes and compares their parameters. In Rust there is one client and one builder."
+tests = [
+    "openai/tests/openai/test_openai_chat_client.py::test_init_uses_explicit_parameters",
+    "openai/tests/openai/test_openai_chat_client.py::test_raw_openai_chat_client_init_uses_explicit_parameters",
+]
+
+[[exclude]]
+reason = "The tests ask an object while the program runs whether it has some methods. In Rust the compiler knows it, and a program that uses a missing method is not built."
+tests = [
+    "openai/tests/openai/test_openai_chat_client.py::test_openai_chat_client_supports_all_tool_protocols",
+    "openai/tests/openai/test_openai_chat_client.py::test_protocol_isinstance_with_openai_chat_client_instance",
+]
+
+[[exclude]]
+reason = "The test gives a number where a text belongs. In Rust such a program is not built."
+tests = [
+    "openai/tests/openai/test_openai_chat_client.py::test_init_validation_fail",
+]
+
+[[exclude]]
+reason = "The test is about an old version of the OpenAI package for Python. This version writes the request itself, so it sends each option to the service."
+tests = [
+    "openai/tests/openai/test_openai_chat_client.py::test_prepare_options_prompt_cache_options_guarded_on_old_openai",
+]
+
+[[exclude]]
+reason = "In Python one function makes the hosted and the local shell tool, and the test gives it the parameters of both. In Rust they are two functions, and the one for local commands has no parameter for a container."
+tests = [
+    "openai/tests/openai/test_openai_chat_client.py::test_get_shell_tool_rejects_environment_config_with_func",
+]
+
+[[exclude]]
+reason = "The test calls the real service and needs a key. Our tests never do that. Other tests check the same requests without the service."
+tests = [
+    "openai/tests/openai/test_openai_chat_client.py::test_integration_options",
+    "openai/tests/openai/test_openai_chat_client.py::test_integration_response_format_nested_object_schema",
+    "openai/tests/openai/test_openai_chat_client.py::test_integration_web_search",
+    "openai/tests/openai/test_openai_chat_client.py::test_integration_file_search",
+    "openai/tests/openai/test_openai_chat_client.py::test_integration_streaming_file_search",
+    "openai/tests/openai/test_openai_chat_client.py::test_integration_tool_rich_content_image",
+    "openai/tests/openai/test_openai_chat_client.py::test_integration_stateless_reasoning_survives_json_and_checkpoint_round_trip",
+    "openai/tests/openai/test_openai_chat_client.py::test_integration_agent_replays_local_tool_history_without_stale_fc_id",
+]

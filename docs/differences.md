@@ -465,6 +465,24 @@ This file lists what this version does in another way on purpose.
 - `max_completion_tokens` in `extra_body` becomes `max_tokens`, which is the name that this service knows.
 - The connection closes when the last clone of the client goes away. There is no `close`.
 
+## Code in Monty
+
+- The interpreter is behind the trait `MontyRuntime`, and the program gives it. Python always starts its own library. Without an interpreter
+  the answer is an error, and the code does not run.
+- The usual limits also have 256 MiB of memory, 30 seconds of sleep, 1000 calls of tools and 65536 letters of the last value. Python limits
+  only the time and the number of questions. The state of a run shows the limits that really hold.
+- When the interpreter does not keep its time, the run ends from this side 10 seconds later.
+- The model sees some reasons also without `detailed_errors`: a wrong type, the end of the time, a missing interpreter and an unknown name.
+  These texts have only the code and the limits. A text that can hold data of the program stays hidden, as in Python.
+- The declarations for the check of the types come from the schema of a tool, so each tool gives back `Any`. A name that is not a plain ASCII
+  name in Python is left out, and the code uses `call_tool` or `**kwargs` for it. A type that refers to itself ends as `Any`.
+- `remove_tool` and `remove_file_mount` say whether something was there. Python raises an error.
+- A mount is a `FileMount`. The short forms of Python with a text or a tuple do not exist.
+- A written file is opened folder by folder without links, so nobody can put a link in its place. Python opens the path and looks again.
+- A mount with more than 200 000 entries or 64 levels is read up to there, and the result says that files are missing.
+- Two parts of a program that use the same folder do not wait for each other. All runs of one provider do.
+- The old name for the limit of time does not exist.
+
 ## Agent, session and stream
 
 `versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.

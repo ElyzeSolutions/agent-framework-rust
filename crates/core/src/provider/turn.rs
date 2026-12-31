@@ -165,7 +165,7 @@ impl Turn {
     }
 }
 
-/// A run that ended with success.
+/// A run that ended.
 #[derive(Debug, Clone)]
 pub struct FinishedTurn {
     /// Who ran.
@@ -178,7 +178,7 @@ pub struct FinishedTurn {
     pub context: Vec<(Arc<str>, Vec<Message>)>,
     /// The new messages of the caller.
     pub input: Vec<Message>,
-    /// The answer.
+    /// The answer. It is empty for a run that failed.
     pub answer: AgentResponse,
 }
 

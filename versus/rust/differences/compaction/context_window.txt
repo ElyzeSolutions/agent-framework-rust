@@ -152,345 +152,224 @@ whole.turns[0].response.messages[11]: expected {"additional_properties":{"_exclu
 whole.turns[0].response.messages[12]: expected {"additional_properties":{"_excluded":false,"_group":{"has_reasoning":false,"id":"group_msg_12","index":9,"kind":"tool_call","token_count":90,"token_count_basis... (521 characters), got nothing #292e7c2874e27904
 whole.turns[0].response.messages[13]: expected {"additional_properties":{"_excluded":false,"_group":{"has_reasoning":false,"id":"group_msg_12","index":9,"kind":"tool_call","token_count":71,"token_count_basis... (524 characters), got nothing #9daefd90e932670b
 whole.turns[0].response.messages[14]: expected {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Bern.","type":"te... (225 characters), got nothing #455530ce6ef9879f
-whole.turns[0].session.state.in_memory.messages[1].additional_properties._excluded: expected false, got nothing
-whole.turns[0].session.state.in_memory.messages[1].additional_properties._group: expected {"_summary_of_group_ids":["group_msg_1"],"_summary_of_message_ids":["msg_1","msg_2"],"has_reasoning":false,"id":"group_tool_summary_group_msg_1","index":1,"kind... (218 characters), got nothing #1281f29f9e994e58
-whole.turns[0].session.state.in_memory.messages[1].contents[0].additional_properties.fc_id: expected nothing, got "fc_1_0"
-whole.turns[0].session.state.in_memory.messages[1].contents[0].additional_properties.openai: expected nothing, got {"item_id":"fc_1_0"}
-whole.turns[0].session.state.in_memory.messages[1].contents[0].additional_properties.status: expected nothing, got "completed"
-whole.turns[0].session.state.in_memory.messages[1].contents[0].arguments: expected nothing, got "{\"city\":\"Bern\"}"
-whole.turns[0].session.state.in_memory.messages[1].contents[0].call_id: expected nothing, got "call_1_0"
-whole.turns[0].session.state.in_memory.messages[1].contents[0].hosted: expected nothing, got false
-whole.turns[0].session.state.in_memory.messages[1].contents[0].id: expected nothing, got "af-call-<id-1>"
-whole.turns[0].session.state.in_memory.messages[1].contents[0].name: expected nothing, got "get_weather"
-whole.turns[0].session.state.in_memory.messages[1].contents[0].status: expected nothing, got "completed"
-whole.turns[0].session.state.in_memory.messages[1].contents[0].text: expected "[Tool results: get_weather: Bern: sun]", got nothing
-whole.turns[0].session.state.in_memory.messages[1].contents[0].type: expected "text", got "function_call"
-whole.turns[0].session.state.in_memory.messages[1].message_id: expected "tool_summary_group_msg_1", got nothing
-whole.turns[0].session.state.in_memory.messages[2].additional_properties._exclude_reason: expected "tool_result_compaction", got nothing
-whole.turns[0].session.state.in_memory.messages[2].additional_properties._excluded: expected true, got nothing
-whole.turns[0].session.state.in_memory.messages[2].additional_properties._group: expected {"_summarized_by_summary_id":"tool_summary_group_msg_1","has_reasoning":false,"id":"group_msg_1","index":2,"kind":"tool_call","token_count":89,"token_count_basi... (165 characters), got nothing #b30266f25f65560c
-whole.turns[0].session.state.in_memory.messages[2].contents[0].arguments: expected "{\"city\":\"Bern\"}", got nothing
-whole.turns[0].session.state.in_memory.messages[2].contents[0].hosted: expected false, got nothing
-whole.turns[0].session.state.in_memory.messages[2].contents[0].items: expected nothing, got [{"additional_properties":{},"text":"Bern: sun","type":"text"}]
-whole.turns[0].session.state.in_memory.messages[2].contents[0].name: expected "get_weather", got nothing
-whole.turns[0].session.state.in_memory.messages[2].contents[0].result: expected nothing, got "Bern: sun"
-whole.turns[0].session.state.in_memory.messages[2].contents[0].status: expected "completed", got nothing
-whole.turns[0].session.state.in_memory.messages[2].contents[0].type: expected "function_call", got "function_result"
-whole.turns[0].session.state.in_memory.messages[2].message_id: expected "msg_1", got nothing
-whole.turns[0].session.state.in_memory.messages[2].role: expected "assistant", got "tool"
-whole.turns[0].session.state.in_memory.messages[3].additional_properties._exclude_reason: expected "tool_result_compaction", got nothing
-whole.turns[0].session.state.in_memory.messages[3].additional_properties._excluded: expected true, got nothing
-whole.turns[0].session.state.in_memory.messages[3].additional_properties._group: expected {"_summarized_by_summary_id":"tool_summary_group_msg_1","has_reasoning":false,"id":"group_msg_1","index":2,"kind":"tool_call","token_count":70,"token_count_basi... (165 characters), got nothing #4c182dc4b74dc0e0
-whole.turns[0].session.state.in_memory.messages[3].contents[0].additional_properties.fc_id: expected "fc_1_0", got "fc_2_0"
-whole.turns[0].session.state.in_memory.messages[3].contents[0].additional_properties.openai.item_id: expected "fc_1_0", got "fc_2_0"
-whole.turns[0].session.state.in_memory.messages[3].contents[0].arguments: expected nothing, got "{\"city\":\"Basel\"}"
-whole.turns[0].session.state.in_memory.messages[3].contents[0].call_id: expected "call_1_0", got "call_2_0"
-whole.turns[0].session.state.in_memory.messages[3].contents[0].hosted: expected nothing, got false
-whole.turns[0].session.state.in_memory.messages[3].contents[0].id: expected "af-call-<id-1>", got "af-call-<id-2>"
-whole.turns[0].session.state.in_memory.messages[3].contents[0].items: expected [{"additional_properties":{},"text":"Bern: sun","type":"text"}], got nothing
-whole.turns[0].session.state.in_memory.messages[3].contents[0].name: expected nothing, got "get_weather"
-whole.turns[0].session.state.in_memory.messages[3].contents[0].result: expected "Bern: sun", got nothing
-whole.turns[0].session.state.in_memory.messages[3].contents[0].status: expected nothing, got "completed"
-whole.turns[0].session.state.in_memory.messages[3].contents[0].type: expected "function_result", got "function_call"
-whole.turns[0].session.state.in_memory.messages[3].message_id: expected "msg_2", got nothing
-whole.turns[0].session.state.in_memory.messages[3].role: expected "tool", got "assistant"
-whole.turns[0].session.state.in_memory.messages[4].additional_properties._excluded: expected false, got nothing
-whole.turns[0].session.state.in_memory.messages[4].additional_properties._group: expected {"_summary_of_group_ids":["group_msg_3"],"_summary_of_message_ids":["msg_3","msg_4"],"has_reasoning":false,"id":"group_tool_summary_group_msg_3","index":3,"kind... (218 characters), got nothing #9c2985415da8548f
-whole.turns[0].session.state.in_memory.messages[4].contents[0].additional_properties.fc_id: expected nothing, got "fc_2_0"
-whole.turns[0].session.state.in_memory.messages[4].contents[0].additional_properties.openai: expected nothing, got {"item_id":"fc_2_0"}
-whole.turns[0].session.state.in_memory.messages[4].contents[0].additional_properties.status: expected nothing, got "completed"
-whole.turns[0].session.state.in_memory.messages[4].contents[0].call_id: expected nothing, got "call_2_0"
-whole.turns[0].session.state.in_memory.messages[4].contents[0].id: expected nothing, got "af-call-<id-2>"
-whole.turns[0].session.state.in_memory.messages[4].contents[0].items: expected nothing, got [{"additional_properties":{},"text":"Basel: rain","type":"text"}]
-whole.turns[0].session.state.in_memory.messages[4].contents[0].result: expected nothing, got "Basel: rain"
-whole.turns[0].session.state.in_memory.messages[4].contents[0].text: expected "[Tool results: get_weather: Basel: rain]", got nothing
-whole.turns[0].session.state.in_memory.messages[4].contents[0].type: expected "text", got "function_result"
-whole.turns[0].session.state.in_memory.messages[4].message_id: expected "tool_summary_group_msg_3", got nothing
-whole.turns[0].session.state.in_memory.messages[4].role: expected "assistant", got "tool"
-whole.turns[0].session.state.in_memory.messages[5].additional_properties._exclude_reason: expected "tool_result_compaction", got nothing
-whole.turns[0].session.state.in_memory.messages[5].additional_properties._excluded: expected true, got nothing
-whole.turns[0].session.state.in_memory.messages[5].additional_properties._group: expected {"_summarized_by_summary_id":"tool_summary_group_msg_3","has_reasoning":false,"id":"group_msg_3","index":4,"kind":"tool_call","token_count":90,"token_count_basi... (165 characters), got nothing #8fbe380e6937060c
-whole.turns[0].session.state.in_memory.messages[5].contents[0].additional_properties.fc_id: expected "fc_2_0", got "fc_3_0"
-whole.turns[0].session.state.in_memory.messages[5].contents[0].additional_properties.openai.item_id: expected "fc_2_0", got "fc_3_0"
-whole.turns[0].session.state.in_memory.messages[5].contents[0].arguments: expected "{\"city\":\"Basel\"}", got "{\"city\":\"Geneva\"}"
-whole.turns[0].session.state.in_memory.messages[5].contents[0].call_id: expected "call_2_0", got "call_3_0"
-whole.turns[0].session.state.in_memory.messages[5].contents[0].id: expected "af-call-<id-2>", got "af-call-<id-3>"
-whole.turns[0].session.state.in_memory.messages[5].message_id: expected "msg_3", got nothing
-whole.turns[0].session.state.in_memory.messages[6].additional_properties._exclude_reason: expected "tool_result_compaction", got nothing
-whole.turns[0].session.state.in_memory.messages[6].additional_properties._excluded: expected true, got nothing
-whole.turns[0].session.state.in_memory.messages[6].additional_properties._group: expected {"_summarized_by_summary_id":"tool_summary_group_msg_3","has_reasoning":false,"id":"group_msg_3","index":4,"kind":"tool_call","token_count":70,"token_count_basi... (165 characters), got nothing #f46cb86c49a8efe6
-whole.turns[0].session.state.in_memory.messages[6].contents[0].additional_properties.fc_id: expected "fc_2_0", got "fc_3_0"
-whole.turns[0].session.state.in_memory.messages[6].contents[0].additional_properties.openai.item_id: expected "fc_2_0", got "fc_3_0"
-whole.turns[0].session.state.in_memory.messages[6].contents[0].call_id: expected "call_2_0", got "call_3_0"
-whole.turns[0].session.state.in_memory.messages[6].contents[0].id: expected "af-call-<id-2>", got "af-call-<id-3>"
-whole.turns[0].session.state.in_memory.messages[6].contents[0].items[0].text: expected "Basel: rain", got "Geneva: snow"
-whole.turns[0].session.state.in_memory.messages[6].contents[0].result: expected "Basel: rain", got "Geneva: snow"
-whole.turns[0].session.state.in_memory.messages[6].message_id: expected "msg_4", got nothing
-whole.turns[0].session.state.in_memory.messages[7].additional_properties._excluded: expected false, got nothing
-whole.turns[0].session.state.in_memory.messages[7].additional_properties._group: expected {"_summary_of_group_ids":["group_msg_6"],"_summary_of_message_ids":["msg_6","msg_7"],"has_reasoning":false,"id":"group_tool_summary_group_msg_6","index":5,"kind... (218 characters), got nothing #be4676c7de8bbae5
-whole.turns[0].session.state.in_memory.messages[7].contents[0].additional_properties.fc_id: expected nothing, got "fc_4_0"
-whole.turns[0].session.state.in_memory.messages[7].contents[0].additional_properties.openai: expected nothing, got {"item_id":"fc_4_0"}
-whole.turns[0].session.state.in_memory.messages[7].contents[0].additional_properties.status: expected nothing, got "completed"
-whole.turns[0].session.state.in_memory.messages[7].contents[0].arguments: expected nothing, got "{\"city\":\"Zurich\"}"
-whole.turns[0].session.state.in_memory.messages[7].contents[0].call_id: expected nothing, got "call_4_0"
-whole.turns[0].session.state.in_memory.messages[7].contents[0].hosted: expected nothing, got false
-whole.turns[0].session.state.in_memory.messages[7].contents[0].id: expected nothing, got "af-call-<id-4>"
-whole.turns[0].session.state.in_memory.messages[7].contents[0].name: expected nothing, got "get_weather"
-whole.turns[0].session.state.in_memory.messages[7].contents[0].status: expected nothing, got "completed"
-whole.turns[0].session.state.in_memory.messages[7].contents[0].text: expected "[Tool results: get_weather: Geneva: snow]", got nothing
-whole.turns[0].session.state.in_memory.messages[7].contents[0].type: expected "text", got "function_call"
-whole.turns[0].session.state.in_memory.messages[7].message_id: expected "tool_summary_group_msg_6", got nothing
-whole.turns[0].session.state.in_memory.messages[8].additional_properties._exclude_reason: expected "tool_result_compaction", got nothing
-whole.turns[0].session.state.in_memory.messages[8].additional_properties._excluded: expected true, got nothing
-whole.turns[0].session.state.in_memory.messages[8].additional_properties._group: expected {"_summarized_by_summary_id":"tool_summary_group_msg_6","has_reasoning":false,"id":"group_msg_6","index":6,"kind":"tool_call","token_count":90,"token_count_basi... (165 characters), got nothing #3fa2ff04b22db098
-whole.turns[0].session.state.in_memory.messages[8].contents[0].additional_properties.fc_id: expected "fc_3_0", got "fc_4_0"
-whole.turns[0].session.state.in_memory.messages[8].contents[0].additional_properties.openai.item_id: expected "fc_3_0", got "fc_4_0"
-whole.turns[0].session.state.in_memory.messages[8].contents[0].arguments: expected "{\"city\":\"Geneva\"}", got nothing
-whole.turns[0].session.state.in_memory.messages[8].contents[0].call_id: expected "call_3_0", got "call_4_0"
-whole.turns[0].session.state.in_memory.messages[8].contents[0].hosted: expected false, got nothing
-whole.turns[0].session.state.in_memory.messages[8].contents[0].id: expected "af-call-<id-3>", got "af-call-<id-4>"
-whole.turns[0].session.state.in_memory.messages[8].contents[0].items: expected nothing, got [{"additional_properties":{},"text":"Zurich: fog","type":"text"}]
-whole.turns[0].session.state.in_memory.messages[8].contents[0].name: expected "get_weather", got nothing
-whole.turns[0].session.state.in_memory.messages[8].contents[0].result: expected nothing, got "Zurich: fog"
-whole.turns[0].session.state.in_memory.messages[8].contents[0].status: expected "completed", got nothing
-whole.turns[0].session.state.in_memory.messages[8].contents[0].type: expected "function_call", got "function_result"
-whole.turns[0].session.state.in_memory.messages[8].message_id: expected "msg_6", got nothing
-whole.turns[0].session.state.in_memory.messages[8].role: expected "assistant", got "tool"
-whole.turns[0].session.state.in_memory.messages[9].additional_properties._exclude_reason: expected "tool_result_compaction", got nothing
-whole.turns[0].session.state.in_memory.messages[9].additional_properties._excluded: expected true, got nothing
-whole.turns[0].session.state.in_memory.messages[9].additional_properties._group: expected {"_summarized_by_summary_id":"tool_summary_group_msg_6","has_reasoning":false,"id":"group_msg_6","index":6,"kind":"tool_call","token_count":70,"token_count_basi... (165 characters), got nothing #413ec53f98f5f26a
-whole.turns[0].session.state.in_memory.messages[9].contents[0].additional_properties.fc_id: expected "fc_3_0", got "fc_5_0"
-whole.turns[0].session.state.in_memory.messages[9].contents[0].additional_properties.openai.item_id: expected "fc_3_0", got "fc_5_0"
-whole.turns[0].session.state.in_memory.messages[9].contents[0].arguments: expected nothing, got "{\"city\":\"Lugano\"}"
-whole.turns[0].session.state.in_memory.messages[9].contents[0].call_id: expected "call_3_0", got "call_5_0"
-whole.turns[0].session.state.in_memory.messages[9].contents[0].hosted: expected nothing, got false
-whole.turns[0].session.state.in_memory.messages[9].contents[0].id: expected "af-call-<id-3>", got "af-call-<id-5>"
-whole.turns[0].session.state.in_memory.messages[9].contents[0].items: expected [{"additional_properties":{},"text":"Geneva: snow","type":"text"}], got nothing
-whole.turns[0].session.state.in_memory.messages[9].contents[0].name: expected nothing, got "get_weather"
-whole.turns[0].session.state.in_memory.messages[9].contents[0].result: expected "Geneva: snow", got nothing
-whole.turns[0].session.state.in_memory.messages[9].contents[0].status: expected nothing, got "completed"
-whole.turns[0].session.state.in_memory.messages[9].contents[0].type: expected "function_result", got "function_call"
-whole.turns[0].session.state.in_memory.messages[9].message_id: expected "msg_7", got nothing
-whole.turns[0].session.state.in_memory.messages[9].role: expected "tool", got "assistant"
-whole.turns[0].session.state.in_memory.messages[10].additional_properties._excluded: expected false, got nothing
-whole.turns[0].session.state.in_memory.messages[10].additional_properties._group: expected {"_summary_of_group_ids":["group_msg_9"],"_summary_of_message_ids":["msg_9","msg_10"],"has_reasoning":false,"id":"group_tool_summary_group_msg_9","index":7,"kin... (219 characters), got nothing #d661e0e8b9f3f478
-whole.turns[0].session.state.in_memory.messages[10].contents[0].additional_properties.fc_id: expected nothing, got "fc_5_0"
-whole.turns[0].session.state.in_memory.messages[10].contents[0].additional_properties.openai: expected nothing, got {"item_id":"fc_5_0"}
-whole.turns[0].session.state.in_memory.messages[10].contents[0].additional_properties.status: expected nothing, got "completed"
-whole.turns[0].session.state.in_memory.messages[10].contents[0].call_id: expected nothing, got "call_5_0"
-whole.turns[0].session.state.in_memory.messages[10].contents[0].id: expected nothing, got "af-call-<id-5>"
-whole.turns[0].session.state.in_memory.messages[10].contents[0].items: expected nothing, got [{"additional_properties":{},"text":"Lugano: wind","type":"text"}]
-whole.turns[0].session.state.in_memory.messages[10].contents[0].result: expected nothing, got "Lugano: wind"
-whole.turns[0].session.state.in_memory.messages[10].contents[0].text: expected "[Tool results: get_weather: Zurich: fog]", got nothing
-whole.turns[0].session.state.in_memory.messages[10].contents[0].type: expected "text", got "function_result"
-whole.turns[0].session.state.in_memory.messages[10].message_id: expected "tool_summary_group_msg_9", got nothing
-whole.turns[0].session.state.in_memory.messages[10].role: expected "assistant", got "tool"
-whole.turns[0].session.state.in_memory.messages[11].additional_properties._exclude_reason: expected "tool_result_compaction", got nothing
-whole.turns[0].session.state.in_memory.messages[11].additional_properties._excluded: expected true, got nothing
-whole.turns[0].session.state.in_memory.messages[11].additional_properties._group: expected {"_summarized_by_summary_id":"tool_summary_group_msg_9","has_reasoning":false,"id":"group_msg_9","index":8,"kind":"tool_call","token_count":90,"token_count_basi... (165 characters), got nothing #5f1f45e03d530c04
-whole.turns[0].session.state.in_memory.messages[11].contents[0].additional_properties.fc_id: expected "fc_4_0", got nothing
-whole.turns[0].session.state.in_memory.messages[11].contents[0].additional_properties.logprobs: expected nothing, got []
-whole.turns[0].session.state.in_memory.messages[11].contents[0].additional_properties.openai.item_id: expected "fc_4_0", got nothing
-whole.turns[0].session.state.in_memory.messages[11].contents[0].additional_properties.openai.logprobs: expected nothing, got []
-whole.turns[0].session.state.in_memory.messages[11].contents[0].additional_properties.status: expected "completed", got nothing
-whole.turns[0].session.state.in_memory.messages[11].contents[0].arguments: expected "{\"city\":\"Zurich\"}", got nothing
-whole.turns[0].session.state.in_memory.messages[11].contents[0].call_id: expected "call_4_0", got nothing
-whole.turns[0].session.state.in_memory.messages[11].contents[0].hosted: expected false, got nothing
-whole.turns[0].session.state.in_memory.messages[11].contents[0].id: expected "af-call-<id-4>", got nothing
-whole.turns[0].session.state.in_memory.messages[11].contents[0].name: expected "get_weather", got nothing
-whole.turns[0].session.state.in_memory.messages[11].contents[0].status: expected "completed", got nothing
-whole.turns[0].session.state.in_memory.messages[11].contents[0].text: expected nothing, got "Bern."
-whole.turns[0].session.state.in_memory.messages[11].contents[0].type: expected "function_call", got "text"
-whole.turns[0].session.state.in_memory.messages[11].message_id: expected "msg_9", got "msg_6_0"
-whole.turns[0].session.state.in_memory.messages[12]: expected {"additional_properties":{"_exclude_reason":"tool_result_compaction","_excluded":true,"_group":{"_summarized_by_summary_id":"tool_summary_group_msg_9","has_reas... (618 characters), got nothing #8660b14a85df9a31
-whole.turns[0].session.state.in_memory.messages[13]: expected {"additional_properties":{"_excluded":false,"_group":{"has_reasoning":false,"id":"group_msg_12","index":9,"kind":"tool_call","token_count":90,"token_count_basis... (521 characters), got nothing #292e7c2874e27904
-whole.turns[0].session.state.in_memory.messages[14]: expected {"additional_properties":{"_excluded":false,"_group":{"has_reasoning":false,"id":"group_msg_12","index":9,"kind":"tool_call","token_count":71,"token_count_basis... (524 characters), got nothing #9daefd90e932670b
-whole.turns[0].session.state.in_memory.messages[15]: expected {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Bern.","type":"te... (225 characters), got nothing #455530ce6ef9879f
-whole.turns[1].session.state.in_memory.messages[1].additional_properties._excluded: expected false, got nothing
-whole.turns[1].session.state.in_memory.messages[1].additional_properties._group: expected {"_summary_of_group_ids":["group_msg_1"],"_summary_of_message_ids":["msg_1","msg_2"],"has_reasoning":false,"id":"group_tool_summary_group_msg_1","index":1,"kind... (218 characters), got nothing #1281f29f9e994e58
-whole.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.fc_id: expected nothing, got "fc_1_0"
-whole.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.openai: expected nothing, got {"item_id":"fc_1_0"}
-whole.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.status: expected nothing, got "completed"
-whole.turns[1].session.state.in_memory.messages[1].contents[0].arguments: expected nothing, got "{\"city\":\"Bern\"}"
-whole.turns[1].session.state.in_memory.messages[1].contents[0].call_id: expected nothing, got "call_1_0"
-whole.turns[1].session.state.in_memory.messages[1].contents[0].hosted: expected nothing, got false
-whole.turns[1].session.state.in_memory.messages[1].contents[0].id: expected nothing, got "af-call-<id-1>"
-whole.turns[1].session.state.in_memory.messages[1].contents[0].name: expected nothing, got "get_weather"
-whole.turns[1].session.state.in_memory.messages[1].contents[0].status: expected nothing, got "completed"
-whole.turns[1].session.state.in_memory.messages[1].contents[0].text: expected "[Tool results: get_weather: Bern: sun]", got nothing
-whole.turns[1].session.state.in_memory.messages[1].contents[0].type: expected "text", got "function_call"
-whole.turns[1].session.state.in_memory.messages[1].message_id: expected "tool_summary_group_msg_1", got nothing
-whole.turns[1].session.state.in_memory.messages[2].additional_properties._exclude_reason: expected "tool_result_compaction", got nothing
-whole.turns[1].session.state.in_memory.messages[2].additional_properties._excluded: expected true, got nothing
-whole.turns[1].session.state.in_memory.messages[2].additional_properties._group: expected {"_summarized_by_summary_id":"tool_summary_group_msg_1","has_reasoning":false,"id":"group_msg_1","index":2,"kind":"tool_call","token_count":89,"token_count_basi... (165 characters), got nothing #b30266f25f65560c
-whole.turns[1].session.state.in_memory.messages[2].contents[0].arguments: expected "{\"city\":\"Bern\"}", got nothing
-whole.turns[1].session.state.in_memory.messages[2].contents[0].hosted: expected false, got nothing
-whole.turns[1].session.state.in_memory.messages[2].contents[0].items: expected nothing, got [{"additional_properties":{},"text":"Bern: sun","type":"text"}]
-whole.turns[1].session.state.in_memory.messages[2].contents[0].name: expected "get_weather", got nothing
-whole.turns[1].session.state.in_memory.messages[2].contents[0].result: expected nothing, got "Bern: sun"
-whole.turns[1].session.state.in_memory.messages[2].contents[0].status: expected "completed", got nothing
-whole.turns[1].session.state.in_memory.messages[2].contents[0].type: expected "function_call", got "function_result"
-whole.turns[1].session.state.in_memory.messages[2].message_id: expected "msg_1", got nothing
-whole.turns[1].session.state.in_memory.messages[2].role: expected "assistant", got "tool"
-whole.turns[1].session.state.in_memory.messages[3].additional_properties._exclude_reason: expected "tool_result_compaction", got nothing
-whole.turns[1].session.state.in_memory.messages[3].additional_properties._excluded: expected true, got nothing
-whole.turns[1].session.state.in_memory.messages[3].additional_properties._group: expected {"_summarized_by_summary_id":"tool_summary_group_msg_1","has_reasoning":false,"id":"group_msg_1","index":2,"kind":"tool_call","token_count":70,"token_count_basi... (165 characters), got nothing #4c182dc4b74dc0e0
-whole.turns[1].session.state.in_memory.messages[3].contents[0].additional_properties.fc_id: expected "fc_1_0", got "fc_2_0"
-whole.turns[1].session.state.in_memory.messages[3].contents[0].additional_properties.openai.item_id: expected "fc_1_0", got "fc_2_0"
-whole.turns[1].session.state.in_memory.messages[3].contents[0].arguments: expected nothing, got "{\"city\":\"Basel\"}"
-whole.turns[1].session.state.in_memory.messages[3].contents[0].call_id: expected "call_1_0", got "call_2_0"
-whole.turns[1].session.state.in_memory.messages[3].contents[0].hosted: expected nothing, got false
-whole.turns[1].session.state.in_memory.messages[3].contents[0].id: expected "af-call-<id-1>", got "af-call-<id-2>"
-whole.turns[1].session.state.in_memory.messages[3].contents[0].items: expected [{"additional_properties":{},"text":"Bern: sun","type":"text"}], got nothing
-whole.turns[1].session.state.in_memory.messages[3].contents[0].name: expected nothing, got "get_weather"
-whole.turns[1].session.state.in_memory.messages[3].contents[0].result: expected "Bern: sun", got nothing
-whole.turns[1].session.state.in_memory.messages[3].contents[0].status: expected nothing, got "completed"
-whole.turns[1].session.state.in_memory.messages[3].contents[0].type: expected "function_result", got "function_call"
-whole.turns[1].session.state.in_memory.messages[3].message_id: expected "msg_2", got nothing
-whole.turns[1].session.state.in_memory.messages[3].role: expected "tool", got "assistant"
-whole.turns[1].session.state.in_memory.messages[4].additional_properties._excluded: expected false, got nothing
-whole.turns[1].session.state.in_memory.messages[4].additional_properties._group: expected {"_summary_of_group_ids":["group_msg_3"],"_summary_of_message_ids":["msg_3","msg_4"],"has_reasoning":false,"id":"group_tool_summary_group_msg_3","index":3,"kind... (218 characters), got nothing #9c2985415da8548f
-whole.turns[1].session.state.in_memory.messages[4].contents[0].additional_properties.fc_id: expected nothing, got "fc_2_0"
-whole.turns[1].session.state.in_memory.messages[4].contents[0].additional_properties.openai: expected nothing, got {"item_id":"fc_2_0"}
-whole.turns[1].session.state.in_memory.messages[4].contents[0].additional_properties.status: expected nothing, got "completed"
-whole.turns[1].session.state.in_memory.messages[4].contents[0].call_id: expected nothing, got "call_2_0"
-whole.turns[1].session.state.in_memory.messages[4].contents[0].id: expected nothing, got "af-call-<id-2>"
-whole.turns[1].session.state.in_memory.messages[4].contents[0].items: expected nothing, got [{"additional_properties":{},"text":"Basel: rain","type":"text"}]
-whole.turns[1].session.state.in_memory.messages[4].contents[0].result: expected nothing, got "Basel: rain"
-whole.turns[1].session.state.in_memory.messages[4].contents[0].text: expected "[Tool results: get_weather: Basel: rain]", got nothing
-whole.turns[1].session.state.in_memory.messages[4].contents[0].type: expected "text", got "function_result"
-whole.turns[1].session.state.in_memory.messages[4].message_id: expected "tool_summary_group_msg_3", got nothing
-whole.turns[1].session.state.in_memory.messages[4].role: expected "assistant", got "tool"
-whole.turns[1].session.state.in_memory.messages[5].additional_properties._exclude_reason: expected "tool_result_compaction", got nothing
-whole.turns[1].session.state.in_memory.messages[5].additional_properties._excluded: expected true, got nothing
-whole.turns[1].session.state.in_memory.messages[5].additional_properties._group: expected {"_summarized_by_summary_id":"tool_summary_group_msg_3","has_reasoning":false,"id":"group_msg_3","index":4,"kind":"tool_call","token_count":90,"token_count_basi... (165 characters), got nothing #8fbe380e6937060c
-whole.turns[1].session.state.in_memory.messages[5].contents[0].additional_properties.fc_id: expected "fc_2_0", got "fc_3_0"
-whole.turns[1].session.state.in_memory.messages[5].contents[0].additional_properties.openai.item_id: expected "fc_2_0", got "fc_3_0"
-whole.turns[1].session.state.in_memory.messages[5].contents[0].arguments: expected "{\"city\":\"Basel\"}", got "{\"city\":\"Geneva\"}"
-whole.turns[1].session.state.in_memory.messages[5].contents[0].call_id: expected "call_2_0", got "call_3_0"
-whole.turns[1].session.state.in_memory.messages[5].contents[0].id: expected "af-call-<id-2>", got "af-call-<id-3>"
-whole.turns[1].session.state.in_memory.messages[5].message_id: expected "msg_3", got nothing
-whole.turns[1].session.state.in_memory.messages[6].additional_properties._exclude_reason: expected "tool_result_compaction", got nothing
-whole.turns[1].session.state.in_memory.messages[6].additional_properties._excluded: expected true, got nothing
-whole.turns[1].session.state.in_memory.messages[6].additional_properties._group: expected {"_summarized_by_summary_id":"tool_summary_group_msg_3","has_reasoning":false,"id":"group_msg_3","index":4,"kind":"tool_call","token_count":70,"token_count_basi... (165 characters), got nothing #f46cb86c49a8efe6
-whole.turns[1].session.state.in_memory.messages[6].contents[0].additional_properties.fc_id: expected "fc_2_0", got "fc_3_0"
-whole.turns[1].session.state.in_memory.messages[6].contents[0].additional_properties.openai.item_id: expected "fc_2_0", got "fc_3_0"
-whole.turns[1].session.state.in_memory.messages[6].contents[0].call_id: expected "call_2_0", got "call_3_0"
-whole.turns[1].session.state.in_memory.messages[6].contents[0].id: expected "af-call-<id-2>", got "af-call-<id-3>"
-whole.turns[1].session.state.in_memory.messages[6].contents[0].items[0].text: expected "Basel: rain", got "Geneva: snow"
-whole.turns[1].session.state.in_memory.messages[6].contents[0].result: expected "Basel: rain", got "Geneva: snow"
-whole.turns[1].session.state.in_memory.messages[6].message_id: expected "msg_4", got nothing
-whole.turns[1].session.state.in_memory.messages[7].additional_properties._excluded: expected false, got nothing
-whole.turns[1].session.state.in_memory.messages[7].additional_properties._group: expected {"_summary_of_group_ids":["group_msg_6"],"_summary_of_message_ids":["msg_6","msg_7"],"has_reasoning":false,"id":"group_tool_summary_group_msg_6","index":5,"kind... (218 characters), got nothing #be4676c7de8bbae5
-whole.turns[1].session.state.in_memory.messages[7].contents[0].additional_properties.fc_id: expected nothing, got "fc_4_0"
-whole.turns[1].session.state.in_memory.messages[7].contents[0].additional_properties.openai: expected nothing, got {"item_id":"fc_4_0"}
-whole.turns[1].session.state.in_memory.messages[7].contents[0].additional_properties.status: expected nothing, got "completed"
-whole.turns[1].session.state.in_memory.messages[7].contents[0].arguments: expected nothing, got "{\"city\":\"Zurich\"}"
-whole.turns[1].session.state.in_memory.messages[7].contents[0].call_id: expected nothing, got "call_4_0"
-whole.turns[1].session.state.in_memory.messages[7].contents[0].hosted: expected nothing, got false
-whole.turns[1].session.state.in_memory.messages[7].contents[0].id: expected nothing, got "af-call-<id-4>"
-whole.turns[1].session.state.in_memory.messages[7].contents[0].name: expected nothing, got "get_weather"
-whole.turns[1].session.state.in_memory.messages[7].contents[0].status: expected nothing, got "completed"
-whole.turns[1].session.state.in_memory.messages[7].contents[0].text: expected "[Tool results: get_weather: Geneva: snow]", got nothing
-whole.turns[1].session.state.in_memory.messages[7].contents[0].type: expected "text", got "function_call"
-whole.turns[1].session.state.in_memory.messages[7].message_id: expected "tool_summary_group_msg_6", got nothing
-whole.turns[1].session.state.in_memory.messages[8].additional_properties._exclude_reason: expected "tool_result_compaction", got nothing
-whole.turns[1].session.state.in_memory.messages[8].additional_properties._excluded: expected true, got nothing
-whole.turns[1].session.state.in_memory.messages[8].additional_properties._group: expected {"_summarized_by_summary_id":"tool_summary_group_msg_6","has_reasoning":false,"id":"group_msg_6","index":6,"kind":"tool_call","token_count":90,"token_count_basi... (165 characters), got nothing #3fa2ff04b22db098
-whole.turns[1].session.state.in_memory.messages[8].contents[0].additional_properties.fc_id: expected "fc_3_0", got "fc_4_0"
-whole.turns[1].session.state.in_memory.messages[8].contents[0].additional_properties.openai.item_id: expected "fc_3_0", got "fc_4_0"
-whole.turns[1].session.state.in_memory.messages[8].contents[0].arguments: expected "{\"city\":\"Geneva\"}", got nothing
-whole.turns[1].session.state.in_memory.messages[8].contents[0].call_id: expected "call_3_0", got "call_4_0"
-whole.turns[1].session.state.in_memory.messages[8].contents[0].hosted: expected false, got nothing
-whole.turns[1].session.state.in_memory.messages[8].contents[0].id: expected "af-call-<id-3>", got "af-call-<id-4>"
-whole.turns[1].session.state.in_memory.messages[8].contents[0].items: expected nothing, got [{"additional_properties":{},"text":"Zurich: fog","type":"text"}]
-whole.turns[1].session.state.in_memory.messages[8].contents[0].name: expected "get_weather", got nothing
-whole.turns[1].session.state.in_memory.messages[8].contents[0].result: expected nothing, got "Zurich: fog"
-whole.turns[1].session.state.in_memory.messages[8].contents[0].status: expected "completed", got nothing
-whole.turns[1].session.state.in_memory.messages[8].contents[0].type: expected "function_call", got "function_result"
-whole.turns[1].session.state.in_memory.messages[8].message_id: expected "msg_6", got nothing
-whole.turns[1].session.state.in_memory.messages[8].role: expected "assistant", got "tool"
-whole.turns[1].session.state.in_memory.messages[9].additional_properties._exclude_reason: expected "tool_result_compaction", got nothing
-whole.turns[1].session.state.in_memory.messages[9].additional_properties._excluded: expected true, got nothing
-whole.turns[1].session.state.in_memory.messages[9].additional_properties._group: expected {"_summarized_by_summary_id":"tool_summary_group_msg_6","has_reasoning":false,"id":"group_msg_6","index":6,"kind":"tool_call","token_count":70,"token_count_basi... (165 characters), got nothing #413ec53f98f5f26a
-whole.turns[1].session.state.in_memory.messages[9].contents[0].additional_properties.fc_id: expected "fc_3_0", got "fc_5_0"
-whole.turns[1].session.state.in_memory.messages[9].contents[0].additional_properties.openai.item_id: expected "fc_3_0", got "fc_5_0"
-whole.turns[1].session.state.in_memory.messages[9].contents[0].arguments: expected nothing, got "{\"city\":\"Lugano\"}"
-whole.turns[1].session.state.in_memory.messages[9].contents[0].call_id: expected "call_3_0", got "call_5_0"
-whole.turns[1].session.state.in_memory.messages[9].contents[0].hosted: expected nothing, got false
-whole.turns[1].session.state.in_memory.messages[9].contents[0].id: expected "af-call-<id-3>", got "af-call-<id-5>"
-whole.turns[1].session.state.in_memory.messages[9].contents[0].items: expected [{"additional_properties":{},"text":"Geneva: snow","type":"text"}], got nothing
-whole.turns[1].session.state.in_memory.messages[9].contents[0].name: expected nothing, got "get_weather"
-whole.turns[1].session.state.in_memory.messages[9].contents[0].result: expected "Geneva: snow", got nothing
-whole.turns[1].session.state.in_memory.messages[9].contents[0].status: expected nothing, got "completed"
-whole.turns[1].session.state.in_memory.messages[9].contents[0].type: expected "function_result", got "function_call"
-whole.turns[1].session.state.in_memory.messages[9].message_id: expected "msg_7", got nothing
-whole.turns[1].session.state.in_memory.messages[9].role: expected "tool", got "assistant"
-whole.turns[1].session.state.in_memory.messages[10].additional_properties._excluded: expected false, got nothing
-whole.turns[1].session.state.in_memory.messages[10].additional_properties._group: expected {"_summary_of_group_ids":["group_msg_9"],"_summary_of_message_ids":["msg_9","msg_10"],"has_reasoning":false,"id":"group_tool_summary_group_msg_9","index":7,"kin... (219 characters), got nothing #d661e0e8b9f3f478
-whole.turns[1].session.state.in_memory.messages[10].contents[0].additional_properties.fc_id: expected nothing, got "fc_5_0"
-whole.turns[1].session.state.in_memory.messages[10].contents[0].additional_properties.openai: expected nothing, got {"item_id":"fc_5_0"}
-whole.turns[1].session.state.in_memory.messages[10].contents[0].additional_properties.status: expected nothing, got "completed"
-whole.turns[1].session.state.in_memory.messages[10].contents[0].call_id: expected nothing, got "call_5_0"
-whole.turns[1].session.state.in_memory.messages[10].contents[0].id: expected nothing, got "af-call-<id-5>"
-whole.turns[1].session.state.in_memory.messages[10].contents[0].items: expected nothing, got [{"additional_properties":{},"text":"Lugano: wind","type":"text"}]
-whole.turns[1].session.state.in_memory.messages[10].contents[0].result: expected nothing, got "Lugano: wind"
-whole.turns[1].session.state.in_memory.messages[10].contents[0].text: expected "[Tool results: get_weather: Zurich: fog]", got nothing
-whole.turns[1].session.state.in_memory.messages[10].contents[0].type: expected "text", got "function_result"
-whole.turns[1].session.state.in_memory.messages[10].message_id: expected "tool_summary_group_msg_9", got nothing
-whole.turns[1].session.state.in_memory.messages[10].role: expected "assistant", got "tool"
-whole.turns[1].session.state.in_memory.messages[11].additional_properties._exclude_reason: expected "tool_result_compaction", got nothing
-whole.turns[1].session.state.in_memory.messages[11].additional_properties._excluded: expected true, got nothing
-whole.turns[1].session.state.in_memory.messages[11].additional_properties._group: expected {"_summarized_by_summary_id":"tool_summary_group_msg_9","has_reasoning":false,"id":"group_msg_9","index":8,"kind":"tool_call","token_count":90,"token_count_basi... (165 characters), got nothing #5f1f45e03d530c04
-whole.turns[1].session.state.in_memory.messages[11].contents[0].additional_properties.fc_id: expected "fc_4_0", got nothing
-whole.turns[1].session.state.in_memory.messages[11].contents[0].additional_properties.logprobs: expected nothing, got []
-whole.turns[1].session.state.in_memory.messages[11].contents[0].additional_properties.openai.item_id: expected "fc_4_0", got nothing
-whole.turns[1].session.state.in_memory.messages[11].contents[0].additional_properties.openai.logprobs: expected nothing, got []
-whole.turns[1].session.state.in_memory.messages[11].contents[0].additional_properties.status: expected "completed", got nothing
-whole.turns[1].session.state.in_memory.messages[11].contents[0].arguments: expected "{\"city\":\"Zurich\"}", got nothing
-whole.turns[1].session.state.in_memory.messages[11].contents[0].call_id: expected "call_4_0", got nothing
-whole.turns[1].session.state.in_memory.messages[11].contents[0].hosted: expected false, got nothing
-whole.turns[1].session.state.in_memory.messages[11].contents[0].id: expected "af-call-<id-4>", got nothing
-whole.turns[1].session.state.in_memory.messages[11].contents[0].name: expected "get_weather", got nothing
-whole.turns[1].session.state.in_memory.messages[11].contents[0].status: expected "completed", got nothing
-whole.turns[1].session.state.in_memory.messages[11].contents[0].text: expected nothing, got "Bern."
-whole.turns[1].session.state.in_memory.messages[11].contents[0].type: expected "function_call", got "text"
-whole.turns[1].session.state.in_memory.messages[11].message_id: expected "msg_9", got "msg_6_0"
-whole.turns[1].session.state.in_memory.messages[12].additional_properties._exclude_reason: expected "tool_result_compaction", got nothing
-whole.turns[1].session.state.in_memory.messages[12].additional_properties._excluded: expected true, got nothing
-whole.turns[1].session.state.in_memory.messages[12].additional_properties._group: expected {"_summarized_by_summary_id":"tool_summary_group_msg_9","has_reasoning":false,"id":"group_msg_9","index":8,"kind":"tool_call","token_count":70,"token_count_basi... (165 characters), got nothing #708c04630ceeb5ee
-whole.turns[1].session.state.in_memory.messages[12].author_name: expected "UnnamedAgent", got nothing
-whole.turns[1].session.state.in_memory.messages[12].contents[0].additional_properties.fc_id: expected "fc_4_0", got nothing
-whole.turns[1].session.state.in_memory.messages[12].contents[0].additional_properties.openai: expected {"item_id":"fc_4_0"}, got nothing
-whole.turns[1].session.state.in_memory.messages[12].contents[0].additional_properties.status: expected "completed", got nothing
-whole.turns[1].session.state.in_memory.messages[12].contents[0].call_id: expected "call_4_0", got nothing
-whole.turns[1].session.state.in_memory.messages[12].contents[0].id: expected "af-call-<id-4>", got nothing
-whole.turns[1].session.state.in_memory.messages[12].contents[0].items: expected [{"additional_properties":{},"text":"Zurich: fog","type":"text"}], got nothing
-whole.turns[1].session.state.in_memory.messages[12].contents[0].result: expected "Zurich: fog", got nothing
-whole.turns[1].session.state.in_memory.messages[12].contents[0].text: expected nothing, got "Thanks."
-whole.turns[1].session.state.in_memory.messages[12].contents[0].type: expected "function_result", got "text"
-whole.turns[1].session.state.in_memory.messages[12].message_id: expected "msg_10", got nothing
-whole.turns[1].session.state.in_memory.messages[12].role: expected "tool", got "user"
+whole.turns[0].session.state.in_memory.messages[1].additional_properties._group._summary_of_message_ids[0]: expected "msg_1", got "msg_1-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[1].additional_properties._group._summary_of_message_ids[1]: expected "msg_2", got "msg_2-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[1].message_id: expected "tool_summary_group_msg_1", got "tool_summary_group_msg_1-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[2].additional_properties._group._summarized_by_summary_id: expected "tool_summary_group_msg_1", got "tool_summary_group_msg_1-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[2].message_id: expected "msg_1", got "msg_1-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[3].additional_properties._group._summarized_by_summary_id: expected "tool_summary_group_msg_1", got "tool_summary_group_msg_1-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[3].message_id: expected "msg_2", got "msg_2-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[4].additional_properties._group._summary_of_message_ids[0]: expected "msg_3", got "msg_3-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[4].additional_properties._group._summary_of_message_ids[1]: expected "msg_4", got "msg_4-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[4].message_id: expected "tool_summary_group_msg_3", got "tool_summary_group_msg_3-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[5].additional_properties._group._summarized_by_summary_id: expected "tool_summary_group_msg_3", got "tool_summary_group_msg_3-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[5].message_id: expected "msg_3", got "msg_3-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[6].additional_properties._group._summarized_by_summary_id: expected "tool_summary_group_msg_3", got "tool_summary_group_msg_3-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[6].message_id: expected "msg_4", got "msg_4-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[7].additional_properties._group._summary_of_message_ids[0]: expected "msg_6", got "msg_6-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[7].additional_properties._group._summary_of_message_ids[1]: expected "msg_7", got "msg_7-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[7].message_id: expected "tool_summary_group_msg_6", got "tool_summary_group_msg_6-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[8].additional_properties._group._summarized_by_summary_id: expected "tool_summary_group_msg_6", got "tool_summary_group_msg_6-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[8].message_id: expected "msg_6", got "msg_6-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[9].additional_properties._group._summarized_by_summary_id: expected "tool_summary_group_msg_6", got "tool_summary_group_msg_6-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[9].message_id: expected "msg_7", got "msg_7-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[10].additional_properties._group._summary_of_message_ids[0]: expected "msg_9", got "msg_9-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[10].additional_properties._group._summary_of_message_ids[1]: expected "msg_10", got "msg_10-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[10].message_id: expected "tool_summary_group_msg_9", got "tool_summary_group_msg_9-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[11].additional_properties._group._summarized_by_summary_id: expected "tool_summary_group_msg_9", got "tool_summary_group_msg_9-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[11].message_id: expected "msg_9", got "msg_9-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[12].additional_properties._group._summarized_by_summary_id: expected "tool_summary_group_msg_9", got "tool_summary_group_msg_9-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[12].message_id: expected "msg_10", got "msg_10-<_summary_of_message_ids-1>"
+whole.turns[0].session.state.in_memory.messages[13].additional_properties._excluded: expected false, got nothing
+whole.turns[0].session.state.in_memory.messages[13].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_12","index":9,"kind":"tool_call","token_count":90,"token_count_basis":2}, got nothing
+whole.turns[0].session.state.in_memory.messages[13].message_id: expected "msg_12", got nothing
+whole.turns[0].session.state.in_memory.messages[14].additional_properties._excluded: expected false, got nothing
+whole.turns[0].session.state.in_memory.messages[14].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_12","index":9,"kind":"tool_call","token_count":71,"token_count_basis":2}, got nothing
+whole.turns[0].session.state.in_memory.messages[14].message_id: expected "msg_13", got nothing
+whole.turns[1].session.state.in_memory.messages[1].additional_properties._group._summary_of_message_ids[0]: expected "msg_1", got "msg_1-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[1].additional_properties._group._summary_of_message_ids[1]: expected "msg_2", got "msg_2-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[1].message_id: expected "tool_summary_group_msg_1", got "tool_summary_group_msg_1-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[2].additional_properties._group._summarized_by_summary_id: expected "tool_summary_group_msg_1", got "tool_summary_group_msg_1-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[2].message_id: expected "msg_1", got "msg_1-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[3].additional_properties._group._summarized_by_summary_id: expected "tool_summary_group_msg_1", got "tool_summary_group_msg_1-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[3].message_id: expected "msg_2", got "msg_2-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[4].additional_properties._group._summary_of_message_ids[0]: expected "msg_3", got "msg_3-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[4].additional_properties._group._summary_of_message_ids[1]: expected "msg_4", got "msg_4-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[4].message_id: expected "tool_summary_group_msg_3", got "tool_summary_group_msg_3-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[5].additional_properties._group._summarized_by_summary_id: expected "tool_summary_group_msg_3", got "tool_summary_group_msg_3-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[5].message_id: expected "msg_3", got "msg_3-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[6].additional_properties._group._summarized_by_summary_id: expected "tool_summary_group_msg_3", got "tool_summary_group_msg_3-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[6].message_id: expected "msg_4", got "msg_4-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[7].additional_properties._group._summary_of_message_ids[0]: expected "msg_6", got "msg_6-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[7].additional_properties._group._summary_of_message_ids[1]: expected "msg_7", got "msg_7-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[7].message_id: expected "tool_summary_group_msg_6", got "tool_summary_group_msg_6-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[8].additional_properties._group._summarized_by_summary_id: expected "tool_summary_group_msg_6", got "tool_summary_group_msg_6-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[8].message_id: expected "msg_6", got "msg_6-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[9].additional_properties._group._summarized_by_summary_id: expected "tool_summary_group_msg_6", got "tool_summary_group_msg_6-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[9].message_id: expected "msg_7", got "msg_7-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[10].additional_properties._group._summary_of_message_ids[0]: expected "msg_9", got "msg_9-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[10].additional_properties._group._summary_of_message_ids[1]: expected "msg_10", got "msg_10-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[10].message_id: expected "tool_summary_group_msg_9", got "tool_summary_group_msg_9-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[11].additional_properties._group._summarized_by_summary_id: expected "tool_summary_group_msg_9", got "tool_summary_group_msg_9-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[11].message_id: expected "msg_9", got "msg_9-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[12].additional_properties._group._summarized_by_summary_id: expected "tool_summary_group_msg_9", got "tool_summary_group_msg_9-<_summary_of_message_ids-1>"
+whole.turns[1].session.state.in_memory.messages[12].message_id: expected "msg_10", got "msg_10-<_summary_of_message_ids-1>"
 whole.turns[1].session.state.in_memory.messages[13].additional_properties._excluded: expected false, got nothing
 whole.turns[1].session.state.in_memory.messages[13].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_12","index":9,"kind":"tool_call","token_count":90,"token_count_basis":2}, got nothing
-whole.turns[1].session.state.in_memory.messages[13].contents[0].additional_properties.fc_id: expected "fc_5_0", got nothing
-whole.turns[1].session.state.in_memory.messages[13].contents[0].additional_properties.logprobs: expected nothing, got []
-whole.turns[1].session.state.in_memory.messages[13].contents[0].additional_properties.openai.item_id: expected "fc_5_0", got nothing
-whole.turns[1].session.state.in_memory.messages[13].contents[0].additional_properties.openai.logprobs: expected nothing, got []
-whole.turns[1].session.state.in_memory.messages[13].contents[0].additional_properties.status: expected "completed", got nothing
-whole.turns[1].session.state.in_memory.messages[13].contents[0].arguments: expected "{\"city\":\"Lugano\"}", got nothing
-whole.turns[1].session.state.in_memory.messages[13].contents[0].call_id: expected "call_5_0", got nothing
-whole.turns[1].session.state.in_memory.messages[13].contents[0].hosted: expected false, got nothing
-whole.turns[1].session.state.in_memory.messages[13].contents[0].id: expected "af-call-<id-5>", got nothing
-whole.turns[1].session.state.in_memory.messages[13].contents[0].name: expected "get_weather", got nothing
-whole.turns[1].session.state.in_memory.messages[13].contents[0].status: expected "completed", got nothing
-whole.turns[1].session.state.in_memory.messages[13].contents[0].text: expected nothing, got "Bye."
-whole.turns[1].session.state.in_memory.messages[13].contents[0].type: expected "function_call", got "text"
-whole.turns[1].session.state.in_memory.messages[13].message_id: expected "msg_12", got "msg_7_0"
-whole.turns[1].session.state.in_memory.messages[14]: expected {"additional_properties":{"_excluded":false,"_group":{"has_reasoning":false,"id":"group_msg_12","index":9,"kind":"tool_call","token_count":71,"token_count_basis... (524 characters), got nothing #9daefd90e932670b
-whole.turns[1].session.state.in_memory.messages[15]: expected {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Bern.","type":"te... (225 characters), got nothing #455530ce6ef9879f
-whole.turns[1].session.state.in_memory.messages[16]: expected {"additional_properties":{},"contents":[{"additional_properties":{},"text":"Thanks.","type":"text"}],"role":"user","type":"message"}, got nothing
-whole.turns[1].session.state.in_memory.messages[17]: expected {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Bye.","type":"tex... (224 characters), got nothing #11fde6697326541f
+whole.turns[1].session.state.in_memory.messages[13].message_id: expected "msg_12", got nothing
+whole.turns[1].session.state.in_memory.messages[14].additional_properties._excluded: expected false, got nothing
+whole.turns[1].session.state.in_memory.messages[14].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_12","index":9,"kind":"tool_call","token_count":71,"token_count_basis":2}, got nothing
+whole.turns[1].session.state.in_memory.messages[14].message_id: expected "msg_13", got nothing
+stream.turns[0].session.state.in_memory.messages[1].additional_properties._excluded: expected nothing, got false
+stream.turns[0].session.state.in_memory.messages[1].additional_properties._group: expected nothing, got {"_summary_of_group_ids":["group_msg_1"],"_summary_of_message_ids":["msg_1-<_summary_of_message_ids-1>","msg_2-<_summary_of_message_ids-1>"],"has_reasoning":fal... (274 characters) #1530637450dccbca
+stream.turns[0].session.state.in_memory.messages[1].contents[0].additional_properties.fc_id: expected "fc_1_0", got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[0].additional_properties.openai: expected {"item_id":"fc_1_0","output_index":0}, got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[0].additional_properties.output_index: expected 0, got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[0].arguments: expected "{\"city\":\"Bern\"}", got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[0].call_id: expected "call_1_0", got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[0].hosted: expected false, got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[0].id: expected "af-call-<id-1>", got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[0].name: expected "get_weather", got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[0].text: expected nothing, got "[Tool results: get_weather: Bern: sun]"
+stream.turns[0].session.state.in_memory.messages[1].contents[0].type: expected "function_call", got "text"
+stream.turns[0].session.state.in_memory.messages[1].message_id: expected nothing, got "tool_summary_group_msg_1-<_summary_of_message_ids-1>"
+stream.turns[0].session.state.in_memory.messages[2].additional_properties._exclude_reason: expected nothing, got "tool_result_compaction"
+stream.turns[0].session.state.in_memory.messages[2].additional_properties._excluded: expected nothing, got true
+stream.turns[0].session.state.in_memory.messages[2].additional_properties._group: expected nothing, got {"_summarized_by_summary_id":"tool_summary_group_msg_1-<_summary_of_message_ids-1>","has_reasoning":false,"id":"group_msg_1","index":2,"kind":"tool_call","token... (193 characters) #503565b04cd98cb7
+stream.turns[0].session.state.in_memory.messages[2].contents[0].arguments: expected nothing, got "{\"city\":\"Bern\"}"
+stream.turns[0].session.state.in_memory.messages[2].contents[0].hosted: expected nothing, got false
+stream.turns[0].session.state.in_memory.messages[2].contents[0].items: expected [{"additional_properties":{},"text":"Bern: sun","type":"text"}], got nothing
+stream.turns[0].session.state.in_memory.messages[2].contents[0].name: expected nothing, got "get_weather"
+stream.turns[0].session.state.in_memory.messages[2].contents[0].result: expected "Bern: sun", got nothing
+stream.turns[0].session.state.in_memory.messages[2].contents[0].type: expected "function_result", got "function_call"
+stream.turns[0].session.state.in_memory.messages[2].message_id: expected nothing, got "msg_1-<_summary_of_message_ids-1>"
+stream.turns[0].session.state.in_memory.messages[2].role: expected "tool", got "assistant"
+stream.turns[0].session.state.in_memory.messages[3].additional_properties._exclude_reason: expected nothing, got "tool_result_compaction"
+stream.turns[0].session.state.in_memory.messages[3].additional_properties._excluded: expected nothing, got true
+stream.turns[0].session.state.in_memory.messages[3].additional_properties._group: expected nothing, got {"_summarized_by_summary_id":"tool_summary_group_msg_1-<_summary_of_message_ids-1>","has_reasoning":false,"id":"group_msg_1","index":2,"kind":"tool_call","token... (193 characters) #aa347b4b516f3da6
+stream.turns[0].session.state.in_memory.messages[3].contents[0].additional_properties.fc_id: expected "fc_2_0", got "fc_1_0"
+stream.turns[0].session.state.in_memory.messages[3].contents[0].additional_properties.openai.item_id: expected "fc_2_0", got "fc_1_0"
+stream.turns[0].session.state.in_memory.messages[3].contents[0].arguments: expected "{\"city\":\"Basel\"}", got nothing
+stream.turns[0].session.state.in_memory.messages[3].contents[0].call_id: expected "call_2_0", got "call_1_0"
+stream.turns[0].session.state.in_memory.messages[3].contents[0].hosted: expected false, got nothing
+stream.turns[0].session.state.in_memory.messages[3].contents[0].id: expected "af-call-<id-2>", got "af-call-<id-1>"
+stream.turns[0].session.state.in_memory.messages[3].contents[0].items: expected nothing, got [{"additional_properties":{},"text":"Bern: sun","type":"text"}]
+stream.turns[0].session.state.in_memory.messages[3].contents[0].name: expected "get_weather", got nothing
+stream.turns[0].session.state.in_memory.messages[3].contents[0].result: expected nothing, got "Bern: sun"
+stream.turns[0].session.state.in_memory.messages[3].contents[0].type: expected "function_call", got "function_result"
+stream.turns[0].session.state.in_memory.messages[3].message_id: expected nothing, got "msg_2-<_summary_of_message_ids-1>"
+stream.turns[0].session.state.in_memory.messages[3].role: expected "assistant", got "tool"
+stream.turns[0].session.state.in_memory.messages[4].additional_properties._excluded: expected nothing, got false
+stream.turns[0].session.state.in_memory.messages[4].additional_properties._group: expected nothing, got {"_summary_of_group_ids":["group_msg_3"],"_summary_of_message_ids":["msg_3-<_summary_of_message_ids-1>","msg_4-<_summary_of_message_ids-1>"],"has_reasoning":fal... (274 characters) #3a81c3e0884290df
+stream.turns[0].session.state.in_memory.messages[4].contents[0].additional_properties.fc_id: expected "fc_2_0", got nothing
+stream.turns[0].session.state.in_memory.messages[4].contents[0].additional_properties.openai: expected {"item_id":"fc_2_0","output_index":0}, got nothing
+stream.turns[0].session.state.in_memory.messages[4].contents[0].additional_properties.output_index: expected 0, got nothing
+stream.turns[0].session.state.in_memory.messages[4].contents[0].call_id: expected "call_2_0", got nothing
+stream.turns[0].session.state.in_memory.messages[4].contents[0].id: expected "af-call-<id-2>", got nothing
+stream.turns[0].session.state.in_memory.messages[4].contents[0].items: expected [{"additional_properties":{},"text":"Basel: rain","type":"text"}], got nothing
+stream.turns[0].session.state.in_memory.messages[4].contents[0].result: expected "Basel: rain", got nothing
+stream.turns[0].session.state.in_memory.messages[4].contents[0].text: expected nothing, got "[Tool results: get_weather: Basel: rain]"
+stream.turns[0].session.state.in_memory.messages[4].contents[0].type: expected "function_result", got "text"
+stream.turns[0].session.state.in_memory.messages[4].message_id: expected nothing, got "tool_summary_group_msg_3-<_summary_of_message_ids-1>"
+stream.turns[0].session.state.in_memory.messages[4].role: expected "tool", got "assistant"
+stream.turns[0].session.state.in_memory.messages[5].additional_properties._exclude_reason: expected nothing, got "tool_result_compaction"
+stream.turns[0].session.state.in_memory.messages[5].additional_properties._excluded: expected nothing, got true
+stream.turns[0].session.state.in_memory.messages[5].additional_properties._group: expected nothing, got {"_summarized_by_summary_id":"tool_summary_group_msg_3-<_summary_of_message_ids-1>","has_reasoning":false,"id":"group_msg_3","index":4,"kind":"tool_call","token... (193 characters) #9df3659d20e383fe
+stream.turns[0].session.state.in_memory.messages[5].contents[0].additional_properties.fc_id: expected "fc_3_0", got "fc_2_0"
+stream.turns[0].session.state.in_memory.messages[5].contents[0].additional_properties.openai.item_id: expected "fc_3_0", got "fc_2_0"
+stream.turns[0].session.state.in_memory.messages[5].contents[0].arguments: expected "{\"city\":\"Geneva\"}", got "{\"city\":\"Basel\"}"
+stream.turns[0].session.state.in_memory.messages[5].contents[0].call_id: expected "call_3_0", got "call_2_0"
+stream.turns[0].session.state.in_memory.messages[5].contents[0].id: expected "af-call-<id-3>", got "af-call-<id-2>"
+stream.turns[0].session.state.in_memory.messages[5].message_id: expected nothing, got "msg_3-<_summary_of_message_ids-1>"
+stream.turns[0].session.state.in_memory.messages[6].additional_properties._exclude_reason: expected nothing, got "tool_result_compaction"
+stream.turns[0].session.state.in_memory.messages[6].additional_properties._excluded: expected nothing, got true
+stream.turns[0].session.state.in_memory.messages[6].additional_properties._group: expected nothing, got {"_summarized_by_summary_id":"tool_summary_group_msg_3-<_summary_of_message_ids-1>","has_reasoning":false,"id":"group_msg_3","index":4,"kind":"tool_call","token... (193 characters) #74e414ea0bdd1bf3
+stream.turns[0].session.state.in_memory.messages[6].contents[0].additional_properties.fc_id: expected "fc_3_0", got "fc_2_0"
+stream.turns[0].session.state.in_memory.messages[6].contents[0].additional_properties.openai.item_id: expected "fc_3_0", got "fc_2_0"
+stream.turns[0].session.state.in_memory.messages[6].contents[0].call_id: expected "call_3_0", got "call_2_0"
+stream.turns[0].session.state.in_memory.messages[6].contents[0].id: expected "af-call-<id-3>", got "af-call-<id-2>"
+stream.turns[0].session.state.in_memory.messages[6].contents[0].items[0].text: expected "Geneva: snow", got "Basel: rain"
+stream.turns[0].session.state.in_memory.messages[6].contents[0].result: expected "Geneva: snow", got "Basel: rain"
+stream.turns[0].session.state.in_memory.messages[6].message_id: expected nothing, got "msg_4-<_summary_of_message_ids-1>"
+stream.turns[0].session.state.in_memory.messages[7].additional_properties._excluded: expected nothing, got false
+stream.turns[0].session.state.in_memory.messages[7].additional_properties._group: expected nothing, got {"_summary_of_group_ids":["group_msg_6"],"_summary_of_message_ids":["msg_6-<_summary_of_message_ids-1>","msg_7-<_summary_of_message_ids-1>"],"has_reasoning":fal... (274 characters) #51136f9de962cbbd
+stream.turns[0].session.state.in_memory.messages[7].contents[0].additional_properties.fc_id: expected "fc_4_0", got nothing
+stream.turns[0].session.state.in_memory.messages[7].contents[0].additional_properties.openai: expected {"item_id":"fc_4_0","output_index":0}, got nothing
+stream.turns[0].session.state.in_memory.messages[7].contents[0].additional_properties.output_index: expected 0, got nothing
+stream.turns[0].session.state.in_memory.messages[7].contents[0].arguments: expected "{\"city\":\"Zurich\"}", got nothing
+stream.turns[0].session.state.in_memory.messages[7].contents[0].call_id: expected "call_4_0", got nothing
+stream.turns[0].session.state.in_memory.messages[7].contents[0].hosted: expected false, got nothing
+stream.turns[0].session.state.in_memory.messages[7].contents[0].id: expected "af-call-<id-4>", got nothing
+stream.turns[0].session.state.in_memory.messages[7].contents[0].name: expected "get_weather", got nothing
+stream.turns[0].session.state.in_memory.messages[7].contents[0].text: expected nothing, got "[Tool results: get_weather: Geneva: snow]"
+stream.turns[0].session.state.in_memory.messages[7].contents[0].type: expected "function_call", got "text"
+stream.turns[0].session.state.in_memory.messages[7].message_id: expected nothing, got "tool_summary_group_msg_6-<_summary_of_message_ids-1>"
+stream.turns[0].session.state.in_memory.messages[8].additional_properties._exclude_reason: expected nothing, got "tool_result_compaction"
+stream.turns[0].session.state.in_memory.messages[8].additional_properties._excluded: expected nothing, got true
+stream.turns[0].session.state.in_memory.messages[8].additional_properties._group: expected nothing, got {"_summarized_by_summary_id":"tool_summary_group_msg_6-<_summary_of_message_ids-1>","has_reasoning":false,"id":"group_msg_6","index":6,"kind":"tool_call","token... (193 characters) #4605cb2ef6bb45ba
+stream.turns[0].session.state.in_memory.messages[8].contents[0].additional_properties.fc_id: expected "fc_4_0", got "fc_3_0"
+stream.turns[0].session.state.in_memory.messages[8].contents[0].additional_properties.openai.item_id: expected "fc_4_0", got "fc_3_0"
+stream.turns[0].session.state.in_memory.messages[8].contents[0].arguments: expected nothing, got "{\"city\":\"Geneva\"}"
+stream.turns[0].session.state.in_memory.messages[8].contents[0].call_id: expected "call_4_0", got "call_3_0"
+stream.turns[0].session.state.in_memory.messages[8].contents[0].hosted: expected nothing, got false
+stream.turns[0].session.state.in_memory.messages[8].contents[0].id: expected "af-call-<id-4>", got "af-call-<id-3>"
+stream.turns[0].session.state.in_memory.messages[8].contents[0].items: expected [{"additional_properties":{},"text":"Zurich: fog","type":"text"}], got nothing
+stream.turns[0].session.state.in_memory.messages[8].contents[0].name: expected nothing, got "get_weather"
+stream.turns[0].session.state.in_memory.messages[8].contents[0].result: expected "Zurich: fog", got nothing
+stream.turns[0].session.state.in_memory.messages[8].contents[0].type: expected "function_result", got "function_call"
+stream.turns[0].session.state.in_memory.messages[8].message_id: expected nothing, got "msg_6-<_summary_of_message_ids-1>"
+stream.turns[0].session.state.in_memory.messages[8].role: expected "tool", got "assistant"
+stream.turns[0].session.state.in_memory.messages[9].additional_properties._exclude_reason: expected nothing, got "tool_result_compaction"
+stream.turns[0].session.state.in_memory.messages[9].additional_properties._excluded: expected nothing, got true
+stream.turns[0].session.state.in_memory.messages[9].additional_properties._group: expected nothing, got {"_summarized_by_summary_id":"tool_summary_group_msg_6-<_summary_of_message_ids-1>","has_reasoning":false,"id":"group_msg_6","index":6,"kind":"tool_call","token... (193 characters) #6bce267e21104d6f
+stream.turns[0].session.state.in_memory.messages[9].contents[0].additional_properties.fc_id: expected "fc_5_0", got "fc_3_0"
+stream.turns[0].session.state.in_memory.messages[9].contents[0].additional_properties.openai.item_id: expected "fc_5_0", got "fc_3_0"
+stream.turns[0].session.state.in_memory.messages[9].contents[0].arguments: expected "{\"city\":\"Lugano\"}", got nothing
+stream.turns[0].session.state.in_memory.messages[9].contents[0].call_id: expected "call_5_0", got "call_3_0"
+stream.turns[0].session.state.in_memory.messages[9].contents[0].hosted: expected false, got nothing
+stream.turns[0].session.state.in_memory.messages[9].contents[0].id: expected "af-call-<id-5>", got "af-call-<id-3>"
+stream.turns[0].session.state.in_memory.messages[9].contents[0].items: expected nothing, got [{"additional_properties":{},"text":"Geneva: snow","type":"text"}]
+stream.turns[0].session.state.in_memory.messages[9].contents[0].name: expected "get_weather", got nothing
+stream.turns[0].session.state.in_memory.messages[9].contents[0].result: expected nothing, got "Geneva: snow"
+stream.turns[0].session.state.in_memory.messages[9].contents[0].type: expected "function_call", got "function_result"
+stream.turns[0].session.state.in_memory.messages[9].message_id: expected nothing, got "msg_7-<_summary_of_message_ids-1>"
+stream.turns[0].session.state.in_memory.messages[9].role: expected "assistant", got "tool"
+stream.turns[0].session.state.in_memory.messages[10].additional_properties._excluded: expected nothing, got false
+stream.turns[0].session.state.in_memory.messages[10].additional_properties._group: expected nothing, got {"_summary_of_group_ids":["group_msg_9"],"_summary_of_message_ids":["msg_9-<_summary_of_message_ids-1>","msg_10-<_summary_of_message_ids-1>"],"has_reasoning":fa... (275 characters) #8552c6849e667c00
+stream.turns[0].session.state.in_memory.messages[10].contents[0].additional_properties.fc_id: expected "fc_5_0", got nothing
+stream.turns[0].session.state.in_memory.messages[10].contents[0].additional_properties.openai: expected {"item_id":"fc_5_0","output_index":0}, got nothing
+stream.turns[0].session.state.in_memory.messages[10].contents[0].additional_properties.output_index: expected 0, got nothing
+stream.turns[0].session.state.in_memory.messages[10].contents[0].call_id: expected "call_5_0", got nothing
+stream.turns[0].session.state.in_memory.messages[10].contents[0].id: expected "af-call-<id-5>", got nothing
+stream.turns[0].session.state.in_memory.messages[10].contents[0].items: expected [{"additional_properties":{},"text":"Lugano: wind","type":"text"}], got nothing
+stream.turns[0].session.state.in_memory.messages[10].contents[0].result: expected "Lugano: wind", got nothing
+stream.turns[0].session.state.in_memory.messages[10].contents[0].text: expected nothing, got "[Tool results: get_weather: Zurich: fog]"
+stream.turns[0].session.state.in_memory.messages[10].contents[0].type: expected "function_result", got "text"
+stream.turns[0].session.state.in_memory.messages[10].message_id: expected nothing, got "tool_summary_group_msg_9-<_summary_of_message_ids-1>"
+stream.turns[0].session.state.in_memory.messages[10].role: expected "tool", got "assistant"
+stream.turns[0].session.state.in_memory.messages[11].additional_properties._exclude_reason: expected nothing, got "tool_result_compaction"
+stream.turns[0].session.state.in_memory.messages[11].additional_properties._excluded: expected nothing, got true
+stream.turns[0].session.state.in_memory.messages[11].additional_properties._group: expected nothing, got {"_summarized_by_summary_id":"tool_summary_group_msg_9-<_summary_of_message_ids-1>","has_reasoning":false,"id":"group_msg_9","index":8,"kind":"tool_call","token... (193 characters) #57c8262e2dda061a
+stream.turns[0].session.state.in_memory.messages[11].contents[0].additional_properties.core: expected {"stream_part_id":"[\"openai\",\"msg_6_0\",\"content_index\",0]"}, got nothing
+stream.turns[0].session.state.in_memory.messages[11].contents[0].additional_properties.fc_id: expected nothing, got "fc_4_0"
+stream.turns[0].session.state.in_memory.messages[11].contents[0].additional_properties.logprobs: expected [], got nothing
+stream.turns[0].session.state.in_memory.messages[11].contents[0].additional_properties.openai.content_index: expected 0, got nothing
+stream.turns[0].session.state.in_memory.messages[11].contents[0].additional_properties.openai.item_id: expected "msg_6_0", got "fc_4_0"
+stream.turns[0].session.state.in_memory.messages[11].contents[0].additional_properties.openai.logprobs: expected [], got nothing
+stream.turns[0].session.state.in_memory.messages[11].contents[0].additional_properties.openai.output_index: expected nothing, got 0
+stream.turns[0].session.state.in_memory.messages[11].contents[0].additional_properties.output_index: expected nothing, got 0
+stream.turns[0].session.state.in_memory.messages[11].contents[0].arguments: expected nothing, got "{\"city\":\"Zurich\"}"
+stream.turns[0].session.state.in_memory.messages[11].contents[0].call_id: expected nothing, got "call_4_0"
+stream.turns[0].session.state.in_memory.messages[11].contents[0].hosted: expected nothing, got false
+stream.turns[0].session.state.in_memory.messages[11].contents[0].id: expected nothing, got "af-call-<id-4>"
+stream.turns[0].session.state.in_memory.messages[11].contents[0].name: expected nothing, got "get_weather"
+stream.turns[0].session.state.in_memory.messages[11].contents[0].text: expected "Bern.", got nothing
+stream.turns[0].session.state.in_memory.messages[11].contents[0].type: expected "text", got "function_call"
+stream.turns[0].session.state.in_memory.messages[11].message_id: expected "msg_6_0", got "msg_9-<_summary_of_message_ids-1>"
+stream.turns[0].session.state.in_memory.messages[12]: expected nothing, got {"additional_properties":{"_exclude_reason":"tool_result_compaction","_excluded":true,"_group":{"_summarized_by_summary_id":"tool_summary_group_msg_9-<_summary_... (687 characters) #9a79a557e082e4fc
+stream.turns[0].session.state.in_memory.messages[13]: expected nothing, got {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"fc_id":"fc_5_0","openai":{"item_id":"fc_5_0","output_index":0},"... (353 characters) #dfa6f0429fc75b9e
+stream.turns[0].session.state.in_memory.messages[14]: expected nothing, got {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"fc_id":"fc_5_0","openai":{"item_id":"fc_5_0","output_index":0},"... (377 characters) #290640ba45d38182
+stream.turns[0].session.state.in_memory.messages[15]: expected nothing, got {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"core":{"stream_part_id":"[\"openai\",\"msg_6_0\",\"content_index... (336 characters) #746c2e37a2bc968b
 stream.turns[1].requests[0].body.input[0].arguments: expected nothing, got "{\"city\":\"Lugano\"}"
 stream.turns[1].requests[0].body.input[0].call_id: expected nothing, got "call_5_0"
 stream.turns[1].requests[0].body.input[0].content: expected [{"text":"Where is the best weather?","type":"input_text"}], got nothing
@@ -514,3 +393,184 @@ stream.turns[1].requests[0].body.input[5]: expected {"arguments":"{\"city\":\"Lu
 stream.turns[1].requests[0].body.input[6]: expected {"call_id":"call_5_0","output":"Lugano: wind","type":"function_call_output"}, got nothing
 stream.turns[1].requests[0].body.input[7]: expected {"content":[{"annotations":[],"logprobs":[],"text":"Bern.","type":"output_text"}],"role":"assistant","type":"message"}, got nothing
 stream.turns[1].requests[0].body.input[8]: expected {"content":[{"text":"Thanks.","type":"input_text"}],"role":"user","type":"message"}, got nothing
+stream.turns[1].session.state.in_memory.messages[1].additional_properties._excluded: expected nothing, got false
+stream.turns[1].session.state.in_memory.messages[1].additional_properties._group: expected nothing, got {"_summary_of_group_ids":["group_msg_1"],"_summary_of_message_ids":["msg_1-<_summary_of_message_ids-1>","msg_2-<_summary_of_message_ids-1>"],"has_reasoning":fal... (274 characters) #1530637450dccbca
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.fc_id: expected "fc_1_0", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.openai: expected {"item_id":"fc_1_0","output_index":0}, got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.output_index: expected 0, got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].arguments: expected "{\"city\":\"Bern\"}", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].call_id: expected "call_1_0", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].hosted: expected false, got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].id: expected "af-call-<id-1>", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].name: expected "get_weather", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].text: expected nothing, got "[Tool results: get_weather: Bern: sun]"
+stream.turns[1].session.state.in_memory.messages[1].contents[0].type: expected "function_call", got "text"
+stream.turns[1].session.state.in_memory.messages[1].message_id: expected nothing, got "tool_summary_group_msg_1-<_summary_of_message_ids-1>"
+stream.turns[1].session.state.in_memory.messages[2].additional_properties._exclude_reason: expected nothing, got "tool_result_compaction"
+stream.turns[1].session.state.in_memory.messages[2].additional_properties._excluded: expected nothing, got true
+stream.turns[1].session.state.in_memory.messages[2].additional_properties._group: expected nothing, got {"_summarized_by_summary_id":"tool_summary_group_msg_1-<_summary_of_message_ids-1>","has_reasoning":false,"id":"group_msg_1","index":2,"kind":"tool_call","token... (193 characters) #503565b04cd98cb7
+stream.turns[1].session.state.in_memory.messages[2].contents[0].arguments: expected nothing, got "{\"city\":\"Bern\"}"
+stream.turns[1].session.state.in_memory.messages[2].contents[0].hosted: expected nothing, got false
+stream.turns[1].session.state.in_memory.messages[2].contents[0].items: expected [{"additional_properties":{},"text":"Bern: sun","type":"text"}], got nothing
+stream.turns[1].session.state.in_memory.messages[2].contents[0].name: expected nothing, got "get_weather"
+stream.turns[1].session.state.in_memory.messages[2].contents[0].result: expected "Bern: sun", got nothing
+stream.turns[1].session.state.in_memory.messages[2].contents[0].type: expected "function_result", got "function_call"
+stream.turns[1].session.state.in_memory.messages[2].message_id: expected nothing, got "msg_1-<_summary_of_message_ids-1>"
+stream.turns[1].session.state.in_memory.messages[2].role: expected "tool", got "assistant"
+stream.turns[1].session.state.in_memory.messages[3].additional_properties._exclude_reason: expected nothing, got "tool_result_compaction"
+stream.turns[1].session.state.in_memory.messages[3].additional_properties._excluded: expected nothing, got true
+stream.turns[1].session.state.in_memory.messages[3].additional_properties._group: expected nothing, got {"_summarized_by_summary_id":"tool_summary_group_msg_1-<_summary_of_message_ids-1>","has_reasoning":false,"id":"group_msg_1","index":2,"kind":"tool_call","token... (193 characters) #aa347b4b516f3da6
+stream.turns[1].session.state.in_memory.messages[3].contents[0].additional_properties.fc_id: expected "fc_2_0", got "fc_1_0"
+stream.turns[1].session.state.in_memory.messages[3].contents[0].additional_properties.openai.item_id: expected "fc_2_0", got "fc_1_0"
+stream.turns[1].session.state.in_memory.messages[3].contents[0].arguments: expected "{\"city\":\"Basel\"}", got nothing
+stream.turns[1].session.state.in_memory.messages[3].contents[0].call_id: expected "call_2_0", got "call_1_0"
+stream.turns[1].session.state.in_memory.messages[3].contents[0].hosted: expected false, got nothing
+stream.turns[1].session.state.in_memory.messages[3].contents[0].id: expected "af-call-<id-2>", got "af-call-<id-1>"
+stream.turns[1].session.state.in_memory.messages[3].contents[0].items: expected nothing, got [{"additional_properties":{},"text":"Bern: sun","type":"text"}]
+stream.turns[1].session.state.in_memory.messages[3].contents[0].name: expected "get_weather", got nothing
+stream.turns[1].session.state.in_memory.messages[3].contents[0].result: expected nothing, got "Bern: sun"
+stream.turns[1].session.state.in_memory.messages[3].contents[0].type: expected "function_call", got "function_result"
+stream.turns[1].session.state.in_memory.messages[3].message_id: expected nothing, got "msg_2-<_summary_of_message_ids-1>"
+stream.turns[1].session.state.in_memory.messages[3].role: expected "assistant", got "tool"
+stream.turns[1].session.state.in_memory.messages[4].additional_properties._excluded: expected nothing, got false
+stream.turns[1].session.state.in_memory.messages[4].additional_properties._group: expected nothing, got {"_summary_of_group_ids":["group_msg_3"],"_summary_of_message_ids":["msg_3-<_summary_of_message_ids-1>","msg_4-<_summary_of_message_ids-1>"],"has_reasoning":fal... (274 characters) #3a81c3e0884290df
+stream.turns[1].session.state.in_memory.messages[4].contents[0].additional_properties.fc_id: expected "fc_2_0", got nothing
+stream.turns[1].session.state.in_memory.messages[4].contents[0].additional_properties.openai: expected {"item_id":"fc_2_0","output_index":0}, got nothing
+stream.turns[1].session.state.in_memory.messages[4].contents[0].additional_properties.output_index: expected 0, got nothing
+stream.turns[1].session.state.in_memory.messages[4].contents[0].call_id: expected "call_2_0", got nothing
+stream.turns[1].session.state.in_memory.messages[4].contents[0].id: expected "af-call-<id-2>", got nothing
+stream.turns[1].session.state.in_memory.messages[4].contents[0].items: expected [{"additional_properties":{},"text":"Basel: rain","type":"text"}], got nothing
+stream.turns[1].session.state.in_memory.messages[4].contents[0].result: expected "Basel: rain", got nothing
+stream.turns[1].session.state.in_memory.messages[4].contents[0].text: expected nothing, got "[Tool results: get_weather: Basel: rain]"
+stream.turns[1].session.state.in_memory.messages[4].contents[0].type: expected "function_result", got "text"
+stream.turns[1].session.state.in_memory.messages[4].message_id: expected nothing, got "tool_summary_group_msg_3-<_summary_of_message_ids-1>"
+stream.turns[1].session.state.in_memory.messages[4].role: expected "tool", got "assistant"
+stream.turns[1].session.state.in_memory.messages[5].additional_properties._exclude_reason: expected nothing, got "tool_result_compaction"
+stream.turns[1].session.state.in_memory.messages[5].additional_properties._excluded: expected nothing, got true
+stream.turns[1].session.state.in_memory.messages[5].additional_properties._group: expected nothing, got {"_summarized_by_summary_id":"tool_summary_group_msg_3-<_summary_of_message_ids-1>","has_reasoning":false,"id":"group_msg_3","index":4,"kind":"tool_call","token... (193 characters) #9df3659d20e383fe
+stream.turns[1].session.state.in_memory.messages[5].contents[0].additional_properties.fc_id: expected "fc_3_0", got "fc_2_0"
+stream.turns[1].session.state.in_memory.messages[5].contents[0].additional_properties.openai.item_id: expected "fc_3_0", got "fc_2_0"
+stream.turns[1].session.state.in_memory.messages[5].contents[0].arguments: expected "{\"city\":\"Geneva\"}", got "{\"city\":\"Basel\"}"
+stream.turns[1].session.state.in_memory.messages[5].contents[0].call_id: expected "call_3_0", got "call_2_0"
+stream.turns[1].session.state.in_memory.messages[5].contents[0].id: expected "af-call-<id-3>", got "af-call-<id-2>"
+stream.turns[1].session.state.in_memory.messages[5].message_id: expected nothing, got "msg_3-<_summary_of_message_ids-1>"
+stream.turns[1].session.state.in_memory.messages[6].additional_properties._exclude_reason: expected nothing, got "tool_result_compaction"
+stream.turns[1].session.state.in_memory.messages[6].additional_properties._excluded: expected nothing, got true
+stream.turns[1].session.state.in_memory.messages[6].additional_properties._group: expected nothing, got {"_summarized_by_summary_id":"tool_summary_group_msg_3-<_summary_of_message_ids-1>","has_reasoning":false,"id":"group_msg_3","index":4,"kind":"tool_call","token... (193 characters) #74e414ea0bdd1bf3
+stream.turns[1].session.state.in_memory.messages[6].contents[0].additional_properties.fc_id: expected "fc_3_0", got "fc_2_0"
+stream.turns[1].session.state.in_memory.messages[6].contents[0].additional_properties.openai.item_id: expected "fc_3_0", got "fc_2_0"
+stream.turns[1].session.state.in_memory.messages[6].contents[0].call_id: expected "call_3_0", got "call_2_0"
+stream.turns[1].session.state.in_memory.messages[6].contents[0].id: expected "af-call-<id-3>", got "af-call-<id-2>"
+stream.turns[1].session.state.in_memory.messages[6].contents[0].items[0].text: expected "Geneva: snow", got "Basel: rain"
+stream.turns[1].session.state.in_memory.messages[6].contents[0].result: expected "Geneva: snow", got "Basel: rain"
+stream.turns[1].session.state.in_memory.messages[6].message_id: expected nothing, got "msg_4-<_summary_of_message_ids-1>"
+stream.turns[1].session.state.in_memory.messages[7].additional_properties._excluded: expected nothing, got false
+stream.turns[1].session.state.in_memory.messages[7].additional_properties._group: expected nothing, got {"_summary_of_group_ids":["group_msg_6"],"_summary_of_message_ids":["msg_6-<_summary_of_message_ids-1>","msg_7-<_summary_of_message_ids-1>"],"has_reasoning":fal... (274 characters) #51136f9de962cbbd
+stream.turns[1].session.state.in_memory.messages[7].contents[0].additional_properties.fc_id: expected "fc_4_0", got nothing
+stream.turns[1].session.state.in_memory.messages[7].contents[0].additional_properties.openai: expected {"item_id":"fc_4_0","output_index":0}, got nothing
+stream.turns[1].session.state.in_memory.messages[7].contents[0].additional_properties.output_index: expected 0, got nothing
+stream.turns[1].session.state.in_memory.messages[7].contents[0].arguments: expected "{\"city\":\"Zurich\"}", got nothing
+stream.turns[1].session.state.in_memory.messages[7].contents[0].call_id: expected "call_4_0", got nothing
+stream.turns[1].session.state.in_memory.messages[7].contents[0].hosted: expected false, got nothing
+stream.turns[1].session.state.in_memory.messages[7].contents[0].id: expected "af-call-<id-4>", got nothing
+stream.turns[1].session.state.in_memory.messages[7].contents[0].name: expected "get_weather", got nothing
+stream.turns[1].session.state.in_memory.messages[7].contents[0].text: expected nothing, got "[Tool results: get_weather: Geneva: snow]"
+stream.turns[1].session.state.in_memory.messages[7].contents[0].type: expected "function_call", got "text"
+stream.turns[1].session.state.in_memory.messages[7].message_id: expected nothing, got "tool_summary_group_msg_6-<_summary_of_message_ids-1>"
+stream.turns[1].session.state.in_memory.messages[8].additional_properties._exclude_reason: expected nothing, got "tool_result_compaction"
+stream.turns[1].session.state.in_memory.messages[8].additional_properties._excluded: expected nothing, got true
+stream.turns[1].session.state.in_memory.messages[8].additional_properties._group: expected nothing, got {"_summarized_by_summary_id":"tool_summary_group_msg_6-<_summary_of_message_ids-1>","has_reasoning":false,"id":"group_msg_6","index":6,"kind":"tool_call","token... (193 characters) #4605cb2ef6bb45ba
+stream.turns[1].session.state.in_memory.messages[8].contents[0].additional_properties.fc_id: expected "fc_4_0", got "fc_3_0"
+stream.turns[1].session.state.in_memory.messages[8].contents[0].additional_properties.openai.item_id: expected "fc_4_0", got "fc_3_0"
+stream.turns[1].session.state.in_memory.messages[8].contents[0].arguments: expected nothing, got "{\"city\":\"Geneva\"}"
+stream.turns[1].session.state.in_memory.messages[8].contents[0].call_id: expected "call_4_0", got "call_3_0"
+stream.turns[1].session.state.in_memory.messages[8].contents[0].hosted: expected nothing, got false
+stream.turns[1].session.state.in_memory.messages[8].contents[0].id: expected "af-call-<id-4>", got "af-call-<id-3>"
+stream.turns[1].session.state.in_memory.messages[8].contents[0].items: expected [{"additional_properties":{},"text":"Zurich: fog","type":"text"}], got nothing
+stream.turns[1].session.state.in_memory.messages[8].contents[0].name: expected nothing, got "get_weather"
+stream.turns[1].session.state.in_memory.messages[8].contents[0].result: expected "Zurich: fog", got nothing
+stream.turns[1].session.state.in_memory.messages[8].contents[0].type: expected "function_result", got "function_call"
+stream.turns[1].session.state.in_memory.messages[8].message_id: expected nothing, got "msg_6-<_summary_of_message_ids-1>"
+stream.turns[1].session.state.in_memory.messages[8].role: expected "tool", got "assistant"
+stream.turns[1].session.state.in_memory.messages[9].additional_properties._exclude_reason: expected nothing, got "tool_result_compaction"
+stream.turns[1].session.state.in_memory.messages[9].additional_properties._excluded: expected nothing, got true
+stream.turns[1].session.state.in_memory.messages[9].additional_properties._group: expected nothing, got {"_summarized_by_summary_id":"tool_summary_group_msg_6-<_summary_of_message_ids-1>","has_reasoning":false,"id":"group_msg_6","index":6,"kind":"tool_call","token... (193 characters) #6bce267e21104d6f
+stream.turns[1].session.state.in_memory.messages[9].contents[0].additional_properties.fc_id: expected "fc_5_0", got "fc_3_0"
+stream.turns[1].session.state.in_memory.messages[9].contents[0].additional_properties.openai.item_id: expected "fc_5_0", got "fc_3_0"
+stream.turns[1].session.state.in_memory.messages[9].contents[0].arguments: expected "{\"city\":\"Lugano\"}", got nothing
+stream.turns[1].session.state.in_memory.messages[9].contents[0].call_id: expected "call_5_0", got "call_3_0"
+stream.turns[1].session.state.in_memory.messages[9].contents[0].hosted: expected false, got nothing
+stream.turns[1].session.state.in_memory.messages[9].contents[0].id: expected "af-call-<id-5>", got "af-call-<id-3>"
+stream.turns[1].session.state.in_memory.messages[9].contents[0].items: expected nothing, got [{"additional_properties":{},"text":"Geneva: snow","type":"text"}]
+stream.turns[1].session.state.in_memory.messages[9].contents[0].name: expected "get_weather", got nothing
+stream.turns[1].session.state.in_memory.messages[9].contents[0].result: expected nothing, got "Geneva: snow"
+stream.turns[1].session.state.in_memory.messages[9].contents[0].type: expected "function_call", got "function_result"
+stream.turns[1].session.state.in_memory.messages[9].message_id: expected nothing, got "msg_7-<_summary_of_message_ids-1>"
+stream.turns[1].session.state.in_memory.messages[9].role: expected "assistant", got "tool"
+stream.turns[1].session.state.in_memory.messages[10].additional_properties._excluded: expected nothing, got false
+stream.turns[1].session.state.in_memory.messages[10].additional_properties._group: expected nothing, got {"_summary_of_group_ids":["group_msg_9"],"_summary_of_message_ids":["msg_9-<_summary_of_message_ids-1>","msg_10-<_summary_of_message_ids-1>"],"has_reasoning":fa... (275 characters) #8552c6849e667c00
+stream.turns[1].session.state.in_memory.messages[10].contents[0].additional_properties.fc_id: expected "fc_5_0", got nothing
+stream.turns[1].session.state.in_memory.messages[10].contents[0].additional_properties.openai: expected {"item_id":"fc_5_0","output_index":0}, got nothing
+stream.turns[1].session.state.in_memory.messages[10].contents[0].additional_properties.output_index: expected 0, got nothing
+stream.turns[1].session.state.in_memory.messages[10].contents[0].call_id: expected "call_5_0", got nothing
+stream.turns[1].session.state.in_memory.messages[10].contents[0].id: expected "af-call-<id-5>", got nothing
+stream.turns[1].session.state.in_memory.messages[10].contents[0].items: expected [{"additional_properties":{},"text":"Lugano: wind","type":"text"}], got nothing
+stream.turns[1].session.state.in_memory.messages[10].contents[0].result: expected "Lugano: wind", got nothing
+stream.turns[1].session.state.in_memory.messages[10].contents[0].text: expected nothing, got "[Tool results: get_weather: Zurich: fog]"
+stream.turns[1].session.state.in_memory.messages[10].contents[0].type: expected "function_result", got "text"
+stream.turns[1].session.state.in_memory.messages[10].message_id: expected nothing, got "tool_summary_group_msg_9-<_summary_of_message_ids-1>"
+stream.turns[1].session.state.in_memory.messages[10].role: expected "tool", got "assistant"
+stream.turns[1].session.state.in_memory.messages[11].additional_properties._exclude_reason: expected nothing, got "tool_result_compaction"
+stream.turns[1].session.state.in_memory.messages[11].additional_properties._excluded: expected nothing, got true
+stream.turns[1].session.state.in_memory.messages[11].additional_properties._group: expected nothing, got {"_summarized_by_summary_id":"tool_summary_group_msg_9-<_summary_of_message_ids-1>","has_reasoning":false,"id":"group_msg_9","index":8,"kind":"tool_call","token... (193 characters) #57c8262e2dda061a
+stream.turns[1].session.state.in_memory.messages[11].contents[0].additional_properties.core: expected {"stream_part_id":"[\"openai\",\"msg_6_0\",\"content_index\",0]"}, got nothing
+stream.turns[1].session.state.in_memory.messages[11].contents[0].additional_properties.fc_id: expected nothing, got "fc_4_0"
+stream.turns[1].session.state.in_memory.messages[11].contents[0].additional_properties.logprobs: expected [], got nothing
+stream.turns[1].session.state.in_memory.messages[11].contents[0].additional_properties.openai.content_index: expected 0, got nothing
+stream.turns[1].session.state.in_memory.messages[11].contents[0].additional_properties.openai.item_id: expected "msg_6_0", got "fc_4_0"
+stream.turns[1].session.state.in_memory.messages[11].contents[0].additional_properties.openai.logprobs: expected [], got nothing
+stream.turns[1].session.state.in_memory.messages[11].contents[0].additional_properties.openai.output_index: expected nothing, got 0
+stream.turns[1].session.state.in_memory.messages[11].contents[0].additional_properties.output_index: expected nothing, got 0
+stream.turns[1].session.state.in_memory.messages[11].contents[0].arguments: expected nothing, got "{\"city\":\"Zurich\"}"
+stream.turns[1].session.state.in_memory.messages[11].contents[0].call_id: expected nothing, got "call_4_0"
+stream.turns[1].session.state.in_memory.messages[11].contents[0].hosted: expected nothing, got false
+stream.turns[1].session.state.in_memory.messages[11].contents[0].id: expected nothing, got "af-call-<id-4>"
+stream.turns[1].session.state.in_memory.messages[11].contents[0].name: expected nothing, got "get_weather"
+stream.turns[1].session.state.in_memory.messages[11].contents[0].text: expected "Bern.", got nothing
+stream.turns[1].session.state.in_memory.messages[11].contents[0].type: expected "text", got "function_call"
+stream.turns[1].session.state.in_memory.messages[11].message_id: expected "msg_6_0", got "msg_9-<_summary_of_message_ids-1>"
+stream.turns[1].session.state.in_memory.messages[12].additional_properties._exclude_reason: expected nothing, got "tool_result_compaction"
+stream.turns[1].session.state.in_memory.messages[12].additional_properties._excluded: expected nothing, got true
+stream.turns[1].session.state.in_memory.messages[12].additional_properties._group: expected nothing, got {"_summarized_by_summary_id":"tool_summary_group_msg_9-<_summary_of_message_ids-1>","has_reasoning":false,"id":"group_msg_9","index":8,"kind":"tool_call","token... (193 characters) #3f52b27611305e4f
+stream.turns[1].session.state.in_memory.messages[12].author_name: expected nothing, got "UnnamedAgent"
+stream.turns[1].session.state.in_memory.messages[12].contents[0].additional_properties.fc_id: expected nothing, got "fc_4_0"
+stream.turns[1].session.state.in_memory.messages[12].contents[0].additional_properties.openai: expected nothing, got {"item_id":"fc_4_0","output_index":0}
+stream.turns[1].session.state.in_memory.messages[12].contents[0].additional_properties.output_index: expected nothing, got 0
+stream.turns[1].session.state.in_memory.messages[12].contents[0].call_id: expected nothing, got "call_4_0"
+stream.turns[1].session.state.in_memory.messages[12].contents[0].id: expected nothing, got "af-call-<id-4>"
+stream.turns[1].session.state.in_memory.messages[12].contents[0].items: expected nothing, got [{"additional_properties":{},"text":"Zurich: fog","type":"text"}]
+stream.turns[1].session.state.in_memory.messages[12].contents[0].result: expected nothing, got "Zurich: fog"
+stream.turns[1].session.state.in_memory.messages[12].contents[0].text: expected "Thanks.", got nothing
+stream.turns[1].session.state.in_memory.messages[12].contents[0].type: expected "text", got "function_result"
+stream.turns[1].session.state.in_memory.messages[12].message_id: expected nothing, got "msg_10-<_summary_of_message_ids-1>"
+stream.turns[1].session.state.in_memory.messages[12].role: expected "user", got "tool"
+stream.turns[1].session.state.in_memory.messages[13].contents[0].additional_properties.core: expected {"stream_part_id":"[\"openai\",\"msg_7_0\",\"content_index\",0]"}, got nothing
+stream.turns[1].session.state.in_memory.messages[13].contents[0].additional_properties.fc_id: expected nothing, got "fc_5_0"
+stream.turns[1].session.state.in_memory.messages[13].contents[0].additional_properties.logprobs: expected [], got nothing
+stream.turns[1].session.state.in_memory.messages[13].contents[0].additional_properties.openai.content_index: expected 0, got nothing
+stream.turns[1].session.state.in_memory.messages[13].contents[0].additional_properties.openai.item_id: expected "msg_7_0", got "fc_5_0"
+stream.turns[1].session.state.in_memory.messages[13].contents[0].additional_properties.openai.logprobs: expected [], got nothing
+stream.turns[1].session.state.in_memory.messages[13].contents[0].additional_properties.openai.output_index: expected nothing, got 0
+stream.turns[1].session.state.in_memory.messages[13].contents[0].additional_properties.output_index: expected nothing, got 0
+stream.turns[1].session.state.in_memory.messages[13].contents[0].arguments: expected nothing, got "{\"city\":\"Lugano\"}"
+stream.turns[1].session.state.in_memory.messages[13].contents[0].call_id: expected nothing, got "call_5_0"
+stream.turns[1].session.state.in_memory.messages[13].contents[0].hosted: expected nothing, got false
+stream.turns[1].session.state.in_memory.messages[13].contents[0].id: expected nothing, got "af-call-<id-5>"
+stream.turns[1].session.state.in_memory.messages[13].contents[0].name: expected nothing, got "get_weather"
+stream.turns[1].session.state.in_memory.messages[13].contents[0].text: expected "Bye.", got nothing
+stream.turns[1].session.state.in_memory.messages[13].contents[0].type: expected "text", got "function_call"
+stream.turns[1].session.state.in_memory.messages[13].message_id: expected "msg_7_0", got nothing
+stream.turns[1].session.state.in_memory.messages[14]: expected nothing, got {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"fc_id":"fc_5_0","openai":{"item_id":"fc_5_0","output_index":0},"... (377 characters) #290640ba45d38182
+stream.turns[1].session.state.in_memory.messages[15]: expected nothing, got {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"core":{"stream_part_id":"[\"openai\",\"msg_6_0\",\"content_index... (336 characters) #746c2e37a2bc968b
+stream.turns[1].session.state.in_memory.messages[16]: expected nothing, got {"additional_properties":{},"contents":[{"additional_properties":{},"text":"Thanks.","type":"text"}],"role":"user","type":"message"}
+stream.turns[1].session.state.in_memory.messages[17]: expected nothing, got {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"core":{"stream_part_id":"[\"openai\",\"msg_7_0\",\"content_index... (335 characters) #3472ebd6f9511c57

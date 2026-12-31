@@ -3,12 +3,16 @@
 use agent_framework_ag_ui::{AgUiChatClient, AgUiConnection, RunCall, join_updates, read_resume};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{Annotation, ErrorKind, JsonMap};
-use agent_framework_core::{AgentExt as _, ChatClient as _, ChatOptions, ChatRequest, Tool};
-use agent_framework_testkit::{FakeTransport, HttpReply, in_time, results, tool};
+use agent_framework_core::{
+    AgentExt as _, ChatClient as _, ChatOptions, ChatRequest, Delivery, Tool,
+};
+use agent_framework_testkit::{
+    FakeTransport, HttpReply, check_no_local_call, in_time, results, tool,
+};
 use http::StatusCode;
 use serde_json::{Value, json};
 
-fn sends(events: &[Value]) -> HttpReply {
+pub(super) fn sends(events: &[Value]) -> HttpReply {
     let lines: Vec<_> = events
         .iter()
         .map(|event| format!("data: {event}\n\n"))
@@ -16,7 +20,7 @@ fn sends(events: &[Value]) -> HttpReply {
     HttpReply::status(StatusCode::OK, lines.concat())
 }
 
-fn call(id: &str, arguments: &str) -> [Value; 3] {
+pub(super) fn call(id: &str, arguments: &str) -> [Value; 3] {
     [
         json!({"type": "TOOL_CALL_START", "toolCallId": id, "toolCallName": "note"}),
         json!({"type": "TOOL_CALL_ARGS", "toolCallId": id, "delta": arguments}),
@@ -24,12 +28,12 @@ fn call(id: &str, arguments: &str) -> [Value; 3] {
     ]
 }
 
-fn client(transport: &FakeTransport) -> AgUiChatClient {
+pub(super) fn client(transport: &FakeTransport) -> AgUiChatClient {
     let client = AgUiChatClient::builder("https://example.test/run");
     client.transport(transport.clone()).build().unwrap()
 }
 
-fn agent(transport: &FakeTransport, tool: &Tool) -> ChatAgent {
+pub(super) fn agent(transport: &FakeTransport, tool: &Tool) -> ChatAgent {
     let agent = ChatAgent::builder(client(transport)).tools(tool.clone());
     agent.build().unwrap()
 }
@@ -71,6 +75,38 @@ async fn a_call_of_a_run_without_an_end_does_not_run() {
         .unwrap_err();
     assert_eq!(error.kind(), ErrorKind::ResponseInvalidated);
     assert_eq!(note.call_count(), 0);
+}
+
+/// The end of the first run does not confirm a call of the second one.
+#[tokio::test]
+async fn a_call_after_the_end_of_an_earlier_run_does_not_run() {
+    let ended = json!({"type": "RUN_FINISHED"});
+    let [start, half, _] = call("c2", r#"{"text": "#);
+    let whole = call("c2", r#"{"text": "b"}"#);
+    let mut two_calls = call("c1", r#"{"text": "a"}"#).to_vec();
+    two_calls.extend([ended.clone(), start.clone(), half.clone()]);
+    let mut failed = vec![ended.clone()];
+    failed.extend(whole);
+    failed.push(json!({"type": "RUN_ERROR", "message": "failed"}));
+    for events in [vec![ended, start, half], two_calls, failed] {
+        let note = tool("note", &["text"], |_| "noted".to_owned());
+        let transport = FakeTransport::new().otherwise(sends(&events));
+        for delivery in [Delivery::Whole, Delivery::Streamed] {
+            let options = ChatOptions {
+                tools: vec![note.clone()],
+                ..ChatOptions::default()
+            };
+            let mut request = ChatRequest::new(Vec::new(), options);
+            request.delivery = delivery;
+            let answer = client(&transport).respond(request);
+            in_time(check_no_local_call(answer)).await.unwrap_err();
+        }
+        let error = in_time(agent(&transport, &note).run("go").into_future())
+            .await
+            .unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::ResponseInvalidated);
+        assert_eq!(note.call_count(), 0);
+    }
 }
 
 /// A server can use the id of a call again. Each start is one call.
@@ -152,4 +188,21 @@ fn a_closed_question_without_an_answer_has_no_payload() {
     );
     let empty = read_resume(json!([{"id": "q1"}])).unwrap();
     assert_eq!(empty[0].payload, Some(Value::Object(JsonMap::new())));
+}
+
+#[tokio::test]
+async fn review_each_run_needs_its_own_end() {
+    let note = tool("note", &["text"], |_| "noted".to_owned());
+    let mut events = vec![
+        json!({"type":"RUN_STARTED","threadId":"t","runId":"one"}),
+        json!({"type":"RUN_FINISHED","threadId":"t","runId":"one"}),
+        json!({"type":"RUN_STARTED","threadId":"t","runId":"two"}),
+    ];
+    events.extend(call("c2", r#"{"text":"unfinished"}"#));
+    let transport = FakeTransport::new()
+        .reply(sends(&events))
+        .reply(sends(&[json!({"type":"RUN_FINISHED"})]));
+    let result = in_time(agent(&transport, &note).run("go").into_future()).await;
+    assert_eq!(note.call_count(), 0);
+    assert_eq!(result.unwrap_err().kind(), ErrorKind::ResponseInvalidated);
 }

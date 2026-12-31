@@ -3,11 +3,11 @@
 use std::fmt;
 use std::sync::Arc;
 
-use agent_framework_core::ChatStream;
 use agent_framework_core::types::{
     ChatResponse, ChatResponseJoiner, ChatResponseUpdate, Content, Error, ErrorKind, FinishReason,
-    MergeMode, Message, Raw, Result, Role, UsageDetails,
+    FunctionCall, MergeMode, Message, Raw, Result, Role, UsageDetails,
 };
+use agent_framework_core::{ChatStream, confirm_answer, is_local_call};
 use agent_framework_transport::{Body, LineReader};
 use futures_util::StreamExt as _;
 use serde_json::Value;
@@ -32,8 +32,12 @@ pub(crate) async fn read_whole(body: Body, failure: Failure) -> Result<ChatRespo
     let body = body.read(LONGEST_BODY).await;
     let body = body.map_err(|error| failure.no_answer(error))?;
     let answer = parse(&body, failure)?;
-    let message = Message::new(Role::ASSISTANT, contents(&answer, false));
-    let has_calls = has_calls(&answer);
+    let mut contents = contents(&answer, false);
+    let has_calls = contents.iter().any(is_local_call);
+    if !fits_call(&answer) {
+        contents.iter_mut().for_each(withhold);
+    }
+    let message = Message::new(Role::ASSISTANT, contents);
     Ok(ChatResponse {
         model: field(&answer, "model"),
         created_at: field(&answer, "created_at"),
@@ -50,8 +54,10 @@ pub(crate) fn read_stream(mut body: Body, failure: Failure) -> ChatStream {
         let mut joiner = ChatResponseJoiner::new();
         let mut reader = LineReader::default();
         let mut lines = Vec::new();
-        let mut has_calls = false;
+        // The calls that a reader has already.
+        let mut calls = Vec::new();
         let mut is_open = true;
+        let mut goes_on = false;
         while is_open {
             if let Some(part) = body.next().await {
                 let part = part.map_err(|error| failure.no_answer(error))?;
@@ -64,14 +70,17 @@ pub(crate) fn read_stream(mut body: Body, failure: Failure) -> ChatStream {
                 if line.trim_ascii().is_empty() {
                     continue;
                 }
-                let (update, is_done) = update(parse(&line, failure)?, &mut has_calls);
+                let line = parse(&line, failure)?;
+                goes_on = line.get("done") == Some(&Value::Bool(false));
+                let (update, is_done) = update(line, &mut calls);
                 joiner.push(update.clone())?;
                 out.send(update).await;
                 // What goes wrong after the last line changes nothing.
                 is_open &= !is_done;
             }
         }
-        joiner.finish()
+        // The last line says that more must come, so the answer was cut. A line can also say nothing about it.
+        confirm_answer(joiner.finish()?, !goes_on)
     })
 }
 
@@ -84,16 +93,22 @@ fn parse(text: &[u8], failure: Failure) -> Result<Value> {
 }
 
 /// One line of a stream, and whether it is the last one.
-fn update(line: Value, had_calls: &mut bool) -> (ChatResponseUpdate, bool) {
+fn update(line: Value, calls: &mut Vec<Content>) -> (ChatResponseUpdate, bool) {
     let mut contents = contents(&line, true);
-    *had_calls |= has_calls(&line);
+    calls.extend(contents.iter().filter(|it| is_local_call(it)).cloned());
     let is_done = line.get("done") == Some(&Value::Bool(true));
     let mut reason = None;
     // Only the last line has the final counts and the real reason.
     if is_done {
         let usage = usage(&line).map(Content::usage);
         contents.extend(usage.map(|usage| usage.with_merge_mode(MergeMode::Replace)));
-        reason = finish_reason(&line, *had_calls);
+        reason = finish_reason(&line, !calls.is_empty());
+        if !fits_call(&line) {
+            // The same calls again, so that a reader of the updates also learns that they must not run.
+            contents.retain(|content| !is_local_call(content));
+            calls.iter_mut().for_each(withhold);
+            contents.append(calls);
+        }
     }
     let update = ChatResponseUpdate {
         role: Some(Role::ASSISTANT),
@@ -125,11 +140,13 @@ fn contents(answer: &Value, streamed: bool) -> Vec<Content> {
         let id = uuid::Uuid::new_v4().to_string();
         let name = text(call, "name").unwrap_or_default();
         let arguments = call.get("arguments").and_then(Value::as_object);
-        let call = Content::function_call(id, name, arguments.cloned().unwrap_or_default());
+        let mut call = FunctionCall::new(id, name, arguments.cloned().unwrap_or_default());
         if streamed {
-            call.with_merge_mode(MergeMode::Replace)
+            // With the id of the framework, a later update finds its call also inside of the tool loop.
+            call.id = Some(call.call_id.clone());
+            Content::from(call).with_merge_mode(MergeMode::Replace)
         } else {
-            call
+            call.into()
         }
     }));
     contents
@@ -143,18 +160,27 @@ fn calls(answer: &Value) -> impl Iterator<Item = &Value> {
     calls.filter_map(|call| call.get("function").filter(|call| call.is_object()))
 }
 
-fn has_calls(answer: &Value) -> bool {
-    calls(answer).next().is_some()
-}
-
 /// Ollama says `stop` also when the model wants to call a tool.
 fn finish_reason(answer: &Value, has_calls: bool) -> Option<FinishReason> {
-    let reason = text(answer, "done_reason");
-    // With calls in this very line, the calls are the reason, whatever the line says.
-    if self::has_calls(answer) || (has_calls && matches!(reason, None | Some("stop"))) {
+    if has_calls && fits_call(answer) {
         return Some(FinishReason::TOOL_CALLS);
     }
-    reason.map(|reason| reason.to_owned().into())
+    text(answer, "done_reason").map(|reason| reason.to_owned().into())
+}
+
+/// True when the reason for the end lets the calls of the answer run. A limit does not: the model wanted to say more.
+fn fits_call(answer: &Value) -> bool {
+    matches!(
+        text(answer, "done_reason"),
+        None | Some("stop" | "tool_calls")
+    )
+}
+
+/// Keeps a call for the reader and says that nobody must run it.
+fn withhold(content: &mut Content) {
+    if let Some(call) = content.as_function_call_mut() {
+        call.informational_only = true;
+    }
 }
 
 fn usage(answer: &Value) -> Option<UsageDetails> {

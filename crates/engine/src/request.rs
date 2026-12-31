@@ -9,7 +9,7 @@ use agent_framework_core::{
     RunLimits, RunObserver, Session, StopToken, Values,
 };
 
-use crate::RequestKeys;
+use crate::{RequestKeys, StoppedRun};
 
 /// The stream of a run: live updates, and one [`LoopAnswer`].
 pub type LoopStream = ResponseStream<ChatResponseUpdate, LoopAnswer>;
@@ -73,6 +73,9 @@ pub struct LoopRequest {
     pub compaction: Compaction,
     /// Stops the run in order: finished results stay, and the caller gets them with the error.
     pub stop: StopToken,
+    /// Gets the question and the half answer when the run ends too early. Only a run with a session of the caller, whose history the
+    /// program keeps, has something for it.
+    pub stopped_run: Option<StoppedRun>,
     /// Gets each event of the run. The run waits for it.
     pub observer: Option<Arc<dyn RunObserver>>,
     /// Messages that arrive while the run works.
@@ -135,4 +138,6 @@ pub struct LoopAnswer {
     pub end: RunEnd,
     /// The conversation as the last model call got it, with all decisions of compaction. It does not have the last answer.
     pub conversation: Transcript,
+    /// Which messages of the conversation are new ones of the answer.
+    pub(crate) made_places: crate::compacted::MadePlaces,
 }

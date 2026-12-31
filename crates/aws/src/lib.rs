@@ -14,7 +14,8 @@ mod frame_reader;
 mod sign;
 mod transport;
 
-pub use credentials::{CredentialError, CredentialSource, Credentials, EnvironmentCredentials};
+pub use agent_framework_transport::CredentialError;
+pub use credentials::{CredentialSource, Credentials, EnvironmentCredentials};
 pub use frame::{BrokenFrame, Failure, Frame};
 pub use frame_reader::FrameReader;
 pub use transport::{Login, SigningTransport};

@@ -5,14 +5,11 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::{Secret, Settings};
-use agent_framework_transport::BoxFuture;
+use agent_framework_transport::{BoxFuture, CredentialError};
 
 const ACCESS_KEY: &str = "AWS_ACCESS_KEY_ID";
 const SECRET_KEY: &str = "AWS_SECRET_ACCESS_KEY";
 const SESSION_TOKEN: &str = "AWS_SESSION_TOKEN";
-
-/// Why there are no keys.
-pub type CredentialError = Box<dyn Error + Send + Sync>;
 
 /// The keys of one identity.
 #[derive(Debug, Clone)]

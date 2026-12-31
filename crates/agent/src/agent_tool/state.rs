@@ -6,34 +6,21 @@ use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{Session, keys};
 use serde_json::Value;
 
-/// What the framework itself keeps in a session. It belongs to one agent.
-const OF_THE_FRAMEWORK: [&str; 7] = [
-    keys::APPROVALS,
-    keys::SETTLEMENT,
-    keys::BUDGET,
-    // Python keeps the used size of the results here.
-    "_function_result_payload_budget",
-    keys::OPEN_BATCH,
-    keys::LATE_MESSAGES,
-    keys::TAKEN_MESSAGES,
-];
-
 /// A session for the inner agent. Its changes go back to the outer session one time, also when somebody drops the call.
 pub(super) struct SharedState {
     outer: Session,
     inner: Session,
     start: JsonMap,
-    /// The keys that go in no direction.
+    /// Keys that one of the two agents named: handles of a service, approvals, and the histories of the outer agent.
     private: BTreeSet<String>,
     is_done: bool,
 }
 
 impl SharedState {
-    /// Copies the state. The inner agent never gets the conversation of the model service.
-    pub(super) fn new(outer: &Session, mut private: BTreeSet<String>) -> Result<Self> {
-        private.extend(OF_THE_FRAMEWORK.map(str::to_owned));
+    /// Copies the values of the program.
+    pub(super) fn new(outer: &Session, private: BTreeSet<String>) -> Result<Self> {
         let mut start = outer.state()?;
-        start.retain(|key, _| !private.contains(key));
+        start.retain(|key, _| is_shared(key, &private));
         let inner = Session::with_id(outer.id());
         for (key, value) in &start {
             inner.set(key, value.clone());
@@ -68,12 +55,17 @@ impl SharedState {
             }
         }
         for (key, value) in end {
-            if !self.private.contains(&key) && self.start.get(&key) != Some(&value) {
+            if is_shared(&key, &self.private) && self.start.get(&key) != Some(&value) {
                 self.outer.set(&key, value);
             }
         }
         Ok(())
     }
+}
+
+/// The one rule for both directions.
+fn is_shared(key: &str, private: &BTreeSet<String>) -> bool {
+    keys::is_of_program(key) && !private.contains(key)
 }
 
 impl Drop for SharedState {

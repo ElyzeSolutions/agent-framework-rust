@@ -493,6 +493,14 @@ This file lists what this version does in another way on purpose.
   answer to a question that is not in the history.
 - The counters of a run wait in the session also when a batch has an approval and a call of the host. Python loses them.
 
+**An agent as a tool that shares the session**
+
+- The inner agent gets the values of the program, and nothing that the framework or the outer agent keeps in the session. A key that
+  starts with `_` belongs to the framework. Python shares each key that is not in its list, for example late messages.
+- The conversation of the outer agent is private too. With Python, both agents use the key `in_memory`: the inner agent reads the outer
+  conversation, and writes its own one into it. With one save for each model call, its messages come between a call and its result, and
+  the service refuses the next request. An inner agent with a history under its own id still remembers its earlier calls.
+
 **Compaction**
 
 - The answer has only what the model and the tools said. The history also has the marks, the ids and the summaries of compaction, with a

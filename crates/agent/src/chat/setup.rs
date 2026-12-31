@@ -36,6 +36,8 @@ pub struct OwnKeys {
     pub session: BTreeSet<String>,
     /// Approvals.
     pub approvals: BTreeSet<String>,
+    /// Conversations.
+    pub histories: BTreeSet<String>,
 }
 
 impl OwnKeys {
@@ -44,7 +46,7 @@ impl OwnKeys {
     pub fn new<K: Into<String>>(session: impl IntoIterator<Item = K>) -> Self {
         Self {
             session: session.into_iter().map(Into::into).collect(),
-            approvals: BTreeSet::new(),
+            ..Self::default()
         }
     }
 
@@ -52,6 +54,13 @@ impl OwnKeys {
     #[must_use]
     pub fn with_approvals<K: Into<String>>(mut self, keys: impl IntoIterator<Item = K>) -> Self {
         self.approvals.extend(keys.into_iter().map(Into::into));
+        self
+    }
+
+    /// These keys have conversations.
+    #[must_use]
+    pub fn with_histories<K: Into<String>>(mut self, keys: impl IntoIterator<Item = K>) -> Self {
+        self.histories.extend(keys.into_iter().map(Into::into));
         self
     }
 }
@@ -324,6 +333,8 @@ fn add_tool_values(agent: &ChatAgent, request: &mut RunRequest) {
 
 /// The values for tools, middleware and the transport: the ones of the caller, and who runs.
 fn values_of_run(agent: &ChatAgent, middleware: &MiddlewareSet, values: Values) -> Values {
-    let keys = OwnKeys::new(agent.session_keys()).with_approvals(approval_keys(middleware));
+    let keys = OwnKeys::new(agent.session_keys())
+        .with_approvals(approval_keys(middleware))
+        .with_histories(agent.history_keys());
     values.with(agent.info().clone()).with(keys)
 }

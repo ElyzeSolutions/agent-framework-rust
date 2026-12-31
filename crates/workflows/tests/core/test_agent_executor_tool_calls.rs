@@ -5,6 +5,7 @@ mod as_agent;
 mod computer;
 mod computer_end;
 mod host;
+mod mixed_history;
 mod resume;
 
 use std::sync::Arc;

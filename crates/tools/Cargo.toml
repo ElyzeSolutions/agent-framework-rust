@@ -1,0 +1,44 @@
+[package]
+name = "agent-framework-rust-tools"
+description = "Tools for agents of Agent Framework for Rust: a local shell, a shell in a container, and local Python code"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_tools"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+base64.workspace = true
+# The patterns of a policy are written for Python: they can look ahead and back. It also stops a pattern that takes too long.
+fancy-regex = "0.17"
+regex.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+# The list of processes with their parents. The standard library has none, and macOS has no `/proc`.
+sysinfo = { version = "0.38", default-features = false, features = ["system"] }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }
+tracing.workspace = true
+uuid.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+# Signals to a process and to a group. The standard library can only end a direct child.
+rustix = { version = "1", features = ["fs", "process"] }
+
+[dev-dependencies]
+agent-framework-rust-core = { workspace = true, features = ["testkit"] }
+agent-framework-rust-testkit.workspace = true
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+tracing.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+# Gives the tests a full process table, orphans, and another standard input.
+rustix = { version = "1", features = ["pipe", "process", "stdio"] }
+
+[lints]
+workspace = true

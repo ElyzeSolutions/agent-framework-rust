@@ -93,3 +93,13 @@ pub(crate) fn crc(bytes: &[u8]) -> u32 {
         (sum >> 8) ^ TABLE.get(place).copied().unwrap_or_default()
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::crc;
+
+    #[test]
+    fn the_checksum_is_the_known_one() {
+        assert_eq!(crc(b"123456789"), 0xCBF4_3926);
+    }
+}

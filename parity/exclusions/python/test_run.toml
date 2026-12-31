@@ -1,0 +1,33 @@
+[[exclude]]
+reason = "Python writes facts of the run as short texts into the metadata of the session. In Rust they are typed values of the run, so nothing is written as text or dropped."
+tests = [
+    "ag-ui/tests/ag_ui/test_run.py::TestBuildSafeMetadata::test_none_metadata",
+    "ag-ui/tests/ag_ui/test_run.py::TestBuildSafeMetadata::test_empty_metadata",
+    "ag-ui/tests/ag_ui/test_run.py::TestBuildSafeMetadata::test_short_string_values",
+    "ag-ui/tests/ag_ui/test_run.py::TestBuildSafeMetadata::test_drops_long_strings",
+    "ag-ui/tests/ag_ui/test_run.py::TestBuildSafeMetadata::test_serializes_non_strings",
+    "ag-ui/tests/ag_ui/test_run.py::TestBuildSafeMetadata::test_drops_oversized_serialized_values",
+]
+
+[[exclude]]
+reason = "In Python an agent can answer with several kinds of streams. In Rust there is one type, and the compiler checks it."
+tests = [
+    "ag-ui/tests/ag_ui/test_run.py::TestNormalizeResponseStream::test_accepts_response_stream",
+    "ag-ui/tests/ag_ui/test_run.py::TestNormalizeResponseStream::test_accepts_async_iterable",
+    "ag-ui/tests/ag_ui/test_run.py::TestNormalizeResponseStream::test_accepts_awaitable_resolving_to_async_iterable",
+    "ag-ui/tests/ag_ui/test_run.py::TestNormalizeResponseStream::test_rejects_non_stream_values",
+]
+
+[[exclude]]
+reason = "The test fills private lists of the flow so that they do not fit together. In Rust only the writer of the events fills them."
+tests = [
+    "ag-ui/tests/ag_ui/test_run.py::test_snapshot_without_segment_tracking_keeps_legacy_layout",
+    "ag-ui/tests/ag_ui/test_run.py::test_snapshot_leftover_call_keeps_its_result",
+    "ag-ui/tests/ag_ui/test_run.py::test_snapshot_stale_segment_id_falls_back_to_leftover",
+]
+
+[[exclude]]
+reason = "The test compares names that Python writes two times. In Rust both places use one constant."
+tests = [
+    "ag-ui/tests/ag_ui/test_run.py::test_tool_approval_state_fields_match_tool_approval_state",
+]

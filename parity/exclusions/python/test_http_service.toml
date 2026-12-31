@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "A Rust client has no context manager. When nobody has the client any more, its connections close."
+tests = [
+    "ag-ui/tests/ag_ui/test_http_service.py::test_context_manager",
+]

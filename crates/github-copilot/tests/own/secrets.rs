@@ -1,12 +1,23 @@
-//! No secret is in a log, in an error or in `Debug`.
+//! No secret is in a log, in an error or in `Debug`, and nobody writes the state of a provider by accident.
 
-use agent_framework_core::AgentExt;
+use agent_framework_agent::SessionHistory;
+use agent_framework_core::{Agent, AgentExt, History};
 use agent_framework_github_copilot::copilot_sdk::{McpServerConfig, NamedProviderConfig};
 use agent_framework_github_copilot::{CopilotOptions, ProgramOptions};
 use agent_framework_testkit::{Logs, in_time};
 use serde_json::json;
 
 use crate::common::{FakeCopilot, Step, program};
+
+/// A host must not let a screen write the state of a provider.
+#[test]
+fn a_host_can_ask_for_the_keys_of_the_providers() {
+    let history = History::new(SessionHistory::new());
+    let agent = FakeCopilot::usual().builder().context_provider(history);
+    let agent = agent.build().unwrap();
+    assert_eq!(agent.provider_keys(), ["in_memory"]);
+    assert_eq!(agent.history_keys(), ["in_memory"]);
+}
 
 const SECRET: &str = "sk-secret";
 

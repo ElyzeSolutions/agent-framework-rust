@@ -137,6 +137,18 @@ impl Agent for GitHubCopilotAgent {
         })
     }
 
+    fn provider_keys(&self) -> Vec<String> {
+        let providers = self.0.providers.iter();
+        providers.map(|provider| provider.id().to_owned()).collect()
+    }
+
+    fn history_keys(&self) -> Vec<String> {
+        let histories = self.0.providers.histories();
+        histories
+            .map(|history| history.store.id().to_owned())
+            .collect()
+    }
+
     fn session_keys(&self) -> Vec<String> {
         self.0.session_keys.clone()
     }

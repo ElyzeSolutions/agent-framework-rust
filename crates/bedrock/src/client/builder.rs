@@ -38,12 +38,15 @@ mod sealed {
 ///
 /// A setting that you do not give comes from the file of [`env_file`](Self::env_file), and then from the environment.
 ///
-/// - The region: [`region`](Self::region), the [`Session`], `BEDROCK_REGION`, `AWS_REGION`, `AWS_DEFAULT_REGION`, `us-east-1`.
+/// - The region: [`region`](Self::region), the [`Session`], `BEDROCK_REGION`, `AWS_REGION`, `AWS_DEFAULT_REGION`, the profile,
+///   `us-east-1`.
 /// - The login: the keys or the API key that you give, the [`Session`], `BEDROCK_ACCESS_KEY` with `BEDROCK_SECRET_KEY` and
-///   `BEDROCK_SESSION_TOKEN`, the API key in `AWS_BEARER_TOKEN_BEDROCK`, and last the usual keys in `AWS_ACCESS_KEY_ID`,
-///   `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`.
+///   `BEDROCK_SESSION_TOKEN`, the API key in `AWS_BEARER_TOKEN_BEDROCK`, then the usual keys in `AWS_ACCESS_KEY_ID`,
+///   `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`, and last the profile.
 ///
-/// Profile files, single sign-on and the identity of a machine are not read. Give a [`CredentialSource`] for them.
+/// The [profile](agent_framework_aws::Profile) is the one in `AWS_PROFILE`, or `default`. Its files are read when the client is made. The
+/// client does not start a single sign-on, does not take a role and does not ask for the identity of a machine. Give a
+/// [`CredentialSource`] for them.
 pub struct Builder<C> {
     pub(super) model: Option<String>,
     pub(super) region: Option<String>,

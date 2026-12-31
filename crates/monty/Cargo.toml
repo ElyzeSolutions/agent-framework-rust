@@ -11,10 +11,16 @@ repository.workspace = true
 [lib]
 name = "agent_framework_monty"
 
+[features]
+# Run the code in processes of the program `monty`, from the crate `monty-runtime`.
+pool = ["dep:monty-pool", "dep:monty-types"]
+
 [dependencies]
 agent-framework-rust-core.workspace = true
 agent-framework-rust-tools.workspace = true
 futures-util.workspace = true
+monty-pool = { version = "1.7", optional = true }
+monty-types = { version = "1.7", optional = true }
 serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }

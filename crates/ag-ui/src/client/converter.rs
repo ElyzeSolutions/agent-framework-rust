@@ -101,6 +101,7 @@ impl EventConverter {
             match self.tool_call_id.as_ref().filter(|open| !open.is_empty()) {
                 // Arguments of another call must never go to this one.
                 Some(open) if *open != id => {
+                    // Safe in a log: `open` is the id of a call.
                     tracing::warn!(
                         call_id = id,
                         open_call_id = open,

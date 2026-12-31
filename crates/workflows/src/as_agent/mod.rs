@@ -27,7 +27,7 @@ use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
 pub use build::WorkflowAgentBuilder;
 use host::Hosted;
 pub use request::RequestInfoArguments;
-pub use run::RunCheckpoints;
+pub use run::{RunCheckpoints, ShowSteps};
 
 use crate::{CheckpointStorage, Workflow};
 
@@ -42,6 +42,7 @@ use crate::{CheckpointStorage, Workflow};
 ///   gives the answer: an approval, or a function result with the id of the call.
 /// - The tools of a run and its values go to all agents of the workflow. Give [`RunValues`](crate::RunValues) with
 ///   [`Run::value`](agent_framework_core::Run::value) for values of one executor, and [`RunCheckpoints`] to go on from a checkpoint.
+/// - With the run value [`ShowSteps`] the stream also tells when a step begins and ends.
 /// - Limits, compaction, the observer and the other options of a run belong to one model, so they do nothing here. Middleware of a
 ///   run is refused: it could be there to protect something.
 ///
@@ -85,6 +86,11 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
 
     fn respond(&self, request: RunRequest) -> AgentStream {
         run::start(self.clone(), request)
+    }
+
+    /// The workflow has the state and the open requests.
+    fn keeps_state(&self) -> bool {
+        true
     }
 }
 

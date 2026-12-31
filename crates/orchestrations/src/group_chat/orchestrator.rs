@@ -148,6 +148,7 @@ impl Orchestrator {
         ctx.emit(GROUP_CHAT_EVENT, event);
         if !has_turn {
             // Else a second answer would give the turn to two participants.
+            // Safe in a log: `speaker` is the name of a participant.
             info!(
                 speaker,
                 "a participant spoke without the turn; the others hear it with the next message"

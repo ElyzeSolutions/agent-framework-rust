@@ -60,6 +60,14 @@ impl std::fmt::Debug for RunCheckpoints {
     }
 }
 
+/// Asks a [`WorkflowAgent`] to tell its reader when a step begins, ends or fails. Give it with
+/// [`Run::value`](agent_framework_core::Run::value).
+///
+/// Each of these events comes as an update without contents, and `raw` of the update has the [`WorkflowEvent`]. The answer at the end is
+/// the same as without it. An event can have data that the workflow does not show to its caller, so decide what goes on from there.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ShowSteps;
+
 /// Makes the stream of a run. Nothing happens before the first read.
 pub(super) fn start<W: Hosted>(agent: WorkflowAgent<W>, request: RunRequest) -> AgentStream {
     let stop = request.stop.clone();
@@ -69,6 +77,7 @@ pub(super) fn start<W: Hosted>(agent: WorkflowAgent<W>, request: RunRequest) -> 
         let _lease = lease.transpose()?;
         let (mut work, turn, providers) = prepare(agent, request).await?;
         let mut show = Show::new(&turn.agent, is_streamed, W::ask);
+        show.steps = work.shows_steps;
         let (workflow, talk) = (work.agent.workflow().clone(), work.talk.take());
         work.run(&turn, talk.as_ref(), &mut show, &out).await?;
         let turn = turn.finish(show.finish()?);
@@ -101,10 +110,11 @@ async fn prepare<W: Hosted>(
             "A workflow has no place for the middleware of a run. Give it to the agents of the workflow.",
         ));
     }
-    // These two are for this workflow, and not for a workflow that is one of its agents.
+    // These are for this workflow, and not for a workflow that is one of its agents.
     let typed = request.values.typed_mut();
     let checkpoints: RunCheckpoints = typed.remove().unwrap_or_default();
     let mut run_values: Option<RunValues> = typed.remove();
+    let shows_steps = typed.remove::<ShowSteps>().is_some();
     for (name, value) in std::mem::take(request.values.all_json_mut()) {
         run_values = Some(run_values.unwrap_or_default().with(name, value));
     }
@@ -124,6 +134,7 @@ async fn prepare<W: Hosted>(
             )
         }),
         is_streamed: request.delivery == Delivery::Streamed,
+        shows_steps,
         tools: request.options.tools.clone(),
         run_values,
         values: request.values.clone(),
@@ -151,6 +162,7 @@ async fn prepare<W: Hosted>(
     work.tools.append(&mut turn.tools);
     let middleware = turn.take_middleware();
     if !(turn.instructions.is_empty() && middleware.chat.is_empty() && middleware.tool.is_empty()) {
+        // Safe in a log: `title` is the name of the workflow.
         warn!(
             workflow = work.agent.workflow().title(),
             "A context provider of a workflow added instructions or middleware. They are not used."
@@ -165,6 +177,7 @@ struct Work<W> {
     /// Without a session, there is no history.
     talk: Option<Talk>,
     is_streamed: bool,
+    shows_steps: bool,
     tools: Vec<Tool>,
     run_values: Option<RunValues>,
     values: Values,

@@ -133,6 +133,7 @@ impl FoundryProject {
         uploaded.keep();
         let store = self.wait_for(store, options.limit).await?;
         if store.file_counts.failed > 0 {
+            // Safe in a log: `failed` is a number.
             tracing::warn!(
                 store = store.id,
                 failed = store.file_counts.failed,

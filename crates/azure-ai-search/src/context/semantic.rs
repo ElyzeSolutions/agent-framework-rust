@@ -4,7 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::embedding::{EmbeddingClient, EmbeddingOptions};
-use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::telemetry::{features, log_text, mark_feature_used};
 use agent_framework_core::{BoxFuture, ContextProvider, Turn};
 use agent_framework_types::{Content, Error, ErrorKind, JsonMap, Message, Result};
 use futures_util::lock::Mutex;
@@ -111,7 +111,7 @@ impl AzureSearchContext {
                 VectorField::None
             }
             Err(error) => {
-                warn!(%error, "The definition of the search index cannot be read. The search uses words only.");
+                warn!(error = %log_text(&error), "The definition of the search index cannot be read. The search uses words only.");
                 // A key that only reads documents never gets the definition. After any other error the next run asks again.
                 if matches!(error.status(), Some(400..=407)) {
                     *known = Some(VectorField::None);

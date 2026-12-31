@@ -7,6 +7,7 @@
 mod client;
 mod compaction_message_index_tests;
 mod compaction_provider_tests;
+mod compaction_triggers_tests;
 mod context_window_compaction_strategy_tests;
 mod message_counting_chat_reducer_tests;
 mod pipeline_compaction_strategy_tests;

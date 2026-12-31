@@ -273,7 +273,8 @@ impl Run {
 
     /// After a batch that stopped. Each call has a result. The run fails with its own error, so a problem here only goes to the log.
     pub(super) fn record_abort(&mut self, messages: &[Message]) {
-        log_failure(self.record(messages));
+        let recorded = self.record(messages);
+        self.log_failure(recorded);
     }
 
     fn record(&mut self, messages: &[Message]) -> Result<()> {
@@ -345,10 +346,10 @@ impl Run {
         if written.is_ok() {
             open_batch::remove(session);
             if has_late {
-                log_failure(self.forget_taken());
+                self.log_failure(self.forget_taken());
             }
         }
-        log_failure(written);
+        self.log_failure(written);
     }
 
     /// The last answer of a batch is here, so what waited with it goes on with this run. A history of the program has it already.
@@ -393,7 +394,8 @@ impl Run {
             return false;
         };
         self.fresh_results.clear();
-        log_failure(self.clear_record());
+        let cleared = self.clear_record();
+        self.log_failure(cleared);
         self.follow_service(response);
         let calls = open_calls(&response.messages);
         let results = calls
@@ -421,9 +423,15 @@ impl Run {
         };
         if is_good {
             open_batch::remove(session);
-            log_failure(self.forget_taken());
+            self.log_failure(self.forget_taken());
         } else {
-            log_failure(open_batch::close(session));
+            self.log_failure(open_batch::close(session));
+        }
+    }
+
+    fn log_failure(&self, result: Result<()>) {
+        if let Err(error) = result {
+            tracing::error!(error = %self.setup.log_text(&error), "The results of tools could not go into the session.");
         }
     }
 }
@@ -437,10 +445,4 @@ fn open_call(slot: &Slot) -> Option<OpenCall> {
     contents
         .any(is_result)
         .then(|| OpenCall::new(&slot.call, ended.contents.iter().cloned()))
-}
-
-fn log_failure(result: Result<()>) {
-    if let Err(error) = result {
-        tracing::error!(%error, "The results of tools could not go into the session.");
-    }
 }

@@ -7,6 +7,7 @@ mod dynamic_request_port_tests;
 mod edge_runner_tests;
 #[path = "../common/evaluations.rs"]
 mod evaluations;
+mod executor_route_generator_tests;
 mod external_response_port_correlation_tests;
 mod helpers;
 mod in_process_executor_events_tests;

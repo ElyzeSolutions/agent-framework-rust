@@ -54,7 +54,8 @@ impl HostedSession {
     ///
     /// # Errors
     ///
-    /// A value is empty, or the user has a letter that a header cannot have. Then the session is as before.
+    /// A value is empty, the user has a letter that a header cannot have, or the session works for another user already: its machine and
+    /// its conversation belong to that one, so start a new session. Then the session is as before.
     pub fn bind(self, session: &Session) -> Result<()> {
         let is_empty = |it: &Option<String>| it.as_deref().is_some_and(|it| it.trim().is_empty());
         if [&self.handle, &self.conversation_id, &self.user_identity]
@@ -63,17 +64,27 @@ impl HostedSession {
         {
             return Err(wrong("A value of a hosted session must not be empty."));
         }
-        if let Some(user) = &self.user_identity {
-            header(user)?;
+        if let Some(user) = self.user_identity {
+            header(&user)?;
+            let user = Value::from(user);
+            // One step, so that of two users at the same time only one gets the session.
+            let is_free = session.update(USER_IDENTITY_KEY, |known: &mut Value| {
+                if known.is_null() {
+                    *known = user.clone();
+                }
+                *known == user
+            })?;
+            if !is_free {
+                return Err(wrong(
+                    "The session works for another user already. Start a new session for this one.",
+                ));
+            }
         }
         if let Some(handle) = self.handle {
             session.set(HOSTED_SESSION_KEY, Value::from(handle));
         }
         if let Some(id) = self.conversation_id {
             session.set_service_id(Some(id.into()));
-        }
-        if let Some(user) = self.user_identity {
-            session.set(USER_IDENTITY_KEY, Value::from(user));
         }
         Ok(())
     }

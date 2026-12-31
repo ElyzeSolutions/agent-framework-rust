@@ -12,7 +12,7 @@ use opentelemetry_sdk::metrics::{Instrument, MeterProviderBuilder, PeriodicReade
 use opentelemetry_sdk::trace::{SpanExporter, TracerProviderBuilder};
 use tracing::warn;
 
-use crate::otlp::Options;
+use crate::otlp::{Identity, Options};
 use crate::plan::vs_code;
 use crate::resource::Service;
 use crate::{Compression, Exporters, Plan, Protocol};
@@ -107,9 +107,26 @@ impl Setup {
         self
     }
 
-    /// How the bodies are made smaller.
+    /// How the bodies are made smaller. [`Compression::None`] wins over a variable too.
     pub const fn otlp_compression(mut self, compression: Compression) -> Self {
         self.otlp.compression = Some(compression);
+        self
+    }
+
+    /// The only certificates that the program trusts, as a text in the PEM format. It replaces the file of
+    /// `OTEL_EXPORTER_OTLP_CERTIFICATE`. Without both, the program trusts the certificates of the system.
+    pub fn otlp_certificate(mut self, pem: impl Into<Vec<u8>>) -> Self {
+        self.otlp.tls.trusted = Some(pem.into());
+        self
+    }
+
+    /// The certificate of the program and its key, as texts in the PEM format, for a service that asks who calls. They replace the files
+    /// of `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` and `OTEL_EXPORTER_OTLP_CLIENT_KEY`.
+    pub fn otlp_identity(mut self, certificate: impl Into<Vec<u8>>, key: &Secret) -> Self {
+        self.otlp.tls.identity = Some(Identity {
+            certificate: certificate.into(),
+            key: key.expose().as_bytes().to_vec(),
+        });
         self
     }
 
@@ -205,6 +222,7 @@ impl Setup {
 /// A setting that is not needed for the work of the program. A wrong value counts as missing, with a warning.
 fn or_nothing<T: SettingValue>(settings: &Settings, name: &str, given: Option<T>) -> Option<T> {
     settings.get(name, given).unwrap_or_else(|error| {
+        // Safe in a log: `message` has the name of the variable, and never its value.
         warn!("{} It is ignored.", error.message());
         None
     })

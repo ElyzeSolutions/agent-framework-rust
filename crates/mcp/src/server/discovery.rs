@@ -166,6 +166,7 @@ impl Core {
                     )
                     .map_err(Stop::Failed)?;
             } else {
+                // Safe in a log: `noun` gives a word of this crate.
                 tracing::debug!(
                     server = self.settings.name,
                     "the MCP server has no {}s",

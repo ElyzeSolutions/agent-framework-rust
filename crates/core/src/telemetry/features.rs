@@ -108,6 +108,8 @@ features! {
     PURVIEW = 70, "purview";
     /// An agent answered a screen through AG-UI.
     AG_UI = 72, "ag_ui";
+    /// An agent answered in the chat window of `ChatKit`.
+    CHATKIT = 73, "chatkit";
     /// An agent was made from a definition.
     DECLARATIVE_AGENT = 75, "declarative.agent";
     /// A workflow was made from a definition.
@@ -120,6 +122,14 @@ features! {
     HYPERLIGHT = 81, "hyperlight";
     /// The memory in Azure Cosmos DB took part in a run.
     AZURE_COSMOS_MEMORY = 82, "azure_cosmos_memory";
+    /// A server ran an agent for its callers.
+    HOSTING = 83, "hosting";
+    /// A server gave an agent as a tool of MCP.
+    HOSTING_MCP = 85, "hosting.mcp";
+    /// A server answered with the APIs of `OpenAI`.
+    HOSTING_RESPONSES = 86, "hosting.responses";
+    /// An agent answered in a chat of Telegram.
+    HOSTING_TELEGRAM = 87, "hosting.telegram";
     /// The client of NVIDIA sent a request.
     NVIDIA = 89, "nvidia";
     /// The client of Cohere sent a request.

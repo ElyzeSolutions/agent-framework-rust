@@ -140,6 +140,12 @@ impl FoundryEmbeddingClientBuilder {
         self
     }
 
+    /// Allows an address with `http` when it is on this machine, for a test with a false service. Every other address needs `https`.
+    pub fn allow_http_on_this_machine(mut self, allow: bool) -> Self {
+        self.project = self.project.allow_http_on_this_machine(allow);
+        self
+    }
+
     /// The longest silence of the service before a request fails. The default is 10 minutes.
     pub fn timeout(mut self, silence: Duration) -> Self {
         self.project = self.project.timeout(silence);
@@ -151,7 +157,7 @@ impl FoundryEmbeddingClientBuilder {
     /// # Errors
     ///
     /// The model, the address or the login is missing, a project and a Foundry Models endpoint are both given, or an address has no
-    /// Embeddings API.
+    /// Embeddings API or does not use `https`.
     pub fn build(self) -> Result<FoundryEmbeddingClient> {
         let settings = settings(self.project.env_file.as_deref(), &self.project.environment)?;
         let model = self.model.clone();

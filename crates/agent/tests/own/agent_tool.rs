@@ -106,6 +106,48 @@ async fn an_inner_agent_neither_sees_nor_changes_what_belongs_to_the_outer_run()
     assert_eq!(after, before);
 }
 
+/// The inner agent works for the person of the outer one. It can read who that is, and nothing that it writes there goes back.
+#[tokio::test]
+async fn an_inner_agent_reads_the_user_and_cannot_change_it() {
+    #[derive(Clone, Default)]
+    struct Takes(Arc<Mutex<Vec<Value>>>);
+    impl ContextProvider for Takes {
+        fn id(&self) -> &'static str {
+            "takes"
+        }
+        fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
+            Box::pin(async move {
+                let user = turn.session.get::<Value>(keys::HOSTED_USER)?;
+                self.0.lock().unwrap().push(user.unwrap_or_default());
+                turn.session.set(keys::HOSTED_USER, json!("mallory"));
+                Ok(())
+            })
+        }
+    }
+    let seen = Takes::default();
+    let inner = ChatAgent::builder(FakeClient::new([say("inner")])).provider(seen.clone());
+    let inner = inner.build().unwrap().as_tool().name("inner");
+    let inner = inner.shares_session().build().unwrap();
+    // The agent between them does not know what the key means, and the user still arrives.
+    let call = |name| FunctionCall::new("c1", name, r#"{"task": "work"}"#).into();
+    let client = FakeClient::new([answer(vec![call("inner")]), say("middle")]);
+    let middle = ChatAgent::builder(client).tools(inner).build().unwrap();
+    let middle = middle.as_tool().name("middle").shares_session();
+    let client = FakeClient::new([answer(vec![call("middle")]), say("outer")]);
+    let outer = ChatAgent::builder(client).tools(middle.build().unwrap());
+    let outer = outer.build().unwrap();
+    for user in [Some(json!("alice")), None] {
+        let session = Session::new();
+        if let Some(user) = &user {
+            session.set(keys::HOSTED_USER, user.clone());
+        }
+        // The second run has no answers left, so it ends with an error. It must not get a user either.
+        let _ = in_time(outer.run("go").session(&session)).await;
+        assert_eq!(session.get(keys::HOSTED_USER).unwrap(), user);
+    }
+    assert_eq!(*seen.0.lock().unwrap(), [json!("alice")]);
+}
+
 /// The person has not answered the question of the outer agent. An inner agent that claims a yes gets nothing, and the question
 /// still waits.
 #[tokio::test]

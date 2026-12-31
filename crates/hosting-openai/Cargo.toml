@@ -1,0 +1,62 @@
+[package]
+name = "agent-framework-rust-hosting-openai"
+description = "Offer agents of Agent Framework for Rust in the form of the APIs of OpenAI: Responses, Conversations and Chat Completions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_hosting_openai"
+
+[features]
+default = ["axum"]
+# Routers of `axum`.
+axum = ["agent-framework-rust-hosting/axum", "dep:axum", "dep:percent-encoding"]
+# Shows the steps of a workflow in an answer.
+workflows = ["agent-framework-rust-hosting/workflows", "dep:agent-framework-rust-workflows"]
+
+[dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-core.workspace = true
+agent-framework-rust-engine.workspace = true
+agent-framework-rust-hosting.workspace = true
+agent-framework-rust-workflows = { workspace = true, optional = true }
+axum = { version = "0.8", default-features = false, optional = true }
+base64.workspace = true
+futures-util.workspace = true
+http.workspace = true
+percent-encoding = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
+tracing.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-hosting = { workspace = true, features = ["workflows"] }
+agent-framework-rust-orchestrations.workspace = true
+agent-framework-rust-testkit.workspace = true
+agent-framework-rust-workflows.workspace = true
+axum = { version = "0.8", default-features = false }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "test-util", "time"] }
+tower-service = "0.3"
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "hosting_responses"
+required-features = ["axum"]
+
+[[test]]
+name = "dotnet"
+required-features = ["axum", "workflows"]
+
+[[test]]
+name = "own"
+required-features = ["axum", "workflows"]

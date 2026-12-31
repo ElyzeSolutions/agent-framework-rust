@@ -241,6 +241,7 @@ impl Orchestrator {
             self.go_on(ctx).await
         } else {
             // Else a second answer would give the turn to two participants.
+            // Safe in a log: `speaker` is the name of a participant.
             info!(speaker, "a participant spoke without the turn");
             Ok(())
         }

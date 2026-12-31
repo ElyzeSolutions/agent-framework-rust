@@ -1,11 +1,12 @@
 //! Keeps the newest groups or turns.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
-use agent_framework_core::transcript::GroupKind;
+use agent_framework_core::transcript::{GroupKind, Tokenizer};
 use agent_framework_core::types::Result;
 
-use super::{Pins, SharedTokenizer, group_strategy, invalid};
+use super::{Bounds, Pins, SharedTokenizer, bounded, group_strategy, invalid};
 use crate::groups::{GroupRef, Groups};
 use crate::reason;
 
@@ -16,6 +17,7 @@ use crate::reason;
 #[derive(Clone)]
 pub struct SlidingWindowStrategy {
     window: Window,
+    bounds: Bounds,
     keeps_system: bool,
     pub(super) pins: Pins,
     pub(super) tokenizer: Option<SharedTokenizer>,
@@ -28,6 +30,7 @@ enum Window {
 }
 
 group_strategy!(SlidingWindowStrategy);
+bounded!(SlidingWindowStrategy);
 
 impl SlidingWindowStrategy {
     /// Keeps the newest groups. Instructions do not count.
@@ -57,6 +60,7 @@ impl SlidingWindowStrategy {
     fn with(window: Window) -> Self {
         Self {
             window,
+            bounds: Bounds::default(),
             keeps_system: true,
             pins: Pins::default(),
             tokenizer: None,
@@ -70,7 +74,17 @@ impl SlidingWindowStrategy {
         self
     }
 
+    /// Sets the counter for the conditions of [`when`](Self::when) and [`until`](Self::until). The default is an estimate.
+    #[must_use]
+    pub fn with_tokenizer(mut self, tokenizer: Arc<dyn Tokenizer>) -> Self {
+        self.tokenizer = Some(tokenizer);
+        self
+    }
+
     fn decide(&self, groups: &mut Groups<'_>) {
+        if !self.bounds.is_due(groups) {
+            return;
+        }
         let candidates: Vec<_> = groups
             .visible()
             .filter(|group| group.kind() != GroupKind::System)
@@ -100,9 +114,16 @@ impl SlidingWindowStrategy {
             .filter(|group| !kept.contains(&group.index()))
             .filter(|group| !(self.keeps_system && group.kind() == GroupKind::System))
             .filter(|group| !self.pins.hold(group))
-            .map(|group| group.index())
+            .map(|group| (group.index(), group.turn()))
             .collect();
-        for index in hidden {
+        let mut last_turn = None;
+        for (index, turn) in hidden {
+            // A turn goes as a whole, also when the target is reached in the middle of it.
+            let is_same_turn = matches!(self.window, Window::Turns(_)) && last_turn == Some(turn);
+            if !is_same_turn && self.bounds.is_done(groups) {
+                return;
+            }
+            last_turn = Some(turn);
             groups.exclude(index, reason::SLIDING_WINDOW);
         }
     }

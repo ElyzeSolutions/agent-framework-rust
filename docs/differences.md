@@ -89,6 +89,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - One scope can have a quarter of the detached runs (`max_detached_per_scope`). One more is a 429. In Python one person can take all places.
 - `MemorySnapshots` is full: the scope with the most threads loses its oldest one. Python drops the oldest one of all people.
 - The last event of a run comes when the thread is free again, so the next request gets no 409.
+- When a person stops one call and allows another one of the same answer, the model reads "rejected by user" for the first one.
+- Arguments of a client for a call that never started are dropped, with a warning in the log.
+- The client refuses a `resume` value with a wrong form before it sends it.
 - A thread has one run at a time also without `detached`. The next request waits up to one minute for the run before it, and then it gets
   a `RUN_ERROR` with the code `THREAD_BUSY`. In Python both runs read the same conversation, and the later one writes over the other.
 

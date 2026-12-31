@@ -22,7 +22,8 @@ const START: usize = 200;
 
 /// The most bytes that a host takes as the status of a run.
 ///
-/// When the open requests are too large for it, the largest ones have [`CutData`] in the place of their question.
+/// When the open requests are too large for it, the largest ones have [`CutData`] in the place of their question. The frame of a status
+/// needs about 500 bytes, so give at least 1 KiB.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum StatusLimit {
@@ -220,15 +221,16 @@ fn fit_inside(limit: StatusLimit, inside: &Inside, room: usize) -> (Inside, usiz
     let (mut kept, mut hidden, mut used) = (Inside::new(), 0, 0);
     for (executor, runs) in inside {
         for number in runs.keys() {
-            let mut more = limit.size(number) + EMPTY;
+            let mut more = limit.size(number).saturating_add(EMPTY);
             if !kept.contains_key(executor) {
-                more += limit.size(executor) + EMPTY;
+                more = more.saturating_add(limit.size(executor).saturating_add(EMPTY));
             }
-            if used + more > room {
+            let with_it = more.saturating_add(used);
+            if with_it > room {
                 hidden += 1;
                 continue;
             }
-            used += more;
+            used = with_it;
             let kept = kept.entry(executor.clone()).or_default();
             kept.insert(number.clone(), String::new());
         }

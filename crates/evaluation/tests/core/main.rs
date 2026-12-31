@@ -2,3 +2,4 @@
 #![cfg(test)]
 
 mod test_evaluation;
+mod test_local_eval;

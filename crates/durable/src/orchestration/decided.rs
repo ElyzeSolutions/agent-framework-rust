@@ -175,6 +175,7 @@ fn wait(
                 if let Err(reason) = waiting.decide(event)
                     && !context.context.is_replaying()
                 {
+                    // Safe in a log: `reason` is an enum without any text.
                     tracing::warn!(
                         ?reason,
                         run = context.context.instance_id,

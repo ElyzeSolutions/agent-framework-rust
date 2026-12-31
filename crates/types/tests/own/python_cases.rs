@@ -193,6 +193,17 @@ fn numbers_keep_the_digits_of_python() {
 }
 
 #[test]
+fn the_canonical_text_has_sorted_keys_and_no_spaces() {
+    // `json.dumps(value, sort_keys=True, separators=(",", ":"))`
+    let value = json!({"b": [1, 1.0, 1e16, null], "a": {"é": "x, y: z", "d": true}});
+    let text = agent_framework_types::canonical_json(&value);
+    assert_eq!(
+        text,
+        r#"{"a":{"d":true,"\u00e9":"x, y: z"},"b":[1,1.0,1e+16,null]}"#
+    );
+}
+
+#[test]
 fn the_delete_character_is_not_a_plain_letter() {
     let value = json!("a\u{7f}\u{9f}");
     let text = spaced_json(&value, Letters::Ascii, false);

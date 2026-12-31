@@ -408,6 +408,74 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - A `ToolGate` looks at each new call before a person is asked, before the caller gets it and before it runs. It can refuse or answer the
   call. It cannot approve one. `SkillsProvider::require_skill` uses it.
 
+## Approvals of the harness
+
+- The first answer to a request counts. "Always" makes a rule only together with this answer.
+- An answer for a request that still waits in the queue, and that the caller did not see, has no effect. Python uses it, and also makes the
+  rule of an "always".
+- The scope "always" of an approval comes only from the caller. When the service of the model writes it into its request, it is removed.
+  In Python a plain yes copies it, and then it is a yes for all later calls.
+- A call that runs at the provider never matches a rule for a tool of the program, also when the provider does not name its server.
+- Two requests with one id are an error before the caller sees one of them.
+- A request goes out of the queue only when the caller gets it. When a run stops before it used the answers, they stay in the session.
+- A second run of a session that has an active run is an error. It cannot take the answers of the first one.
+- The tokens of the answer are the ones of all automatic runs, also when the run is not streamed. Python gives only the last ones.
+- The history has each approval request that the model caused, also one that a rule approved or that waits in the queue. Python leaves
+  these out of the history when the run is not streamed.
+
+## Loop of the harness
+
+- The conditions that are ready give the next input themselves: the judge what is missing, the marker its word, the todo list its open items. In Python the program must give a second function with the same settings, and without it the model hears only "continue".
+- A loop can have several conditions. They are asked in order, and the first one that wants a round wins (.NET).
+- The loop also ends when the answer waits for a call of the host or for a consent. Python looks only for approvals and would run the agent again with an open call.
+- The caller sees only what the loop wrote. Python also shows the first input again in each round of a fresh context, and an input that is used again.
+- In a stream, a message of the loop comes with the first part of its round and has a message id and the response id of this round (.NET).
+- A round without a note does not send the last note again. Python does, and the model reads an old note as a new one.
+- A fresh context takes the session back directly before the next round. When the time is over in between, the session keeps the round that ended. Late messages of a person
+  stay, and so do approvals: Python gives a standing approval back that the person took away during the loop.
+- A fresh context waits for no other run: when another run works with the session, the loop fails and changes nothing.
+- A verdict in JSON counts also when the client of the judge ignores the asked form. Python reads only the words `VERDICT: DONE` then.
+- The time limit has no effect inside of a round that is not streamed, as in Python. A reader that comes back too late gets the error of the time limit.
+- A condition cannot change the answer. It gives properties for it with `Decision::with_property`.
+- The turn of a loop inside of a loop ends one time, at the end of the outer one.
+- `count_all_rounds` gives the tokens of all rounds also when the answer has only the last one (.NET). Without it, the count is the one of Python.
+- A budget with a negative number, two kinds of prices or a price without a default cannot be written. The types refuse it.
+- The condition for background agents looks if a task really runs, as in .NET. Python believes the entry in the session, and after a
+  restart it would go on without end. With a fresh context the running tasks stay in the session.
+
+## Background agents
+
+- A task that asks for an approval or another answer of a person has failed, and the error says which tool. Python gives the text of such an
+  answer, which is mostly empty, so nobody knows why.
+- A release writes into the session how each task ended (.NET). In Python the tasks are "lost" after it, also the ones with an answer.
+- A second release waits for the first one (.NET). When the caller of a release goes away, the release comes to its end.
+- A task that does not stop in time is aborted. In Python and .NET it works on without an owner.
+- The tasks also stop when nobody has the provider any more. A program that builds its agents for each request keeps the tasks in a
+  `BackgroundTasks` of its own.
+- When another agent with the same session, but without the task, wrote "lost" into the session, the agent with the task corrects it.
+- A panic of an agent is a failed task.
+- The program can limit how many tasks run at the same time, give each task limits of its own, and give the values of the run to the tasks.
+  Without that, a task gets only its text, as in Python.
+- The span of a task has a link to the call that started it. In Python it is a child of it, also when the call ended long before.
+
+## Agent of the harness
+
+- **One provider for skills.** Python makes one provider for `skills_provider` and a second one for `skills_paths`. Both have the same
+  tools, so the model sees each name two times, and services refuse that. Rust joins the skills in one provider. Of two skills with the same
+  name, the first one stays.
+- **Settings of the agent come through the usual builder.** Python repeats the options of the agent in `create_harness_agent`. In Rust
+  `HarnessBuilder::agent` gives the `ChatAgentBuilder`, so each option of an agent works there. Its tools, providers and middleware stand
+  behind the ones of the harness.
+- **The shell is a tool and a provider.** Python takes an executor and makes both from it. `HarnessBuilder::shell` takes the finished tool,
+  with its approval rule, and the provider that tells the model about the system.
+- **No warnings about parts that can change.** Python warns at the first use of some parts. Rust has no such stage.
+- **The mark for the telemetry comes at the run.** Python sets it when the program makes the agent. In Rust, as in .NET, an agent that never
+  runs marks nothing.
+- **Skills only from places that the program names.** .NET also looks into the working directory. Python and Rust do not, because a file
+  that somebody puts there could give orders to the model.
+- **The search on the web is on when the service has one.** This is as in Python. The model can then send words of the conversation to the
+  search service. `without_web_search` switches it off.
+
 ## Vector stores in SQL databases
 
 **All stores**

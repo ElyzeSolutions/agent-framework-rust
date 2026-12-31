@@ -84,7 +84,7 @@ async fn test_add_endpoint_detached_runs_default_is_disabled() {
 #[tokio::test]
 async fn test_add_endpoint_detached_run_limits_have_bounded_defaults() {
     let source = Playing::new(|_, _| std::future::pending());
-    let endpoint = detached(open_to(source, SCOPE)).build().unwrap();
+    let endpoint = detached(open_to_state(source)).build().unwrap();
     let shown = format!("{endpoint:?}");
     assert!(
         shown.contains("max: 32") && shown.contains("timeout: 3600s"),
@@ -92,8 +92,10 @@ async fn test_add_endpoint_detached_run_limits_have_bounded_defaults() {
     );
     let mut open = Vec::new();
     for index in 0..33 {
-        let body = ids("run", &format!("thread-{index}"), "Start").to_string();
-        open.push(endpoint.handle(request(body)).await);
+        // One person alone cannot take all places.
+        let mut body = ids("run", "thread", "Start");
+        body["state"] = json!({"scope": format!("person-{index}")});
+        open.push(endpoint.handle(request(body.to_string())).await);
     }
     let refused = open.iter().filter(|answer| answer.status() == 503);
     assert_eq!(refused.count(), 1);

@@ -115,9 +115,9 @@ impl PackageReport {
 impl FileReport {
     fn new(cases: &[Case], results: Option<&Results>) -> Self {
         let outcome = |case: &Case| results?.get(&case.test.rust).copied();
-        // A result proves that the condition was true.
+        // A result proves that the condition was true, or that somebody ran the ignored test with what it needs.
         let state = |case: &Case| match case.state {
-            State::Conditional if outcome(case).is_some() => State::Written,
+            State::Conditional | State::Ignored if outcome(case).is_some() => State::Written,
             state => state,
         };
         let ids = |wanted: &dyn Fn(&Case) -> bool| -> Vec<String> {

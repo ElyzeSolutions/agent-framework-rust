@@ -45,7 +45,8 @@ reads the source, so it does not see a test that a macro writes. It accepts `#[t
 Two tests of Microsoft with the same Rust name are an error. A Rust test that does not come from Microsoft lives in a target with
 another name. The tool does not look at it.
 
-An ignored test needs a reason: `#[ignore = "reason"]`. It counts as open, because it proves nothing.
+An ignored test needs a reason: `#[ignore = "reason"]`. It counts as open, because it proves nothing. With saved results it counts
+as written when it ran, for example with `cargo test -- --include-ignored` on a machine with the database that it needs.
 
 A test below `#[cfg(...)]`, or with `#[cfg_attr(..., ignore = "reason")]`, counts as conditional: the source does not show if it
 runs. With saved results it counts as written when it ran. `#[cfg(test)]` is no condition.

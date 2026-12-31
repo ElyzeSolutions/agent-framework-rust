@@ -26,9 +26,8 @@ new = [
   "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::ReduceAsync_HandlesTargetCountOfOne",
   # compaction: TruncationStrategy: a limit of zero is an error (`max_n` and `compact_to`).
   "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::Constructor_ThrowsOnInvalidTargetCount",
-  # compaction: SummarizationStrategy: `target_count` = 0 and (if the type allows it) a negative `threshold` are errors.
+  # compaction: SummarizationStrategy: `target_count` = 0 is an error.
   "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::Constructor_ThrowsOnInvalidTargetCount",
-  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::Constructor_ThrowsOnInvalidThresholdCount",
   # compaction: SummarizationStrategy: it calls the model only above `target_count + threshold`, then exactly the newest `target_count` messages stay.
   "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::ReduceAsync_RespectsTargetAndThresholdCounts",
   # compaction: SummarizationStrategy: a tool call at the border stays whole with its result, also when more than `target_count` messages stay.
@@ -236,6 +235,12 @@ tests = [
   "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::ReduceAsync_ThrowsOnNullMessages",
   "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::Constructor_ThrowsOnNullChatClient",
   "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::ReduceAsync_ThrowsOnNullMessages",
+]
+
+[[skip]]
+reason = "The test uses only negative numbers. The Rust type of the threshold has none, so the compiler refuses them."
+tests = [
+  "ChatReduction/SummarizingChatReducerTests.cs::SummarizingChatReducerTests::Constructor_ThrowsOnInvalidThresholdCount",
 ]
 
 [[skip]]

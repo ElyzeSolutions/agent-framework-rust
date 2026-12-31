@@ -1,5 +1,6 @@
 //! The notebook of one run.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use agent_framework_types::{AgentResponse, JsonMap, Message};
@@ -32,12 +33,15 @@ pub struct Turn {
     pub tools: Vec<Tool>,
     /// Chat and tool middleware of providers. It is inside of the middleware of the agent and of the caller.
     middleware: MiddlewareSet,
-    /// Messages of providers, in the order of the providers. They go before the input.
+    /// Messages of providers, in their order. They go before the input.
     context: Vec<(Arc<str>, Vec<Message>)>,
+    /// A provider has several lists, so the order of all messages is fixed.
+    has_exact_order: bool,
 }
 
 impl Turn {
-    /// The messages of the providers so far, each list with the id of its provider.
+    /// The messages of the providers so far, each list with the id of its provider. After compaction a provider can have several
+    /// lists.
     #[must_use]
     pub fn context(&self) -> &[(Arc<str>, Vec<Message>)] {
         &self.context
@@ -60,10 +64,29 @@ impl Turn {
             attribute(&mut message.additional_properties, id, sessions);
             message
         });
-        match self.context.iter_mut().find(|(known, _)| **known == *id) {
+        let is_own = |(known, _): &&mut (Arc<str>, Vec<Message>)| **known == *id;
+        let list = if self.has_exact_order {
+            self.context.last_mut().filter(is_own)
+        } else {
+            self.context.iter_mut().find(is_own)
+        };
+        match list {
             Some((_, list)) => list.extend(marked),
             None => self.context.push((id.into(), marked.collect())),
         }
+    }
+
+    /// Takes all messages of the providers out, to change them. Give them back with [`set_context`](Self::set_context).
+    pub fn take_context(&mut self) -> Vec<(Arc<str>, Vec<Message>)> {
+        std::mem::take(&mut self.context)
+    }
+
+    /// Sets all messages of the providers, in their exact order. For compaction: it can put a summary between two messages of one
+    /// provider, and then this provider has two lists. A message that comes later goes to the end in this case.
+    pub fn set_context(&mut self, context: Vec<(Arc<str>, Vec<Message>)>) {
+        let mut known = HashSet::new();
+        self.has_exact_order = !context.iter().all(|(id, _)| known.insert(id));
+        self.context = context;
     }
 
     /// Adds instructions.

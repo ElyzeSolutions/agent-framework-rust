@@ -109,6 +109,7 @@ version = "0.1.0"
 dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
+ "agent-framework-rust-evaluation",
  "agent-framework-rust-openai",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",

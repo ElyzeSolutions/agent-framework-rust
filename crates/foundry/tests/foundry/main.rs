@@ -11,6 +11,9 @@ mod agents;
 #[expect(dead_code, reason = "the tests of the crate openai use more of it")]
 mod answers;
 mod consents;
+#[path = "../common/evals.rs"]
+#[expect(dead_code, reason = "the own tests use more of it")]
+mod evals;
 #[path = "../common/foundry.rs"]
 mod foundry;
 #[path = "../common/memories.rs"]
@@ -21,6 +24,7 @@ mod memories;
 mod requests;
 mod test_foundry_agent;
 mod test_foundry_chat_client;
+mod test_foundry_evals;
 mod test_foundry_memory_provider;
 mod test_oauth_helpers;
 mod test_to_prompt_agent;

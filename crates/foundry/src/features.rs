@@ -9,6 +9,9 @@ pub(crate) const AGENT: u8 = 49;
 /// The memory.
 pub(crate) const MEMORY: u8 = 50;
 
+/// The evaluations.
+pub(crate) const EVALS: u8 = 52;
+
 /// Only these hosts, and the hosts below them, get the usage token.
 pub(crate) const HOSTS: [&str; 3] = [
     "inference.ai.azure.com",

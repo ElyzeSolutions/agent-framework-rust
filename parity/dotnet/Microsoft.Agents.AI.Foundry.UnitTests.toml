@@ -119,6 +119,38 @@ new = [
   "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::BothExtensions_ProduceEquivalentDefinitions_ForEquivalentInputsAsync",
   # foundry: a published agent keeps the order of its tools, also with the function first and the hosted tool second. The Python test has only the other order, so code that puts all hosted tools first passes it.
   "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_ChatClientAgent_Mode1_MultipleToolsMixed_ConvertsAllInOrderAsync",
+  # foundry: a file that is no image is left out of the data of a run, and an empty text too. Python sends each file as an image.
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_OmitsNonImageAttachmentsAndEmptyText",
+  # foundry: a message with results of tools becomes one message for each result, and a missing result is an empty text.
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_ToolResultsOverrideTextAndNormalizeEmptyResult",
+  # foundry: the row of an item has a context and an expected output only if the item has them. The Python tests check only the schema.
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertEvalItem_WithContext_IncludesContextField",
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertEvalItem_WithoutContext_OmitsContextField",
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertEvalItem_WithoutExpectedOutput_OmitsGroundTruth",
+  # foundry: an evaluator that compares with an expected output, and an item without one: a warning in the log, as in Python, which has no test for it. .NET refuses the run.
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::FindMissingGroundTruthEvaluators_NoGroundTruth_ReturnsSimilarity",
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::FindMissingGroundTruthEvaluators_HasGroundTruth_ReturnsEmpty",
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::FindMissingGroundTruthEvaluators_NoGroundTruthEvaluators_ReturnsEmpty",
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::FindMissingGroundTruthEvaluators_IgnoresRubricRefs",
+  # foundry: the results of a run can have holes: no name, no id, no status, no text. What is there stays, and nothing is invented.
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateAsync_PartialSampleFieldsPreserveAvailableDetailsAsync",
+  # foundry: the results come in pages, with and without a cursor of the service. A question without a result gets no empty result (.NET adds one).
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateAsync_PartialPagedResults_PreservesDetailsAndPadsMissingItemAsync",
+  # foundry: a run that failed or was canceled: nobody asks for its items, and the text of `ensure_passed` has the run, the status and the reason. .NET gives an error at once; Python gives the results.
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateAsync_UnsuccessfulRun_ReportsStatusAndSkipsOutputFetchAsync",
+  # foundry: ids of responses go before ids of traces, and a run for traces has all of its filters.
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateTracesAsync_WithResponseOrTraceIds_SendsMatchingDataSourceAsync",
+  # foundry: a run for a target of the project asks until the run is complete, and its rows have the order of the questions.
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateFoundryTargetAsync_PollsUntilCompletedAndSendsQueriesInOrderAsync",
+  # foundry: a target without a question is an error before the first request. Python starts an empty run.
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateFoundryTargetAsync_InvalidTargetOrQueries_FailsBeforeSendingAsync",
+  # foundry: a time of zero between two questions, or as the limit, is refused.
+  "FoundryEvalsTests.cs::FoundryEvalsTests::Constructor_NonPositivePollingOptions_Throws",
+  # foundry: the parts of a rubric: a list that has no usable part does not hide the next list, a number can be an id, and a part that does not apply needs no score.
+  "FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_UnusableNestedScores_FallsBackToTopLevelScores",
+  "FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_NonApplicableDimension_KeepsNullScoreWhenMissing",
+  # foundry: an evaluator shows its name and its version, so a log can tell two versions of a rubric apart.
+  "FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_DescribesEvaluatorKindAndVersion",
 ]
 
 # The Python test with the same behavior.
@@ -146,6 +178,47 @@ new = [
 "FoundryChatClientTests.cs::FoundryChatClientTests::Mode2_PromptAgent_PopulatesAgentNameFromAgentReference" = "foundry/tests/foundry/test_foundry_agent.py::test_raw_foundry_agent_chat_client_init_with_agent_name"
 "FoundryChatClientTests.cs::FoundryChatClientTests::Mode2_PromptAgent_ThrowsOnNullAgentReference" = "foundry/tests/foundry/test_foundry_agent.py::test_raw_foundry_agent_chat_client_init_requires_agent_name"
 "FoundryChatClientTests.cs::FoundryChatClientTests::Register_FeatureUsagePolicy_ForAgentEndpointDefaultTransport" = "foundry/tests/foundry/test_foundry_agent.py::test_raw_foundry_agent_chat_client_creates_project_client_with_feature_policy"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildItemSchema_Default_HasQueryResponseAndConversationFields" = "foundry/tests/test_foundry_evals.py::TestBuildItemSchema::test_without_context"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildItemSchema_WithContext_IncludesContextProperty" = "foundry/tests/test_foundry_evals.py::TestBuildItemSchema::test_with_context"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildItemSchema_WithGroundTruth_IncludesGroundTruthProperty" = "foundry/tests/test_foundry_evals.py::TestBuildItemSchema::test_with_ground_truth"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildItemSchema_WithTools_IncludesToolDefinitionsProperty" = "foundry/tests/test_foundry_evals.py::TestBuildItemSchema::test_with_tools"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildItemSchema_WithoutGroundTruth_OmitsGroundTruthProperty" = "foundry/tests/test_foundry_evals.py::TestBuildItemSchema::test_without_context"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_AgentEvaluator_UsesConversationArrayMapping" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_agent_evaluators_use_message_arrays"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_GroundednessEvaluator_IncludesContext" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_with_data_mapping"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_MixedSpecs_PreservesOrder" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_generated_evaluator_ref_mixed_with_builtins"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_NonGroundTruthEvaluator_OmitsGroundTruth" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_with_data_mapping"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_QualityEvaluator_UsesStringDataMapping" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_with_data_mapping"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_RubricRefWithTools_IncludesToolDefinitions" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_generated_evaluator_ref_tool_definitions_added"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_SimilarityEvaluator_IncludesGroundTruth" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_similarity_includes_ground_truth"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_ToolEvaluator_IncludesToolDefinitions" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_tool_evaluator_includes_tool_definitions"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_WithRubricRef_EmitsAzureAiEvaluatorWithVersion" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_generated_evaluator_ref_pinned_version"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_WithVersionlessRubricRef_OmitsVersionField" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_generated_evaluator_ref_unpinned_warns"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_WithoutDataMapping_OmitsMappingField" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_without_data_mapping"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertEvalItem_BasicItem_HasQueryAndResponse" = "foundry/tests/test_foundry_evals.py::TestEvaluateAgentWithResponses::test_fallback_to_dataset_with_query"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertEvalItem_WithExpectedOutput_PopulatesGroundTruth" = "foundry/tests/test_foundry_evals.py::TestFoundryEvals::test_evaluate_ground_truth_in_dataset"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_DataContent_ProducesInputImage" = "foundry/tests/test_foundry_evals.py::TestConvertMessage::test_user_image_from_data"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_EmptyContent_ProducesEmptyTextFallback" = "foundry/tests/test_foundry_evals.py::TestConvertMessage::test_empty_message"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_FunctionCall_ProducesToolCallContent" = "foundry/tests/test_foundry_evals.py::TestConvertMessage::test_assistant_with_tool_call"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_FunctionResults_FanOutToSeparateMessages" = "foundry/tests/test_foundry_evals.py::TestConvertMessage::test_multiple_tool_results"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_ImageUri_ProducesInputImage" = "foundry/tests/test_foundry_evals.py::TestConvertMessage::test_user_image_from_uri"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_MixedContent_ProducesAllContentTypes" = "foundry/tests/test_foundry_evals.py::TestConvertMessage::test_mixed_text_and_image"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_PlainText_ProducesTextContent" = "foundry/tests/test_foundry_evals.py::TestConvertMessage::test_user_text_message"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ResolveEvaluator_AgentEvaluators_ResolveCorrectly" = "foundry/tests/test_foundry_evals.py::TestEvaluators::test_constants_resolve"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ResolveEvaluator_FullyQualifiedName_ReturnsSame" = "foundry/tests/test_foundry_evals.py::TestResolveEvaluator::test_already_qualified"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ResolveEvaluator_QualityShortNames_ResolvesToBuiltin" = "foundry/tests/test_foundry_evals.py::TestResolveEvaluator::test_short_name"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ResolveEvaluator_UnknownName_ThrowsArgumentException" = "foundry/tests/test_foundry_evals.py::TestResolveEvaluator::test_unknown_raises"
+"FoundryEvalsTests.cs::FoundryEvalsTests::EnsureAllSpecsValid_AllValid_DoesNotThrow" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_generated_evaluator_ref_mixed_with_builtins"
+"FoundryEvalsTests.cs::FoundryEvalsTests::FilterToolEvaluators_AllToolEvaluators_NoTools_ThrowsArgumentException" = "foundry/tests/test_foundry_evals.py::TestFilterToolEvaluators::test_raises_when_all_filtered"
+"FoundryEvalsTests.cs::FoundryEvalsTests::FilterToolEvaluators_HasTools_ReturnsAllEvaluators" = "foundry/tests/test_foundry_evals.py::TestFilterToolEvaluators::test_keeps_tool_evaluators_when_items_have_tools"
+"FoundryEvalsTests.cs::FoundryEvalsTests::FilterToolEvaluators_MixedEvaluators_NoTools_FiltersToolOnes" = "foundry/tests/test_foundry_evals.py::TestFilterToolEvaluators::test_removes_tool_evaluators_when_no_tools"
+"FoundryEvalsTests.cs::FoundryEvalsTests::FilterToolEvaluators_PreservesRubricRefs_WhenNoTools" = "foundry/tests/test_foundry_evals.py::TestFilterToolEvaluators::test_preserves_generated_ref_when_no_tools"
+"FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_EnsureValid_BuiltinPasses" = "foundry/tests/test_foundry_evals.py::TestResolveEvaluator::test_short_name"
+"FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_EnsureValid_RubricPasses" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_generated_evaluator_ref_pinned_version"
+"FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_CanonicalDimensionScoresKey_ParsesAllFields" = "foundry/tests/test_foundry_evals.py::TestExtractRubricScores::test_canonical_dimension_scores_key_from_docs"
+"FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_LegacyRubricScoresKey_StillSupported" = "foundry/tests/test_foundry_evals.py::TestFetchOutputItems::test_extracts_rubric_scores_from_dict_sample"
+"FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_NoRubricKeys_ReturnsNull" = "foundry/tests/test_foundry_evals.py::TestExtractRubricScores::test_returns_none_when_missing"
+"FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_SkipsMalformedEntries" = "foundry/tests/test_foundry_evals.py::TestExtractRubricScores::test_skips_malformed_entries"
+"FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_TopLevelKey_FallsBack" = "foundry/tests/test_foundry_evals.py::TestExtractRubricScores::test_dimension_scores_directly_on_typed_sample_no_properties_wrapper"
 "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::Sticky_SessionHostedId_IsInjectedIntoCreateResponseOptionsAsync" = "foundry/tests/foundry/test_foundry_agent.py::test_raw_foundry_agent_prepare_run_context_injects_agent_session_id_from_state"
 "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_ChatClientAgent_Mode1_AIFunctionTool_ConvertsToFunctionToolAsync" = "foundry/tests/foundry/test_to_prompt_agent.py::test_to_prompt_agent_converts_function_tool"
 "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_ChatClientAgent_Mode1_FoundryAITool_UnwrapsUnderlyingResponseToolAsync" = "foundry/tests/foundry/test_to_prompt_agent.py::test_to_prompt_agent_passes_through_sdk_tool_instances"
@@ -524,4 +597,30 @@ tests = [
 reason = ".NET has two agent classes for a model with instructions, and this test uses the second one. Rust has one, and `test_to_prompt_agent_minimal` covers it."
 tests = [
   "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_Mode1_ResultIsDeclarativeAgentDefinitionAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: a call without arguments has an empty object in the data, because the evaluators for tools need the key. .NET leaves the key out. `TestConvertMessage::test_assistant_with_zero_argument_tool_call` covers it."
+tests = [
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_FunctionCallWithoutArguments_OmitsArguments",
+]
+
+[[skip]]
+reason = "Python behaves differently: a list of evaluators that the program names stays as it is, also for items with tools. .NET adds `tool_call_accuracy`. The definitions of the tools for a rubric are covered by `TestBuildTestingCriteria::test_generated_evaluator_ref_tool_definitions_added`."
+tests = [
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateAsync_SubmitsToolCriteriaAndDefinitionsAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: the run starts, and the log has a warning. .NET refuses the run. `FindMissingGroundTruthEvaluators_NoGroundTruth_ReturnsSimilarity` covers the warning."
+tests = [
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateAsync_MissingExpectedOutputForOneItem_FailsBeforeSendingAsync",
+]
+
+[[skip]]
+reason = "In Rust an evaluator is always a name or a rubric, so there is no empty one that a check must find."
+tests = [
+  "FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_Default_IsNotValid",
+  "FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_EnsureValid_DefaultThrows",
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EnsureAllSpecsValid_DefaultEntry_ThrowsWithParamName",
 ]

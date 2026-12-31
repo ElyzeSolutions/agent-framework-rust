@@ -14,6 +14,7 @@ mod answers;
 mod connection;
 mod consent;
 mod definition;
+mod evals;
 #[path = "../common/foundry.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod foundry;
@@ -24,5 +25,8 @@ mod reasoning;
 #[path = "../../../openai/tests/common/requests.rs"]
 #[expect(dead_code, reason = "the tests of the crate openai use more of it")]
 mod requests;
+#[path = "../common/evals.rs"]
+#[expect(dead_code, reason = "the tests of Python use more of it")]
+mod runs;
 mod tokens;
 mod tools;

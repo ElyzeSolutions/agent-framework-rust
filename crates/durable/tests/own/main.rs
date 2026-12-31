@@ -11,6 +11,7 @@ mod journal;
 mod live;
 mod names;
 mod orchestration;
+mod proofs;
 mod request;
 mod retention;
 mod runner;

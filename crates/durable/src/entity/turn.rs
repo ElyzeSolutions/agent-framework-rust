@@ -27,6 +27,9 @@ use crate::worker::{EntityCall, EntityReply, Fault};
 /// A second delivery looks this often whether the first worker is done.
 const LOOK: Duration = Duration::from_millis(500);
 
+const TOO_OLD: &str = "This request is older than the turns that the agent remembers. It can have run before, so it does not run now. \
+                       Send it again with a new id and a new time.";
+
 /// A tool or a caller can give such a value, and the model can write one.
 const TOO_DEEP: &str = "A message of this turn has JSON that is nested too deep to be saved.";
 
@@ -75,6 +78,7 @@ impl Settings {
         cleanup::check_notes(&old, &own)?;
         let mut state = old.clone();
         state.expire(self.now())?;
+        state.forget_proofs(&self.proofs, self.now())?;
         let new = state.new_messages(&request)?;
         let open = Open {
             input: new.messages()?,
@@ -83,7 +87,11 @@ impl Settings {
             state: &state,
             session_id,
         };
-        let end = self.finish_turn(&open).await?;
+        let end = if state.is_before_proofs(request.created_at)? {
+            self.ended_without_answer(id, "RequestTooOld", TOO_OLD)?
+        } else {
+            self.finish_turn(&open).await?
+        };
         let turn = Turn {
             request: &request,
             new: &new,

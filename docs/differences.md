@@ -2169,6 +2169,11 @@ framework, so a .NET program cannot read it.
 - A number that does not fit into 64 bits is a float, and a counter with a decimal point has the precision of a float: Python counts its
   digits. A state with such a counter above 2^53 has another digest here, so its migration is refused.
 - The size of a state is the length of its compact JSON in UTF-8.
+- The proofs that a turn finished have a limit: 30 days and 1,000 turns, see `with_proof_limit`. In Python and .NET they stay for ever, and
+  after some thousand turns they alone are larger than a state can be, so the conversation takes no more turns. The state notes the time
+  of the last proof that went. A request from before that time gets the error `RequestTooOld` and does not run. A request without
+  `created_at` has no time, so it runs. A proof stays for one hour at least.
+- The notes about messages that came with an id have no limit, as in Python. They grow only when a caller sends such messages.
 - Retention removes the oldest groups and counts the bytes of each. A call with an open question to a person protects its group.
 - The numbers about retention have the names, the units and the meter of Python, and no other switch than the one of the telemetry. An
   operation with an answer always says `returned` and `unknown`: the scheduler saves the state after the answer, and the entity never

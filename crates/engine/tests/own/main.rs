@@ -5,6 +5,7 @@ mod consent;
 mod events;
 mod late_messages;
 mod limits;
+mod recovery;
 mod requests;
 mod rules;
 mod stop;

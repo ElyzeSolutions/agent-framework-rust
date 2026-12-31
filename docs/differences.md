@@ -98,3 +98,20 @@ This file lists what this version does in another way on purpose.
 **Only in this version**
 
 - `McpToolset` gives an agent the tools of many servers. One that is down, slow or without a sign-in does not stop the others.
+
+## Approvals in the tool loop
+
+- An answer always runs the call that the session recorded, and only after the framework id of the call fits. This check cannot be
+  turned off.
+- An answer together with a tool result or a text is checked against the record of the session in a strict order. Python looks at the
+  messages too, and can take the result of an older call with the same call id.
+- An approved call of a tool that no longer exists gets an error result. When this tool is in a batch, all calls of the batch get a
+  result.
+- When a resumed run stops or its reader goes away, each call still gets a result. Python loses the call of the approval that is used up.
+- With a conversation at the service, results beside a new request wait in the session until all calls have a result. Python gives them
+  only to the caller, and then the service refuses each later request.
+- A text beside an answer to a part of the requests is kept, and goes to the service once, behind the results.
+- A message with a result of the caller and a text becomes two messages, so that the result is directly behind its call.
+- A result that belongs to no call does not go to the model.
+- A call that was hidden from the caller and needs an approval asks again.
+- An id that the caller wrote is short and without line ends in the log.

@@ -9,7 +9,7 @@ use tokio::task::JoinSet;
 use tracing::Instrument as _;
 
 use super::one_call::{Scope, Track, one_call};
-use super::{After, Done, Ended, Executable, Slot, Step, result};
+use super::{Done, Executable, Slot, Step, result};
 use crate::run::{Run, stopped};
 
 /// A call with its place in the batch.
@@ -23,6 +23,8 @@ impl Run {
         for (place, step) in steps.into_iter().enumerate() {
             calls.push(match step {
                 Step::Show(content) => shown(content),
+                Step::Known(result) => Slot::known(result),
+                Step::Wait(call) => Slot::finished(call, Vec::new()),
                 Step::Run(executable) => {
                     let call = executable.call.clone();
                     waiting.push((place, executable));
@@ -30,10 +32,12 @@ impl Run {
                 }
             });
         }
-        if waiting.is_empty() {
+        // It stands before the first `await`. The answers of a person are used up now, so a drop must not lose their calls.
+        let opened = self.open_batch(&calls);
+        if waiting.is_empty() || opened.is_err() {
             return Done {
                 calls,
-                failure: None,
+                failure: opened.err(),
             };
         }
         let scope = Arc::new(Scope {
@@ -44,9 +48,6 @@ impl Run {
         let mut failure = self
             .refuse_calls_without_place(&mut waiting, &mut calls)
             .await;
-        if failure.is_none() {
-            failure = self.open_batch(&calls).err();
-        }
         if failure.is_none() {
             failure = run_waves(&scope, waiting, &tracks).await;
         }
@@ -106,11 +107,8 @@ impl Run {
             let Some(slot) = calls.get_mut(place) else {
                 continue;
             };
-            slot.ended = Some(Ended {
-                contents: vec![result::no_place(&slot.call)],
-                after: After::Next,
-                counts: false,
-            });
+            let refusal = vec![result::no_place(&slot.call)];
+            *slot = Slot::finished(slot.call.clone(), refusal);
             if let Err(error) = self.announce_refusal(&slot.call).await {
                 return Some(error);
             }
@@ -209,12 +207,5 @@ fn shown(content: Content) -> Slot {
         || content.clone(),
         |request| (*request.function_call).clone(),
     );
-    Slot {
-        ended: Some(Ended {
-            contents: vec![content],
-            after: After::Next,
-            counts: false,
-        }),
-        ..Slot::waiting(call)
-    }
+    Slot::finished(call, vec![content])
 }

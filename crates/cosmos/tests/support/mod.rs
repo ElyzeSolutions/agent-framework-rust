@@ -80,6 +80,8 @@ pub enum Trouble {
     Silence,
     /// Somebody else is faster: this runs before the request.
     Before(Box<dyn FnOnce(&Fake) + Send>),
+    /// Somebody else works directly after the request.
+    After(Box<dyn FnOnce(&Fake) + Send>),
 }
 
 /// The fake. A copy is the same service.
@@ -271,6 +273,11 @@ impl Transport for Fake {
                 Some(Trouble::Before(work)) => {
                     work(self);
                     self.answer(&seen)
+                }
+                Some(Trouble::After(work)) => {
+                    let answer = self.answer(&seen);
+                    work(self);
+                    answer
                 }
                 Some(Trouble::Status(status, headers)) => {
                     let headers = headers.into_iter().map(|(name, value)| {

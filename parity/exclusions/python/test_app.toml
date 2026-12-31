@@ -9,3 +9,15 @@ reason = "Here an entity without a saved text has no state, so the answer is not
 tests = [
   "azurefunctions/tests/test_app.py::TestStateReaderIntegration::test_existing_entity_without_readable_state_is_a_read_error",
 ]
+
+[[exclude]]
+reason = "The app takes the name of a workflow from the workflow. There is no map with a second name."
+tests = [
+  "azurefunctions/tests/test_app.py::TestAgentFunctionAppWorkflow::test_init_rejects_mapping_key_mismatch",
+]
+
+[[exclude]]
+reason = "Each output of a workflow has a JSON form, so there is no object that can only be shown as a text."
+tests = [
+  "azurefunctions/tests/test_app.py::TestWorkflowStatusOutputEncoding::test_falls_back_to_str_for_plain_objects",
+]

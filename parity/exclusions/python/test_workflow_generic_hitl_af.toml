@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test gives the type of an answer as a text that Python loads. Here it is a `DataType`, and a value that is none cannot be built."
+tests = [
+  "azurefunctions/tests/test_workflow_generic_hitl_af.py::test_registered_functions_orchestrator_rejects_broken_descriptor_before_waiting",
+]

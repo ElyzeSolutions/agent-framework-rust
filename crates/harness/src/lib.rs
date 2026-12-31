@@ -1,5 +1,6 @@
-//! Parts that give an agent more to work with. Each one is a context provider, and works without the others.
+//! Parts that give an agent more to work with. Each one works without the others.
 //!
+//! - [`approval`]: approvals that count for several calls, and approvals without a person.
 //! - [`file_access`]: reads, writes and searches files that sessions can share. A person approves each call, unless the program says
 //!   otherwise.
 //! - [`file_memory`]: notes that the model writes for itself, one folder for each session.
@@ -7,15 +8,18 @@
 //! - [`mod@todo`]: a list of tasks that the model keeps itself.
 //! - [`mode`]: ways to work, for example `plan` and `execute`.
 
+pub mod approval;
 pub mod file_access;
 pub mod file_memory;
 pub mod files;
 pub mod mode;
+mod rounds;
 mod state;
 pub mod todo;
 mod tools;
 mod work;
 
+pub use approval::ToolApproval;
 pub use file_access::FileAccessProvider;
 pub use file_memory::FileMemoryProvider;
 pub use mode::ModeProvider;

@@ -1,0 +1,9 @@
+[[exclude]]
+reason = "The Python packages count which parts of the framework a program loads. The Rust version counts nothing."
+tests = ["azure-cosmos/tests/test_cosmos_history_provider.py::test_save_messages_marks_azure_cosmos_used_before_empty_return"]
+
+[[exclude]]
+reason = "The test checks how an error leaves an `async with` block. Rust has no such block: a program calls `close` itself, and `close` cannot fail."
+tests = [
+  "azure-cosmos/tests/test_cosmos_history_provider.py::TestCosmosHistoryProviderClose::test_async_context_manager_preserves_original_exception",
+]

@@ -3,13 +3,41 @@
 //! They come in at the top of a round, behind the results of the last batch. So each model call goes through the complete chain, and
 //! no message stands between a call and its result.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
-use agent_framework_core::RunEvent;
-use agent_framework_core::transcript::Origin;
-use agent_framework_core::types::Result;
+use agent_framework_core::transcript::{Origin, Transcript};
+use agent_framework_core::types::{ChatResponse, Content, ContentKind, Result};
+use agent_framework_core::{RunEvent, Session};
+use serde_json::Value;
 
+use crate::contents::open_calls;
 use crate::run::Run;
+
+/// What the run knows about late messages.
+#[derive(Default)]
+pub(crate) struct Late {
+    /// The ids of the messages that the run has.
+    taken: HashSet<String>,
+    /// The conversation of the service before the last request.
+    before: ServiceState,
+    /// The run goes on after an answer that is in a conversation of the service.
+    detour: Option<Detour>,
+}
+
+/// Which conversation the service continues.
+#[derive(Clone, Default)]
+pub(crate) struct ServiceState {
+    option: Option<String>,
+    session: Option<Value>,
+}
+
+/// What the run must know again when the service forgets its conversation in between.
+struct Detour {
+    service: ServiceState,
+    /// The conversation until the last answer. The run itself keeps only what the service does not have.
+    conversation: Transcript,
+}
 
 impl Run {
     /// Moves the waiting messages into the run. The source hears of it before the model call that has them. A message that comes a
@@ -19,7 +47,7 @@ impl Run {
             return Ok(false);
         };
         let mut messages = source.receive().await?;
-        messages.retain(|(id, _)| self.taken.insert(id.clone()));
+        messages.retain(|(id, _)| self.late.taken.insert(id.clone()));
         if messages.is_empty() {
             return Ok(false);
         }
@@ -46,4 +74,69 @@ impl Run {
         let is_closed = source.close().await?;
         Ok(!is_closed && !is_limited)
     }
+
+    /// Takes over an answer without calls, because late messages wait. A service that keeps the conversation has this answer, so it
+    /// gets only the messages.
+    pub(crate) fn go_on_for_late(&mut self, response: ChatResponse) {
+        if response.conversation_id.is_none() {
+            self.accept(response);
+            return;
+        }
+        let mut detour = self.late.detour.take().unwrap_or_else(|| Detour {
+            service: self.late.before.clone(),
+            conversation: Transcript::new(),
+        });
+        detour.conversation.extend(self.conversation.for_call());
+        for message in &response.messages {
+            detour.conversation.push(message.clone(), Origin::Run);
+        }
+        self.late.detour = Some(detour);
+        self.accept(response);
+        let is_answer = |contents: &[Content]| !contents.iter().any(is_result);
+        let entries = self.conversation.entries_mut();
+        entries.pop_if(|entry| is_answer(&entry.message.contents));
+    }
+
+    /// Looks at the conversation of a new answer. The answer to a late message can be without a conversation. Then the service does
+    /// not keep it any more, and the run goes back to the state before the detour with all messages.
+    pub(crate) fn follow_late(&mut self, before: ServiceState, response: &ChatResponse) {
+        self.late.before = before;
+        if response.conversation_id.is_some() {
+            if !open_calls(&response.messages).is_empty() {
+                self.late.detour = None;
+            }
+            return;
+        }
+        let Some(mut detour) = self.late.detour.take() else {
+            return;
+        };
+        self.go_back(detour.service);
+        detour.conversation.extend(self.conversation.for_call());
+        self.conversation = detour.conversation;
+    }
+
+    /// Which conversation the service continues now.
+    pub(crate) fn service_state(&self) -> ServiceState {
+        ServiceState {
+            option: self.options.conversation_id.clone(),
+            session: self.setup.session().and_then(Session::service_id),
+        }
+    }
+
+    /// Goes back to an earlier conversation of the service.
+    pub(crate) fn go_back(&mut self, before: ServiceState) {
+        self.options.conversation_id = before.option;
+        if let Some(session) = self.setup.session() {
+            session.set_service_id(before.session);
+        }
+    }
+}
+
+fn is_result(content: &Content) -> bool {
+    matches!(
+        content.kind,
+        ContentKind::FunctionResult(_)
+            | ContentKind::ShellResult(_)
+            | ContentKind::ComputerResult(_)
+    )
 }

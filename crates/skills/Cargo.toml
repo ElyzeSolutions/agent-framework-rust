@@ -1,0 +1,47 @@
+[package]
+name = "agent-framework-rust-skills"
+description = "Skills of Agent Framework for Rust: instructions, documents and scripts that an agent loads when it needs them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_skills"
+
+[features]
+default = ["files", "schema"]
+# Skills in folders with a `SKILL.md`.
+files = ["dep:rustix", "dep:saphyr-parser", "tokio/rt"]
+# Derive the schema of script arguments from a Rust type.
+schema = ["dep:schemars", "agent-framework-rust-core/schema"]
+
+[[test]]
+name = "core"
+required-features = ["files", "schema"]
+
+[[test]]
+name = "own"
+required-features = ["files", "schema"]
+
+[dependencies]
+agent-framework-rust-core = { workspace = true, default-features = false }
+saphyr-parser = { version = "0.5", optional = true }
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+tracing.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"], optional = true }
+
+[dev-dependencies]
+futures-util.workspace = true
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,48 @@
+[[exclude]]
+reason = "Python checks the type of a value that the program gives while it runs. In Rust the compiler does it."
+tests = [
+  "core/tests/core/test_settings.py::TestOverrideTypeValidation::test_bare_parameterized_generic_field",
+  "core/tests/core/test_settings.py::TestOverrideTypeValidation::test_callable_override_is_preserved",
+  "core/tests/core/test_settings.py::TestOverrideTypeValidation::test_invalid_secretstring_override_rejected",
+  "core/tests/core/test_settings.py::TestOverrideTypeValidation::test_invalid_type_raises",
+  "core/tests/core/test_settings.py::TestOverrideTypeValidation::test_parameterized_generic_union_arm_accepted",
+  "core/tests/core/test_settings.py::TestOverrideTypeValidation::test_parameterized_generic_union_arm_rejects_unrelated_type",
+  "core/tests/core/test_settings.py::TestOverrideTypeValidation::test_secretstring_requires_explicit_unwrapping_for_str_field",
+  "core/tests/core/test_settings.py::TestOverrideTypeValidation::test_union_with_literal_arm_skips_check",
+  "core/tests/core/test_settings.py::TestSecretString::test_secretstring_rejects_non_strings",
+]
+
+[[exclude]]
+reason = "Python reads the allowed types from annotations. In Rust a setting has one type, and a type says itself how to read a text."
+tests = [
+  "core/tests/core/test_settings.py::TestTypeCoercion::test_optional_any_preserves_dotenv_value",
+  "core/tests/core/test_settings.py::TestTypeCoercion::test_optional_any_preserves_environment_value",
+  "core/tests/core/test_settings.py::TestTypeCoercion::test_unsupported_union_arm_does_not_accept_invalid_numeric_string",
+]
+
+[[exclude]]
+reason = "A secret in Rust has no operation of a text and no JSON form, so the compiler refuses these uses."
+tests = [
+  "core/tests/core/test_settings.py::TestSecretString::test_secretstring_concatenation_masks_both_operands",
+  "core/tests/core/test_settings.py::TestSecretString::test_secretstring_json_with_explicit_string_conversion_masks",
+  "core/tests/core/test_settings.py::TestSecretString::test_secretstring_rejects_implicit_raw_string_use",
+]
+
+[[exclude]]
+reason = "Printing and logging use the same text form as each other text in Rust. The tests of the text form prove it."
+tests = [
+  "core/tests/core/test_settings.py::TestSecretString::test_secretstring_masked_in_logging",
+  "core/tests/core/test_settings.py::TestSecretString::test_secretstring_masked_in_print",
+]
+
+[[exclude]]
+reason = "Python must stop a change of a private field and a wrapped copy. In Rust the field is private and a value does not change."
+tests = [
+  "core/tests/core/test_settings.py::TestSecretString::test_secretstring_can_wrap_existing_secret",
+  "core/tests/core/test_settings.py::TestSecretString::test_secretstring_copy_returns_same_immutable_instance",
+  "core/tests/core/test_settings.py::TestSecretString::test_secretstring_is_immutable",
+]
+
+[[exclude]]
+reason = "In Rust each setting is read alone, so one cannot change another one."
+tests = ["core/tests/core/test_settings.py::TestMutuallyExclusive::test_other_fields_unaffected"]

@@ -1,0 +1,20 @@
+[[exclude]]
+reason = "Python keeps a built chain in a private cache, and the test looks at the cached object. In Rust a chain is a list that costs nothing to build."
+tests = [
+    "core/tests/core/test_middleware_with_chat.py::TestChatMiddleware::test_chat_middleware_pipeline_cache_reuses_matching_middleware",
+    "core/tests/core/test_middleware_with_chat.py::TestChatMiddleware::test_chat_middleware_pipeline_cache_includes_base_middleware",
+    "core/tests/core/test_middleware_with_chat.py::TestChatMiddleware::test_function_middleware_pipeline_cache_reuses_matching_middleware",
+]
+
+[[exclude]]
+reason = "In Python a check of an answer can run after the reader has seen the updates, and a warning says so. In Rust the check is a part of the method that holds the updates back, so this mistake cannot happen."
+tests = [
+    "core/tests/core/test_middleware_with_chat.py::TestChatMiddleware::test_chat_result_gate_without_buffer_logs_warning",
+    "core/tests/core/test_middleware_with_chat.py::TestChatMiddleware::test_chat_result_gate_attached_directly_to_stream_logs_warning",
+]
+
+[[exclude]]
+reason = "In Python the middleware for messages of a session fails when a run has no session. In Rust the inbox is made from a session, so there is always one."
+tests = [
+    "core/tests/core/test_middleware_with_chat.py::TestChatMiddleware::test_message_injection_middleware_requires_session",
+]

@@ -64,6 +64,43 @@ fn a_message_that_takes_the_place_of_another_one_says_so() {
 }
 
 #[test]
+fn messages_can_take_the_place_of_a_range() {
+    let run = run(&["a", "b", "c"]);
+    let keys: Vec<_> = run
+        .entries()
+        .iter()
+        .map(|entry| entry.key().unwrap())
+        .collect();
+    let mut call = run.for_call();
+    // One becomes two, and one of these joins with the next message.
+    call.replace_range(0..1, [Message::user("a1"), Message::user("a2")]);
+    call.replace_range(1..3, [Message::user("a2 and b")]);
+    assert_eq!(texts(call.visible()), ["a1", "a2 and b", "c"]);
+    assert_eq!(call.entries()[0].stands_for(), [keys[0]]);
+    assert_eq!(call.entries()[1].stands_for(), [keys[0], keys[1]]);
+    assert_eq!(call.entries()[2].key(), Some(keys[2]));
+    call.replace_range(1..99, [] as [Message; 0]);
+    call.replace_range(9..10, [Message::user("end")]);
+    assert_eq!(texts(call.visible()), ["a1", "end"]);
+    assert_eq!(call.entries()[1].stands_for(), []);
+}
+
+#[test]
+fn a_new_message_is_hidden_only_when_all_old_ones_were() {
+    let mut call = run(&["a", "b"]).for_call();
+    call.entries_mut()[0].marks.exclude("old");
+    let mut both = call.clone();
+    both.replace_range(0..2, [Message::user("x")]);
+    assert_eq!(texts(both.visible()), ["x"]);
+    call.replace_range(0..1, [Message::user("x"), Message::user("y")]);
+    assert_eq!(texts(call.visible()), ["b"]);
+    assert_eq!(
+        call.entries()[1].marks.exclude_reason.as_deref(),
+        Some("old")
+    );
+}
+
+#[test]
 fn equal_messages_stay_two_messages() {
     let run = run(&["same", "same"]);
     assert_ne!(run.entries()[0].key(), run.entries()[1].key());

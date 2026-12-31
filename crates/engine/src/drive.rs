@@ -4,8 +4,8 @@ use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Content, Res
 use agent_framework_core::{CallPurpose, Emitter, FinalReason, ToolMode};
 
 use crate::approvals::{Held, Start};
-use crate::batch::classify::{Sorted, classify_new};
-use crate::contents::open_calls;
+use crate::batch::classify::{Sorted, classify_new, find};
+use crate::contents::{name_of, open_calls};
 use crate::recovery::{Unfinished, is_stopped_by_person};
 use crate::run::Run;
 use crate::{LoopAnswer, RunEnd};
@@ -68,7 +68,7 @@ async fn rounds(run: &mut Run, out: &Out) -> Result<RunEnd> {
         let response = run.ask(purpose, out).await?;
         let purpose = run.purpose_now(purpose);
         let calls = open_calls(&response.messages);
-        if calls.is_empty() || run.tools.snapshot().is_empty() {
+        if !run.has_work(&calls) {
             if let Err(error) = run.announce_session().await {
                 run.end_unstarted(response);
                 return Err(error);
@@ -171,6 +171,14 @@ async fn run_calls(
 }
 
 impl Run {
+    /// `false`: the caller gets the answer as it is. Without tools in the request nobody here knows a call, except the one to a host
+    /// tool: its gates and its approval come before the caller.
+    fn has_work(&self, calls: &[Content]) -> bool {
+        let host_tools = &self.setup.config.host_tools;
+        let is_for_host = |call| find(name_of(call), host_tools).is_some();
+        !calls.is_empty() && (!self.tools.snapshot().is_empty() || calls.iter().any(is_for_host))
+    }
+
     /// Sends an update to the reader, when the run has updates.
     pub(crate) async fn show(&self, update: ChatResponseUpdate, out: &Out) {
         if self.setup.has_updates() {

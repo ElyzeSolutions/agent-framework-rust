@@ -496,6 +496,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - A call that was hidden from the caller and needs an approval asks again.
 - An id that the caller wrote is short and without line ends in the log.
 - A call that waits for the caller a second time, because its tool changed, is once in the request. Python sends it two times.
+- A call to one of the `host_tools` meets its gates and its approval also when the request has no tools, as in .NET. Python gives such a call
+  back without a question, and with one other tool in the request it asks. Only a call that no list knows goes back as it is.
 
 ## Calls, results and the observer
 

@@ -163,7 +163,7 @@ usual, see [docs/hyperlight.md](https://github.com/ElyzeSolutions/agent-framewor
 - The interface can change with each 0.x version.
 - The tests of Microsoft Agent Framework for Python and .NET are the measure. They use prepared answers and never call a real model.
 - Some parts have not met the real service yet:
-  [the list](https://github.com/ElyzeSolutions/agent-framework-rust/blob/main/docs/development.md#what-ran-against-the-real-thing).
+  [the list](https://github.com/ElyzeSolutions/agent-framework-rust/blob/main/docs/development.md#never-proven-for-real).
 - The code compiles for Windows, but the tests have not run there yet.
 
 ## Crates of others

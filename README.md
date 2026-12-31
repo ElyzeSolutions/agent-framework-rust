@@ -6,7 +6,7 @@ Build AI agents in Rust with the behavior of
 > [!WARNING]
 > Version 0.1 is the first release. The interface can change with each 0.x version.
 > The tests use prepared answers and never call a real model. Some parts have not met the real service yet:
-> [the list](docs/development.md#what-ran-against-the-real-thing) says which.
+> [the list](docs/development.md#never-proven-for-real) says which.
 > The code compiles for Windows, but the tests have not run there yet.
 
 This is an independent project. Microsoft did not make, review or endorse it.

@@ -37,15 +37,6 @@ A test that comes from Microsoft keeps its name. The file `packages/core/tests/c
 A test that needs a real service has `#[ignore = "needs ..."]`, and no check runs it. Whoever runs one saves the result in
 [parity/results](../parity/README.md#tests-by-hand).
 
-### What ran against the real thing
-
-No test calls a model of a provider. The clients, and the agents of other programs (Claude Code, GitHub Copilot, Copilot Studio), are
-tested with prepared answers. [parity/results](../parity/results) has the runs that somebody saved: PostgreSQL 17, SQL Server 2025, Oracle
-Database 23 Free, PowerShell 7.5 on macOS, and the emulator of Azure Cosmos DB.
-
-These have a test for the real server, and no saved run yet: Azure AI Search, Azure Blob Storage (Azurite), Azure DocumentDB, Azure
-Functions, the Durable Task Scheduler (emulator), MongoDB Atlas, Qdrant and Redis. The tests of DuckDB run with its feature `driver`.
-
 ### Never proven for real
 
 | What | Test | What is missing |

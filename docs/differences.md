@@ -832,8 +832,12 @@ is not finished, and a new version can change it.
   can still say no.
 - When the model uses the id of a call two times in one answer and a hook changes the calls, only one of them stays.
 - A document can name only what the program registered. As in Python, it never loads code.
-- When a hook changes the answer of a loop with several rounds, the last round saves all allowed messages, and the rounds before it save
-  only their questions. So no history has a text that the hook took away.
+- When a hook changes the answer of a loop with several rounds, and the history is saved at the end of a run, the last round saves all
+  allowed messages, and the rounds before it save only their questions. So the history has no text that the hook took away.
+- With a history that is saved after each model call, the last text of a run is saved only after `output` allowed it, and in the changed
+  form. Python saves it after `post_model_call`. An answer with calls for tools does not wait, because the tools start after its save.
+  A text after which the run goes on does not wait either, because the next model call needs it: before a message that arrives late,
+  and between the rounds of a loop. `post_model_call` is the hook for these.
 - An agent whose work happens in another program or on another machine has only the events of the run, as in Python. Here its run writes
   a warning, because the hooks for models and tools never see its calls.
 - What the hooks refused is in no history and in no context provider of the framework, also for these agents. A conversation that a

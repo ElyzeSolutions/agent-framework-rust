@@ -32,6 +32,7 @@ impl Middleware<AgentContext> for AgentSeam {
                 bundle: Arc::clone(&self.0),
                 contract,
                 is_host_owned,
+                gate: gate.clone(),
                 outer_gate,
             };
             let mut answer = Answer {
@@ -40,7 +41,7 @@ impl Middleware<AgentContext> for AgentSeam {
                 seen: None,
                 run,
             };
-            let end = self.start(context, next, &answer.run, gate).await;
+            let end = self.start(context, next, &answer.run).await;
             match (end, context.reply.take()) {
                 (Err(Halt::Fail(error)), _) => Err(answer.fail(error).await.into()),
                 (end, Some(reply)) => {
@@ -64,7 +65,6 @@ impl AgentSeam {
         context: &mut AgentContext,
         next: Next<'_, AgentContext>,
         run: &Run,
-        gate: SaveGate,
     ) -> Result<(), Halt> {
         if !run.is_host_owned {
             let tools = context.tools.iter().chain(&context.request.options.tools);
@@ -89,7 +89,7 @@ impl AgentSeam {
             write_input(&mut context.request.input, &changed.before, &changed.after)?;
         }
         let values = context.request.values.clone();
-        context.request.values = values.clone().with(run.clone()).with(gate);
+        context.request.values = values.clone().with(run.clone()).with(run.gate.clone());
         let end = next.run(context).await;
         // Another try from outside is another run with its own session.
         context.request.values = values;

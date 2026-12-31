@@ -177,14 +177,10 @@ fn test_annotation_roundtrip_has_no_pickle_eval_or_selected_import() {
 
 #[test]
 fn test_descriptor_depth_and_cycles_fail_with_bounded_errors() {
-    let mut kind = json!("integer");
-    for _ in 0..100_000 {
-        kind = json!({"list": kind});
-    }
-    // Neither the reader nor the drop of a deep value may end the program.
-    let text = "[".repeat(100_000);
-    assert!(serde_json::from_str::<DataType>(&text).is_err());
-    std::mem::forget(kind);
+    // The type cannot hold itself. A very deep one from outside must not end the program.
+    let text = "{\"list\":".repeat(100_000);
+    let error = serde_json::from_str::<DataType>(&text).unwrap_err();
+    assert!(error.to_string().len() < 200, "{error}");
 }
 
 #[tokio::test]

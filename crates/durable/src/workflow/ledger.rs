@@ -10,10 +10,14 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use agent_framework_core::types::{AgentResponse, Message, Result};
-use agent_framework_workflows::{AgentExecutorResponse, DataValue, WorkflowData as _};
+use agent_framework_workflows::{AgentExecutorResponse, AgentView, DataValue, WorkflowData as _};
+use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
 use crate::state::{hex, message_identity};
+
+/// Marks a message for one call of a filter.
+const MARK: &str = "_durable_place";
 
 /// A message with the id of its place.
 #[derive(Clone)]
@@ -179,47 +183,54 @@ impl Ledger {
         placed.collect()
     }
 
-    /// Names what an agent sees of an answer.
-    ///
-    /// `ordinal` is the place of the answer in a list. `only_latest`: the agent sees exactly the messages of the answer.
+    /// Names what an agent sees of an answer. `ordinal` is the place of the answer in a list.
     pub(super) fn place_seen(
         &mut self,
         agent: &str,
-        input: u64,
-        ordinal: usize,
+        (input, ordinal): (u64, usize),
         answer: &DataValue,
-        seen: Vec<Message>,
-        only_latest: bool,
+        view: &AgentView,
     ) -> Result<Vec<Placed>> {
         let known = self.identify(answer, None, "")?;
-        if only_latest {
+        let Some(prior) = answer.downcast_ref::<AgentExecutorResponse>() else {
+            return Ok(Vec::new());
+        };
+        if view.is_last_answer_only() {
             return Ok(known.latest.clone());
         }
-        let mut found: Vec<Placed> = seen
-            .into_iter()
-            .map(|message| Placed::new(String::new(), message))
-            .collect::<Result<_>>()?;
-        let ids: HashSet<&str> = known.all.iter().map(|one| one.id.as_str()).collect();
-        let more = known.latest.iter();
-        let more = more.filter(|one| !ids.contains(one.id.as_str()));
-        take_ids(&mut found, &known.all);
-        let sources: Vec<Placed> = known.all.iter().chain(more).cloned().collect();
-        take_ids(&mut found, &sources);
-        let mut repeats: HashMap<String, usize> = HashMap::new();
-        for (index, one) in found.iter_mut().enumerate() {
-            if !one.id.is_empty() {
-                continue;
+        let seen = view.select(prior);
+        let places = places(view, prior, &seen);
+        let mut found: Vec<Placed> = Vec::new();
+        let mut unclear = Vec::new();
+        // The known message of each found one, and how often its place came before.
+        let mut sources: Vec<Option<(String, usize)>> = Vec::new();
+        let mut times: HashMap<usize, usize> = HashMap::new();
+        for (index, message) in seen.into_iter().enumerate() {
+            let place = places.get(index).copied().flatten();
+            let source = place.and_then(|place| Some((place, known.all.get(place)?)));
+            sources.push(source.map(|(place, source)| {
+                let count = times.entry(place).or_default();
+                *count += 1;
+                (source.id.clone(), *count - 1)
+            }));
+            let one = Placed::new(String::new(), message)?;
+            if source.is_none() {
+                unclear.push(one.clone());
             }
-            let (input, ordinal) = (input.to_string(), ordinal.to_string());
-            let new = self.id(&["selection", agent, &input, &ordinal, &index.to_string()]);
+            found.push(one);
+        }
+        let mut repeats: HashMap<String, usize> = HashMap::new();
+        let mut unclear = by_content(unclear, &known, &mut repeats).into_iter();
+        for (index, (one, source)) in found.iter_mut().zip(sources).enumerate() {
+            let place = [input.to_string(), ordinal.to_string(), index.to_string()];
+            let [input, ordinal, index] = &place;
+            let new = self.id(&["selection", agent, input, ordinal, index]);
             // A filter that gives a known message twice does so with each answer. That is no new message each time.
-            let source = sources.iter().find(|source| source.content == one.content);
-            one.id = match source {
+            one.id = match source.or_else(|| unclear.next().flatten()) {
                 None => new,
-                Some(source) => {
-                    let number = repeats.entry(source.id.clone()).or_default();
-                    *number += 1;
-                    let key = (agent.to_owned(), source.id.clone(), *number);
+                Some((id, 0)) => id,
+                Some((id, number)) => {
+                    let key = (agent.to_owned(), id, number);
                     self.copies.entry(key).or_insert(new).clone()
                 }
             };
@@ -258,6 +269,8 @@ impl Ledger {
             agent_response: response,
             full_conversation: all.iter().map(|one| one.message.clone()).collect(),
         });
+        // The entity has its own answer already.
+        self.unsent(agent, &latest);
         if let Some(held) = answer.downcast_ref::<AgentExecutorResponse>() {
             self.keep(std::ptr::from_ref(held), &answer, all, latest);
         }
@@ -289,6 +302,51 @@ pub(super) fn answers_in(data: &DataValue) -> Vec<&DataValue> {
         Some(_) => Vec::new(),
         None => Some(data).into_iter().filter(is_answer).collect(),
     }
+}
+
+/// The place in the conversation for each message that a view gave. `None`: the filter made the message.
+///
+/// A filter gives copies, and two equal messages can stand at two places. So the filter runs again on messages with a mark. When it
+/// looks at the marks and gives something else, no place is known.
+fn places(view: &AgentView, prior: &AgentExecutorResponse, seen: &[Message]) -> Vec<Option<usize>> {
+    let mut marked = prior.clone();
+    for (place, message) in marked.full_conversation.iter_mut().enumerate() {
+        let properties = &mut message.additional_properties;
+        properties.insert(MARK.to_owned(), Value::from(place));
+    }
+    let mut marked = view.select(&marked);
+    let places: Vec<Option<usize>> = marked
+        .iter_mut()
+        .map(|message| message.additional_properties.remove(MARK)?.as_u64())
+        .map(|place| usize::try_from(place?).ok())
+        .collect();
+    if marked == seen { places } else { Vec::new() }
+}
+
+/// Finds the known messages by their content: the id of each, and how often it came before. `None`: it is new.
+fn by_content(
+    mut found: Vec<Placed>,
+    known: &Answer,
+    repeats: &mut HashMap<String, usize>,
+) -> Vec<Option<(String, usize)>> {
+    let ids: HashSet<&str> = known.all.iter().map(|one| one.id.as_str()).collect();
+    let more = known.latest.iter();
+    let more = more.filter(|one| !ids.contains(one.id.as_str()));
+    take_ids(&mut found, &known.all);
+    let sources: Vec<Placed> = known.all.iter().chain(more).cloned().collect();
+    take_ids(&mut found, &sources);
+    let source = |one: Placed| {
+        if !one.id.is_empty() {
+            return Some((one.id, 0));
+        }
+        let source = sources
+            .iter()
+            .find(|source| source.content == one.content)?;
+        let number = repeats.entry(source.id.clone()).or_default();
+        *number += 1;
+        Some((source.id.clone(), *number))
+    };
+    found.into_iter().map(source).collect()
 }
 
 fn same_contents(left: &[Placed], right: &[Placed]) -> bool {

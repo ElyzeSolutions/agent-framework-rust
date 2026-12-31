@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Message, Result};
-use agent_framework_workflows::{AgentExecutorResponse, AgentView, DataValue, Delivery, Executor};
+use agent_framework_workflows::{AgentView, DataValue, Delivery, Executor};
 use serde_json::Value;
 
 use super::ledger::{Ledger, Placed, answers_in};
@@ -62,18 +62,10 @@ impl Agents {
         let answers = answers_in(data);
         let mut should_respond = true;
         for (ordinal, answer) in answers.iter().enumerate() {
-            if let Some(prior) = answer.downcast_ref::<AgentExecutorResponse>() {
-                let (messages, only_latest) = (view.select(prior), view.is_last_answer_only());
-                let ledger = &mut self.ledger;
-                seen.extend(ledger.place_seen(
-                    agent,
-                    input,
-                    ordinal,
-                    answer,
-                    messages,
-                    only_latest,
-                )?);
-            }
+            let placed = self
+                .ledger
+                .place_seen(agent, (input, ordinal), answer, view)?;
+            seen.extend(placed);
         }
         if answers.is_empty() {
             let request = view.request(data).ok_or_else(|| {

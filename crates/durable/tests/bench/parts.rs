@@ -125,7 +125,7 @@ pub fn seen(client: &FakeClient) -> Vec<Vec<String>> {
     let text = |message: &Message| format!("{}:{}", message.role, message.text());
     calls
         .iter()
-        .map(|call| call.messages.iter().map(text).collect())
+        .map(|call| call.messages.visible().map(text).collect())
         .collect()
 }
 

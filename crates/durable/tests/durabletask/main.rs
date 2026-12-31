@@ -100,6 +100,7 @@ mod test_workflow_bounded_ids;
 mod test_workflow_client;
 mod test_workflow_dispatch_admission;
 mod test_workflow_generic_hitl;
+mod test_workflow_hitl_lifecycle;
 mod test_workflow_initial_occurrence;
 mod test_workflow_input_coercion;
 mod test_workflow_naming;

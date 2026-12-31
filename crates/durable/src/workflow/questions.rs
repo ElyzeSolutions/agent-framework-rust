@@ -185,6 +185,8 @@ impl Questions {
 ///
 /// The answer comes from outside. So the call always comes from the question, and never from the answer.
 fn reply(question: &Content, answer: Value) -> Option<Content> {
+    // A decision must be there. A form without one is no refusal, and the person can answer again.
+    let has_decision = answer.get("approved").is_some_and(Value::is_boolean);
     let answer = match answer {
         Value::String(text) => Content::text(text),
         other => serde_json::from_value(other).ok()?,
@@ -194,7 +196,7 @@ fn reply(question: &Content, answer: Value) -> Option<Content> {
             let ContentKind::ApprovalResponse(response) = &answer.kind else {
                 return None;
             };
-            if response.id != request.id {
+            if response.id != request.id || !has_decision {
                 return None;
             }
             let mut reply = question.to_approval_response(response.approved).ok()?;

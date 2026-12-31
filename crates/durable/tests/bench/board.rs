@@ -80,6 +80,7 @@ impl Board {
 /// An open request as the status has it.
 pub fn open(request: &str, executor: &str) -> Value {
     json!({
+        "type": "request_info",
         "request_id": request,
         "source_executor_id": executor,
         "data": {"type": "string", "value": "approve?"},

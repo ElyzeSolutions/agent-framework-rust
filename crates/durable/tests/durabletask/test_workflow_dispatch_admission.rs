@@ -161,7 +161,7 @@ async fn test_plural_sources_survive_all_task_metadata_and_sequential_agent_queu
         panic!("three kinds of steps: {:?}", turn.todo);
     };
     assert_eq!(input["delivery"]["sources"], json!(["left", "right"]));
-    assert_eq!(agent["message"], json!("left\nright"));
+    assert_eq!(wire_texts(agent), ["left", "right"]);
     assert_eq!(
         child["input"]["__subworkflow_input__"]["value"],
         json!(["left", "right"])

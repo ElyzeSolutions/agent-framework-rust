@@ -4,13 +4,22 @@ mod asking;
 mod binding;
 mod decisions;
 mod errors;
+mod history;
+mod hosted;
+mod mixed;
 mod occurrence;
 mod reading;
 mod resuming;
+mod stateful;
+mod stateless;
+mod stateless_reuse;
+mod unbound;
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_core::types::{ChatResponse, Content, FunctionCall, JsonMap, Message, Role};
+use agent_framework_core::types::{
+    ChatResponse, Content, ContentKind, FunctionCall, JsonMap, Message, Role,
+};
 use agent_framework_core::{Session, Tool, ToolContext, keys};
 use agent_framework_engine::LoopAnswer;
 use agent_framework_testkit::{FakeClient, Play, Played, options};
@@ -79,6 +88,50 @@ fn no(request: &Content) -> Content {
 
 fn user(contents: Vec<Content>) -> Message {
     Message::new(Role::USER, contents)
+}
+
+fn assistant(contents: Vec<Content>) -> Message {
+    Message::new(Role::ASSISTANT, contents)
+}
+
+/// Results that stand in the conversation.
+fn from_tool(contents: Vec<Content>) -> Message {
+    Message::new(Role::TOOL, contents)
+}
+
+/// The request for this call. It has the framework id of the call.
+fn request_for(call: &Content) -> Content {
+    let id = call.as_function_call().unwrap().id.clone();
+    Content::approval_request(id.unwrap(), call.clone())
+}
+
+/// The same call as the caller gets it: the caller must run it.
+fn for_host(mut call: Content) -> Content {
+    call.user_input_request = true;
+    call
+}
+
+/// A tool that the caller runs.
+fn host_tool(name: &str) -> Tool {
+    Tool::declaration(name, "Handled by the caller", json!({"type": "object"}))
+}
+
+/// A result of the caller. `id` is the framework id of the call.
+fn host_result(id: Option<&str>, call_id: &str, text: &str) -> Content {
+    let mut result = Content::function_result(call_id, text);
+    result.as_function_result_mut().unwrap().id = id.map(str::to_owned);
+    result
+}
+
+/// One run of a conversation without a session.
+async fn alone(
+    client: &FakeClient,
+    tools: &[Tool],
+    messages: Vec<Message>,
+    is_streamed: bool,
+) -> Played {
+    let play = Play::new(client, options(tools)).messages(messages);
+    play.run(is_streamed).await
 }
 
 /// All approval requests in these messages.
@@ -193,4 +246,17 @@ fn sent_kinds(client: &FakeClient) -> Vec<String> {
 /// The results in an answer: `call_id` and text.
 fn outcome(response: &ChatResponse) -> Vec<(&str, &str)> {
     agent_framework_testkit::results(&response.messages)
+}
+
+/// The calls and results that the model got in its last request, in their order: `name()` for a call, and the text of a result.
+fn exchange(client: &FakeClient) -> Vec<String> {
+    let requests = client.requests();
+    let messages = requests.last().unwrap().messages.visible();
+    let contents = messages.flat_map(|message| &message.contents);
+    let lines = contents.filter_map(|content| match &content.kind {
+        ContentKind::FunctionCall(call) => Some(format!("{}()", call.name)),
+        ContentKind::FunctionResult(result) => Some(result.text().to_owned()),
+        _ => None,
+    });
+    lines.collect()
 }

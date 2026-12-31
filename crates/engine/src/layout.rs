@@ -106,20 +106,20 @@ fn put_results_behind_calls(entries: &mut Vec<Entry>) {
     entries.extend(sorted.into_iter().map(|(_, entry)| entry));
 }
 
-/// For each message with results, the place of the last of its calls. The nearest open call with the same `call_id` counts, so an old
-/// call that never got a result does not take a later one.
+/// For each message with results, the place of the last of its calls. The framework id names a call. Without it, the nearest open call
+/// with the same `call_id` counts, so an old call that never got a result does not take a later one.
 fn calls_of_results(entries: &[Entry], kinds: &[Kind]) -> Vec<Option<usize>> {
-    let mut open: HashMap<&str, Vec<usize>> = HashMap::new();
+    let mut open = OpenCalls::default();
     let mut found = Vec::with_capacity(entries.len());
     for (place, (entry, kind)) in entries.iter().zip(kinds).enumerate() {
         let (mut last, mut is_paired) = (None, true);
         for content in &entry.message.contents {
             if let Some(call) = content.as_function_call() {
-                open.entry(&call.call_id).or_default().push(place);
+                open.add(&call.call_id, call.id.as_deref(), place);
             } else if let Some(result) = content.as_function_result()
                 && *kind == Kind::Result
             {
-                match open.get_mut(result.call_id.as_str()).and_then(Vec::pop) {
+                match open.take(&result.call_id, result.id.as_deref()) {
                     Some(call) => last = last.max(Some(call)),
                     None => is_paired = false,
                 }
@@ -128,4 +128,36 @@ fn calls_of_results(entries: &[Entry], kinds: &[Kind]) -> Vec<Option<usize>> {
         found.push(last.filter(|_| is_paired));
     }
     found
+}
+
+/// The calls that have no result yet.
+#[derive(Default)]
+struct OpenCalls<'a> {
+    /// The framework id and the place of each call, for each `call_id`.
+    by_call: HashMap<&'a str, Vec<(Option<&'a str>, usize)>>,
+    /// The place of a call with this `call_id` and this framework id. A call that `by_call` has and this does not is closed.
+    by_id: HashMap<(&'a str, &'a str), usize>,
+}
+
+impl<'a> OpenCalls<'a> {
+    fn add(&mut self, call_id: &'a str, id: Option<&'a str>, place: usize) {
+        self.by_call.entry(call_id).or_default().push((id, place));
+        if let Some(id) = id {
+            self.by_id.insert((call_id, id), place);
+        }
+    }
+
+    fn take(&mut self, call_id: &'a str, id: Option<&'a str>) -> Option<usize> {
+        if let Some(place) = id.and_then(|id| self.by_id.remove(&(call_id, id))) {
+            return Some(place);
+        }
+        let open = self.by_call.get_mut(call_id)?;
+        while let Some((id, place)) = open.pop() {
+            let is_open = id.is_none_or(|id| self.by_id.remove(&(call_id, id)).is_some());
+            if is_open {
+                return Some(place);
+            }
+        }
+        None
+    }
 }

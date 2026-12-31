@@ -2530,7 +2530,7 @@ framework, so a .NET program cannot read it.
   `runId`. When another person must decide, write a route of your own with `AppHandler::workflow_client`. In Python each caller with
   the key of the function sees and answers each run whose id it knows.
 - The same `runId` a second time gives the status 409 and starts nothing. A `runId` cannot start with `dafxsw_`: a workflow inside of
-  another one has such an id.
+  another one has such an id. It cannot be `.` or `..`, because a client takes these parts out of an address.
 - The input is JSON or a text. A text like `NaN` or `{"a": Infinity}` is refused, as in Python.
 - An answer to a question that the run did not ask yet waits for the question, as in Python. .NET refuses it. An answer
   after the end has the status 409, as in Python. .NET has 400.

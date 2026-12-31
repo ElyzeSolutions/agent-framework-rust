@@ -39,7 +39,9 @@ impl WorkflowCall {
 
     /// Whether the scheduler can have a run with this id, and an address can have it.
     pub(crate) fn is_run_id(id: &str) -> bool {
-        check_instance_id(id).is_ok() && !id.contains(['/', '\\', '#', '?'])
+        // A client takes `.` and `..` out of an address, also when they are written with an escape.
+        let is_step = matches!(id, "." | "..");
+        check_instance_id(id).is_ok() && !is_step && !id.contains(['/', '\\', '#', '?'])
     }
 
     /// Reads a request with a body of at most `limit` bytes. Without a word about it, the caller does not wait.
@@ -140,6 +142,6 @@ fn check_run_id(id: &str) -> Result<(), RequestError> {
         return Ok(());
     }
     Err(RequestError::new(format!(
-        "'{RUN_ID}' must be 1 to 100 printable ASCII characters, must not start with '@', and must not contain '/', '\\', '#' or '?'."
+        "'{RUN_ID}' must be 1 to 100 printable ASCII characters, must not start with '@', must not be '.' or '..', and must not contain '/', '\\', '#' or '?'."
     )))
 }

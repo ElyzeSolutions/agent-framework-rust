@@ -38,9 +38,9 @@ uuid.workspace = true
 rustix = { version = "1", features = ["fs"] }
 
 [dev-dependencies]
-agent-framework-rust-core = { workspace = true, features = ["testkit"] }
-agent-framework-rust-testkit.workspace = true
-agent-framework-rust-tools.workspace = true
+agent-framework-rust-core = { path = "../core", features = ["testkit"] }
+agent-framework-rust-testkit = { path = "../testkit" }
+agent-framework-rust-tools = { path = "../tools" }
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util", "time"] }
 

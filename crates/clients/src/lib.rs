@@ -32,3 +32,8 @@ pub use routing::{
     ScoreAggregation, SemanticRouter, SemanticRouterBuilder, router_fn, shared_info,
 };
 pub use select::{NearestTools, ToolSelectingClient, ToolSelector};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

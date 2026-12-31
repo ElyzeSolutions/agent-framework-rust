@@ -33,10 +33,10 @@ tokio = { workspace = true, features = ["rt", "sync"] }
 tracing.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-agent.workspace = true
-agent-framework-rust-core = { workspace = true, features = ["schema", "testkit"] }
-agent-framework-rust-engine.workspace = true
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-agent = { path = "../agent" }
+agent-framework-rust-core = { path = "../core", features = ["schema", "testkit"] }
+agent-framework-rust-engine = { path = "../engine" }
+agent-framework-rust-testkit = { path = "../testkit" }
 http.workspace = true
 schemars.workspace = true
 serde.workspace = true

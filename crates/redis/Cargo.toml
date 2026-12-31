@@ -44,10 +44,10 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-core = { workspace = true, features = ["testkit"] }
-agent-framework-rust-openai.workspace = true
-agent-framework-rust-testkit = { workspace = true, features = ["agent"] }
-agent-framework-rust-vectors = { workspace = true, features = ["conformance"] }
+agent-framework-rust-core = { path = "../core", features = ["testkit"] }
+agent-framework-rust-openai = { path = "../openai" }
+agent-framework-rust-testkit = { path = "../testkit", features = ["agent"] }
+agent-framework-rust-vectors = { path = "../vectors", features = ["conformance"] }
 futures-util.workspace = true
 serde.workspace = true
 tempfile = "3"

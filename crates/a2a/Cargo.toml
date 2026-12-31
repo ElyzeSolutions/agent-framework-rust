@@ -51,10 +51,10 @@ uuid = { workspace = true, features = ["v5"] }
 [dev-dependencies]
 # The tests always need the feature.
 agent-framework-rust-a2a = { path = ".", features = ["workflows"] }
-agent-framework-rust-orchestrations.workspace = true
-agent-framework-rust-security.workspace = true
-agent-framework-rust-testkit.workspace = true
-agent-framework-rust-workflows.workspace = true
+agent-framework-rust-orchestrations = { path = "../orchestrations" }
+agent-framework-rust-security = { path = "../security" }
+agent-framework-rust-testkit = { path = "../testkit" }
+agent-framework-rust-workflows = { path = "../workflows" }
 async-trait.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 reqwest.workspace = true

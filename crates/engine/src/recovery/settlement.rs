@@ -291,6 +291,31 @@ pub(super) fn forget<'a>(
     Ok(())
 }
 
+/// Removes the results that a history has, with everything before them in their run. Gives what is left.
+pub(super) fn forget_stored(
+    session: &Session,
+    is_stored: impl Fn(&Message) -> bool,
+) -> Result<Vec<Message>> {
+    let left = session
+        .update(keys::SETTLEMENT, |record: &mut Settlement| {
+            for run in &mut record.runs {
+                if let Some(last) = run.messages.iter().rposition(&is_stored) {
+                    run.input_messages.clear();
+                    run.messages.drain(..=last);
+                }
+            }
+            record
+                .runs
+                .retain(|run| !(run.input_messages.is_empty() && run.messages.is_empty()));
+            record.restore()
+        })
+        .map_err(damaged)?;
+    if left.is_empty() {
+        session.remove(keys::SETTLEMENT);
+    }
+    Ok(left)
+}
+
 /// True when the record has only texts. They come from an earlier run that somebody stopped, or from the person in this run.
 pub(super) fn has_only_texts(session: &Session) -> Result<bool> {
     look(session, |record| {

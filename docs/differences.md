@@ -77,6 +77,11 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A history refuses a message that nobody could read again, for example one with more than 120 lists inside each other. Then it saves no
   message of this save. Python saves it, and later the complete conversation is unreadable.
 - A history that hides the messages of a compaction also knows its visible part when a caller sends it back. Python saves it again.
+- A save can work although the run hears of an error, for example when the answer of the database gets lost. The next run then finds the
+  calls of this run in the history by their framework ids, and does not save or send them a second time. Python has them two times, and a
+  service refuses this conversation.
+- When the caller sends the same message again after such an error, and the history has the complete run already, the message is a new
+  question.
 - In a vector history, an empty id of a message counts as no id. In Python all messages with an empty id are one record, so only the last
   one stays.
 - Several messages of one save with the same id are all kept in a vector history. Python keeps the last one.

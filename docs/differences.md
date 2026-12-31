@@ -1165,6 +1165,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A run that failed, was cancelled or took too long gives results with this status, and no error.
 - A score that is missing is `NaN`, and a check without a name is `unknown`. Neither looks like a good result.
 - When a page of the results cannot be read, the results have the items so far and an error text.
+- A run reads at most 1000 pages of results. When there are more, the results have an error that says it.
 - An evaluation without items, without questions or with a pause of zero is an error before something is sent.
 - A list of evaluators that the program gives is never extended. .NET adds one for tools.
 

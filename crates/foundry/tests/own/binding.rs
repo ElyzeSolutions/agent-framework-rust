@@ -7,7 +7,7 @@ use agent_framework_foundry::tools::{OpenApi, OpenApiLogin};
 use agent_framework_testkit::Logs;
 use serde_json::{Value, json};
 
-use crate::agents::{Script, agent_client, answered, builder, calls_function, function};
+use crate::agents::{Script, answered, builder, calls_function, function};
 use crate::foundry::{ENDPOINT, own, sent_tool};
 use crate::requests::{Service, map, open, run};
 
@@ -156,11 +156,13 @@ fn an_api_can_have_each_login() {
     );
 }
 
+/// A host asks for them, and it must not let a screen write the state of a provider.
 #[test]
-fn a_host_sees_the_keys_of_the_agent_inside() {
-    let client = agent_client(&Service::new());
-    let agent = client.as_agent(|agent| agent.provider(History::new(SessionHistory::new())));
-    let agent = agent.unwrap();
+fn a_host_finds_the_keys_of_the_inner_agent() {
+    let client = Script::new([]).client();
+    let agent = client
+        .as_agent(|agent| agent.provider(History::new(SessionHistory::new())))
+        .unwrap();
     assert_eq!(agent.provider_keys(), ["in_memory"]);
     assert_eq!(agent.history_keys(), ["in_memory"]);
 }

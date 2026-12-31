@@ -33,7 +33,8 @@ async fn stop_with(
         }
         stop.stop("the caller cancels");
     });
-    let (played, ()) = tokio::join!(agent.run(session, [input], true), stopper);
+    let run = Box::pin(agent.run(session, [input], true));
+    let (played, ()) = tokio::join!(run, stopper);
     let error = played.end.as_ref().unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Cancelled);
     played

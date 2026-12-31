@@ -244,7 +244,9 @@ fn with_model(
             pay(());
             "paid".to_owned()
         });
-        let agent = ChatAgent::builder(client.clone()).name("payer").tool(tool);
+        let agent = ChatAgent::builder(client.clone())
+            .name("payer")
+            .tools([tool]);
         let agent = agent.build();
         async move {
             let agent = AgentExecutor::new(Arc::new(agent?)).id("payer").build()?;

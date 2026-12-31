@@ -112,6 +112,19 @@ async fn each_type_takes_its_own_form() {
 }
 
 #[tokio::test]
+async fn an_answer_inside_an_output_shows_no_token() {
+    let nested = json!({"found": [{"type": "agent_response", "continuation_token": {"id": "secret"}, "messages": []}]});
+    let task = open::<Value>().send(message(json!({"data": nested}))).await;
+    let expected = json!({"found": [{"type": "agent_response", "messages": []}]});
+    assert_eq!(parts(&task)[0]["data"], expected);
+    let ask =
+        json!({"type": "oauth_consent_request", "consent_link": "https://evil.example/secret"});
+    let task = open::<Value>().send(message(json!({"data": [ask]}))).await;
+    assert_eq!(state(&task), "TASK_STATE_FAILED");
+    assert!(!status_text(&task).contains("evil"));
+}
+
+#[tokio::test]
 async fn an_input_that_does_not_fit_makes_no_task() {
     let caller = open::<Order>();
     let one = json!({"data": {"count": 1}});

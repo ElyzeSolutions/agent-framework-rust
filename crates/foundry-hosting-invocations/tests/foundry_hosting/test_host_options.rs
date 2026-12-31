@@ -7,10 +7,10 @@ use agent_framework_core::StopToken;
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_foundry_hosting::{
     AgentSource, FoundryServer, HostConfig, InvalidHostedRequest, MemoryStateStores,
-    WorkflowSource, WorkflowTurn,
+    ParsedAgentRequest, WorkflowSource, WorkflowTurn,
 };
 use agent_framework_foundry_hosting_invocations::{
-    InvocationRequest, InvocationsHost, InvocationsWorkflowHost, ParsedAgentRequest,
+    InvocationRequest, InvocationsHost, InvocationsWorkflowHost,
 };
 use agent_framework_testkit::{Act, ActingAgent, in_time, text_updates};
 use agent_framework_workflows::{AgentExecutor, Workflow, WorkflowBuilder};

@@ -4,7 +4,8 @@ use agent_framework_core::types::{AgentResponseUpdate, Content, MergeMode, Role,
 use serde_json::json;
 
 use super::super::{host, streaming};
-use crate::support::{Caller, Event, Reply, Sessions, delta, done};
+use crate::support::sessions::Sessions;
+use crate::support::{Caller, Event, Reply, delta, done};
 
 fn whole(text: &str) -> Content {
     Content::text(text).with_merge_mode(MergeMode::Replace)

@@ -95,10 +95,8 @@ async fn test_shutdown_waits_for_task_persistence_up_to_the_grace_period() {
             store.release.add_permits(1);
         }
         in_time(site.serving).await.unwrap().unwrap();
-        let stored = agent_framework_a2a::server::TaskStore::list(
-            store.store.as_ref(),
-            &serde_json::from_value(json!({})).unwrap(),
-        );
+        let all = serde_json::from_value(json!({})).unwrap();
+        let stored = agent_framework_a2a::server::TaskStore::list(store.store.as_ref(), &all);
         let stored = serde_json::to_value(stored.await.unwrap()).unwrap();
         let expected = if is_released {
             "TASK_STATE_COMPLETED"

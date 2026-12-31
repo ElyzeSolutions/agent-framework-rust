@@ -18,7 +18,7 @@ use http::{HeaderMap, HeaderValue, Request, StatusCode};
 use serde_json::{Value, json};
 use tower::ServiceExt as _;
 
-pub(crate) use sessions::{Sessions, until};
+pub(crate) use sessions::until;
 
 pub(crate) type Event = (String, Value);
 

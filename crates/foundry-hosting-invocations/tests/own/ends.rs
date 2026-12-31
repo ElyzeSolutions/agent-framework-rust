@@ -12,7 +12,8 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 
 use super::container;
-use crate::support::{Caller, Reader, Sessions, local, until};
+use crate::support::sessions::Sessions;
+use crate::support::{Caller, Reader, local, until};
 
 fn with_sessions(agent: &ActingAgent, sessions: &Sessions) -> Caller {
     let host = container(agent.clone(), &MemoryStateStores::new());

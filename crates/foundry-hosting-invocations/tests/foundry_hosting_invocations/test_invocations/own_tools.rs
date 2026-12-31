@@ -9,8 +9,9 @@ use agent_framework_testkit::FakeClient;
 use serde_json::{Value, json};
 
 use super::parse;
+use crate::support::Caller;
+use crate::support::sessions::Sessions;
 use crate::support::tools::{Executed, agent, call, careful, lookup, script};
-use crate::support::{Caller, Sessions};
 
 fn looking() -> FakeClient {
     let look = vec![Content::function_call("call-1", "lookup", "{}")];

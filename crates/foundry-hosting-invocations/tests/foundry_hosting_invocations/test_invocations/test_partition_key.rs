@@ -6,7 +6,8 @@ use agent_framework_testkit::ActingAgent;
 use serde_json::json;
 
 use super::host;
-use crate::support::{Caller, Sessions, hosted};
+use crate::support::sessions::Sessions;
+use crate::support::{Caller, hosted};
 
 struct Service {
     agent: ActingAgent,

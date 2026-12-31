@@ -22,7 +22,7 @@ use agent_framework_foundry_hosting_invocations::{InvocationRequest, Invocations
 use agent_framework_testkit::{Act, ActingAgent};
 use serde_json::Value;
 
-use crate::support::Sessions;
+use crate::support::sessions::Sessions;
 
 /// A host for one agent, with its sessions in the memory.
 fn host(agent: &ActingAgent, sessions: &Sessions) -> InvocationsHost {

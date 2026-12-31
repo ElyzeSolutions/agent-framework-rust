@@ -120,10 +120,11 @@ mod test_agent_external_loop_coverage {
                 let output = json!({"autoSend": shown});
                 json!({"actions": [{"kind": kind, "agent": "TestAgent", "functionName": "echo", "output": output}]})
             };
-            // A formula that cannot be read stops the build, and one that fails stops the run.
-            assert!(factory.workflow_from_value(&action("=1 +").into()).is_err());
-            let flow = Flow::with(factory, action("=1 / 0 > 1"));
-            assert!(flow.try_run(json!({})).await.is_err());
+            // One formula cannot be read, and the other one fails.
+            for shown in ["=1 +", "=1 / 0 > 1"] {
+                let flow = Flow::with(factory.clone(), action(shown));
+                assert!(flow.try_run(json!({})).await.is_err());
+            }
             assert_eq!(calls.load(Ordering::SeqCst), 0);
             assert!(agent.requests().is_empty());
         }

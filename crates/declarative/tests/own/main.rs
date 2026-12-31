@@ -3,6 +3,7 @@
 
 mod formula;
 mod http;
+mod samples;
 #[expect(
     dead_code,
     unused_imports,
@@ -11,3 +12,4 @@ mod http;
 )]
 #[path = "../support/mod.rs"]
 mod support;
+mod texts;

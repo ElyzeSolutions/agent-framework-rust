@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
 use agent_framework_agent::ChatAgent;
+use agent_framework_core::telemetry::{FreshProcess, feature_token, features};
 use agent_framework_core::types::ErrorKind;
-use agent_framework_core::{Agent as _, AgentExt as _, ResponseFormat, ToolChoice};
+use agent_framework_core::{Agent as _, AgentExt as _, ResponseFormat, Settings, ToolChoice};
 use agent_framework_declarative::{AgentFactory, Value};
 use agent_framework_openai::client::OpenAiChatClient;
 use agent_framework_openai::completions::OpenAiChatCompletionClient;
@@ -202,4 +203,35 @@ async fn test_additional_model_options_reach_openai_request() {
         assert_eq!(sent["model"], "gpt-4o-mini");
         assert!(sent.get("additional_chat_options").is_none());
     }
+}
+
+/// Makes one agent, with or without waiting for it, and gives the features of the process.
+async fn features_after(from_file: bool) -> Option<String> {
+    let definition = "kind: Prompt\nname: TestAgent\ninstructions: You are a helpful assistant.\n";
+    if from_file {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("agent.yaml");
+        std::fs::write(&path, definition).unwrap();
+        in_time(factory().agent_from_file(&path)).await.unwrap();
+    } else {
+        factory().agent_from_yaml(definition).unwrap();
+    }
+    feature_token(&Settings::default())
+}
+
+fn agent_used() -> String {
+    format!("v1.{:x}", 1_u128 << features::DECLARATIVE_AGENT)
+}
+
+#[tokio::test]
+async fn test_create_agent_from_dict_marks_declarative_agent_used() {
+    let _process = FreshProcess::start();
+    assert_eq!(feature_token(&Settings::default()), None);
+    assert_eq!(features_after(false).await, Some(agent_used()));
+}
+
+#[tokio::test]
+async fn test_create_agent_from_dict_async_marks_declarative_agent_used() {
+    let _process = FreshProcess::start();
+    assert_eq!(features_after(true).await, Some(agent_used()));
 }

@@ -69,6 +69,7 @@ tiberius = { version = "0.13", default-features = false, features = ["rustls", "
 tokio = { version = "1", default-features = false }
 tokio-postgres = { version = "0.7.19", default-features = false, features = ["runtime"] }
 tokio-postgres-rustls = { version = "0.14", features = ["aws-lc-rs"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 tokio-util = { version = "0.7", default-features = false, features = ["compat"] }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 uuid = { version = "1", features = ["v4"] }

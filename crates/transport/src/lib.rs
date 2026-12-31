@@ -14,10 +14,13 @@ mod options;
 mod request;
 mod response;
 mod service_error;
+mod socket;
 mod time;
 
 #[cfg(feature = "reqwest")]
 mod reqwest_transport;
+#[cfg(feature = "websocket")]
+mod web_socket;
 
 pub use credential::{CredentialError, ScopedToken, TokenCredential, blocking_token, token_from};
 pub use error::{TransportError, TransportErrorKind};
@@ -27,6 +30,7 @@ pub use options::{CallOptions, ExtraHeaders, encoded};
 pub use request::{CallInfo, HeaderNames, TransportRequest};
 pub use response::{Body, TransportResponse};
 pub use service_error::{ServiceError, header_text, request_id};
+pub use socket::{Socket, SocketAnswer, SocketMessage, SocketReader, SocketWriter};
 pub use time::{http_date, iso_time, parse_http_date, short_time, unix_nanos, utc};
 
 #[cfg(feature = "reqwest")]
@@ -56,6 +60,20 @@ pub trait Transport: Send + Sync {
         request: TransportRequest,
     ) -> BoxFuture<'_, Result<TransportResponse, TransportError>>;
 
+    /// Opens a web socket. The request is a GET without a body, and its path is below the same address.
+    ///
+    /// A transport around another one passes the call on, with the same headers as for a request. Without its own version, a transport
+    /// has no web sockets.
+    fn connect(
+        &self,
+        request: TransportRequest,
+    ) -> BoxFuture<'_, Result<SocketAnswer, TransportError>> {
+        drop(request);
+        let text = "this transport has no web sockets";
+        let error = TransportError::new(TransportErrorKind::Other, text);
+        Box::pin(std::future::ready(Err(error)))
+    }
+
     /// The host of the service, for traces.
     fn server_address(&self) -> Option<&str> {
         None
@@ -68,6 +86,13 @@ impl<T: Transport + ?Sized> Transport for Arc<T> {
         request: TransportRequest,
     ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
         (**self).send(request)
+    }
+
+    fn connect(
+        &self,
+        request: TransportRequest,
+    ) -> BoxFuture<'_, Result<SocketAnswer, TransportError>> {
+        (**self).connect(request)
     }
 
     fn server_address(&self) -> Option<&str> {

@@ -12,6 +12,7 @@ mod record;
 mod run;
 mod session;
 mod small_agent;
+mod socket;
 mod tools;
 mod transport;
 
@@ -29,6 +30,7 @@ pub use record::{Line, Measured, Recorder, Recording, SpanRecord};
 pub use run::{Events, Inbox, ManualClock};
 pub use session::{SessionLog, describe, recorded, recorded_results, reloaded, saved_history};
 pub use small_agent::TestAgent;
+pub use socket::FakeSocket;
 pub use tools::{failing_tool, tool};
 pub use transport::{FakeTransport, HttpReply};
 

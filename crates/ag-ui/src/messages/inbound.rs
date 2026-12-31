@@ -138,7 +138,7 @@ impl Reader {
         {
             return match answer(self, &call_id, payload) {
                 Answer::Decision { response, change } => {
-                    (Message::new("user".into(), vec![response]), change)
+                    (Message::new("user".into(), vec![*response]), change)
                 }
                 Answer::NoCall(payload) => {
                     let text = match output {

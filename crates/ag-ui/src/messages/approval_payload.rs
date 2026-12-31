@@ -17,7 +17,7 @@ pub(crate) const STATE_ARGUMENTS: &str = "ag_ui_state_args";
 pub(super) enum Answer {
     /// The decision about a call.
     Decision {
-        response: Content,
+        response: Box<Content>,
         change: RawChange,
     },
     /// There is no such call. The payload comes back.
@@ -50,7 +50,7 @@ pub(super) fn answer(reader: &mut Reader, tool_call_id: &str, mut payload: JsonM
     if payload.is_empty() {
         let call = call.clone().into();
         return Answer::Decision {
-            response: Content::approval_response(request_id, accepted, Some(call)),
+            response: Box::new(Content::approval_response(request_id, accepted, Some(call))),
             change: None,
         };
     }
@@ -67,7 +67,7 @@ pub(super) fn answer(reader: &mut Reader, tool_call_id: &str, mut payload: JsonM
     let response = Content::approval_response(request_id, accepted, Some(approved.into()))
         .with_property(STATE_ARGUMENTS, all.clone());
     Answer::Decision {
-        response,
+        response: Box::new(response),
         change: Some((call_id, all)),
     }
 }

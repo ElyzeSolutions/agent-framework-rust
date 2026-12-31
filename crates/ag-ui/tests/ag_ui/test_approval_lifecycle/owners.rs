@@ -25,7 +25,7 @@ fn test_hosted_approval_is_forwarded_only_by_its_owner_and_settles_same_occurren
 
     assert_eq!(permit.owner, ApprovalOwner::Hosted);
     assert_eq!(outcome.approval, asked.id);
-    assert_eq!(outcome.contents, [result.clone()]);
+    assert_eq!(outcome.contents, std::slice::from_ref(&result));
     assert_eq!(outcome.results, [result]);
     assert_eq!(outcome.question.status, Some(ApprovalStatus::Settled));
     assert!(outcome.question.is_over());

@@ -17,16 +17,19 @@ const IS_REPLACEMENT: &str = "_replacement_approval_request";
 /// service it is the id that the service gave.
 pub(crate) fn interrupt_id(content: &Content, request: &ApprovalRequest) -> Option<String> {
     let call = request.function_call.as_function_call()?;
-    let is_replacement =
-        content.additional_properties.get(IS_REPLACEMENT) == Some(&Value::Bool(true));
     let request_id = Some(&request.id);
-    let id = if is_hosted(&request.function_call) || is_replacement {
+    let id = if is_hosted(&request.function_call) || is_replacement(content) {
         request_id.filter(|id| !id.is_empty())
     } else {
         let ids = [call.id.as_ref(), Some(&call.call_id), request_id];
         ids.into_iter().flatten().find(|id| !id.is_empty())
     };
     id.cloned()
+}
+
+/// Does this request replace an earlier one about the same call?
+pub(crate) fn is_replacement(content: &Content) -> bool {
+    content.additional_properties.get(IS_REPLACEMENT) == Some(&Value::Bool(true))
 }
 
 /// Does the model service run this call?

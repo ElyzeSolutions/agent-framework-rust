@@ -3,6 +3,7 @@
 mod approval;
 mod flow;
 mod interrupt;
+mod predicted;
 mod reasoning;
 mod results;
 mod schema;
@@ -18,7 +19,7 @@ use crate::predict::{PredictState, Prediction};
 use crate::protocol::{Event, EventKind};
 use flow::{Calls, OpenText, Reasoning, Segments, ToolMessage};
 
-pub(crate) use approval::interrupt_id;
+pub(crate) use approval::{interrupt_id, is_hosted, is_replacement};
 pub(crate) use interrupt::approval_interrupt;
 pub use interrupt::{canonical_interrupt, run_finished};
 pub(crate) use results::ScreenResult;
@@ -35,7 +36,8 @@ pub(crate) use snapshot::messages_event;
 /// use agent_framework_core::types::Content;
 ///
 /// let mut writer = EventWriter::new();
-/// let names: Vec<_> = writer.write(&Content::text("Hello")).iter().map(|event| event.type_name()).collect();
+/// let events = writer.write(&Content::text("Hello"));
+/// let names: Vec<_> = events.iter().map(|event| event.type_name()).collect();
 /// assert_eq!(names, ["TEXT_MESSAGE_START", "TEXT_MESSAGE_CONTENT"]);
 /// ```
 #[derive(Debug)]

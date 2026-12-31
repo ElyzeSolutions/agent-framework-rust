@@ -303,6 +303,26 @@ impl ApprovalStore {
         Ok(())
     }
 
+    /// Takes the kept yes decisions of a thread again, see [`retain`](Self::retain). Each run of the thread needs them: the agent
+    /// can use them in any of its runs.
+    #[must_use]
+    pub fn claim_retained(&self, thread: &ApprovalThread) -> Vec<(Permit, Approval)> {
+        let mut book = self.open();
+        let is_kept = |approval: &&Approval| {
+            approval.status == ApprovalStatus::Pending
+                && !approval.question.asks_client
+                && approval.decision.as_ref().is_some_and(|it| it.is_yes)
+        };
+        let kept: Vec<Approval> = book.of_thread(thread).filter(is_kept).cloned().collect();
+        for approval in &kept {
+            book.hold(approval.id, ApprovalStatus::Claimed);
+            book.log("claim", approval.id);
+        }
+        kept.into_iter()
+            .map(|approval| (approval.permit(), approval))
+            .collect()
+    }
+
     /// Cleans up after a run that is gone. What did not start waits again. What can have started is uncertain, except
     /// when it has a retry key: then the same permission is good for another try, and the answer is yes.
     pub fn recover(&self, permit: &Permit) -> bool {

@@ -288,7 +288,7 @@ pub enum Outcome {
 }
 
 /// The names of the types above.
-const NAMES: [&str; 29] = [
+const NAMES: [&str; 28] = [
     "TEXT_MESSAGE_START",
     "TEXT_MESSAGE_CONTENT",
     "TEXT_MESSAGE_END",
@@ -317,7 +317,6 @@ const NAMES: [&str; 29] = [
     "REASONING_MESSAGE_CHUNK",
     "REASONING_END",
     "REASONING_ENCRYPTED_VALUE",
-    "",
 ];
 
 fn assistant() -> String {
@@ -338,7 +337,7 @@ impl Event {
         let Some(Value::String(name)) = json.get("type") else {
             return Err(wrong("the event has no type"));
         };
-        if !NAMES.contains(&name.as_str()) || name.is_empty() {
+        if !NAMES.contains(&name.as_str()) {
             return Ok(EventKind::Other(json).into());
         }
         let kind = EventKind::deserialize(Value::Object(json.clone()))
@@ -360,17 +359,51 @@ impl Event {
         json
     }
 
-    /// The name of the type, for example `RUN_STARTED`.
+    /// The name of the type, for example `RUN_STARTED`. An event without a name gives an empty text.
     #[must_use]
-    pub fn type_name(&self) -> String {
-        match self.kind.to_json().remove("type") {
-            Some(Value::String(name)) => name,
-            _ => String::new(),
-        }
+    pub fn type_name(&self) -> &str {
+        self.kind.name()
     }
 }
 
 impl EventKind {
+    fn name(&self) -> &str {
+        match self {
+            Self::TextMessageStart { .. } => "TEXT_MESSAGE_START",
+            Self::TextMessageContent { .. } => "TEXT_MESSAGE_CONTENT",
+            Self::TextMessageEnd { .. } => "TEXT_MESSAGE_END",
+            Self::TextMessageChunk { .. } => "TEXT_MESSAGE_CHUNK",
+            Self::ToolCallStart { .. } => "TOOL_CALL_START",
+            Self::ToolCallArgs { .. } => "TOOL_CALL_ARGS",
+            Self::ToolCallEnd { .. } => "TOOL_CALL_END",
+            Self::ToolCallChunk { .. } => "TOOL_CALL_CHUNK",
+            Self::ToolCallResult { .. } => "TOOL_CALL_RESULT",
+            Self::StateSnapshot { .. } => "STATE_SNAPSHOT",
+            Self::StateDelta { .. } => "STATE_DELTA",
+            Self::MessagesSnapshot { .. } => "MESSAGES_SNAPSHOT",
+            Self::ActivitySnapshot { .. } => "ACTIVITY_SNAPSHOT",
+            Self::ActivityDelta { .. } => "ACTIVITY_DELTA",
+            Self::Raw { .. } => "RAW",
+            Self::Custom { .. } => "CUSTOM",
+            Self::RunStarted { .. } => "RUN_STARTED",
+            Self::RunFinished { .. } => "RUN_FINISHED",
+            Self::RunError { .. } => "RUN_ERROR",
+            Self::StepStarted { .. } => "STEP_STARTED",
+            Self::StepFinished { .. } => "STEP_FINISHED",
+            Self::ReasoningStart { .. } => "REASONING_START",
+            Self::ReasoningMessageStart { .. } => "REASONING_MESSAGE_START",
+            Self::ReasoningMessageContent { .. } => "REASONING_MESSAGE_CONTENT",
+            Self::ReasoningMessageEnd { .. } => "REASONING_MESSAGE_END",
+            Self::ReasoningMessageChunk { .. } => "REASONING_MESSAGE_CHUNK",
+            Self::ReasoningEnd { .. } => "REASONING_END",
+            Self::ReasoningEncryptedValue { .. } => "REASONING_ENCRYPTED_VALUE",
+            Self::Other(fields) => {
+                let name = fields.get("type").and_then(Value::as_str);
+                name.unwrap_or_default()
+            }
+        }
+    }
+
     fn to_json(&self) -> JsonMap {
         if let Self::Other(fields) = self {
             return fields.clone();

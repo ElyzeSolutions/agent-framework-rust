@@ -23,8 +23,9 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+agent-framework-rust-agent.workspace = true
 agent-framework-rust-testkit.workspace = true
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
 
 [lints]
 workspace = true

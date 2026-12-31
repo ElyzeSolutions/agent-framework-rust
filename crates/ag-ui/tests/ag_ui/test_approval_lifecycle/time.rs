@@ -168,7 +168,7 @@ fn test_terminal_purge_cannot_mutate_indexes_during_thread_snapshot_read() {
                 for _ in 0..500 {
                     assert_eq!(store.of_thread(&at("unrelated-thread")), []);
                     let open = store.of_thread(&at("pending-thread"));
-                    assert_eq!(open, [pending.clone()]);
+                    assert_eq!(open, std::slice::from_ref(&pending));
                 }
             });
         }

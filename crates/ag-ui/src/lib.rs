@@ -3,6 +3,7 @@
 //! AG-UI is a protocol of events. A screen sends the conversation, and gets text, calls of tools, state and questions
 //! while the agent works.
 //!
+//! - [`AgUiAgent`]: runs an agent for one request and gives the events.
 //! - [`Event`] and [`RunInput`]: the types of the protocol.
 //! - [`messages_from_json`] and [`messages_to_json`]: messages of the protocol and of the framework.
 //! - [`EventWriter`]: from the contents of an answer to events.
@@ -16,6 +17,7 @@ mod messages;
 mod predict;
 mod protocol;
 mod resume;
+mod run;
 mod snapshots;
 mod state;
 mod tools;
@@ -35,6 +37,7 @@ pub use messages::{
 pub use predict::{PredictState, Prediction};
 pub use protocol::{Event, EventKind, Interrupt, Outcome, ResumeEntry, ResumeStatus, RunInput};
 pub use resume::{ResumeAnswer, StrictAnswer, find_resume, read_answers, read_answers_strictly};
+pub use run::{AgUiAgent, AgUiOptions, Conversation, EventStream, RunContext, RunFacts};
 pub use snapshots::{
     MemorySnapshots, SnapshotStore, ThreadKey, ThreadSession, ThreadSnapshot, extend_history,
     place_results, session_id,

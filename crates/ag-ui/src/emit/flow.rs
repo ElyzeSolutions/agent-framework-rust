@@ -168,6 +168,10 @@ impl Segments {
         position
     }
 
+    pub(super) fn has_text(&self) -> bool {
+        self.texts.iter().any(|text| !text.text.is_empty())
+    }
+
     pub(super) fn text_at(&self, position: usize) -> Option<&TextSegment> {
         self.texts.get(position)
     }

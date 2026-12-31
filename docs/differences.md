@@ -78,3 +78,31 @@ This file lists what this version does in another way on purpose.
 - A result that belongs to no call does not go to the model.
 - A call that was hidden from the caller and needs an approval asks again.
 - An id that the caller wrote is short and without line ends in the log.
+
+## Vector stores in SQL databases
+
+**All stores**
+
+- A number of a filter is compared exactly. A column of whole numbers can be asked for `> 2.5`, and a float for a big integer. Python
+  rounds the number or gives an error.
+- When a call has a record two times, the last one is written, and the key comes back two times. Python writes both.
+- The records of a call are written in the order of their keys. So two calls with the same records do not wait for each other forever.
+- Records with the same distance or the same place in an order come in the order of their keys.
+- An error has the number of the server, and its text only when it cannot quote a record.
+- A caller that stops closes its connection, and the server takes the open changes back.
+
+**PostgreSQL**
+
+- `sslmode=require` checks the certificate of the server.
+- NUL in a text, and a number that is too big for a `halfvec`, are errors before the statement is sent.
+- A filter for the items of a list works for texts, numbers, flags and JSON. For dates, times, UUIDs and decimals it is an error, because
+  JSON does not know when two of them are equal.
+- Two callers can create the same table at the same time.
+
+**SQL Server**
+
+- The driver is pure Rust and needs no ODBC. It signs in with a name and a password, or with a token of Microsoft Entra that the program
+  gives. `Authentication=...` in the address is an error.
+- One statement changes a record or inserts it. Python asks first and then writes.
+- A statement ends after 30 seconds without a sign of the server, if the program chooses no other limit.
+- A program can use the store with its own database connection.

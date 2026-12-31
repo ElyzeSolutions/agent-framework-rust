@@ -235,8 +235,7 @@ async fn a_request_names_the_framework() {
 }
 
 #[tokio::test]
-#[ignore = "F6: a failed task with artifacts loses the reason also present in history"]
-async fn review_failure_reason_survives_partial_artifacts() {
+async fn the_reason_of_a_failure_stays_beside_a_part_of_the_result() {
     let remote = Remote::default();
     let agent = remote.agent().await;
     let mut failed = task("job", "ctx", TaskState::Failed);
@@ -251,8 +250,7 @@ async fn review_failure_reason_survives_partial_artifacts() {
 }
 
 #[tokio::test]
-#[ignore = "F9: an older stream overwrites another run's pending input in the same session"]
-async fn review_late_completion_keeps_the_new_question() {
+async fn the_end_of_an_older_run_does_not_hide_a_new_question() {
     let remote = Remote::default();
     let agent = remote.agent().await;
     let session = Session::new();
@@ -277,4 +275,57 @@ async fn review_late_completion_keeps_the_new_question() {
             "reject a busy session before sending"
         );
     }
+}
+
+/// Each way in which the reason can come gives it one time, also when the messages have no id.
+#[tokio::test]
+async fn the_reason_of_a_failure_comes_one_time() {
+    for id in ["reason", ""] {
+        for (has_artifact, has_history) in
+            [(true, true), (true, false), (false, true), (false, false)]
+        {
+            for with_status in [true, false] {
+                let remote = Remote::default();
+                let agent = remote.agent().await;
+                let reason = says(id, "quota exceeded");
+                let mut failed = task("job", "ctx", TaskState::Failed);
+                failed.status.message = Some(reason.clone());
+                failed.history = has_history.then(|| vec![reason.clone()]);
+                failed.artifacts =
+                    has_artifact.then(|| vec![artifact("a", vec![Part::text("partial")])]);
+                if with_status {
+                    remote.add(changed("job", TaskState::Failed, Some(reason)));
+                }
+                remote.add(failed);
+                let (_, answer) = in_time(streamed(&agent, RunRequest::new("go"))).await;
+                let text = answer.text();
+                let case = format!("{id:?} {has_artifact} {has_history} {with_status}: {text}");
+                assert_eq!(text.matches("quota exceeded").count(), 1, "{case}");
+                assert_eq!(text.contains("partial"), has_artifact, "{case}");
+            }
+        }
+    }
+}
+
+/// A run that ended, failed or was left gives the session free.
+#[tokio::test]
+async fn a_session_has_one_run_at_a_time() {
+    let remote = Remote::default();
+    let agent = remote.agent().await;
+    let session = Session::new();
+    remote.add(chunk("old", "a", Part::text("first"), false));
+    let mut first = agent.respond(within(&session, "first"));
+    in_time(first.next()).await.unwrap().unwrap();
+    let error = try_whole(&agent, within(&session, "second")).await;
+    assert_eq!(error.unwrap_err().kind(), ErrorKind::AgentInvalidRequest);
+    assert_eq!(remote.calls().len(), 1);
+    drop(first);
+    let nothing = RunRequest {
+        input: Vec::new(),
+        ..within(&session, "")
+    };
+    try_whole(&agent, nothing).await.unwrap_err();
+    remote.add(task("new", "ctx", TaskState::Completed));
+    whole(&agent, within(&session, "third")).await;
+    assert!(session.begin_run().is_ok());
 }

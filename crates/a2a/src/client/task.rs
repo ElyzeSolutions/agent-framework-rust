@@ -63,14 +63,20 @@ impl Reader {
                 updates.push(self.whole_artifact(task, artifact)?);
             }
         }
-        if let Some(last) = last_words(task).filter(|_| artifacts.is_empty()) {
+        let reason = task.status.message.as_ref();
+        let last = last_words(task).filter(|_| artifacts.is_empty());
+        // The history can end with the reason. It is shown one time, and not again when it came with the last state.
+        let is_reason = last.zip(reason).is_some_and(|(one, two)| is_same(one, two));
+        if let Some(last) = last.filter(|_| !(is_reason && seen.end_text)) {
             let role = role_of(&last.role);
             let mut update = self.update(draft(task, role, None, joined([&last.metadata])));
             update.contents = contents_from_parts(&last.parts, None)?;
             updates.push(update);
         }
-        let reason = reason_of_end(task).filter(|_| !seen.end_text);
-        if let Some(reason) = reason {
+        let reason = reason.filter(|reason| !reason.parts.is_empty());
+        // A completed task has its answer elsewhere. The Python version also loses the reason of the other ones.
+        let is_open = task.status.state != TaskState::Completed && !seen.end_text && !is_reason;
+        if let Some(reason) = reason.filter(|_| is_open) {
             let id = Some(reason.message_id.clone());
             let role = Role::ASSISTANT;
             let mut update = self.update(draft(task, role, id, joined([&reason.metadata])));
@@ -103,14 +109,12 @@ fn last_words(task: &Task) -> Option<&WireMessage> {
     last.filter(|last| last.role != WireRole::User)
 }
 
-/// Why a task did not reach its goal. The Python version loses this text. A completed task has its answer elsewhere.
-fn reason_of_end(task: &Task) -> Option<&WireMessage> {
-    if task.status.state == TaskState::Completed {
-        return None;
+/// The same message two times. Not each agent gives its messages an id.
+fn is_same(one: &WireMessage, two: &WireMessage) -> bool {
+    if one.message_id.is_empty() && two.message_id.is_empty() {
+        return one.parts == two.parts;
     }
-    let message = task.status.message.as_ref()?;
-    let is_known = last_words(task).is_some_and(|last| last.message_id == message.message_id);
-    (!message.parts.is_empty() && !is_known).then_some(message)
+    one.message_id == two.message_id
 }
 
 /// The metadata of the task wins over the one of its part.

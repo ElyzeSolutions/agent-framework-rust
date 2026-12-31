@@ -483,6 +483,7 @@ dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-cosmos",
+ "agent-framework-rust-durable",
  "agent-framework-rust-openai",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",

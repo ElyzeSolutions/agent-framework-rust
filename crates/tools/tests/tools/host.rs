@@ -53,13 +53,6 @@ impl Host for FakeHost {
     }
 }
 
-pub fn variables(pairs: &[(&str, &str)]) -> Variables {
-    let pairs = pairs.iter();
-    pairs
-        .map(|(name, value)| (name.into(), value.into()))
-        .collect()
-}
-
 pub fn strings(texts: &[&str]) -> Vec<String> {
     texts.iter().map(|&text| text.to_owned()).collect()
 }

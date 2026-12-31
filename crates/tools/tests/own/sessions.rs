@@ -86,13 +86,31 @@ async fn a_dropped_close_still_ends_everything() {
     let folder = tempdir().unwrap();
     let tool = tool(options(folder.path()));
     // The shell does not listen, so the close needs more time than it gets.
-    tool.run("trap '' TERM; sleep 30 & echo $! > job; exec 3<&0", None)
+    tool.run("trap '' TERM; sleep 30 & echo $! > job", None)
         .await
         .unwrap();
     let job = id_in(&folder.path().join("job")).await;
     let closed = tokio::time::timeout(Duration::from_micros(1), tool.close()).await;
     drop(closed);
     all_end(&[job]).await;
+}
+
+/// The job in the background still holds the outputs of the shell.
+#[tokio::test]
+async fn a_shell_that_dies_during_a_command_is_noticed_at_once() {
+    let folder = tempdir().unwrap();
+    let tool = tool(LocalShellOptions {
+        timeout: None,
+        ..options(folder.path())
+    });
+    let run = tool.run("sleep 30 & echo $! > job; kill -KILL $$", None);
+    let result = tokio::time::timeout(Duration::from_secs(10), run).await;
+    let error = result.unwrap().unwrap_err().to_string();
+    assert!(error.contains("before emitting sentinel"), "{error}");
+    let job = id_in(&folder.path().join("job")).await;
+    all_end(&[job]).await;
+    let result = tool.run("printf alive", None).await.unwrap();
+    assert_eq!(result.stdout, "alive");
 }
 
 #[tokio::test]

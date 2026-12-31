@@ -138,6 +138,15 @@ async fn test_relative_path_entries_are_not_searched_by_the_shell() {
     }
 }
 
+/// On Windows this is a flag at the start, and here it is a group: the signals for the command never reach this program.
+#[tokio::test]
+async fn test_popen_kwargs_for_group_covers_windows_branch() {
+    let result = run(&tool(stateless()), "ps -o pgid= -p $$; echo $$").await;
+    let ids: Vec<&str> = result.stdout.split_whitespace().collect();
+    assert_eq!(ids.len(), 2, "{result:?}");
+    assert_eq!(ids[0], ids[1]);
+}
+
 #[tokio::test]
 async fn test_run_stateless_adds_powershell_encoding_preamble() {
     let folder = tempdir().unwrap();

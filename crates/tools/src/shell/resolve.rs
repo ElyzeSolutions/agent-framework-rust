@@ -129,7 +129,7 @@ pub fn is_powershell(arguments: &[String]) -> bool {
     matches!(name.as_deref(), Some("pwsh" | "powershell"))
 }
 
-fn is_cmd(arguments: &[String]) -> bool {
+pub(super) fn is_cmd(arguments: &[String]) -> bool {
     arguments
         .first()
         .is_some_and(|program| program_name(program) == "cmd")

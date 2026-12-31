@@ -3,6 +3,7 @@
 
 #[cfg(unix)]
 mod docker;
+mod executors;
 mod host;
 #[cfg(unix)]
 mod processes;
@@ -15,7 +16,8 @@ mod test_docker_shell_tool;
 #[cfg(unix)]
 mod test_local_shell_tool;
 mod test_policy;
-#[cfg(unix)]
+mod test_security;
+mod test_shell_environment_provider;
 mod test_shell_killtree;
 mod test_shell_parse_rc;
 mod test_shell_resolve;

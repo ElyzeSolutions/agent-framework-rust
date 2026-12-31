@@ -315,7 +315,7 @@ impl ShellSession {
             .begin(CommandOutput::new(&marker, self.options.limits));
         let answer = async {
             live.write(&dialect_script(&marker)).await?;
-            live.output.answer(u64::MAX).await
+            live.answer(u64::MAX).await
         };
         let problem = match timeout(DIALECT_TIME, answer).await {
             Ok(Ok(Answer::ExitCode(0))) => None,
@@ -368,7 +368,7 @@ impl ShellSession {
         let answer = async {
             live.write(&command_script(live.dialect, job.command, &marker))
                 .await?;
-            live.output.answer(limit).await
+            live.answer(limit).await
         };
         let answer = within(job.timeout, answer).await;
         let timed_out = answer.is_none();
@@ -384,7 +384,7 @@ impl ShellSession {
             Some(Err(error)) => return Err(error),
             None => {
                 live.process.interrupt();
-                let answer = timeout(GRACE, live.output.answer(limit)).await;
+                let answer = timeout(GRACE, live.answer(limit)).await;
                 let code = match answer {
                     Ok(Ok(Answer::ExitCode(code))) => Some(code),
                     _ => None,

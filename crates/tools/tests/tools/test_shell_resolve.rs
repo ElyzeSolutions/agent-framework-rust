@@ -1,10 +1,10 @@
 use agent_framework_tools::shell::parts::{
-    Host, Input, ThisHost, add_command_flag, find_executable, is_powershell, require_full_path,
-    resolve_shell, restrict_executable_search,
+    Input, ThisHost, Variables, add_command_flag, find_executable, is_powershell,
+    require_full_path, resolve_shell, restrict_executable_search,
 };
 use agent_framework_tools::shell::{ShellCommand, ShellError};
 
-use crate::host::{FakeHost, strings, variables};
+use crate::host::{FakeHost, strings};
 
 mod overrides;
 mod search;
@@ -19,6 +19,13 @@ fn chosen(line: &str, input: Input, host: &FakeHost) -> Result<Vec<String>, Shel
 
 fn posix(line: &str, input: Input) -> Vec<String> {
     chosen(line, input, &FakeHost::default()).unwrap()
+}
+
+fn variables(pairs: &[(&str, &str)]) -> Variables {
+    let pairs = pairs.iter();
+    pairs
+        .map(|(name, value)| (name.into(), value.into()))
+        .collect()
 }
 
 #[test]

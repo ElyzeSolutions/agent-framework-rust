@@ -19,7 +19,7 @@ use super::resolve::Input;
 use super::search::require_full_path;
 use super::session::{SessionOptions, ShellSession};
 use super::stateless::{program, result};
-use super::{ShellError, ShellMode, ShellResult};
+use super::{ShellError, ShellFamily, ShellMode, ShellResult};
 use crate::process::{GRACE, Process};
 use container::{Container, Removal, client};
 
@@ -257,6 +257,11 @@ impl DockerShellTool {
 }
 
 impl ShellExecutor for DockerShellTool {
+    /// Always a shell of Linux, also on Windows.
+    fn family(&self) -> ShellFamily {
+        ShellFamily::Posix
+    }
+
     /// Starts the container of a session. It can take long, because Docker loads the image when it is not there.
     fn start(&self) -> BoxFuture<'_, Result<(), ShellError>> {
         Box::pin(async {

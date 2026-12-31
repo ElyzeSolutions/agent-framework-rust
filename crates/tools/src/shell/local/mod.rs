@@ -19,11 +19,11 @@ use super::executor::{
 use super::host::{Host, ThisHost, Variables};
 use super::policy::ShellPolicy;
 use super::quote::{quote_posix, quote_powershell};
-use super::resolve::{Input, ShellCommand, is_powershell, resolve_shell};
+use super::resolve::{Input, ShellCommand, is_cmd, is_powershell, resolve_shell};
 use super::search::restrict_executable_search;
 use super::session::{SessionOptions, ShellSession};
 use super::stateless::{StatelessOptions, run_stateless};
-use super::{ShellError, ShellResult};
+use super::{ShellError, ShellFamily, ShellResult};
 use log::Execution;
 
 /// Whether the commands share a shell.
@@ -324,6 +324,16 @@ impl LocalShellTool {
 }
 
 impl ShellExecutor for LocalShellTool {
+    fn family(&self) -> ShellFamily {
+        let shell = &self.stateless_shell;
+        // There are no texts for `cmd`, and the ones of PowerShell fit better than the others.
+        if is_powershell(shell) || is_cmd(shell) {
+            ShellFamily::PowerShell
+        } else {
+            ShellFamily::Posix
+        }
+    }
+
     fn start(&self) -> BoxFuture<'_, Result<(), ShellError>> {
         Box::pin(async {
             match self.options.mode {

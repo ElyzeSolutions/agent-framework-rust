@@ -6,6 +6,7 @@ mod containers;
 #[cfg(unix)]
 #[path = "../tools/docker.rs"]
 mod docker;
+#[cfg(unix)]
 #[path = "../tools/processes.rs"]
 mod processes;
 #[cfg(unix)]

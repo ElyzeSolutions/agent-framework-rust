@@ -75,6 +75,12 @@ fn test_truncate_text_uses_utf8_byte_budget() {
     let (text, truncated) = truncate(&"😀".repeat(10), 20);
     assert!(truncated);
     assert!(text.contains("truncated 20 bytes"));
+
+    // The letters stay in their order, and one that the cut splits is not half there.
+    let (text, truncated) = truncate("aaaaaaa🔥🔥🔥x\n", 20);
+    assert!(truncated);
+    let expected = "aaaaaaa\n[... truncated 1 bytes ...]\n🔥🔥x\n";
+    assert_eq!(text, expected);
 }
 
 #[test]

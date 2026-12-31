@@ -91,6 +91,13 @@ impl DockerShellOptions {
             host: Arc::new(ThisHost),
         }
     }
+
+    /// Whether commands have the rights of `root` in the container. Its group does not count.
+    #[must_use]
+    pub fn runs_as_root(&self) -> bool {
+        let user = self.user.split(':').next().unwrap_or_default();
+        user == "0" || user.eq_ignore_ascii_case("root")
+    }
 }
 
 impl fmt::Debug for DockerShellOptions {

@@ -3,17 +3,21 @@
 use std::process::Stdio;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use tokio::io::AsyncWriteExt;
 use tokio::process::{ChildStdin, Command};
 use tokio::sync::Mutex;
 use tokio::task::AbortHandle;
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
-use super::feed::{SessionOutput, Stream};
+use super::feed::{Answer, SessionOutput, Stream};
 use super::script::Dialect;
 use crate::process::{GRACE, Process};
 use crate::shell::ShellError;
+
+/// How long the last output of a shell that ended can take.
+const LAST_OUTPUT: Duration = Duration::from_millis(500);
 
 /// A running shell with its pipes. To drop it ends everything that it started.
 #[derive(Debug)]
@@ -72,6 +76,22 @@ impl Live {
         }
         let text = "persistent shell session is no longer alive";
         Err(ShellError::Session(text.to_owned()))
+    }
+
+    /// Waits for the end of the running command, or of the shell.
+    pub(super) async fn answer(&self, limit: u64) -> Result<Answer, ShellError> {
+        let ended = async {
+            self.process.wait().await;
+            sleep(LAST_OUTPUT).await;
+        };
+        tokio::select! {
+            biased;
+            answer = self.output.answer(limit) => return answer,
+            () = ended => {}
+        }
+        // A job in the background can still hold the outputs open, and nobody would ever write the end of the command.
+        self.output.stop();
+        self.output.answer(limit).await
     }
 
     /// Asks the shell to end, and then ends everything that is left of it.

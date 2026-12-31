@@ -3,6 +3,7 @@
 mod buffer;
 mod capture;
 mod docker;
+mod environment;
 mod error;
 mod executor;
 mod host;
@@ -17,6 +18,10 @@ mod stateless;
 
 pub use buffer::OutputLimits;
 pub use docker::{DockerShellOptions, DockerShellTool, is_docker_available};
+pub use environment::{
+    ShellEnvironment, ShellEnvironmentOptions, ShellEnvironmentProvider, ShellFamily,
+    default_instructions,
+};
 pub use error::ShellError;
 pub use executor::{CommandHook, ShellApproval, ShellExecutor, ShellFunction, shell_function};
 pub use local::{LocalShellOptions, LocalShellTool, ShellMode};

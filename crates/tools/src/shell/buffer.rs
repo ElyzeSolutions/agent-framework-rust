@@ -75,6 +75,7 @@ impl OutputBuffer {
         }
         let head = String::from_utf8_lossy(without_cut_end(&self.head));
         let tail = String::from_utf8_lossy(without_cut_start(&tail));
+        // What was over the limit. The few bytes of a letter that the cut made incomplete are not in it, as in Python.
         let gap = self.total - self.limit as u64;
         let text = format!("{head}\n[... truncated {gap} bytes ...]\n{tail}");
         (text, true)

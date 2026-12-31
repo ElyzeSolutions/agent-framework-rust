@@ -9,7 +9,7 @@ use agent_framework_core::{BoxFuture, Tool, ToolBody, ToolContext, ToolEffect, T
 use serde_json::json;
 
 use super::policy::{ShellDecision, ShellPolicy, ShellRequest};
-use super::{ShellError, ShellResult};
+use super::{ShellError, ShellFamily, ShellResult};
 
 /// Runs shell commands: on this computer, in a container, or somewhere else.
 ///
@@ -30,6 +30,11 @@ pub trait ShellExecutor: Send + Sync {
         command: &'a str,
         timeout: Option<Duration>,
     ) -> BoxFuture<'a, Result<ShellResult, ShellError>>;
+
+    /// The language of the shell. Without an own answer it is the usual one of the system of this program.
+    fn family(&self) -> ShellFamily {
+        ShellFamily::of_this_system()
+    }
 }
 
 /// Gets each command that passed the policy, before it runs. An error goes to the log, and the command runs.

@@ -1,3 +1,6 @@
+#[cfg(unix)]
+use agent_framework_tools::shell::parts::Host;
+
 use super::*;
 
 const PLANTED: [&str; 5] = [
@@ -101,7 +104,7 @@ impl Host for WithPath {
         false
     }
 
-    fn variables(&self) -> agent_framework_tools::shell::parts::Variables {
+    fn variables(&self) -> Variables {
         variables(&[("PATH", &self.0)])
     }
 
@@ -207,7 +210,7 @@ fn test_restrict_executable_search_rejects_a_path_without_full_directories_on_po
     }
 }
 
-fn path(value: &str) -> agent_framework_tools::shell::parts::Variables {
+fn path(value: &str) -> Variables {
     variables(&[("PATH", value)])
 }
 
@@ -216,4 +219,27 @@ fn test_restrict_executable_search_allows_a_path_without_full_directories_on_win
     let after = restrict_executable_search(path(r".;bin"), &FakeHost::windows(TRUSTED, &[]));
     let expected = variables(&[("PATH", ""), ("NoDefaultCurrentDirectoryInExePath", "1")]);
     assert_eq!(after.unwrap(), expected);
+}
+
+/// The files are empty, and nobody starts them.
+#[cfg(windows)]
+#[test]
+fn test_windows_lookup_ignores_executables_in_the_current_directory() {
+    let folder = tempfile::tempdir().unwrap();
+    for name in [
+        "pwsh.exe",
+        "pwsh.cmd",
+        "powershell.exe",
+        "powershell.cmd",
+        "docker.exe",
+    ] {
+        std::fs::write(folder.path().join(name), "").unwrap();
+    }
+    std::env::set_current_dir(folder.path()).unwrap();
+    let is_planted = |path: &str| std::path::Path::new(path).parent() == Some(folder.path());
+    let shell = resolve_shell(None, Input::Argument, &ThisHost).unwrap();
+    assert!(std::path::Path::new(&shell[0]).is_absolute());
+    assert!(!is_planted(&shell[0]));
+    let docker = find_executable("docker", &ThisHost);
+    assert!(!docker.is_some_and(|path| is_planted(&path)));
 }

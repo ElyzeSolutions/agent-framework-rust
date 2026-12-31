@@ -1,6 +1,8 @@
 //! The tests of the Python package `a2a`.
 #![cfg(test)]
 
+#[path = "../common/events.rs"]
+mod events;
 #[path = "../common/fake_agent.rs"]
 #[expect(dead_code, reason = "other tests use more of it")]
 mod fake_agent;

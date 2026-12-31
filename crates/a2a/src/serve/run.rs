@@ -1,5 +1,7 @@
 //! One run of the agent.
 
+use std::borrow::Cow;
+
 use a2a::{
     A2AError, Message as WireMessage, Part, SendMessageConfiguration, StreamResponse, Task,
     TaskState, TaskStatus,
@@ -141,8 +143,8 @@ async fn run_task(
         if let (false, Ok(answer)) = (is_sent, &answer)
             && answer.continuation_token.is_none()
         {
-            for message in &answer.messages {
-                send(out, writer.write(AnswerItem::Message(message), place)?).await;
+            for message in with_properties(answer) {
+                send(out, writer.write(AnswerItem::Message(&message), place)?).await;
             }
         }
         // Also after a failure: a part can still wait for its mark.
@@ -163,6 +165,26 @@ async fn run_task(
     let message = place.message(parts, &answer.additional_properties);
     let message = Some(message).filter(|message| !message.parts.is_empty());
     Ok(place.status(TaskState::Working, message))
+}
+
+/// The messages of an answer. The last one also has the properties of the whole answer, because a task has no other place for them. Its
+/// own properties win.
+fn with_properties(answer: &AgentResponse) -> impl Iterator<Item = Cow<'_, Message>> {
+    let of_answer = &answer.additional_properties;
+    let messages = &answer.messages;
+    let last = messages
+        .iter()
+        .rposition(|message| message.role != Role::USER)
+        .filter(|_| !of_answer.is_empty());
+    messages.iter().enumerate().map(move |(at, message)| {
+        if Some(at) != last {
+            return Cow::Borrowed(message);
+        }
+        let mut message = message.clone();
+        let own = std::mem::replace(&mut message.additional_properties, of_answer.clone());
+        message.additional_properties.extend(own);
+        Cow::Owned(message)
+    })
 }
 
 /// Sends each update. True when there was one.

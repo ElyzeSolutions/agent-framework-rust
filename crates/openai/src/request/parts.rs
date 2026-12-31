@@ -66,7 +66,7 @@ fn output_text(content: &Content, text: &str) -> Item {
         )
 }
 
-const BREAKPOINT: &str = "prompt_cache_breakpoint";
+pub(crate) const BREAKPOINT: &str = "prompt_cache_breakpoint";
 
 /// Marks the last part of a message as the end of what the service keeps in its cache.
 ///
@@ -84,7 +84,7 @@ pub(super) fn end_cached_part(part: Option<&mut Value>) {
 }
 
 /// Copies the mark that the program put on this content.
-fn with_breakpoint(item: Item, content: &Content) -> Item {
+pub(crate) fn with_breakpoint(item: Item, content: &Content) -> Item {
     let properties = &content.additional_properties;
     let value = agent_framework_core::types::get_property(properties, "core", BREAKPOINT)
         .or_else(|| properties.get(BREAKPOINT));
@@ -127,20 +127,25 @@ fn file(content: &Content, media: &MediaContent) -> Result<Option<Item>> {
 }
 
 fn sound(media: &MediaContent) -> Option<Item> {
-    let media_type = media.media_type.as_deref().unwrap_or_default();
-    let name = media_type.split(';').next().unwrap_or_default().trim();
-    let format = if media_type.contains("wav") {
-        "wav"
-    } else if MP3.iter().any(|known| known.eq_ignore_ascii_case(name)) {
-        "mp3"
-    } else {
-        tracing::warn!(media_type, "the service does not take this type of sound");
-        return None;
-    };
+    let format = sound_format(media)?;
     let mut sound = JsonMap::new();
     sound.insert("data".to_owned(), media.uri.as_str().into());
     sound.insert("format".to_owned(), format.into());
     Some(Item::new("input_audio").with("input_audio", sound))
+}
+
+/// The name of the service for a type of sound.
+pub(crate) fn sound_format(media: &MediaContent) -> Option<&'static str> {
+    let media_type = media.media_type.as_deref().unwrap_or_default();
+    let name = media_type.split(';').next().unwrap_or_default().trim();
+    if media_type.contains("wav") {
+        Some("wav")
+    } else if MP3.iter().any(|known| known.eq_ignore_ascii_case(name)) {
+        Some("mp3")
+    } else {
+        tracing::warn!(media_type, "the service does not take this type of sound");
+        None
+    }
 }
 
 fn hosted_file(content: &Content, file: &HostedFile) -> Result<Item> {

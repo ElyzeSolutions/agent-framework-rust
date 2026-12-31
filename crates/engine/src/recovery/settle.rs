@@ -12,6 +12,7 @@ use serde_json::Value;
 
 use super::LOCAL_HISTORY_CONVERSATION;
 use super::settlement::Input;
+use crate::approvals::Held;
 use crate::contents::is_hosted_approval;
 use crate::model::Ask;
 use crate::run::Run;
@@ -81,6 +82,7 @@ impl Run {
     pub(crate) async fn settle_end(
         &mut self,
         response: &mut ChatResponse,
+        held: &Held,
         input: Option<Vec<Message>>,
         is_ended: bool,
     ) -> Result<Option<ChatResponseUpdate>> {
@@ -100,7 +102,7 @@ impl Run {
         let has_consent = contents().any(is_consent);
         if has_waiting(contents()) {
             let contents: Vec<_> = contents().cloned().collect();
-            self.store_finished(&contents, input.as_deref())?;
+            self.store_finished(&contents, held, input.as_deref())?;
             return Ok(None);
         }
         if results.is_empty() || !(has_consent || is_ended) {

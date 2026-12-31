@@ -16,6 +16,12 @@ dotnet/extensions, Microsoft.Extensions.AI
   Tag v11.0.1, revision 1e8c914
   Copyright (c) .NET Foundation. MIT License, licenses/dotnet-extensions.txt
 
+azure-sdk-for-python, azure-ai-contentunderstanding
+  https://github.com/Azure/azure-sdk-for-python
+  Version 1.2.0b3
+  Copyright (c) Microsoft Corporation. MIT License, licenses/azure-sdk-for-python.txt
+  The text for a model in crates/contentunderstanding/src/render
+
 This project also contains test inputs of another project.
 
 T3 Code

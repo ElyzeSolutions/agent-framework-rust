@@ -156,7 +156,7 @@ impl SkillsProvider {
 
     /// These tools need this skill: the model can call them only when the instructions of the skill are in the request.
     ///
-    /// If not, the tool does not run, and the model reads that it must load the skill first. A run that does not have the skill has no
+    /// If not, the tool does not run, no person is asked about the call, and the model reads that it must load the skill first. A run that does not have the skill has no
     /// such rule. A tool with several rules needs all its skills.
     ///
     /// This is help for the model and no check of a permission. A call that a person approved runs in each case.
@@ -213,7 +213,7 @@ impl ContextProvider for SkillsProvider {
             preload::preload(&self.id, &skills, turn).await;
             if let Some(gate) = Gate::new(&self.rules, &skills, preload::loaded_in(turn)) {
                 turn.add_chat_middleware(gate.clone());
-                turn.add_tool_middleware(gate);
+                turn.add_tool_gate(gate);
             }
             for tool in self.tools(&skills.into()) {
                 turn.add_tool(tool);

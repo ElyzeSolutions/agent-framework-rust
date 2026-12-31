@@ -18,10 +18,10 @@ use agent_framework_transport::Transport;
 use serde::Serialize;
 
 pub use agent_framework_core::{Environment, Secret};
+pub use agent_framework_transport::{CredentialError, TokenCredential, token_from};
 pub use aws::{AwsCredentials, AwsKeys, Bedrock, aws_keys_from};
 pub use builder::AnthropicClientBuilder;
 pub use call::ExtraHeaders;
-pub use credential::{CredentialError, TokenCredential, token_from};
 pub use platform::{ClaudeApi, Foundry, Vertex};
 
 use crate::request::{RequestBody, Writer};

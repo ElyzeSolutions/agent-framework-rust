@@ -1,0 +1,3 @@
+[[exclude]]
+reason = "The test calls the real service and needs a key. Our tests never do that. Other tests check the same requests without the service."
+tests = ["bedrock/tests/bedrock/test_bedrock_embedding_client.py::test_bedrock_embedding_integration"]

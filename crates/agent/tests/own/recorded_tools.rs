@@ -2,7 +2,7 @@
 
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{
-    ContinuationToken, FunctionCall, JsonMap, Result, TOOL_DEFINITIONS,
+    ContinuationToken, FunctionCall, JsonMap, OperationState, Result, TOOL_DEFINITIONS,
 };
 use agent_framework_core::{
     Agent, AgentExt, BoxFuture, ChatContext, MiddlewareSet, RecordTools, Session, Tool, ToolSource,
@@ -81,16 +81,19 @@ async fn an_agent_without_tools_says_that_there_were_none() {
 }
 
 #[tokio::test]
-async fn the_last_update_keeps_the_token_of_a_background_answer() {
+async fn the_last_update_keeps_the_token_and_the_state_of_a_background_answer() {
     let mut reply = say("");
     reply.continuation_token = Some(ContinuationToken(JsonMap::new()));
+    reply.operation_state = Some(OperationState::InProgress);
     let agent = ChatAgent::builder(FakeClient::new([reply])).record_tools(true);
     let mut stream = agent.build().unwrap().run("a").stream();
     let mut last = None;
     while let Some(update) = in_time(stream.next()).await {
         last = Some(update.unwrap());
     }
-    assert!(last.unwrap().continuation_token.is_some());
+    let last = last.unwrap();
+    assert!(last.continuation_token.is_some());
+    assert_eq!(last.operation_state, Some(OperationState::InProgress));
 }
 
 struct Source;

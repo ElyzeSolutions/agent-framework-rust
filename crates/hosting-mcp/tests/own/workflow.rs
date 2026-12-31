@@ -70,8 +70,8 @@ async fn a_stopped_call_ends_its_workflow() {
     };
     let (end, ()) = in_time(async { tokio::join!(call, halt) }).await;
     assert_eq!(end.unwrap().is_error, Some(true));
-    // Nobody waits at the gate any more.
-    assert_eq!(Arc::strong_count(&gate), 2);
+    // The test, the function and its first workflow, which never runs, have the gate. The workflow of the call is gone.
+    assert_eq!(Arc::strong_count(&gate), 3);
 }
 
 #[tokio::test]

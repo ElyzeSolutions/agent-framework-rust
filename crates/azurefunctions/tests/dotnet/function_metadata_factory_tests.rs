@@ -1,10 +1,14 @@
-use agent_framework_azurefunctions::{AppSettings, FunctionApp, FunctionDefinition, host_json};
+use agent_framework_azurefunctions::{
+    AppSettings, FunctionApp, FunctionDefinition, WorkflowOptions, host_json,
+};
 use agent_framework_core::BoxFuture;
 use agent_framework_durable::AddressVersion;
 use agent_framework_durable::worker::{ActivityCall, ActivityHandler, Fault};
+use agent_framework_workflows::{Workflow, WorkflowBuilder};
 use serde_json::{Value, json};
 
 use crate::host::{Echo, app, app_with};
+use crate::stage::{Notes, echo, echoing};
 
 fn only(app: &FunctionApp, trigger: &str) -> FunctionDefinition {
     let functions = app.functions().unwrap();
@@ -96,4 +100,44 @@ fn create_orchestration_trigger_sets_correct_name_and_bindings() {
 fn azure_functions_samples_enable_host_work_item_filtering_in_host_json() {
     let store = &host_json("app")["extensions"]["durableTask"]["storageProvider"];
     assert_eq!(store["workItemFilteringEnabled"], true);
+}
+
+fn tool_of(make: impl Fn() -> Workflow + Send + Sync + 'static) -> FunctionDefinition {
+    let mut app = app([]);
+    let options = WorkflowOptions {
+        mcp_tool: true,
+        ..WorkflowOptions::default()
+    };
+    app.add_workflow_with(move || Ok(make()), options).unwrap();
+    only(&app, "mcpToolTrigger")
+}
+
+#[test]
+fn create_workflow_mcp_tool_trigger_sets_correct_name_and_bindings() {
+    let tool = tool_of(|| {
+        let start = echo("start", &Notes::default());
+        let build = WorkflowBuilder::new(&start).name("Translate");
+        build.description("Translate text").build().unwrap()
+    });
+    assert_eq!(tool.name(), "mcptool-Translate");
+    let [trigger, client] = tool.bindings() else {
+        panic!("the trigger and the client of the scheduler: {tool:?}");
+    };
+    assert_eq!(trigger["toolName"], "Translate");
+    assert_eq!(trigger["description"], "Translate text");
+    let properties: Value =
+        serde_json::from_str(trigger["toolProperties"].as_str().unwrap()).unwrap();
+    let [input] = properties.as_array().unwrap().as_slice() else {
+        panic!("only the input: {properties}");
+    };
+    assert_eq!(input["propertyName"], "input");
+    assert_eq!(input["isRequired"], true);
+    assert_eq!(client["type"], "durableClient");
+}
+
+#[test]
+fn create_workflow_mcp_tool_trigger_uses_default_description_when_null() {
+    let tool = tool_of(echoing("MyWorkflow"));
+    let description = &tool.bindings()[0]["description"];
+    assert_eq!(description, "Run the MyWorkflow workflow");
 }

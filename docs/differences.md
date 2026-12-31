@@ -1492,6 +1492,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - Runs in one session wait for each other, so no run deletes the messages of the other one.
 - The session is also saved after a run that failed or that nobody reads any more. Python saves it only after a good run.
 - The store without a setting keeps the 1000 sessions that were used last. In Python it grows without end.
+- A session in memory has at most 32 MiB, and a program can change it. The run that makes it larger ends well. The next one gets an error
+  that says that the conversation is too long. In Python it grows without end.
 - All that a server keeps in memory has one limit for all owners. A busy owner loses the own old values, and not the ones of others.
 
 **Connections and errors**

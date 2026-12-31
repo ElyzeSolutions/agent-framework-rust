@@ -172,8 +172,11 @@ impl Answer {
                     Some(session) => Ok(session),
                     None => self.open(&mut job).await,
                 };
-                let wrong =
-                    |error: HostError| Error::new(ErrorKind::AgentInvalidRequest, error.message);
+                // The caller reads its text in the last event.
+                let wrong = |error: HostError| {
+                    let text = "The server refused the run.";
+                    Error::new(ErrorKind::AgentInvalidRequest, text).with_source(error)
+                };
                 let session = session.map_err(wrong)?;
                 job.run(&session, &mut events, &reader).await
             };

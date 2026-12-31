@@ -16,7 +16,7 @@ use crate::arguments::META;
 use crate::link::{McpRequest, NamedRequest, in_time};
 use crate::questions::{Asker, Run};
 use crate::result::{
-    Budget, HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, label_of,
+    Budget, FailedResult, HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, label_of,
     limit_text, prompt_text, take_host_properties, tool_contents,
 };
 use crate::trace::Subject;
@@ -53,7 +53,7 @@ impl Called {
         {
             keep(key, value);
         }
-        contents(settings, &result)
+        contents(settings, result)
     }
 
     pub(crate) fn into_json(self) -> JsonMap {
@@ -62,20 +62,21 @@ impl Called {
 
     /// The contents for a program that calls the tool itself.
     pub(crate) fn into_plain_contents(self, settings: &Settings) -> Result<Vec<Content>> {
-        contents(settings, &self.0)
+        contents(settings, self.0)
     }
 }
 
-fn contents(settings: &Settings, result: &JsonMap) -> Result<Vec<Content>> {
+fn contents(settings: &Settings, result: JsonMap) -> Result<Vec<Content>> {
     let mut contents = match &settings.parse_result {
-        Some(parse) => without_marks(parse(result)?),
-        None => tool_contents(result, settings.result_content),
+        Some(parse) => without_marks(parse(&result)?),
+        None => tool_contents(&result, settings.result_content),
     };
     if let Some(limit) = settings.max_result_chars {
         limit_text(&mut contents, limit.get());
     }
-    if is_failure(result) {
-        return Err(Error::new(ErrorKind::ToolExecution, joined_text(&contents)));
+    if is_failure(&result) {
+        let error = Error::new(ErrorKind::ToolExecution, joined_text(&contents));
+        return Err(error.with_detail(FailedResult::new(result)));
     }
     Ok(contents)
 }

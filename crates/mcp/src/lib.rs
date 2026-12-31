@@ -78,7 +78,9 @@ pub use link::{
 pub use names::{normalize_name, prefixed_name};
 pub use progress::CallProgress;
 pub use remote::{RemoteKind, RemoteTool};
-pub use result::{HOST_PAYLOAD, ResultContent, SECURITY_META, prompt_text, tool_contents};
+pub use result::{
+    FailedResult, HOST_PAYLOAD, ResultContent, SECURITY_META, prompt_text, tool_contents,
+};
 pub use sampling::{Sampling, SamplingApproval, message_blocks};
 pub use sdk::ServerCommand;
 pub use server::{McpServer, McpServerBuilder, OnDemand};

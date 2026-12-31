@@ -429,7 +429,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - `max_result_chars` limits the text for the model of a result, a prompt and an error.
 - The list of tools that the model loaded is in the session under a key of the framework (`_mcp.loaded.<server>`), so a screen cannot
   write it.
-- A tool that says that it failed gives only its text. Python also keeps the copy of the whole result for the program.
+- A tool that says that it failed gives its text, and the program finds the whole result as a detail of the error (`FailedResult`). The
+  detail is in no `Debug` text. In Python the error has it as `inner_exception`.
 - The copy of a result has what the server sent. The MCP SDK of Python adds the field `resultType`.
 - Each call asks the server for its progress (`progressToken`), because the MCP SDK of Rust does it always.
 - The complete result for the program is a property of the function result, not a mark on its contents. After a pause for an approval, its

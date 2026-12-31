@@ -16,6 +16,7 @@ mod support;
 mod agent;
 mod cache;
 mod elicitation;
+mod failures;
 mod flood;
 mod limits;
 #[cfg(feature = "oauth")]

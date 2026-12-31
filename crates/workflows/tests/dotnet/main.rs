@@ -5,6 +5,8 @@ mod aggregating_executor_tests;
 mod checkpoint_resume_tests;
 mod dynamic_request_port_tests;
 mod edge_runner_tests;
+#[path = "../common/evaluations.rs"]
+mod evaluations;
 mod external_response_port_correlation_tests;
 mod helpers;
 mod in_process_executor_events_tests;
@@ -18,6 +20,7 @@ mod route_builder_tests;
 mod sample_smoke_test;
 mod state_manager_tests;
 mod workflow_builder_tests;
+mod workflow_evaluation_tests;
 mod workflow_feature_usage_tests;
 mod workflow_run_activity_stop_tests;
 mod workflow_session_tests;

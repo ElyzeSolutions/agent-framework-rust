@@ -1,0 +1,49 @@
+[[exclude]]
+reason = "The embedder is a trait, so the compiler refuses another object."
+tests = ["redis/tests/test_providers.py::TestRedisContextProviderInit::test_invalid_vectorizer_raises"]
+
+[[exclude]]
+reason = "Python opens and closes the provider with a `with` block. In Rust it closes when nobody uses it any more."
+tests = ["redis/tests/test_providers.py::TestRedisContextProviderContextManager::test_aenter_returns_self"]
+
+[[exclude]]
+reason = "The program cannot give its own open client that this crate must not close. A connection closes when nobody uses it any more."
+tests = [
+  "redis/tests/test_providers.py::TestRedisHistoryProviderClose::test_owned_client_is_closed",
+  "redis/tests/test_providers.py::TestRedisHistoryProviderClose::test_borrowed_client_is_not_closed",
+]
+
+[[exclude]]
+reason = "A history takes one connection, and each of the three ways to make a connection is an own function. So a way cannot be missing, and two of them cannot come together."
+tests = [
+  "redis/tests/test_providers.py::TestRedisHistoryProviderInit::test_no_redis_url_or_credential_raises",
+  "redis/tests/test_providers.py::TestRedisHistoryProviderInit::test_borrowed_client_takes_precedence_over_other_connection_sources",
+  "redis/tests/test_providers.py::TestRedisHistoryProviderInit::test_borrowed_client_still_passes_compatibility_checks_with_redundant_settings",
+]
+
+[[exclude]]
+reason = "The driver has one type for a client, it is asynchronous, and answers are bytes. A wrong kind of client does not compile."
+tests = [
+  "redis/tests/test_providers.py::TestRedisHistoryProviderInit::test_borrowed_client_must_be_async_redis",
+  "redis/tests/test_providers.py::TestRedisHistoryProviderInit::test_borrowed_client_requires_decoded_responses",
+]
+
+[[exclude]]
+reason = "The number of messages is a type without negative values."
+tests = ["redis/tests/test_providers.py::TestRedisHistoryProviderInit::test_negative_max_messages_raises"]
+
+[[exclude]]
+reason = "The two forms of the keys are two settings of the builder and not a text, so there is no unknown form."
+tests = ["redis/tests/test_providers.py::TestRedisHistoryProviderRedisKey::test_rejects_unsupported_key_format"]
+
+[[exclude]]
+reason = "A session in Rust always has an id: an empty one becomes a new one. So a save cannot come without an id."
+tests = ["redis/tests/test_providers.py::TestRedisHistoryProviderRedisKey::test_scoped_save_validates_session_before_noop"]
+
+[[exclude]]
+reason = "The driver of Python answers some calls directly and some later. In Rust each answer is a future."
+tests = [
+  "redis/tests/test_providers.py::TestRedisHistoryProviderGetMessages::test_returns_messages_when_lrange_is_synchronous",
+  "redis/tests/test_providers.py::TestRedisResultHelper::test_awaits_an_awaitable_result",
+  "redis/tests/test_providers.py::TestRedisResultHelper::test_passes_through_a_plain_result",
+]

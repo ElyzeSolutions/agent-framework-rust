@@ -1,6 +1,8 @@
 //! Requests of a tool for the approval of a person, and the answers.
 
-use agent_framework_compaction::{ToolResultCompactionStrategy, annotate, approval_pairs};
+use agent_framework_compaction::{
+    ToolResultCompactionStrategy, annotate, approval_pairs, open_approvals,
+};
 use agent_framework_core::transcript::MessageList;
 use agent_framework_core::types::{Content, Message, Role};
 
@@ -128,4 +130,26 @@ fn a_request_with_the_call_id_of_a_finished_call_is_a_new_call() {
     messages.push(answer("a"));
     assert_eq!(groups(&messages), [0, 0, 2, 2, 4, 2, 2]);
     assert_eq!(compacted(&messages), 0);
+}
+
+#[test]
+fn a_request_is_open_until_somebody_answers_it() {
+    let yes = |id| approves(id, Some(call(id)));
+    let two = Message::new(
+        Role::ASSISTANT,
+        [asks("c").contents, asks("d").contents].concat(),
+    );
+    let messages = [asks("a"), Message::user("wait"), asks("b"), yes("a"), two];
+    assert_eq!(open_approvals(&messages), [2, 4]);
+    // One of two answers is not enough.
+    let more = [&messages[..], &[yes("b"), yes("c")]].concat();
+    assert_eq!(open_approvals(&more), [4]);
+    // The same request again, before or after its answer, opens nothing.
+    let again = [asks("a"), asks("a"), yes("a"), asks("a")];
+    assert_eq!(open_approvals(&again[..2]), [0]);
+    assert_eq!(open_approvals(&again), [0; 0]);
+    // A person cannot ask for an approval, and an answer without a request changes nothing.
+    let mut odd = asks("a");
+    odd.role = Role::USER;
+    assert_eq!(open_approvals(&[odd, yes("z")]), [0; 0]);
 }

@@ -92,6 +92,16 @@ impl EmbeddingClientBuilder {
     }
 }
 
+/// A short way to start a list of layers.
+pub trait EmbeddingLayers: EmbeddingClient + Sized + 'static {
+    /// Starts a list of layers around this client.
+    fn layers(self) -> EmbeddingClientBuilder {
+        EmbeddingClientBuilder::new(self)
+    }
+}
+
+impl<T: EmbeddingClient + 'static> EmbeddingLayers for T {}
+
 struct WithFunction<F> {
     next: Inner,
     call: F,

@@ -208,7 +208,7 @@ async fn test_search_tool_param_edge_paths() {
     assert_error(bad_name, ErrorKind::InvalidValue, "Invalid parameter name");
     let (path, text) = call_error(&bench.tool, json!({"query": 1})).await;
     assert!(
-        path == "query" && text.contains("must be a string"),
+        path == "query" && text.contains("must be of type string"),
         "{text}"
     );
     bench
@@ -217,7 +217,7 @@ async fn test_search_tool_param_edge_paths() {
     let level = Param::new("level", ParamType::one_of([1, 2])).required();
     let level = Bench::of("eq", level);
     level
-        .refuses(json!({"level": true}), "level", "does not match")
+        .refuses(json!({"level": true}), "level", "must be one of")
         .await;
 
     let nullable = Param::new("nullable", ParamType::Text.or_null());

@@ -284,7 +284,6 @@ fn unknown_items_parts_and_events_never_fail_an_answer() {
 
     let items = output.as_array().unwrap();
     let mut events: Vec<_> = items.iter().flat_map(|it| [added(it), done(it)]).collect();
-    events.push(delta("output_text", "msg_1", "Hello"));
     for kind in ["output_text", "function_call_arguments", "reasoning_text"] {
         events.push(json!({"type": format!("response.{kind}.delta"), "delta": null}));
     }

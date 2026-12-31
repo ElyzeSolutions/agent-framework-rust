@@ -1,6 +1,5 @@
 //! The state of one run, in memory. What must survive the run is in the session.
 
-use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -15,6 +14,8 @@ use agent_framework_core::{
 };
 
 use crate::budget::Budget;
+use crate::late::Late;
+use crate::recovery::Kept;
 use crate::usage::Usage;
 use crate::{HistoryOwner, LoopAnswer, LoopConfig, LoopRequest, RunEnd, RunSession, limits};
 
@@ -91,6 +92,8 @@ pub(crate) struct Run {
     pub(crate) made: Vec<Arc<Message>>,
     /// Results that no accepted model call has carried yet.
     pub(crate) fresh_results: Vec<Content>,
+    /// What the run needs for its record in the session.
+    pub(crate) kept: Kept,
     pub(crate) usage: Usage,
     /// All model calls of this run so far.
     pub(crate) calls: u32,
@@ -100,8 +103,8 @@ pub(crate) struct Run {
     pub(crate) last_usage: Option<UsageDetails>,
     /// The facts of the last answer, without its messages.
     pub(crate) last: ChatResponse,
-    /// The ids of the late messages that the run has.
-    pub(crate) taken: HashSet<String>,
+    /// The late messages that the run has.
+    pub(crate) late: Late,
     /// The revision of the session that the observer knows.
     pub(crate) saved_revision: Option<u64>,
     /// The session holds requests that wait for a person.
@@ -128,6 +131,7 @@ impl Run {
             RunSession::Caller(session) => Some(session),
             _ => None,
         };
+        let kept = Kept::new(&conversation, request.request_keys);
         let budget = Budget::of_session(saved, &*config.clock);
         let saved_revision = request.session.get().map(Session::revision);
         Ok(Self {
@@ -156,12 +160,13 @@ impl Run {
             conversation,
             made: Vec::new(),
             fresh_results: Vec::new(),
+            kept,
             usage: Usage::default(),
             calls: 0,
             open_text: None,
             last_usage: None,
             last: ChatResponse::default(),
-            taken: HashSet::new(),
+            late: Late::default(),
             saved_revision,
             has_pending_requests: false,
         })

@@ -7,10 +7,10 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::{Collection, Record};
+use crate::Vector;
 use crate::definition::{Definition, Field, VectorField};
 use crate::key::Key;
 use crate::store::StoredRecord;
-use crate::vector::Vector;
 
 /// A record with storage names.
 pub(super) struct Encoded {

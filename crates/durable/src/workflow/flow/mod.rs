@@ -273,10 +273,18 @@ impl<'a> Flow<'a> {
             self.start(number, lane, state, &mut jobs)?;
         }
         let mut finished: Vec<Finished> = Vec::new();
+        let mut next = Wave::default();
         while !jobs.is_empty() {
             self.show(true);
-            let steps: Vec<Step> = jobs.iter().map(|job| job.step.clone()).collect();
+            let steps = jobs.iter().map(|job| job.step.clone());
+            let steps: Vec<Step> = steps.chain(self.child_steps()).collect();
             let index = self.replay.first(&steps).await;
+            if let Some(index) = index.checked_sub(jobs.len()) {
+                // It is no part of the wave. When it failed, the run ends now.
+                let child = self.children.remove(index);
+                self.settle_child(&child, &mut next)?;
+                continue;
+            }
             let job = jobs.remove(index);
             let number = job.place.0;
             let done = self.finish(job)?;
@@ -299,7 +307,6 @@ impl<'a> Flow<'a> {
                 output.apply(&mut self.state);
             }
         }
-        let mut next = Wave::default();
         for done in finished {
             self.settle(done, &mut next)?;
         }
@@ -402,15 +409,15 @@ impl<'a> Flow<'a> {
         Ok(())
     }
 
+    fn child_steps(&self) -> impl Iterator<Item = Step> {
+        self.children.iter().map(|child| child.step.clone())
+    }
+
     /// Waits for an answer from outside or for the end of an inner workflow. `None`: the run is at its end.
     async fn wait(&mut self) -> Result<Option<Wave>> {
         loop {
             self.show(false);
-            let mut steps: Vec<Step> = self
-                .children
-                .iter()
-                .map(|child| child.step.clone())
-                .collect();
+            let mut steps: Vec<Step> = self.child_steps().collect();
             let children = steps.len();
             steps.extend(self.questions.waits(&self.replay));
             if steps.is_empty() {

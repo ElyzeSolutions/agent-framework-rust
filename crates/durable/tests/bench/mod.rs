@@ -2,6 +2,7 @@
 #![allow(dead_code, reason = "each test program uses a part of it")]
 
 mod board;
+mod family;
 mod parts;
 
 use std::collections::{BTreeMap, HashMap};
@@ -27,6 +28,7 @@ use agent_framework_workflows::{DataValue, Workflow};
 use serde_json::{Value, json};
 
 pub use board::*;
+pub use family::Family;
 pub use parts::*;
 
 /// An action that the scheduler must do now.
@@ -261,6 +263,11 @@ impl Bench {
         let mut past = self.past[instance].clone();
         change(&mut past);
         self.turn(instance, past, Vec::new()).await.map(read)
+    }
+
+    /// Runs the code of an activity with any input.
+    pub async fn activity(&self, name: &str, input: Value) -> Result<Value, Fault> {
+        in_time(self.runner.activity(name, "root", input)).await
     }
 
     /// Does an action, and gives the event with its result. The run does not know it yet.

@@ -167,7 +167,7 @@ async fn test_plural_sources_survive_all_task_metadata_and_sequential_agent_queu
         json!(["left", "right"])
     );
     let turn = bench.go_on("root", turn).await;
-    assert_eq!(turn.texts(), [""; 0]);
+    assert!(turn.end.is_some());
 }
 
 #[tokio::test]

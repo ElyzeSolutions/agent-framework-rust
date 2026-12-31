@@ -170,8 +170,12 @@ impl AllowedOptions {
         Some(functions.cloned().collect())
     }
 
-    /// Makes the options of the run. `rename` gives the name of a field in the framework, and `None` for a field that is no option.
-    pub(crate) fn read(
+    /// Reads the options of a request. `rename` gives the name of a field in the framework, or `None` for a field that is no option.
+    ///
+    /// # Errors
+    ///
+    /// An option has a wrong form, or it is not allowed and [`refuse_others`](Self::refuse_others) is set.
+    pub fn read(
         &self,
         body: &JsonMap,
         rename: impl Fn(&str) -> Option<&str>,

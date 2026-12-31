@@ -126,6 +126,8 @@ features! {
     HOSTING_MCP = 85, "hosting.mcp";
     /// A server answered with the APIs of `OpenAI`.
     HOSTING_RESPONSES = 86, "hosting.responses";
+    /// An agent answered in a chat of Telegram.
+    HOSTING_TELEGRAM = 87, "hosting.telegram";
     /// The client of NVIDIA sent a request.
     NVIDIA = 89, "nvidia";
     /// The client of Cohere sent a request.

@@ -33,6 +33,7 @@ agent-framework-rust-harness = { path = "crates/harness", version = "0.1.0" }
 agent-framework-rust-hosting = { path = "crates/hosting", version = "0.1.0", default-features = false }
 agent-framework-rust-hosting-mcp = { path = "crates/hosting-mcp", version = "0.1.0", default-features = false }
 agent-framework-rust-hosting-openai = { path = "crates/hosting-openai", version = "0.1.0", default-features = false }
+agent-framework-rust-hosting-telegram = { path = "crates/hosting-telegram", version = "0.1.0", default-features = false }
 agent-framework-rust-hyperlight = { path = "crates/hyperlight", version = "0.1.0" }
 agent-framework-rust-mcp = { path = "crates/mcp", version = "0.1.0" }
 agent-framework-rust-mem0 = { path = "crates/mem0", version = "0.1.0" }

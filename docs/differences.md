@@ -1266,6 +1266,20 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The calls of the manager for the facts and for the plan give back only text to it, without its thoughts.
 - .NET asks a person about the plan by default. Python does not, and so does Rust.
 
+## Telegram
+
+- Python has only functions for the JSON of Telegram. Here there is also a bot client and a server for the webhook.
+- A session of the server belongs to one person in one chat, and to one topic. `telegram_session_id` is as in Python: a group has one
+  session for all, so two people would read the conversation of each other.
+- The server starts only with a secret for the webhook and with a rule for the chats. Updates of bots, of channels and of admins without
+  a name are ignored, because nobody knows which person is behind them.
+- The media type of a file comes from the sender. A text that is no media type counts as `application/octet-stream`.
+- When a file has no address, the error does not name the id of the file.
+- A message changes at most once in an interval. Python changes it with each update, and Telegram then refuses the changes.
+- When Telegram refuses the marks of a complete answer, the answer stays as plain text. When a photo does not arrive, the person reads
+  that something failed.
+- After a text was cut at the longest length, no later letter is added to it.
+
 ## ChatKit
 
 - There is no package of OpenAI for Rust. The crate has the JSON of threads, items and events from `openai-chatkit` 1.6.6, and its tests

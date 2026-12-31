@@ -4,7 +4,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::types::ChatResponseUpdate;
-use futures_util::StreamExt as _;
 use tokio::sync::Notify;
 
 use super::{Events, Look, OnUpdate, numbered, read, read_texts, upper, within};

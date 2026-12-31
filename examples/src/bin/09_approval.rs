@@ -3,11 +3,12 @@
 use std::io::{self, Write};
 use std::sync::Arc;
 
-use agent_framework_agent::ChatAgent;
-use agent_framework_core::types::{Content, Message, Result, Role};
-use agent_framework_core::{AgentExt, ChatClient, Session, Tool};
+use agent_framework::{
+    AgentExt, ChatAgent, ChatClient, Content, Message, Result, Role, Session, Tool,
+};
 use schemars::JsonSchema;
 use serde::Deserialize;
+use serde_json::Value;
 
 #[derive(Deserialize, JsonSchema)]
 struct Event {
@@ -53,13 +54,8 @@ async fn add_event(client: Arc<dyn ChatClient>, decide: impl Fn(&str) -> bool) -
 
 /// The tool and its arguments, for the person.
 fn describe(request: &Content) -> String {
-    let call = request.as_approval_request();
-    match call.and_then(|request| request.function_call.as_function_call()) {
-        Some(call) => format!(
-            "{} {}",
-            call.name,
-            serde_json::Value::from(call.arguments_map())
-        ),
+    match request.as_approval_request() {
+        Some(call) => format!("{} {}", call.tool_name(), Value::from(call.arguments())),
         None => "an unknown call".to_owned(),
     }
 }

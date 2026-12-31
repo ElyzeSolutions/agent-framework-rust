@@ -7,7 +7,7 @@ use agent_framework_core::types::{Content, Error, Message};
 use agent_framework_core::{Agent, ChatOptions, Delivery, RunRequest, Session, Tool};
 use agent_framework_foundry::toolbox::consent_requests;
 use agent_framework_foundry_hosting::ParsedAgentRequest;
-use futures_util::{FutureExt as _, StreamExt as _};
+use futures_util::FutureExt as _;
 
 use super::config::{BackgroundSource, Configuration, HistorySource};
 use super::history::{History, Past};

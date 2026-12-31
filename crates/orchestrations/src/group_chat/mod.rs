@@ -7,9 +7,9 @@ mod output;
 
 use std::sync::Arc;
 
-use agent_framework_core::Agent;
 use agent_framework_core::telemetry::features;
 use agent_framework_core::types::{Error, Result};
+use agent_framework_core::{Agent, share};
 use agent_framework_workflows::{AgentExecutor, BoxError, Conversation, Executor, Workflow};
 
 pub use agent::AgentManager;
@@ -105,7 +105,8 @@ impl GroupChatBuilder {
     /// Lets this agent choose the next speaker and the end. Each workflow gets an [`AgentManager`] with a new session.
     ///
     /// Use [`GroupChatBuilder::manager`] to change something of the [`AgentManager`].
-    pub fn manager_agent(self, agent: Arc<dyn Agent>) -> Self {
+    pub fn manager_agent(self, agent: impl Agent + 'static) -> Self {
+        let agent: Arc<dyn Agent> = share(agent, |it| it);
         self.manager(move || AgentManager::new(Arc::clone(&agent)))
     }
 

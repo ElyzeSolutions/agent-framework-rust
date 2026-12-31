@@ -7,7 +7,6 @@ use agent_framework_core::types::{AgentResponseUpdate, Error, ErrorKind, Result}
 use agent_framework_core::{
     AgentStream, Delivery, Emitter, FinishedTurn, RunRequest, Session, Tool, Turn, Values,
 };
-use futures_util::StreamExt as _;
 use tracing::{debug, warn};
 
 use super::WorkflowAgent;

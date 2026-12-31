@@ -9,7 +9,6 @@ use agent_framework_core::{
     Values, from_fn,
 };
 use agent_framework_testkit::{FakeClient, answer, in_time, say, tool};
-use futures_util::StreamExt;
 
 fn named(name: &str) -> Tool {
     tool(name, &[], |_| "ok".to_owned())

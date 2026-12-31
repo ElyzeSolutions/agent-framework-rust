@@ -226,13 +226,16 @@ macro_rules! shared_settings {
                 self
             }
 
-            /// The answers of all participants are progress.
+            /// The answers of all participants are progress. Then the participants give no output of the workflow.
             pub fn intermediate_from_all(mut self) -> Self {
                 self.settings.intermediates = $crate::settings::Chosen::All;
                 self
             }
 
             /// The answers of all participants that are no outputs are progress.
+            ///
+            /// Name the outputs too, with `output_from`. Alone, this call makes the answers of **all** participants progress, and the
+            /// participants give no output of the workflow. To see the steps before the usual output, use `intermediate_from` with the names.
             pub fn intermediate_from_others(mut self) -> Self {
                 self.settings.intermediates = $crate::settings::Chosen::Others;
                 self

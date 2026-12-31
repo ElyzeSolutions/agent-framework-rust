@@ -49,7 +49,6 @@ async fn get_streaming_response_func_context_propagated() {
             let is_streamed = request.delivery == Delivery::Streamed;
             let mut answer = next.respond(request);
             ChatStream::generate(move |out| async move {
-                use futures_util::StreamExt as _;
                 while let Some(update) = answer.next().await {
                     out.send(update?).await;
                 }

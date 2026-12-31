@@ -12,7 +12,6 @@ use agent_framework_core::{
     StreamWatch, Tool,
 };
 use agent_framework_engine::{LoopConfig, LoopRequest, RunSession, ToolLoop};
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 use crate::{FakeClient, in_time, options};

@@ -7,7 +7,6 @@ use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{BoxFuture, ContextProvider, Turn};
 use agent_framework_foundry::FoundryAgent;
 use agent_framework_foundry::agent::HOSTED_SESSION_KEY;
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
 use crate::agents::{Script, answered};

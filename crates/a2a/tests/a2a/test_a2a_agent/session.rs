@@ -3,7 +3,6 @@
 use agent_framework_a2a::protocol::*;
 use agent_framework_a2a::{A2AAgent, A2ASession};
 use agent_framework_core::{AgentExt as _, Session};
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 use crate::remote::*;

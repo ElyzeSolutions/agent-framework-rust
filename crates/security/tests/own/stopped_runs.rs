@@ -9,7 +9,6 @@ use agent_framework_core::{
 use agent_framework_engine::{STOPPED_ANSWER, enqueue_messages};
 use agent_framework_security::{LabelTracker, PolicyEnforcer, SecureAgent};
 use agent_framework_testkit::{FakeClient, Reply, in_time, say, update};
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 use super::{Talk, calls, protected, strict, tool};

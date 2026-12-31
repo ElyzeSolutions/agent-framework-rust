@@ -5,7 +5,6 @@ use agent_framework_core::{
     AgentExt as _, ChatClient as _, ChatOptions, ContextProvider as _, Turn,
 };
 use agent_framework_foundry::{FoundryChatClient, FoundryEvals, FoundryMemory, FoundryProject};
-use futures_util::StreamExt as _;
 use http::StatusCode;
 use serde_json::json;
 

@@ -9,7 +9,7 @@ use agent_framework_core::transcript::{CharacterEstimate, GroupKind, MessageList
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{
     BoxFuture, ChatClient, ChatOptions, ChatRequest, CompactionContext, CompactionStrategy,
-    Delivery, PreparedCompaction,
+    Delivery, PreparedCompaction, share,
 };
 
 use super::{Pins, SharedTokenizer, require, select_summary_input};
@@ -60,9 +60,9 @@ pub struct SummarizationStrategy {
 
 impl SummarizationStrategy {
     /// Keeps at least 4 messages and starts above 6. The model reads at most 8,000 tokens.
-    pub fn new(client: Arc<dyn ChatClient>) -> Self {
+    pub fn new(client: impl ChatClient + 'static) -> Self {
         Self {
-            client,
+            client: share(client, |it| it),
             target: 4,
             threshold: 2,
             prompt: DEFAULT_SUMMARIZATION_PROMPT.to_owned(),

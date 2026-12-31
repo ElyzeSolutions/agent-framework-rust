@@ -4,7 +4,6 @@ use agent_framework_agent::{ChatAgent, ChatAgentBuilder};
 use agent_framework_core::types::{Content, Message};
 use agent_framework_core::{AgentExt as _, ChatRequest, ContextProvider, Instructions, Tool, Turn};
 use agent_framework_testkit::{FakeClient, in_time, say, tool, update};
-use futures_util::StreamExt as _;
 
 type Change = Box<dyn Fn(&mut Turn) + Send + Sync>;
 

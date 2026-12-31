@@ -10,7 +10,6 @@ use agent_framework_transport::{
     TransportResponse,
 };
 use bytes::Bytes;
-use futures_util::StreamExt as _;
 use http::{HeaderMap, StatusCode};
 use serde_json::Value;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};

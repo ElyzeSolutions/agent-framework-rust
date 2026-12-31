@@ -78,6 +78,9 @@ anthropic = ["dep:agent-framework-rust-anthropic"]
 # Azure AI Search as a vector store and as context.
 azure-ai-search = ["dep:agent-framework-rust-azure-ai-search"]
 
+# Sign in to Azure: the Azure CLI, a managed identity, a workload identity or an app.
+azure-identity = ["dep:agent-framework-rust-azure-identity"]
+
 # Sessions in Azure Blob Storage.
 azure-storage = ["dep:agent-framework-rust-azure-storage"]
 
@@ -281,6 +284,7 @@ agent-framework-rust-ag-ui = { path = "../ag-ui", version = "0.1.0", default-fea
 agent-framework-rust-agent-hooks = { path = "../agent-hooks", version = "0.1.0", optional = true }
 agent-framework-rust-anthropic = { path = "../anthropic", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-azure-ai-search = { path = "../azure-ai-search", version = "0.1.0", default-features = false, optional = true }
+agent-framework-rust-azure-identity = { path = "../azure-identity", version = "0.1.0", optional = true }
 agent-framework-rust-azure-storage = { path = "../azure-storage", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-azurefunctions = { path = "../azurefunctions", version = "0.1.0", optional = true }
 agent-framework-rust-bedrock = { path = "../bedrock", version = "0.1.0", default-features = false, optional = true }
@@ -357,6 +361,7 @@ features = [
   "agent-hooks",
   "anthropic",
   "azure-ai-search",
+  "azure-identity",
   "azure-storage",
   "azurefunctions",
   "bedrock",

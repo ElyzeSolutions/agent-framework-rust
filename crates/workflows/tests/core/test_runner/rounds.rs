@@ -9,7 +9,6 @@ use agent_framework_workflows::{
     CheckpointStorage, Context, Executor, InMemoryCheckpointStorage, RunState, Workflow,
     WorkflowBuilder, WorkflowCheckpoint, WorkflowEvent,
 };
-use futures_util::StreamExt as _;
 use tokio::sync::Notify;
 
 use super::super::test_workflow::{Approval, Question, counting_loop, only};

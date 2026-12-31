@@ -8,7 +8,6 @@ use agent_framework_core::{
     Agent, AgentExt as _, BoxFuture, ContextProvider, FinishedTurn, Session, Turn,
 };
 use agent_framework_testkit::{AgentReply, ScriptedAgent, in_time};
-use futures_util::StreamExt as _;
 
 /// What the providers of one test did, in order.
 type Log = Arc<Mutex<Vec<String>>>;

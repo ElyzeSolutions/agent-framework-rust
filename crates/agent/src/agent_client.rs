@@ -11,7 +11,6 @@ use agent_framework_core::{
     RunRequest, Session, Tool, share,
 };
 use agent_framework_engine::LOCAL_HISTORY_CONVERSATION;
-use futures_util::StreamExt as _;
 use serde_json::Value;
 
 use crate::{ChatAgent, child_values};

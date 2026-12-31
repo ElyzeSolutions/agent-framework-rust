@@ -3,7 +3,6 @@
 use agent_framework_agent_hooks::AgentHooks;
 use agent_framework_core::AgentExt;
 use agent_framework_testkit::{FakeClient, Reply, in_time, update};
-use futures_util::StreamExt;
 
 use crate::guards::{Allow, FULL_TOOL_RUN, Records, change, crash, deny};
 use crate::runs::{Weather, agent, asks_weather, hooks, play, weather_agent};

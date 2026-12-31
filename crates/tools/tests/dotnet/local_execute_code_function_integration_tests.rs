@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use tempfile::tempdir;
 
 use crate::code::{cause, function, output, python, run, texts};
-use crate::code_cases as cases;
+use crate::{code_cases as cases, os_cases};
 
 const VALIDATOR: &str = include_str!("../../src/code_act/python/validator.py");
 const DETAIL: &str = "synthetic backend diagnostic";
@@ -264,14 +264,14 @@ async fn execute_code_custom_blocked_builtins_can_allow_loader_access_async() {
 
 #[tokio::test]
 async fn execute_code_validation_blocks_disallowed_os_access_before_runner_starts_async() {
-    for code in cases::OS_ACCESS {
+    for code in os_cases::OS_ACCESS {
         rejection(ValidationOptions::default(), code).await;
     }
 }
 
 #[tokio::test]
 async fn execute_code_validation_blocks_late_bound_os_access_before_runner_starts_async() {
-    for code in cases::LATE_OS_ACCESS {
+    for code in os_cases::LATE_OS_ACCESS {
         let reason = rejection(ValidationOptions::default(), code).await;
         assert!(!reason.contains("finite bound"), "{code}: {reason}");
     }
@@ -339,7 +339,7 @@ assert validator.propagations <= 2 * (alias_count + 1), validator.propagations
 async fn validator_provenance_cycles_converge_async() {
     let folder = tempdir().unwrap();
     let validator = validator(None, folder.path(), 10);
-    for (code, is_allowed) in cases::CYCLES {
+    for (code, is_allowed) in os_cases::CYCLES {
         match validator.validate(code).await {
             Ok(()) => assert!(is_allowed, "{code}"),
             Err(CodeActError::Rejected(reason)) => {
@@ -381,7 +381,7 @@ assert_rejected(custom, "import os\nos.path")
 
 #[tokio::test]
 async fn execute_code_allows_permitted_os_access_async() {
-    for code in cases::ALLOWED_OS_ACCESS {
+    for code in os_cases::ALLOWED_OS_ACCESS {
         output(CodeActOptions::default(), code).await;
     }
 }

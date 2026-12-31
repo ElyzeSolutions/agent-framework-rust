@@ -21,6 +21,7 @@ mod local_code_act_provider_tests;
 mod local_code_act_result_reporting_tests;
 mod local_execute_code_function_integration_tests;
 mod local_shell_executor_tests;
+mod os_cases;
 mod process_execution_limits_tests;
 mod sample;
 mod shell_environment_provider_tests;

@@ -3,6 +3,7 @@
 
 mod agent;
 mod compaction;
+mod confirm;
 mod events;
 mod exposed_tools;
 mod facts;

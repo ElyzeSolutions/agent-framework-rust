@@ -162,6 +162,7 @@ struct Answer {
     /// The id of the framework for the last call of a tool that runs here. Without one, the loop of the agent makes the answer again
     /// from the updates, and notes for an earlier message lose their place.
     own_call: Option<String>,
+    /// The run ended after the last part of a call that runs here.
     is_over: bool,
 }
 
@@ -182,6 +183,8 @@ impl Answer {
                 continue;
             };
             if self.own_tools.contains(&call.name) {
+                // An answer can have several runs. The end of an earlier one says nothing about this call.
+                self.is_over = false;
                 // Each start is another call, also with a `toolCallId` that the server used before.
                 if name == "TOOL_CALL_START" || self.own_call.is_none() {
                     self.own_call = Some(format!("af-call-{}", new_id()));

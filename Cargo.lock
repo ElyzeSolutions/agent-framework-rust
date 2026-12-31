@@ -61,6 +61,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-cohere"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-core",
+ "agent-framework-rust-transport",
+ "base64 0.22.1",
+ "http",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "agent-framework-rust-compaction"
 version = "0.1.0"
 dependencies = [
@@ -150,6 +163,20 @@ dependencies = [
  "tracing",
  "unicode-normalization",
  "uuid",
+]
+
+[[package]]
+name = "agent-framework-rust-nvidia"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-core",
+ "agent-framework-rust-transport",
+ "agent-framework-rust-vectors",
+ "base64 0.22.1",
+ "http",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

@@ -1,7 +1,9 @@
 //! `FoundryFeatureUsageActivationTests.cs`: when a feature counts as used.
 
-use agent_framework_core::{AgentExt as _, ChatClient as _, ChatOptions};
-use agent_framework_foundry::{FoundryChatClient, FoundryProject};
+use agent_framework_core::{
+    AgentExt as _, ChatClient as _, ChatOptions, ContextProvider as _, Turn,
+};
+use agent_framework_foundry::{FoundryChatClient, FoundryMemory, FoundryProject};
 use agent_framework_transport::usage::FeatureMask;
 use futures_util::StreamExt as _;
 
@@ -17,7 +19,21 @@ fn constructors_and_factories_do_not_mark_features() {
     client.build().unwrap();
     let agent = builder().project(project_of(mask)).agent_name("test-agent");
     agent.build().unwrap().as_agent(|agent| agent).unwrap();
+    let memory = FoundryMemory::builder().project(project_of(mask));
+    memory.store("s").scope("u").build().unwrap();
     assert_eq!(mask.token(), None);
+}
+
+#[test]
+fn foundry_memory_first_provider_hook_marks_feature_async() {
+    let mask = own_mask();
+    let memory = FoundryMemory::builder().project(project_of(mask));
+    let memory = memory.store("s").scope("u").build().unwrap();
+    let mut turn = Turn::default();
+    let hook = memory.before_run(&mut turn);
+    assert_eq!(mask.token(), None);
+    run(hook).unwrap();
+    assert_eq!(mask.token().as_deref(), Some("v1.4000000000000"));
 }
 
 fn project_of(mask: &'static FeatureMask) -> FoundryProject {

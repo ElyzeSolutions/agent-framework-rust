@@ -95,6 +95,17 @@ new = [
   "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::InvokingAsync_RedactsScopeAndMemoryTextInSearchLogsAsync",
   # foundry: an update is `POST {project}/memory_stores/{store}:update_memories`, and the answer 202 with an update id is a success. In Python the SDK does this, and the tests replace the SDK. The SDK also sends `?api-version=v1` and the header `Foundry-Features: MemoryStores=V1Preview`, and leaves out body fields without a value. The Rust test must check this too.
   "Memory/TestableAIProjectClientTests.cs::TestableAIProjectClientTests::UpdateMemoriesAsync_MatchesSdkRequestAsync",
+  # foundry: the calls of .NET around a memory store: delete all memories of a scope (a scope without memories is no error), and make the store when the project does not have it.
+  "Memory/TestableAIProjectClientTests.cs::TestableAIProjectClientTests::DeleteScopeAsync_MatchesSdkRequestAsync",
+  "Memory/TestableAIProjectClientTests.cs::TestableAIProjectClientTests::CreateMemoryStoreAsync_MatchesSdkRequestAsync",
+  "Memory/TestableAIProjectClientTests.cs::TestableAIProjectClientTests::GetMemoryStoreAsync_MatchesSdkRequestAsync",
+  # foundry: a program can wait until the store has learned from the last run of a session. Python has no call for that.
+  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_HonorsCancellationBeforePollingAsync",
+  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_PollsUntilSuccessfulThenClearsPendingUpdateAsync",
+  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_ReportsFailureAndKeepsPendingUpdateAsync",
+  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_WithoutPendingUpdateDoesNotPollAsync",
+  # foundry: memories without a text add no message. Python gives the model the heading with an empty line.
+  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::InvokingAsync_WhenSearchReturnsNoUsableMemories_ReturnsOnlyInputMessagesAsync",
   # foundry: an agent that is bound to an existing Foundry agent cannot be published as a new one. It is an error that names the needed client. In Python the type check in `to_prompt_agent` does this; its test uses a class that has nothing to do with Foundry.
   "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_FoundryChatClientInMode3_ThrowsInvalidOperationExceptionAsync",
   # foundry: a published agent keeps the order of its tools, also with the function first and the hosted tool second. The Python test has only the other order, so code that puts all hosted tools first passes it.
@@ -503,15 +514,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python starts the update of the memories and never waits for its end. It has no call for that."
-tests = [
-  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_HonorsCancellationBeforePollingAsync",
-  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_PollsUntilSuccessfulThenClearsPendingUpdateAsync",
-  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_ReportsFailureAndKeepsPendingUpdateAsync",
-  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_WithoutPendingUpdateDoesNotPollAsync",
-]
-
-[[skip]]
 reason = "Python behaves differently: it does not store system messages. .NET stores them. The rest of the test is covered by `test_only_stores_user_assistant_system` and `test_skips_empty_messages`."
 tests = [
   "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::InvokedAsync_SendsOnlySupportedNonBlankMessagesAsync",
@@ -523,8 +525,3 @@ tests = [
   "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::InvokingAsync_WithoutSearchableTextSkipsSearchAsync",
 ]
 
-[[skip]]
-reason = "Python behaves differently: a memory that has only spaces is kept, so the model gets the heading with an empty line. .NET drops it. An empty result is covered by `test_empty_search_results_no_messages`."
-tests = [
-  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::InvokingAsync_WhenSearchReturnsNoUsableMemories_ReturnsOnlyInputMessagesAsync",
-]

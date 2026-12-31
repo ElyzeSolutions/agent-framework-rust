@@ -16,6 +16,9 @@ mod consent;
 #[path = "../common/foundry.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod foundry;
+#[path = "../common/memories.rs"]
+mod memories;
+mod memory;
 mod reasoning;
 #[path = "../../../openai/tests/common/requests.rs"]
 #[expect(dead_code, reason = "the tests of the crate openai use more of it")]

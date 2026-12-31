@@ -16,7 +16,7 @@ use serde_json::Value;
 
 pub use builder::FoundryProjectBuilder;
 pub(crate) use builder::{setting, settings, wrong};
-pub(crate) use rest::call;
+pub(crate) use rest::{call, encoded};
 pub use token::{AccessToken, CachedCredential, TokenSource};
 pub(crate) use wire::Route;
 
@@ -75,7 +75,7 @@ impl FoundryProject {
             tracing::warn!("the project has no connection to Application Insights");
             return Ok(None);
         };
-        let name = rest::encoded(name);
+        let name = encoded(name);
         let path = format!("connections/{name}/getConnectionWithCredentials?api-version=v1");
         let found = self.call(Method::POST, &path, None, &[]).await?;
         let key = found.pointer("/credentials/key").and_then(Value::as_str);

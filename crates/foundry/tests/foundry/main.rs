@@ -13,8 +13,12 @@ mod answers;
 mod consents;
 #[path = "../common/foundry.rs"]
 mod foundry;
+#[path = "../common/memories.rs"]
+#[expect(dead_code, reason = "the other tests use more of it")]
+mod memories;
 #[path = "../../../openai/tests/common/requests.rs"]
 #[expect(dead_code, reason = "the tests of the crate openai use more of it")]
 mod requests;
 mod test_foundry_agent;
 mod test_foundry_chat_client;
+mod test_foundry_memory_provider;

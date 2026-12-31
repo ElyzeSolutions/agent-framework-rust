@@ -452,6 +452,8 @@ This file lists what this version does in another way on purpose.
 - The client sends each request to the address of the settings. The newest client for Python first asks the service for the address.
 - An answer has the id of the agent, its time and the finish reason `stop`, as in .NET. In a stream the last part of the text has the
   finish reason, so each part waits for the next one.
+- A part of the text that has only spaces stays when a word came before it. .NET drops it, and then two words are one. Spaces before the
+  first word are left out, as in .NET.
 - A second run of a session that is still busy is an error. In Python two first runs start two conversations.
 - The agent takes no context providers. Python takes them and never calls them. Middleware of a run works; Python does not call it.
 
@@ -462,6 +464,9 @@ This file lists what this version does in another way on purpose.
 - A call that a person must allow ends the run with an approval request when the caller has a session. The answer goes into the next
   run, and only the call that waited runs, one time. Python can only decide at once with a function, and it refuses the call without
   one. A question of Claude Code itself becomes an approval request in the same way. For it, Claude makes the call a second time.
+- An approval request has an id of its own, because Claude Code can use the id of a call again. An answer is for this one call: the same
+  conversation, the same id, the same tool and the same arguments. Two answers that contradict each other are an error.
+- A program that ends without a result is an error, also when it ends well. Python takes the part of the answer that came as the whole.
 - When the caller sends a new message and no answer, the call that waited is over. Claude Code cannot go on before it.
 - Claude Code gets the usual variables, the ones for a proxy, and the ones that start with `ANTHROPIC_` or `CLAUDE_`. Python gives it
   all variables, also the secrets of the program. `inherit_environment` does the same.
@@ -487,6 +492,9 @@ This file lists what this version does in another way on purpose.
 - Without a function for permissions, a tool with `needs_approval` runs only after a yes for this call, also when Copilot does not ask,
   and a tool without it runs at once. Python refuses both. With such a function, Copilot asks it, as in Python.
 - When the caller sends a new message and no answer, Copilot gets a no for the calls that waited.
+- An approval request has an id of its own, because Copilot can use its ids again. An answer is for this one question. For a tool of the
+  framework it allows one call with the same id, the same tool and the same arguments. When Copilot does not tell the id of the call, the
+  tool and the arguments decide. Two answers that contradict each other are an error.
 - A function for permissions that fails, or that panics, means no for this one question.
 - An answer "for the session" gets a scope only when Copilot named it completely. With a command or a tool that has no name, it is an
   answer for one time.
@@ -504,7 +512,8 @@ This file lists what this version does in another way on purpose.
 - `CopilotOptions` is a value of the run. An unknown name in `options.extra` is an error. Python gives it to the library.
 - The end of the time for an answer is an error of the kind `TimedOut`, with the number of seconds.
 - `provider` also switches the models of GitHub off, because version 2 can have both.
-- A message that Copilot sends without its parts is also in the stream. Python leaves it out.
+- A message that Copilot sends without its parts is also in the stream, and so is the rest of a message that came only in part. Python
+  leaves it out. When the parts say something else, the message takes their place (`MergeMode::Replace`).
 - An update has its time. The token counts also have `cost` and `duration`. A tool that failed without a text says "Tool execution
   failed". Arguments that are no object stand below the name `value`. All of this is as in .NET.
 - A tool of the service, for example the search of a chat service, is left out with a warning.

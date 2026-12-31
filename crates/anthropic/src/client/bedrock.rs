@@ -1,24 +1,16 @@
 //! Claude at Amazon Bedrock: its settings and its credentials.
 
-mod keys;
-mod profile;
-mod sign;
-
 use std::sync::Arc;
 
+use agent_framework_aws::{CredentialSource, Credentials, Login as AwsLogin, Profile};
 use agent_framework_core::types::Result;
 use agent_framework_core::{Secret, Settings};
 use agent_framework_transport::encoded;
 
-pub use keys::{AwsCredentials, AwsKeys, aws_keys_from};
-pub(super) use keys::{AwsLogin, Signer};
-
 use super::AnthropicClient;
 use super::builder::{AnthropicClientBuilder, Found, filled, filled_secret, missing, with_slash};
-use super::credential::Key;
 use super::route::Route;
 use super::wire::Login;
-use profile::Profile;
 
 /// The version for Bedrock. Older models there know no other one.
 const VERSION: &str = "bedrock-2023-05-31";
@@ -85,8 +77,8 @@ impl AnthropicClientBuilder<Bedrock> {
 
     /// Gives the keys for each request, for example from a role.
     #[must_use]
-    pub fn credentials(mut self, credentials: impl AwsCredentials + 'static) -> Self {
-        self.platform.login = Some(AwsLogin::Provider(Arc::new(credentials)));
+    pub fn credentials(mut self, credentials: impl CredentialSource + 'static) -> Self {
+        self.platform.login = Some(AwsLogin::Keys(Arc::new(credentials)));
         self
     }
 
@@ -108,7 +100,7 @@ impl AnthropicClientBuilder<Bedrock> {
         let region = platform.region.take();
         let region = region
             .or_else(|| sources.first(&["AWS_REGION", "AWS_DEFAULT_REGION"]))
-            .or_else(|| profile.region.clone())
+            .or_else(|| profile.region().map(str::to_owned))
             .unwrap_or_else(|| {
                 tracing::warn!("No AWS region specified, defaulting to us-east-1");
                 DEFAULT_REGION.to_owned()
@@ -118,17 +110,14 @@ impl AnthropicClientBuilder<Bedrock> {
         let address = address.unwrap_or_else(|| {
             format!("https://bedrock-runtime.{}.amazonaws.com", encoded(&region))
         });
-        let login = match login(platform, &sources, name.is_some(), profile)? {
-            AwsLogin::Bearer(key) => Login::Bearer(Key::Text(key), ""),
-            login => Login::Aws(Signer { login, region }),
-        };
+        let login = login(platform, &sources, name.is_some(), profile)?;
         let version = common.api_version.take();
         let found = Found {
             provider: "aws.bedrock",
             address: with_slash(&address),
             api_version: version.unwrap_or_else(|| VERSION.to_owned()),
             route: Route::Bedrock,
-            login,
+            login: Login::Aws(login, region),
         };
         common.connect(found, &sources)
     }
@@ -154,9 +143,9 @@ fn login(
             let token = given
                 .session_token
                 .or_else(|| sources.text("AWS_SESSION_TOKEN").map(Secret::from));
-            let mut keys = AwsKeys::new(access, secret);
+            let mut keys = Credentials::new(access, secret);
             keys.session_token = token;
-            return Ok(AwsLogin::Keys(keys));
+            return Ok(AwsLogin::Keys(Arc::new(keys)));
         }
         (None, None) => {}
         _ => {
@@ -170,7 +159,5 @@ fn login(
     if let Some(key) = bearer.filter(|_| !has_named_profile) {
         return Ok(AwsLogin::Bearer(key.into()));
     }
-    Ok(profile
-        .keys
-        .map_or(AwsLogin::Missing(profile.problem), AwsLogin::Keys))
+    Ok(AwsLogin::Keys(Arc::new(profile)))
 }

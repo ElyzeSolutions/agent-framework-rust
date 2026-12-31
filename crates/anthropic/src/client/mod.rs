@@ -1,9 +1,8 @@
 //! The client: its settings, and one call.
 
-mod aws;
+mod bedrock;
 mod builder;
 mod call;
-mod credential;
 mod platform;
 mod route;
 mod wire;
@@ -17,9 +16,12 @@ use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo};
 use agent_framework_transport::Transport;
 use serde::Serialize;
 
+pub use agent_framework_aws::{
+    CredentialSource as AwsCredentials, Credentials as AwsKeys, credentials_from as aws_keys_from,
+};
 pub use agent_framework_core::{Environment, Secret};
 pub use agent_framework_transport::{CredentialError, ExtraHeaders, TokenCredential, token_from};
-pub use aws::{AwsCredentials, AwsKeys, Bedrock, aws_keys_from};
+pub use bedrock::Bedrock;
 pub use builder::AnthropicClientBuilder;
 pub use platform::{ClaudeApi, Foundry, Vertex};
 

@@ -4,15 +4,14 @@ use std::sync::Arc;
 
 use agent_framework_core::types::Result;
 use agent_framework_core::{Secret, Settings};
-use agent_framework_transport::{TokenCredential, encoded};
+use agent_framework_transport::{ScopedToken, TokenCredential, encoded, fixed_token};
 
 use super::AnthropicClient;
 use super::builder::{
     AnthropicClientBuilder, Common, Found, excluded, filled, filled_secret, missing, with_slash,
 };
-use super::credential::Key;
 use super::route::Route;
-use super::wire::Login;
+use super::wire::{Key, Login};
 
 /// The version of the API that this client knows.
 const VERSION: &str = "2026-10-21";
@@ -44,14 +43,14 @@ macro_rules! keys {
             /// The key as a text.
             #[must_use]
             pub fn api_key(mut self, key: impl Into<Secret>) -> Self {
-                self.common.key = filled_secret(key).map(Key::Text);
+                self.common.key = filled_secret(key).map(text_key);
                 self
             }
 
             /// A key that can change. The client asks for it before each request.
             #[must_use]
             pub fn api_key_provider(mut self, provider: impl TokenCredential + 'static) -> Self {
-                self.common.key = Some(Key::Provider(Arc::new(provider)));
+                self.common.key = Some(Arc::new(ScopedToken::new(Arc::new(provider), "")));
                 self
             }
 
@@ -67,6 +66,11 @@ macro_rules! keys {
 
 keys!(ClaudeApi, Foundry);
 
+#[expect(clippy::needless_pass_by_value, reason = "it is used up in a chain")]
+fn text_key(key: Secret) -> Key {
+    fixed_token(key.expose())
+}
+
 /// A token wins over a key. `None`: there is neither.
 fn login(
     common: &mut Common,
@@ -76,10 +80,10 @@ fn login(
     scope: &'static str,
 ) -> Option<Login> {
     if let Some(credential) = common.credential.take() {
-        return Some(Login::Bearer(Key::Provider(credential), scope));
+        return Some(Login::Bearer(Arc::new(ScopedToken::new(credential, scope))));
     }
     let key = common.key.take();
-    let key = key.or_else(|| sources.text(variable).map(|key| Key::Text(key.into())));
+    let key = key.or_else(|| sources.text(variable).map(|key| fixed_token(&key)));
     if let Some(key) = key {
         return Some(Login::Key(key, headers));
     }
@@ -207,14 +211,17 @@ impl AnthropicClientBuilder<Vertex> {
     /// A token for one hour or less. For a program that runs longer, use [`credential`](Self::credential).
     #[must_use]
     pub fn access_token(mut self, token: impl Into<Secret>) -> Self {
-        self.common.key = filled_secret(token).map(Key::Text);
+        self.common.key = filled_secret(token).map(text_key);
         self
     }
 
     /// Gives a token for each request.
     #[must_use]
     pub fn credential(mut self, credential: impl TokenCredential + 'static) -> Self {
-        self.common.key = Some(Key::Provider(Arc::new(credential)));
+        self.common.key = Some(Arc::new(ScopedToken::new(
+            Arc::new(credential),
+            VERTEX_SCOPE,
+        )));
         self
     }
 
@@ -250,7 +257,7 @@ impl AnthropicClientBuilder<Vertex> {
         };
         let address = address.unwrap_or_else(|| format!("https://{host}/v1"));
         let login = match common.key.take() {
-            Some(key) => Login::Bearer(key, VERTEX_SCOPE),
+            Some(key) => Login::Bearer(key),
             None => Login::Missing(
                 "Vertex AI needs an access token: give 'access_token' or 'credential' to the client",
             ),

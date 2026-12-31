@@ -139,6 +139,7 @@ name = "agent-framework-rust-anthropic"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-agent",
+ "agent-framework-rust-aws",
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
  "agent-framework-rust-skills",
@@ -147,12 +148,10 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "futures-util",
- "hmac",
  "http",
  "schemars",
  "serde",
  "serde_json",
- "sha2",
  "tempfile",
  "tokio",
  "tracing",

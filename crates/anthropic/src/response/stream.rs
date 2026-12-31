@@ -1,5 +1,6 @@
 //! Reads the events of a body while they come.
 
+use agent_framework_aws::FrameReader;
 use agent_framework_core::Emitter;
 use agent_framework_core::types::{
     ChatResponse, ChatResponseJoiner, ChatResponseUpdate, Error, Result,
@@ -9,7 +10,7 @@ use futures_util::{FutureExt as _, StreamExt as _};
 
 use super::errors::{interrupted, invalidated_by, invalidated_without_end, no_answer};
 use super::events::Events;
-use super::frames::FrameReader;
+use super::frames;
 use super::json::RawJson;
 use super::{AnswerContext, Framing};
 
@@ -116,7 +117,7 @@ impl Cutter {
                 reader.read(part, events);
                 Ok(())
             }
-            Self::Frames(reader) => reader.read(part, events),
+            Self::Frames(reader) => frames::read(reader, part, events),
         }
     }
 

@@ -5,12 +5,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use agent_framework_transport::{
-    BearerToken, Body, BoxFuture, Event, EventReader, LineReader, Login, PRODUCT, ServiceError,
-    Transport, TransportError, TransportErrorKind, TransportRequest, TransportResponse,
-    add_product, secret_header,
+    BearerToken, Body, BoxFuture, CallOptions, Event, EventReader, LineReader, Login, ScopedToken,
+    ServiceError, Transport, TransportError, TransportErrorKind, TransportRequest,
+    TransportResponse, fixed_token, request_id, secret_header, token_from,
 };
-use http::header::{AUTHORIZATION, USER_AGENT};
+use http::header::AUTHORIZATION;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
+use serde_json::{Value, json};
 
 fn events(parts: &[&[u8]]) -> Vec<(String, String)> {
     let (mut reader, mut events) = (EventReader::default(), Vec::new());
@@ -131,6 +132,80 @@ async fn the_login_adds_headers_and_the_request_wins() {
 }
 
 #[tokio::test]
+async fn a_key_goes_into_each_of_its_headers_or_into_none() {
+    let seen = Seen::default();
+    let names = ["x-key", "api-key"].map(|name| name.parse().unwrap());
+    let login = Login::new(Arc::new(seen.clone()), HeaderMap::new());
+    let login = login.with_key(names, fixed_token("secret-key"));
+    login.send(request()).await.unwrap();
+    let mut own = request();
+    own.headers
+        .insert("api-key", HeaderValue::from_static("own"));
+    login.send(own).await.unwrap();
+
+    let seen = seen.0.lock().unwrap();
+    for name in ["x-key", "api-key"] {
+        assert_eq!(seen[0][name], "secret-key");
+        assert!(seen[0][name].is_sensitive());
+    }
+    assert_eq!(
+        (seen[1].len(), &seen[1]["api-key"]),
+        (1, &"own".parse().unwrap())
+    );
+}
+
+#[tokio::test]
+async fn an_empty_token_is_not_sent() {
+    let credential = token_from(async || Ok(String::new()));
+    let token = ScopedToken::new(Arc::new(credential), "scope");
+    let seen = Seen::default();
+    let login = Login::new(Arc::new(seen.clone()), HeaderMap::new()).with_token(Arc::new(token));
+    let error = login.send(request()).await.unwrap_err();
+    assert_eq!(error.kind(), TransportErrorKind::Credential);
+    assert!(seen.0.lock().unwrap().is_empty());
+}
+
+#[test]
+fn the_open_options_of_a_call_are_read_or_refused() {
+    let read = |options: Value| CallOptions::read(options.as_object().unwrap());
+    let options = read(json!({
+        "extra_query": {"b": 1, "a": "ü", "c": null, "d": true},
+        "extra_headers": {"X-Key": "private"},
+        "timeout": 1.5,
+        "other": [],
+    }));
+    let options = options.unwrap();
+    let query: Vec<_> = options
+        .query
+        .iter()
+        .map(|(a, b)| (a.as_str(), b.as_str()))
+        .collect();
+    assert_eq!(query, [("a", "ü"), ("b", "1"), ("d", "true")]);
+    assert_eq!(options.headers["x-key"], "private");
+    assert_eq!(options.timeout, Some(Duration::from_millis(1500)));
+    assert!(!format!("{options:?}").contains("private"));
+
+    let nothing = read(json!({"extra_query": null, "extra_headers": null, "timeout": null}));
+    assert_eq!(nothing.unwrap().query, []);
+    for (name, value) in [
+        ("extra_query", json!("a=b")),
+        ("extra_query", json!({"a": ["private"]})),
+        ("extra_headers", json!("private")),
+        ("extra_headers", json!({"x-key": "private\nx-other: 1"})),
+        ("extra_headers", json!({"x key": "private"})),
+        ("extra_headers", json!({"x-key": 1})),
+        ("timeout", json!(-1)),
+        ("timeout", json!("private")),
+    ] {
+        let error = read(json!({name: value})).unwrap_err();
+        assert!(
+            error.starts_with(name) && !error.contains("private"),
+            "{error}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn without_a_token_nothing_is_sent() {
     let seen = Seen::default();
     let login = Login::new(Arc::new(seen.clone()), HeaderMap::new()).with_token(Arc::new(NoToken));
@@ -143,16 +218,6 @@ async fn without_a_token_nothing_is_sent() {
 fn a_key_with_a_line_break_is_refused_and_not_repeated() {
     let error = secret_header("abc\ndef").unwrap_err();
     assert!(!format!("{error} {error:?}").contains("abc"));
-}
-
-#[test]
-fn the_product_stands_before_the_name_of_the_program() {
-    let mut headers = HeaderMap::new();
-    add_product(&mut headers);
-    assert_eq!(headers[USER_AGENT], PRODUCT);
-    headers.insert(USER_AGENT, HeaderValue::from_static("shop/1"));
-    add_product(&mut headers);
-    assert_eq!(headers[USER_AGENT], format!("{PRODUCT} shop/1"));
 }
 
 #[test]
@@ -187,6 +252,41 @@ fn an_error_of_a_service_says_what_to_do_and_hides_headers_and_body() {
     let error = ServiceError::new(StatusCode::BAD_GATEWAY, HeaderMap::new(), page);
     let text = error.with_message(None).to_string();
     assert!(text.starts_with("HTTP 502: é") && text.chars().count() < 600);
+}
+
+#[test]
+fn an_error_inside_of_an_answer_says_where_it_is() {
+    let error = ServiceError::new(None, HeaderMap::new(), "")
+        .with_message(Some("No.".into()))
+        .with_param(Some("input".into()));
+    assert_eq!(
+        error.to_string(),
+        "the service sent an error: No. (parameter: input)"
+    );
+    let error = error.with_start("Shop error");
+    assert_eq!(error.to_string(), "Shop error: No. (parameter: input)");
+}
+
+#[test]
+fn the_id_of_a_request_can_be_in_each_usual_header() {
+    let mut headers = HeaderMap::new();
+    for name in [
+        "x-correlation-id",
+        "x-amzn-requestid",
+        "request-id",
+        "x-ms-request-id",
+        "apim-request-id",
+        "x-request-id",
+    ] {
+        headers.insert(name, HeaderValue::from_static(name));
+        assert_eq!(request_id(&headers), Some(name));
+    }
+    // An empty header says nothing.
+    headers.insert("x-request-id", HeaderValue::from_static(" "));
+    let error = ServiceError::new(None, headers, "");
+    assert_eq!(error.request_id(), Some("apim-request-id"));
+    let error = error.with_request_id(Some("own".into()));
+    assert_eq!(error.request_id(), Some("own"));
 }
 
 #[test]

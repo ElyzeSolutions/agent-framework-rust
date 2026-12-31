@@ -1,12 +1,11 @@
 //! Clients with the ready transport.
 
-use std::error::Error as StdError;
 use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::Settings;
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_transport::{BearerToken, BoxFuture, HttpTransport, TokenCredential};
+use agent_framework_transport::{HttpTransport, ScopedToken, TokenCredential};
 use http::{HeaderMap, HeaderName, HeaderValue};
 
 use crate::ContentUnderstandingClient;
@@ -14,15 +13,6 @@ use crate::ContentUnderstandingClient;
 const SCOPE: &str = "https://cognitiveservices.azure.com/.default";
 /// The longest silence of the service. It answers each request fast, also while it works on a file.
 const SILENCE: Duration = Duration::from_mins(2);
-
-/// Asks for the token of the service.
-struct Token<C>(C);
-
-impl<C: TokenCredential> BearerToken for Token<C> {
-    fn token(&self) -> BoxFuture<'_, Result<Arc<str>, Box<dyn StdError + Send + Sync>>> {
-        Box::pin(async { self.0.token(SCOPE).await.map(Arc::from) })
-    }
-}
 
 impl ContentUnderstandingClient {
     /// Talks to this endpoint with the key of the resource.
@@ -54,7 +44,7 @@ impl ContentUnderstandingClient {
     /// The endpoint is not a URL.
     pub fn with_token(endpoint: &str, credential: impl TokenCredential + 'static) -> Result<Self> {
         Ok(Self::new(
-            transport(endpoint)?.with_token(Token(credential)),
+            transport(endpoint)?.with_token(ScopedToken::new(Arc::new(credential), SCOPE)),
         ))
     }
 

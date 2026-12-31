@@ -14,7 +14,7 @@ name = "agent_framework_transport"
 [features]
 default = ["reqwest"]
 # The ready transport that sends with reqwest.
-reqwest = ["dep:reqwest", "dep:futures-util", "dep:tokio"]
+reqwest = ["dep:reqwest", "dep:futures-util", "tokio/time"]
 
 [dependencies]
 bytes.workspace = true
@@ -22,7 +22,10 @@ futures-core.workspace = true
 futures-util = { workspace = true, optional = true }
 http.workspace = true
 reqwest = { workspace = true, optional = true }
-tokio = { workspace = true, features = ["time"], optional = true }
+# The open options of a call are JSON.
+serde_json.workspace = true
+# A credential of a function that blocks runs on another thread, one call after the other.
+tokio = { workspace = true, features = ["rt", "sync"] }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "time"] }

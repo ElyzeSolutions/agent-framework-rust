@@ -10,13 +10,13 @@ use std::time::Duration;
 use agent_framework_agent::new_messages;
 use agent_framework_core::Session;
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
+use agent_framework_transport::unix_nanos;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::document::{Stored, Target, next_sort_key};
 use super::read::newest;
 use super::{CosmosHistory, MOST_TRIES, limits};
-use crate::time::nanos;
 use crate::{Container, CosmosError, CosmosErrorKind, ItemResult, Operation};
 
 /// Waits a little longer each time.
@@ -191,7 +191,7 @@ impl Writer<'_> {
                 if_match: Some(etag.clone()),
             });
         }
-        let now = nanos(self.history.clock.wall());
+        let now = unix_nanos(self.history.clock.wall());
         let most = self.most.min(limits::OPERATIONS - operations.len());
         let mut bytes = 0;
         let mut first = None;

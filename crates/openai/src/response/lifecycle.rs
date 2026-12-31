@@ -6,13 +6,13 @@ use agent_framework_core::types::{
     ChatResponseUpdate, Content, ContinuationToken, FinishReason, JsonMap, MergeMode,
     OperationState, Raw, UsageDetails,
 };
-use agent_framework_transport::{HeaderNames, utc};
+use agent_framework_transport::{HeaderNames, request_id, utc};
 use http::HeaderMap;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 use serde_json::value::RawValue;
 
-use super::errors::{ServiceError, request_id};
+use super::errors::{ServiceError, error_of};
 use super::json::Fields;
 use super::repair::or_absent;
 
@@ -198,7 +198,7 @@ impl<I: Kind> Reply<I> {
         AnswerFacts {
             status: self.status.clone(),
             incomplete_reason: self.incomplete_reason().map(str::to_owned),
-            error: self.error.as_ref().map(ServiceError::of),
+            error: self.error.as_ref().map(error_of),
             headers: headers.clone(),
         }
     }

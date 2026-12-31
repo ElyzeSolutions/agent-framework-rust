@@ -118,6 +118,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   no record is lost at the end of a program.
 - A value that is larger than the whole cache is not kept. In Python it stays and removes all others.
 - An id of a conversation that a header cannot have gets a new id for the request.
+- A credential that cannot choose a tenant is an error when a check asks for one. In Python a function that gives a token, and some
+  credentials, leave the tenant out without a word, so the token can be of another tenant. `OneTenant` names the tenant of such a
+  credential.
 
 ## Azure Content Understanding
 
@@ -812,7 +815,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **Connection**
 
 - No request follows a redirect, so a token never goes to another host. Python follows it and takes away the mark of the features.
-- A token that still works stays in use when a new one cannot be fetched, with a warning.
+- A token that still works stays in use when a new one cannot be fetched, with a warning. It is only for its own scope and tenant.
 - An address with a name or a password in it is refused. An error about an address never repeats it.
 - A project can come with its own transport. A header of one call wins over one of the client, and that one over one of the project.
 

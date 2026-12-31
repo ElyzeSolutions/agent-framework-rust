@@ -89,7 +89,7 @@ fn each_answer_has_its_own_hook() {
         json!({"type": "response.completed", "response": {"id": "r", "status": "completed"}});
     let started = json!({"type": "response.created", "response": {"id": "r"}});
     let text = format!("data: {started}\n\ndata: {done}\n\n");
-    let service = Service::with_text(StatusCode::OK, text);
+    let service = Service::with(StatusCode::OK, &json!(text));
     let builder = builder().model("m").transport(service);
     let builder = builder.answer_hook(Counter::default).provider("other");
     let client = builder.build().unwrap();

@@ -12,7 +12,7 @@ use crate::requests::{Service, hello, whole};
 /// The update of one event at the start of a stream.
 fn update(event: Value) -> ChatResponseUpdate {
     let end = json!({"type": "response.completed", "response": {"id": "r", "status": "completed"}});
-    let service = Service::with_text(StatusCode::OK, body(&[event.clone(), end]));
+    let service = Service::with(StatusCode::OK, &json!(body(&[event.clone(), end])));
     let mut read = read(&client_of(&service), hello(ChatOptions::default()));
     assert_eq!(read.updates.len(), 2, "{:?}", read.end);
     let update = read.updates.swap_remove(0);

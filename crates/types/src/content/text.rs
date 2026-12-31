@@ -1,4 +1,8 @@
+use std::fmt;
+
 use serde::Serialize;
+
+use crate::ShownUri;
 
 /// Text of a message.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -39,11 +43,22 @@ pub struct ErrorContent {
 }
 
 /// A person must give a consent on a page before the work can go on.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize)]
 pub struct ConsentRequest {
     /// The id that the service gave to the request.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     /// The address of the page.
     pub consent_link: String,
+}
+
+/// The query of the address belongs to one sign-in.
+impl fmt::Debug for ConsentRequest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self { id, consent_link } = self;
+        f.debug_struct("ConsentRequest")
+            .field("id", id)
+            .field("consent_link", &ShownUri(consent_link))
+            .finish()
+    }
 }

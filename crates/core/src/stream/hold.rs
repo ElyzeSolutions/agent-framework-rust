@@ -3,7 +3,8 @@
 use agent_framework_types::Result;
 use futures_util::StreamExt as _;
 
-use super::{ResponseStream, or_stopped};
+use super::{Emitter, ResponseStream, cancelled, or_stopped};
+use crate::StopToken;
 
 impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
     /// Holds all updates back until the final answer passed the check. When it fails, the reader gets the error and no update.
@@ -12,12 +13,11 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
     /// To put another answer in place, use [`hold_and_change`](Self::hold_and_change).
     pub fn hold(self, check: impl FnOnce(&F) -> Result<()> + Send + 'static) -> Self {
         let stop = self.stop.clone();
+        let outer = stop.clone();
         Self::generate_with(stop, |out| async move {
             let (updates, response) = self.read_all().await?;
             check(&response)?;
-            for update in updates {
-                out.send(update).await;
-            }
+            replay(&out, updates, &outer).await?;
             Ok(response)
         })
     }
@@ -57,9 +57,7 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
                 updates = to_updates(&changed);
                 response = changed;
             }
-            for update in updates {
-                out.send(update).await;
-            }
+            replay(&out, updates, &outer).await?;
             Ok(response)
         })
     }
@@ -71,4 +69,14 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
         }
         Ok((updates, self.finish().await?))
     }
+}
+
+/// Gives the updates that were held back. The answer is complete already, so nothing else sees a stop here.
+async fn replay<U>(out: &Emitter<U>, updates: Vec<U>, stop: &StopToken) -> Result<()> {
+    let check = || stop.reason().map_or(Ok(()), |it| Err(cancelled(&it)));
+    for update in updates {
+        check()?;
+        out.send(update).await;
+    }
+    check()
 }

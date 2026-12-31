@@ -17,7 +17,7 @@ fn seen(events: &[Value]) -> Vec<Value> {
     events.push(
         json!({"type": "response.completed", "response": {"id": "r", "status": "completed"}}),
     );
-    let service = Service::with_text(StatusCode::OK, body(&events));
+    let service = Service::with(StatusCode::OK, &json!(body(&events)));
     let client = client_of(&service);
     let first = read(&client, hello(ChatOptions::default()));
     let second = read(&client, hello(ChatOptions::default()));

@@ -100,7 +100,7 @@ fn test_streaming_stateless_replay_prefers_completed_foundry_reasoning_item() {
         done(&item("rs_foundry", "resp_complete")),
         json!({"type": "response.completed", "response": {"id": "r", "status": "completed"}}),
     ];
-    let service = Service::with_text(StatusCode::OK, body(&events));
+    let service = Service::with(StatusCode::OK, &json!(body(&events)));
     let read = read(&client_of(&service), hello(ChatOptions::default()));
     let contents = read.contents();
     let [thought] = contents.as_slice() else {

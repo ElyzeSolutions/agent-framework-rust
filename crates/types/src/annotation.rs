@@ -1,9 +1,12 @@
 //! Notes on a content, for example a citation.
 
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::JsonMap;
+use crate::shown::ShownJson;
 
 /// What the regions of an annotation count from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,9 +18,19 @@ pub enum CoordinateSpace {
 }
 
 /// A note on a content. It is an open JSON object; the methods read the keys that the framework knows.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Annotation(pub JsonMap);
+
+/// The address of a source can be signed.
+impl fmt::Debug for Annotation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Annotation(")?;
+        let fields = self.0.iter().map(|(key, value)| (key, ShownJson(value)));
+        f.debug_map().entries(fields).finish()?;
+        f.write_str(")")
+    }
+}
 
 impl Annotation {
     /// A citation without data.

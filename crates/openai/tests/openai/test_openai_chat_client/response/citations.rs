@@ -1,6 +1,6 @@
 //! Citations of files and addresses.
 
-use agent_framework_core::types::{Annotation, ChatResponse, Content};
+use agent_framework_core::types::{Annotation, ChatResponse, ChatResponseUpdate, Content};
 use agent_framework_openai::response::read_events;
 use agent_framework_transport::Body;
 use futures_util::StreamExt as _;
@@ -8,7 +8,8 @@ use serde_json::{Value, json};
 
 use super::structured::OutputStruct;
 use crate::answers::{
-    body, contents, context, delta, only, props, run, stream, stream_with, to_json, update,
+    body, contents, context, delta, last_update, only, props, run, stream, stream_with, to_json,
+    update,
 };
 
 const TEXT: &str = "The answer is in the document.";
@@ -108,6 +109,11 @@ fn test_streamed_file_citation_coalesces_onto_surrounding_text() {
     assert_eq!(annotation.text("file_id"), Some("file-abc"));
 }
 
+/// The end of a text that is out already. Python looks at the end alone; here a text that nobody has seen is shown.
+fn after_its_text(end: Value) -> ChatResponseUpdate {
+    last_update(&[delta("output_text", "msg_citations", TEXT), end])
+}
+
 #[test]
 fn test_streaming_completed_text_preserves_annotations_without_replaying_text() {
     let address = "https://example.sharepoint.com/sites/docs/document.pdf";
@@ -153,7 +159,7 @@ fn test_streaming_completed_text_preserves_annotations_without_replaying_text() 
             part_done("msg_citations", 0, TEXT, json!([source])),
             item_done(TEXT, json!([source])),
         ] {
-            let update = update(event);
+            let update = after_its_text(event);
             let content = only(&update.contents);
             assert_eq!(content.as_text(), Some(""));
             let [annotation] = annotations(content) else {
@@ -265,8 +271,8 @@ fn test_streaming_completed_annotations_do_not_share_state_between_requests() {
 
 #[test]
 fn test_streaming_completed_text_without_annotations_emits_no_content() {
-    let event = part_done("msg_citations", 0, TEXT, json!([]));
-    assert_eq!(update(event).contents, []);
+    let end = part_done("msg_citations", 0, TEXT, json!([]));
+    assert_eq!(after_its_text(end).contents, []);
 }
 
 /// Reads one citation event, and checks the citation. `None` stands for no content.

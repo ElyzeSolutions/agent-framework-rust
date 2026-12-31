@@ -58,7 +58,7 @@ impl Run {
         match self.call_model(ask).await {
             Ok(response) => {
                 self.fresh_results.clear();
-                self.clear_record();
+                self.clear_record()?;
                 self.follow_service(&response);
                 self.follow_late(before, &response);
                 Ok(response)
@@ -69,6 +69,7 @@ impl Run {
                 self.go_back(before);
                 Err(error)
             }
+            Err(error) if self.keep_accepted(&error) => Err(error),
             Err(error) => {
                 if error.kind() != ErrorKind::Cancelled && !self.setup.stop.is_stopped() {
                     self.settle_after_failure().await;

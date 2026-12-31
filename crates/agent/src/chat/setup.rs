@@ -6,7 +6,7 @@ use agent_framework_core::types::{Error, Result};
 use agent_framework_core::{
     Agent as _, ChatOptions, MiddlewareSet, RunRequest, Session, Tool, Turn, Values, join_tools,
 };
-use agent_framework_engine::{HistoryOwner, LoopRequest, RunSession};
+use agent_framework_engine::{HistoryOwner, LoopRequest, RequestKeys, RunSession};
 
 use super::ChatAgent;
 use super::conversation::Conversation;
@@ -108,6 +108,7 @@ pub(super) async fn prepare(
         } else {
             HistoryOwner::Program
         },
+        request_keys: RequestKeys::default(),
         values,
         middleware,
         delivery: request.delivery,

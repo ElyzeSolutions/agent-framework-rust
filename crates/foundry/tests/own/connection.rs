@@ -176,7 +176,7 @@ fn a_refusal_of_a_project_has_its_status() {
     assert!(error.message().contains("no role"), "{error}");
     let cause: &ServiceError = error.downcast_ref().unwrap();
     assert_eq!(cause.status, Some(StatusCode::FORBIDDEN));
-    let service = Service::with_text(StatusCode::OK, "<html>".into());
+    let service = Service::with(StatusCode::OK, &json!("<html>"));
     let error = run(given(&service).application_insights()).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Integration);
 }

@@ -9,8 +9,8 @@ const MOST_LETTERS: usize = 4096;
 
 /// The clean form of the path of a file: parts with one `/` between them.
 ///
-/// `\` is the same as `/`. Spaces at the ends stay: ` a.txt` and `a.txt` are two files. The path is one that a model wrote. For an id, for example of a session,
-/// use [`safe_name`](agent_framework_agent::files::safe_name): here `a` and `a//` would be one name.
+/// `\` is the same as `/`. Spaces at the ends stay: ` a.txt` and `a.txt` are two files. The path is one that a model wrote. For an id,
+/// for example of a session, use [`safe_name`](agent_framework_agent::files::safe_name): here `a` and `a//` would be one name.
 ///
 /// # Errors
 ///

@@ -1,5 +1,7 @@
 //! The address of a service without its secrets.
 
+use std::net::Ipv6Addr;
+
 use http::Uri;
 
 /// Where a service is. User, password, path and query are not in it, because they can hold a key.
@@ -24,14 +26,30 @@ impl Origin {
             "http" => 80,
             _ => return None,
         };
-        let host = address.host().filter(|host| !host.is_empty())?;
-        let given = address.port_u16();
+        let host = address.host().filter(|host| is_host(host))?;
+        // A port that is no number must not become the usual port.
+        let authority = address.authority()?.as_str();
+        let rest = authority.rsplit('@').next()?.strip_prefix(host)?;
+        let given = match rest {
+            "" | ":" => None,
+            _ => Some(rest.strip_prefix(':')?.parse::<u16>().ok()?),
+        };
         let port = given.map_or_else(String::new, |port| format!(":{port}"));
         Some(Self {
             url: format!("{scheme}://{host}{port}"),
             host: host.trim_matches(['[', ']']).to_owned(),
             port: given.unwrap_or(usual),
         })
+    }
+}
+
+/// The host is a name or an IP address. An address of IP version 6 is in brackets.
+fn is_host(host: &str) -> bool {
+    match host.strip_prefix('[') {
+        Some(rest) => rest
+            .strip_suffix(']')
+            .is_some_and(|address| address.parse::<Ipv6Addr>().is_ok()),
+        None => !host.is_empty() && !host.contains([']', '\\', ' ']),
     }
 }
 
@@ -54,7 +72,8 @@ mod tests {
         assert_eq!((origin.host.as_str(), origin.port), ("Example.com", 8443));
         let origin = Origin::of("http://[::1]/mcp").unwrap();
         assert_eq!((origin.host.as_str(), origin.port), ("::1", 80));
-        for bad in ["", "ftp://a.b", "example.com", "https://a b", "stdio"] {
+        assert_eq!(Origin::of("https://a.b:/mcp").unwrap().port, 443);
+        for bad in ["", "ftp://a.b", "example.com", "https://a b", "stdio", "https://a.b:x"] {
             assert_eq!(Origin::of(bad), None, "{bad}");
         }
     }

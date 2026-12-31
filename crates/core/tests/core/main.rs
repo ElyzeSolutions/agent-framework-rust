@@ -2,6 +2,4 @@
 #![cfg(test)]
 
 mod test_tools;
-mod test_types {
-    mod parse_result;
-}
+mod test_types;

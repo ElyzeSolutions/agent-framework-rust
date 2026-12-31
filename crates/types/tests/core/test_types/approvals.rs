@@ -3,7 +3,7 @@
 use agent_framework_types::{Arguments, Content, ErrorKind, FunctionCall};
 use serde_json::{Value, json};
 
-use super::{object, read, read_error, reread};
+use super::{object, read, reread};
 use crate::logs::logs_of;
 
 fn requested(request: &Content) -> &Content {
@@ -95,11 +95,14 @@ fn test_legacy_function_call_deserialization_does_not_generate_an_occurrence_id(
     assert_eq!(logs, [""; 0]);
 }
 
-/// Python has a request without a call. Here a request always has one, and saved data without it is refused.
+/// Python has a request without a call. Here a request always has one, and saved data without it is a content that nobody can
+/// approve.
 #[test]
 fn test_function_approval_request_function_call_none_guard() {
-    let error = read_error(json!({"type": "function_approval_request", "id": "req-none"}));
-    assert!(error.contains("'function_call'"), "{error}");
+    let content = read(json!({"type": "function_approval_request", "id": "req-none"}));
+    assert_eq!(content.type_name(), "function_approval_request");
+    assert_eq!(content.as_approval_request(), None);
+    assert!(content.to_approval_response(true).is_err());
 
     let arguments = object(json!({"a": 1}));
     let call = Content::function_call("call-1", "do_something", arguments.clone());

@@ -7,10 +7,14 @@ mod events;
 mod facts;
 mod history;
 mod late;
+#[path = "../core/test_types/logs.rs"]
+mod logs;
 mod middleware;
+mod options;
 mod progress;
 mod session;
 mod stream;
+mod stream_end;
 mod tool;
 mod tool_arguments;
 mod tool_results;

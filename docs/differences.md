@@ -1229,6 +1229,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - Runs in one session wait for each other, so no run deletes the messages of the other one.
 - The session is also saved after a run that failed or that nobody reads any more. Python saves it only after a good run.
 - The store without a setting keeps the 1000 sessions that were used last. In Python it grows without end.
+- All that a server keeps in memory has one limit for all owners. A busy owner loses the own old values, and not the ones of others.
 
 **Connections and errors**
 
@@ -1276,6 +1277,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 **Responses API: background and streams**
 
+- One owner can have 32 answers in the background, and all owners together 128. A program can change both.
 - An answer in the background goes on without its caller. Any other one stops when its caller goes away. .NET lets it go on.
 - `starting_after` counts the numbers of the events. Only an answer in the background can be read again as events.
 - The events of an answer in the background have a limit. A reader who is too late gets no event that is wrong, and reads the finished answer.
@@ -1424,6 +1426,7 @@ framework, so a .NET program cannot read it.
   a name are ignored, because nobody knows which person is behind them.
 - The media type of a file comes from the sender. A text that is no media type counts as `application/octet-stream`.
 - When a file has no address, the error does not name the id of the file.
+- One person has at most 5 messages that run or wait, in all chats and topics of the bot. One more is ignored.
 - A message changes at most once in an interval. Python changes it with each update, and Telegram then refuses the changes.
 - When Telegram refuses the marks of a complete answer, the answer stays as plain text. When a photo does not arrive, the person reads
   that something failed.

@@ -191,6 +191,8 @@ This file lists what this version does in another way on purpose.
 - A file of the service goes out by its id. Python leaves it out.
 - A continuation token and a conversation without any message for the model are errors before something is sent.
 - The option `instruction_role` does not exist. Python keeps it and never uses it in this client.
+- A strict schema with an object that is open on purpose is an error before something is sent, as in the Responses client. The service
+  refuses such a schema.
 
 **Answers**
 
@@ -202,6 +204,9 @@ This file lists what this version does in another way on purpose.
 - An error in a body with a status of success is an error.
 - A whole answer with one choice has the id of the answer as the id of its message. Python has it only in a stream.
 - `logprobs` and `system_fingerprint` are absent when the service sends none. In Python they are there as null.
+- A call of a tool that is no function (for example `custom`) is a content of an unknown type, with the call in `openai.tool_call`. In a
+  stream it comes one time, when it is complete. The next request sends it back, so the program can answer it with a result. Python drops
+  the call, and the answer looks empty.
 
 **Only in this version**
 

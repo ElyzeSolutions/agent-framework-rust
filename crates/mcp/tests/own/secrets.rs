@@ -1,5 +1,7 @@
 //! The token of a person goes to the server and to no other place.
 
+use std::time::Duration;
+
 use agent_framework_core::types::JsonMap;
 use agent_framework_core::{Session, ToolContext};
 use agent_framework_mcp::{McpServer, McpToolset, Notice, OnDemand};
@@ -68,6 +70,60 @@ async fn a_token_is_in_no_log_span_session_or_error() {
             }
         }
     }
+}
+
+/// The library `rmcp` writes the errors of the HTTP client into the log.
+#[tokio::test]
+async fn an_address_without_its_keys_is_in_the_log_of_a_failure() {
+    let check = |port: u16, recorder: &Recorder, error: String| {
+        let log = recorder.everything();
+        for secret in ["user-secret", "path-secret", "query-secret"] {
+            assert!(!log.contains(secret), "{log}");
+            assert!(!error.contains(secret), "{error}");
+        }
+        // The place helps to find the reason.
+        assert!(log.contains(&format!("http://127.0.0.1:{port}/")), "{log}");
+    };
+    let url = |port: u16| {
+        format!("http://user-secret:user-secret@127.0.0.1:{port}/path-secret?key=query-secret")
+    };
+
+    // Nobody listens there any more.
+    let closed = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = closed.local_addr().unwrap().port();
+    drop(closed);
+    let (recorder, guard) = Recorder::start_with_libraries();
+    let server = McpServer::http("server", url(port)).build().unwrap();
+    let error = server.connect(&run_of(TOKEN)).await.unwrap_err();
+    check(port, &recorder, format!("{error} {error:?}"));
+    drop(guard);
+
+    // It takes calls, but it refuses the stream for its own messages.
+    let remote = HttpServer::start(|request| {
+        if request.method == "GET" {
+            return Response::status(400);
+        }
+        if request.rpc() == "tools/list" {
+            return request.result(json!({"tools": [tool("a")]}));
+        }
+        let start = legacy_start(request).unwrap_or_else(|| Response::status(400));
+        start.with("mcp-session-id", "1")
+    })
+    .await;
+    let (recorder, _guard) = Recorder::start_with_libraries();
+    let server = McpServer::http("server", url(remote.port)).build().unwrap();
+    server.connect(&run_of(TOKEN)).await.unwrap();
+    let is_told = async {
+        while !recorder.everything().contains("common stream") {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(20), is_told)
+        .await
+        .unwrap();
+    let error = server.call_tool("a", JsonMap::new(), &run_of(TOKEN)).await;
+    let error = error.unwrap_err();
+    check(remote.port, &recorder, format!("{error} {error:?}"));
 }
 
 #[tokio::test]

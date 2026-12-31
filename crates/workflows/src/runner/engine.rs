@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use serde_json::Value;
 use tracing::{info, warn};
@@ -29,6 +30,8 @@ pub(crate) struct Engine {
 #[derive(Debug, Clone)]
 pub(crate) struct Progress {
     pub(crate) running: bool,
+    /// An agent works with the workflow, also between its runs.
+    pub(crate) held: bool,
     pub(crate) status: RunState,
     pub(crate) iteration: usize,
     /// The checkpoint that the next one follows.
@@ -60,6 +63,7 @@ impl Engine {
             max_iterations,
             progress: Mutex::new(Progress {
                 running: false,
+                held: false,
                 status: RunState::Idle,
                 iteration: 0,
                 last_checkpoint: None,
@@ -149,10 +153,13 @@ impl Engine {
             }
             Err(error) => {
                 let progress = self.progress();
+                // Safe in a log: `last_checkpoint` is an id.
                 warn!(
-                    "Failed to create checkpoint at iteration {}: {error}. The run goes on. The next checkpoint follows the last \
+                    "Failed to create checkpoint at iteration {}: {}. The run goes on. The next checkpoint follows the last \
                      good one: {:?}",
-                    progress.iteration, progress.last_checkpoint
+                    progress.iteration,
+                    log_text(&error),
+                    progress.last_checkpoint
                 );
             }
         }

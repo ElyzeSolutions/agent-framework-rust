@@ -5,7 +5,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::telemetry::{Telemetry, features, mark_feature_used};
 use agent_framework_core::types::{Error, Message, Result, Role};
 use agent_framework_core::{BoxFuture, ContextProvider, FinishedTurn, Session, Turn, Values};
 use futures_util::future::join_all;
@@ -189,15 +189,24 @@ impl Mem0Provider {
                         .into_iter()
                         .filter(|memory| memory.id().is_none_or(|id| known.insert(id))),
                 ),
-                Err(error) => self.log_error("Mem0 did not search for memories", &error, scope),
+                Err(error) => {
+                    self.log_error("Mem0 did not search for memories", &error, scope, values);
+                }
             }
         }
         found
     }
 
-    fn log_error(&self, message: &'static str, error: &Error, scope: &MemoryScope) {
+    fn log_error(
+        &self,
+        message: &'static str,
+        error: &Error,
+        scope: &MemoryScope,
+        values: &Values,
+    ) {
+        // Safe in a log: `message` is a text of this file.
         tracing::error!(
-            error = %Causes(error),
+            error = %Telemetry::of(values).log_text(error),
             application_id = scope.application_id,
             agent_id = scope.agent_id,
             thread_id = scope.thread_id,
@@ -282,7 +291,12 @@ impl ContextProvider for Mem0Provider {
             }
             match self.client.add(&messages, &scope, &turn.values).await {
                 Err(error) if self.skips_failed_storage => {
-                    self.log_error("Mem0 did not store the messages", &error, &scope);
+                    self.log_error(
+                        "Mem0 did not store the messages",
+                        &error,
+                        &scope,
+                        &turn.values,
+                    );
                     Ok(())
                 }
                 result => result,
@@ -296,21 +310,6 @@ fn joined_texts(messages: &[Message]) -> String {
     let texts = messages.iter().map(Message::text);
     let texts: Vec<_> = texts.filter(|text| !text.trim().is_empty()).collect();
     texts.join("\n")
-}
-
-/// An error with its causes. They have no data of a person, see [`Mem0Client`].
-struct Causes<'a>(&'a Error);
-
-impl fmt::Display for Causes<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.0)?;
-        let mut next = std::error::Error::source(self.0);
-        while let Some(cause) = next {
-            write!(f, " {cause}")?;
-            next = cause.source();
-        }
-        Ok(())
-    }
 }
 
 impl fmt::Debug for Mem0Provider {

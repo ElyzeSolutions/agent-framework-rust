@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test checks the JSON schema with a schema library, and no code of the package. The same cases go through the reader of this version in `test_state_reader`."
+tests = [
+  "durabletask/tests/test_shared_json_conformance.py::test_local_json_schema_corpus",
+]

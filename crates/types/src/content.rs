@@ -7,6 +7,7 @@ mod copy;
 mod hosted;
 mod media;
 mod read;
+mod shown;
 mod text;
 mod write;
 
@@ -23,6 +24,7 @@ pub use hosted::{
 };
 pub use media::{HostedFile, HostedVectorStore, MediaContent};
 pub(crate) use read::read_contents;
+pub use shown::SET_BY_THE_PROGRAM;
 pub use text::{ConsentRequest, ErrorContent, ReasoningContent, TextContent};
 pub use write::without_additional_properties;
 
@@ -392,6 +394,12 @@ impl Content {
     #[must_use]
     pub fn type_name(&self) -> &str {
         self.kind.type_name()
+    }
+
+    /// A field of the JSON that this type does not have, for example the `id` of a text that is a question of another agent.
+    #[must_use]
+    pub fn unknown_field(&self, name: &str) -> Option<&Value> {
+        self.unknown.get(name)
     }
 
     /// The text of a `text` part.

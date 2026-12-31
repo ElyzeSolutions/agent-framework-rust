@@ -8,8 +8,8 @@ use agent_framework_core::{BoxFuture, ToolBody, ToolContext, ToolError};
 use super::Core;
 use super::call::Listed;
 use super::catalog::Definition;
+use crate::RemoteKind;
 use crate::result::Budget;
-use crate::{RemoteKind, ServerAnswer};
 
 pub(crate) struct RemoteBody {
     pub(crate) core: Arc<Core>,
@@ -27,7 +27,8 @@ impl RemoteBody {
         let values = &context.values;
         let answer: Result<_, Error> = match remote.kind() {
             RemoteKind::Prompt => {
-                let (text, label) = self.core.get_prompt(name, arguments, values).await?;
+                let prompt = self.core.get_prompt(name, Some(&remote), arguments, values);
+                let (text, label) = prompt.await?;
                 let contents = text.map(|text| vec![Content::text(text)]);
                 Ok((contents, label))
             }
@@ -50,12 +51,8 @@ impl RemoteBody {
             }
         };
         let (contents, label) = answer?;
-        let answer = ServerAnswer {
-            context: Some(context),
-            remote: Some(&remote),
-            label: label.as_ref(),
-        };
-        self.core.settings.guarded(answer, contents)
+        let source = (Some(context), Some(&*remote));
+        self.core.guarded(source, label.as_ref(), contents)
     }
 }
 

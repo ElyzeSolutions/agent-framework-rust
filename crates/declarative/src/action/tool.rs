@@ -2,11 +2,11 @@
 
 mod host;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::future::ready;
 use std::sync::Arc;
 
-use agent_framework_core::types::{Content, JsonMap, Message, Result, Role};
+use agent_framework_core::types::{Content, JsonMap, Message, Result, Role, SET_BY_THE_PROGRAM};
 use agent_framework_core::{Tool, ToolContext, ToolError, ToolRunner};
 use agent_framework_workflows::{DataType, WorkflowData};
 use serde::{Deserialize, Serialize};
@@ -30,6 +30,22 @@ pub struct ToolApprovalRequest {
     pub function_name: String,
     /// The arguments of the call.
     pub arguments: JsonMap,
+    /// The arguments that the program sets when the tool runs. Their values in `arguments` do not go out, so show a person
+    /// [`shown_arguments`](Self::shown_arguments).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub forced_arguments: BTreeSet<String>,
+}
+
+impl ToolApprovalRequest {
+    /// The arguments for a screen. One that the program sets has the text [`SET_BY_THE_PROGRAM`] in place of its value.
+    #[must_use]
+    pub fn shown_arguments(&self) -> JsonMap {
+        let forced = self.forced_arguments.iter();
+        let forced = forced.map(|name| (name.clone(), SET_BY_THE_PROGRAM.into()));
+        let mut shown = self.arguments.clone();
+        shown.extend(forced);
+        shown
+    }
 }
 
 impl WorkflowData for ToolApprovalRequest {
@@ -252,7 +268,9 @@ impl Action for CallTool {
         if self.tools.get(&name).is_some_and(is_marked)
             || self.needs_approval.value(&call.state)?.is_truthy()
         {
+            let forced = |tool: &Tool| tool.spec().forced_arguments.clone();
             let question = ToolApprovalRequest {
+                forced_arguments: self.tools.get(&name).map_or_default(forced),
                 request_id: Uuid::new_v4().to_string(),
                 function_name: name,
                 arguments,

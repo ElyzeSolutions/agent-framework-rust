@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use agent_framework_core::Session;
 use agent_framework_core::transcript::{Origin, Transcript};
-use agent_framework_core::types::{ChatResponse, Content, Error, Message, Result};
+use agent_framework_core::types::{ChatResponse, Content, Error, Message, Result, Role};
 
 use super::LOCAL_HISTORY_CONVERSATION;
 use super::digest::{Counted, RequestKeys};
@@ -34,6 +34,9 @@ pub(crate) struct Kept {
     waited: Vec<Message>,
     /// Results that waited with it, in one message.
     waited_results: Option<Message>,
+    /// Calls that a person or the host answered now, and that no message of the conversation has. The reader left at the question, or
+    /// a history forgot them. A result without its call is an error for each service, so they are a part of the input.
+    recalled: Option<Message>,
     /// The answer whose calls run next. Without it, the calls are of an earlier run, and a history or the service has them.
     answer: Option<Vec<Message>>,
     /// Late messages that are nowhere else. With a history of the program they wait for the first segment of this run. Else they wait
@@ -105,6 +108,16 @@ impl Kept {
         self.waited = messages;
     }
 
+    /// The calls come from the record of the session, not from the conversation.
+    pub(crate) fn recall<'a>(&mut self, calls: impl Iterator<Item = &'a Content>) {
+        let calls: Vec<Content> = calls.map(Content::detached).collect();
+        self.recalled = (!calls.is_empty()).then(|| Message::new(Role::ASSISTANT, calls));
+    }
+
+    pub(crate) fn take_recalled(&mut self) -> Option<Message> {
+        self.recalled.take()
+    }
+
     /// The results in the input, also the ones that waited.
     pub(super) fn results(&self) -> impl Iterator<Item = &Content> {
         let contents = self.messages().flat_map(|message| &message.contents);
@@ -113,7 +126,8 @@ impl Kept {
 
     pub(super) fn messages(&self) -> impl Iterator<Item = &Message> {
         let input = self.input.iter().map(|message| &**message);
-        self.waited.iter().chain(&self.waited_results).chain(input)
+        let waited = self.waited.iter().chain(&self.waited_results);
+        self.recalled.iter().chain(waited).chain(input)
     }
 
     fn input(&self) -> Input {
@@ -273,7 +287,8 @@ impl Run {
 
     /// After a batch that stopped. Each call has a result. The run fails with its own error, so a problem here only goes to the log.
     pub(super) fn record_abort(&mut self, messages: &[Message]) {
-        log_failure(self.record(messages));
+        let recorded = self.record(messages);
+        self.log_failure(recorded);
     }
 
     fn record(&mut self, messages: &[Message]) -> Result<()> {
@@ -345,10 +360,10 @@ impl Run {
         if written.is_ok() {
             open_batch::remove(session);
             if has_late {
-                log_failure(self.forget_taken());
+                self.log_failure(self.forget_taken());
             }
         }
-        log_failure(written);
+        self.log_failure(written);
     }
 
     /// The last answer of a batch is here, so what waited with it goes on with this run. A history of the program has it already.
@@ -393,7 +408,8 @@ impl Run {
             return false;
         };
         self.fresh_results.clear();
-        log_failure(self.clear_record());
+        let cleared = self.clear_record();
+        self.log_failure(cleared);
         self.follow_service(response);
         let calls = open_calls(&response.messages);
         let results = calls
@@ -421,9 +437,15 @@ impl Run {
         };
         if is_good {
             open_batch::remove(session);
-            log_failure(self.forget_taken());
+            self.log_failure(self.forget_taken());
         } else {
-            log_failure(open_batch::close(session));
+            self.log_failure(open_batch::close(session));
+        }
+    }
+
+    fn log_failure(&self, result: Result<()>) {
+        if let Err(error) = result {
+            tracing::error!(error = %self.setup.log_text(&error), "The results of tools could not go into the session.");
         }
     }
 }
@@ -437,10 +459,4 @@ fn open_call(slot: &Slot) -> Option<OpenCall> {
     contents
         .any(is_result)
         .then(|| OpenCall::new(&slot.call, ended.contents.iter().cloned()))
-}
-
-fn log_failure(result: Result<()>) {
-    if let Err(error) = result {
-        tracing::error!(%error, "The results of tools could not go into the session.");
-    }
 }

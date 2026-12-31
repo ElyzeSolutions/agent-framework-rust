@@ -11,6 +11,7 @@ use a2a::{
 };
 use a2a_server::{RequestHandler, ServiceParams};
 use agent_framework_core::StopToken;
+use agent_framework_core::telemetry::log_text;
 use futures_util::StreamExt as _;
 use futures_util::stream::{self, BoxStream};
 use tracing::Instrument as _;
@@ -19,7 +20,7 @@ use super::events::{TaskPlace, new_id};
 use super::executor::StopAtDrop;
 use super::pace::{Reader, read_ahead};
 use super::run::{Order, answer};
-use super::server::{A2AServer, Answers, Tasks};
+use super::server::{A2AServer, Answers, Tasks, Worker};
 
 /// What the server tells the executor beside the message. The names have spaces, so no header of a caller can have them.
 pub(super) struct Hints {
@@ -84,6 +85,11 @@ impl Tasks {
 impl A2AServer {
     /// True when this message gets a message as the answer, and no task.
     async fn wants_message(&self, request: &SendMessageRequest) -> Result<bool, A2AError> {
+        let configuration = request.configuration.as_ref();
+        if configuration.is_some_and(|one| one.task_push_notification_config.is_some()) {
+            // The SDK looks at it only after it made the task, and nobody would work on that task.
+            return Err(A2AError::push_notification_not_supported());
+        }
         let message = &request.message;
         let task_id = message.task_id.as_deref().unwrap_or_default();
         match &self.0.answers {
@@ -137,14 +143,17 @@ impl A2AServer {
             metadata: request.metadata,
             caller,
         };
-        let executor = self.0.executor.clone();
+        let Worker::Agent(executor) = self.0.worker.clone() else {
+            let text = "This agent answers only with tasks.";
+            return Err(A2AError::unsupported_operation(text));
+        };
         let stop = StopToken::new();
         // The caller can go away. Then the agent stops, and its session is still saved.
         let _stop = StopAtDrop(stop.clone());
         let run = async move { answer(&executor.0.settings, order, stop).await };
         let ended = tokio::spawn(run.in_current_span()).await;
         ended.unwrap_or_else(|error| {
-            tracing::error!(%error, "the agent stopped in the middle of its work");
+            tracing::error!(error = %log_text(&error), "the agent stopped in the middle of its work");
             Err(A2AError::internal("the agent failed"))
         })
     }

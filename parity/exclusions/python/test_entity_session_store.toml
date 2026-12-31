@@ -1,0 +1,16 @@
+[[exclude]]
+reason = "The test calls a Python class that sits between the entity and its session. This class does not exist here: the entity reads and writes the session itself, and the other tests of this file check what it saves."
+tests = [
+  "durabletask/tests/test_entity_session_store.py::test_core_store_uses_current_operation_data_without_warnings",
+  "durabletask/tests/test_entity_session_store.py::test_constructor_rejects_empty_key_without_mutating_data",
+  "durabletask/tests/test_entity_session_store.py::test_invalid_operation_key_does_not_mutate",
+]
+
+[[exclude]]
+reason = "A session is always the one type of the framework, and its values are always valid JSON. An object that only looks like a session, or a number that JSON does not have, cannot reach the state."
+tests = [
+  "durabletask/tests/test_entity_session_store.py::test_set_failure_preserves_prior_snapshot_and_live_buffer",
+  "durabletask/tests/test_entity_session_store.py::test_set_duck_payload_wins_and_final_snapshot_is_independent",
+  "durabletask/tests/test_entity_session_store.py::test_set_without_callable_serializer_is_noop",
+  "durabletask/tests/test_entity_session_store.py::test_none_serializer_payload_retains_inherited_behavior",
+]

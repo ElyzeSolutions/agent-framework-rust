@@ -1,0 +1,97 @@
+//! Notes in files.
+
+use std::fs;
+use std::sync::Arc;
+
+use agent_framework_core::types::ErrorKind;
+use agent_framework_durable::FileJournal;
+use agent_framework_durable::journal::Claim;
+use serde_json::json;
+
+use super::{journal, key, ours, wait};
+
+/// All files below a folder.
+fn files(folder: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            found.extend(files(&path));
+        } else {
+            found.push(path);
+        }
+    }
+    found
+}
+
+#[tokio::test]
+async fn notes_survive_the_program_and_leave_one_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let open = || Arc::new(FileJournal::new(folder.path()).unwrap());
+    let (first, _) = journal(open());
+    let turn = ours(first.claim(&key()).await.unwrap());
+    for _ in 0..5 {
+        assert!(turn.renew().await.unwrap());
+    }
+    turn.finish(json!("done")).await.unwrap();
+    assert_eq!(files(folder.path()).len(), 1);
+    let (second, _) = journal(open());
+    let claim = second.claim(&key()).await.unwrap();
+    assert!(matches!(claim, Claim::Finished(answer) if answer == json!("done")));
+    second.forget(&key()).await.unwrap();
+    assert_eq!(files(folder.path()).len(), 0);
+}
+
+/// The ids of a program can have the name of a person, and a file name is seen by more people than its content.
+#[cfg(unix)]
+#[tokio::test]
+async fn names_are_hashes_and_only_the_owner_reads_the_files() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path().join("notes");
+    let (journal, _) = journal(Arc::new(FileJournal::new(&root).unwrap()));
+    ours(journal.claim(&key()).await.unwrap());
+    let files = files(&root);
+    let [file] = files.as_slice() else {
+        panic!("{files:?}");
+    };
+    let shown = file.strip_prefix(&root).unwrap().to_str().unwrap();
+    assert!(
+        !shown.contains("writer") && !shown.contains("k1"),
+        "{shown}"
+    );
+    let mode = |path: &std::path::Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    assert_eq!((mode(&root), mode(file)), (0o700, 0o600));
+}
+
+/// A power failure can leave work that is not finished. It changes nothing.
+#[tokio::test]
+async fn half_a_write_changes_nothing() {
+    let folder = tempfile::tempdir().unwrap();
+    let (journal, clock) = journal(Arc::new(FileJournal::new(folder.path()).unwrap()));
+    let turn = ours(journal.claim(&key()).await.unwrap());
+    fs::write(folder.path().join("work").join("half"), "17").unwrap();
+    assert!(turn.renew().await.unwrap());
+    // The new file is there, and the old one was not removed.
+    let file = files(folder.path());
+    let newest = file.iter().find(|file| !file.ends_with("half")).unwrap();
+    let old = newest.with_file_name(format!("{:020}", 1));
+    fs::copy(newest, old).unwrap();
+    assert!(turn.renew().await.unwrap());
+    wait(&clock);
+    ours(journal.claim(&key()).await.unwrap());
+}
+
+#[tokio::test]
+async fn an_error_does_not_have_the_path() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("SECRET-NAME");
+    fs::write(&file, "").unwrap();
+    let error = FileJournal::new(&file).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Storage);
+    assert!(
+        !format!("{error:?} {error}").contains("SECRET"),
+        "{error:?}"
+    );
+}

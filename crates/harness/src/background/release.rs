@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::Session;
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use futures_util::future::join_all;
 
@@ -148,7 +149,7 @@ impl Closing<'_> {
 impl Drop for Closing<'_> {
     fn drop(&mut self) {
         if let Err(error) = self.end() {
-            tracing::warn!(%error, "the ends of background tasks did not reach their session");
+            tracing::warn!(error = %log_text(&error), "the ends of background tasks did not reach their session");
         }
     }
 }

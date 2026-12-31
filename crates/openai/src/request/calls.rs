@@ -150,6 +150,7 @@ fn plain_output(result: &FunctionResult) -> Value {
     let left_out = items.iter().filter(|item| is_file(item)).count();
     if left_out > 0 {
         let call_id = result.call_id.as_str();
+        // Safe in a log: `left_out` is a number.
         tracing::warn!(
             call_id,
             left_out,

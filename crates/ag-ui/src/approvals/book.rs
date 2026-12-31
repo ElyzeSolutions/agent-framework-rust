@@ -13,12 +13,40 @@ pub(super) struct Book {
     approvals: HashMap<ApprovalId, Entry>,
     threads: HashMap<ApprovalThread, Thread>,
     /// How many approvals each scope has.
-    in_scope: HashMap<Option<String>, usize>,
+    in_scope: Counts,
+    /// How many sessions with approvals each scope has.
+    sessions_in_scope: Counts,
     /// What ends next. A look at the first one is enough to know that nothing is due.
     due: BTreeSet<(Instant, ApprovalId)>,
     /// When the approvals in a session are forgotten, if nobody uses them.
     sessions_due: BTreeSet<(Instant, ApprovalThread)>,
     next: u64,
+}
+
+/// A number for each scope. A scope without anything is not in it.
+#[derive(Default)]
+struct Counts(HashMap<Option<String>, usize>);
+
+impl Counts {
+    fn of(&self, scope: Option<&str>) -> usize {
+        // A map with an owned key needs an owned key to look.
+        let count = self.0.get(&scope.map(str::to_owned));
+        count.copied().unwrap_or(0)
+    }
+
+    fn add(&mut self, scope: Option<&str>) {
+        *self.0.entry(scope.map(str::to_owned)).or_default() += 1;
+    }
+
+    fn remove(&mut self, scope: Option<&str>) {
+        let scope = scope.map(str::to_owned);
+        if let Some(count) = self.0.get_mut(&scope) {
+            *count -= 1;
+            if *count == 0 {
+                self.0.remove(&scope);
+            }
+        }
+    }
 }
 
 struct Entry {
@@ -103,9 +131,7 @@ impl Book {
     }
 
     pub(super) fn count(&self, scope: Option<&str>) -> usize {
-        // A map with an owned key needs an owned key to look.
-        let count = self.in_scope.get(&scope.map(str::to_owned));
-        count.copied().unwrap_or(0)
+        self.in_scope.of(scope)
     }
 
     pub(super) fn add(
@@ -117,8 +143,7 @@ impl Book {
         let id = ApprovalId(self.next);
         self.next += 1;
         let approval = make(id);
-        let scope = scope_of(&approval);
-        *self.in_scope.entry(scope).or_default() += 1;
+        self.in_scope.add(scope_of(&approval));
         self.approvals.insert(
             id,
             Entry {
@@ -173,6 +198,9 @@ impl Book {
     }
 
     /// The question waits for a person again. With `fresh`, its time starts from the beginning.
+    ///
+    /// The screen shows the first arguments. So an open question has them again, and the last decision with its changes is gone.
+    /// Only a yes that the agent keeps stays as it is: nobody is asked again.
     pub(super) fn wait_again(
         &mut self,
         id: ApprovalId,
@@ -183,7 +211,14 @@ impl Book {
         let Some(entry) = self.approvals.get_mut(&id) else {
             return;
         };
-        entry.approval.status = ApprovalStatus::Pending;
+        let approval = &mut entry.approval;
+        approval.status = ApprovalStatus::Pending;
+        if approval.question.asks_client
+            && let Some(before) = approval.decision.take()
+            && let Some(shown) = before.original_arguments
+        {
+            approval.question.arguments = shown;
+        }
         if fresh {
             entry.since = now;
         }
@@ -249,13 +284,7 @@ impl Book {
                 self.threads.remove(key);
             }
         }
-        let scope = scope_of(&entry.approval);
-        if let Some(count) = self.in_scope.get_mut(&scope) {
-            *count -= 1;
-            if *count == 0 {
-                self.in_scope.remove(&scope);
-            }
-        }
+        self.in_scope.remove(scope_of(&entry.approval));
     }
 
     pub(super) fn session(&self, thread: &ApprovalThread) -> Option<&JsonMap> {
@@ -266,6 +295,7 @@ impl Book {
     pub(super) fn set_session(&mut self, thread: &ApprovalThread, state: JsonMap, until: Instant) {
         self.remove_session(thread);
         self.sessions_due.insert((until, thread.clone()));
+        self.sessions_in_scope.add(thread.scope());
         let known = self.threads.entry(thread.clone()).or_default();
         known.session = Some((until, state));
     }
@@ -276,14 +306,15 @@ impl Book {
         };
         if let Some((due, _)) = known.session.take() {
             self.sessions_due.remove(&(due, thread.clone()));
+            self.sessions_in_scope.remove(thread.scope());
         }
         if known.is_empty() {
             self.threads.remove(thread);
         }
     }
 
-    pub(super) fn sessions(&self) -> usize {
-        self.sessions_due.len()
+    pub(super) fn sessions(&self, scope: Option<&str>) -> usize {
+        self.sessions_in_scope.of(scope)
     }
 
     /// One line for each step. It has no name of a tool, no arguments and no id of a client.
@@ -291,6 +322,7 @@ impl Book {
         let Ok(approval) = self.get(id) else {
             return;
         };
+        // Safe in a log: `event` and `owner` are words of this crate.
         tracing::info!(
             approval_event = event,
             approval_id = id.0,
@@ -301,7 +333,6 @@ impl Book {
     }
 }
 
-fn scope_of(approval: &Approval) -> Option<String> {
-    let thread = approval.question.threads.first()?;
-    thread.scope().map(str::to_owned)
+fn scope_of(approval: &Approval) -> Option<&str> {
+    approval.question.threads.first()?.scope()
 }

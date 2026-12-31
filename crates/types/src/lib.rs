@@ -16,6 +16,7 @@ mod progress;
 mod props;
 mod raw;
 mod response;
+mod service_facts;
 mod shown;
 mod type_name;
 mod update;
@@ -26,9 +27,9 @@ pub use content::{
     ApprovalRequest, ApprovalResponse, Arguments, CodeInterpreterCall, CodeInterpreterResult,
     ComputerCall, ComputerResult, ConsentRequest, Content, ContentKind, ErrorContent, FunctionCall,
     FunctionResult, HostedFile, HostedVectorStore, ImageGenerationCall, ImageGenerationResult,
-    McpCall, McpResult, MediaContent, MergeMode, OtherContent, ReasoningContent, SafetyCheck,
-    SearchCall, SearchResult, ShellCall, ShellOutput, ShellResult, TextContent, ToolOutput,
-    UsageContent, without_additional_properties,
+    McpCall, McpResult, MediaContent, MergeMode, OtherContent, ReasoningContent,
+    SET_BY_THE_PROGRAM, SafetyCheck, SearchCall, SearchResult, ShellCall, ShellOutput, ShellResult,
+    TextContent, ToolOutput, UsageContent, without_additional_properties,
 };
 pub use data_uri::DataUri;
 pub use error::{Error, ErrorKind, Result};
@@ -46,6 +47,7 @@ pub use progress::ToolProgress;
 pub use props::{JsonMap, TOOL_DEFINITIONS, get_property, merge_properties, with_property};
 pub use raw::Raw;
 pub use response::{AgentResponse, ChatResponse, ContinuationToken, OperationState};
+pub use service_facts::ServiceFacts;
 pub use shown::ShownUri;
 pub use update::{AgentResponseUpdate, ChatResponseUpdate};
 pub use usage::UsageDetails;

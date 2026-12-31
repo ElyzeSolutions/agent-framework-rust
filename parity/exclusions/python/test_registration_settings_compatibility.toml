@@ -1,0 +1,10 @@
+[[exclude]]
+reason = "The test checks how a Python class takes its arguments by position, by name or in a subclass. A struct of Rust has none of these forms, and the compiler checks its fields."
+tests = [
+  "durabletask/tests/test_registration_settings_compatibility.py::test_legacy_constructor_preserves_window_and_callback",
+  "durabletask/tests/test_registration_settings_compatibility.py::test_legacy_callback_comparison_and_frozen_contract",
+  "durabletask/tests/test_registration_settings_compatibility.py::test_legacy_signature_retains_required_window_and_first_two_positional_fields",
+  "durabletask/tests/test_registration_settings_compatibility.py::test_legacy_subclass_positional_field_and_pattern_keep_their_original_meaning",
+  "durabletask/tests/test_registration_settings_compatibility.py::test_new_settings_still_participate_in_registration_identity",
+  "durabletask/tests/test_registration_settings_compatibility.py::test_all_keyword_constructor_preserves_explicit_retention_settings",
+]

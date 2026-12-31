@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "The test starts a Python sample in a Functions host with a key for a real model."
+tests = [
+  "azurefunctions/tests/integration_tests/test_08_mcp_server.py::TestMcpServerSample::test_health_reports_trigger_configuration",
+  "azurefunctions/tests/integration_tests/test_08_mcp_server.py::TestMcpServerSample::test_mcp_tools_can_be_listed_and_invoked",
+]

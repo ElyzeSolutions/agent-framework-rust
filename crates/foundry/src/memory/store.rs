@@ -169,18 +169,3 @@ fn has_status(error: &Error, status: StatusCode) -> bool {
     let cause = error.downcast_ref::<ServiceError>();
     cause.is_some_and(|cause| cause.status == Some(status))
 }
-
-/// An error for the log. The text of the service can repeat the scope or a message of the person, so it stays out.
-pub(super) fn for_log(error: &Error) -> String {
-    match error.downcast_ref::<ServiceError>() {
-        Some(cause) => {
-            let status = cause.status.map(|status| status.as_u16());
-            format!(
-                "the service refused the request, status {status:?}, code {:?}, request {:?}",
-                cause.code,
-                cause.request_id()
-            )
-        }
-        None => error.message().to_owned(),
-    }
-}

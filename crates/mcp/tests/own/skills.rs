@@ -3,18 +3,20 @@
 #[path = "../core/test_mcp_skills/support.rs"]
 #[expect(dead_code, reason = "the other targets use these parts")]
 mod index;
-#[path = "../dotnet/kit.rs"]
-#[expect(dead_code, reason = "the other targets use these parts")]
-mod kit;
 
 use std::sync::Arc;
 
 use agent_framework_core::types::{ErrorKind, JsonMap};
 use agent_framework_mcp::{McpError, McpSkillCatalog, McpSkillsSource};
-use agent_framework_skills::{Skill, SkillsSource, SkillsSourceContext};
+use agent_framework_skills::{
+    CachingSkillsSource, Skill, SkillsCacheLimits, SkillsSource, SkillsSourceContext,
+};
+use agent_framework_testkit::sensitive_values;
 
+use crate::kit::{self, Shop, entry, entry_with, list, list_for, load, text};
+use crate::support::fake::FakeServer;
+use crate::support::record::Recorder;
 use crate::{Token, run_of, sign_in, token};
-use kit::{Shop, entry, entry_with, list, list_for, load, text};
 
 fn context(token: &'static str) -> SkillsSourceContext {
     SkillsSourceContext {
@@ -161,6 +163,37 @@ async fn the_program_chooses_the_documents_of_an_archive() {
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
 }
 
+/// The log always says what is wrong. What the server wrote follows only when the run may tell private data.
+#[tokio::test]
+async fn the_log_hides_the_words_of_a_server_about_a_wrong_archive() {
+    let private = "diagnosis of a person";
+    let archive = index::zip(&[
+        ("SKILL.md", index::ARCHIVE_SKILL_MD.as_bytes()),
+        (&format!("../{private}.md"), b"x"),
+    ]);
+    let mut entry = index::archive_entry();
+    entry["url"] = "skill://a.bin".into();
+    let wrong_type = index::archive_server_with(&entry, b"xx", private);
+    for (fake, words) in [
+        (index::archive_server(&archive), "attempts to escape"),
+        (wrong_type, "unsupported archive media type"),
+    ] {
+        for is_sensitive in [false, true] {
+            let mut context = SkillsSourceContext::default();
+            if is_sensitive {
+                context.values = sensitive_values();
+            }
+            let (recorder, _guard) = Recorder::start();
+            let skills = index::source(&fake).skills(&context).await.unwrap();
+            assert!(skills.is_empty());
+            let line = recorder.warnings().concat();
+            assert!(line.contains(words), "{line}");
+            assert_eq!(line.contains(private), is_sensitive, "{line}");
+            assert_eq!(line.contains("<hidden>"), !is_sensitive, "{line}");
+        }
+    }
+}
+
 #[tokio::test]
 async fn all_pages_of_a_skill_list_together_have_the_limit_of_one_answer() {
     for (pages, is_good) in [(2, true), (9, false)] {
@@ -222,4 +255,88 @@ async fn a_file_does_not_keep_a_huge_text_beside_its_bytes() {
         let has_meta = contents[0].additional_properties.contains_key("_meta");
         assert_eq!(has_meta, is_kept);
     }
+}
+
+/// A cache around the source of the index. The key is the id of the person, when the program has one.
+fn cached(server: &FakeServer, has_key: bool) -> CachingSkillsSource<McpSkillsSource> {
+    let server = server.builder().credentials(sign_in()).build().unwrap();
+    let cached = CachingSkillsSource::new(McpSkillsSource::new(server));
+    if !has_key {
+        return cached;
+    }
+    cached.with_key(|context| {
+        let Token(token) = context.values.get::<Token>()?;
+        let (person, _) = token.split_once('-')?;
+        Some(person.to_owned())
+    })
+}
+
+/// The address and the token of each request for a resource.
+fn reads(server: &FakeServer) -> Vec<(String, String)> {
+    let seen = server.seen("resources/read").into_iter();
+    seen.map(|seen| {
+        let uri = seen.params["uri"].as_str().unwrap().to_owned();
+        (uri, token(&seen.headers).to_owned())
+    })
+    .collect()
+}
+
+fn one_skill() -> FakeServer {
+    let index = index::index(serde_json::json!([index::skill_entry()]));
+    index::server([
+        (index::INDEX, index),
+        (index::SKILL, index::text(index::SKILL_MD)),
+    ])
+}
+
+#[tokio::test]
+async fn a_cache_around_the_source_never_reads_with_the_sign_in_of_another_person() {
+    for has_key in [false, true] {
+        let server = one_skill();
+        let cached = cached(&server, has_key);
+        assert!(cached.is_personal());
+        for token in ["ann-1", "ben-1"] {
+            load(&first(&cached, token).await).await.unwrap();
+        }
+        let mut expected = Vec::new();
+        for token in ["ann-1", "ben-1"] {
+            for uri in [index::INDEX, index::SKILL] {
+                expected.push((uri.to_owned(), token.to_owned()));
+            }
+        }
+        assert_eq!(reads(&server), expected, "key: {has_key}");
+        // With a key the next run of a person asks nothing.
+        load(&first(&cached, "ann-1").await).await.unwrap();
+        let more = if has_key { 0 } else { 2 };
+        assert_eq!(reads(&server).len(), 4 + more);
+    }
+}
+
+/// The list comes into the cache without the texts. They count when they are there.
+#[tokio::test]
+async fn a_text_that_is_loaded_later_counts_for_the_limit() {
+    let server = one_skill();
+    let probe = first(&cached(&server, true), "ann-1").await;
+    let before = probe.held_bytes();
+    load(&probe).await.unwrap();
+    assert_eq!(probe.held_bytes(), before + index::SKILL_MD.len());
+
+    let limits = SkillsCacheLimits {
+        // The person is a part of the size: "ann".
+        bytes: Some(before + 3),
+        ..SkillsCacheLimits::default()
+    };
+    let server = one_skill();
+    let cached = cached(&server, true).with_limits(limits);
+    let lists = || {
+        let reads = reads(&server);
+        reads.iter().filter(|(uri, _)| uri == index::INDEX).count()
+    };
+    let skill = first(&cached, "ann-1").await;
+    first(&cached, "ann-1").await;
+    assert_eq!(lists(), 1, "it fits without its text");
+    load(&skill).await.unwrap();
+    first(&cached, "ann-1").await;
+    first(&cached, "ann-1").await;
+    assert_eq!(lists(), 2, "it was too large and went");
 }

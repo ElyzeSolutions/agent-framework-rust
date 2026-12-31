@@ -107,6 +107,17 @@ impl McpServerBuilder {
         self
     }
 
+    /// How long the lists may take in total: all pages, a second try after a loss, and the wait for another caller who loads them. The
+    /// default is 2 minutes. `None` is no limit, only for a server that you trust.
+    ///
+    /// It counts for the tools and prompts together, and for a list of skills. The first connection is not a part of it: it has the
+    /// [`request_timeout`](Self::request_timeout). After the limit the error has
+    /// [`McpError::DiscoveryTimedOut`](crate::McpError::DiscoveryTimedOut), the old lists stay, and the next use tries again.
+    pub fn discovery_timeout(mut self, limit: impl Into<Option<Duration>>) -> Self {
+        self.settings.discovery_timeout = limit.into();
+        self
+    }
+
     /// The most pages of one list. The default is 100. `None` is no limit, only for a server that you trust.
     pub fn max_discovery_pages(mut self, limit: impl Into<Option<usize>>) -> Self {
         self.settings.max_pages = limit.into();
@@ -166,18 +177,37 @@ impl McpServerBuilder {
 
     /// Arguments that may go to the server although its tools do not declare them.
     pub fn extra_arguments(mut self, arguments: ExtraArguments) -> Self {
-        self.settings.extra_arguments = arguments;
+        self.settings.arguments.extra = arguments;
         self
     }
 
     /// The JSON values of the program that a tool gets when it declares an argument with the same name. The default is none, and a
     /// second call adds names.
     ///
+    /// **Not for values that decide rights**, for example a tenant, a customer or a role. The model sees the argument, and a value that it
+    /// gives takes the place of the one of the program. A text that the model reads can make it do that. Use
+    /// [`force_values`](Self::force_values) for them.
+    ///
     /// The server chooses the names in its schema. So never give the name of a value that is not for this server, for example of a
-    /// token for another one. The model sees the argument too, and what it gives comes before the value of the program.
+    /// token for another one.
     pub fn forward_values<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Self {
         let names = names.into_iter().map(Into::into);
-        self.settings.forwarded_values.extend(names);
+        self.settings.arguments.forwarded.extend(names);
+        self
+    }
+
+    /// The JSON values that only the program gives, for example the tenant of the person. A tool or a prompt gets them when it declares an
+    /// argument with the same name. The default is none, and a second call adds names.
+    ///
+    /// A value of the model for such an argument is replaced. When the run has no value, or `null`, the call is an error and nothing goes
+    /// to the server. For a name that is in [`extra_arguments`](Self::extra_arguments) too, the same is true for tools that do not
+    /// declare it. A name that is in [`forward_values`](Self::forward_values) too follows the rule here.
+    ///
+    /// The model still sees the argument in the schema. A person who approves the call sees the name of the argument and the text
+    /// [`SET_BY_THE_PROGRAM`](agent_framework_core::types::SET_BY_THE_PROGRAM), not the value: it can be private. The server gets the value as an argument, so it is only as safe as the way to the server.
+    pub fn force_values<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Self {
+        let names = names.into_iter().map(Into::into);
+        self.settings.arguments.forced.extend(names);
         self
     }
 
@@ -303,6 +333,7 @@ impl McpServerBuilder {
             return Err(wrong_setting(text));
         }
         if let Some(warning) = settings.approval.warning() {
+            // Safe in a log: `warning` is a text of this crate.
             tracing::warn!(server = settings.name, "{warning}");
         }
         let has_given_link = matches!(self.source, Source::Link(_));

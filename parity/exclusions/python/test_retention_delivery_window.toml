@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "Python has a second, older rule that takes answers from the messages of version 1. This version only reads version 1, and it does not remove anything from it."
+tests = [
+  "durabletask/tests/test_retention_delivery_window.py::test_legacy_default_helper_has_distinct_transcript_delivery_contract",
+]

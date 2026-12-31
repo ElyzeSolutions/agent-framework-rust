@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "A durable session holds a session as a field, so the compiler checks this."
+tests = [
+  "durabletask/tests/test_agent_session_id.py::TestAgentSessionCompatibility::test_durable_session_is_agent_session",
+]

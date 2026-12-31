@@ -5,6 +5,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use agent_framework_core::telemetry::log_private;
 use agent_framework_core::types::{Content, JsonMap, Result};
 use agent_framework_core::{BoxFuture, ToolContext, Values};
 use agent_framework_skills::{Skill, SkillFrontmatter, SkillResource};
@@ -26,6 +27,8 @@ pub(super) struct Shared {
     /// All metadata of the list.
     metadata: JsonMap,
     uri: String,
+    /// The bytes of the skill in the list.
+    bytes: usize,
     root: String,
     /// Nothing: the server has no list of the files, so nothing can be compared.
     files: Option<HashMap<String, Expected>>,
@@ -56,8 +59,9 @@ impl Shared {
             metadata: skill.metadata,
             files: files.transpose()?,
             uri: skill.uri,
+            bytes: skill.bytes,
             root,
-            documents: Cache::new(limits.resources, limits.bytes),
+            documents: Cache::new(&setup.store, limits.resources, limits.bytes),
             is_outdated: AtomicBool::new(false),
             until,
         })
@@ -65,6 +69,10 @@ impl Shared {
 
     pub(super) fn uri(&self) -> &str {
         &self.uri
+    }
+
+    pub(super) const fn bytes(&self) -> usize {
+        self.bytes
     }
 
     pub(super) const fn frontmatter(&self) -> &SkillFrontmatter {
@@ -112,18 +120,21 @@ impl Shared {
             }
             return Ok(Entry {
                 bytes: document.as_bytes().len(),
+                weight: document.weight(),
                 value: document,
                 until: until(received, setup.ttl_of(terms.ttl_ms)),
             });
         };
         self.is_outdated.store(true, Ordering::Release);
+        // Safe in a log: `difference` is a word of this crate.
         warn!(
             skill = self.frontmatter.name(),
             "A file of a skill of an MCP server has a {difference} that differs from the list. The skill is loaded again before the next run."
         );
-        // The old text still belongs to this version of the skill, and the server has no other one. So it stays for ever.
+        // The old text still belongs to this version of the skill, and the server has no other one. So it stays while there is room.
         old.map(|old| Entry {
             bytes: old.as_bytes().len(),
+            weight: old.weight(),
             value: old,
             until: None,
         })
@@ -139,9 +150,11 @@ impl Shared {
         let uri = &self.uri;
         let found = frontmatter::read(document).map_err(|reason| {
             let skill = self.frontmatter.name();
+            // Safe in a log: `skill` is the name of the skill.
             error!(
                 skill,
-                "A SKILL.md of an MCP server has wrong metadata: {reason}"
+                "A SKILL.md of an MCP server has wrong metadata: {}",
+                log_private(&reason)
             );
             wrong(format!(
                 "SKILL.md resource '{uri}' contains invalid frontmatter: {reason}"
@@ -229,6 +242,11 @@ impl Skill for CatalogSkill {
         name: &'a str,
     ) -> BoxFuture<'a, Result<Option<Arc<dyn SkillResource>>>> {
         Box::pin(self.find(name))
+    }
+
+    /// Without the files: the cache of the catalog has its own limit for them.
+    fn held_bytes(&self) -> usize {
+        self.shared.bytes
     }
 }
 

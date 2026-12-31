@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "Python has a list of waiting inputs beside the session and writes it after a failed run. This version keeps what the agent saved in the session, and the test about failed runs checks that."
+tests = [
+  "durabletask/tests/test_private_history_pipeline.py::test_failed_inputs_preserve_original_function_result_payloads_and_ingestion_identity",
+]
+
+[[exclude]]
+reason = "The state cannot change while a run works with its messages."
+tests = [
+  "durabletask/tests/test_private_history_pipeline.py::test_flush_tracks_replaced_owner_without_resurrecting_stale_buffer",
+]

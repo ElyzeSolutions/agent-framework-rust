@@ -1,5 +1,6 @@
 //! The results that the loop makes, with their fixed texts. The model reads them, and programs compare them.
 
+use agent_framework_core::telemetry::error_name;
 use agent_framework_core::types::{Content, ContentKind};
 use agent_framework_core::{ArgumentError, ToolError};
 
@@ -106,8 +107,16 @@ pub(crate) fn no_place(call: &Content) -> Content {
 }
 
 /// The result of a tool that failed. The log gets one warning.
-pub(crate) fn failed(call: &Content, exception: &str, config: &LoopConfig) -> Content {
-    warn(call, exception, config);
+pub(crate) fn failed(call: &Content, end: &ToolError, config: &LoopConfig) -> Content {
+    let kind = match end {
+        ToolError::Failed(error) | ToolError::Abort(error) => error_name(error),
+        _ => "Tool".to_owned(),
+    };
+    failed_with(call, &kind, &text_of(end), config)
+}
+
+fn failed_with(call: &Content, kind: &str, exception: &str, config: &LoopConfig) -> Content {
+    warn(call, kind, exception, config);
     error(call, with_detail(FAILED, exception, config), exception)
 }
 
@@ -117,7 +126,7 @@ pub(crate) fn bad_arguments(
     problem: &ArgumentError,
     config: &LoopConfig,
 ) -> Content {
-    warn(call, &problem.detail, config);
+    warn(call, "InvalidArguments", &problem.detail, config);
     let text = with_detail(BAD_ARGUMENTS, &problem.detail, config);
     error(call, text, problem.detail.as_str())
 }
@@ -134,7 +143,7 @@ pub(crate) fn needs_input(
         match contents.iter().filter(is_result).count() {
             0 => contents.insert(0, error(call, CONSENT, "OAuthConsentRequired")),
             1 => {}
-            _ => return vec![failed(call, TWO_RESULTS, config)],
+            _ => return vec![failed_with(call, "Tool", TWO_RESULTS, config)],
         }
     }
     if contents.is_empty() {
@@ -168,7 +177,7 @@ fn adopt(content: &mut Content, call: &Content) {
             }
         }
         ContentKind::ApprovalRequest(request) if request.id.is_empty() => request.id = id,
-        ContentKind::ApprovalRequest(_) | ContentKind::ConsentRequest(_) => {}
+        ContentKind::ApprovalRequest(_) => {}
         _ if content.user_input_request => mark_question(content, &call.call_id, &id),
         _ => {}
     }
@@ -204,7 +213,7 @@ fn with_detail(text: &str, detail: &str, config: &LoopConfig) -> String {
     }
 }
 
-fn warn(call: &Content, exception: &str, config: &LoopConfig) {
+fn warn(call: &Content, kind: &str, exception: &str, config: &LoopConfig) {
     let hint = if config.shows_errors_to_model {
         ""
     } else {
@@ -214,9 +223,7 @@ fn warn(call: &Content, exception: &str, config: &LoopConfig) {
     let text = format!(
         "Function '{name}' raised an exception; returning an error result to the model.{hint}"
     );
-    if config.logs_private_data {
-        tracing::warn!(exception, "{text}");
-    } else {
-        tracing::warn!("{text}");
-    }
+    let exception = config.logs_private_data.then_some(exception);
+    // Safe in a log: `text` has only the name of the tool, and `exception` is here only when the program allows it.
+    tracing::warn!(error.type = kind, exception, "{text}");
 }

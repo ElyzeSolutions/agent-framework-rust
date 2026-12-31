@@ -5,6 +5,7 @@
 //! - `run`: one run. `answers` reads the answers of the caller to open requests.
 //! - `show`: what the caller sees of the events of the workflow. `output` reads one output.
 //! - `request`: a request of the workflow as a function call.
+//! - `talk`: which messages of the session are new for the workflow.
 //! - `merge`: joins updates of several agents that ran at the same time.
 
 mod answers;
@@ -15,6 +16,7 @@ mod output;
 mod request;
 mod run;
 mod show;
+mod talk;
 
 use std::fmt;
 use std::sync::Arc;
@@ -25,13 +27,14 @@ use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
 pub use build::WorkflowAgentBuilder;
 use host::Hosted;
 pub use request::RequestInfoArguments;
-pub use run::RunCheckpoints;
+pub use run::{RunCheckpoints, ShowSteps};
 
 use crate::{CheckpointStorage, Workflow};
 
 /// A workflow as an agent, see [`Workflow::as_agent`].
 ///
-/// - The messages of a run are the input of the workflow, with the history of the session before them.
+/// - The messages of a run are the input of the workflow, with the history of the session before them. A workflow that keeps the
+///   conversation itself gets only the part of the history that it does not have, see [`Conversation`](crate::Conversation).
 /// - The answer has the outputs and the progress of the workflow. The reader sees only messages of the assistant, without the calls
 ///   of tools inside of the workflow.
 /// - When the workflow asks the outside, the answer has a request for the caller: the own content of an agent, for example an
@@ -39,6 +42,7 @@ use crate::{CheckpointStorage, Workflow};
 ///   gives the answer: an approval, or a function result with the id of the call.
 /// - The tools of a run and its values go to all agents of the workflow. Give [`RunValues`](crate::RunValues) with
 ///   [`Run::value`](agent_framework_core::Run::value) for values of one executor, and [`RunCheckpoints`] to go on from a checkpoint.
+/// - With the run value [`ShowSteps`] the stream also tells when a step begins and ends.
 /// - Limits, compaction, the observer and the other options of a run belong to one model, so they do nothing here. Middleware of a
 ///   run is refused: it could be there to protect something.
 ///
@@ -82,6 +86,11 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
 
     fn respond(&self, request: RunRequest) -> AgentStream {
         run::start(self.clone(), request)
+    }
+
+    /// The workflow has the state and the open requests.
+    fn keeps_state(&self) -> bool {
+        true
     }
 }
 

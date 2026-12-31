@@ -1,7 +1,7 @@
 //! Stores of conversations.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use agent_framework_ag_ui::{
     MemorySnapshots, SnapshotStore, ThreadKey, ThreadSession, ThreadSnapshot,
@@ -80,6 +80,44 @@ impl SnapshotStore for SeenStore {
     ) -> BoxFuture<'a, Result<()>> {
         self.saves.fetch_add(1, Ordering::SeqCst);
         (self.see)(&snapshot);
+        self.store.save(key, snapshot)
+    }
+
+    fn load<'a>(&'a self, key: &'a ThreadKey) -> BoxFuture<'a, Result<Option<ThreadSnapshot>>> {
+        self.store.load(key)
+    }
+
+    fn delete<'a>(&'a self, key: &'a ThreadKey) -> BoxFuture<'a, Result<bool>> {
+        self.store.delete(key)
+    }
+
+    fn clear<'a>(&'a self, scope: Option<&'a str>) -> BoxFuture<'a, Result<()>> {
+        self.store.clear(scope)
+    }
+}
+
+/// `_FailNextSaveStore`: a store that can fail one time and keeps what it had.
+#[derive(Clone, Default)]
+pub struct FailNext {
+    pub store: Arc<MemorySnapshots>,
+    is_broken: Arc<AtomicBool>,
+}
+
+impl FailNext {
+    pub fn fail_next_save(&self) {
+        self.is_broken.store(true, Ordering::SeqCst);
+    }
+}
+
+impl SnapshotStore for FailNext {
+    fn save<'a>(
+        &'a self,
+        key: &'a ThreadKey,
+        snapshot: ThreadSnapshot,
+    ) -> BoxFuture<'a, Result<()>> {
+        if self.is_broken.swap(false, Ordering::SeqCst) {
+            return Box::pin(async { Err(Error::new(ErrorKind::Storage, "store down")) });
+        }
         self.store.save(key, snapshot)
     }
 

@@ -2,17 +2,19 @@
 
 use std::collections::BTreeSet;
 
-use agent_framework_core::types::{Content, JsonMap, Result};
+use agent_framework_agent::KeptQuestion;
+use agent_framework_core::types::{Content, JsonMap, Message, Result};
 use agent_framework_core::{Session, keys};
 use agent_framework_engine::{bind_approval, pending_approval_ids};
 use serde::{Deserialize, Serialize};
 
 use super::ToolApprovalRule;
 use super::answer::take_scope;
+use super::taken::Taken;
 
 /// The value of the key. With its normal name, the tool loop keeps its own record beside it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-struct Saved {
+pub(super) struct Saved {
     /// What a person allowed for later calls.
     #[serde(default)]
     rules: Vec<ToolApprovalRule>,
@@ -21,7 +23,11 @@ struct Saved {
     queued_approval_requests: Vec<Content>,
     /// The answers that wait until each request has one.
     #[serde(default)]
-    collected_approval_responses: Vec<Content>,
+    pub(super) collected_approval_responses: Vec<Content>,
+    /// What the caller wrote beside its answers, or in the place of one. It goes to the model behind the answers. The Python version
+    /// does not know it and keeps it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) waiting_input: Vec<Message>,
     #[serde(flatten)]
     other: JsonMap,
 }
@@ -42,7 +48,7 @@ impl State {
             })
     }
 
-    fn change<O>(&self, change: impl FnOnce(&mut Saved) -> O) -> Result<O> {
+    pub(super) fn change<O>(&self, change: impl FnOnce(&mut Saved) -> O) -> Result<O> {
         self.session.update(&self.key, change)
     }
 
@@ -54,8 +60,33 @@ impl State {
         self.look(|saved| saved.queued_approval_requests.clone())
     }
 
-    pub(super) fn has_answers(&self) -> Result<bool> {
-        self.look(|saved| !saved.collected_approval_responses.is_empty())
+    fn has_something_for_the_agent(&self) -> Result<bool> {
+        self.look(|saved| {
+            !(saved.collected_approval_responses.is_empty() && saved.waiting_input.is_empty())
+        })
+    }
+
+    /// Keeps what stands beside a new answer.
+    pub(super) fn keep_input(&self, mut input: Vec<Message>) -> Result<()> {
+        if input.is_empty() {
+            return Ok(());
+        }
+        self.change(|saved| saved.waiting_input.append(&mut input))
+    }
+
+    /// The messages without the ones that wait here already. A caller sends the same request again when it did not get an answer.
+    pub(super) fn without_waiting(&self, mut input: Vec<Message>) -> Result<Vec<Message>> {
+        self.look(|saved| {
+            let mut waiting: Vec<&Message> = saved.waiting_input.iter().collect();
+            input.retain(|message| {
+                let is_same = |known: &&Message| {
+                    known.role == message.role && known.contents == message.contents
+                };
+                let place = waiting.iter().position(is_same);
+                place.map(|place| waiting.remove(place)).is_none()
+            });
+            input
+        })
     }
 
     /// Adds a rule when no equal one is there.
@@ -77,13 +108,13 @@ impl State {
     }
 
     /// Takes an answer of the caller. It counts only for a request that waits and that the caller saw, and only the first answer to a
-    /// request counts. A yes with a scope makes a rule for the call of the record.
-    pub(super) fn collect(&self, answer: &Content) -> Result<()> {
+    /// request counts. A yes with a scope makes a rule for the call of the record. `false`: the answer has no effect.
+    pub(super) fn collect(&self, answer: &Content) -> Result<bool> {
         let Some(mut answer) = bind_approval(&self.session, answer)? else {
             tracing::warn!(
                 "an approval response belongs to no request that waits; it has no effect"
             );
-            return Ok(());
+            return Ok(false);
         };
         let scope = take_scope(&mut answer);
         let rule = match (scope, answer.as_approval_response()) {
@@ -105,12 +136,12 @@ impl State {
                 tracing::warn!(
                     "an approval response came before its request was shown; the request still waits"
                 );
-                return;
+                return false;
             }
             let collected = &mut saved.collected_approval_responses;
             if collected.iter().any(|known| answer_id(known) == id) {
                 tracing::warn!("a request has an answer already; the first one counts");
-                return;
+                return false;
             }
             collected.push(answer);
             if let Some(rule) = rule
@@ -118,6 +149,7 @@ impl State {
             {
                 saved.rules.push(rule);
             }
+            true
         })
     }
 
@@ -140,14 +172,18 @@ impl State {
         })
     }
 
-    /// Takes the next request that the caller must see.
-    pub(super) fn next_request(&self) -> Result<Option<Content>> {
+    /// Takes the next request that the caller must see. Then the model does not get the input now, so it waits in the session.
+    pub(super) fn next_request(&self, input: &mut Vec<Message>) -> Result<Option<Content>> {
         if self.look(|saved| saved.queued_approval_requests.is_empty())? {
             return Ok(None);
         }
         self.change(|saved| {
             let queue = &mut saved.queued_approval_requests;
-            (!queue.is_empty()).then(|| queue.remove(0))
+            let next = (!queue.is_empty()).then(|| queue.remove(0));
+            if next.is_some() {
+                saved.waiting_input.append(input);
+            }
+            next
         })
     }
 
@@ -163,50 +199,17 @@ impl State {
         })
     }
 
-    /// Takes the answers for the next round. The ones that the round did not use come back when the value is dropped.
-    pub(super) fn take_answers(&self) -> Result<Taken> {
-        let answers = if self.has_answers()? {
-            self.change(|saved| std::mem::take(&mut saved.collected_approval_responses))?
+    /// Takes the answers and the waiting input for the next round. What the round did not use comes back when the value is dropped.
+    pub(super) fn take(&self, agent: Option<KeptQuestion>) -> Result<Taken> {
+        let (answers, input) = if self.has_something_for_the_agent()? {
+            self.change(|saved| {
+                let answers = std::mem::take(&mut saved.collected_approval_responses);
+                (answers, std::mem::take(&mut saved.waiting_input))
+            })?
         } else {
-            Vec::new()
+            (Vec::new(), Vec::new())
         };
-        Ok(Taken {
-            state: self.clone(),
-            answers,
-        })
-    }
-}
-
-/// Answers that a round got.
-pub(super) struct Taken {
-    state: State,
-    pub(super) answers: Vec<Content>,
-}
-
-impl Drop for Taken {
-    /// A run that broke before it used the answers must not lose the word of a person.
-    fn drop(&mut self) {
-        if self.answers.is_empty() {
-            return;
-        }
-        let kept = pending_approval_ids(&self.state.session).and_then(|waiting| {
-            let mut unused = std::mem::take(&mut self.answers);
-            unused.retain(|answer| waiting.contains(answer_id(answer)));
-            if unused.is_empty() {
-                return Ok(());
-            }
-            self.state.change(|saved| {
-                let collected = &mut saved.collected_approval_responses;
-                unused.retain(|answer| {
-                    let id = answer_id(answer);
-                    !collected.iter().any(|known| answer_id(known) == id)
-                });
-                collected.splice(0..0, unused);
-            })
-        });
-        if let Err(error) = kept {
-            tracing::warn!(%error, "the answers of a person are lost; the requests still wait");
-        }
+        Ok(Taken::new(self.clone(), answers, input, agent))
     }
 }
 
@@ -234,7 +237,7 @@ impl Drop for OneBudget {
 }
 
 /// The id of the request that an answer belongs to.
-fn answer_id(answer: &Content) -> &str {
+pub(super) fn answer_id(answer: &Content) -> &str {
     answer
         .as_approval_response()
         .map_or("", |answer| answer.id.as_str())

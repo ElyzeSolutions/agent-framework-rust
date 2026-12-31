@@ -2,18 +2,24 @@
 
 mod input;
 mod run;
+mod setup;
+#[cfg(feature = "schema")]
+mod typed;
 
 use std::sync::Arc;
 
 use agent_framework_transcript::Tokenizer;
-use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message};
+use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message, Result};
 
 pub use input::IntoMessages;
 pub use run::{AgentExt, Run};
+pub use setup::{AgentSetup, HistorySetup};
+#[cfg(feature = "schema")]
+pub use typed::{TypedAnswer, TypedRun};
 
 use crate::{
-    ChatOptions, CompactionStrategy, Delivery, MessageSource, MiddlewareSet, ResponseStream,
-    RunLimits, RunObserver, Session, StopToken, Tool, Values,
+    ChatOptions, CompactionStrategy, Delivery, InnerLease, MessageSource, MiddlewareSet,
+    ResponseStream, RunLease, RunLimits, RunObserver, Session, StopToken, Tool, Values,
 };
 
 /// The answer of an agent: updates, and one final answer.
@@ -63,9 +69,34 @@ pub trait Agent: Send + Sync {
         Vec::new()
     }
 
+    /// True when the agent itself remembers something between two runs, outside of the session. A workflow does. One such agent is for
+    /// one conversation, so a server must not use it for all people. An agent that wraps another one passes this on.
+    fn keeps_state(&self) -> bool {
+        false
+    }
+
+    /// True when the chat and tool middleware and the gates of a request work in this agent. An agent whose model and tools run in another
+    /// place cannot do it. Middleware can protect something, so who brings some must ask first. An agent that wraps another one passes
+    /// this on.
+    fn runs_middleware(&self) -> bool {
+        false
+    }
+
     /// The keys of a session in which this agent keeps the messages. A host that saves the messages itself leaves them out.
     fn history_keys(&self) -> Vec<String> {
         Vec::new()
+    }
+
+    /// Who keeps the messages of this agent. Nothing means that nobody can say it, for example for an agent on another machine. A
+    /// host that must keep the messages itself then refuses the agent.
+    fn setup(&self) -> Option<AgentSetup> {
+        None
+    }
+
+    /// Whether the model service keeps the conversation of a run with these options. `None`: the agent does not know. A host that has
+    /// the conversation itself reads it, so that a run does not go on with an old conversation of the service.
+    fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
+        self.setup().map(|setup| setup.service_keeps(options))
     }
 }
 
@@ -103,6 +134,23 @@ impl RunRequest {
             input: input.into_messages(),
             ..Self::default()
         }
+    }
+
+    /// Takes the session for this run, when it has one. The session is free again when the lease is dropped.
+    ///
+    /// When an agent around this one holds the session and passed its right on with [`RunLease::for_inner`], both work under it.
+    ///
+    /// # Errors
+    ///
+    /// Another run uses the session.
+    pub fn take_session(&mut self) -> Result<Option<RunLease>> {
+        // It is for this run only. A tool of the run can start other agents.
+        let outer = self.values.typed_mut().remove::<InnerLease>();
+        let Some(session) = &self.session else {
+            return Ok(None);
+        };
+        let shared = outer.and_then(|outer| outer.of(session));
+        shared.map_or_else(|| session.begin_run(), Ok).map(Some)
     }
 }
 

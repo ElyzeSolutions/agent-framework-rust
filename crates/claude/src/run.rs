@@ -17,6 +17,7 @@ use crate::approvals::{Approvals, deferred, keep, request as approval_request, t
 use crate::client::{Shared, change, restore};
 use crate::messages::{News, STRUCTURED_OUTPUT, end, read, result_error};
 use crate::prompt::prompt;
+use crate::tools::ToolServer;
 use crate::wire::Link;
 
 /// What a Claude Code that does not tell about a waiting call gets, so that it goes on.
@@ -260,7 +261,10 @@ impl Turn<'_> {
             match read(message)? {
                 News::Nothing => {}
                 News::Part(part) => self.send(*part).await?,
-                News::End(result) => return self.end(&result).await,
+                News::End(result) => {
+                    let ended = self.end(&result, &link.host().tools);
+                    return ended.await;
+                }
             }
         }
         // Only the result says that the answer is complete, also when the program ended well.
@@ -270,7 +274,7 @@ impl Turn<'_> {
         }))
     }
 
-    async fn end(&mut self, result: &JsonMap) -> Result<bool> {
+    async fn end(&mut self, result: &JsonMap, tools: &ToolServer) -> Result<bool> {
         if let Some(error) = result_error(result) {
             return Err(error);
         }
@@ -293,6 +297,7 @@ impl Turn<'_> {
         let waits = waiting.is_some();
         if let Some((id, name, input)) = waiting {
             let request = approval_request(self.session, &id, &name, input);
+            let request = request.with_forced_arguments(tools.forced(&name));
             keep(self.session, &request)?;
             let part = AgentResponseUpdate {
                 role: Some(Role::ASSISTANT),

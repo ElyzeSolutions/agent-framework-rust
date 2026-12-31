@@ -105,16 +105,20 @@ const ID: &str = "id";
 pub(crate) fn mark_question(question: &mut Content, call_id: &str, id: &str) {
     let mut json = question.to_json();
     json.insert(CALL_ID.to_owned(), call_id.into());
-    json.entry(ID).or_insert_with(|| id.into());
+    let own = json.get(ID).and_then(serde_json::Value::as_str);
+    if own.is_none_or(str::is_empty) {
+        json.insert(ID.to_owned(), id.into());
+    }
     if let Ok(mut marked) = Content::from_json(json) {
         marked.raw = std::mem::take(&mut question.raw);
         *question = marked;
     }
 }
 
-/// The `call_id` and the framework id of the call that asked this question.
+/// The `call_id` and the framework id of the call that asked this question. A consent is no such question: its call has a result
+/// already.
 pub(crate) fn question_ids(question: &Content) -> Option<(String, Option<String>)> {
-    if !question.user_input_request {
+    if !question.user_input_request || matches!(question.kind, ContentKind::ConsentRequest(_)) {
         return None;
     }
     let json = question.to_json();

@@ -5,6 +5,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{AgentResponse, Message, Result};
 use agent_framework_core::{FinishedTurn, RunLease, Session};
 use agent_framework_engine::{StoppedRun, run_saved, stopped_messages};
@@ -52,6 +53,10 @@ impl LastTry {
         }
     }
 
+    fn is_set(&self) -> bool {
+        self.lock().is_some()
+    }
+
     fn write(&self) {
         let run = self.lock().take();
         if let Some(run) = run {
@@ -61,6 +66,33 @@ impl LastTry {
 
     fn lock(&self) -> MutexGuard<'_, Option<StoppedRun>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Says for middleware whether the agent keeps the question when a person stops the run. It is in the metadata of the
+/// [`AgentContext`](agent_framework_core::AgentContext).
+///
+/// A middleware that keeps input itself must not keep the same question: the model would get it two times.
+#[derive(Clone)]
+pub struct KeptQuestion(LastTry);
+
+impl KeptQuestion {
+    pub(super) fn new(last: LastTry) -> Self {
+        Self(last)
+    }
+
+    /// True from the moment when the agent has the question, if it keeps stopped runs. After an error the question does not stay.
+    #[must_use]
+    pub fn stays_after_stop(&self) -> bool {
+        self.0.is_set()
+    }
+}
+
+impl std::fmt::Debug for KeptQuestion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("KeptQuestion")
+            .field(&self.stays_after_stop())
+            .finish()
     }
 }
 
@@ -178,7 +210,7 @@ impl Save {
             return;
         }
         if let Err(error) = self.save_stopped().await {
-            tracing::warn!(%error, "The history of a stopped run could not be saved. The next run saves it.");
+            tracing::warn!(error = %log_text(&error), "The history of a stopped run could not be saved. The next run saves it.");
         }
     }
 
@@ -196,17 +228,18 @@ impl Save {
             messages,
             ..AgentResponse::default()
         });
-        let (providers, end) = (self.providers, self.end);
+        let (providers, end, calls) = (self.providers, self.end, self.calls);
         let work = async move {
             let messages = turn.context.iter().flat_map(|(_, messages)| messages);
             let messages = messages.chain(&turn.input).chain(&turn.answer.messages);
             let input_saved = || run_saved(&turn.session, messages.clone());
             if mode == HistoryMode::EachCall {
                 // The history has the calls before, and with them the input.
+                let answer = turn.answer.messages.as_slice();
                 let part = SavedPart {
                     context: &[],
                     input: &[],
-                    answer: &turn.answer.messages,
+                    answer: calls.as_ref().map_or(answer, |calls| calls.unsaved(answer)),
                 };
                 let saved = providers.save_histories(&turn.session, part, &input_saved);
                 saved.await?;

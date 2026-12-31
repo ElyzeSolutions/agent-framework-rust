@@ -7,7 +7,8 @@ use opentelemetry_sdk::metrics::{Aggregation, Instrument, Stream};
 #[must_use]
 pub fn only_framework(instrument: &Instrument) -> Option<Stream> {
     let name = instrument.name();
-    if name.starts_with("agent_framework") || name.starts_with("gen_ai") {
+    let own = ["agent_framework", "gen_ai", "durable.retention."];
+    if own.iter().any(|start| name.starts_with(start)) {
         return None;
     }
     let dropped = Stream::builder().with_aggregation(Aggregation::Drop);

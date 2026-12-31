@@ -1,0 +1,68 @@
+# A C# generator writes the routes of an executor from attributes on its methods. Rust needs no macro for this: `ExecutorBuilder::on` takes the
+# types of the messages, of what is sent and of the outputs from the signature of the handler, and the compiler checks them.
+new = [
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::SingleHandler_WithArrayResult_GeneratesTypedRoute",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::ClassWithNoMessageHandlers_DoesNotGenerate",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::GenericExecutor_GeneratesCorrectly",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::ProtocolOnly_GenericExecutor_GeneratesCorrectly",
+]
+
+[same]
+"ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::SingleHandler_VoidReturn_GeneratesCorrectRoute" = "core/tests/workflow/test_executor.py::test_executor_with_valid_handlers"
+"ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::SingleHandler_ValueTaskReturn_GeneratesCorrectRoute" = "core/tests/workflow/test_executor.py::test_executor_with_valid_handlers"
+"ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::SingleHandler_WithOutput_GeneratesCorrectRoute" = "core/tests/workflow/test_executor.py::test_executor_workflow_output_types_property"
+"ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::MultipleHandlers_GeneratesAllRoutes" = "core/tests/workflow/test_executor.py::test_executor_handlers_with_output_types"
+"ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::Handler_WithYieldTypes_GeneratesConfigureYieldTypes" = "core/tests/workflow/test_executor.py::test_executor_workflow_output_types_property"
+"ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::Handler_WithSendTypes_GeneratesConfigureSentTypes" = "core/tests/workflow/test_executor.py::test_executor_output_types_property"
+"ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::ClassLevel_SendsMessageAttribute_GeneratesConfigureSentTypes" = "core/tests/workflow/test_executor.py::test_executor_output_types_property"
+"ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::ClassLevel_YieldsOutputAttribute_GeneratesConfigureYieldTypes" = "core/tests/workflow/test_executor.py::test_executor_workflow_output_types_property"
+"ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::ProtocolOnly_MultipleSendsMessageAttributes_GeneratesAllTypes" = "core/tests/workflow/test_executor.py::TestHandlerExplicitTypes::test_handler_with_explicit_union_output_type"
+"ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::ProtocolOnly_DerivesFromExecutorOfT_GeneratesBaseCall" = "core/tests/workflow/test_executor.py::test_executor_output_and_workflow_output_types_combined"
+
+[[skip]]
+reason = "Partial, nested and abstract classes of C#: how the generated part joins the part of the author. A Rust executor is a value that a function makes, so there is no second part."
+tests = [
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::InheritedProtocol_SyncResultHandlerAddsRouteAndPreservesBaseProtocol",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::NestedClass_SingleLevel_GeneratesCorrectPartialHierarchy",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::NestedClass_TwoLevels_GeneratesCorrectPartialHierarchy",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::NestedClass_ThreeLevels_GeneratesCorrectPartialHierarchy",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::NestedClass_WithoutNamespace_GeneratesCorrectly",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::NestedClass_GeneratedCodeCompiles",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::NestedClass_BraceBalancing_IsCorrect",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::PartialClass_SplitAcrossFiles_GeneratesCorrectly",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::PartialClass_HandlersInBothFiles_GeneratesAllHandlers",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::PartialClass_SendsYieldsInBothFiles_GeneratesAllOverrides",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::ClassWithManualConfigureProtocol_DoesNotGenerate",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::ProtocolOnly_NestedClass_GeneratesCorrectPartialHierarchy",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::ProtocolOnly_DerivesDirectlyFromExecutor_DoesNotGenerateBaseCall",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::ProtocolOnly_InheritsAbstractProtocol_ImplementsItInGlobalNamespace",
+]
+
+[[skip]]
+reason = "Errors of the generator for a wrong attribute, class or method. `ExecutorBuilder::on` reads the types from the handler itself, and the Rust compiler refuses a handler of another form at its place."
+tests = [
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::MixedHandlers_ReportsTaskReturnAndStillGeneratesValidRoute",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::IncrementalRun_MovedHandlerDiagnosticTracksNewLocation",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::InvalidSendAttributeArgumentDoesNotSuppressMessageRoute",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::Handler_WithOtherAttributeAndNullProtocolTypes_StillRegistersRoute",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::NonPartialClass_ProducesDiagnosticAndNoSource",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::NonExecutorClass_ProducesDiagnostic",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::StaticHandler_ProducesDiagnostic",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::MissingWorkflowContext_ProducesDiagnostic",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::WrongSecondParameter_ProducesDiagnostic",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::ProtocolOnly_NonPartialClass_ProducesProtocolDiagnostic",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::ProtocolOnly_NonPartialExecutorOfT_ProducesProtocolDiagnostic",
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::ProtocolOnly_NonExecutorClass_ProducesProtocolDiagnostic",
+]
+
+[[skip]]
+reason = "The cache of the C# compiler for generated files. Rust generates none."
+tests = [
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::IncrementalRun_ReorderedSendTypesKeepOutputButReplacementUpdatesIt",
+]
+
+[[skip]]
+reason = "A handler with a `CancellationToken` as an own parameter. When the caller stops a run, the stream ends and drops the handler, so it needs no token."
+tests = [
+  "ExecutorRouteGeneratorTests.cs::ExecutorRouteGeneratorTests::SingleHandler_WithCancellationToken_GeneratesCorrectRoute",
+]

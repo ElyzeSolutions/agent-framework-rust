@@ -12,6 +12,7 @@ use tracing::{info, warn};
 use super::manager::{GroupChatDecision, GroupChatManager, GroupChatState};
 use crate::conversation::{Termination, shared, shared_answer, yield_message};
 use crate::input::on_input;
+use crate::leader::Leader;
 use crate::team::{
     Envelope, GROUP_CHAT_EVENT, GroupChatEvent, GroupChatResponseMessage, Team, TeamContext,
 };
@@ -25,7 +26,7 @@ type ChatContext = TeamContext<Envelope>;
 pub(super) struct Orchestrator {
     pub(super) name: String,
     pub(super) team: Team,
-    pub(super) manager: Arc<dyn GroupChatManager>,
+    pub(super) manager: Leader<dyn GroupChatManager>,
     pub(super) max_rounds: Option<usize>,
     pub(super) termination: Termination,
     memory: Memory<Chat>,
@@ -52,7 +53,7 @@ struct News {
 }
 
 impl Orchestrator {
-    pub(super) fn new(name: String, team: Team, manager: Arc<dyn GroupChatManager>) -> Self {
+    pub(super) fn new(name: String, team: Team, manager: Leader<dyn GroupChatManager>) -> Self {
         Self {
             name,
             team,
@@ -71,7 +72,7 @@ impl Orchestrator {
         let (saved, restored) = (Arc::clone(&one), Arc::clone(&one));
         let build = build
             .on_save(move || {
-                let state = saved.manager.save();
+                let state = saved.manager.get().save();
                 std::future::ready(
                     state
                         .map_err(BoxError::from)
@@ -80,8 +81,19 @@ impl Orchestrator {
             })
             .on_restore(move |mut values| {
                 let state = values.remove("manager").unwrap_or_default();
-                std::future::ready(restored.manager.restore(state).map_err(BoxError::from))
+                std::future::ready(
+                    restored
+                        .manager
+                        .get()
+                        .restore(state)
+                        .map_err(BoxError::from),
+                )
             });
+        let forgetful = Arc::clone(&one);
+        let build = build.on_forget(move || {
+            forgetful.memory.set(Chat::default());
+            forgetful.manager.renew();
+        });
         let started = Arc::clone(&one);
         let build = on_input(build, move |messages, ctx: ChatContext| {
             let one = Arc::clone(&started);
@@ -104,7 +116,7 @@ impl Orchestrator {
             let text = "At least one Message is required to start the group chat workflow.";
             return Err(Error::new(ErrorKind::InvalidValue, text).into());
         }
-        self.manager.start();
+        self.manager.get().start();
         self.memory.with(|chat| {
             chat.round = 0;
             chat.speaker = None;
@@ -136,6 +148,7 @@ impl Orchestrator {
         ctx.emit(GROUP_CHAT_EVENT, event);
         if !has_turn {
             // Else a second answer would give the turn to two participants.
+            // Safe in a log: `speaker` is the name of a participant.
             info!(
                 speaker,
                 "a participant spoke without the turn; the others hear it with the next message"
@@ -165,7 +178,8 @@ impl Orchestrator {
             participants: Arc::clone(&self.team.members),
             conversation: Arc::clone(&chat.conversation),
         });
-        let decision = self.manager.next(state, &ctx.cast()).await?;
+        let manager = self.manager.get();
+        let decision = manager.next(state, &ctx.cast()).await?;
         let (name, instruction) = match decision {
             GroupChatDecision::Speak { name, instruction } => (name, instruction),
             GroupChatDecision::End { message } => {
@@ -193,8 +207,9 @@ impl Orchestrator {
     /// Gives each participant what it does not have yet.
     fn broadcast(&self, ctx: &ChatContext) {
         let unsent = self.memory.with(|chat| std::mem::take(&mut chat.unsent));
+        let manager = self.manager.get();
         let news = unsent.into_iter().map(|one| News {
-            messages: self.manager.share(one.messages),
+            messages: manager.share(one.messages),
             ..one
         });
         let news: Vec<News> = news.collect();

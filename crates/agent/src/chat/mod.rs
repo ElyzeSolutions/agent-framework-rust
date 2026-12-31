@@ -16,18 +16,21 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, ChatClient, ChatOptions, RunRequest, Tool, ToolSource,
+    Agent, AgentInfo, AgentSetup, AgentStream, ChatClient, ChatOptions, HistorySetup, RunRequest,
+    SaveContext, Tool, ToolSource,
 };
 use agent_framework_engine::ToolLoop;
 
 pub use builder::ChatAgentBuilder;
 pub use finish::run_end;
 pub use setup::OwnKeys;
-pub use stopped::SaveStoppedRuns;
+pub use source::RunToolSources;
+pub use stopped::{KeptQuestion, SaveStoppedRuns};
 
-use crate::{AgentTool, Providers};
+use crate::{AgentClient, AgentTool, Providers};
 use builder::Settings;
 
 /// A model with instructions, tools, context providers and middleware.
@@ -83,6 +86,12 @@ impl ChatAgent {
         AgentTool::new(self.clone())
     }
 
+    /// This agent as a model client, for a program that knows only models.
+    #[must_use]
+    pub fn as_client(&self) -> AgentClient {
+        AgentClient::of_chat_agent(self, self.0.settings.telemetry_provider.as_deref())
+    }
+
     /// The model.
     #[must_use]
     pub fn client(&self) -> &Arc<dyn ChatClient> {
@@ -93,6 +102,12 @@ impl ChatAgent {
     #[must_use]
     pub fn options(&self) -> &ChatOptions {
         &self.0.settings.options
+    }
+
+    /// True when it saves its history after each model call, see [`ChatAgentBuilder::save_each_call`].
+    #[must_use]
+    pub fn saves_each_call(&self) -> bool {
+        self.0.settings.saves_each_call
     }
 
     /// JSON of the program that nobody else reads.
@@ -128,7 +143,7 @@ impl ChatAgent {
         if opened.is_err()
             && let Err(second) = self.close_client().await
         {
-            tracing::warn!(error = %second, "the client did not close after a tool source failed");
+            tracing::warn!(error = %log_text(&second), "the client did not close after a tool source failed");
         }
         opened
     }
@@ -153,6 +168,10 @@ impl ChatAgent {
 }
 
 impl Agent for ChatAgent {
+    fn runs_middleware(&self) -> bool {
+        true
+    }
+
     fn info(&self) -> &AgentInfo {
         &self.0.info
     }
@@ -191,6 +210,27 @@ impl Agent for ChatAgent {
         histories
             .map(|history| history.store.id().to_owned())
             .collect()
+    }
+
+    fn setup(&self) -> Option<AgentSetup> {
+        let histories = self.0.providers.histories().map(|history| HistorySetup {
+            id: history.store.id().to_owned(),
+            loads: history.load,
+            saves: history.save_input
+                || history.save_answers
+                || history.save_context != SaveContext::No,
+            in_session: history.store.is_in_session(),
+        });
+        Some(AgentSetup {
+            service_stores: self.client().info().stores_by_default,
+            options: self.0.settings.options.clone(),
+            histories: histories.collect(),
+        })
+    }
+
+    fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
+        let store = options.store.or(self.0.settings.options.store);
+        Some(store.unwrap_or(self.client().info().stores_by_default))
     }
 }
 

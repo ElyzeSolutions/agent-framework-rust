@@ -208,6 +208,7 @@ impl McpToolset {
         match &report {
             McpReport::ServerFailed { server, error } => {
                 let cause = error.downcast_ref().map_or("other", McpError::name);
+                // Safe in a log: `cause` is the short name of an error.
                 tracing::warn!(server, cause, "a run goes on without an MCP server");
             }
             McpReport::NameTaken { server, tool } => {

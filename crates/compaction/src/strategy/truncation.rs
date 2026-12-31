@@ -6,7 +6,7 @@ use std::sync::Arc;
 use agent_framework_core::transcript::{GroupKind, Tokenizer};
 use agent_framework_core::types::Result;
 
-use super::{Pins, SharedTokenizer, group_strategy, require};
+use super::{Bounds, Pins, SharedTokenizer, bounded, group_strategy, require};
 use crate::groups::Groups;
 use crate::reason;
 
@@ -16,8 +16,9 @@ use crate::reason;
 /// the result can still be too long.
 #[derive(Clone)]
 pub struct TruncationStrategy {
-    limit: u64,
-    target: u64,
+    limits: Option<Limits>,
+    keep_last: usize,
+    bounds: Bounds,
     keeps_system: bool,
     keeps_first_question: bool,
     by_turn: bool,
@@ -25,7 +26,15 @@ pub struct TruncationStrategy {
     pub(super) tokenizer: Option<SharedTokenizer>,
 }
 
+/// The size above which the strategy starts, and the size at which it stops.
+#[derive(Clone, Copy)]
+struct Limits {
+    limit: u64,
+    target: u64,
+}
+
 group_strategy!(TruncationStrategy);
+bounded!(TruncationStrategy);
 
 impl TruncationStrategy {
     /// Starts above `limit` and hides groups until `target` is reached.
@@ -34,17 +43,33 @@ impl TruncationStrategy {
     ///
     /// A number is 0, or the target is above the limit.
     pub fn new(limit: u64, target: u64) -> Result<Self> {
-        let mut strategy = Self {
-            limit: 0,
-            target: 0,
+        let mut strategy = Self::to_last_groups(0);
+        strategy.set_limits(limit, target)?;
+        Ok(strategy)
+    }
+
+    /// Hides all but the newest groups. Instructions do not count, and they stay too.
+    ///
+    /// It has no numbers of its own, so [`when`](Self::when) and [`until`](Self::until) say when it starts and when it stops.
+    #[must_use]
+    pub fn to_last_groups(keep_last_groups: usize) -> Self {
+        Self {
+            limits: None,
+            keep_last: keep_last_groups,
+            bounds: Bounds::default(),
             keeps_system: true,
             keeps_first_question: false,
             by_turn: false,
             pins: Pins::default(),
             tokenizer: None,
-        };
-        strategy.set_limits(limit, target)?;
-        Ok(strategy)
+        }
+    }
+
+    /// Keeps the newest groups, also when the list is then still too long. Instructions do not count.
+    #[must_use]
+    pub fn keep_last_groups(mut self, groups: usize) -> Self {
+        self.keep_last = groups;
+        self
     }
 
     pub(super) fn set_limits(&mut self, limit: u64, target: u64) -> Result<()> {
@@ -54,8 +79,7 @@ impl TruncationStrategy {
             target <= limit,
             "compact_to must be less than or equal to max_n.",
         )?;
-        self.limit = limit;
-        self.target = target;
+        self.limits = Some(Limits { limit, target });
         Ok(())
     }
 
@@ -95,11 +119,15 @@ impl TruncationStrategy {
                 u64::try_from(groups.visible_messages()).unwrap_or(u64::MAX)
             }
         };
-        if size(groups) <= self.limit {
+        let is_long = self.limits.is_none_or(|limits| size(groups) > limits.limit);
+        if !is_long || !self.bounds.is_due(groups) {
             return;
         }
         for unit in self.units(groups) {
-            if size(groups) <= self.target {
+            let is_short = self
+                .limits
+                .is_some_and(|limits| size(groups) <= limits.target);
+            if is_short || self.bounds.is_done(groups) {
                 return;
             }
             for index in unit {
@@ -114,7 +142,16 @@ impl TruncationStrategy {
         let first_question = first_question
             .filter(|_| self.keeps_first_question)
             .map(|group| group.index());
-        let kept = [first_question, groups.last_needed()];
+        let talk = groups
+            .visible()
+            .rev()
+            .filter(|group| group.kind() != GroupKind::System);
+        let mut kept: HashSet<usize> = talk
+            .take(self.keep_last)
+            .map(|group| group.index())
+            .collect();
+        kept.extend(first_question);
+        kept.extend(groups.last_needed());
         let is_system = |index| {
             groups
                 .get(index)
@@ -126,7 +163,7 @@ impl TruncationStrategy {
             if self.keeps_system && is_system(group.index()) {
                 continue;
             }
-            let is_kept = kept.contains(&Some(group.index())) || self.pins.hold(&group);
+            let is_kept = kept.contains(&group.index()) || self.pins.hold(&group);
             if is_kept || (self.by_turn && group.has_open_call()) {
                 kept_turns.insert(group.turn());
             }

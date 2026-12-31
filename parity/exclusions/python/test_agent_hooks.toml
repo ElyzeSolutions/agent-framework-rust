@@ -1,0 +1,76 @@
+[[exclude]]
+reason = "The crate of the contract is a normal dependency here. A program that has the hooks has it too, so nothing can be missing when it runs."
+tests = [
+  "core/tests/core/test_agent_hooks.py::test_agent_hooks_middleware_importable_without_sdk",
+  "core/tests/core/test_agent_hooks.py::test_broken_sdk_installation_is_not_masked_as_missing_sdk",
+]
+
+[[exclude]]
+reason = "A chat client takes no middleware for its constructor or for one call. Only an agent and a run take a set, and a part of a set without the rest ends the run (`test_chat_seam_without_run_state_fails_closed`)."
+tests = [
+  "core/tests/core/test_agent_hooks.py::test_bundle_passed_to_chat_client_call_raises_instead_of_dropping_the_gate",
+  "core/tests/core/test_agent_hooks.py::test_bundle_passed_to_chat_client_constructor_raises_instead_of_dropping_the_gate",
+]
+
+[[exclude]]
+reason = "`MiddlewareSet` has typed lists, so a wrong member does not compile. Rust has no mark for an experimental type; the version of the crate says it."
+tests = [
+  "core/tests/core/test_agent_hooks.py::test_middleware_bundle_rejects_invalid_members",
+  "core/tests/core/test_agent_hooks.py::test_middleware_bundle_is_experimental",
+]
+
+[[exclude]]
+reason = "The arguments of a constructor in Rust are always there: `HostSession::new` takes both."
+tests = [
+  "core/tests/core/test_agent_hooks.py::test_from_emitter_factory_requires_both_arguments",
+]
+
+[[exclude]]
+reason = "Python only: a document can be any object with keys. Here a document is JSON that was read already."
+tests = [
+  "core/tests/core/test_agent_hooks.py::test_declaration_value_accepts_any_mapping",
+]
+
+[[exclude]]
+reason = "The test calls an old helper of Python's `ResponseStream`, `buffered_and_gated`, which the hooks of Python do not use any more. Here the stream of a run with hooks waits for the hooks, and the tests of `streaming` and `stream_hooks` cover it."
+tests = [
+  "core/tests/core/test_agent_hooks.py::test_gated_response_stream_applies_pending_hooks_before_the_gate_and_seals",
+  "core/tests/core/test_agent_hooks.py::test_gated_response_stream_combinator_owns_the_rederive_rule",
+  "core/tests/core/test_agent_hooks.py::test_gated_response_stream_raising_rederive_releases_nothing",
+]
+
+[[exclude]]
+reason = "Python only: a list of tools can be an iterator that is empty after the first read, or an object of the program that fails. Here it is always a `Vec<Tool>`."
+tests = [
+  "core/tests/core/test_agent_hooks.py::test_nested_one_shot_collection_survives_the_snapshot",
+  "core/tests/core/test_agent_hooks.py::test_one_shot_iterable_run_tools_survive_the_snapshot",
+  "core/tests/core/test_agent_hooks.py::test_wrapper_tools_collections_survive_the_snapshot",
+  "core/tests/core/test_agent_hooks.py::test_tools_projection_survives_hostile_tools_container",
+]
+
+[[exclude]]
+reason = "Python only: old agents keep their tools in another attribute, and a run has two ways to give tools that can say different things. Here `Agent::tools` is the only place for an agent, and both ways of a run add to one list."
+tests = [
+  "core/tests/core/test_agent_hooks.py::test_startup_snapshot_falls_back_to_legacy_tools_attribute",
+  "core/tests/core/test_agent_hooks.py::test_snapshot_and_per_call_agree_when_both_run_tool_routes_are_supplied",
+]
+
+[[exclude]]
+reason = "Different on purpose: the hooks must be the first middleware of an agent. A middleware before them is trusted, and it gets what the hooks allowed. See `docs/differences.md`."
+tests = [
+  "core/tests/core/test_agent_hooks.py::test_outer_middleware_cannot_replace_agent_hooks_release_converter",
+  "core/tests/core/test_agent_hooks.py::test_outer_result_transform_runs_before_output_verdict",
+]
+
+[[exclude]]
+reason = "Python only: an exception that is its own cause. An error in Rust owns its cause, so there is no circle."
+tests = [
+  "core/tests/core/test_agent_hooks.py::test_tool_seam_block_exception_chain_is_acyclic",
+]
+
+[[exclude]]
+reason = "Python only: a client or an agent can give back an object that is no answer. Here the type of an answer is fixed."
+tests = [
+  "core/tests/core/test_agent_hooks.py::test_unguardable_chat_result_fails_closed",
+  "core/tests/core/test_agent_hooks.py::test_unguardable_run_result_fails_closed",
+]

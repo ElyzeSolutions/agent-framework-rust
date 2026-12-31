@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "The test starts a Python sample in a Functions host with a key for a real model."
+tests = [
+  "azurefunctions/tests/integration_tests/test_06_multi_agent_orchestration_conditionals.py::TestSampleMultiAgentConditionals::test_legitimate_email",
+  "azurefunctions/tests/integration_tests/test_06_multi_agent_orchestration_conditionals.py::TestSampleMultiAgentConditionals::test_spam_email",
+]

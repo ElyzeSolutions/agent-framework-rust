@@ -130,7 +130,7 @@ impl Measured {
     pub fn get(&self, name: &str) -> Option<&str> {
         match self.attributes.get(name)? {
             AttributeValue::Text(text) => Some(text),
-            AttributeValue::Number(_) => None,
+            AttributeValue::Number(_) | AttributeValue::Flag(_) => None,
         }
     }
 

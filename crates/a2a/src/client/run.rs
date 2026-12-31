@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use a2a::{SendMessageRequest, StreamResponse, TaskState};
-use agent_framework_agent::{HistoryMode, Providers, RunEnd};
+use agent_framework_agent::{HistoryMode, Providers, finish_run};
 use agent_framework_core::types::{
     AgentResponse, AgentResponseJoiner, AgentResponseUpdate, Error, ErrorKind, Result,
 };
@@ -41,6 +41,11 @@ pub(super) async fn run(
     turn.values = request.values;
     let providers: &Providers = &agent.providers;
     providers.before_run(&mut turn, HistoryMode::AtEnd).await?;
+    // The model and the tools are on the other side. Middleware can protect something, so a run without it must not start.
+    if !turn.take_middleware().is_empty() {
+        let text = "An A2A agent has no place for the middleware of a context provider. The other agent runs the model and the tools.";
+        return Err(Error::new(ErrorKind::Middleware, text));
+    }
 
     let mut answer = Answer {
         reader: Reader {
@@ -63,11 +68,7 @@ pub(super) async fn run(
         }
     }
     let turn = turn.finish(joiner.finish()?);
-    let nothing = || Ok(());
-    providers
-        .after_run(&turn, HistoryMode::AtEnd, RunEnd::Run, &nothing)
-        .await?;
-    Ok(turn.answer)
+    finish_run(providers, turn).await
 }
 
 /// The call of a run, and what stands for the id of a question that has none.

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "parity", "versus", "versus/rust"]
+members = ["crates/*", "examples", "parity", "versus", "versus/rust"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,22 +13,31 @@ repository = "https://github.com/ElyzeSolutions/agent-framework-rust"
 [workspace.dependencies]
 agent-framework-rust-a2a = { path = "crates/a2a", version = "0.1.0" }
 agent-framework-rust-agent = { path = "crates/agent", version = "0.1.0" }
+agent-framework-rust-agent-hooks = { path = "crates/agent-hooks", version = "0.1.0" }
 agent-framework-rust-anthropic = { path = "crates/anthropic", version = "0.1.0" }
 agent-framework-rust-aws = { path = "crates/aws", version = "0.1.0" }
+agent-framework-rust-azurefunctions = { path = "crates/azurefunctions", version = "0.1.0" }
 agent-framework-rust-bedrock = { path = "crates/bedrock", version = "0.1.0" }
+agent-framework-rust-chatkit = { path = "crates/chatkit", version = "0.1.0" }
 agent-framework-rust-cohere = { path = "crates/cohere", version = "0.1.0" }
 agent-framework-rust-compaction = { path = "crates/compaction", version = "0.1.0" }
 agent-framework-rust-contentunderstanding = { path = "crates/contentunderstanding", version = "0.1.0" }
 agent-framework-rust-core = { path = "crates/core", version = "0.1.0" }
 agent-framework-rust-declarative = { path = "crates/declarative", version = "0.1.0" }
 agent-framework-rust-documentdb = { path = "crates/documentdb", version = "0.1.0" }
+agent-framework-rust-durable = { path = "crates/durable", version = "0.1.0" }
 agent-framework-rust-engine = { path = "crates/engine", version = "0.1.0" }
 agent-framework-rust-evaluation = { path = "crates/evaluation", version = "0.1.0" }
 agent-framework-rust-exporters = { path = "crates/exporters", version = "0.1.0" }
 agent-framework-rust-foundry = { path = "crates/foundry", version = "0.1.0" }
+agent-framework-rust-foundry-hosting = { path = "crates/foundry-hosting", version = "0.1.0" }
 agent-framework-rust-foundry-local = { path = "crates/foundry_local", version = "0.1.0" }
 agent-framework-rust-gemini = { path = "crates/gemini", version = "0.1.0" }
 agent-framework-rust-harness = { path = "crates/harness", version = "0.1.0" }
+agent-framework-rust-hosting = { path = "crates/hosting", version = "0.1.0", default-features = false }
+agent-framework-rust-hosting-mcp = { path = "crates/hosting-mcp", version = "0.1.0", default-features = false }
+agent-framework-rust-hosting-openai = { path = "crates/hosting-openai", version = "0.1.0", default-features = false }
+agent-framework-rust-hosting-telegram = { path = "crates/hosting-telegram", version = "0.1.0", default-features = false }
 agent-framework-rust-hyperlight = { path = "crates/hyperlight", version = "0.1.0" }
 agent-framework-rust-mcp = { path = "crates/mcp", version = "0.1.0" }
 agent-framework-rust-mem0 = { path = "crates/mem0", version = "0.1.0" }

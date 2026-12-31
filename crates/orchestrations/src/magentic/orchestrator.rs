@@ -17,9 +17,10 @@ use super::types::{
     MAGENTIC_ORCHESTRATOR_EVENT, MagenticContext, MagenticOrchestratorEvent,
     MagenticPlanReviewRequest, MagenticPlanReviewResponse, MagenticResetSignal,
 };
-use crate::conversation::{shared_answer, yield_message};
+use crate::conversation::{from_person, shared_answer, yield_message};
 use crate::input::on_input;
 use crate::invalid;
+use crate::leader::Leader;
 use crate::team::{
     GROUP_CHAT_EVENT, GroupChatEvent, GroupChatParticipantMessage, GroupChatRequestMessage,
     GroupChatResponseMessage, Team, TeamContext,
@@ -42,7 +43,7 @@ pub(super) struct Orchestrator {
     pub(super) team: Team,
     /// The participants with a handler for the reset.
     pub(super) resettable: Vec<String>,
-    pub(super) manager: Arc<dyn MagenticManager>,
+    pub(super) manager: Leader<dyn MagenticManager>,
     pub(super) limits: Limits,
     pub(super) plan_review: bool,
     pub(super) memory: Memory<Option<Task>>,
@@ -88,15 +89,26 @@ impl Orchestrator {
         let (saved, restored) = (Arc::clone(&one), Arc::clone(&one));
         let build = build
             .on_save(move || {
-                let state = saved.manager.save().map_err(BoxError::from);
+                let state = saved.manager.get().save().map_err(BoxError::from);
                 let state =
                     state.map(|state| [("manager".to_owned(), state)].into_iter().collect());
                 std::future::ready(state)
             })
             .on_restore(move |mut values| {
                 let state = values.remove("manager").unwrap_or_default();
-                std::future::ready(restored.manager.restore(state).map_err(BoxError::from))
+                std::future::ready(
+                    restored
+                        .manager
+                        .get()
+                        .restore(state)
+                        .map_err(BoxError::from),
+                )
             });
+        let forgetful = Arc::clone(&one);
+        let build = build.on_forget(move || {
+            forgetful.memory.set(None);
+            forgetful.manager.renew();
+        });
         let started = Arc::clone(&one);
         let build = on_input(build, move |messages, ctx: TaskContext| {
             let one = Arc::clone(&started);
@@ -117,7 +129,8 @@ impl Orchestrator {
                       answer: MagenticPlanReviewResponse,
                       ctx| {
                     let one = Arc::clone(&one);
-                    async move { one.take_review(&question, answer.review, &ctx).await }
+                    let review = from_person(answer.review);
+                    async move { one.take_review(&question, review, &ctx).await }
                 },
             )
             .build()
@@ -181,7 +194,8 @@ impl Orchestrator {
         }
         let mut context = MagenticContext::new(text, Arc::clone(&self.team.members));
         context.add([message]);
-        let plan = self.manager.plan(context.clone(), &ctx.cast()).await?;
+        let manager = self.manager.get();
+        let plan = manager.plan(context.clone(), &ctx.cast()).await?;
         let event = MagenticOrchestratorEvent::PlanCreated(plan.clone());
         ctx.emit(MAGENTIC_ORCHESTRATOR_EVENT, event);
         self.memory.set(Some(Task {
@@ -227,6 +241,7 @@ impl Orchestrator {
             self.go_on(ctx).await
         } else {
             // Else a second answer would give the turn to two participants.
+            // Safe in a log: `speaker` is the name of a participant.
             info!(speaker, "a participant spoke without the turn");
             Ok(())
         }
@@ -278,7 +293,8 @@ impl Orchestrator {
     }
 
     async fn make_better_plan(&self, ctx: &TaskContext) -> HandlerResult {
-        let plan = self.manager.replan(self.context()?, &ctx.cast()).await?;
+        let manager = self.manager.get();
+        let plan = manager.replan(self.context()?, &ctx.cast()).await?;
         let event = MagenticOrchestratorEvent::Replanned(plan.clone());
         ctx.emit(MAGENTIC_ORCHESTRATOR_EVENT, event);
         Ok(self.with(|task| task.plan = plan)?)
@@ -297,10 +313,8 @@ impl Orchestrator {
             }
             self.with(|task| task.context.round_count += 1)?;
             let context = self.context()?;
-            let progress = self
-                .manager
-                .create_progress_ledger(context, &ctx.cast())
-                .await;
+            let manager = self.manager.get();
+            let progress = manager.create_progress_ledger(context, &ctx.cast()).await;
             let must_begin_again = match progress {
                 Ok(progress) => {
                     let event = MagenticOrchestratorEvent::ProgressLedgerUpdated(progress.clone());
@@ -411,10 +425,8 @@ impl Orchestrator {
 
     async fn finish(&self, ctx: &TaskContext) -> HandlerResult {
         let context = self.context()?;
-        let answer = self
-            .manager
-            .prepare_final_answer(context, &ctx.cast())
-            .await?;
+        let manager = self.manager.get();
+        let answer = manager.prepare_final_answer(context, &ctx.cast()).await?;
         self.end(answer, ctx)
     }
 

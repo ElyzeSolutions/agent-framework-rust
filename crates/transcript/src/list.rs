@@ -170,6 +170,18 @@ impl MessageList {
         Some(entry)
     }
 
+    /// Keeps only the entries for which `keep` says yes, for this call only. It gets them in order, one time each.
+    pub fn retain(&mut self, mut keep: impl FnMut(&Entry) -> bool) {
+        let removed_ids = &mut self.removed_ids;
+        self.entries.retain(|entry| {
+            let stays = keep(entry);
+            if !stays {
+                removed_ids.extend(entry.message.message_id.clone());
+            }
+            stays
+        });
+    }
+
     /// Removes all entries, for this call only.
     pub fn clear(&mut self) {
         let ids = self

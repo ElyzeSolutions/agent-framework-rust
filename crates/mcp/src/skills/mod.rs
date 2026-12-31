@@ -10,14 +10,15 @@ mod guarded;
 mod index;
 mod loader;
 mod name;
+mod reason;
 mod skill;
 
-pub use catalog::{CatalogLimits, CatalogParts, McpSkillCatalog};
+pub use catalog::{CatalogCache, CatalogLimits, CatalogParts, McpSkillCatalog};
 pub use skill::McpSkill;
 
 use std::sync::Arc;
 
-use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::telemetry::{Telemetry, features, log_text, mark_feature_used};
 use agent_framework_core::types::{Content, Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, ToolContext, Values};
 use agent_framework_skills::{
@@ -28,7 +29,7 @@ use tracing::{debug, info, warn};
 use self::guarded::Guarded;
 use self::index::{Entry, Index};
 use self::loader::Limits;
-use crate::{McpError, McpServer, ServerAnswer};
+use crate::{McpError, McpServer};
 
 const INDEX: &str = "skill://index.json";
 
@@ -45,7 +46,7 @@ const INVALID_PARAMS: i64 = -32602;
 ///
 /// The source asks the server for each run. Put a [`CachingSkillsSource`](agent_framework_skills::CachingSkillsSource) around it. A
 /// skill keeps the [`Values`] of the run that found it, because it needs the sign-in of this person later. So a cache for a server with
-/// [`Credentials`](crate::Credentials) needs a key for each person.
+/// [`Credentials`](crate::Credentials) needs a key for each person; without one it keeps nothing.
 #[derive(Clone)]
 pub struct McpSkillsSource {
     server: McpServer,
@@ -171,6 +172,8 @@ impl McpSkillsSource {
             return Ok(Index::default());
         }
         Ok(Index::parse(&text).unwrap_or_else(|reason| {
+            let reason = reason.log_text(Telemetry::of(values));
+            // Safe in a log: `reason` has the words of the server only when the switch for private data is on.
             warn!(server, "Failed to parse {INDEX}: {reason}");
             Index::default()
         }))
@@ -190,7 +193,7 @@ impl McpSkillsSource {
                 values.clone(),
             )),
             Err(error) => {
-                debug!("Skipping skill '{name}': {}", error.message());
+                debug!("Skipping skill '{name}': {}", log_text(&error));
                 None
             }
         }
@@ -202,7 +205,17 @@ impl SkillsSource for McpSkillsSource {
         &'a self,
         context: &'a SkillsSourceContext,
     ) -> BoxFuture<'a, Result<Vec<Arc<dyn Skill>>>> {
-        Box::pin(self.find(&context.values))
+        Box::pin(async {
+            let (core, values) = (self.server.core(), &context.values);
+            // As for the other lists, the connection does not take the time of the list.
+            core.open(&core.connection(values).await?).await?;
+            core.in_discovery_time(self.find(values)).await
+        })
+    }
+
+    /// A skill reads with the sign-in of the run that found it.
+    fn is_personal(&self) -> bool {
+        self.server.core().settings.credentials.is_some()
     }
 }
 
@@ -213,12 +226,7 @@ fn guarded(
     context: Option<&ToolContext>,
     contents: Vec<Content>,
 ) -> Result<Vec<Content>> {
-    let answer = ServerAnswer {
-        context,
-        remote: None,
-        label,
-    };
-    server.core().settings.guarded(answer, Ok(contents))
+    server.core().guarded((context, None), label, Ok(contents))
 }
 
 /// The same for the text of a skill.

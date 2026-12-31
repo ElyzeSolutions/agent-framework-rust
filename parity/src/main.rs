@@ -5,6 +5,7 @@ mod cli;
 mod error;
 mod files;
 mod judge;
+mod log_lines;
 mod names;
 mod render;
 mod report;
@@ -55,7 +56,11 @@ fn run(arguments: &Arguments, out: &mut impl Write) -> Result<bool, Error> {
                 writeln!(out, "{tests:>6} {file}")?;
             }
         }
-        Command::Check => return show_problems(&judge::judge(root)?.problems, out),
+        Command::Check => {
+            let mut problems = judge::judge(root)?.problems;
+            problems.extend(log_lines::problems(root)?);
+            return show_problems(&problems, out);
+        }
         Command::Report {
             results,
             format,

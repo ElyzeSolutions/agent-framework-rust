@@ -1,0 +1,9 @@
+[[exclude]]
+reason = "The test starts a Python sample in a Functions host with a key for a real model."
+tests = [
+  "azurefunctions/tests/integration_tests/test_12_workflow_hitl.py::TestWorkflowHITL::test_hitl_workflow_approval",
+  "azurefunctions/tests/integration_tests/test_12_workflow_hitl.py::TestWorkflowHITL::test_hitl_workflow_rejection",
+  "azurefunctions/tests/integration_tests/test_12_workflow_hitl.py::TestWorkflowHITL::test_hitl_workflow_status_endpoint",
+  "azurefunctions/tests/integration_tests/test_12_workflow_hitl.py::TestWorkflowHITL::test_hitl_workflow_with_neutral_content",
+  "azurefunctions/tests/integration_tests/test_12_workflow_hitl.py::TestWorkflowHITL::test_hitl_notify_respond_url_matches_helper",
+]

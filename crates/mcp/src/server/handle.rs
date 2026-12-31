@@ -4,8 +4,9 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, OnceLock};
 
 use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
-use agent_framework_core::{Session, Tool, Values};
+use agent_framework_core::{Session, Tool, ToolContext, Values};
 use futures_util::future::join_all;
+use serde_json::Value;
 
 use super::catalog::{Catalog, Entry};
 use super::connection::Connection;
@@ -267,13 +268,8 @@ impl McpServer {
         };
         let called = core.call_tool(name, None, arguments, values).await?;
         let label = called.label();
-        let answer = ServerAnswer {
-            context: None,
-            remote: remote.as_deref(),
-            label: label.as_ref(),
-        };
         let contents = called.into_plain_contents(&core.settings);
-        core.settings.guarded(answer, contents)
+        core.guarded((None, remote.as_deref()), label.as_ref(), contents)
     }
 
     /// Calls a tool and gives the whole result as JSON of the protocol, also when the tool failed.
@@ -302,7 +298,8 @@ impl McpServer {
         arguments: JsonMap,
         values: &Values,
     ) -> Result<String> {
-        self.core().get_prompt(name, arguments, values).await?.0
+        let filled = self.core().get_prompt(name, None, arguments, values);
+        filled.await?.0
     }
 
     /// Reads a resource. The result is JSON of the protocol.
@@ -316,6 +313,36 @@ impl McpServer {
 }
 
 impl Core {
+    /// Shows the guard what an answer gives. `source` is the call that gets it, and the tool or the prompt that answered.
+    pub(crate) fn guarded(
+        &self,
+        source: (Option<&ToolContext>, Option<&RemoteTool>),
+        label: Option<&Value>,
+        mut contents: Result<Vec<Content>>,
+    ) -> Result<Vec<Content>> {
+        let Some(guard) = &self.settings.guard else {
+            return contents;
+        };
+        let (context, remote) = source;
+        let answer = ServerAnswer {
+            context,
+            remote,
+            label,
+            server: &self.settings.name,
+            url: self.url(),
+        };
+        guard.answer(answer, &mut contents);
+        contents
+    }
+
+    /// Scheme, host and port of an HTTP server.
+    pub(crate) fn url(&self) -> Option<&str> {
+        match self.connector.target() {
+            Target::Http { origin, .. } => Some(origin),
+            _ => None,
+        }
+    }
+
     /// The tools and prompts that the settings allow.
     pub(crate) fn visible(&self, catalog: &Catalog) -> Vec<Entry> {
         let is_allowed = |entry: &&Entry| self.settings.is_allowed(&entry.remote());

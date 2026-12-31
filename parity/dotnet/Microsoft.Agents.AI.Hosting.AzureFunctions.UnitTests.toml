@@ -1,0 +1,89 @@
+# The tests without an answer are about workflows. They stay open until the app has workflows.
+
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::ShouldWaitForResponse_OnlyHonorsTheWorkflowParameter",
+  "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::TryGetWorkflowWaitForResponse_ValidatesQueryAfterHeader",
+  "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::TryValidateWorkflowRunId_EnforcesDurableTaskContract",
+  "DurableAgentFunctionMetadataTransformerTests.cs::DurableAgentFunctionMetadataTransformerTests::Transform_AddsAgentAndHttpTriggers_ForEachAgent",
+  "DurableAgentFunctionMetadataTransformerTests.cs::DurableAgentFunctionMetadataTransformerTests::Transform_AddsTriggers_ForMultipleAgents",
+  "FunctionMetadataFactoryTests.cs::FunctionMetadataFactoryTests::CreateEntityTrigger_SetsCorrectNameAndBindings",
+  "FunctionMetadataFactoryTests.cs::FunctionMetadataFactoryTests::CreateLegacyEntityTrigger_SetsCorrectNameAndBindings",
+  "FunctionMetadataFactoryTests.cs::FunctionMetadataFactoryTests::CreateHttpTrigger_SetsCorrectNameRouteAndDefaults",
+  "FunctionMetadataFactoryTests.cs::FunctionMetadataFactoryTests::CreateHttpTrigger_RespectsCustomMethods",
+  "FunctionMetadataFactoryTests.cs::FunctionMetadataFactoryTests::CreateActivityTrigger_SetsCorrectNameAndBindings",
+  "FunctionMetadataFactoryTests.cs::FunctionMetadataFactoryTests::CreateOrchestrationTrigger_SetsCorrectNameAndBindings",
+  "FunctionMetadataFactoryTests.cs::FunctionMetadataFactoryTests::AzureFunctionsSamples_EnableHostWorkItemFilteringInHostJson",
+]
+
+[same]
+"BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::Http_FireAndForget_ReturnsAcceptedWithoutPollingAsync" = "azurefunctions/tests/test_shared_state_consumers.py::test_fire_and_forget_http_remains_202_without_state_read"
+"BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::Http_LegacySuccess_ReturnsNegotiatedResponseAsync" = "azurefunctions/tests/test_shared_state_consumers.py::test_legacy_delivery_keeps_base_values_with_http_aliases"
+"BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::Http_Unavailable_RetainsCompletionOutcomeAsync" = "azurefunctions/tests/test_shared_state_consumers.py::test_http_unavailable_preserves_receipt_outcome_and_stops_polling"
+"BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::Http_CommittedFailure_PreservesErrorDetailsAsync" = "azurefunctions/tests/test_shared_state_consumers.py::test_failed_partial_without_error_content_delivers_record_diagnostic"
+"BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::Mcp_Unavailable_ThrowsInsteadOfReturningSuccessfulTextAsync" = "azurefunctions/tests/test_shared_state_consumers.py::test_registered_agent_mcp_reports_unavailable_with_retained_outcome"
+"BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::Mcp_CommittedFailure_ThrowsWithOriginalDetailsAsync" = "azurefunctions/tests/test_shared_state_consumers.py::test_registered_agent_mcp_empty_success_and_failure_are_distinct"
+"BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::Http_TransientReadFailure_IsNotConvertedToTerminalSuccessAsync" = "azurefunctions/tests/test_shared_state_consumers.py::test_transport_read_failure_retains_bounded_retries"
+"BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::JsonSuccess_PreservesCanonicalMetadataAndValueAsync" = "azurefunctions/tests/test_shared_state_consumers.py::test_http_shared_success_delivers_snapshot_and_falsey_values"
+"BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::HttpAndMcp_FullOrBareSessionId_RoutesToExpectedEntityAndReturnsExpectedSessionIdAsync" = "azurefunctions/tests/test_entity_schema_upgrade_af.py::test_functions_http_and_mcp_keep_existing_addresses_and_version_new_sessions"
+"BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::HttpAndMcp_LegacySessionId_RoundTripsReturnedSessionIdAcrossTurnsAsync" = "azurefunctions/tests/test_entity_schema_upgrade_af.py::test_registered_http_handler_selects_new_generation_and_returns_reusable_address"
+"BuiltInFunctionsSessionIdAliasTests.cs::BuiltInFunctionsSessionIdAliasTests::TryCombineSessionIdAliases_ResolvesValue" = "azurefunctions/tests/test_app.py::TestIncomingRequestParsing::test_blank_session_identifiers_are_ignored"
+"BuiltInFunctionsSessionIdAliasTests.cs::BuiltInFunctionsSessionIdAliasTests::TryCombineSessionIdAliases_FailsOnConflict" = "azurefunctions/tests/test_app.py::TestIncomingRequestParsing::test_conflicting_session_identifiers_are_rejected"
+"BuiltInFunctionsSessionIdAliasTests.cs::BuiltInFunctionsSessionIdAliasTests::TryResolveSessionKey_ResolvesValue" = "azurefunctions/tests/test_app.py::TestIncomingRequestParsing::test_session_id_wins_over_matching_legacy_thread_id"
+"BuiltInFunctionsSessionIdAliasTests.cs::BuiltInFunctionsSessionIdAliasTests::TryResolveSessionKey_FailsOnConflict" = "azurefunctions/tests/test_app.py::TestIncomingRequestParsing::test_conflicting_session_identifiers_are_rejected"
+"BuiltInFunctionsSessionIdAliasTests.cs::BuiltInFunctionsSessionIdAliasTests::AgentRunRequest_DeserializesCamelCaseAndLegacyAliases" = "azurefunctions/tests/test_app.py::TestIncomingRequestParsing::test_conflicting_session_identifiers_are_rejected"
+"BuiltInFunctionsSessionIdAliasTests.cs::BuiltInFunctionsSessionIdAliasTests::AgentRunRequest_DeserializesLegacySessionIdOnly" = "azurefunctions/tests/test_app.py::TestIncomingRequestParsing::test_extract_legacy_session_id_from_query_params"
+"BuiltInFunctionsSessionIdAliasTests.cs::BuiltInFunctionsSessionIdAliasTests::AgentRunRequest_DeserializesLegacyAliasOnly" = "azurefunctions/tests/test_app.py::TestIncomingRequestParsing::test_extract_legacy_thread_id_from_query_params"
+"BuiltInFunctionsSessionIdAliasTests.cs::BuiltInFunctionsSessionIdAliasTests::AgentRunSuccessResponse_EmitsCamelCaseAndLegacySessionIdDuringTransition" = "azurefunctions/tests/test_shared_state_consumers.py::test_http_shared_success_delivers_snapshot_and_falsey_values"
+"BuiltInFunctionsSessionIdAliasTests.cs::BuiltInFunctionsSessionIdAliasTests::AgentRunAcceptedResponse_EmitsCamelCaseAndLegacySessionIdDuringTransition" = "azurefunctions/tests/test_shared_state_consumers.py::test_fire_and_forget_http_remains_202_without_state_read"
+"BuiltInFunctionsSessionIdAliasTests.cs::BuiltInFunctionsSessionIdAliasTests::AgentRunFailureResponse_PreservesOutcomeAndErrorMetadata" = "azurefunctions/tests/test_shared_state_consumers.py::test_http_unavailable_preserves_receipt_outcome_and_stops_polling"
+"BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::ShouldWaitForResponse_UsesHeaderThenQueryThenDefault" = "azurefunctions/tests/test_app.py::TestWaitForResponseAndCorrelationId::test_wait_for_response_query_precedence"
+"BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::TryGetAgentWaitForResponse_AcceptsCamelCaseAndLegacyQueryNames" = "azurefunctions/tests/test_app.py::TestWaitForResponseAndCorrelationId::test_wait_for_response_rejects_conflicting_alias_values"
+"BuiltInFunctionsSessionIdAliasTests.cs::BuiltInFunctionsSessionIdAliasTests::AddAgentHttpDeprecationHeaders_AddsMigrationHeadersOnlyForLegacyRequests" = "azurefunctions/tests/test_app.py::TestHttpRunRoute::test_http_run_round_trips_explicit_session_id"
+"BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::TryGetWaitTimeout_ValidatesSeconds" = "azurefunctions/tests/test_app.py::TestWaitForResponseAndCorrelationId::test_workflow_wait_timeout_seconds_rejects_invalid_values"
+"DurableAgentFunctionMetadataTransformerTests.cs::DurableAgentFunctionMetadataTransformerTests::Transform_RespectsProcessLegacyEntitiesOption" = "azurefunctions/tests/test_entity_schema_upgrade_af.py::test_functions_requires_explicit_host_filtering_configuration_acknowledgement"
+
+[[skip]]
+reason = "Python differs: the tool has no argument for the form of its answer, and .NET says in its description that only .NET has it."
+tests = [
+  "BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::Mcp_Success_PreservesLegacyTextOrExplicitJsonAsync",
+  "BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::Mcp_InvalidFormat_DoesNotDispatchAsync",
+]
+
+[[skip]]
+reason = "C# only: a token for the end of a call. In Rust a call ends when its future is dropped."
+tests = [
+  "BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::Mcp_Cancellation_ReachesDurableClientAsync",
+  "BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::Mcp_PendingUntilCancellation_DoesNotReturnEmptySuccessAsync",
+]
+
+[[skip]]
+reason = "Python differs: the app takes only the key of an id with the name of another agent, and always asks its own agent (test_handle_mcp_tool_invocation_ignores_agent_name_in_session_id)."
+tests = [
+  "BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::HttpAndMcp_MismatchedOrInvalidFullSessionId_RejectsWithoutDispatchingAsync",
+]
+
+[[skip]]
+reason = "C# only: .NET cuts the name of the workflow out of the name of the function. Here the app knows what each function does."
+tests = [
+  "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::GetWorkflowName_ReturnsCorrectName",
+  "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::GetWorkflowName_ThrowsForInvalidPattern",
+  "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::GetWorkflowName_PreservesPrefixAndSuffixInsideWorkflowName",
+  "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::GetWorkflowName_ThrowsForEmptyWorkflowName",
+  "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::RunWorkflowOrchestrationHttpTriggerAsync_StripsOnlyLeadingHttpPrefixAsync",
+]
+
+[[skip]]
+reason = "C# only: the services and the middleware in the container of the program."
+tests = [
+  "FunctionsDurableConfigurationCompositionTests.cs::FunctionsDurableConfigurationCompositionTests::ConfigureDurableAgentsAndWorkflows_RegistersBuiltInMiddlewareOnce",
+  "FunctionsDurableConfigurationCompositionTests.cs::FunctionsDurableConfigurationCompositionTests::ConfigureDurableAgentsAndWorkflows_RegistersBothMetadataTransformers",
+  "DurableTaskClientWorkflowExtensionsTests.cs::DurableTaskClientWorkflowExtensionsTests::AsWorkflowClient_ThrowsWhenDurableServicesNotConfigured",
+  "DurableTaskClientWorkflowExtensionsTests.cs::DurableTaskClientWorkflowExtensionsTests::AsWorkflowClient_ThrowsOnNullArguments",
+]
+
+[[skip]]
+reason = "Python differs: it refuses a key with an `@`, because the scheduler cannot tell it from an address (test_http_run_rejects_a_session_key_durabletask_cannot_address)."
+tests = [
+  "BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::HttpAndMcp_AtPrefixedCurrentVersionSessionKey_RoundTripsWithoutSwitchingToLegacyEntityAsync",
+]

@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "It needs a live model of Microsoft Foundry."
+tests = [
+  "foundry_hosting_invocations/tests/test_invocations_int.py::TestBasicText::test_simple_text_non_streaming",
+  "foundry_hosting_invocations/tests/test_invocations_int.py::TestBasicText::test_simple_text_streaming",
+  "foundry_hosting_invocations/tests/test_invocations_int.py::TestBasicText::test_missing_message_returns_400",
+  "foundry_hosting_invocations/tests/test_invocations_int.py::TestMultiTurn::test_two_turn_conversation",
+  "foundry_hosting_invocations/tests/test_invocations_int.py::TestMultiTurn::test_multi_turn_streaming",
+  "foundry_hosting_invocations/tests/test_invocations_int.py::TestToolCalling::test_tool_call_non_streaming",
+  "foundry_hosting_invocations/tests/test_invocations_int.py::TestToolCalling::test_tool_call_streaming",
+]

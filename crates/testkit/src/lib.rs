@@ -3,18 +3,24 @@
 //!
 //! Nothing here calls a network. The package is not published.
 
+mod acting;
 mod agent;
 mod client;
 mod confirm;
 mod faults;
+mod held;
 mod history_rule;
+mod links;
 mod logs;
 mod play;
+mod private;
 mod record;
 mod run;
 mod scripted;
 mod session;
 mod small_agent;
+#[cfg(feature = "agent")]
+mod sweep;
 mod tools;
 mod transport;
 
@@ -23,18 +29,26 @@ use agent_framework_core::types::{
     ChatResponse, ChatResponseUpdate, Content, Error, Message, Role,
 };
 
+pub use acting::{Act, ActingAgent, agent_update, text_updates};
 pub use agent::{AgentPlayed, FakeAgent, history, play_agent, restored};
 pub use client::{BROKE_OUT, FakeClient, Reply};
 pub use confirm::check_no_local_call;
 pub use faults::{Fault, Requests, StrictPairs, broken_pair};
+pub use held::{Decision, checks_output};
 pub use history_rule::check_history_rule;
+pub use links::symlink;
 pub use logs::Logs;
 pub use play::{Play, Played, in_time, options};
+pub use private::{in_another_process, sensitive_values};
 pub use record::{Line, Measured, Recorder, Recording, SpanRecord};
 pub use run::{Events, Inbox, ManualClock};
 pub use scripted::{AgentReply, ScriptedAgent};
 pub use session::{SessionLog, describe, recorded, recorded_results, reloaded, saved_history};
 pub use small_agent::TestAgent;
+#[cfg(feature = "agent")]
+pub use sweep::{
+    HistorySweep, SweptPlace, TroubledHistory, WriteTrouble, WriteTroubles, check_forgotten_calls,
+};
 pub use tools::{failing_tool, tool};
 pub use transport::{FakeTransport, HttpReply};
 

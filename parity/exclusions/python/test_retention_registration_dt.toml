@@ -1,0 +1,14 @@
+[[exclude]]
+reason = "A Python worker has settings for all of its agents, and an agent can take them over with a marker. Here each agent has its own settings."
+tests = [
+  "durabletask/tests/test_retention_registration_dt.py::test_public_inheritance_contract_is_typed_and_exported",
+  "durabletask/tests/test_retention_registration_dt.py::test_only_the_enum_inherits_a_budget",
+  "durabletask/tests/test_retention_registration_dt.py::test_per_agent_overrides_do_not_change_the_host_defaults_or_callbacks",
+]
+
+[[exclude]]
+reason = "Python looks for the one history among the providers of an agent. Here the program names its place in the session, and no provider changes."
+tests = [
+  "durabletask/tests/test_retention_registration_dt.py::test_ambiguous_history_fails_before_any_registration",
+  "durabletask/tests/test_retention_registration_dt.py::test_registration_validates_without_replacing_the_users_history_provider",
+]

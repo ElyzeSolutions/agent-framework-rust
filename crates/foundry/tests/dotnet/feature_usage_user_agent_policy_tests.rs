@@ -47,8 +47,10 @@ fn is_approved_origin_accepts_exact_and_dot_subdomain_https_foundry_origins() {
 
 #[test]
 fn is_approved_origin_rejects_http_custom_lookalike_and_unrelated_origins() {
+    // Here such a project does not exist, so no request can go there.
+    let insecure = own(&Service::new()).endpoint("http://project.services.ai.azure.com/");
+    insecure.build().unwrap_err();
     for endpoint in [
-        "http://project.services.ai.azure.com/",
         "https://services.ai.azure.com.example.com/",
         "https://projectservices.ai.azure.com/",
         "https://evilservices.ai.azure.com/",

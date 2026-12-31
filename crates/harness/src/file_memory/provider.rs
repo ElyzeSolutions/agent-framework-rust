@@ -4,6 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_agent::files::safe_name;
+use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{BoxFuture, ContextProvider, Turn};
 
@@ -115,7 +116,10 @@ impl ContextProvider for FileMemoryProvider {
             }
             // A damaged list must not stop the run. The next change writes a new one.
             let index = notes.index().await.unwrap_or_else(|error| {
-                tracing::warn!("Could not read memory index; skipping index injection: {error}");
+                tracing::warn!(
+                    "Could not read memory index; skipping index injection: {}",
+                    Telemetry::of(&turn.values).log_text(&error)
+                );
                 None
             });
             if let Some(index) = index.filter(|index| !index.trim().is_empty()) {

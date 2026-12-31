@@ -1,0 +1,146 @@
+//! The settings of an endpoint.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+
+use super::detached::DetachedRuns;
+use super::{Access, Caller, Endpoint, EventSource, Refusal, Resolver, Shared};
+use crate::ids::new_id;
+use crate::run::RunContext;
+
+/// Builds an [`Endpoint`].
+#[must_use]
+pub struct EndpointBuilder {
+    source: Arc<dyn EventSource>,
+    resolver: Option<Arc<Resolver>>,
+    is_single_user: bool,
+    default_state: JsonMap,
+    keepalive: Option<Duration>,
+    is_detached: bool,
+    max_detached: usize,
+    detached_timeout: Duration,
+    max_body: usize,
+}
+
+impl EndpointBuilder {
+    pub(super) fn new(source: Arc<dyn EventSource>) -> Self {
+        Self {
+            source,
+            resolver: None,
+            is_single_user: false,
+            default_state: JsonMap::new(),
+            keepalive: Some(Duration::from_secs(15)),
+            is_detached: false,
+            max_detached: 32,
+            detached_timeout: Duration::from_hours(1),
+            max_body: 32 * 1024 * 1024,
+        }
+    }
+
+    /// Says who the caller is, for example from the sign-in that a layer checked.
+    ///
+    /// The [scope](RunContext::scoped) of the answer divides everything: snapshots, sessions, approvals, workflows and
+    /// checkpoints. It must not be empty. The context can also carry values for the tools, and a stop token.
+    pub fn scope<F>(mut self, resolver: impl Fn(Caller) -> F + Send + Sync + 'static) -> Self
+    where
+        F: Future<Output = Result<RunContext, Refusal>> + Send + 'static,
+    {
+        self.resolver = Some(Arc::new(move |caller| Box::pin(resolver(caller))));
+        self
+    }
+
+    /// Says that all callers are one person. Never use it for callers with different rights.
+    ///
+    /// The scope is new after each start of the program. When conversations must stay, use [`scope`](Self::scope) with a
+    /// fixed text.
+    pub fn single_user(mut self) -> Self {
+        self.is_single_user = true;
+        self
+    }
+
+    /// The state for fields that neither the store nor the client has.
+    pub fn default_state(mut self, state: JsonMap) -> Self {
+        self.default_state = state;
+        self
+    }
+
+    /// How long nothing can happen until the reader gets a sign of life. The default is 15 seconds. `None` sends none.
+    ///
+    /// It is a comment of the protocol for server-sent events, not an event.
+    pub fn keepalive(mut self, time: Option<Duration>) -> Self {
+        self.keepalive = time;
+        self
+    }
+
+    /// Runs go on when the reader is gone, and the conversation is kept. Without it a run stops with its reader.
+    ///
+    /// A reader that comes back does not get the lost events. It gets the last state of the conversation with a request
+    /// without messages. While a run works, its thread takes no other run (status 409).
+    pub fn detached(mut self) -> Self {
+        self.is_detached = true;
+        self
+    }
+
+    /// How many detached runs can work at the same time. The default is 32. More requests get the status 503.
+    pub fn max_detached(mut self, max: usize) -> Self {
+        self.max_detached = max;
+        self
+    }
+
+    /// How long a run can work after its reader is gone. The default is one hour.
+    pub fn detached_timeout(mut self, timeout: Duration) -> Self {
+        self.detached_timeout = timeout;
+        self
+    }
+
+    /// The largest body in bytes. The default is 32 MiB. A larger one gets the status 413.
+    pub fn max_body(mut self, bytes: usize) -> Self {
+        self.max_body = bytes;
+        self
+    }
+
+    /// The endpoint.
+    ///
+    /// # Errors
+    ///
+    /// It is not clear who the callers are, or a limit is zero.
+    pub fn build(self) -> Result<Endpoint> {
+        let wrong = |text: &str| Err(Error::new(ErrorKind::InvalidValue, text));
+        if self.keepalive.is_some_and(|time| time.is_zero()) {
+            return wrong("keepalive_seconds must be positive or None.");
+        }
+        if self.max_detached == 0 {
+            return wrong("max_detached_runs must be greater than 0.");
+        }
+        if self.detached_timeout.is_zero() {
+            return wrong("detached_run_timeout_seconds must be positive.");
+        }
+        let access = match (self.resolver, self.is_single_user) {
+            (None, false) => {
+                return wrong(
+                    "AG-UI endpoint authorization must be explicit. Set `scope` for a program with a sign-in, or `single_user`.",
+                );
+            }
+            (Some(_), true) => {
+                return wrong(
+                    "Configure exactly one AG-UI authorization mode: `scope` or `single_user`.",
+                );
+            }
+            (Some(resolver), false) => Access::Resolver(resolver),
+            (None, true) => Access::SingleUser(format!("ag-ui:single-user:{}", new_id())),
+        };
+        let detached = self
+            .is_detached
+            .then(|| DetachedRuns::new(self.max_detached, self.detached_timeout));
+        Ok(Endpoint(Arc::new(Shared {
+            source: self.source,
+            access,
+            default_state: self.default_state,
+            keepalive: self.keepalive,
+            detached,
+            max_body: self.max_body,
+        })))
+    }
+}

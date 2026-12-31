@@ -232,6 +232,7 @@ fn inspect(arguments: &Inspection, context: &ToolContext) -> Result<Vec<Content>
         security.labels.expose(&answer, label);
         return Ok(vec![answer]);
     };
+    // Safe in a log: `integrity` and `confidentiality` are words of this crate.
     tracing::warn!(
         integrity = variable.label.integrity.as_str(),
         confidentiality = variable.label.confidentiality.as_str(),

@@ -29,6 +29,20 @@ pub trait PurviewCache: Send + Sync {
     fn remove<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<()>>;
 }
 
+impl<T: PurviewCache + ?Sized> PurviewCache for Arc<T> {
+    fn get<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<Option<Value>>> {
+        (**self).get(key)
+    }
+
+    fn set<'a>(&'a self, key: &'a str, value: Value, time: Duration) -> BoxFuture<'a, Result<()>> {
+        (**self).set(key, value, time)
+    }
+
+    fn remove<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<()>> {
+        (**self).remove(key)
+    }
+}
+
 /// The key of the scopes for this request. The person and the tenant are a part of it, but nobody can read them there.
 #[must_use]
 pub fn scopes_key(request: &ProtectionScopesRequest) -> String {

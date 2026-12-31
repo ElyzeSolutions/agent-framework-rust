@@ -159,6 +159,7 @@ dependencies = [
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
  "base64 0.22.1",
+ "futures-util",
  "http",
  "percent-encoding",
  "serde",

@@ -18,7 +18,8 @@ use crate::{PolicyCheck, PurviewFailure, PurviewSettings, Verdict};
 /// It does not see what is added inside of the run, for example by a context provider, and also not a call of a tool before the tool
 /// runs. Use [`PurviewChatPolicyMiddleware`] for them. The history of the run has the answer already when it is checked here.
 ///
-/// Add it as the last middleware: a middleware after it can change the answer again.
+/// Add it as the first middleware. The first one is the outermost one: it sees the answer after all others changed it, and nothing
+/// changes the answer after its check.
 #[derive(Clone)]
 pub struct PurviewPolicyMiddleware(Guard);
 

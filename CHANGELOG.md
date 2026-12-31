@@ -8,4 +8,5 @@
 - Evaluations: checks of answers in the program, a trait for services that score, gates for a build, and runs of an agent with test questions.
 - Settings of a client or a store from the program, a `.env` file and the environment, with secrets that no log shows.
 - Long-term memory with Mem0 as a context provider, for the platform and for a server of your own.
+- Policies of Microsoft Purview as a middleware for an agent and for model calls. A forbidden prompt does not reach the model, and a forbidden answer does not reach the reader.
 - Live texts of the Responses API say what they are for, where they belong and where they end. Texts and function calls that come only at the end of a stream arrive, and a stream in the background can go on after each event.

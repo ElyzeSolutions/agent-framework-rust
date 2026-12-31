@@ -16,6 +16,8 @@ const TIME_LIMIT: Duration = Duration::from_mins(2);
 /// Runs work that nobody waits for. The work goes on when this value is dropped.
 pub(crate) struct Jobs {
     places: Arc<Semaphore>,
+    /// The settings let at least one piece of work run. Without this, work would wait for ever.
+    can_run: bool,
     /// How much work can be open: running and waiting.
     limit: usize,
     state: watch::Sender<State>,
@@ -32,6 +34,7 @@ impl Jobs {
         let running = running.min(Semaphore::MAX_PERMITS);
         Self {
             places: Arc::new(Semaphore::new(running)),
+            can_run: running > 0,
             limit: running.saturating_add(waiting),
             state: watch::Sender::default(),
         }
@@ -39,8 +42,8 @@ impl Jobs {
 
     /// Starts work. It logs its own failures.
     pub(crate) fn start(&self, work: impl Future<Output = ()> + Send + 'static) -> Result<()> {
-        if self.places.available_permits() == 0 && self.limit == 0 {
-            let text = "No place for background jobs: the settings allow none.";
+        if !self.can_run {
+            let text = "No listeners for background jobs: the settings let none run.";
             return Err(PurviewFailure::Job.error(text));
         }
         let runtime = Handle::try_current().map_err(|error| {

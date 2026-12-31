@@ -13,8 +13,8 @@ pub(super) struct Applicable {
     pub(super) applies: bool,
     /// The service must look at the content before it goes on.
     pub(super) is_inline: bool,
-    /// What must happen in each case.
-    pub(super) actions: Vec<DlpActionInfo>,
+    /// One of these scopes forbids the content in each case.
+    pub(super) is_blocked: bool,
 }
 
 pub(super) fn applicable(
@@ -31,20 +31,10 @@ pub(super) fn applicable(
             found.applies = true;
             // A mode that this version does not know counts as inline.
             found.is_inline |= scope.execution_mode != Some(ExecutionMode::EVALUATE_OFFLINE);
-            found.actions.extend(scope.policy_actions.iter().cloned());
+            found.is_blocked |= scope.policy_actions.iter().any(DlpActionInfo::is_blocking);
         }
     }
     found
-}
-
-/// Adds the actions that are not there yet.
-pub(super) fn combine(actions: &mut Vec<DlpActionInfo>, more: Vec<DlpActionInfo>) {
-    let all = std::mem::take(actions);
-    for action in all.into_iter().chain(more) {
-        if !actions.contains(&action) {
-            actions.push(action);
-        }
-    }
 }
 
 /// `given` comes from the service. It can write the type with another start, for example with `#`.

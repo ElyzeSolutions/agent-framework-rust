@@ -24,7 +24,7 @@ use crate::{
     PurviewPolicyMiddleware, PurviewSettings, scopes_key,
 };
 use requests::{Question, requests};
-use scopes::{applicable, combine};
+use scopes::applicable;
 
 /// What a check says about messages.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -131,9 +131,8 @@ impl PurviewProcessor {
         let (requests, user_id) = requests(&question, &self.settings, &token, self.clock.wall())?;
         let mut is_blocked = false;
         for request in requests {
-            let actions = self.decide(request).await?;
             // One reason is enough. The rest of the messages goes nowhere.
-            if actions.iter().any(DlpActionInfo::is_blocking) {
+            if self.is_forbidden(request).await? {
                 is_blocked = true;
                 break;
             }
@@ -144,8 +143,7 @@ impl PurviewProcessor {
         })
     }
 
-    /// What must happen with one content.
-    async fn decide(&self, mut request: ProcessContentRequest) -> Result<Vec<DlpActionInfo>> {
+    async fn is_forbidden(&self, mut request: ProcessContentRequest) -> Result<bool> {
         let no_payment = payment_key(&request.tenant_id);
         if let Some(message) = self.cached::<String>(&no_payment).await {
             return Err(PurviewFailure::PaymentRequired.error(message));
@@ -159,35 +157,34 @@ impl PurviewProcessor {
                 // This content waits for its own decision, so it does not need the scopes.
                 warn!(%error, "the scopes of Purview are not refreshed");
             }
-            return Ok(self.process(&request, &key).await?.policy_actions);
+            return self.asks_to_block(&request, &key).await;
         };
         let found = applies(&request, &known);
         request.scope_identifier = known.scope_identifier.filter(|id| !id.is_empty());
         if !found.applies {
             self.jobs.start(self.clone().record(request.into()))?;
-            return Ok(Vec::new());
+            return Ok(false);
         }
         if !found.is_inline {
             self.jobs.start(self.clone().process_later(request, key))?;
             // The service looks at the content later, but a block that is known already counts now.
-            return Ok(found.actions);
+            return Ok(found.is_blocked);
         }
         request.process_inline = true;
-        let mut actions = self.process(&request, &key).await?.policy_actions;
-        combine(&mut actions, found.actions);
-        Ok(actions)
+        // The service gets each content, also when the answer is known already.
+        Ok(self.asks_to_block(&request, &key).await? || found.is_blocked)
     }
 
-    async fn process(
-        &self,
-        request: &ProcessContentRequest,
-        key: &str,
-    ) -> Result<ProcessContentResponse> {
+    /// Waits for the decision of the service.
+    async fn asks_to_block(&self, request: &ProcessContentRequest, key: &str) -> Result<bool> {
         let response = self.client.process_content(request).await?;
         if is_modified(request, &response) {
             self.forget(key).await;
         }
-        Ok(response)
+        Ok(response
+            .policy_actions
+            .iter()
+            .any(DlpActionInfo::is_blocking))
     }
 
     /// Reads the scopes of a person for the next messages.

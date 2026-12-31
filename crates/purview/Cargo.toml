@@ -36,6 +36,7 @@ uuid.workspace = true
 [dev-dependencies]
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-testkit.workspace = true
+futures-util.workspace = true
 tokio = { workspace = true, features = ["macros", "test-util"] }
 
 [lints]

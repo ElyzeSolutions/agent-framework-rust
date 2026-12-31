@@ -63,6 +63,23 @@ This file lists what this version does in another way on purpose.
 - `Mem0Provider::skip_failed_storage` lets a run go on when the service does not store the messages. Without it the caller gets the
   error, as in Python.
 
+## Purview
+
+- One `PurviewProcessor` makes the middleware for the agent and the one for model calls. Both share one client, one cache and one line of
+  work in the background. In Python each middleware has its own.
+- Attach the middleware first. The first middleware is always the outermost one here, so it checks what all others made of an answer.
+  In Python the last one has the final word on a stream, and the first one on a whole answer.
+- An answer of the service that is not JSON is no permission: the run fails. Python reads it as an answer without a rule, so the text gets
+  through. An answer without a body to a request that nobody waits for is fine.
+- Scopes that cannot be read are not kept. Python keeps them for hours as "no policy".
+- A failed check of an answer comes to the reader through the stream, also when the caller reads only the whole answer.
+- An error and a log line have the status of the service, but not its text, because the service can repeat what a person wrote.
+- The name of a file is checked too, and a file with a small mistake in its base64 is still read.
+- The work in the background has limits (`waiting_jobs`, `running_jobs`), as in .NET. `PurviewProcessor::shut_down` waits for the rest, so
+  no record is lost at the end of a program.
+- A value that is larger than the whole cache is not kept. In Python it stays and removes all others.
+- An id of a conversation that a header cannot have gets a new id for the request.
+
 ## OpenAI Responses client
 
 **Live texts**

@@ -1,12 +1,14 @@
 use agent_framework_core::types::JsonMap;
 use agent_framework_hosting::AgentState;
 use agent_framework_hosting_openai::AllowedOptions;
+use agent_framework_hosting_openai::chat_completions::chat_completions_to_run;
 use agent_framework_hosting_openai::responses::{
     ResponsesServer, ResponsesSettings, responses_to_run,
 };
 use agent_framework_testkit::ActingAgent;
 use serde_json::{Value, json};
 
+use crate::chat::{PATH, ask, chat_with};
 use crate::server::{site_of, text};
 use crate::site::Site;
 
@@ -59,7 +61,8 @@ async fn responses_default_run_options_factory_is_reject_request_settings() {
 #[test]
 fn responses_reject_request_settings_returns_null_when_no_settings_specified() {
     let run = responses_to_run(&map(json!({"input": "hi", "model": "gpt-4o"})), &strict()).unwrap();
-    assert_eq!(run.options, agent_framework_core::ChatOptions::default());
+    let none = agent_framework_core::ChatOptions::default();
+    assert_eq!(format!("{:?}", run.options), format!("{none:?}"));
 }
 
 #[test]
@@ -129,4 +132,65 @@ async fn responses_configured_endpoint_honors_request_settings_async() {
         .await;
     assert_eq!(text(&answer), "Hello there.");
     assert_eq!(answer["temperature"], 0.5);
+}
+
+#[tokio::test]
+async fn chat_completions_default_run_options_factory_is_reject_request_settings() {
+    let agent = ActingAgent::saying("Hello there.");
+    let mut body = ask("hello");
+    body["tools"] = json!([{"type": "function", "function": {"name": "f"}}]);
+    let site = chat_with(agent.clone(), AllowedOptions::default());
+    site.complete(&body).await;
+    assert!(agent.requests()[0].options.tools.is_empty());
+    let site = chat_with(agent, AllowedOptions::default().refuse_others());
+    assert!(site.post(PATH, &body).await.error(400).contains("tools"));
+}
+
+#[test]
+fn chat_completions_reject_request_settings_returns_null_when_no_settings_specified() {
+    let run = chat_completions_to_run(&map(ask("hi")), &strict()).unwrap();
+    let none = agent_framework_core::ChatOptions::default();
+    assert_eq!(format!("{:?}", run.options), format!("{none:?}"));
+}
+
+#[test]
+fn chat_completions_reject_request_settings_throws_when_setting_specified() {
+    for (field, value) in [
+        ("temperature", json!(0.5)),
+        ("top_p", json!(0.5)),
+        ("max_completion_tokens", json!(100)),
+        ("frequency_penalty", json!(0.5)),
+        ("presence_penalty", json!(0.5)),
+        ("seed", json!(42)),
+        ("stop", json!(["stop"])),
+        ("response_format", json!({"type": "json_object"})),
+        ("tools", json!([{}])),
+        ("tool_choice", json!("none")),
+    ] {
+        let mut body = ask("hi");
+        body[field] = value;
+        let error = chat_completions_to_run(&map(body), &strict()).unwrap_err();
+        assert_eq!(error.param.as_deref(), Some(field));
+        assert!(error.message.contains(field));
+    }
+}
+
+#[tokio::test]
+async fn chat_completions_default_endpoint_rejects_request_with_settings_async() {
+    let site = chat_with(ActingAgent::saying("Hello there."), strict());
+    let mut body = ask("hello");
+    body["temperature"] = json!(0.5);
+    let answer = site.post(PATH, &body).await;
+    assert!(answer.text.contains("invalid_request_error"));
+    assert!(answer.error(400).contains("temperature"));
+}
+
+#[tokio::test]
+async fn chat_completions_configured_endpoint_honors_request_settings_async() {
+    let agent = ActingAgent::saying("Hello there.");
+    let site = chat_with(agent.clone(), AllowedOptions::only(["temperature"]));
+    let mut body = ask("hello");
+    body["temperature"] = json!(0.5);
+    site.complete(&body).await;
+    assert_eq!(agent.requests()[0].options.temperature, Some(0.5));
 }

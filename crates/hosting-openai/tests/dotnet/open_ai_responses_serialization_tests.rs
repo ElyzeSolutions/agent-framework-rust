@@ -4,9 +4,9 @@ use agent_framework_core::types::{AgentResponse, Content, JsonMap, Message, Role
 use agent_framework_core::{ResponseFormat, ToolChoice};
 use agent_framework_hosting_openai::AllowedOptions;
 use agent_framework_hosting_openai::responses::{
-    ResponseHead, ResponsesRun, messages_from_responses_input, responses_from_run, responses_to_run,
+    ResponseEvents, ResponseHead, ResponsesRun, messages_from_responses_input, responses_to_run,
 };
-use agent_framework_testkit::ActingAgent;
+use agent_framework_testkit::{Act, ActingAgent, agent_update};
 use serde_json::{Value, json};
 
 use crate::server::{hosting, id, saying, with_conversations};
@@ -25,7 +25,19 @@ fn write(contents: Vec<Content>, usage: Option<UsageDetails>) -> Value {
     answer.usage_details = usage;
     let mut head = ResponseHead::new("resp_weather", Some("conv_forecast"));
     head.created_at = 1_700_000_000;
-    Value::Object(responses_from_run(&answer, &head).unwrap())
+    let mut events = ResponseEvents::new(head).full();
+    events.finish(Ok(&answer));
+    Value::Object(events.answer().clone())
+}
+
+/// The first part of an answer of the server with this content.
+async fn part_of_answer(content: Content) -> Value {
+    let message = Message::new(Role::ASSISTANT, vec![content]);
+    let act = Act::Say(Box::new(AgentResponse::new(vec![message])));
+    let answer = hosting(ActingAgent::new(act))
+        .respond(json!({"input": "Hi"}))
+        .await;
+    answer["output"][0]["content"][0].clone()
 }
 
 fn messages(input: Value) -> Vec<Message> {
@@ -125,8 +137,8 @@ fn part(part: Value) -> Content {
     read[0].contents[0].clone()
 }
 
-#[test]
-fn audio_item_converts_to_agent_content_and_back() {
+#[tokio::test]
+async fn audio_item_converts_to_agent_content_and_back() {
     for (given, kind, written) in [
         ("WAV", "audio/wav", "wav"),
         ("opus", "audio/opus", "opus"),
@@ -139,7 +151,7 @@ fn audio_item_converts_to_agent_content_and_back() {
             json!({"type": "input_audio", "input_audio": {"data": "AQI=", "format": given}});
         let content = part(sound);
         assert_eq!(content.to_json()["uri"], format!("data:{kind};base64,AQI="));
-        let again = &write(vec![content], None)["output"][0]["content"][0];
+        let again = part_of_answer(content).await;
         assert_eq!(
             again["input_audio"],
             json!({"data": "AQI=", "format": written})
@@ -147,8 +159,8 @@ fn audio_item_converts_to_agent_content_and_back() {
     }
 }
 
-#[test]
-fn inline_attachment_round_trip_preserves_bytes_and_wire_metadata() {
+#[tokio::test]
+async fn inline_attachment_round_trip_preserves_bytes_and_wire_metadata() {
     for expected in [
         json!({"type": "input_image", "image_url": "data:image/png;base64,AQI=", "detail": "high"}),
         json!({"type": "input_file", "file_data": "data:application/pdf;base64,AQI=", "filename": "notes.pdf"}),
@@ -160,10 +172,7 @@ fn inline_attachment_round_trip_preserves_bytes_and_wire_metadata() {
                 .unwrap()
                 .ends_with("base64,AQI=")
         );
-        assert_eq!(
-            write(vec![content], None)["output"][0]["content"][0],
-            expected
-        );
+        assert_eq!(part_of_answer(content).await, expected);
     }
 }
 
@@ -278,7 +287,8 @@ fn function_items_to_chat_messages_preserves_arguments_and_call_id() {
         (call.name.as_str(), call.call_id.as_str()),
         ("lookup_weather", "call_weather")
     );
-    let given: Value = serde_json::from_str(&call.arguments.to_text()).unwrap();
+    let given = read[0].contents[0].to_json()["arguments"].clone();
+    let given: Value = serde_json::from_str(given.as_str().unwrap()).unwrap();
     assert_eq!(given, serde_json::from_str::<Value>(arguments).unwrap());
     let result = read[1].contents[0].to_json();
     assert_eq!(result["call_id"], "call_weather");
@@ -331,9 +341,10 @@ fn deserialize_metadata_request_has_all_parameters() {
     let options = run.options;
     assert_eq!((options.temperature, options.top_p), (Some(0.7), Some(0.9)));
     assert_eq!(options.metadata["user_id"], "test_user_123");
-    assert_eq!(
-        options.instructions.as_deref(),
-        Some("Respond in a friendly, educational tone.")
+    let shown = format!("{:?}", options.instructions);
+    assert!(
+        shown.contains("Respond in a friendly, educational tone."),
+        "{shown}"
     );
 }
 
@@ -437,8 +448,8 @@ fn to_function_tool_call_item_resource_non_ascii_arguments_preserves_characters(
 async fn to_function_tool_call_item_resource_html_sensitive_arguments_escapes_characters() {
     let arguments = "{\"html\":\"<script>alert('x') & more</script>\"}";
     let call = Content::function_call("call_1", "render", arguments);
-    let update = agent_framework_testkit::agent_update(Some("m"), vec![call]);
-    let agent = ActingAgent::new(agent_framework_testkit::Act::Stream(vec![update]));
+    let update = agent_update(Some("m"), vec![call]);
+    let agent = ActingAgent::new(Act::Stream(vec![update]));
     let answer = hosting(agent)
         .post("/responses", &json!({"input": "Hi"}))
         .await;

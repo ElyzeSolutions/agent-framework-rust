@@ -50,3 +50,7 @@ required-features = ["axum"]
 [[test]]
 name = "dotnet"
 required-features = ["axum"]
+
+[[test]]
+name = "own"
+required-features = ["axum"]

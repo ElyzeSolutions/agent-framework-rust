@@ -1,4 +1,4 @@
-use agent_framework_core::types::{AgentResponse, Message, Role};
+use agent_framework_core::types::{AgentResponse, Content, Message, Role};
 use agent_framework_core::{ChatOptions, ToolRunner};
 use agent_framework_hosting_openai::AllowedOptions;
 use agent_framework_hosting_openai::responses::{
@@ -16,7 +16,8 @@ fn functions() -> AllowedOptions {
 fn to_agent_run_request_dangerous_client_function_opt_in_without_tools_returns_null_options() {
     let body = json!({"input": "Hello there"});
     let run = responses_to_run(body.as_object().unwrap(), &functions()).unwrap();
-    assert_eq!(run.options, ChatOptions::default());
+    let none = ChatOptions::default();
+    assert_eq!(format!("{:?}", run.options), format!("{none:?}"));
 }
 
 #[test]
@@ -55,7 +56,8 @@ fn get_session_store_id_both_present_prefers_previous_response_id() {
 
 #[test]
 fn write_response_renders_id_and_output_text() {
-    let answer = AgentResponse::new(vec![Message::text(Role::ASSISTANT, "Hello from the agent")]);
+    let message = Message::new(Role::ASSISTANT, vec![Content::text("Hello from the agent")]);
+    let answer = AgentResponse::new(vec![message]);
     let head = ResponseHead::new("resp_test123", Some("conv_1"));
     let payload = Value::Object(responses_from_run(&answer, &head).unwrap());
     assert_eq!(payload["id"], "resp_test123");

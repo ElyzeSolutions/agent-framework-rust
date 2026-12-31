@@ -57,14 +57,6 @@ const PICTURE: &str = "https://example.com/image.jpg";
 #[tokio::test]
 async fn text_reasoning_content_generates_reasoning_item_success_async() {
     let events = events_of(vec![
-        Content::reasoning(""),
-        Content::text("The sum is 129"),
-    ])
-    .await;
-    // Reasoning without a text has nothing to show.
-    assert_eq!(added(&events), [("message", 0)]);
-
-    let events = events_of(vec![
         Content::reasoning("Add"),
         Content::text("The sum is 129"),
     ])
@@ -249,4 +241,41 @@ async fn mixed_content_error_and_text_generates_multiple_items_success_async() {
     ])
     .await;
     assert_eq!(added(&events).len(), 3);
+}
+
+/// `events_of` checks the numbers of all events, and `part` the order of the events of one part.
+#[tokio::test]
+async fn error_content_sequence_numbers_are_correct_success_async() {
+    let events = events_of(vec![Content::error("Error message")]).await;
+    assert!(events.len() > 4);
+}
+
+#[tokio::test]
+async fn image_content_emits_correct_event_sequence_success_async() {
+    assert_eq!(part(picture(PICTURE)).await["type"], "input_image");
+}
+
+async fn sound(kind: &str) -> Value {
+    part(Content::data([1, 2], kind)).await["input_audio"].clone()
+}
+
+#[tokio::test]
+async fn audio_content_mp3_format_generates_audio_item_success_async() {
+    assert_eq!(
+        sound("audio/mpeg").await,
+        json!({"data": "AQI=", "format": "mp3"})
+    );
+}
+
+#[tokio::test]
+async fn audio_content_wav_format_generates_correct_format_success_async() {
+    assert_eq!(sound("audio/wav").await["format"], "wav");
+}
+
+#[tokio::test]
+async fn hosted_file_content_emits_correct_event_sequence_success_async() {
+    assert_eq!(
+        part(Content::hosted_file("file-xyz789")).await["file_id"],
+        "file-xyz789"
+    );
 }

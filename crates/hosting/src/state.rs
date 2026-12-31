@@ -36,6 +36,8 @@ pub struct AgentState(Arc<Inner>);
 
 struct Inner {
     name: Arc<str>,
+    /// The program gave the name. Else it is the id of the agent.
+    has_name: bool,
     source: Arc<Source>,
     store: Arc<dyn SessionStore>,
     turns: Turns<SessionKey>,
@@ -67,9 +69,9 @@ impl AgentState {
     #[must_use]
     pub fn from_shared(agent: Arc<dyn Agent>) -> Self {
         let info = agent.info();
-        let name = info.name.clone();
-        let name = name.unwrap_or_else(|| Arc::clone(&info.id));
-        Self::with_source(name, Source::Ready(agent))
+        let has_name = info.name.is_some();
+        let name = info.name.as_ref().unwrap_or(&info.id);
+        Self::with_source(Arc::clone(name), has_name, Source::Ready(agent))
     }
 
     /// An agent that the first request makes. All requests use this one. When it fails, the next request tries again.
@@ -81,7 +83,11 @@ impl AgentState {
         A: Agent + 'static,
         F: Future<Output = Result<A>> + Send + 'static,
     {
-        Self::with_source(name.into(), Source::Once(factory(make), OnceCell::new()))
+        Self::with_source(
+            name.into(),
+            true,
+            Source::Once(factory(make), OnceCell::new()),
+        )
     }
 
     /// A new agent for each run, for example with the rights of one person.
@@ -93,12 +99,13 @@ impl AgentState {
         A: Agent + 'static,
         F: Future<Output = Result<A>> + Send + 'static,
     {
-        Self::with_source(name.into(), Source::EachTime(factory(make)))
+        Self::with_source(name.into(), true, Source::EachTime(factory(make)))
     }
 
-    fn with_source(name: Arc<str>, source: Source) -> Self {
+    fn with_source(name: Arc<str>, has_name: bool, source: Source) -> Self {
         Self(Arc::new(Inner {
             name,
+            has_name,
             source: Arc::new(source),
             store: Arc::new(RecentSessions::default()),
             turns: Turns::default(),
@@ -110,6 +117,7 @@ impl AgentState {
     pub fn sessions(self, store: Arc<dyn SessionStore>) -> Self {
         Self(Arc::new(Inner {
             name: Arc::clone(&self.0.name),
+            has_name: self.0.has_name,
             source: Arc::clone(&self.0.source),
             store,
             turns: Turns::default(),
@@ -120,6 +128,12 @@ impl AgentState {
     #[must_use]
     pub fn name(&self) -> &str {
         &self.0.name
+    }
+
+    /// The name that the program gave the agent, and nothing for an agent that has only an id.
+    #[must_use]
+    pub fn given_name(&self) -> Option<&str> {
+        self.0.has_name.then(|| self.name())
     }
 
     /// The agent.
@@ -246,8 +260,23 @@ impl AgentState {
             session,
             key: key.clone(),
             store: Some(Arc::clone(&self.0.store)),
-            _turn: turn,
+            _turn: Some(turn),
         }
+    }
+
+    /// Opens a new session for one run of this owner. The store is not asked and gets nothing.
+    ///
+    /// # Errors
+    ///
+    /// The name of the agent or of the owner cannot be a part of a key.
+    pub fn passing(&self, owner: &Owner) -> Result<OpenSession> {
+        let key = self.key(owner, &new_id("run"))?;
+        Ok(OpenSession {
+            session: new_session(&key)?,
+            key,
+            store: None,
+            _turn: None,
+        })
     }
 
     /// How many conversations have a run now, or wait for one.
@@ -292,7 +321,7 @@ pub struct OpenSession {
     key: SessionKey,
     /// None: nobody wants the session after this run.
     store: Option<Arc<dyn SessionStore>>,
-    _turn: TurnGuard,
+    _turn: Option<TurnGuard>,
 }
 
 impl std::fmt::Debug for OpenSession {

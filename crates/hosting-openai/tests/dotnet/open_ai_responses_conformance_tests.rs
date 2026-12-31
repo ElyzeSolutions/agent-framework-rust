@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 use crate::server::{id, kinds, of, site_of, streamed, text};
 use crate::site::Site;
 
-/// The agent says this. The server lets all options through.
-pub fn speaking(contents: Vec<Content>) -> (Site, ActingAgent) {
+/// An agent that says this, word by word, and counts 13 and 30 tokens.
+pub fn speaker(contents: Vec<Content>) -> ActingAgent {
     let usage = UsageDetails::new()
         .with(UsageDetails::INPUT, 13)
         .with(UsageDetails::OUTPUT, 30)
@@ -27,10 +27,15 @@ pub fn speaking(contents: Vec<Content>) -> (Site, ActingAgent) {
             None => vec![content],
         });
     let mut updates: Vec<AgentResponseUpdate> = pieces
-        .map(|content| agent_update(Some("m"), vec![content]))
+        .map(|content| agent_update(None, vec![content]))
         .collect();
-    updates.push(agent_update(Some("m"), vec![Content::usage(usage)]));
-    let agent = ActingAgent::new(Act::Both(updates, Box::new(answer)));
+    updates.push(agent_update(None, vec![Content::usage(usage)]));
+    ActingAgent::new(Act::Both(updates, Box::new(answer)))
+}
+
+/// The agent says this. The server lets all options through.
+pub fn speaking(contents: Vec<Content>) -> (Site, ActingAgent) {
+    let agent = speaker(contents);
     let settings = ResponsesSettings {
         allowed: AllowedOptions::all(),
         ..ResponsesSettings::default()

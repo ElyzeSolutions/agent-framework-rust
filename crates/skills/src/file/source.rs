@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use agent_framework_core::BoxFuture;
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::Result;
 use tracing::{debug, error, warn};
 
@@ -137,6 +138,7 @@ impl SkillsSource for FileSkillsSource {
         &'a self,
         _: &'a SkillsSourceContext,
     ) -> BoxFuture<'a, Result<Vec<Arc<dyn Skill>>>> {
+        mark_feature_used(features::FILE_SKILLS_SOURCE);
         let settings = Arc::clone(&self.0);
         Box::pin(blocking(move || Ok(settings.load())))
     }

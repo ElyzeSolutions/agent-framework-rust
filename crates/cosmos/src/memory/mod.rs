@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Result, Role};
 use agent_framework_core::{BoxFuture, ContextProvider, FinishedTurn, Session, Turn};
 use serde_json::Value;
@@ -268,6 +269,7 @@ impl ContextProvider for CosmosMemory {
     }
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::AZURE_COSMOS_MEMORY);
         Box::pin(async move {
             self.recall(turn).await;
             Ok(())
@@ -275,6 +277,7 @@ impl ContextProvider for CosmosMemory {
     }
 
     fn after_run<'a>(&'a self, turn: &'a FinishedTurn) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::AZURE_COSMOS_MEMORY);
         Box::pin(async move {
             if let Err(error) = self.remember(turn).await {
                 tracing::warn!(%error, "Failed to store conversation turns");

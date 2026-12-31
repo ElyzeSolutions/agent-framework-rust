@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "Python marks this test as one that fails: the executor does not clear the conversation id of the service. The Rust version does the same."
+tests = [
+    "core/tests/workflow/test_full_conversation.py::test_run_request_with_full_history_clears_service_session_id",
+]

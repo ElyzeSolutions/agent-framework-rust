@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::transcript::{Origin, Transcript};
 use agent_framework_core::{
     BoxFuture, Clock, CompactionStrategy, HistoryStore, Session, SystemClock,
@@ -260,6 +261,7 @@ impl HistoryStore for VectorHistory {
     }
 
     fn load<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Result<Vec<Message>>> {
+        mark_feature_used(features::VECTOR_STORE_HISTORY_PROVIDER);
         Box::pin(async move { self.compacted(self.messages(session).await?).await })
     }
 
@@ -268,6 +270,7 @@ impl HistoryStore for VectorHistory {
         session: &'a Session,
         messages: &'a [Message],
     ) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::VECTOR_STORE_HISTORY_PROVIDER);
         Box::pin(self.write(session, messages))
     }
 }

@@ -1,3 +1,4 @@
+use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::{
     ChatResponseUpdate, ContentKind, FinishReason, MergeMode, Role, UsageDetails,
 };
@@ -35,9 +36,11 @@ async fn test_get_response_invokes_bedrock_runtime() {
         max_tokens: Some(32),
         ..ChatOptions::default()
     };
+    let process = FreshProcess::start();
     let response = whole(&client, ChatRequest::new(messages, options))
         .await
         .unwrap();
+    assert_eq!(process.token(), Some(format!("v1.{:x}", 1_u128 << 58)));
 
     let calls = service.calls();
     assert_eq!(calls.len(), 1);

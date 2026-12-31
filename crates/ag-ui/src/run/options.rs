@@ -7,6 +7,7 @@ use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{BoxFuture, Session};
 use schemars::JsonSchema;
 
+use crate::a2ui::A2ui;
 use crate::predict::PredictState;
 use crate::snapshots::SnapshotStore;
 
@@ -52,6 +53,7 @@ pub struct AgUiOptions {
     pub(crate) trusts_instructions: bool,
     pub(crate) protected_keys: Vec<String>,
     pub(crate) start_conversation: Option<StartConversation>,
+    pub(crate) a2ui: Option<A2ui>,
 }
 
 impl Default for AgUiOptions {
@@ -89,6 +91,7 @@ impl AgUiOptions {
             trusts_instructions: false,
             protected_keys: Vec::new(),
             start_conversation: None,
+            a2ui: None,
         }
     }
 
@@ -190,6 +193,15 @@ impl AgUiOptions {
     /// must not give it instructions, so these messages are left out. Say yes only when your own program makes the requests.
     pub const fn trust_client_instructions(mut self, is_on: bool) -> Self {
         self.trusts_instructions = is_on;
+        self
+    }
+
+    /// Lets the agent design surfaces for the screen. A request can say no with `injectA2UITool: false` in its `forwardedProps`, and
+    /// it can name the tool of the client that the one of the server replaces. An agent that makes surfaces already stays as it is.
+    ///
+    /// The messages at the end of such a run are not sent again: they would change the order of the surfaces on the screen.
+    pub fn a2ui(mut self, settings: A2ui) -> Self {
+        self.a2ui = Some(settings);
         self
     }
 

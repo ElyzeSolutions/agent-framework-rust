@@ -32,8 +32,8 @@ fn call_of(approval: &Approval, arguments: &JsonMap) -> Content {
     call
 }
 
-/// The id of the request in the session.
-fn request_id(approval: &Approval) -> &str {
+/// The id of the request in the session, or in the workflow that asked.
+pub(super) fn request_id(approval: &Approval) -> &str {
     let id = approval.question.request_id.as_ref();
     id.unwrap_or(&approval.active_id)
 }
@@ -43,10 +43,11 @@ fn is_replacement(approval: &Approval) -> bool {
     approval.question.server_label.is_none() && approval.active_id != approval.question.interrupt_id
 }
 
-/// The decision for the agent.
-pub(super) fn response(verdict: &Verdict) -> Content {
+/// The decision for the agent. `keeps_questions`: the agent is a workflow, and it knows only the ids of its requests.
+pub(super) fn response(verdict: &Verdict, keeps_questions: bool) -> Content {
     let approval = &verdict.approval;
-    let has_own_id = approval.question.server_label.is_some() || is_replacement(approval);
+    let has_own_id =
+        keeps_questions || approval.question.server_label.is_some() || is_replacement(approval);
     let id = if has_own_id {
         request_id(approval)
     } else {
@@ -69,6 +70,7 @@ fn write_question(record: &mut JsonMap, verdict: &Verdict) {
     let approval = &verdict.approval;
     let id = request_id(approval);
     let mut request = Content::approval_request(id, call_of(approval, &verdict.arguments));
+    request = request.with_forced_arguments(approval.question.forced_arguments.clone());
     if is_replacement(approval) {
         request = request.with_property(REPLACEMENT, true);
     }

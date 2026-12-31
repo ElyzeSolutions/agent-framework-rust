@@ -15,6 +15,7 @@ mod answer;
 mod round;
 mod rule;
 mod state;
+mod taken;
 
 use std::sync::Arc;
 
@@ -37,6 +38,10 @@ type AutoRule = Arc<dyn Fn(&FunctionCall) -> BoxFuture<'static, bool> + Send + S
 /// A rule matches the **name** of a tool. So no two tools of an agent that come from different places, for example from an MCP server,
 /// may have the same name: the second one would have the rights of the first one. The rules belong to the session. All callers that
 /// share it share its approvals.
+///
+/// An argument that the program sets, for example with `force_values` of an MCP server, has in the call the value that the model wrote. The
+/// tool does not take it, so no rule may trust it. Show a person the request with
+/// [`Content::shown_call`](agent_framework_core::types::Content::shown_call): there the value is the text "set by the program".
 ///
 /// ```
 /// use agent_framework_core::MiddlewareSet;

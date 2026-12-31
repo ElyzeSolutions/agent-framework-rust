@@ -1,6 +1,7 @@
 //! A client of a model.
 
 use std::borrow::Cow;
+use std::sync::Arc;
 
 use agent_framework_transcript::MessageList;
 use agent_framework_types::{ChatResponse, ChatResponseUpdate, Result};
@@ -106,5 +107,28 @@ pub trait ChatClient: Send + Sync {
     /// programs need no `close`. A second call does nothing, and the default does nothing at all.
     fn close(&self) -> BoxFuture<'_, Result<()>> {
         Box::pin(std::future::ready(Ok(())))
+    }
+}
+
+/// A client that several parts share is a client too.
+impl<T: ChatClient + ?Sized> ChatClient for Arc<T> {
+    fn info(&self) -> &ClientInfo {
+        (**self).info()
+    }
+
+    fn respond(&self, request: ChatRequest) -> ChatStream {
+        (**self).respond(request)
+    }
+
+    fn web_search_tool(&self) -> Option<Tool> {
+        (**self).web_search_tool()
+    }
+
+    fn shell_tool(&self, tool: Tool) -> Result<Option<Tool>> {
+        (**self).shell_tool(tool)
+    }
+
+    fn close(&self) -> BoxFuture<'_, Result<()>> {
+        (**self).close()
     }
 }

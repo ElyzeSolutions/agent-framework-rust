@@ -76,7 +76,6 @@ fn test_resolve_contained_path_reports_runtime_resolve_failures() {
 }
 
 /// The workspace has a link, so nothing is copied.
-#[cfg(unix)]
 fn refuses(place: &Place, link: &str) {
     let error = Input::scan(Some(&place.workspace), &[], MOST).unwrap_err();
     let error = error.to_string();
@@ -84,12 +83,10 @@ fn refuses(place: &Place, link: &str) {
     assert!(error.contains(text) && error.contains(link), "{error}");
 }
 
-#[cfg(unix)]
 fn link(target: &Path, link: &Path) {
-    std::os::unix::fs::symlink(target, link).unwrap();
+    agent_framework_testkit::symlink(target, link).unwrap();
 }
 
-#[cfg(unix)]
 #[test]
 fn test_populate_input_dir_rejects_symlink_to_file_outside_workspace() {
     let place = place();
@@ -100,7 +97,6 @@ fn test_populate_input_dir_rejects_symlink_to_file_outside_workspace() {
     refuses(&place, "link.txt");
 }
 
-#[cfg(unix)]
 #[test]
 fn test_populate_input_dir_rejects_symlinked_directory_outside_workspace() {
     let place = place();
@@ -111,7 +107,6 @@ fn test_populate_input_dir_rejects_symlinked_directory_outside_workspace() {
     refuses(&place, "linked_dir");
 }
 
-#[cfg(unix)]
 #[test]
 fn test_populate_input_dir_rejects_nested_symlinks() {
     let place = place();
@@ -124,7 +119,6 @@ fn test_populate_input_dir_rejects_nested_symlinks() {
     refuses(&place, "real_sub/link.txt");
 }
 
-#[cfg(unix)]
 #[test]
 fn test_path_tree_signature_rejects_symlinks() {
     // The look at the files that decides about a new sandbox is the same one that refuses links. A link that comes later is refused too.
@@ -141,7 +135,6 @@ fn test_path_tree_signature_rejects_symlinks() {
     assert!(!place.input.join("real.txt").exists());
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn test_path_tree_signature_walks_through_symlinked_root() {
     let place = place();

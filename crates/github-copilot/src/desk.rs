@@ -111,6 +111,15 @@ impl Desk {
         self.state().running > 0
     }
 
+    /// The arguments that the program sets in this call of a tool of the framework.
+    pub(crate) fn forced(&self, call: &FunctionCall) -> impl Iterator<Item = &str> {
+        let tool = self.own(&call.name).filter(|_| !call.hosted);
+        let forced = tool
+            .into_iter()
+            .flat_map(|tool| &tool.spec().forced_arguments);
+        forced.map(String::as_str)
+    }
+
     fn own(&self, name: &str) -> Option<&Tool> {
         self.tools.iter().find(|tool| tool.name() == name)
     }

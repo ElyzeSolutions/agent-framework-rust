@@ -4,9 +4,13 @@ use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
-use agent_framework_hyperlight::{SandboxError, SandboxLimits};
+#[cfg(unix)]
+use agent_framework_hyperlight::SandboxError;
+use agent_framework_hyperlight::SandboxLimits;
 
-use crate::common::{Fake, details, eventually, execute, provider, raised, said, texts};
+use crate::common::{Fake, details, eventually, execute, provider, said};
+#[cfg(unix)]
+use crate::common::{raised, texts};
 use crate::helpers::{Gate, files, usual, with_folder};
 
 fn report() -> Vec<(&'static str, Vec<u8>)> {

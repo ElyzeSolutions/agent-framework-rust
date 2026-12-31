@@ -41,6 +41,15 @@ pub(crate) fn is_hosted(call: &Content) -> bool {
             .is_some_and(|label| !label.is_empty())
 }
 
+/// The arguments that a person can change: all without the ones that the program sets.
+pub(crate) fn own_arguments(request: &Content, arguments: &JsonMap) -> JsonMap {
+    let mut own = arguments.clone();
+    for name in request.forced_arguments() {
+        own.remove(name);
+    }
+    own
+}
+
 impl EventWriter {
     pub(super) fn write_approval(
         &mut self,
@@ -48,12 +57,15 @@ impl EventWriter {
         request: &ApprovalRequest,
         events: &mut Vec<Event>,
     ) {
-        let Some(call) = request.function_call.as_function_call() else {
+        // An argument that the program sets has a text in place of its value, so nobody approves a value that does not go out.
+        let shown = content.shown_call();
+        let Some(call) = shown.as_deref().and_then(Content::as_function_call) else {
             tracing::warn!("an approval request has no call; it is left out");
             return;
         };
         let arguments = call.arguments_map();
-        let predicted = self.prediction.values_of(&call.name, &arguments);
+        let own = own_arguments(content, &arguments);
+        let predicted = self.prediction.values_of(&call.name, &own);
         if !predicted.is_empty() {
             self.state.extend(predicted);
             events.push(self.state_event());
@@ -71,7 +83,7 @@ impl EventWriter {
         ));
         if let Some(id) = id {
             // The service checks its own arguments, so nobody can change them here.
-            let known = (!is_hosted(&request.function_call)).then_some(&arguments);
+            let known = (!is_hosted(&request.function_call)).then_some(&own);
             self.interrupts.push(approval_interrupt(&id, call, known));
         }
         if self.confirms {

@@ -109,7 +109,7 @@ impl HostCalls {
 /// # Errors
 ///
 /// The error must stop the whole run.
-pub fn host_failure(error: ToolError, is_detailed: bool) -> Result<HostFailure, ToolError> {
+pub(crate) fn host_failure(error: ToolError, is_detailed: bool) -> Result<HostFailure, ToolError> {
     match error {
         ToolError::Abort(_) => Err(error),
         error if is_detailed => Ok(describe(&error)),

@@ -10,6 +10,7 @@ mod error;
 mod exposed;
 mod function;
 mod json;
+mod limits;
 mod list;
 mod output;
 mod parts;
@@ -21,6 +22,7 @@ mod source;
 mod spec;
 mod trace;
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::num::NonZeroU32;
 use std::sync::Arc;
@@ -108,6 +110,8 @@ pub struct ToolSpec {
     pub kind: Option<String>,
     /// Beside others, or alone.
     pub execution: Execution,
+    /// A call also runs while another call of the same answer waits for the host, see [`Tool::immediate`].
+    pub is_immediate: bool,
     /// The call counts for the limit of tool calls of a run.
     pub counts: bool,
     /// The most calls in the life of the tool.
@@ -122,6 +126,10 @@ pub struct ToolSpec {
     pub effect: ToolEffect,
     /// The most tokens of one result for the model. `None` is no limit.
     pub result_limit: Option<NonZeroU32>,
+    /// The arguments that the program sets in each call, whatever the model or a person writes. The loop does not set them, the code of the
+    /// tool does. A person who must say yes sees that the program sets them, see
+    /// [`Content::shown_call`](agent_framework_types::Content::shown_call).
+    pub forced_arguments: BTreeSet<String>,
     /// JSON of the program. The model never sees it.
     pub additional_properties: JsonMap,
 }

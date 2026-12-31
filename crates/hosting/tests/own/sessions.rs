@@ -221,3 +221,23 @@ fn a_server_can_ask_whether_the_agent_has_a_name() {
     let agent = agent.with_info(|info| info.name = Some("a".into()));
     assert_eq!(AgentState::new(agent).given_name(), Some("a"));
 }
+
+#[tokio::test]
+async fn many_sessions_of_one_person_keep_the_one_of_another() {
+    let limits = ShelfLimits {
+        entries: 3,
+        idle: None,
+    };
+    let store: Arc<dyn agent_framework_agent::SessionStore> = Arc::new(RecentSessions::new(limits));
+    let helper = AgentState::new(ActingAgent::saying("ok")).sessions(Arc::clone(&store));
+    assert_eq!(run(&helper, "ben", "chat").await.unwrap(), 1);
+    // Another agent with the same store does not make ana another person.
+    for agent in ["one", "two"] {
+        let agent = ActingAgent::saying("ok").with_info(|info| info.name = Some(agent.into()));
+        let state = AgentState::new(agent).sessions(Arc::clone(&store));
+        for id in ["1", "2", "3"] {
+            run(&state, "ana", id).await.unwrap();
+        }
+    }
+    assert_eq!(run(&helper, "ben", "chat").await.unwrap(), 2);
+}

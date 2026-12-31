@@ -11,7 +11,7 @@ use tracing::warn;
 use super::{Caller, Runs, SESSION, WorkflowResult, WorkflowRun, WorkflowStream};
 use crate::agent::RUN_VALUES;
 use crate::board::RunFacts;
-use crate::runner::{Progress, RunnerContext, restore_error};
+use crate::runner::{Progress, RunnerContext, restore_error, show_while};
 use crate::spans::Work;
 use crate::{
     CheckpointStorage, DataType, DataValue, ErrorDetails, RequestInfo, RunState, RunValues,
@@ -86,10 +86,10 @@ impl Drop for Hold {
 }
 
 /// A workflow has one run at a time. The turn ends also when the run is dropped.
-struct Turn(Workflow);
+pub(crate) struct Turn(Workflow);
 
 impl Turn {
-    fn take(workflow: &Workflow, caller: &Caller) -> Result<Self> {
+    pub(crate) fn take(workflow: &Workflow, caller: &Caller) -> Result<Self> {
         let mut progress = workflow.0.engine.progress();
         // Only an agent runs for a session, and it holds the workflow.
         let is_holder = matches!(caller, Caller::Session(_));
@@ -135,6 +135,7 @@ impl Drive {
             streaming,
             tools: run.tools.clone(),
             values: run.take_run_values(inner.settings.telemetry.as_ref()),
+            options: run.options.clone(),
             designation: Arc::clone(&inner.designation),
             sensitive: inner.settings.sensitive,
             hidden: inner.settings.hidden,
@@ -263,7 +264,12 @@ impl Drive {
             self.read_answers()?
         };
         if !self.run.cancelled.is_empty() {
-            self.cancel().await?;
+            let gone = self.cancelled();
+            // They close before the reader gets an event. A checkpoint can have brought them back, and nobody may see them now.
+            for request in &gone {
+                self.context.board.close_request(&request.request_id);
+            }
+            show_while(self.cancel(gone), &self.context, out).await?;
         }
         if !answers.is_empty() {
             for message in answers {
@@ -366,32 +372,10 @@ impl Drive {
                 Error::new(ErrorKind::InvalidValue, text)
             })?;
             let answer = fit_answer(answer, &request.response_type);
-            let message = WorkflowMessage::answer(request.clone(), answer);
-            self.check_answer(id, &message)?;
-            messages.push(message);
+            self.workflow().check_reply(request, &answer)?;
+            messages.push(WorkflowMessage::answer(request.clone(), answer));
         }
         Ok(messages)
-    }
-
-    fn check_answer(&self, id: &str, message: &WorkflowMessage) -> Result<()> {
-        let Some(request) = &message.request else {
-            return Ok(());
-        };
-        let (found, wanted) = (message.data.data_type(), &request.response_type);
-        let graph = self.workflow().graph();
-        let readable = match graph.executor(&request.source_executor_id) {
-            Some(executor) if executor.can_answer(request.data.data_type(), wanted) => {
-                executor.can_handle(message)
-            }
-            // Nobody reads the answer, so only its type counts.
-            _ => true,
-        };
-        if found.can_fit(wanted) && readable {
-            return self.workflow().check_answer(request, &message.data);
-        }
-        let text =
-            format!("Response type mismatch for request ID {id}: expected {wanted}, got {found}");
-        Err(Error::new(ErrorKind::InvalidValue, text))
     }
 
     /// The requests to take back. A model cannot go on when one of its calls for a computer has no screen, so the other requests of the
@@ -413,9 +397,9 @@ impl Drive {
         requests
     }
 
-    async fn cancel(&self) -> Result<()> {
-        for request in self.cancelled() {
-            self.context.board.close_request(&request.request_id);
+    /// Tells the executors which of their requests nobody will answer.
+    async fn cancel(&self, gone: Vec<RequestInfo>) -> Result<()> {
+        for request in gone {
             let graph = self.workflow().graph();
             if let Some(executor) = graph.executor(&request.source_executor_id) {
                 let context = &self.context;

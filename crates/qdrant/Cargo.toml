@@ -7,13 +7,23 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-qdrant"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "qdrant", "vector"]
+categories = ["artificial-intelligence", "database"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_qdrant"
 
+[features]
+default = ["reqwest"]
+# The ready transport that sends with reqwest. Without it, the program brings a transport.
+reqwest = ["agent-framework-rust-transport/reqwest"]
+
 [dependencies]
 agent-framework-rust-core.workspace = true
-agent-framework-rust-transport.workspace = true
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
 agent-framework-rust-types.workspace = true
 agent-framework-rust-vectors = { workspace = true, features = ["http"] }
 http.workspace = true

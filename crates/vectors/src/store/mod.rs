@@ -33,7 +33,7 @@
 //! 8. Cut a big batch into the parts that the service takes. When a later part fails, say in the error how many records are written:
 //!    [`partly_written`] does it.
 //! 9. Read the provider options with [`read_options`](crate::read_options), so that a wrong name is an error.
-//! 10. Run the [conformance tests](crate::conformance) (feature `conformance`).
+//! 10. Run the tests in the module `conformance` (feature `conformance`).
 
 mod batch;
 mod capabilities;

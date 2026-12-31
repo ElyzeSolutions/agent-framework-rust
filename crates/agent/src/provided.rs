@@ -7,7 +7,7 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, ContentKind, Error, ErrorKind, Message, Result,
 };
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, BoxFuture, ChatOptions, ContextProvider, RunRequest,
+    Agent, AgentInfo, AgentStream, BoxFuture, ChatOptions, ContextProvider, OwnState, RunRequest,
     StreamWatch, Tool, Turn,
 };
 
@@ -88,6 +88,10 @@ impl Agent for ProvidedAgent {
     fn provider_keys(&self) -> Vec<String> {
         let own = self.providers.iter().map(|one| one.id().to_owned());
         self.next.provider_keys().into_iter().chain(own).collect()
+    }
+
+    fn own_state(&self) -> Option<&dyn OwnState> {
+        self.next.own_state()
     }
 
     fn runs_middleware(&self) -> bool {

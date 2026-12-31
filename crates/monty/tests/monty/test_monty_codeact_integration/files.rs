@@ -58,10 +58,10 @@ async fn test_workspace_root_writes_are_captured_as_content() {
     assert_eq!(text.unwrap(), "result-payload");
 }
 
-#[cfg(unix)]
 mod links {
-    use std::os::unix::fs::symlink;
     use std::path::PathBuf;
+
+    use agent_framework_testkit::symlink;
 
     use super::*;
 

@@ -63,3 +63,8 @@ pub use block::blocked;
 pub use declaration::DeclaredHooks;
 pub use session::HostSession;
 pub use settings::AgentHooks;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

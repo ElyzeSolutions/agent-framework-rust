@@ -203,8 +203,8 @@ impl McpServerBuilder {
     /// to the server. For a name that is in [`extra_arguments`](Self::extra_arguments) too, the same is true for tools that do not
     /// declare it. A name that is in [`forward_values`](Self::forward_values) too follows the rule here.
     ///
-    /// The model still sees the argument in the schema, and a person who approves the call sees what the model wrote, not the value that
-    /// goes out. The server gets the value as an argument, so it is only as safe as the way to the server.
+    /// The model still sees the argument in the schema. A person who approves the call sees the name of the argument and the text
+    /// [`SET_BY_THE_PROGRAM`](agent_framework_core::types::SET_BY_THE_PROGRAM), not the value: it can be private. The server gets the value as an argument, so it is only as safe as the way to the server.
     pub fn force_values<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Self {
         let names = names.into_iter().map(Into::into);
         self.settings.arguments.forced.extend(names);

@@ -109,7 +109,10 @@ impl SnapshotBuilder {
     }
 
     /// The messages until now, without the ones that are still open.
-    #[expect(dead_code, reason = "only workflows will read it")]
+    #[cfg_attr(
+        not(feature = "workflows"),
+        expect(dead_code, reason = "only workflows read it")
+    )]
     pub(crate) fn messages(&self) -> &[JsonMap] {
         &self.messages
     }

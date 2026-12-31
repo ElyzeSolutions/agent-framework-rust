@@ -19,7 +19,7 @@ use crate::predict::{PredictState, Prediction};
 use crate::protocol::{Event, EventKind};
 use flow::{Calls, OpenText, Reasoning, Segments, ToolMessage};
 
-pub(crate) use approval::{interrupt_id, is_hosted, is_replacement};
+pub(crate) use approval::{interrupt_id, is_hosted, is_replacement, own_arguments};
 pub(crate) use interrupt::approval_interrupt;
 pub use interrupt::{canonical_interrupt, run_finished};
 pub(crate) use results::ScreenResult;

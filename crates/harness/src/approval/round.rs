@@ -10,6 +10,7 @@ use futures_util::StreamExt as _;
 
 use super::answer::without_scope;
 use super::state::{OneBudget, State, request_id};
+use super::taken::Taken;
 use super::{ToolApproval, ToolApprovalRule};
 use crate::rounds::{Keep, Opened, Rounds, Total};
 
@@ -23,7 +24,7 @@ pub(super) async fn run(
     drop(state.session.begin_run()?);
     let mut input = take_answers(&state, std::mem::take(&mut rounds.request.input))?;
     approve_queue(&approval, &state, &rounds).await?;
-    if let Some(mut request) = state.next_request()? {
+    if let Some(mut request) = state.next_request(&mut input)? {
         // The model hears nothing before each request has an answer.
         without_scope(&mut request);
         let message = Message::new(Role::ASSISTANT, vec![request]);
@@ -38,12 +39,15 @@ pub(super) async fn run(
         Delivery::Whole => Keep::Last,
     });
     loop {
-        let taken = state.take_answers()?;
-        if !taken.answers.is_empty() {
-            input.insert(0, Message::new(Role::USER, taken.answers.clone()));
-        }
-        let opened = rounds.open(std::mem::take(&mut input)).await?;
-        let (answer, goes_on) = finish(&approval, &state, &mut rounds, opened).await?;
+        let mut taken = state.take(rounds.metadata().get().cloned())?;
+        let mut messages = taken.messages();
+        messages.append(&mut input);
+        let end = match rounds.open(messages).await {
+            Ok(opened) => finish(&approval, &state, &mut rounds, opened, &mut taken).await,
+            Err(error) => Err(error),
+        };
+        let (answer, goes_on) =
+            end.inspect_err(|error| taken.has_failed(error, rounds.stop_token()))?;
         drop(taken);
         total.add(answer);
         if !goes_on {
@@ -53,8 +57,11 @@ pub(super) async fn run(
 }
 
 /// Takes the answers of the caller out of the messages. Nobody else decides whether they count.
+///
+/// What stands beside a new answer goes into the session together with it: when the run breaks, both are there or none.
 fn take_answers(state: &State, input: Vec<Message>) -> Result<Vec<Message>> {
     let mut rest = Vec::with_capacity(input.len());
+    let (mut has_answers, mut has_new) = (false, false);
     for mut message in input {
         let is_answer = |content: &Content| content.as_approval_response().is_some();
         if !message.contents.iter().any(is_answer) {
@@ -64,12 +71,20 @@ fn take_answers(state: &State, input: Vec<Message>) -> Result<Vec<Message>> {
         let contents = std::mem::take(&mut message.contents);
         let (answers, others): (Vec<_>, Vec<_>) = contents.into_iter().partition(is_answer);
         for answer in &answers {
-            state.collect(answer)?;
+            has_answers = true;
+            has_new |= state.collect(answer)?;
         }
         if !others.is_empty() {
             message.contents = others;
             rest.push(message);
         }
+    }
+    if has_new {
+        state.keep_input(rest)?;
+        return Ok(Vec::new());
+    }
+    if has_answers {
+        return state.without_waiting(rest);
     }
     Ok(rest)
 }
@@ -125,8 +140,10 @@ async fn finish(
     state: &State,
     rounds: &mut Rounds,
     opened: Opened,
+    taken: &mut Taken,
 ) -> Result<(AgentResponse, bool)> {
     let Some(mut reply) = opened.reply else {
+        taken.is_answered();
         return Ok((AgentResponse::default(), false));
     };
     let mut held = Vec::new();
@@ -139,6 +156,7 @@ async fn finish(
         }
     }
     let mut answer = reply.finish().await?;
+    taken.is_answered();
     let requests: Vec<Content> = requests_of(&answer).cloned().collect();
     refuse_double_ids(&requests)?;
     let has_other = answer

@@ -1,7 +1,9 @@
 //! Something that can run.
 
 mod input;
+mod own_state;
 mod run;
+mod setup;
 #[cfg(feature = "schema")]
 mod typed;
 
@@ -11,7 +13,9 @@ use agent_framework_transcript::Tokenizer;
 use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message, Result};
 
 pub use input::IntoMessages;
+pub use own_state::{OwnState, Owner};
 pub use run::{AgentExt, Run};
+pub use setup::{AgentSetup, HistorySetup};
 #[cfg(feature = "schema")]
 pub use typed::{TypedAnswer, TypedRun};
 
@@ -69,8 +73,11 @@ pub trait Agent: Send + Sync {
 
     /// True when the agent itself remembers something between two runs, outside of the session. A workflow does. One such agent is for
     /// one conversation, so a server must not use it for all people. An agent that wraps another one passes this on.
+    ///
+    /// The usual answer is whether there is an [`own_state`](Self::own_state). An agent that keeps something but cannot say to whom it
+    /// belongs answers `true` and gives no own state.
     fn keeps_state(&self) -> bool {
-        false
+        self.own_state().is_some()
     }
 
     /// True when the chat and tool middleware and the gates of a request work in this agent. An agent whose model and tools run in another
@@ -85,10 +92,24 @@ pub trait Agent: Send + Sync {
         Vec::new()
     }
 
+    /// What this agent keeps itself, and not in the session of its caller. An agent without such a thing gives nothing, and an agent
+    /// around another one gives the state of the one inside.
+    ///
+    /// Such an agent also has no place for the middleware of a run.
+    fn own_state(&self) -> Option<&dyn OwnState> {
+        None
+    }
+
+    /// Who keeps the messages of this agent. Nothing means that nobody can say it, for example for an agent on another machine. A
+    /// host that must keep the messages itself then refuses the agent.
+    fn setup(&self) -> Option<AgentSetup> {
+        None
+    }
+
     /// Whether the model service keeps the conversation of a run with these options. `None`: the agent does not know. A host that has
     /// the conversation itself reads it, so that a run does not go on with an old conversation of the service.
-    fn service_keeps(&self, _options: &ChatOptions) -> Option<bool> {
-        None
+    fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
+        self.setup().map(|setup| setup.service_keeps(options))
     }
 }
 

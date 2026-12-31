@@ -43,3 +43,8 @@ pub use tool::{AgentMcpTool, AgentMcpToolBuilder};
 pub use web::McpHosts;
 #[cfg(feature = "workflows")]
 pub use workflow::{WorkflowMcpTool, WorkflowMcpToolBuilder, mcp_from_workflow};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

@@ -35,7 +35,6 @@ new = [
   "OAuthConsentLinkPolicyTests.cs::OAuthConsentLinkPolicyTests::IsAllowed_ConfiguredAllowlist_MatchesExactOrigins",
   "OAuthConsentLinkPolicyTests.cs::OAuthConsentLinkPolicyTests::Constructor_InvalidConfiguredOrigin_Throws",
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_SingleConsentError_ReturnsTrueWithUrlAndToolName",
-  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_IsSourceTypeAgnostic_ReturnsTrue",
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_MultipleConsentErrors_ReturnsAll",
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_MixedWithNonConsentError_ReturnsFalse",
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_NoJsonPayload_ReturnsFalse",
@@ -138,4 +137,10 @@ tests = [
 reason = "C# only: it looks for a text in a tree of exceptions. An error of the server is one value here."
 tests = [
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryDescribeConsentFailure_UninspectedAggregateBranch_ReturnsSafeDescription",
+]
+
+[[skip]]
+reason = "Python wins: only a source of the type `mcp` or `a2a_preview` can ask for a consent. See \"Toolboxes\" in `docs/differences.md`."
+tests = [
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_IsSourceTypeAgnostic_ReturnsTrue",
 ]

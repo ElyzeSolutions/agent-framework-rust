@@ -436,3 +436,39 @@ fn an_approval_holds_for_exactly_the_same_arguments() {
         assert!(same(json!({"a": one}), json!({"a": one})));
     }
 }
+
+/// serde knows more than the schema. What it takes and what fits one part of the schema must stay possible.
+#[test]
+fn a_limit_never_refuses_a_good_value() {
+    #[derive(serde::Deserialize, schemars::JsonSchema)]
+    #[serde(untagged)]
+    enum Count {
+        Small(u8),
+        Large(u32),
+    }
+    #[derive(serde::Deserialize, schemars::JsonSchema)]
+    struct Order {
+        #[serde(alias = "number")]
+        id: u32,
+        count: Count,
+        #[schemars(length(max = 2))]
+        words: Option<String>,
+    }
+    let tool = Tool::new("order", "", async |order: Order| {
+        let count = match order.count {
+            Count::Small(count) => count.into(),
+            Count::Large(count) => count,
+        };
+        Json(json!([order.id, count, order.words]))
+    });
+    for good in [
+        json!({"id": 1, "count": 300}),
+        json!({"id": 1, "count": 3}),
+        json!({"number": 1, "count": 3, "words": null}),
+    ] {
+        check(&tool, good).unwrap();
+    }
+    let error = check(&tool, json!({"id": 1, "count": 3, "words": "abc"})).unwrap_err();
+    assert_eq!(error.path, "words");
+    assert_eq!(error.rule, "must have at most 2 characters");
+}

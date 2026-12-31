@@ -9,6 +9,7 @@ mod catalog;
 mod compare;
 mod conditions;
 mod log_lines;
+mod news;
 
 use std::fs;
 use std::path::Path;

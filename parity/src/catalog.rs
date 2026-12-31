@@ -115,7 +115,7 @@ fn build(
     Ok(catalogs)
 }
 
-fn catalog_file(source: &Source, package: &str) -> String {
+pub fn catalog_file(source: &Source, package: &str) -> String {
     let folder = match source.language {
         Language::Python => "python",
         Language::Dotnet => "dotnet",

@@ -27,7 +27,7 @@ Agents/LoopTests.cs::LoopTests::ReturnsTuple
 Agents/LoopTests.cs::LoopTests::Inner::Deep
 ";
 
-fn git(folder: &Path, arguments: &[&str]) -> String {
+pub fn git(folder: &Path, arguments: &[&str]) -> String {
     let output = Command::new("git")
         .arg("-C")
         .arg(folder)
@@ -41,7 +41,7 @@ fn git(folder: &Path, arguments: &[&str]) -> String {
 }
 
 /// Puts the files of `tests/upstream` into a repository with a tag.
-fn upstream() -> (Repository, String) {
+pub fn upstream() -> (Repository, String) {
     let repository = upstream_files();
     let revision = commit(&repository);
     (repository, revision)
@@ -73,7 +73,7 @@ fn upstream_files() -> Repository {
     repository
 }
 
-fn sources(repository: &Path, revision: &str) -> String {
+pub fn sources(repository: &Path, revision: &str) -> String {
     let path = repository.display().to_string().replace('\\', "/");
     let url = format!("file:///{}", path.trim_start_matches('/'));
     let source = |name: &str, folder: &str, package: &str| {

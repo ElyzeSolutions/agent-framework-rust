@@ -117,6 +117,7 @@ impl EndpointBuilder {
         if self.detached_timeout.is_zero() {
             return wrong("detached_run_timeout_seconds must be positive.");
         }
+        self.source.check()?;
         let access = match (self.resolver, self.is_single_user) {
             (None, false) => {
                 return wrong(

@@ -106,7 +106,7 @@ fn powershell(directory: Option<&str>, command: &str, marker: &str) -> String {
 /// Only zsh knows `${+name}`; a variable such as `ZSH_VERSION` can come from somewhere else. The second part starts a process of its own,
 /// so a system without free processes does not look like another shell.
 #[must_use]
-pub fn dialect_script(marker: &str) -> String {
+pub(super) fn dialect_script(marker: &str) -> String {
     format!(
         "if ( __af_zsh=${{+ZSH_VERSION}}; exit 7 ) 2>/dev/null; then __af_rc=0; else __af_rc=$?; fi; \
          case $__af_rc in 7) __af_rc=1;; \

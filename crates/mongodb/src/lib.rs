@@ -83,3 +83,8 @@ struct None {}
 fn no_options(options: &JsonMap) -> Result<()> {
     read_options::<None>(options).map(drop)
 }
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

@@ -1,0 +1,75 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::NonLoopbackRequest_ReturnsForbiddenByDefaultAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::NonLoopbackRequest_IsAllowedWhenAllowRemoteAccessAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::EnvironmentVariableToken_IsEnforcedWhenAuthTokenNotConfiguredAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::StandardResponsesRoute_WithForeignHost_ReturnsForbiddenAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::StandardResponsesRoute_WithLoopbackHost_SucceedsAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::StandardResponsesRoute_WithForeignOrigin_ReturnsForbiddenBeforeHandlerAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::StandardResponsesRoute_WithCrossSiteFetchMetadata_ReturnsForbiddenAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::StandardResponsesRoute_WithMatchingOrigin_SucceedsAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::StandardResponsesRoute_WithoutBrowserHeaders_SucceedsAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::StandardConversationsDescendantRoute_WithForeignHost_ReturnsForbiddenAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::DevUIRoute_WithConfiguredToken_RequiresBearerHeaderAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::StandardResponsesPreflight_WithConfiguredToken_ReachesHandlerAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::PathBaseStandardResponsesDescendantRoute_WithForeignHost_ReturnsForbiddenBeforeHandlerAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::PathBaseStandardConversationsRoute_WithLoopbackHost_ReachesHandlerAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::PathBaseSimilarResponsesRoute_WithForeignHost_ReachesHandlerAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::UnrelatedApplicationRoute_IsNotProtectedAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::HostEndpoint_OutsideDevUI_DoesNotGetAntiFramingHeadersAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::DevUIRoute_KeepsHostContentSecurityPolicyAsync",
+  "DevUIExtensionsTests.cs::DevUIExtensionsTests::AddDevUI_GetRequiredKeyedServiceNonExistent_ThrowsInvalidOperationException",
+  "DevUIExtensionsTests.cs::DevUIExtensionsTests::AddDevUI_WorkflowWithName_CanBeResolved_AsAIAgent",
+  "DevUIExtensionsTests.cs::DevUIExtensionsTests::AddDevUI_MultipleWorkflowsWithName_CanBeResolved_AsAIAgent",
+  "DevUIExtensionsTests.cs::DevUIExtensionsTests::AddDevUI_NonKeyedWorkflow_CanBeResolved_AsAIAgent",
+  "DevUIExtensionsTests.cs::DevUIExtensionsTests::AddDevUI_NonKeyedWorkflow_PlusKeyedWorkflow_CanBeResolved_AsAIAgent",
+  "DevUIExtensionsTests.cs::DevUIExtensionsTests::AddDevUI_AgentRegisteredWithDifferentKey_CanBeResolvedByKey",
+  "DevUIExtensionsTests.cs::DevUIExtensionsTests::AddDevUI_Keyed_AndStandard_BothCanBeResolved",
+  "DevUIExtensionsTests.cs::DevUIExtensionsTests::AddDevUI_InvalidResolution_ErrorMessageIsInformative",
+  "DevUIIntegrationTests.cs::DevUIIntegrationTests::WorkflowDump_PreservesConnectionsAndOptionalRoutingMetadata",
+  "DevUIIntegrationTests.cs::DevUIIntegrationTests::EntityInfo_FindsKeyedAgentByNameAndDefaultAgentByIdAsync",
+  "DevUIIntegrationTests.cs::DevUIIntegrationTests::EntityInfo_UsesStartExecutorForUnnamedWorkflowAndHonorsTypeFilterAsync",
+  "DevUIIntegrationTests.cs::DevUIIntegrationTests::TestServerWithDevUI_ResolvesRequestToWorkflow_ByKeyAsync",
+  "DevUIIntegrationTests.cs::DevUIIntegrationTests::TestServerWithDevUI_ResolvesMultipleAIAgents_ByKeyAsync",
+  "DevUIIntegrationTests.cs::DevUIIntegrationTests::TestServerWithDevUI_ResolvesAIAgents_WithKeyedAndDefaultRegistrationAsync",
+  "DevUIIntegrationTests.cs::DevUIIntegrationTests::TestServerWithDevUI_ResolvesMultipleWorkflows_ByKeyAsync",
+  "DevUIIntegrationTests.cs::DevUIIntegrationTests::TestServerWithDevUI_ResolvesWorkflows_WithKeyedAndDefaultRegistrationAsync",
+  "DevUIIntegrationTests.cs::DevUIIntegrationTests::TestServerWithDevUI_ResolvesMixedAgentsAndWorkflows_AllRegistrationsAsync",
+  "DevUIMiddlewareTests.cs::DevUIMiddlewareTests::HandleRequestAsync_NegotiatesCompressionAndPreservesContentAsync",
+  "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::MapDevUI_MarksFeatureUsage",
+]
+
+# Python has the same test already. Where the two differ, Python wins.
+[same]
+"DevUIAccessControlTests.cs::DevUIAccessControlTests::LoopbackRequest_WithAuthTokenSet_RequiresBearerHeaderAsync" = "devui/tests/devui/test_server.py::test_devserver_requires_auth_by_default"
+"DevUIAccessControlTests.cs::DevUIAccessControlTests::LoopbackRequest_WithCorrectBearerToken_SucceedsAsync" = "devui/tests/devui/test_server.py::test_devserver_accepts_request_with_valid_bearer_token"
+"DevUIAccessControlTests.cs::DevUIAccessControlTests::LoopbackRequest_WithWrongBearerToken_ReturnsUnauthorizedAsync" = "devui/tests/devui/test_server.py::test_devserver_accepts_request_with_valid_bearer_token"
+"DevUIAccessControlTests.cs::DevUIAccessControlTests::DevUIRoute_ForbidsFramingAsync" = "devui/tests/devui/test_server.py::test_responses_forbid_framing_without_auth"
+"DevUIAccessControlTests.cs::DevUIAccessControlTests::DevUIRoute_RejectedForMissingToken_ForbidsFramingAsync" = "devui/tests/devui/test_server.py::test_responses_forbid_framing_with_auth"
+"DevUIAccessControlTests.cs::DevUIAccessControlTests::DevUIRoute_RejectedForForeignHost_ForbidsFramingAsync" = "devui/tests/devui/test_server.py::test_responses_forbid_framing_with_auth"
+
+[[skip]]
+reason = "Rust asks for the token for this address too, as Python does."
+tests = [
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::MetaEndpoint_IsReachableWithoutAuthenticationAsync",
+]
+
+[[skip]]
+reason = "In .NET these routes belong to the program and not to the screen. In Rust they are a part of the screen, so they have its rules, as in Python."
+tests = [
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::StandardBackendRoute_WithConfiguredToken_DoesNotRequireBearerHeaderAsync",
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::StandardResponsesRoute_WithRemoteAccess_SkipsDevUIAccessChecksAsync",
+]
+
+[[skip]]
+reason = "It only checks how an ASP.NET program registers its services. A Rust program has no such list."
+tests = [
+  "DevUIAccessControlTests.cs::DevUIAccessControlTests::AddDevUI_WhenCalledRepeatedly_RegistersOneStartupFilter",
+  "DevUIExtensionsTests.cs::DevUIExtensionsTests::AddDevUI_OnHostBuilder_RegistersConfiguredOptions",
+]
+
+[[skip]]
+reason = "The compiler does not accept a missing value."
+tests = [
+  "DevUIExtensionsTests.cs::DevUIExtensionsTests::AddDevUI_NullServices_ThrowsArgumentNullException",
+]

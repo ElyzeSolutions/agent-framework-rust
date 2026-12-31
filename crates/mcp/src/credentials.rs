@@ -1,0 +1,82 @@
+//! The headers of the person who asks.
+
+use std::fmt;
+
+use agent_framework_core::types::Result;
+use agent_framework_core::{BoxFuture, Values};
+use http::HeaderMap;
+
+/// Gives the headers for the requests of one person.
+///
+/// It is asked before each call, with the values of the run. So the token lives in the values of the program, and never in a
+/// session, in the arguments of a tool or in a log. Return a cached token while it is valid.
+pub trait Credentials: Send + Sync {
+    /// The headers for this person. An error stops the call.
+    fn headers<'a>(&'a self, values: &'a Values) -> BoxFuture<'a, Result<CallHeaders>>;
+}
+
+/// The headers of one person. `Debug` shows only their names.
+#[derive(Clone, Default)]
+pub struct CallHeaders {
+    /// A stable id of the person, for example the object id. With it a new token keeps the connection and the list of tools.
+    ///
+    /// Without it the headers are the identity: a new token opens a new connection.
+    pub principal: Option<String>,
+    /// The headers.
+    pub headers: HeaderMap,
+}
+
+impl CallHeaders {
+    /// Headers without an id of the person.
+    #[must_use]
+    pub const fn new(headers: HeaderMap) -> Self {
+        Self {
+            principal: None,
+            headers,
+        }
+    }
+
+    /// Says whose headers these are.
+    #[must_use]
+    pub fn of(mut self, principal: impl Into<String>) -> Self {
+        self.principal = Some(principal.into());
+        self
+    }
+}
+
+impl fmt::Debug for CallHeaders {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CallHeaders")
+            .field("has_principal", &self.principal.is_some())
+            .field("headers", &self.headers.keys().collect::<Vec<_>>())
+            .finish()
+    }
+}
+
+/// Whose connection it is. It has no `Debug`: it can hold a token.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub(crate) enum Identity {
+    /// A server without credentials.
+    Shared,
+    Principal(String),
+    /// Names in small letters and values, sorted.
+    Headers(Vec<(String, Vec<u8>)>),
+}
+
+impl Identity {
+    pub(crate) fn of(call: &CallHeaders) -> Self {
+        if let Some(principal) = &call.principal {
+            return Self::Principal(principal.clone());
+        }
+        let entries = call.headers.iter();
+        let mut entries: Vec<_> = entries
+            .map(|(name, value)| (name.as_str().to_owned(), value.as_bytes().to_vec()))
+            .collect();
+        entries.sort();
+        if entries.is_empty() {
+            Self::Shared
+        } else {
+            Self::Headers(entries)
+        }
+    }
+}

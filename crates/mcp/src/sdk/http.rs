@@ -1,0 +1,233 @@
+//! An MCP server that is reached over HTTP.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use agent_framework_core::BoxFuture;
+use agent_framework_core::types::Result as FrameworkResult;
+use futures_util::stream::BoxStream;
+use http::{HeaderName, HeaderValue, StatusCode};
+use reqwest::redirect::{Attempt, Policy};
+use rmcp::model::ClientJsonRpcMessage;
+use rmcp::transport::StreamableHttpClientTransport;
+use rmcp::transport::streamable_http_client::{
+    SseError, StreamableHttpClient, StreamableHttpClientTransportConfig, StreamableHttpError,
+    StreamableHttpPostResponse, StreamableHttpResponseLimits,
+};
+use sse_stream::Sse;
+
+use crate::McpError;
+use crate::error::wrong_setting;
+use crate::link::{LinkSetup, McpConnector, McpLink, SharedHeaders, Target};
+
+/// Changes the settings of the HTTP client, for example for a proxy or a certificate.
+pub(crate) type ConfigureHttp =
+    Arc<dyn Fn(reqwest::ClientBuilder) -> reqwest::ClientBuilder + Send + Sync>;
+
+/// The most redirects for one request.
+const MAX_REDIRECTS: usize = 10;
+
+/// The most bytes of an error page that we read. We do not show it.
+const MAX_ERROR_BYTES: usize = 4096;
+
+pub(crate) struct HttpConnector {
+    url: Arc<str>,
+    target: Target,
+    client: reqwest::Client,
+}
+
+impl HttpConnector {
+    /// Checks the address. No request goes out.
+    pub(crate) fn new(url: &str, configure: Option<&ConfigureHttp>) -> FrameworkResult<Self> {
+        // The text of the error must not have the address: it can hold a secret.
+        let parsed = reqwest::Url::parse(url)
+            .map_err(|error| wrong_setting(format!("The MCP server URL is not valid: {error}.")))?;
+        let is_http = matches!(parsed.scheme(), "http" | "https");
+        let (Some(host), Some(port), true) =
+            (parsed.host_str(), parsed.port_or_known_default(), is_http)
+        else {
+            return Err(wrong_setting(
+                "The MCP server URL must have the scheme http or https, and a host.",
+            ));
+        };
+        let target = Target::Http {
+            origin: parsed.origin().ascii_serialization(),
+            host: host.to_owned(),
+            port,
+        };
+        let mut builder = reqwest::Client::builder();
+        if let Some(configure) = configure {
+            builder = configure(builder);
+        }
+        // Set last, so no setting of the program can send the headers of a person to another server.
+        let client = builder
+            .redirect(Policy::custom(same_origin))
+            .build()
+            .map_err(|error| wrong_setting(format!("The HTTP client cannot be built: {error}")))?;
+        Ok(Self {
+            url: url.into(),
+            target,
+            client,
+        })
+    }
+
+    async fn open(&self, setup: LinkSetup) -> Result<Arc<dyn McpLink>, McpError> {
+        let config = StreamableHttpClientTransportConfig::with_uri(Arc::clone(&self.url))
+            .max_json_response_size(setup.max_response_bytes)
+            .max_sse_event_size(setup.max_response_bytes)
+            .max_error_response_size(MAX_ERROR_BYTES);
+        let client = PersonClient {
+            client: self.client.clone(),
+            headers: setup.headers.clone(),
+        };
+        let transport = StreamableHttpClientTransport::with_client(client, config);
+        super::open(transport, &setup).await
+    }
+}
+
+impl McpConnector for HttpConnector {
+    fn target(&self) -> &Target {
+        &self.target
+    }
+
+    fn connect(&self, setup: LinkSetup) -> BoxFuture<'_, Result<Arc<dyn McpLink>, McpError>> {
+        Box::pin(self.open(setup))
+    }
+}
+
+/// Follows a redirect only to the same scheme, host and port, and only if the message stays the same.
+fn same_origin(attempt: Attempt<'_>) -> reqwest::redirect::Action {
+    let keeps_message = matches!(
+        attempt.status(),
+        StatusCode::TEMPORARY_REDIRECT | StatusCode::PERMANENT_REDIRECT
+    );
+    let first = attempt.previous().first();
+    let is_same = first.is_some_and(|first| first.origin() == attempt.url().origin());
+    if !keeps_message || !is_same || attempt.previous().len() > MAX_REDIRECTS {
+        return attempt.error("this redirect is not allowed");
+    }
+    attempt.follow()
+}
+
+/// The HTTP client of one person. It reads the headers of the person before each request.
+#[derive(Clone)]
+struct PersonClient {
+    client: reqwest::Client,
+    headers: SharedHeaders,
+}
+
+type Headers = HashMap<HeaderName, HeaderValue>;
+type ClientResult<T> = Result<T, StreamableHttpError<reqwest::Error>>;
+
+impl PersonClient {
+    /// The headers of the SDK win: they belong to the protocol.
+    fn join(&self, protocol: Headers) -> Headers {
+        let mut headers = Headers::new();
+        for (name, value) in &self.headers.get() {
+            headers.insert(name.clone(), value.clone());
+        }
+        headers.extend(protocol);
+        headers
+    }
+}
+
+impl StreamableHttpClient for PersonClient {
+    type Error = reqwest::Error;
+
+    async fn post_message(
+        &self,
+        uri: Arc<str>,
+        message: ClientJsonRpcMessage,
+        session_id: Option<Arc<str>>,
+        auth_header: Option<String>,
+        headers: Headers,
+    ) -> ClientResult<StreamableHttpPostResponse> {
+        let limits = StreamableHttpResponseLimits::default();
+        self.post_message_with_response_limits(
+            uri,
+            message,
+            session_id,
+            auth_header,
+            headers,
+            limits,
+        )
+        .await
+    }
+
+    async fn post_message_with_response_limits(
+        &self,
+        uri: Arc<str>,
+        message: ClientJsonRpcMessage,
+        session_id: Option<Arc<str>>,
+        auth_header: Option<String>,
+        headers: Headers,
+        limits: StreamableHttpResponseLimits,
+    ) -> ClientResult<StreamableHttpPostResponse> {
+        let headers = self.join(headers);
+        self.client
+            .post_message_with_response_limits(
+                uri,
+                message,
+                session_id,
+                auth_header,
+                headers,
+                limits,
+            )
+            .await
+    }
+
+    async fn delete_session(
+        &self,
+        uri: Arc<str>,
+        session_id: Arc<str>,
+        auth_header: Option<String>,
+        headers: Headers,
+    ) -> ClientResult<()> {
+        let headers = self.join(headers);
+        self.client
+            .delete_session(uri, session_id, auth_header, headers)
+            .await
+    }
+
+    async fn get_stream(
+        &self,
+        uri: Arc<str>,
+        session_id: Option<Arc<str>>,
+        last_event_id: Option<String>,
+        auth_header: Option<String>,
+        headers: Headers,
+    ) -> ClientResult<BoxStream<'static, Result<Sse, SseError>>> {
+        let limit = StreamableHttpResponseLimits::default().max_sse_event_size;
+        self.get_stream_with_max_sse_event_size(
+            uri,
+            session_id,
+            last_event_id,
+            auth_header,
+            headers,
+            limit,
+        )
+        .await
+    }
+
+    async fn get_stream_with_max_sse_event_size(
+        &self,
+        uri: Arc<str>,
+        session_id: Option<Arc<str>>,
+        last_event_id: Option<String>,
+        auth_header: Option<String>,
+        headers: Headers,
+        limit: usize,
+    ) -> ClientResult<BoxStream<'static, Result<Sse, SseError>>> {
+        let headers = self.join(headers);
+        self.client
+            .get_stream_with_max_sse_event_size(
+                uri,
+                session_id,
+                last_event_id,
+                auth_header,
+                headers,
+                limit,
+            )
+            .await
+    }
+}

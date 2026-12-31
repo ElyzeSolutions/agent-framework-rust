@@ -1,0 +1,160 @@
+//! Opens a link, and opens it again after a loss.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use agent_framework_core::types::{Error, ErrorKind, Result};
+use tracing::Instrument as _;
+
+use super::Core;
+use super::connection::{Connection, Host, Open};
+use crate::McpError;
+use crate::link::{LinkSetup, McpHost, McpRequest, Target, in_time};
+use crate::sampling::Sampler;
+use crate::trace::Subject;
+
+impl Core {
+    /// Gives the open link of a connection, or opens one.
+    pub(crate) async fn open(self: &Arc<Self>, connection: &Arc<Connection>) -> Result<Arc<Open>> {
+        let mut place = connection.open.lock().await;
+        if let Some(open) = &*place {
+            if self.has_given_link || !open.link.is_closed() {
+                return Ok(Arc::clone(open));
+            }
+            tracing::info!(
+                server = self.settings.name,
+                "the MCP connection ended, opening a new one"
+            );
+        }
+        *place = None;
+        let open = self.establish(connection).await.map_err(|cause| {
+            let text = match self.connector.target() {
+                Target::Process { command } => {
+                    format!("Failed to create MCP session for server '{command}': {cause}")
+                }
+                _ => format!("Failed to create MCP session: {cause}"),
+            };
+            cause.into_error(ErrorKind::Tool, text)
+        })?;
+        *place = Some(Arc::clone(&open));
+        Ok(open)
+    }
+
+    /// Makes a new link in place of `failed`. It does nothing when somebody did it already.
+    ///
+    /// `closes` is the count from before the work that failed: when the program closed the connection since then, it stays closed.
+    pub(crate) async fn recover(
+        self: &Arc<Self>,
+        connection: &Arc<Connection>,
+        failed: &Arc<Open>,
+        closes: u64,
+        operation: &str,
+        cause: McpError,
+    ) -> Result<()> {
+        if self.has_given_link {
+            let text = format!(
+                "MCP connection lost during {operation}. The active Client is caller-owned and cannot be recreated by \
+                 Agent Framework. Create a replacement connection and MCP tool instance."
+            );
+            return Err(cause.into_error(ErrorKind::ToolExecution, text));
+        }
+        let mut place = connection.open.lock().await;
+        if connection.closes() != closes {
+            let text = "MCP connection recovery was interrupted by close().";
+            return Err(cause.into_error(ErrorKind::ToolExecution, text));
+        }
+        if place
+            .as_ref()
+            .is_some_and(|open| open.generation != failed.generation)
+        {
+            return Ok(());
+        }
+        tracing::info!(
+            server = self.settings.name,
+            operation,
+            "the MCP connection was lost, opening a new one"
+        );
+        if let Some(old) = place.take() {
+            // It frees what the old link still holds, for example its process. Nobody waits for that.
+            tokio::spawn(async move { old.link.close().await });
+        }
+        let open = self.establish(connection).await.map_err(|cause| {
+            let text = if matches!(cause, McpError::TimedOut(_)) {
+                format!("Timed out recovering the MCP connection after {operation}.")
+            } else {
+                format!("Failed to reconnect to MCP server after {operation}: {cause}")
+            };
+            cause.into_error(ErrorKind::ToolExecution, text)
+        })?;
+        *place = Some(open);
+        Ok(())
+    }
+
+    async fn establish(
+        self: &Arc<Self>,
+        connection: &Arc<Connection>,
+    ) -> Result<Arc<Open>, McpError> {
+        let host = Arc::new(Host {
+            core: Arc::downgrade(self),
+            connection: Arc::downgrade(connection),
+            sampler: Sampler::new(&self.settings.name, self.settings.sampling.clone()),
+            server: self.settings.name.clone(),
+        });
+        let shared: Arc<dyn McpHost> = Arc::<Host>::clone(&host);
+        let setup = LinkSetup {
+            host: shared,
+            headers: connection.headers.clone(),
+            offers_sampling: self.settings.sampling.is_some(),
+            offers_tasks: self.settings.tasks.is_some(),
+            max_response_bytes: self.settings.max_response_bytes.get(),
+        };
+        let span = self.trace.span("initialize", Subject::Nothing);
+        let connect = in_time(self.settings.request_timeout, self.connector.connect(setup));
+        let link = connect
+            .instrument(span.clone())
+            .await
+            .inspect_err(|cause| {
+                self.trace.fail(&span, cause.name(), &cause.to_string());
+            })?;
+        if let Some(version) = &link.facts().protocol_version {
+            span.record("mcp.protocol.version", version.as_str());
+        }
+        drop(span);
+        let open = Arc::new(Open {
+            link,
+            host,
+            generation: self.last_generation.fetch_add(1, Ordering::AcqRel) + 1,
+            has_no_ping: AtomicBool::new(false),
+            is_new: AtomicBool::new(true),
+        });
+        self.set_log_level(&open).await;
+        self.start_watch(connection, &open).await;
+        Ok(open)
+    }
+
+    /// Tells the server which lines of its log to send. Only the old protocol has this request.
+    async fn set_log_level(&self, open: &Open) {
+        let facts = open.link.facts();
+        let Some(level) = &self.settings.log_level else {
+            return;
+        };
+        if !facts.logging || !facts.is_legacy {
+            return;
+        }
+        let level = level.clone();
+        let request = open.link.request(McpRequest::SetLogLevel { level });
+        if let Err(cause) = in_time(self.settings.request_timeout, request).await {
+            let cause = cause.into_error(ErrorKind::Tool, "Failed to set the log level.");
+            tracing::warn!(
+                server = self.settings.name,
+                cause = self.trace.log_text(&cause),
+                "the MCP server did not take the log level"
+            );
+        }
+    }
+}
+
+/// An error of a connection for a program that does not know this crate.
+pub(crate) fn failed(text: impl Into<String>) -> Error {
+    Error::new(ErrorKind::ToolExecution, text)
+}

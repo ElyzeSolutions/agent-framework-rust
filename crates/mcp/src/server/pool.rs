@@ -1,0 +1,96 @@
+//! The connections of a server, one for each person.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use agent_framework_core::Values;
+use agent_framework_core::types::Result;
+
+use super::Core;
+use super::connection::Connection;
+use crate::credentials::{CallHeaders, Identity};
+use crate::link::SharedHeaders;
+
+#[derive(Default)]
+pub(crate) struct Pool(Mutex<Places>);
+
+#[derive(Default)]
+struct Places {
+    connections: HashMap<Identity, Place>,
+    /// Grows with each use. The place with the lowest number waits longest.
+    clock: u64,
+}
+
+struct Place {
+    connection: Arc<Connection>,
+    last_use: u64,
+}
+
+impl Pool {
+    fn lock(&self) -> MutexGuard<'_, Places> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn all(&self) -> Vec<Arc<Connection>> {
+        let places = self.lock();
+        let places = places.connections.values();
+        places.map(|place| Arc::clone(&place.connection)).collect()
+    }
+
+    /// Finds or makes the connection of a person. The second value is a connection that must give its place.
+    fn get(
+        &self,
+        identity: Identity,
+        headers: http::HeaderMap,
+        limit: usize,
+    ) -> (Arc<Connection>, Option<Arc<Connection>>) {
+        let mut places = self.lock();
+        places.clock += 1;
+        let now = places.clock;
+        if let Some(place) = places.connections.get_mut(&identity) {
+            place.last_use = now;
+            // The same person can have a new token.
+            place.connection.set_headers(headers);
+            return (Arc::clone(&place.connection), None);
+        }
+        let longest = if places.connections.len() < limit {
+            None
+        } else {
+            // A connection that somebody uses now stays, also when there is one too many then.
+            let places = places.connections.iter();
+            let unused = places.filter(|(_, place)| Arc::strong_count(&place.connection) == 1);
+            let longest = unused.min_by_key(|(_, place)| place.last_use);
+            longest.map(|(identity, _)| identity.clone())
+        };
+        let old = longest.and_then(|identity| places.connections.remove(&identity));
+        let connection = Arc::new(Connection::new(SharedHeaders::new(headers)));
+        let place = Place {
+            connection: Arc::clone(&connection),
+            last_use: now,
+        };
+        places.connections.insert(identity, place);
+        (connection, old.map(|place| place.connection))
+    }
+}
+
+impl Core {
+    /// The connection of the person in these values. It can be closed.
+    pub(crate) async fn connection(&self, values: &Values) -> Result<Arc<Connection>> {
+        let call = match &self.settings.credentials {
+            Some(credentials) => credentials.headers(values).await?,
+            None => CallHeaders::default(),
+        };
+        let identity = Identity::of(&call);
+        let mut headers = self.settings.headers.clone();
+        for name in call.headers.keys() {
+            headers.remove(name);
+        }
+        headers.extend(call.headers);
+        let limit = self.settings.max_people.get();
+        let (connection, old) = self.pool.get(identity, headers, limit);
+        if let Some(old) = old {
+            tokio::spawn(async move { old.close().await });
+        }
+        Ok(connection)
+    }
+}

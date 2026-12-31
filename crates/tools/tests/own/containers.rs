@@ -152,3 +152,28 @@ async fn a_command_in_a_container_marks_the_use_of_the_shell_tools() {
     // The bit 79 of the public list.
     assert_eq!(process.token().as_deref(), Some("v1.80000000000000000000"));
 }
+
+#[tokio::test]
+#[ignore = "F10: dropping container cleanup lets the next run reuse an unclean container"]
+async fn review_drop_during_cleanup_replaces_the_container() {
+    let docker = Docker::new();
+    let tool = tool(docker.persistent());
+    tokio::time::timeout(Duration::from_secs(20), async {
+        tool.start().await.unwrap();
+        // The shell already runs. Only the subsequent cleanup exec will block.
+        docker.set("hang-exec", "");
+        let marker = docker.file("id-exec");
+        tokio::select! {
+            result = tool.run("exit 1", None) => panic!("cleanup did not block: {result:?}"),
+            _ = id_in(&marker) => {}
+        }
+        std::fs::remove_file(docker.file("hang-exec")).unwrap();
+        let next = tool.run("printf next", None).await.unwrap();
+        assert_eq!(next.stdout, "next");
+        let calls = docker.commands();
+        tool.close().await.unwrap();
+        assert_eq!(calls, ["run", "exec", "exec", "rm", "run", "exec"]);
+    })
+    .await
+    .unwrap();
+}

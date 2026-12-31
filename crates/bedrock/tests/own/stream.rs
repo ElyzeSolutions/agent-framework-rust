@@ -230,3 +230,18 @@ async fn a_very_long_stream_is_read_fast() {
     let response = finish(pieces(&body_of(&all), 1000)).await.unwrap();
     assert_eq!(response.text().len(), 250_000);
 }
+
+#[tokio::test]
+#[ignore = "finding 12"]
+async fn guardrail_stops_local_calls() {
+    let mut input = events();
+    input[6] = json!({"messageStop":{"stopReason":"guardrail_intervened"}});
+    if let Ok(answer) = finish(pieces(&body_of(&input), 64)).await {
+        assert_eq!(answer.finish_reason, Some(FinishReason::CONTENT_FILTER));
+        for content in answer.messages.iter().flat_map(|m| &m.contents) {
+            if let Some(call) = content.as_function_call() {
+                assert!(call.informational_only, "blocked call is executable");
+            }
+        }
+    }
+}

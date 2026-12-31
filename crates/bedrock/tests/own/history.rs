@@ -203,3 +203,24 @@ fn a_very_long_conversation_is_written_fast() {
     assert_eq!(conversation(messages).len(), 60_001);
     assert!(start.elapsed() < Duration::from_secs(20));
 }
+
+#[test]
+#[ignore = "finding 11"]
+fn replacement_id_cannot_alias_an_open_call() {
+    let sent = conversation(vec![
+        Message::user("go"),
+        assistant(vec![call("tool-call-2", "a"), call("other|2", "b")]),
+        tool_result("other|2", "second"),
+        tool_result("tool-call-2", "first"),
+    ]);
+    let calls = &sent[1]["content"];
+    let results = &sent[2]["content"];
+    assert_ne!(
+        calls[0]["toolUse"]["toolUseId"],
+        calls[1]["toolUse"]["toolUseId"]
+    );
+    assert_eq!(
+        calls[1]["toolUse"]["toolUseId"],
+        results[0]["toolResult"]["toolUseId"]
+    );
+}

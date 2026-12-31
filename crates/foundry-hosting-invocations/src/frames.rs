@@ -1,5 +1,7 @@
 //! What the agent asks from the caller.
 
+use std::borrow::Cow;
+
 use agent_framework_core::Session;
 use agent_framework_core::types::{Content, ContentKind, Error, ErrorKind};
 use agent_framework_foundry::toolbox::ConsentOrigins;
@@ -111,7 +113,13 @@ impl Requests {
 
 fn approval(request: &Content) -> Value {
     let id = request.as_approval_request().map(|request| &request.id);
-    json!({"type": "request_info", "request_id": id, "data": request})
+    let mut shown = request.clone();
+    // A value that the program sets is not the one of the model, and the person must see this. The session keeps the recorded call.
+    let call = request.shown_call().map(Cow::into_owned);
+    if let (Some(call), Some(body)) = (call, shown.as_approval_request_mut()) {
+        *body.function_call = call;
+    }
+    json!({"type": "request_info", "request_id": id, "data": shown})
 }
 
 /// A consent has no id, because nobody answers it: the person gives it on a page, and the caller then sends a new turn.

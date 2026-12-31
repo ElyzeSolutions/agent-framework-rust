@@ -7,13 +7,23 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-azure-ai-search"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "azure", "search"]
+categories = ["artificial-intelligence", "database"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_azure_ai_search"
 
+[features]
+default = ["reqwest"]
+# The ready transport that sends with reqwest. Without it, the program brings a transport.
+reqwest = ["agent-framework-rust-transport/reqwest"]
+
 [dependencies]
 agent-framework-rust-core.workspace = true
-agent-framework-rust-transport.workspace = true
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
 agent-framework-rust-types.workspace = true
 agent-framework-rust-vectors = { workspace = true, features = ["http"] }
 futures-util.workspace = true
@@ -23,8 +33,8 @@ serde_json.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-core = { workspace = true, features = ["testkit"] }
-agent-framework-rust-vectors = { workspace = true, features = ["conformance", "testing"] }
+agent-framework-rust-core = { path = "../core", features = ["testkit"] }
+agent-framework-rust-vectors = { path = "../vectors", features = ["conformance", "testing"] }
 uuid.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "test-util"] }
 

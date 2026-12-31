@@ -5,7 +5,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use agent_framework_core::types::Content;
 use agent_framework_core::{GateAnswer, Tool, ToolCall, ToolGate};
 
-use super::classify::{approval_request, find, is_for_host};
+use super::classify::{approval_request, find, is_for_host, with_forced};
 use super::one_call::prepare;
 use super::{Answered, Step, result};
 use crate::contents::name_of;
@@ -123,7 +123,7 @@ fn first_answer(gates: &[std::sync::Arc<dyn ToolGate>], call: &ToolCall, look: L
 /// The question of a gate about exactly this call. `None`: it is no question.
 fn request(call: &Content, tool: &Tool, question: &Content) -> Option<Content> {
     let id = &question.as_approval_request()?.id;
-    let mut request = approval_request(call.clone(), Some(tool));
+    let mut request = approval_request(call.clone(), None);
     if !id.is_empty()
         && let Some(request) = request.as_approval_request_mut()
     {
@@ -132,5 +132,6 @@ fn request(call: &Content, tool: &Tool, question: &Content) -> Option<Content> {
     request
         .additional_properties
         .extend(question.additional_properties.clone());
-    Some(request)
+    // They come last: a gate cannot hide that the program sets an argument.
+    Some(with_forced(request, tool))
 }

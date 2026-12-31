@@ -40,8 +40,9 @@ pub(crate) fn part(content: &Content) -> Value {
 }
 
 /// The part of a media type before the slash.
-fn modality(media_type: Option<&str>) -> Option<&str> {
-    media_type?.split('/').next()
+fn modality(media_type: Option<&str>) -> Option<String> {
+    let modality = media_type?.split('/').next()?;
+    Some(modality.trim().to_ascii_lowercase())
 }
 
 /// The arguments as they came: a text or an object.

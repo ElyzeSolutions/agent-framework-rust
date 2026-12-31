@@ -5,6 +5,9 @@ authors of this project changed the original code: they translated it to Rust
 and altered its structure, names and error handling. The authors of the
 original code did not make, review or endorse this project.
 
+The paths below are paths in the repository:
+https://github.com/ElyzeSolutions/agent-framework-rust
+
 agent-framework
   https://github.com/microsoft/agent-framework
   Tag python-1.29.0, revision cfb601e
@@ -14,6 +17,7 @@ agent-framework
   crates/tools/src/code_act/python
   The YAML files in crates/declarative/tests/samples/agents and
   crates/declarative/tests/samples/workflows are unchanged samples and test files
+  The built web files in crates/devui/ui are unchanged
 
 agent-framework-durable-extension
   https://github.com/microsoft/agent-framework-durable-extension

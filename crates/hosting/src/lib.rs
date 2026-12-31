@@ -18,6 +18,7 @@ mod ids;
 mod journal;
 pub mod options;
 mod owner;
+mod seats;
 mod sessions;
 mod shelf;
 pub mod sse;
@@ -34,6 +35,7 @@ pub use error::{HostError, HostResult};
 pub use ids::{IdGenerator, new_id};
 pub use journal::{Journal, JournalReader, Missed};
 pub use owner::{Owner, scoped_session_key};
+pub use seats::{Seat, Seats};
 pub use sessions::RecentSessions;
 pub use shelf::{Shelf, ShelfLimits};
 pub use state::{AgentState, OpenSession, unless_stopped};
@@ -41,3 +43,8 @@ pub use turns::{TurnGuard, Turns};
 pub use work::{Outlet, StopAtDrop, Work};
 #[cfg(feature = "workflows")]
 pub use workflow::{OpenWorkflow, WorkflowState};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

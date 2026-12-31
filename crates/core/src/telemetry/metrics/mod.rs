@@ -148,6 +148,16 @@ pub const TIME_PER_OUTPUT_CHUNK: Metric = Metric {
     meter: None,
 };
 
+/// The time of one request about files at a provider. Python has no such measurement.
+pub const FILES_DURATION: Metric = Metric {
+    name: "files.client.operation.duration",
+    unit: "s",
+    description: "Measures the duration of a file operation",
+    kind: MetricKind::Histogram,
+    limits: SECONDS,
+    meter: None,
+};
+
 /// All kinds of measurements of the framework that belong to its own meter. The other ones are in [`retention::ALL`].
 pub const METRICS: &[Metric] = &[
     OPERATION_DURATION,
@@ -155,4 +165,5 @@ pub const METRICS: &[Metric] = &[
     TOOL_DURATION,
     TIME_TO_FIRST_CHUNK,
     TIME_PER_OUTPUT_CHUNK,
+    FILES_DURATION,
 ];

@@ -7,6 +7,7 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Content, Error, Message, Result,
 };
 use agent_framework_workflows::{DataType, DataValue, Workflow, WorkflowData, WorkflowResult};
+use serde_json::Value;
 
 use super::invalid;
 use super::modes::Modes;
@@ -160,7 +161,7 @@ pub fn a2a_to_workflow(
 /// Makes parts of the outputs of a workflow that ended.
 ///
 /// The answers of agents go out as with [`a2a_from_run`], and each other output becomes one part. With modes, each part must be of a
-/// type that the card names.
+/// type that the card names. An answer of an agent inside of another output goes out without its token for the provider.
 ///
 /// # Errors
 ///
@@ -186,12 +187,44 @@ pub fn a2a_from_workflow(
         } else {
             let value = match value.downcast_ref::<Vec<u8>>() {
                 Some(bytes) => A2AValue::Bytes(bytes.clone()),
-                None => value.to_json()?.into(),
+                None => public(value.to_json()?).into(),
             };
             parts.push(value.to_part(output_modes)?);
         }
     }
     Ok(parts)
+}
+
+/// The types that can have something of the provider.
+const ANSWERS: [&str; 4] = [
+    "agent_response",
+    "agent_response_update",
+    "chat_response",
+    "chat_response_update",
+];
+/// With the token somebody could go on with the work at the provider, and the state is only for this program.
+const PRIVATE: [&str; 2] = ["continuation_token", "_operation_state"];
+
+/// The value without the private fields of the answers of agents in it, for example in a list.
+fn public(mut value: Value) -> Value {
+    // A value can be very deep, so this is no recursion.
+    let mut open = vec![&mut value];
+    while let Some(value) = open.pop() {
+        match value {
+            Value::Object(fields) => {
+                let kind = fields.get("type").and_then(Value::as_str);
+                if kind.is_some_and(|kind| ANSWERS.contains(&kind)) {
+                    for name in PRIVATE {
+                        fields.remove(name);
+                    }
+                }
+                open.extend(fields.values_mut());
+            }
+            Value::Array(items) => open.extend(items),
+            _ => {}
+        }
+    }
+    value
 }
 
 /// Plain JSON can look like the answer of an agent, so only the type counts.

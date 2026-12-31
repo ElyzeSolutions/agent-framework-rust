@@ -5,6 +5,7 @@ use agent_framework_core::{HistoryStore, Session};
 use agent_framework_cosmos::{CosmosHistory, CosmosHistoryBuilder, Credential, Environment};
 use serde_json::{Value, json};
 
+use crate::account::with_container;
 use crate::support::{Fake, Seen};
 
 pub const ENDPOINT: &str = "https://account.documents.azure.com:443/";
@@ -473,11 +474,17 @@ mod test_cosmos_history_provider_close {
 }
 
 /// Run it with `--ignored` and the four variables `AZURE_COSMOS_*` of an account or an emulator. The database must exist.
+/// The name of the container is only the start of the name of a new one.
 #[tokio::test]
 #[ignore = "needs an Azure Cosmos DB account or its emulator"]
 async fn test_cosmos_history_provider_roundtrip_with_emulator() {
+    with_container(roundtrip).await;
+}
+
+async fn roundtrip(container: String) {
     let store = CosmosHistory::builder()
         .source_id("cosmos_integration")
+        .container(container)
         .build()
         .unwrap();
     let session = Session::new();

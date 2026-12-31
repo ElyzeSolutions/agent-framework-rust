@@ -222,3 +222,23 @@ This file lists what this version does in another way on purpose.
 - When a tool is hidden until the model searches for it, the client adds the search of the service.
 - Options that the service does not have give a warning.
 - Without credentials for Amazon or Google, the first request fails. The client does not start the login of another program.
+
+## Layers around a model client
+
+These layers come from Microsoft.Extensions.AI for .NET. Python does not have them.
+
+**Cache of answers**
+
+- The program must say who shares an answer (`CacheScope`). .NET keeps answers for all callers, and a program must write its own key to
+  separate them. A request for which the scope has no value does not use the cache.
+- An answer that was cut at the limit of tokens, that the model or a filter refused, or that asks a person for something is not kept. .NET
+  keeps an answer with the end `length`.
+- A request of a conversation that the service keeps never uses the cache, and the rule of the program is not asked for it.
+- When the store fails, the model answers. In .NET the request fails.
+
+**Several clients**
+
+- A request that the caller stopped does not start at the next client.
+- A choice by meaning looks only at the last message of the person, as in .NET. So does the choice of tools: .NET embeds the whole
+  conversation again for each request.
+- The tools that the program names, and the ones that run at the service, stay in the request.

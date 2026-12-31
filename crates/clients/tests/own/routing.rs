@@ -1,0 +1,133 @@
+//! Several clients behind one, in the cases that Microsoft does not test.
+
+use std::sync::Arc;
+
+use agent_framework_clients::{FailoverClient, SemanticRouter, router_fn, shared_info};
+use agent_framework_core::embedding::{EmbeddingClient, EmbeddingOptions, Embeddings};
+use agent_framework_core::types::{Content, Error, ErrorKind, Message, Result};
+use agent_framework_core::{BoxFuture, ChatClient, ClientInfo, Delivery, StopToken};
+use agent_framework_testkit::{FakeClient, Logs, Reply, in_time, say};
+use futures_util::StreamExt as _;
+
+use crate::{ask, request};
+
+type Shared = Arc<dyn ChatClient>;
+
+fn with_info(change: impl FnOnce(&mut ClientInfo)) -> Shared {
+    let mut info = ClientInfo {
+        provider: "one".into(),
+        model: Some("model".to_owned()),
+        server_address: Some("host".to_owned()),
+        ..ClientInfo::default()
+    };
+    change(&mut info);
+    Arc::new(FakeClient::default().with_info(info))
+}
+
+#[test]
+fn shared_facts_are_only_what_is_true_for_all() {
+    let same = shared_info(&[with_info(|_| {}), with_info(|_| {})]).unwrap();
+    assert_eq!(same.provider, "one");
+    assert_eq!(same.model.as_deref(), Some("model"));
+    assert_eq!(same.server_address.as_deref(), Some("host"));
+
+    let other = with_info(|info| {
+        info.provider = "two".into();
+        info.model = None;
+        info.server_address = None;
+        info.stores_by_default = true;
+        info.session_keys = &["handle"];
+    });
+    let mixed = shared_info(&[with_info(|_| {}), other]).unwrap();
+    assert_eq!(mixed.provider, "");
+    assert_eq!([mixed.model, mixed.server_address], [None, None]);
+    assert!(mixed.stores_by_default);
+    assert_eq!(mixed.session_keys, ["handle"]);
+}
+
+#[test]
+fn clients_with_different_handles_need_an_answer_of_the_program() {
+    let one = with_info(|info| info.session_keys = &["one"]);
+    let two = with_info(|info| info.session_keys = &["two"]);
+    let error = FailoverClient::ordered([one, two]).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+}
+
+#[tokio::test]
+async fn a_stop_ends_a_router_that_waits() {
+    let router = router_fn(|_| Box::pin(std::future::pending()));
+    let client = FailoverClient::new(router, ClientInfo::default());
+    let mut request = request("hi");
+    let stop = StopToken::new();
+    request.call.stop = stop.clone();
+    let (end, ()) = tokio::join!(ask(&client, request), async { stop.stop("test") });
+    assert_eq!(end.unwrap_err().kind(), ErrorKind::Cancelled);
+}
+
+#[tokio::test]
+async fn a_dropped_stream_ends_the_request_of_the_client() {
+    let model = FakeClient::new([Reply::Silent(vec![agent_framework_testkit::update(vec![
+        Content::text("a"),
+    ])])]);
+    let client = FailoverClient::ordered([Arc::new(model.clone()) as Shared]).unwrap();
+    let mut stream = client.respond(request("hi").with_delivery(Delivery::Streamed));
+    in_time(stream.next()).await.unwrap().unwrap();
+    assert_eq!(model.open_requests(), 1);
+    drop(stream);
+    assert_eq!(model.open_requests(), 0);
+}
+
+#[tokio::test]
+async fn the_log_of_a_failure_has_no_text_of_the_error() {
+    let logs = Logs::start();
+    let failing = FakeClient::new([Error::new(ErrorKind::ChatClient, "private")]);
+    let working = FakeClient::new([say("ok")]);
+    let clients: [Shared; 2] = [Arc::new(failing), Arc::new(working)];
+    let client = FailoverClient::ordered(clients).unwrap();
+    ask(&client, request("hi")).await.unwrap();
+    let warnings = logs.warnings();
+    assert_eq!(warnings.len(), 1);
+    assert!(!warnings[0].contains("private"), "{warnings:?}");
+}
+
+/// Gives one vector too few, or vectors with different lengths.
+struct Broken(&'static [&'static [f32]]);
+
+impl EmbeddingClient for Broken {
+    fn embed<'a>(
+        &'a self,
+        _inputs: &'a [Content],
+        _options: &'a EmbeddingOptions,
+    ) -> BoxFuture<'a, Result<Embeddings>> {
+        let vectors = self.0.iter().map(|vector| vector.to_vec()).collect();
+        Box::pin(std::future::ready(Ok(vectors)))
+    }
+}
+
+#[tokio::test]
+async fn unusable_vectors_are_an_error() {
+    let model: Shared = Arc::new(FakeClient::default());
+    let vectors: [&'static [&'static [f32]]; 3] = [&[&[1.0]], &[&[1.0], &[1.0, 2.0]], &[&[], &[]]];
+    for vectors in vectors {
+        let router = SemanticRouter::builder(Broken(vectors), Arc::clone(&model))
+            .client(Arc::clone(&model), ["one", "two"])
+            .build()
+            .unwrap();
+        let client = FailoverClient::new(router, ClientInfo::default());
+        let error = ask(&client, request("hi")).await.unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::IntegrationInvalidResponse);
+    }
+}
+
+#[tokio::test]
+async fn a_question_without_text_goes_to_the_default_client() {
+    let default = FakeClient::new([say("default")]);
+    let router = SemanticRouter::builder(Broken(&[]), Arc::new(default))
+        .client(Arc::new(FakeClient::default()), ["example"])
+        .build()
+        .unwrap();
+    let client = FailoverClient::new(router, ClientInfo::default());
+    let mut request = request(" ");
+    request.messages.push(Message::assistant("example"));
+    assert_eq!(ask(&client, request).await.unwrap().text(), "default");
+}

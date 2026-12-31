@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use self::input::Input;
 use self::output::Output;
+pub(super) use self::output::auto_send;
 use self::question::Rounds;
 pub use self::question::{AgentExternalInputRequest, AgentExternalInputResponse};
 use super::fields::Fields;

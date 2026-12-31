@@ -9,6 +9,5 @@ use agent_framework_core::{Agent, Tool};
 #[derive(Clone, Default)]
 pub(crate) struct Services {
     pub(crate) agents: Arc<BTreeMap<String, Arc<dyn Agent>>>,
-    #[expect(dead_code, reason = "the action for tools comes next")]
     pub(crate) tools: Arc<BTreeMap<String, Tool>>,
 }

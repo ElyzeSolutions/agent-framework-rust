@@ -2,6 +2,7 @@
 
 mod activity;
 mod agent;
+mod approval;
 mod conditions;
 mod conversation;
 mod fields;
@@ -11,20 +12,24 @@ mod parse;
 mod question;
 mod tables;
 mod term;
+mod tool;
 mod variables;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_workflows::Executor;
 
 pub use agent::{AgentExternalInputRequest, AgentExternalInputResponse};
+pub use approval::ToolApprovalResponse;
 pub(crate) use conditions::Conditions;
 pub(crate) use fields::Fields;
 pub(crate) use loops::{Loop, Next, Start};
 pub use question::{ExternalInputRequest, ExternalInputResponse};
+pub use tool::ToolApprovalRequest;
 
 use crate::workflow::{Call, Names, Quick, Services, Shared, Step, asking, node};
 use agent::CallAgent;
 use question::Question;
+use tool::CallTool;
 
 /// What an action does when it waits for nothing.
 type Work = Box<dyn Fn(&mut Call) -> Result<()> + Send + Sync>;
@@ -115,6 +120,7 @@ pub(crate) fn make(fields: Fields<'_>, shared: &Shared, services: &Services) -> 
         "RetrieveConversationMessages" => conversation::get_messages(fields)?,
         "Question" => return asking(names, shared, Question::read(fields)?),
         "InvokeAzureAgent" => return asking(names, shared, CallAgent::read(fields, services)?),
+        "InvokeFunctionTool" => return asking(names, shared, CallTool::read(fields, services)?),
         "RequestExternalInput" => return asking(names, shared, Question::read_external(fields)?),
         _ => return Err(fields.error("this kind of action is not supported")),
     };

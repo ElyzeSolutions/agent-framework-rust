@@ -2,6 +2,7 @@
 
 pub mod agents;
 pub mod flow;
+pub mod tools;
 
 use agent_framework_declarative::{Formula, FormulaError, Record, Value, WorkflowState};
 

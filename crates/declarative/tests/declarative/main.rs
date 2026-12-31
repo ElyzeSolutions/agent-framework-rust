@@ -3,9 +3,12 @@
 
 #[path = "../support/mod.rs"]
 mod support;
+mod test_declarative_approval_binding;
 mod test_declarative_loader;
 mod test_declarative_models;
 mod test_declarative_state_path_safety;
+mod test_function_tool_executor;
+mod test_graph_coverage;
 mod test_graph_executors;
 mod test_powerfx_functions;
 mod test_powerfx_safe;

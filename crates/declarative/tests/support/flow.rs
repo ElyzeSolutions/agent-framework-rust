@@ -13,7 +13,7 @@ use agent_framework_declarative::{
 use agent_framework_testkit::in_time;
 use agent_framework_workflows::{
     CheckpointStorage as _, EdgeGroup, Executor, InMemoryCheckpointStorage, Workflow, WorkflowData,
-    WorkflowEvent, WorkflowResult,
+    WorkflowResult,
 };
 use serde_json::{Value, json};
 
@@ -30,6 +30,8 @@ pub struct Flow {
 pub struct Ran {
     pub result: WorkflowResult,
     pub state: Value,
+    /// The names of all shared values.
+    pub keys: Vec<String>,
 }
 
 impl Flow {
@@ -89,10 +91,11 @@ impl Flow {
 
     async fn ran(&self, result: WorkflowResult) -> Ran {
         let last = self.storage.latest(self.workflow.name()).await.unwrap();
-        let state = last.and_then(|last| last.state.get(STATE).cloned());
+        let all = last.map_or_default(|last| last.state);
         Ran {
             result,
-            state: state.unwrap_or_default(),
+            state: all.get(STATE).cloned().unwrap_or_default(),
+            keys: all.keys().cloned().collect(),
         }
     }
 
@@ -121,6 +124,7 @@ impl Ran {
 
     /// A value of the state, for example `Local.name`. Nothing is `null`.
     pub fn get(&self, path: &str) -> &Value {
+        let path = path.strip_prefix("Workflow.").unwrap_or(path);
         path.split('.')
             .fold(&self.state, |value, name| &value[name])
     }
@@ -135,16 +139,14 @@ impl Ran {
         let requests = self.result.requests();
         requests.iter().filter_map(|one| one.data.get()).collect()
     }
+}
 
-    pub fn warnings(&self) -> Vec<String> {
-        let events = self.result.events().iter();
-        events
-            .filter_map(|event| match event {
-                WorkflowEvent::Warning { message, .. } => Some(message.clone()),
-                _ => None,
-            })
-            .collect()
-    }
+/// Actions that begin with these variables: `{"Local.name": "Alice"}`.
+pub fn after(variables: Value, actions: Value) -> Value {
+    let set = |(name, value): (&String, &Value)| json!({"kind": "SetVariable", "variable": name, "value": value});
+    let mut all: Vec<Value> = variables.as_object().unwrap().iter().map(set).collect();
+    all.extend(actions.as_array().unwrap().iter().cloned());
+    all.into()
 }
 
 /// Runs actions with an empty input.

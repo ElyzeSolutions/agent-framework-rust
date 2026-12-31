@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod continues;
+mod inner_agents;
 mod labeler;
 mod persons;
 mod replayed;
@@ -10,6 +11,7 @@ mod screen;
 #[expect(dead_code, reason = "the tests of the other folder use the rest of it")]
 mod server;
 mod server_labels;
+mod stopped_runs;
 mod turns;
 
 use std::sync::{Arc, Mutex};

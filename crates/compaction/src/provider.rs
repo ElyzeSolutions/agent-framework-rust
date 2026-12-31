@@ -7,15 +7,15 @@ use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::transcript::{
     Entry, MessageKey, MessageList, Origin, Tokenizer, Transcript,
 };
-use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Result};
+use agent_framework_core::types::{JsonMap, Message, Result};
 use agent_framework_core::{
     BoxFuture, Compaction, CompactionStrategy, ContextProvider, FinishedTurn, Turn, keys, share,
 };
-use serde::Deserialize;
 use serde_json::Value;
 
 use crate::apply::{Phase, apply_compaction};
 use crate::origins::ATTRIBUTION;
+use crate::stored::{Part, StoredHistory};
 
 /// Makes the loaded context smaller before a run, and the stored history after it.
 ///
@@ -157,66 +157,24 @@ impl CompactionProvider {
         let Some(strategy) = &self.after else {
             return Ok(());
         };
-        if !session.contains(&self.history_id) {
-            return Ok(());
-        }
-        let stored =
-            session.read::<Value, _>(&self.history_id, |state| messages_of(state?).cloned())?;
-        let Some(stored) = stored.filter(|stored| !stored.is_empty()) else {
+        let Some(mut stored) = StoredHistory::read(session, &self.history_id)? else {
             return Ok(());
         };
-        let mut transcript = Transcript::new();
-        let mut sources: Sources = HashMap::new();
-        let history_id: Arc<str> = self.history_id.as_str().into();
-        for message in &stored {
-            let message = Message::deserialize(message).map_err(|error| {
-                let text = format!(
-                    "The session value '{}' has a message that cannot be read.",
-                    self.history_id
-                );
-                Error::new(ErrorKind::Storage, text).with_source(error)
-            })?;
-            let message = Arc::new(message);
-            let origin = Origin::History(Arc::clone(&history_id));
-            let key = transcript.push(Arc::clone(&message), origin);
-            sources.insert(key, (Arc::clone(&history_id), message));
-        }
+        let mut transcript = stored.transcript();
         let mut list = self.run(&transcript, strategy, Phase::AfterRun).await?;
-        let mut summaries = originals(list.entries(), &sources);
+        let mut summaries = originals(list.entries(), &stored.sources());
         transcript.apply(list.take_changes());
         drop(list);
+        let parts = stored.parts(std::mem::take(transcript.entries_mut()));
         let mut new = Vec::new();
-        let entries = std::mem::take(transcript.entries_mut());
-        let messages = entries.into_iter().map(|entry| {
-            // An old summary of the store can say anything about itself.
-            let is_new = entry.key().is_none_or(|key| !sources.contains_key(&key));
-            let message = with_marks(entry);
-            let id = message.message_id.as_deref().filter(|_| is_new);
+        for summary in parts.iter().filter_map(Part::summary) {
+            let id = summary.message_id.as_deref();
             if let Some(originals) = id.and_then(|id| summaries.remove(id)) {
                 let originals: Vec<_> = originals.into_iter().map(|(_, one)| one).collect();
-                new.push((message.clone(), originals));
+                new.push((summary.clone(), originals));
             }
-            message
-        });
-        let compacted: Vec<Value> = messages
-            .map(serde_json::to_value)
-            .collect::<Result<_, _>>()
-            .map_err(|error| {
-                Error::new(ErrorKind::Storage, error.to_string()).with_source(error)
-            })?;
-        if compacted == stored {
-            return Ok(());
         }
-        let is_same = session.update::<Value, _>(&self.history_id, |state| {
-            // Somebody can add messages while a model writes the summary. They stay behind the new list.
-            let messages = state.get_mut("messages").and_then(Value::as_array_mut);
-            let Some(messages) = messages.filter(|messages| messages.starts_with(&stored)) else {
-                return false;
-            };
-            messages.splice(..stored.len(), compacted);
-            true
-        })?;
-        if !is_same {
+        if !stored.replace(session, parts)? {
             tracing::warn!(
                 "The stored history changed during its compaction, so it stays as it is."
             );
@@ -247,12 +205,8 @@ impl ContextProvider for CompactionProvider {
     }
 }
 
-fn messages_of(state: &Value) -> Option<&Vec<Value>> {
-    state.get("messages")?.as_array()
-}
-
 /// The message with its marks in the open properties, as a store and the next step read them.
-fn with_marks(entry: Entry) -> Message {
+pub(crate) fn with_marks(entry: Entry) -> Message {
     let mut message = Arc::unwrap_or_clone(entry.message);
     entry.marks.write(&mut message.additional_properties);
     message
@@ -273,8 +227,8 @@ fn name_source(message: &mut Message, source: &str) {
 }
 
 /// The messages of the context, each one with the id of its provider.
-type Sources = HashMap<MessageKey, NamedMessage>;
-type NamedMessage = (Arc<str>, Arc<Message>);
+pub(crate) type Sources = HashMap<MessageKey, NamedMessage>;
+pub(crate) type NamedMessage = (Arc<str>, Arc<Message>);
 
 /// The provider of all these messages, when it is only one.
 fn only_source(originals: &[NamedMessage]) -> Option<&Arc<str>> {

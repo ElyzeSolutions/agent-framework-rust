@@ -1,12 +1,26 @@
 //! The form of a message in a store.
 
-use agent_framework_types::{Error, ErrorKind, Message, Result};
-use serde::Deserialize;
+use agent_framework_types::{Error, ErrorKind, JsonMap, Message, Result};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// How many lists and maps can be inside each other in a stored message. `serde_json` reads 127, and a store or the answer of a
 /// service puts some around the message.
 const DEEPEST: usize = 120;
+
+/// A history in the state of a session, in the form of the Python version.
+///
+/// All that works with such a history reads it as this type. A session keeps a value in the type of its last change, so with two types it
+/// would write and read the whole conversation as JSON in each run.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct StoredMessages {
+    /// The messages, also the ones that compaction hid.
+    #[serde(default)]
+    pub messages: Vec<Message>,
+    /// What another version or a program put there.
+    #[serde(flatten)]
+    pub unknown: JsonMap,
+}
 
 /// The JSON of a message, for a [`HistoryStore`](super::HistoryStore).
 ///

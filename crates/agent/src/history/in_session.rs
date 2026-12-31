@@ -1,9 +1,8 @@
 //! The history in the session.
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
-use agent_framework_core::types::{JsonMap, Message, Result};
-use agent_framework_core::{BoxFuture, HistoryStore, Session, keys, stored_json};
-use serde::{Deserialize, Serialize};
+use agent_framework_core::types::{Message, Result};
+use agent_framework_core::{BoxFuture, HistoryStore, Session, StoredMessages, keys, stored_json};
 
 use super::is_excluded;
 use super::overlap::{new_messages, new_messages_of_visible};
@@ -20,14 +19,6 @@ const COVERAGE: &str = "_agent_framework_service_history_coverage";
 pub struct SessionHistory {
     id: String,
     skip_excluded: bool,
-}
-
-#[derive(Default, Serialize, Deserialize)]
-struct Saved {
-    #[serde(default)]
-    messages: Vec<Message>,
-    #[serde(flatten)]
-    unknown: JsonMap,
 }
 
 impl SessionHistory {
@@ -56,7 +47,7 @@ impl SessionHistory {
         if messages.is_empty() {
             return Ok(());
         }
-        session.update(&self.id, |saved: &mut Saved| {
+        session.update(&self.id, |saved: &mut StoredMessages| {
             let new = if self.skip_excluded {
                 new_messages_of_visible(&saved.messages, messages)
             } else {
@@ -90,7 +81,7 @@ impl HistoryStore for SessionHistory {
 
     fn load<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Result<Vec<Message>>> {
         mark_feature_used(features::IN_MEMORY_HISTORY_PROVIDER);
-        let loaded = session.read(&self.id, |saved: Option<&Saved>| {
+        let loaded = session.read(&self.id, |saved: Option<&StoredMessages>| {
             let messages = saved.iter().flat_map(|saved| &saved.messages);
             let is_hidden = |message: &&Message| self.skip_excluded && is_excluded(message);
             messages

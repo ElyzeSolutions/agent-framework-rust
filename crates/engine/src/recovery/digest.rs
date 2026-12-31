@@ -89,8 +89,19 @@ impl FromIterator<String> for Counted {
 pub(super) fn results_of<'a>(
     messages: impl IntoIterator<Item = &'a Message>,
 ) -> impl Iterator<Item = String> {
+    results_for(messages, |_| true)
+}
+
+/// The same for the results of the calls with these `call_id`s. A long conversation has many results that nobody asks for.
+pub(super) fn results_for<'a>(
+    messages: impl IntoIterator<Item = &'a Message>,
+    is_wanted: impl Fn(&str) -> bool,
+) -> impl Iterator<Item = String> {
     let contents = messages.into_iter().flat_map(|message| &message.contents);
-    let results = contents.filter(|content| content.as_function_result().is_some());
+    let results = contents.filter(move |content| {
+        let result = content.as_function_result();
+        result.is_some_and(|result| is_wanted(&result.call_id))
+    });
     results.map(|result| {
         let Ok(mut value) = serde_json::to_value(result) else {
             return format!("{result:?}");

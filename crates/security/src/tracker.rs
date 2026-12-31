@@ -138,11 +138,6 @@ impl LabelTracker {
         self.tools.to_vec()
     }
 
-    /// The label of a content that nobody says anything about.
-    pub(crate) fn default_label(&self) -> Label {
-        Label::new(self.integrity, self.confidentiality)
-    }
-
     /// Looks at the call, and publishes what the policy and the tool need. The answer is the label of a result without a claim.
     fn prepare(&self, call: &mut ToolCall) -> Result<(Arc<Preflight>, Label), Error> {
         let scope = self.scope_of(call);

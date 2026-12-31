@@ -321,7 +321,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - The text of an error of an untrusted tool, or of a tool with hidden arguments, is replaced before the model can get it. The first error is
   the cause of the new one. The text of a trusted error counts as read, also when a middleware around the tracker tries the call again.
 - A conversation that the service keeps goes on only while the session has its label. Python can make a lost label again from a local history.
-- Work that the service did with its own tools makes the conversation untrusted.
+- Work that the service did with its own tools makes the conversation untrusted and private. The default labels for the tools of the program
+  do not change that.
 - A result with two trackers, or a tracker and a policy with two different states, is an error.
 - Only the model of the own tracker reads hidden contents. Python has one more for the whole process.
 

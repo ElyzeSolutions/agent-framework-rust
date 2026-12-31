@@ -220,7 +220,6 @@ async fn the_label_on_a_late_message_counts() {
 
 /// The service searched, and the program trusts its own tools.
 #[tokio::test]
-#[ignore = "L5: work of the service has the default label of the tools of the program"]
 async fn work_of_the_service_is_untrusted_also_when_the_own_tools_are_trusted() {
     let (sink, seen) = protected();
     let call = Content::function_call("call-1", "protected", "{}");
@@ -235,7 +234,6 @@ async fn work_of_the_service_is_untrusted_also_when_the_own_tools_are_trusted() 
 
 /// Row 11b of the contract.
 #[tokio::test]
-#[ignore = "L5: work of the service is public"]
 async fn work_of_the_service_is_private() {
     let talk = Talk::new(FakeClient::new([answer(vec![cited("Go on")])]));
     talk.say("Search").await;

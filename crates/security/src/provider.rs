@@ -179,8 +179,7 @@ impl ContextProvider for SecureAgent {
             scope.check_conversation(&turn.options)?;
         }
         let sources = Sources::new(self.labeler.clone());
-        let hosted = self.tracker.default_label();
-        let watch = RunWatch::start(scope, hosted, sources, turn, messages)?;
+        let watch = RunWatch::start(scope, sources, turn, messages)?;
         turn.add_chat_middleware(watch);
         Ok(())
     }

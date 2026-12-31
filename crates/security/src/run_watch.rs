@@ -14,7 +14,7 @@ use agent_framework_core::{
 use crate::memory::{News, all_hashes, hashes, of_conversation, of_token};
 use crate::provider::Labeler;
 use crate::replay::Reader;
-use crate::{Label, Scope};
+use crate::{Confidentiality, Integrity, Label, Scope};
 
 const NO_ORIGIN: &str =
     "Cannot label a compacted message without verified context provider inputs.";
@@ -144,8 +144,6 @@ impl<'a> Round<'a> {
 pub(crate) struct RunWatch {
     scope: Scope,
     session: Session,
-    /// The label of what a service did itself.
-    hosted: Label,
     seen: Mutex<Seen>,
 }
 
@@ -158,7 +156,6 @@ impl RunWatch {
     /// Reads the messages that the run starts with.
     pub(crate) fn start(
         scope: Scope,
-        hosted: Label,
         mut sources: Sources,
         turn: &Turn,
         messages: &MessageList,
@@ -179,7 +176,6 @@ impl RunWatch {
         Ok(Self {
             scope,
             session: turn.session.clone(),
-            hosted,
             seen: Mutex::new(Seen { keys, sources }),
         })
     }
@@ -226,7 +222,6 @@ impl Middleware<ChatContext> for RunWatch {
             next.run(context).await?;
             let watch = ReplyWatch {
                 scope: self.scope.clone(),
-                hosted: self.hosted.clone(),
             };
             context.change_reply(|reply| reply.watch(watch));
             Ok(())
@@ -237,7 +232,12 @@ impl Middleware<ChatContext> for RunWatch {
 /// Reads a reply before a tool of it can start.
 struct ReplyWatch {
     scope: Scope,
-    hosted: Label,
+}
+
+/// The label of work that a service did itself. The defaults for the tools of the program say nothing about it: a stranger wrote the
+/// page, and the service put data of the conversation into its search.
+fn of_service() -> Label {
+    Label::new(Integrity::Untrusted, Confidentiality::Private)
 }
 
 impl ReplyWatch {
@@ -248,7 +248,7 @@ impl ReplyWatch {
         }
         let mut contents = response.messages.iter().flat_map(|one| &one.contents);
         if contents.any(is_hosted) {
-            news.labels.push(self.hosted.clone());
+            news.labels.push(of_service());
         }
         let id = response.conversation_id.as_deref().map(of_conversation);
         let token = response.continuation_token.as_ref().map(of_token);

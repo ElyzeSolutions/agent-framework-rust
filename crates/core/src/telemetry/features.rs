@@ -40,6 +40,8 @@ features! {
     MCP_SKILLS_SOURCE = 16, "core.mcp_skills_source";
     /// A session store was used.
     SESSION_STORE = 17, "core.session_store";
+    /// A program built the middleware of the agent hooks.
+    AGENT_HOOKS = 18, "core.agent_hooks";
     /// A collection of a vector store was used.
     VECTOR_STORES = 19, "core.vector_stores";
     /// A history in a vector store was read or written.

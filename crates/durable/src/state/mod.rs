@@ -13,6 +13,7 @@ mod failure;
 mod json;
 mod legacy;
 mod shared;
+mod stored;
 mod transcript;
 
 use std::fmt;
@@ -28,7 +29,10 @@ pub use delivery::Outcome;
 pub use entry::{Entry, EntryKind};
 pub use legacy::LegacyState;
 pub use shared::StoredResponse;
+pub use stored::StoredMessage;
 pub use transcript::{NewMessages, message_identity};
+
+pub(crate) use check::check_counter;
 
 /// The version that this program writes.
 pub const SCHEMA: &str = "2.0.0";
@@ -156,8 +160,14 @@ impl SessionState {
         check::check_transition(&old.0, &self.0, now)
     }
 
-    fn data(&self) -> &JsonMap {
+    pub(crate) fn data(&self) -> &JsonMap {
         data(&self.0)
+    }
+
+    /// The conversation as it is saved.
+    pub(crate) fn history(&self) -> &[Value] {
+        let history = self.data().get("conversationHistory");
+        history.and_then(Value::as_array).map_or(&[], Vec::as_slice)
     }
 
     /// Changes the data. The change stays only when the new state is valid.

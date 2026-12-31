@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use super::data;
 use super::shared::{messages_to_core, usage_to_core};
+use super::stored::StoredMessage;
 use crate::invalid;
 
 /// What an entry is.
@@ -89,6 +90,14 @@ impl<'a> Entry<'a> {
 
     fn text(self, name: &str) -> Option<&'a str> {
         self.0.get(name).and_then(Value::as_str)
+    }
+
+    /// The messages as they are saved.
+    pub fn stored_messages(&self) -> impl DoubleEndedIterator<Item = StoredMessage<'a>> + use<'a> {
+        let messages = self.0.get("messages").and_then(Value::as_array);
+        (messages.into_iter().flatten())
+            .filter_map(Value::as_object)
+            .map(StoredMessage::new)
     }
 
     /// The messages.

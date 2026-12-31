@@ -12,6 +12,7 @@ repository.workspace = true
 name = "agent_framework_durable"
 
 [dependencies]
+agent-framework-rust-compaction.workspace = true
 agent-framework-rust-core.workspace = true
 # The SDK of the scheduler uses it for the results of all handlers.
 anyhow = "1"

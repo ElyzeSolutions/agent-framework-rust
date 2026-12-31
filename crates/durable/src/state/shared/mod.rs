@@ -12,7 +12,7 @@ use agent_framework_core::types::{JsonMap, Result};
 use serde_json::{Value, json};
 
 pub(crate) use content::{content_to_core, content_to_shared};
-pub(crate) use message::{message_to_shared, messages_to_core};
+pub(crate) use message::{message_to_core, message_to_shared, messages_to_core};
 pub use response::StoredResponse;
 pub(crate) use usage::{usage_to_core, usage_to_shared};
 

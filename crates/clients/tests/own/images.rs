@@ -316,6 +316,41 @@ async fn a_model_cannot_draw_for_ever() {
     assert!(refused.contains("no more images"), "{refused}");
 }
 
+/// A model that does not follow the tool choice must not hold the request.
+#[tokio::test]
+async fn a_model_that_ignores_the_limit_ends_the_request() {
+    let calls = || Reply::decide(|_| answer(vec![draw("c1", "a cat")]));
+    let model = (0..9).fold(FakeClient::default(), |model, _| model.then(calls()));
+    let images = draws();
+    let client = ImageGeneratingClient::new(model.clone(), images.clone()).limit(1);
+    run(&client, ask(vec![Message::user("Draw")], options()))
+        .await
+        .unwrap();
+    assert_eq!((model.calls(), images.seen().len()), (2, 1));
+}
+
+/// The service refuses a request that has only a part of the results. So the model makes one call at a time there.
+#[tokio::test]
+async fn a_service_with_the_history_never_waits_for_a_result() {
+    let weather = || Tool::declaration("weather", "", json!({"type": "object"}));
+    for (store, has_other, expected) in [
+        (Some(true), true, Some(false)),
+        (Some(true), false, None),
+        (None, true, None),
+    ] {
+        let model = FakeClient::new([say("done")]);
+        let client = model.clone().layers().images(draws()).build();
+        let mut options = options();
+        options.store = store;
+        options.tools.extend(has_other.then(weather));
+        run(&client, ask(vec![Message::user("Draw")], options))
+            .await
+            .unwrap();
+        let seen = &model.requests()[0].options;
+        assert_eq!(seen.allow_multiple_tool_calls, expected);
+    }
+}
+
 /// The first answer had the call that the program asked for.
 #[tokio::test]
 async fn a_required_tool_is_required_once() {

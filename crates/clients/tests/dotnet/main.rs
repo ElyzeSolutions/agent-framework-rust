@@ -1,6 +1,7 @@
 //! Tests of Microsoft.Extensions.AI for the layers around a model client.
 #![cfg(test)]
 
+mod ai_json_utilities_tests;
 mod configure_options_chat_client_tests;
 mod delegating_chat_client_tests;
 mod distributed_caching_chat_client_test;

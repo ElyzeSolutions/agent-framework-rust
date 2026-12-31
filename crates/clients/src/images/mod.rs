@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Message, Result, Role};
 use agent_framework_core::{
-    BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery, Emitter, ModelCallInfo,
-    Tool, ToolChoice, ToolMode,
+    BoxFuture, ChatClient, ChatOptions, ChatRequest, ChatStream, ClientInfo, Delivery, Emitter,
+    ModelCallInfo, Tool, ToolChoice, ToolMode, ToolRunner,
 };
 use agent_framework_media::image::{ImageGenerator, ImageRequest};
 use futures_util::StreamExt as _;
@@ -96,8 +96,13 @@ impl ChatClient for ImageGeneratingClient {
         let Some(options) = options else {
             return self.next.respond(request);
         };
+        if keeps_calls(self.next.info(), &request.options) {
+            // The service wants the results of all calls of an answer at once. This client has some of them, and the run has the others.
+            request.options.allow_multiple_tool_calls = Some(false);
+        }
         let work = Work {
             next: Arc::clone(&self.next),
+            is_over: false,
             workshop: Workshop {
                 images: Arc::clone(&self.images),
                 change: self.change.clone(),
@@ -118,8 +123,20 @@ impl ChatClient for ImageGeneratingClient {
     }
 }
 
+/// The service keeps the conversation, and the model can call an image and a tool of the run in one answer.
+fn keeps_calls(client: &ClientInfo, options: &ChatOptions) -> bool {
+    let stores =
+        options.conversation_id.is_some() || options.store.unwrap_or(client.stores_by_default);
+    let is_for_run = |tool: &Tool| {
+        !tools::is_ours(tool.name()) && !matches!(tool.runner(), ToolRunner::Service(_))
+    };
+    stores && options.tools.iter().any(is_for_run)
+}
+
 struct Work {
     next: Arc<dyn ChatClient>,
+    /// The model had to answer without images.
+    is_over: bool,
     workshop: Workshop,
 }
 
@@ -146,12 +163,13 @@ impl Work {
                 round::hide_calls(&mut response);
                 return Ok(joined(before, response));
             }
-            let has_other_calls = round::has_other_calls(&response);
+            // A model that still asks for images after the limit would do it for ever.
+            let is_end = self.is_over || round::has_other_calls(&response);
             let made = self.workshop.work(&calls).await?;
             if request.delivery == Delivery::Streamed {
-                out.send(round.results(&made, has_other_calls)).await;
+                out.send(round.results(&made, is_end)).await;
             }
-            if has_other_calls {
+            if is_end {
                 round::hide_calls(&mut response);
                 round::add_results(&mut response, &made);
                 return Ok(joined(before, response));
@@ -165,7 +183,7 @@ impl Work {
 
     /// The model reads its own calls and what they gave.
     fn prepare_next(
-        &self,
+        &mut self,
         request: &mut ChatRequest,
         response: &ChatResponse,
         made: &[tools::Made],
@@ -191,6 +209,7 @@ impl Work {
             options.tool_choice = None;
         }
         if self.workshop.left == 0 {
+            self.is_over = true;
             let others = options.tools.iter().map(Tool::name);
             let others: Vec<_> = others.filter(|name| !tools::is_ours(name)).collect();
             options.tool_choice = Some(if others.is_empty() {

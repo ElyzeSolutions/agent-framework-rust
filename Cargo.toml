@@ -26,6 +26,7 @@ agent-framework-rust-foundry = { path = "crates/foundry", version = "0.1.0" }
 agent-framework-rust-foundry-local = { path = "crates/foundry_local", version = "0.1.0" }
 agent-framework-rust-gemini = { path = "crates/gemini", version = "0.1.0" }
 agent-framework-rust-harness = { path = "crates/harness", version = "0.1.0" }
+agent-framework-rust-hyperlight = { path = "crates/hyperlight", version = "0.1.0" }
 agent-framework-rust-mcp = { path = "crates/mcp", version = "0.1.0" }
 agent-framework-rust-mem0 = { path = "crates/mem0", version = "0.1.0" }
 agent-framework-rust-mistral = { path = "crates/mistral", version = "0.1.0" }

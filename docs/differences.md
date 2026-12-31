@@ -483,6 +483,34 @@ This file lists what this version does in another way on purpose.
 - Two parts of a program that use the same folder do not wait for each other. All runs of one provider do.
 - The old name for the limit of time does not exist.
 
+## Code in Hyperlight
+
+- The virtual machine is behind the trait `SandboxRuntime`, and the program gives it. Python loads its own library. Without a runtime there is
+  no provider, and when the machine does not start, the answer is an error. The code never runs in another way.
+- The sandboxes are in the group `Sandboxes`, which the program can share, limit and close. Python keeps one sandbox for each different
+  setting for ever. Here 4 stay, and the one that nobody used for the longest time ends.
+- A sandbox knows only the names of the tools. The tools run in the task that called `execute_code`. So a replaced tool, or another rule for the
+  texts of errors, needs no new sandbox, and each run calls its own tools. Python starts a new sandbox for these.
+- When the caller goes away or the time is over, a tool that still runs is dropped at once. In Python a tool runs in the thread of the
+  sandbox, and the caller waits until the tool ends.
+- A run whose sandbox ended before it began moves to a new sandbox. Python gives it an error.
+- A failure is a result with the content `error`. Python raises an exception for a sandbox that does not start or breaks, and the loop makes a
+  text from it. The model sees that the time is over, that Hyperlight is not available and that the sandboxes are closed also without
+  `detailed_errors`. Other reasons can hold data of the program, so they stay hidden, as in Python.
+- When the files of a run cannot be removed, the model reads nothing about it, because its result is complete. The next run gets a new sandbox.
+  Python adds an error to the result.
+- There are more limits: 1000 calls of tools, 65536 printed letters for each output, and 256 MiB, 200 000 entries and 64 levels for the files
+  that the code can read. The program can also set the memory for the data and for the calls inside of each other, as in .NET. The state of a
+  run shows the limits.
+- A run waits for files that appear late only when the runtime asks for it. Python always waits up to a second when there is no file.
+- A path of a file that is too long for the system does not stop the clearing of the output: each folder first moves to the top. Python
+  has a limit for the depth and then needs a new sandbox.
+- A mount and a rule for the network are the types `FileMount` and `AllowedDomain`. The short forms of Python with a text or a tuple do not
+  exist. A rule with a password in the address, a host with strange letters and a method with other signs than letters are errors, because
+  the model reads these names. The error does not repeat the text.
+- When a file is mounted into a mounted folder, the file wins in any order of the options. In Python the last one wins.
+- `remove_tool`, `remove_file_mount` and `remove_allowed_domain` say whether something was there. Python raises an error.
+
 ## Agent, session and stream
 
 `versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.

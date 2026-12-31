@@ -9,7 +9,6 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{Agent, History, MiddlewareSet, Run, Session, Tool};
 use agent_framework_testkit::{FakeClient, answer, contents, in_time, tool};
-use futures_util::StreamExt;
 use sdk::Interceptor;
 use serde_json::Value;
 

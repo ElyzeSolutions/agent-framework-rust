@@ -13,7 +13,6 @@ use agent_framework_engine::{SaveGate, enqueue_messages, pending_messages};
 use agent_framework_testkit::{
     FakeClient, Reply, answer, broken_pair, describe, in_time, recorded, reloaded, say, tool,
 };
-use futures_util::StreamExt;
 use serde_json::json;
 
 use crate::support::{Log, history};

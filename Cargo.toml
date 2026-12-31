@@ -19,6 +19,7 @@ agent-framework-rust-agent = { path = "crates/agent", version = "0.1.0" }
 agent-framework-rust-agent-hooks = { path = "crates/agent-hooks", version = "0.1.0" }
 agent-framework-rust-anthropic = { path = "crates/anthropic", version = "0.1.0" }
 agent-framework-rust-aws = { path = "crates/aws", version = "0.1.0" }
+agent-framework-rust-azure-identity = { path = "crates/azure-identity", version = "0.1.0" }
 agent-framework-rust-azurefunctions = { path = "crates/azurefunctions", version = "0.1.0" }
 agent-framework-rust-bedrock = { path = "crates/bedrock", version = "0.1.0" }
 agent-framework-rust-chatkit = { path = "crates/chatkit", version = "0.1.0" }

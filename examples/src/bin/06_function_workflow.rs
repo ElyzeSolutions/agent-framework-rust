@@ -2,10 +2,8 @@
 
 use std::sync::Arc;
 
-use agent_framework_agent::ChatAgent;
-use agent_framework_core::types::Result;
-use agent_framework_core::{AgentExt, ChatClient};
-use agent_framework_workflows::{FunctionWorkflow, RunContext};
+use agent_framework::workflows::{FunctionWorkflow, RunContext};
+use agent_framework::{AgentExt, ChatAgent, ChatClient, Result};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -24,15 +22,16 @@ fn poem_workflow(client: &Arc<dyn ChatClient>) -> Result<FunctionWorkflow> {
     let reviewer = ChatAgent::builder(Arc::clone(client))
         .instructions("Review the poem in one sentence.")
         .build()?;
-    let work = move |topic: String, _: RunContext| {
-        let (writer, reviewer) = (writer.clone(), reviewer.clone());
-        async move {
+    let workflow = FunctionWorkflow::builder_with_parts(
+        "poem",
+        (writer, reviewer),
+        |(writer, reviewer), topic: String, _: RunContext| async move {
             let poem = writer.run(format!("Write a poem about: {topic}")).await?;
             let review = reviewer.run(format!("Review this poem: {poem}")).await?;
             Ok(format!("Poem:\n{poem}\n\nReview: {review}"))
-        }
-    };
-    Ok(FunctionWorkflow::builder("poem", work).build())
+        },
+    );
+    Ok(workflow.build())
 }
 
 #[cfg(test)]

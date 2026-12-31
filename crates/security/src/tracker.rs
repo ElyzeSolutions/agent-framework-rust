@@ -5,7 +5,7 @@ use std::sync::Arc;
 use agent_framework_core::types::{Content, Error};
 use agent_framework_core::{
     ArgumentError, ChatClient, Middleware, MiddlewareFuture, Next, Session, Tool, ToolCall,
-    ToolContext, ToolError,
+    ToolContext, ToolError, share,
 };
 
 use crate::facts::{end_of, unsafe_run};
@@ -108,8 +108,8 @@ impl LabelTracker {
 
     /// Sets the model that reads untrusted contents alone, without tools.
     #[must_use]
-    pub fn quarantine_client(mut self, client: Arc<dyn ChatClient>) -> Self {
-        self.quarantine = Some(client);
+    pub fn quarantine_client(mut self, client: impl ChatClient + 'static) -> Self {
+        self.quarantine = Some(share(client, |it| it));
         self
     }
 

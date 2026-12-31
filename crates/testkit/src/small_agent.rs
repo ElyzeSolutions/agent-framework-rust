@@ -13,7 +13,6 @@ use agent_framework_engine::{
     CallHistory, HistoryOwner, LoopAnswer, LoopConfig, LoopRequest, LoopStream, NamedMessages,
     RunInput, RunSession, SaveEachCall, SaveGate, SavedCall, ToolLoop, run_saved,
 };
-use futures_util::StreamExt as _;
 
 use crate::{FakeClient, Played, SessionLog, in_time, options};
 

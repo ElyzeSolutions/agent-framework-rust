@@ -43,6 +43,42 @@ async fn a_refused_login_says_so_and_shows_no_secret() {
     }
 }
 
+/// A server between the program and Redis can repeat a command that it does not know, and this one has the password.
+#[tokio::test]
+async fn a_server_that_repeats_the_login_does_not_bring_it_into_the_error() {
+    for (command, words) in [
+        (
+            "AUTH",
+            "ERR unknown command 'AUTH', with args beginning with: 'me' 'pa55word'",
+        ),
+        ("AUTH", "WRONGPASS pa55word is wrong"),
+        (
+            "HELLO",
+            "ERR unknown command 'HELLO', with args beginning with: '3' 'AUTH' 'me' 'pa55word'",
+        ),
+        ("HELLO", "NOPERM pa55word has no right"),
+    ] {
+        let fake = Fake::new().await;
+        fake.once(command, Trouble::Refuse(words));
+        let login = format!("redis://me:{SECRET}@");
+        let mut url = fake.url().replace("redis://", &login);
+        if command == "HELLO" {
+            url += "?protocol=resp3";
+        }
+        let settings = RedisSettings::new().url(url);
+        let store = history_of(RedisConnection::new(&settings).unwrap());
+        let error = store.load(&s1()).await.unwrap_err();
+        assert!(!fake.texts(command).is_empty(), "{command}");
+        // The program still finds the error of the driver.
+        assert!(error.downcast_ref::<redis::RedisError>().is_some());
+        let shown = format!("{error} {error:?} {}", error.source().unwrap());
+        assert!(!shown.contains(SECRET), "{shown}");
+        if !words.starts_with("ERR") {
+            assert_eq!(error.kind(), ErrorKind::IntegrationInvalidAuth, "{shown}");
+        }
+    }
+}
+
 #[tokio::test]
 async fn a_wrong_address_does_not_show_its_password() {
     for url in [

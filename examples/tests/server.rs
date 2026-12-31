@@ -1,5 +1,6 @@
-use agent_framework_core::{AgentExt, Environment, Session};
-use agent_framework_openai::client::OpenAiChatClient;
+use agent_framework::core::Environment;
+use agent_framework::openai::client::OpenAiChatClient;
+use agent_framework::{AgentExt, Session};
 use agent_framework_testkit::{FakeClient, in_time, say};
 
 use super::*;

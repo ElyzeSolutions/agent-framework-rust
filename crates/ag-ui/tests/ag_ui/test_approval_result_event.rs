@@ -9,7 +9,6 @@ use agent_framework_core::{
     MiddlewareSet, Tool, ToolCall, ToolContext, ToolError, Values, from_fn,
 };
 use agent_framework_testkit::{FakeClient, failing_tool, in_time, tool};
-use futures_util::StreamExt as _;
 
 use crate::support::*;
 

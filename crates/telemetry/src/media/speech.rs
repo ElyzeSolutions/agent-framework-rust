@@ -11,7 +11,6 @@ use agent_framework_media::speech::{
     SpeechToTextClient, SpeechToTextRequest, SpeechToTextResponse, SpeechToTextStream,
     TextToSpeechClient, TextToSpeechRequest, TextToSpeechResponse, TextToSpeechStream,
 };
-use futures_util::StreamExt as _;
 
 use super::names::{OUTPUT_TYPE, REQUEST_OPTIONS};
 use super::{ObservedMedia, open_options, start};

@@ -3,7 +3,6 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{AgentExt, AgentStream};
 use agent_framework_testkit::in_time;
-use futures_util::StreamExt;
 use serde_json::json;
 
 use crate::fake::{FakeClaude, assistant, result, text_delta};

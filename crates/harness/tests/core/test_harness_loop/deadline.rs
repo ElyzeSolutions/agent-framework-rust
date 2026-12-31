@@ -17,7 +17,6 @@ use agent_framework_harness::looping::{
     AgentLoop, EXIT_REASON, Judge, LoopBudget, LoopReport, Pricing,
 };
 use agent_framework_testkit::{FakeClient, Reply, in_time, say, update};
-use futures_util::StreamExt as _;
 use tokio::sync::Notify;
 use tokio::time::sleep;
 

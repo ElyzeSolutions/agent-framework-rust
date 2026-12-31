@@ -7,7 +7,6 @@ use agent_framework_core::embedding::{EmbeddingClient, EmbeddingOptions, Embeddi
 use agent_framework_core::types::{Content, Error, ErrorKind, Message, Result};
 use agent_framework_core::{BoxFuture, ChatClient, ClientInfo, Delivery, StopToken};
 use agent_framework_testkit::{FakeClient, Logs, Reply, in_time, say};
-use futures_util::StreamExt as _;
 
 use crate::{ask, request};
 

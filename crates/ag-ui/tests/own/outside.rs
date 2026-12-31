@@ -7,7 +7,6 @@ use agent_framework_agent::with_middleware;
 use agent_framework_core::types::{AgentResponse, Message};
 use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
 use agent_framework_testkit::{FakeClient, Logs, check_passes_on, in_time, left_out_warnings};
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 #[derive(Default)]

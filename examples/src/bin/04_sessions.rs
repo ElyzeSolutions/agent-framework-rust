@@ -3,9 +3,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use agent_framework_agent::{ChatAgent, FileSessionStore, SessionKey, SessionStore};
-use agent_framework_core::types::Result;
-use agent_framework_core::{AgentExt, ChatClient};
+use agent_framework::agent::{FileSessionStore, SessionKey, SessionStore};
+use agent_framework::{AgentExt, ChatAgent, ChatClient, Result};
 
 #[tokio::main]
 async fn main() -> Result<()> {

@@ -9,7 +9,6 @@ use agent_framework_core::{
 };
 use agent_framework_harness::ToolApproval;
 use agent_framework_testkit::{Fault, in_time, restored};
-use futures_util::StreamExt as _;
 use serde_json::json;
 use tokio::sync::Notify;
 

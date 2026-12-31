@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_types::{Error, ErrorKind, JsonMap, Result};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -113,6 +114,7 @@ impl<T: Record> Collection<T> {
     ///
     /// The store failed.
     pub async fn exists(&self) -> Result<bool> {
+        mark_feature_used(features::VECTOR_STORES);
         self.raw.exists(&JsonMap::new()).await
     }
 
@@ -122,6 +124,7 @@ impl<T: Record> Collection<T> {
     ///
     /// The store failed.
     pub async fn ensure_exists(&self) -> Result<()> {
+        mark_feature_used(features::VECTOR_STORES);
         self.raw.ensure_exists(&JsonMap::new()).await
     }
 
@@ -131,6 +134,7 @@ impl<T: Record> Collection<T> {
     ///
     /// The store failed.
     pub async fn ensure_deleted(&self) -> Result<()> {
+        mark_feature_used(features::VECTOR_STORES);
         self.raw.ensure_deleted(&JsonMap::new()).await
     }
 
@@ -151,6 +155,7 @@ impl<T: Record> Collection<T> {
     ///
     /// The same as [`upsert`](Self::upsert), or the options do not fit the definition.
     pub async fn upsert_with(&self, records: &[T], options: &UpsertOptions) -> Result<Vec<Key>> {
+        mark_feature_used(features::VECTOR_STORES);
         if records.is_empty() {
             return Ok(Vec::new());
         }
@@ -222,6 +227,7 @@ impl<T: Record> Collection<T> {
         keys: impl IntoIterator<Item = K>,
         options: &GetOptions,
     ) -> Result<Vec<T>> {
+        mark_feature_used(features::VECTOR_STORES);
         let keys = self.read_keys(keys)?;
         if keys.is_empty() {
             return Ok(Vec::new());
@@ -246,6 +252,7 @@ impl<T: Record> Collection<T> {
     }
 
     pub(crate) async fn list_stored(&self, list: List) -> Result<Vec<StoredRecord>> {
+        mark_feature_used(features::VECTOR_STORES);
         check_top(list.top)?;
         let definition = self.definition();
         let order_by = list.order_by.into_iter().map(|(name, order)| {
@@ -290,6 +297,7 @@ impl<T: Record> Collection<T> {
         keys: impl IntoIterator<Item = K>,
         provider_options: &JsonMap,
     ) -> Result<()> {
+        mark_feature_used(features::VECTOR_STORES);
         let keys = self.read_keys(keys)?;
         if keys.is_empty() {
             return Ok(());

@@ -10,7 +10,7 @@ use serde::Serialize;
 
 use super::builder::{Given, OpenAiChatClientBuilder};
 use super::credential::Key;
-use super::wire::{Login, Scheme, add_product};
+use super::wire::{Login, Scheme};
 
 const OPENAI_URL: &str = "https://api.openai.com/v1/";
 const DEFAULT_VERSION: &str = "preview";
@@ -128,14 +128,9 @@ fn openai(mut builder: OpenAiChatClientBuilder, sources: &Settings, key: Key) ->
         PROJECT,
         sources.text("OPENAI_PROJECT_ID").as_deref(),
     )?;
-    add_product(&mut headers, sources);
     let address = with_slash(service.base_url.as_deref().unwrap_or(OPENAI_URL));
     service.url = Some(address.clone());
-    let login = Login {
-        headers,
-        key,
-        scheme: Scheme::Bearer,
-    };
+    let login = Login::new(headers, key, Scheme::Bearer, &address, sources);
     Ok(Found {
         service,
         connection: Connection::Open { address, login },
@@ -194,7 +189,7 @@ fn azure(
             }
         };
         service.url = Some(address.clone());
-        let login = azure_login(builder, sources)?;
+        let login = azure_login(builder, sources, &address)?;
         (Connection::Open { address, login }, Some(query))
     };
     service.azure_endpoint = endpoint;
@@ -207,7 +202,11 @@ fn azure(
 }
 
 /// A variable for OpenAI never goes to Azure: neither the key nor the organization nor the project.
-fn azure_login(mut builder: OpenAiChatClientBuilder, sources: &Settings) -> Result<Login> {
+fn azure_login(
+    mut builder: OpenAiChatClientBuilder,
+    sources: &Settings,
+    address: &str,
+) -> Result<Login> {
     let (key, scheme) = if let Some(credential) = builder.credential.take() {
         (Key::Provider(credential), Scheme::Bearer)
     } else if let Some(key) = key(&mut builder, sources, "AZURE_OPENAI_API_KEY") {
@@ -218,13 +217,7 @@ fn azure_login(mut builder: OpenAiChatClientBuilder, sources: &Settings) -> Resu
              callable api_key or via the credential parameter.",
         ));
     };
-    let mut headers = builder.headers;
-    add_product(&mut headers, sources);
-    Ok(Login {
-        headers,
-        key,
-        scheme,
-    })
+    Ok(Login::new(builder.headers, key, scheme, address, sources))
 }
 
 fn check_address(endpoint: Option<&str>, base_url: Option<&str>, had_no_key: bool) -> Result<()> {

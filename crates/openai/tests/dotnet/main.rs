@@ -7,6 +7,7 @@ mod chat_client_agent_continuation_token_tests;
 mod chat_client_structured_output_extensions_tests;
 mod chat_response_format_tests;
 mod client_headers_extensions_tests;
+mod feature_usage_activation_tests;
 mod foundry_hosted_request_tests;
 mod hosted_mcp_server_tool_approval_mode_tests;
 mod open_ai_chat_client_tests;
@@ -17,3 +18,4 @@ mod open_ai_response_client_tests;
 #[path = "../common/requests.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod requests;
+mod user_agent_policy_tests;

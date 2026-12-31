@@ -44,3 +44,9 @@ This file lists what this version does in another way on purpose.
 - Two tests of Python send the event at the end alone: `test_streaming_completed_text_preserves_annotations_without_replaying_text` and
   `test_streaming_completed_text_without_annotations_emits_no_content`. Here they send the text first and then its end, and still prove that
   nothing is shown twice.
+
+## Names and marks for the services
+
+- The framework calls itself `agent-framework-rust` with its version. The list of features and their numbers are the ones of Python.
+- A name of a host that is not a normal part of a header is refused with a warning. Python writes it.
+- The mark of the memory in files is missing, because the list of Python has no number for it.

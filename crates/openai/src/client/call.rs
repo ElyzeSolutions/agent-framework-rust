@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{ContinuationToken, Error, ErrorKind, Result};
 use agent_framework_core::{ChatOptions, ChatRequest, ChatStream, Delivery};
 use agent_framework_transport::TransportRequest;
@@ -26,6 +27,7 @@ impl Inner {
     pub(super) async fn open(&self, request: ChatRequest) -> Result<ChatStream> {
         let streamed = request.delivery == Delivery::Streamed;
         let (request, mut context) = self.write(request)?;
+        mark_feature_used(features::OPENAI);
         let answer = self.transport.send(request).await;
         let answer = answer.map_err(|error| self.explain(no_answer(error)))?;
         if !answer.status.is_success() {

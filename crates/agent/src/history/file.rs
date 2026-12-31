@@ -5,6 +5,7 @@ use std::io::ErrorKind as IoKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{BoxFuture, HistoryStore, Session};
 
@@ -106,6 +107,7 @@ impl HistoryStore for FileHistory {
     }
 
     fn load<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Result<Vec<Message>>> {
+        mark_feature_used(features::FILE_HISTORY_PROVIDER);
         let skip_excluded = self.skip_excluded;
         self.work(session, move |path| {
             let mut messages = lines::read(path)?;
@@ -119,6 +121,7 @@ impl HistoryStore for FileHistory {
         session: &'a Session,
         messages: &'a [Message],
     ) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::FILE_HISTORY_PROVIDER);
         if messages.is_empty() {
             return Box::pin(std::future::ready(Ok(())));
         }

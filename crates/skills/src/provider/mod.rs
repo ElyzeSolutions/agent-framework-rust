@@ -8,6 +8,7 @@ mod tools;
 
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::Result;
 use agent_framework_core::{BoxFuture, ContextProvider, Tool, Turn};
 
@@ -199,6 +200,7 @@ impl ContextProvider for SkillsProvider {
     }
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::SKILLS_PROVIDER);
         Box::pin(async move {
             let context = SkillsSourceContext {
                 agent: turn.agent.clone(),

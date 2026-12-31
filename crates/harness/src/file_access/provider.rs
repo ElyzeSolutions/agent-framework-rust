@@ -4,6 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_agent::files::safe_name;
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, FunctionCall, Result};
 use agent_framework_core::{BoxFuture, ContextProvider, Tool, Turn};
 
@@ -229,6 +230,7 @@ impl ContextProvider for FileAccessProvider {
     }
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::FILE_ACCESS_PROVIDER);
         Box::pin(async move {
             let folder = self.folder(turn.session.id())?;
             let mut instructions = self.instructions();

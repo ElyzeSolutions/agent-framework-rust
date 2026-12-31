@@ -6,18 +6,27 @@
     reason = "a test reads better with a JSON value in place, and with `is_empty`"
 )]
 
+#[path = "../dotnet/kit.rs"]
+#[expect(dead_code, reason = "the other targets use these parts")]
+mod kit;
 #[path = "../support/mod.rs"]
 #[expect(dead_code, reason = "the other targets use these parts")]
 mod support;
 
 mod agent;
+mod cache;
+mod flood;
 mod limits;
 mod persons;
+mod policy;
 mod process;
+mod sampling;
 mod secrets;
 mod skills;
+mod slow;
 mod stops;
 mod toolset;
+mod trust;
 
 use std::sync::Arc;
 

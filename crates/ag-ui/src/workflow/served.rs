@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::Result;
 use agent_framework_core::{Clock, SystemClock};
 use agent_framework_workflows::Workflow;
@@ -128,7 +129,7 @@ impl Turn {
     /// Messages of a run without an end. The workflow refuses a new message while they wait, so the thread could never go on.
     fn forget_messages(&self) {
         if let Err(error) = self.workflow().forget_messages() {
-            tracing::warn!(%error, "the rest of a stopped run stays in the workflow");
+            tracing::warn!(error = %log_text(&error), "the rest of a stopped run stays in the workflow");
         }
     }
 }

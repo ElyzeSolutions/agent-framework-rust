@@ -3,13 +3,15 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_agent::{ChatAgent, ChatAgentBuilder, SessionHistory};
-use agent_framework_core::types::{Content, Error, ErrorKind, FunctionCall, Message};
+use agent_framework_core::types::{Content, Error, ErrorKind, FunctionCall, Message, Result};
 use agent_framework_core::{
-    AgentContext, AgentExt, ChatOptions, History, Middleware, MiddlewareSet, Session, Tool,
-    ToolContext, from_fn,
+    AgentContext, AgentExt, BoxFuture, ChatOptions, History, HistoryStore, Middleware,
+    MiddlewareSet, RunEvent, RunObserver, Session, Tool, ToolContext, Verdict, from_fn,
 };
 use agent_framework_engine::{SaveGate, enqueue_messages, pending_messages};
-use agent_framework_testkit::{FakeClient, Reply, answer, describe, in_time, recorded, say, tool};
+use agent_framework_testkit::{
+    FakeClient, Reply, answer, broken_pair, describe, in_time, recorded, reloaded, say, tool,
+};
 use futures_util::StreamExt;
 use serde_json::json;
 
@@ -122,6 +124,52 @@ async fn a_second_try_keeps_the_finished_work() {
     }
 }
 
+/// A store that gives an id to each message.
+struct WithIds(SessionHistory);
+
+impl HistoryStore for WithIds {
+    fn id(&self) -> &str {
+        self.0.id()
+    }
+
+    fn load<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Result<Vec<Message>>> {
+        Box::pin(async move {
+            let mut messages = self.0.load(session).await?;
+            for (number, message) in messages.iter_mut().enumerate() {
+                message.message_id = Some(format!("m{number}"));
+            }
+            Ok(messages)
+        })
+    }
+
+    fn save<'a>(&'a self, session: &'a Session, new: &'a [Message]) -> BoxFuture<'a, Result<()>> {
+        self.0.save(session, new)
+    }
+}
+
+/// The ids of a store do not hide that it has the messages which the failed run left.
+#[tokio::test]
+async fn a_store_with_own_ids_does_not_get_a_message_twice() {
+    let client = FakeClient::new([
+        answer(vec![call()]).into(),
+        Reply::from(Error::new(ErrorKind::ChatClient, "too busy")),
+        say("done").into(),
+    ]);
+    let agent = ChatAgent::builder(client.clone()).tools(work(&Log::default()));
+    let agent = agent.provider(History::new(WithIds(SessionHistory::new())));
+    let agent = agent.save_each_call(true).build().unwrap();
+    let session = Session::new();
+    in_time(agent.run("a").session(&session)).await.unwrap_err();
+    in_time(agent.run("b").session(&session)).await.unwrap();
+    let expected = [
+        "user:text:a",
+        "assistant:function_call:c1",
+        "tool:function_result:c1",
+        "user:text:b",
+    ];
+    assert_eq!(texts(&client, 2), expected);
+}
+
 /// Checks the answer of a run, and lets only a good one be saved.
 fn guard(is_allowed: bool) -> impl Middleware<AgentContext> {
     from_fn(move |context: &mut AgentContext, next| {
@@ -202,4 +250,42 @@ async fn a_message_in_the_session_goes_to_the_next_model_call() {
         .find(|one| one.text() == "and be quick");
     assert_eq!(from_person.unwrap().author_name, None);
     assert_eq!(pending_messages(&session).unwrap(), []);
+}
+
+/// Copies the session each time the run says that it changed.
+#[derive(Default)]
+struct Copies(Mutex<Vec<Session>>, Session);
+
+impl RunObserver for Copies {
+    fn event<'a>(&'a self, event: &'a RunEvent) -> BoxFuture<'a, Verdict> {
+        if matches!(event, RunEvent::SessionChanged) {
+            self.0.lock().unwrap().push(reloaded(&self.1));
+        }
+        Box::pin(std::future::ready(Verdict::Continue))
+    }
+}
+
+/// A program saves the session when the run says so, and then it dies. A saved call without a result must be an open call: else the next
+/// request has a call without a result, and services refuse it.
+#[tokio::test]
+async fn a_session_that_is_saved_between_two_calls_can_go_on() {
+    let log = Log::default();
+    let client = FakeClient::new([answer(vec![call()]), say("done")]);
+    let agent = in_session(&client, &log).save_each_call(true);
+    let agent = agent.build().unwrap();
+    let session = Session::new();
+    let copies = Arc::new(Copies(Mutex::default(), session.clone()));
+    let run = agent.run("a").session(&session);
+    let run = run.observer(Arc::<Copies>::clone(&copies));
+    assert_eq!(in_time(run).await.unwrap().text(), "done");
+    let copies = copies.0.lock().unwrap().clone();
+    assert!(copies.len() >= 2, "{}", copies.len());
+    for copy in copies {
+        let client = FakeClient::new([say("again")]);
+        let agent = in_session(&client, &log).save_each_call(true);
+        let agent = agent.build().unwrap();
+        in_time(agent.run("a").session(&copy)).await.unwrap();
+        let sent = client.requests().pop().unwrap();
+        assert_eq!(broken_pair(sent.messages.visible()), None);
+    }
 }

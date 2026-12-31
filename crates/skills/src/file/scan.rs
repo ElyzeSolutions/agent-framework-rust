@@ -32,6 +32,7 @@ pub(super) fn skill_folders(root: Folder) -> Vec<Folder> {
     while let Some((folder, depth)) = waiting.pop() {
         match folder.path().join(SKILL_FILE).symlink_metadata() {
             Ok(file) if is_link(&file) => {
+                // Safe in a log: `folder` is a folder of the program.
                 warn!(
                     "Skipping skill directory '{}': '{SKILL_FILE}' is a symbolic link or reparse point",
                     folder.path().display()
@@ -43,6 +44,7 @@ pub(super) fn skill_folders(root: Folder) -> Vec<Folder> {
                 continue;
             }
             Err(error) if !is_missing(&error) => {
+                // Safe in a log: `folder` is a folder of the program.
                 warn!(
                     "Skipping skill directory '{}': '{SKILL_FILE}' could not be inspected",
                     folder.path().display()
@@ -74,6 +76,7 @@ pub(super) fn files(skill: &Folder, depth: usize) -> Vec<String> {
     let mut waiting = vec![(skill.path().to_owned(), String::new(), 1)];
     while let Some((folder, prefix, level)) = waiting.pop() {
         let Ok(entries) = entries(&folder) else {
+            // Safe in a log: `folder` and `skill` are folders of the program.
             warn!(
                 "Failed to list directory '{}' in skill directory '{}'; skipping.",
                 folder.display(),
@@ -84,6 +87,7 @@ pub(super) fn files(skill: &Folder, depth: usize) -> Vec<String> {
         for (name, kind) in entries {
             // The model writes the name, so it must be a text.
             let Some(text) = name.to_str() else {
+                // Safe in a log: `join` gives a file of the program.
                 warn!(
                     "Skipping '{}': its name is no Unicode",
                     folder.join(&name).display()
@@ -123,6 +127,7 @@ fn entries(folder: &Path) -> io::Result<Vec<(OsString, Kind)>> {
                 };
                 entries.push((name.to_owned(), kind));
             }
+            // Safe in a log: `path` is a file of the program.
             _ => warn!(
                 "Skipping '{}': it is a symbolic link or reparse point, or could not be inspected",
                 path.display()

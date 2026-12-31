@@ -1,0 +1,12 @@
+[[exclude]]
+reason = "Checks that a Python call gives an object of a class, or a new object each time. In Rust the type says it."
+tests = [
+  "durabletask/tests/test_orchestration_context.py::TestDurableAIAgentOrchestrationContextGetAgent::test_get_agent_returns_durable_agent_shim",
+  "durabletask/tests/test_orchestration_context.py::TestDurableAIAgentOrchestrationContextGetAgent::test_get_agent_multiple_times_returns_new_instances",
+]
+
+[[exclude]]
+reason = "The same as the test of the name, with two names."
+tests = [
+  "durabletask/tests/test_orchestration_context.py::TestDurableAIAgentOrchestrationContextGetAgent::test_get_agent_different_agents",
+]

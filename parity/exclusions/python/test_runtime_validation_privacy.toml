@@ -1,0 +1,17 @@
+[[exclude]]
+reason = "Python's library for typed values quotes the input in the text of its errors, and an error can be a group of others. The errors here have a fixed text for a wrong form and no groups, so there is nothing to search and to remove. The other tests of this file check that no text of the model gets into an answer or a log."
+tests = [
+  "durabletask/tests/test_runtime_validation_privacy.py::test_post_execution_revalidation_commits_safe_failure_and_cold_duplicate",
+  "durabletask/tests/test_runtime_validation_privacy.py::test_direct_validation_failure_commits_sanitized_result_only",
+  "durabletask/tests/test_runtime_validation_privacy.py::test_wrapped_validation_callback_warnings_do_not_leak_or_fail_the_turn",
+  "durabletask/tests/test_runtime_validation_privacy.py::test_validation_cause_walk_handles_cycles_and_unrelated_errors_without_rendering",
+  "durabletask/tests/test_runtime_validation_privacy.py::test_validation_group_walk_handles_cycles_and_ignores_non_group_children",
+  "durabletask/tests/test_runtime_validation_privacy.py::test_generic_exception_group_keeps_details_and_traceback",
+  "durabletask/tests/test_runtime_validation_privacy.py::test_cancellation_group_propagates_without_failure_receipt_or_callback_swallowing",
+]
+
+[[exclude]]
+reason = "A value in a session is always valid JSON here, so a session that cannot be written does not exist."
+tests = [
+  "durabletask/tests/test_runtime_validation_privacy.py::test_unserializable_session_does_not_commit_a_failure_receipt_without_its_progress",
+]

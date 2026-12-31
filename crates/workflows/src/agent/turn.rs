@@ -9,22 +9,52 @@ use agent_framework_core::{AgentStream, Delivery, RunRequest, Session, keys};
 use futures_util::StreamExt as _;
 use tracing::{info, warn};
 
-use super::AgentExecutorResponse;
-use super::executor::{Place, Shared};
 use super::operations::{self, Operations};
+use super::{AgentContext, AgentExecutorResponse, AgentHost};
 use crate::DataValue;
 
-impl Shared {
-    /// Runs the agent with the messages that wait, and gives its answer to the reader and to the next executors.
-    pub(super) async fn run(&self, ctx: &Place) -> Result<()> {
-        let input = self.input();
+impl AgentHost {
+    /// The usual turn: runs the agent, and sends its answer to the next executors.
+    pub(super) async fn usual_turn(&self, ctx: &AgentContext) -> Result<()> {
+        let Some(answer) = self.run(ctx).await? else {
+            let mut guard = self.0.memory();
+            let memory = &mut *guard;
+            memory.conversation.clone_from(&memory.cache);
+            return Ok(());
+        };
+        let conversation = {
+            let mut memory = self.0.memory();
+            let mut conversation = std::mem::take(&mut memory.cache);
+            conversation.extend(answer.messages.iter().cloned());
+            memory.conversation.clone_from(&conversation);
+            conversation
+        };
+        ctx.send(AgentExecutorResponse {
+            executor_id: self.id().to_owned(),
+            agent_response: answer,
+            full_conversation: conversation,
+        });
+        Ok(())
+    }
+
+    /// Runs the agent with the messages that wait, and yields its answer. The messages still wait after it.
+    ///
+    /// There is no answer when the agent asks the outside. Then its turn comes again after the last answer to its questions, and the
+    /// answers are the messages that wait.
+    ///
+    /// # Errors
+    ///
+    /// The agent failed, or its questions have no good ids.
+    pub async fn run(&self, ctx: &AgentContext) -> Result<Option<AgentResponse>> {
+        let shared = &self.0;
+        let input = shared.input();
         if input.is_empty() {
             warn!(
                 "AgentExecutor {}: Running agent with empty message cache. This could lead to service error for some LLM providers.",
-                self.id
+                shared.id
             );
         }
-        let session = self.memory().session.clone();
+        let session = shared.memory().session.clone();
         let mut request = RunRequest::new(input);
         request.options.tools = ctx.tools().to_vec();
         request.values = ctx.values()?;
@@ -36,7 +66,7 @@ impl Shared {
         request.session = Some(session.clone());
         let answer = {
             let _mark = Mark::set(&session);
-            let stream = self.agent.respond(request);
+            let stream = shared.agent.respond(request);
             if ctx.is_streaming() {
                 show(stream, ctx).await?
             } else {
@@ -44,36 +74,20 @@ impl Shared {
             }
         };
         let questions: Vec<Content> = answer.user_input_requests().cloned().collect();
-        let is_done = questions.is_empty();
-        if is_done {
+        if questions.is_empty() {
             if !ctx.is_streaming() {
                 ctx.output(answer.clone());
             }
-        } else {
-            let all = answer.messages.iter().map(|one| one.contents.len()).sum();
-            warn_if_mixed(answer.response_id.as_deref(), questions.len(), all);
-            self.register(&questions, &answer, ctx)?;
+            return Ok(Some(answer));
         }
-        let mut memory = self.memory();
-        let mut conversation = memory.cache.clone();
-        if !is_done {
-            memory.conversation = conversation;
-            info!(
-                "AgentExecutor {}: Agent did not complete, awaiting user input",
-                self.id
-            );
-            return Ok(());
-        }
-        conversation.extend(answer.messages.iter().cloned());
-        memory.conversation.clone_from(&conversation);
-        memory.cache.clear();
-        drop(memory);
-        ctx.send(AgentExecutorResponse {
-            executor_id: self.id.to_string(),
-            agent_response: answer,
-            full_conversation: conversation,
-        });
-        Ok(())
+        let all = answer.messages.iter().map(|one| one.contents.len()).sum();
+        warn_if_mixed(answer.response_id.as_deref(), questions.len(), all);
+        self.register(&questions, &answer, ctx)?;
+        info!(
+            "AgentExecutor {}: Agent did not complete, awaiting user input",
+            shared.id
+        );
+        Ok(None)
     }
 }
 
@@ -98,7 +112,7 @@ impl Drop for Mark {
 ///
 /// A question to the outside is not an output: the workflow asks it. A service can say later in the same stream that it made a call for
 /// a computer itself. So from the first such call on, the updates wait for the whole answer.
-async fn show(mut stream: AgentStream, ctx: &Place) -> Result<AgentResponse> {
+async fn show(mut stream: AgentStream, ctx: &AgentContext) -> Result<AgentResponse> {
     let mut known = Operations::default();
     let mut held = Vec::new();
     while let Some(update) = stream.next().await {
@@ -130,7 +144,7 @@ fn show_held(
     held: Vec<(AgentResponseUpdate, operations::Place)>,
     answer: &AgentResponse,
     known: &mut Operations,
-    ctx: &Place,
+    ctx: &AgentContext,
 ) {
     let contents = answer.messages.iter().flat_map(|one| &one.contents);
     let done: HashSet<(&str, &str)> = contents
@@ -164,6 +178,7 @@ pub(super) fn waits_for_computer(content: &Content) -> bool {
 
 fn warn_if_mixed(response_id: Option<&str>, questions: usize, all: usize) {
     if questions != all {
+        // Safe in a log: `all` is a number, and `unwrap_or` gives the id of the answer.
         warn!(
             "Response {} contains {questions} user input requests but total message contents are {all}. The contents that are no user \
              input requests will not be emitted.",

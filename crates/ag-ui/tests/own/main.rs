@@ -6,6 +6,7 @@ mod client;
 mod client_runs;
 mod endpoint;
 mod ids;
+mod owner;
 mod runs;
 #[path = "../ag_ui/support/mod.rs"]
 #[expect(dead_code, unused_imports, reason = "the other tests use more of it")]

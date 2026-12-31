@@ -86,6 +86,7 @@ impl AgUiConnection {
         request.call.streamed = true;
         let transport = Arc::clone(&self.transport);
         let max = self.max_answer;
+        // Safe in a log: `resume` is a yes or no here.
         tracing::debug!(
             messages = run.messages.len(),
             has_state = run.state.is_some(),

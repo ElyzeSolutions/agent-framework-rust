@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "It calls a setter of the Python message object. This version has no setter for the name of a saved message."
+tests = [
+  "durabletask/tests/test_history_identity_admission.py::test_direct_history_identity_assignment_preserves_foreign_fields_on_rejection",
+]
+
+[[exclude]]
+reason = "The same Python object is in a list two times. In this version each message of a list has one owner."
+tests = [
+  "durabletask/tests/test_history_identity_admission.py::test_aliased_stored_occurrences_reject_before_identity_repair",
+]

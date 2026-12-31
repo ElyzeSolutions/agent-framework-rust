@@ -12,6 +12,14 @@ agent-framework
   Copyright (c) Microsoft Corporation. MIT License, licenses/agent-framework.txt
   Two Python programs are unchanged: runner.py and validator.py in
   crates/tools/src/code_act/python
+  The YAML files in crates/declarative/tests/samples/agents and
+  crates/declarative/tests/samples/workflows are unchanged samples and test files
+
+agent-framework-durable-extension
+  https://github.com/microsoft/agent-framework-durable-extension
+  Revision f390260
+  Copyright (c) Microsoft Corporation. MIT License, licenses/agent-framework.txt
+  The saved states and cases in crates/durable/tests/data are unchanged
 
 dotnet/extensions, Microsoft.Extensions.AI
   https://github.com/dotnet/extensions
@@ -30,6 +38,12 @@ ag-ui, ag-ui-a2ui-toolkit
   Copyright (c) 2025. MIT License, licenses/ag-ui.txt
   The code in crates/ag-ui/src/a2ui, and the two unchanged texts for a model in
   crates/ag-ui/src/a2ui/prompts
+
+openai-chatkit
+  https://github.com/openai/chatkit-python
+  Version 1.6.6
+  Copyright 2025 OpenAI. Apache License 2.0, LICENSE
+  The names and the forms of the JSON types in crates/chatkit/src/types
 
 This project also contains test inputs of another project.
 

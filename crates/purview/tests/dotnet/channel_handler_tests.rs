@@ -1,7 +1,7 @@
 use agent_framework_core::types::{AgentResponse, Message};
 use agent_framework_core::{AgentContext, AgentInfo, AgentStream, RunRequest};
 use agent_framework_purview::{PurviewFailure, PurviewSettings};
-use agent_framework_testkit::{HttpReply, Logs, in_time};
+use agent_framework_testkit::{HttpReply, Logs, in_time, sensitive_values};
 
 use crate::support::play::pass;
 use crate::support::{ACTIVITIES, Answers, Graph, USER, person, settings, upload, warm};
@@ -63,7 +63,9 @@ async fn queue_job_when_ignoring_admission_failure_logs_only_when_error_logging_
     processor.shut_down().await;
 
     let chain = vec![std::sync::Arc::new(processor.agent_middleware()) as _];
-    let context = AgentContext::new(AgentInfo::default(), RunRequest::new("x"));
+    let mut request = RunRequest::new("x");
+    request.values = sensitive_values();
+    let context = AgentContext::new(AgentInfo::default(), request);
     let mut passed = pass(chain, context, |context: &mut AgentContext| {
         let answer = AgentResponse::new(vec![Message::assistant("y")]);
         context.reply = Some(AgentStream::from_response(answer));

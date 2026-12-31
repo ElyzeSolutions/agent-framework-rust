@@ -1,7 +1,7 @@
 //! Tools and schemas in the form of the service.
 
 use agent_framework_core::types::{ErrorKind, Message};
-use agent_framework_core::{ChatOptions, ResponseFormat, Tool};
+use agent_framework_core::{ChatClient as _, ChatOptions, ResponseFormat, Tool};
 use serde_json::{Value, json};
 
 use crate::requests::{body_of, open, prepare, written_tool, written_tools};
@@ -91,4 +91,16 @@ fn an_option_of_a_wrong_type_is_an_error_before_the_request() {
         let error = prepare(vec![Message::user("hi")], open(extra.clone())).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::ChatClientInvalidRequest, "{extra}");
     }
+}
+
+#[test]
+fn the_client_offers_the_search_and_the_shell_of_the_service() {
+    let client = crate::requests::client();
+    let search = client.web_search_tool().unwrap();
+    assert_eq!(search.to_json()["type"], "web_search_20250305");
+    let run = agent_framework_testkit::tool("run", &["command"], |_| String::new());
+    let shell = client.shell_tool(run).unwrap().unwrap();
+    assert_eq!(written_tool(shell)["type"], "bash_20250124");
+    let error = client.shell_tool(search).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
 }

@@ -1,5 +1,6 @@
 //! Files that nobody can find again when something fails.
 
+use agent_framework_core::telemetry::log_text;
 use std::time::Duration;
 
 use crate::project::FoundryProject;
@@ -59,7 +60,7 @@ impl Drop for Uploaded {
 async fn delete(project: &FoundryProject, ids: &mut Vec<String>) {
     while let Some(id) = ids.last() {
         if let Err(error) = project.delete_file(id).await {
-            tracing::warn!(file = id, %error, "a file without a vector store was not deleted");
+            tracing::warn!(file = id, error = %log_text(&error), "a file without a vector store was not deleted");
         }
         ids.pop();
     }

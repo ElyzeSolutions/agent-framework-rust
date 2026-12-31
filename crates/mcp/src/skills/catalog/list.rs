@@ -4,15 +4,17 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use agent_framework_core::Values;
-use agent_framework_core::types::{Error, Result};
+use agent_framework_core::types::{Error, ErrorKind, Result};
 use tokio::sync::Mutex;
 
 use super::answer::{Listed, Page, one_skill};
 use super::cache::{Until, earlier, is_fresh, until};
 use super::skill::Shared;
+use super::store::Kept;
 use super::{Setup, wrong};
 use crate::McpError;
 use crate::link::McpRequest;
+use crate::result::size_within;
 use crate::skills::{INVALID_PARAMS, RESOURCE_NOT_FOUND};
 
 struct Loaded {
@@ -24,7 +26,7 @@ struct Loaded {
 pub(super) struct List {
     setup: Arc<Setup>,
     has_key: bool,
-    loaded: Mutex<Option<Loaded>>,
+    loaded: Mutex<Option<Kept<Loaded>>>,
 }
 
 impl List {
@@ -36,11 +38,17 @@ impl List {
         }
     }
 
-    /// The skills. When the server fails, the old list stays, and the next caller asks again.
+    /// The skills. When the server fails or is too slow, the old list stays, and the next caller asks again.
     pub(super) async fn skills(&self, values: &Values) -> Result<Vec<Arc<Shared>>> {
-        let mut loaded = self.loaded.lock().await;
+        let server = self.setup.server.core();
+        server.in_discovery_time(self.fresh_skills(values)).await
+    }
+
+    async fn fresh_skills(&self, values: &Values) -> Result<Vec<Arc<Shared>>> {
+        let mut place = self.loaded.lock().await;
         let now = self.setup.clock.now();
-        let new = match loaded.as_ref().filter(|list| is_fresh(list.until, now)) {
+        let loaded = place.as_ref().and_then(Kept::get);
+        let new = match loaded.filter(|list| is_fresh(list.until, now)) {
             None => self.load(values).await?,
             Some(list) if !list.skills.iter().any(|skill| skill.is_old()) => {
                 return Ok(list.skills.clone());
@@ -50,9 +58,13 @@ impl List {
                 until: list.until,
             },
         };
-        let skills = new.skills.clone();
-        *loaded = Some(new);
-        Ok(skills)
+        let bytes = new.skills.iter().map(|skill| skill.bytes());
+        let bytes = bytes.fold(0, usize::saturating_add);
+        let new = Arc::new(new);
+        // The old list makes room for the new one.
+        *place = None;
+        *place = Some(self.setup.store.keep(&new, bytes));
+        Ok(new.skills.clone())
     }
 
     /// Loads all pages. It is as old as its oldest page.
@@ -60,6 +72,9 @@ impl List {
         let limits = &self.setup.limits;
         let (mut skills, mut places) = (Vec::new(), HashSet::new());
         let (mut end, mut scope, mut cursor) = (None, None, None);
+        // Each answer has this limit, and all pages together have the same one, as in the lists of tools.
+        let limit = self.setup.server.core().settings.max_response_bytes.get();
+        let mut bytes_left = limit;
         for _ in 0..limits.pages {
             let request = McpRequest::ListSkills { cursor };
             let server = self.setup.server.core();
@@ -73,6 +88,12 @@ impl List {
                     "Skill discovery exceeds the maximum allowed skill count ({limit})."
                 )));
             }
+            let Some(bytes) = size_within(&answer, bytes_left) else {
+                let cause = McpError::TooLarge { limit };
+                let text = format!("Failed to load skills: {cause}");
+                return Err(cause.into_error(ErrorKind::InvalidValue, text));
+            };
+            bytes_left -= bytes;
             let page = Page::read(answer)?;
             let of_page = page.terms.cache_scope;
             let of_page = self.setup.scope_of(of_page, self.has_key, "skills/list")?;

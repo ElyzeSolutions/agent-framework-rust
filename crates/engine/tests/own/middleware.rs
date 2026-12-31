@@ -281,3 +281,22 @@ async fn a_later_tool_sees_that_the_run_ends() {
         );
     }
 }
+
+#[tokio::test]
+async fn an_option_that_middleware_changes_in_place_holds_for_the_next_request() {
+    let client = FakeClient::new([answer(vec![call("1", "work")]), say("done")]);
+    let change = from_fn(|context: &mut ChatContext, next| {
+        if context.request.call.index == 1 {
+            context.request.options.temperature = Some(0.5);
+        }
+        Box::pin(async move { next.run(context).await })
+    });
+    Play::new(&client, options(&[gives("work", "ok")]))
+        .middleware(MiddlewareSet::new().with_chat(change))
+        .whole()
+        .await
+        .unwrap();
+    let requests = client.requests();
+    assert_eq!(requests[0].options.temperature, Some(0.5));
+    assert_eq!(requests[1].options.temperature, Some(0.5));
+}

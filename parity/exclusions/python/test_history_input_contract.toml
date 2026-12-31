@@ -1,0 +1,18 @@
+[[exclude]]
+reason = "The test replaces a function of the Python framework to see that this package puts back what the function leaves out."
+tests = [
+  "durabletask/tests/test_history_input_contract.py::test_direct_message_metadata_is_restored_when_core_omits_the_container",
+]
+
+[[exclude]]
+reason = "The test changes a message of a Python class that hides some of its fields. A message here has no fields that a program can hide."
+tests = [
+  "durabletask/tests/test_history_input_contract.py::test_live_subclass_edits_override_attached_values_without_changing_input",
+]
+
+[[exclude]]
+reason = "A field that is missing and a field that is null are the same for a message here. The text of the state does not change while a program reads it, so the difference is still there for others."
+tests = [
+  "durabletask/tests/test_history_input_contract.py::test_plain_core_optional_defaults_keep_existing_writer_policy_through_cold_delivery",
+  "durabletask/tests/test_history_input_contract.py::test_current_optional_field_edits_control_cold_projection_without_new_null_policy",
+]

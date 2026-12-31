@@ -1,0 +1,170 @@
+//! Notes about a turn that is not finished, outside of the entity.
+//!
+//! An entity saves its state once, at the end of a turn. A worker that stops in the middle leaves nothing, and the next one would call
+//! the model and the tools again. The journal has the notes of the first worker: the results of finished tools, the tools that
+//! started, and the finished answer. So a finished step does not run again, and a tool that started gets the result "unknown".
+//!
+//! A durable agent uses it alone. A step of your own that runs an agent can use it too: ask with [`Journal::claim`], look at
+//! [`TurnJournal::left`], give the run a [`JournalObserver`], and save the answer with [`TurnJournal::finish`].
+//!
+//! The notes have the text of the conversation. They are as private as the conversation.
+
+mod file;
+mod observer;
+mod record;
+mod store;
+mod turn;
+
+pub use file::FileJournal;
+pub use observer::JournalObserver;
+pub use store::{JournalNote, JournalStore, MemoryJournal, SavedNote, TurnKey};
+pub use turn::{Left, TurnJournal};
+
+use std::fmt;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
+
+use agent_framework_core::types::Result;
+use agent_framework_core::{Clock, SystemClock};
+use serde_json::Value;
+
+use record::Record;
+
+/// How many times two workers can meet at one record before one of them waits.
+const MEETINGS: u32 = 5;
+
+/// The notes about turns, with the rules for them. A clone uses the same store.
+#[derive(Clone)]
+pub struct Journal {
+    store: Arc<dyn JournalStore>,
+    clock: Arc<dyn Clock>,
+    /// A worker that wrote nothing for this time is dead. Default: 60 seconds.
+    pub lease: Duration,
+    /// Notes stay for this time after the last write. Default: 24 hours.
+    pub keep: Duration,
+    /// How many times a turn can start. After that it ends with an error. Default: 10.
+    pub attempts: u32,
+}
+
+/// What the notes say about a turn.
+#[non_exhaustive]
+pub enum Claim {
+    /// The turn belongs to this worker now.
+    Ours(Arc<TurnJournal>),
+    /// Another worker does it, and said so not long ago. Its right ends at this time.
+    Busy(SystemTime),
+    /// It is finished with this answer. Only the commit is missing.
+    Finished(Value),
+    /// A worker started it, and this program cannot say how far it came. It must not start again.
+    Lost(Lost),
+}
+
+/// The answer is private.
+impl fmt::Debug for Claim {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Ours(turn) => f.debug_tuple("Ours").field(turn).finish(),
+            Self::Busy(until) => f.debug_tuple("Busy").field(until).finish(),
+            Self::Finished(_) => f.debug_tuple("Finished").finish_non_exhaustive(),
+            Self::Lost(reason) => f.debug_tuple("Lost").field(reason).finish(),
+        }
+    }
+}
+
+/// Why nobody knows how far a turn is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Lost {
+    /// Another version of the program wrote the notes.
+    Version,
+    /// The turn started too often.
+    Attempts,
+}
+
+impl Journal {
+    /// Notes in this store.
+    pub fn new(store: Arc<dyn JournalStore>) -> Self {
+        Self {
+            store,
+            clock: Arc::new(SystemClock),
+            lease: Duration::from_mins(1),
+            keep: Duration::from_hours(24),
+            attempts: 10,
+        }
+    }
+
+    /// Uses this clock.
+    #[must_use]
+    pub fn with_clock(mut self, clock: Arc<dyn Clock>) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    /// Asks for the right to do a turn.
+    ///
+    /// # Errors
+    /// The store does not answer.
+    pub async fn claim(&self, key: &TurnKey) -> Result<Claim> {
+        for _ in 0..MEETINGS {
+            let now = self.clock.wall();
+            let found = self.store.read(key).await?;
+            let (old, revision) = match found {
+                None => (Record::default(), None),
+                Some(note) => match Record::read(&note.text) {
+                    Some(record) => (record, Some(note.revision)),
+                    None => return Ok(Claim::Lost(Lost::Version)),
+                },
+            };
+            if let Some(answer) = old.answer {
+                return Ok(Claim::Finished(answer));
+            }
+            if let Some(end) = old.right_ends().filter(|end| *end > now) {
+                return Ok(Claim::Busy(end));
+            }
+            if old.attempt >= self.attempts {
+                return Ok(Claim::Lost(Lost::Attempts));
+            }
+            let record = old.next_attempt();
+            let turn = TurnJournal::new(self.clone(), key.clone(), record, revision);
+            if turn.renew().await? {
+                return Ok(Claim::Ours(Arc::new(turn)));
+            }
+        }
+        // The others were faster each time, so one of them works on it.
+        Ok(Claim::Busy(self.clock.wall() + self.lease))
+    }
+
+    /// Removes the notes of a turn that is saved elsewhere, for example in its entity.
+    ///
+    /// # Errors
+    /// The store does not answer.
+    pub async fn forget(&self, key: &TurnKey) -> Result<()> {
+        self.store.remove(key).await
+    }
+
+    /// Removes all notes of a session that is gone.
+    ///
+    /// # Errors
+    /// The store does not answer.
+    pub async fn forget_session(&self, session: &str) -> Result<()> {
+        self.store.remove_session(session).await
+    }
+
+    /// Removes the notes that are older than [`Journal::keep`]. A store that forgets alone does nothing here.
+    ///
+    /// # Errors
+    /// The store does not answer.
+    pub async fn purge(&self) -> Result<()> {
+        self.store.purge(self.clock.wall()).await
+    }
+}
+
+impl fmt::Debug for Journal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Journal")
+            .field("lease", &self.lease)
+            .field("keep", &self.keep)
+            .field("attempts", &self.attempts)
+            .finish_non_exhaustive()
+    }
+}

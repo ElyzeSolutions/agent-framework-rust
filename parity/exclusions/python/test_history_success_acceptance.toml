@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "The history is in the state here, and the state is saved once for the whole turn. A part of it cannot fail alone."
+tests = [
+  "durabletask/tests/test_history_success_acceptance.py::test_durable_output_save_failure_preserves_successful_input_save",
+]
+
+[[exclude]]
+reason = "The test calls an inner object of Python from a store of the program, to say which messages it took. A store here has no such call: after a failed turn the caller sends them again."
+tests = [
+  "durabletask/tests/test_history_success_acceptance.py::test_opaque_hook_requires_explicit_acceptance_and_preserves_it_on_failure",
+]

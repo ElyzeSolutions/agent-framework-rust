@@ -343,8 +343,8 @@ fn step(step_name: String, is_start: bool) -> Event {
     }
 }
 
-/// The text of the error is in the details only when the program allows it.
 fn log(details: &ErrorDetails) {
+    // Safe in a log: `message` and `traceback` have the text of the error only when the switch for private data is on.
     tracing::error!(
         executor = details.executor_id.as_deref(),
         error_type = details.error_type,

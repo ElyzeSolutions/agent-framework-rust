@@ -29,10 +29,15 @@ const WORKFLOW_TOOL: Refused = Refused {
 pub(crate) fn claim(name: &str, state: &dyn OwnState, scope: Option<&str>) -> Result<(), Refused> {
     let tools = tools_of_workflow(state);
     if !tools.is_empty() {
+        // Safe in a log: `tool_error` has only names that the program chose.
         tracing::error!("{}", tool_error(name, &tools));
         return Err(WORKFLOW_TOOL);
     }
-    if Owner::claim(&state.owners(), scope) {
+    claim_marks(name, &state.owners(), scope)
+}
+
+fn claim_marks(name: &str, marks: &[Owner], scope: Option<&str>) -> Result<(), Refused> {
+    if Owner::claim(marks, scope) {
         return Ok(());
     }
     tracing::error!(
@@ -45,18 +50,28 @@ pub(crate) fn claim(name: &str, state: &dyn OwnState, scope: Option<&str>) -> Re
     Err(OTHER_SCOPE)
 }
 
-/// The same for an agent. An agent without an own state keeps all in the session of its caller, so only its tools count.
-pub(crate) fn claim_agent(agent: &Arc<dyn Agent>, scope: Option<&str>) -> Result<(), Refused> {
+/// The same for an agent. Most agents keep all in the session of their caller, so only their tools count.
+///
+/// `mark` is for an agent that keeps something but has no marks of its own.
+pub(crate) fn claim_agent(
+    agent: &Arc<dyn Agent>,
+    mark: &Owner,
+    scope: Option<&str>,
+) -> Result<(), Refused> {
     let name = agent.info().name.as_deref().unwrap_or("agent");
     if let Some(state) = agent.own_state() {
         return claim(name, state, scope);
     }
     let tools = tools_of_agent(agent);
-    if tools.is_empty() {
-        return Ok(());
+    if !tools.is_empty() {
+        // Safe in a log: `tool_error` has only names that the program chose.
+        tracing::error!("{}", tool_error(name, &tools));
+        return Err(WORKFLOW_TOOL);
     }
-    tracing::error!("{}", tool_error(name, &tools));
-    Err(WORKFLOW_TOOL)
+    if agent.keeps_state() {
+        return claim_marks(name, std::slice::from_ref(mark), scope);
+    }
+    Ok(())
 }
 
 /// Finds a workflow behind a tool when the program starts, not at the first request.
@@ -124,7 +139,7 @@ impl Search {
                 let Some(inner) = tool.agent() else {
                     continue;
                 };
-                if inner.own_state().is_none() {
+                if !inner.keeps_state() {
                     next.push(Arc::clone(inner));
                 } else if self.names.insert(tool.name().to_owned()) {
                     self.found.push(tool.name().to_owned());

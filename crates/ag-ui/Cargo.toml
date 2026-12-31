@@ -42,6 +42,8 @@ uuid.workspace = true
 # Turns the feature on for the tests of this crate, so a run of the whole workspace has them too.
 agent-framework-rust-ag-ui = { path = ".", features = ["axum", "workflows"] }
 agent-framework-rust-agent.workspace = true
+agent-framework-rust-harness.workspace = true
+agent-framework-rust-orchestrations.workspace = true
 agent-framework-rust-testkit.workspace = true
 agent-framework-rust-workflows.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }

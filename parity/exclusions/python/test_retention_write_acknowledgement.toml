@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The scheduler writes the state after the operation, so the entity never sees a write that failed. The scheduler gives the operation out again, and the journal keeps the finished run for it."
+tests = [
+  "durabletask/tests/test_retention_write_acknowledgement.py::test_retention_unknown_acknowledgement_refreshes_before_warm_retry",
+]

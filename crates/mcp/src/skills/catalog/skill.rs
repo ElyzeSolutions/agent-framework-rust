@@ -5,8 +5,9 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use agent_framework_core::types::{JsonMap, Result};
-use agent_framework_core::{BoxFuture, Values};
+use agent_framework_core::telemetry::log_private;
+use agent_framework_core::types::{Content, JsonMap, Result};
+use agent_framework_core::{BoxFuture, ToolContext, Values};
 use agent_framework_skills::{Skill, SkillFrontmatter, SkillResource};
 use tracing::{error, warn};
 
@@ -16,7 +17,7 @@ use super::document::{Document, Named};
 use super::rules::{self, Expected};
 use super::{Setup, compare, frontmatter, wrong};
 use crate::link::McpRequest;
-use crate::skills::{is_not_there, name};
+use crate::skills::{guarded_text, is_not_there, name};
 
 /// What all persons of one part of the cache share. It never holds a value of a person.
 pub(super) struct Shared {
@@ -26,6 +27,8 @@ pub(super) struct Shared {
     /// All metadata of the list.
     metadata: JsonMap,
     uri: String,
+    /// The bytes of the skill in the list.
+    bytes: usize,
     root: String,
     /// Nothing: the server has no list of the files, so nothing can be compared.
     files: Option<HashMap<String, Expected>>,
@@ -56,8 +59,9 @@ impl Shared {
             metadata: skill.metadata,
             files: files.transpose()?,
             uri: skill.uri,
+            bytes: skill.bytes,
             root,
-            documents: Cache::new(limits.resources, limits.bytes),
+            documents: Cache::new(&setup.store, limits.resources, limits.bytes),
             is_outdated: AtomicBool::new(false),
             until,
         })
@@ -65,6 +69,10 @@ impl Shared {
 
     pub(super) fn uri(&self) -> &str {
         &self.uri
+    }
+
+    pub(super) const fn bytes(&self) -> usize {
+        self.bytes
     }
 
     pub(super) const fn frontmatter(&self) -> &SkillFrontmatter {
@@ -112,18 +120,21 @@ impl Shared {
             }
             return Ok(Entry {
                 bytes: document.as_bytes().len(),
+                weight: document.weight(),
                 value: document,
                 until: until(received, setup.ttl_of(terms.ttl_ms)),
             });
         };
         self.is_outdated.store(true, Ordering::Release);
+        // Safe in a log: `difference` is a word of this crate.
         warn!(
             skill = self.frontmatter.name(),
             "A file of a skill of an MCP server has a {difference} that differs from the list. The skill is loaded again before the next run."
         );
-        // The old text still belongs to this version of the skill, and the server has no other one. So it stays for ever.
+        // The old text still belongs to this version of the skill, and the server has no other one. So it stays while there is room.
         old.map(|old| Entry {
             bytes: old.as_bytes().len(),
+            weight: old.weight(),
             value: old,
             until: None,
         })
@@ -139,9 +150,11 @@ impl Shared {
         let uri = &self.uri;
         let found = frontmatter::read(document).map_err(|reason| {
             let skill = self.frontmatter.name();
+            // Safe in a log: `skill` is the name of the skill.
             error!(
                 skill,
-                "A SKILL.md of an MCP server has wrong metadata: {reason}"
+                "A SKILL.md of an MCP server has wrong metadata: {}",
+                log_private(&reason)
             );
             wrong(format!(
                 "SKILL.md resource '{uri}' contains invalid frontmatter: {reason}"
@@ -170,11 +183,11 @@ pub(super) struct CatalogSkill {
 }
 
 impl CatalogSkill {
-    async fn load(&self) -> Result<Arc<str>> {
+    async fn load(&self) -> Result<(Document, Arc<str>)> {
         let shared = &self.shared;
         let document = shared.document(&shared.uri, &self.values).await?;
-        let text = document.text().ok_or_else(|| shared.no_text())?;
-        Ok(Arc::clone(text))
+        let text = Arc::clone(document.text().ok_or_else(|| shared.no_text())?);
+        Ok((document, text))
     }
 
     async fn find(&self, name: &str) -> Result<Option<Arc<dyn SkillResource>>> {
@@ -191,7 +204,12 @@ impl CatalogSkill {
         match shared.document(&uri, &self.values).await {
             Ok(document) => {
                 let name = name.to_owned();
-                Ok(Some(Arc::new(Named { name, document })))
+                let server = shared.setup.server.clone();
+                Ok(Some(Arc::new(Named {
+                    name,
+                    document,
+                    server,
+                })))
             }
             Err(error) if is_not_there(&error) => Ok(None),
             Err(error) => Err(error),
@@ -205,7 +223,18 @@ impl Skill for CatalogSkill {
     }
 
     fn content(&self) -> BoxFuture<'_, Result<Arc<str>>> {
-        Box::pin(self.load())
+        Box::pin(async { Ok(self.load().await?.1) })
+    }
+
+    fn instructions<'a>(
+        &'a self,
+        context: Option<&'a ToolContext>,
+    ) -> BoxFuture<'a, Result<Content>> {
+        Box::pin(async move {
+            let (document, text) = self.load().await?;
+            let server = &self.shared.setup.server;
+            guarded_text(server, document.label(), context, &text)
+        })
     }
 
     fn resource<'a>(

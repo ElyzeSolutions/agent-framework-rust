@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Result};
 use agent_framework_core::{Emitter, StopToken};
 use agent_framework_workflows::{DataValue, RequestInfo, WorkflowCheckpoint};
@@ -261,7 +262,7 @@ impl Request<'_> {
                 NOT_FOUND,
             )),
             Err(error) => {
-                tracing::error!(%error, "could not load a workflow checkpoint");
+                tracing::error!(error = %log_text(&error), "could not load a workflow checkpoint");
                 Err(refuse(
                     format!("Could not load workflow checkpoint '{id}'."),
                     "WORKFLOW_CHECKPOINT_LOAD_FAILED",

@@ -6,12 +6,12 @@ use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::time::Duration;
 
 use agent_framework_core::Tool;
-use agent_framework_core::types::{Content, JsonMap, Result};
+use agent_framework_core::types::{Content, Error, JsonMap, Result};
 use http::HeaderMap;
 
 use super::given::GivenLink;
 use super::pool::Pool;
-use super::settings::Settings;
+use super::settings::{Settings, ToolsFor};
 use super::{Core, McpServer, OnDemand};
 use crate::credentials::Credentials;
 use crate::error::wrong_setting;
@@ -19,7 +19,8 @@ use crate::link::{McpConnector, McpLink};
 use crate::sdk::{ConfigureHttp, HttpConnector, ProcessConnector};
 use crate::trace::Trace;
 use crate::{
-    Approval, ExtraArguments, RemoteTool, ResultContent, Sampling, ServerCommand, TaskOptions,
+    Approval, ExtraArguments, McpError, RemoteTool, ResultContent, Sampling, ServerCommand,
+    ServerGuard, TaskOptions,
 };
 
 enum Source {
@@ -106,6 +107,17 @@ impl McpServerBuilder {
         self
     }
 
+    /// How long the lists may take in total: all pages, a second try after a loss, and the wait for another caller who loads them. The
+    /// default is 2 minutes. `None` is no limit, only for a server that you trust.
+    ///
+    /// It counts for the tools and prompts together, and for a list of skills. The first connection is not a part of it: it has the
+    /// [`request_timeout`](Self::request_timeout). After the limit the error has
+    /// [`McpError::DiscoveryTimedOut`](crate::McpError::DiscoveryTimedOut), the old lists stay, and the next use tries again.
+    pub fn discovery_timeout(mut self, limit: impl Into<Option<Duration>>) -> Self {
+        self.settings.discovery_timeout = limit.into();
+        self
+    }
+
     /// The most pages of one list. The default is 100. `None` is no limit, only for a server that you trust.
     pub fn max_discovery_pages(mut self, limit: impl Into<Option<usize>>) -> Self {
         self.settings.max_pages = limit.into();
@@ -165,7 +177,37 @@ impl McpServerBuilder {
 
     /// Arguments that may go to the server although its tools do not declare them.
     pub fn extra_arguments(mut self, arguments: ExtraArguments) -> Self {
-        self.settings.extra_arguments = arguments;
+        self.settings.arguments.extra = arguments;
+        self
+    }
+
+    /// The JSON values of the program that a tool gets when it declares an argument with the same name. The default is none, and a
+    /// second call adds names.
+    ///
+    /// **Not for values that decide rights**, for example a tenant, a customer or a role. The model sees the argument, and a value that it
+    /// gives takes the place of the one of the program. A text that the model reads can make it do that. Use
+    /// [`force_values`](Self::force_values) for them.
+    ///
+    /// The server chooses the names in its schema. So never give the name of a value that is not for this server, for example of a
+    /// token for another one.
+    pub fn forward_values<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Self {
+        let names = names.into_iter().map(Into::into);
+        self.settings.arguments.forwarded.extend(names);
+        self
+    }
+
+    /// The JSON values that only the program gives, for example the tenant of the person. A tool or a prompt gets them when it declares an
+    /// argument with the same name. The default is none, and a second call adds names.
+    ///
+    /// A value of the model for such an argument is replaced. When the run has no value, or `null`, the call is an error and nothing goes
+    /// to the server. For a name that is in [`extra_arguments`](Self::extra_arguments) too, the same is true for tools that do not
+    /// declare it. A name that is in [`forward_values`](Self::forward_values) too follows the rule here.
+    ///
+    /// The model still sees the argument in the schema, and a person who approves the call sees what the model wrote, not the value that
+    /// goes out. The server gets the value as an argument, so it is only as safe as the way to the server.
+    pub fn force_values<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Self {
+        let names = names.into_iter().map(Into::into);
+        self.settings.arguments.forced.extend(names);
         self
     }
 
@@ -219,6 +261,36 @@ impl McpServerBuilder {
         self
     }
 
+    /// Looks at each tool and each answer before the model gets them, for example to give them security labels.
+    pub fn guard(mut self, guard: Arc<dyn ServerGuard>) -> Self {
+        self.settings.guard = Some(guard);
+        self
+    }
+
+    /// Gives an error of the program in place of one of the server, for example when its text has a link that no log may have.
+    /// `None` keeps the usual error.
+    ///
+    /// When a tool of a run fails with an error of the kind [`UserInputRequired`](agent_framework_core::types::ErrorKind) that has a
+    /// `Vec<Content>` as its detail, the run asks the person with these contents.
+    pub fn explain_errors(
+        mut self,
+        explain: impl Fn(&McpError) -> Option<Error> + Send + Sync + 'static,
+    ) -> Self {
+        self.settings.explain = Some(Arc::new(explain));
+        self
+    }
+
+    /// Refuses a call of a tool that the server listed for another person, see [`CallHeaders::principal`](crate::CallHeaders). The
+    /// default is no: then the tool works with the sign-in of the person who calls it.
+    pub const fn bind_tools_to_person(mut self, bind: bool) -> Self {
+        self.settings.tools_for = if bind {
+            ToolsFor::OnePerson
+        } else {
+            ToolsFor::Everybody
+        };
+        self
+    }
+
     /// Gives the trace context of now as pairs of a key and a text, for example `traceparent`. It goes to the server with each call.
     pub fn trace_context(
         mut self,
@@ -261,6 +333,7 @@ impl McpServerBuilder {
             return Err(wrong_setting(text));
         }
         if let Some(warning) = settings.approval.warning() {
+            // Safe in a log: `warning` is a text of this crate.
             tracing::warn!(server = settings.name, "{warning}");
         }
         let has_given_link = matches!(self.source, Source::Link(_));

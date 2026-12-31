@@ -2,10 +2,12 @@
 #![cfg(test)]
 
 mod approvals;
+mod checks;
 #[path = "../common/mod.rs"]
 #[expect(dead_code, reason = "the other tests use more of it")]
 mod common;
 mod decisions;
+mod identity;
 #[cfg(unix)]
 mod processes;
 mod programs;

@@ -3,7 +3,7 @@
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, OnceLock};
 
-use agent_framework_core::types::{Content, JsonMap, Result};
+use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{Session, Tool, Values};
 use futures_util::future::join_all;
 
@@ -11,7 +11,7 @@ use super::catalog::{Catalog, Entry};
 use super::connection::Connection;
 use super::{Core, McpServerBuilder};
 use crate::link::{LinkFacts, McpConnector, McpLink, Target};
-use crate::{RemoteKind, RemoteTool, ServerCommand, on_demand};
+use crate::{RemoteKind, RemoteTool, ServerAnswer, ServerCommand, on_demand};
 
 const BOTH: [RemoteKind; 2] = [RemoteKind::Tool, RemoteKind::Prompt];
 
@@ -146,6 +146,18 @@ impl McpServer {
         join_all(connections.iter().map(Connection::close)).await;
     }
 
+    /// Ends the connection of the person in these values, after its open calls, and forgets its lists. The next use opens a new one.
+    ///
+    /// Use it when the work of a [`scope`](crate::CallHeaders::scope) is done. Without it, the connection stays until many newer ones
+    /// need its place.
+    ///
+    /// # Errors
+    ///
+    /// The credentials failed, so nobody knows which connection it is.
+    pub async fn close_for(&self, values: &Values) -> Result<()> {
+        self.core().close_for(values).await
+    }
+
     /// The tools and prompts for a run of this person. It connects when it must.
     ///
     /// With [`OnDemand`](crate::OnDemand) these are the tools that load others, and the ones that this session loaded before.
@@ -209,6 +221,17 @@ impl McpServer {
         Ok(catalog.entries().map(Entry::remote).collect())
     }
 
+    /// Asks the server for the definitions of its tools, as JSON of the protocol. The limits of the lists hold. It changes nothing for
+    /// the other calls.
+    ///
+    /// # Errors
+    ///
+    /// The credentials, the connection or the list failed.
+    pub async fn list_tools(&self, values: &Values) -> Result<Vec<JsonMap>> {
+        let connection = self.core().connection(values).await?;
+        self.core().definitions(&connection).await
+    }
+
     /// What the server said about itself. It connects when it must.
     ///
     /// # Errors
@@ -219,7 +242,8 @@ impl McpServer {
         Ok(self.core().open(&connection).await?.link.facts().clone())
     }
 
-    /// Calls a tool by the name that the server uses.
+    /// Calls a tool by the name that the server uses. With a [guard](McpServerBuilder::guard), the tool must be in the list of the
+    /// server.
     ///
     /// # Errors
     ///
@@ -230,8 +254,26 @@ impl McpServer {
         arguments: JsonMap,
         values: &Values,
     ) -> Result<Vec<Content>> {
-        let result = self.core().call_tool(name, None, arguments, values).await?;
-        result.into_plain_contents(&self.core().settings)
+        let core = self.core();
+        // The guard needs the definition. Nothing is sent when it is not there, and a finished call is never lost for it.
+        let has_guard = core.settings.guard.is_some() && core.settings.load_tools;
+        let remote = if has_guard {
+            let connection = core.connection(values).await?;
+            core.load_missing(&connection, &[RemoteKind::Tool]).await?;
+            let remote = connection.catalog().find(RemoteKind::Tool, name);
+            Some(remote.ok_or_else(|| not_listed(name))?)
+        } else {
+            None
+        };
+        let called = core.call_tool(name, None, arguments, values).await?;
+        let label = called.label();
+        let answer = ServerAnswer {
+            context: None,
+            remote: remote.as_deref(),
+            label: label.as_ref(),
+        };
+        let contents = called.into_plain_contents(&core.settings);
+        core.settings.guarded(answer, contents)
     }
 
     /// Calls a tool and gives the whole result as JSON of the protocol, also when the tool failed.
@@ -260,7 +302,8 @@ impl McpServer {
         arguments: JsonMap,
         values: &Values,
     ) -> Result<String> {
-        self.core().get_prompt(name, arguments, values).await
+        let filled = self.core().get_prompt(name, None, arguments, values);
+        filled.await?.0
     }
 
     /// Reads a resource. The result is JSON of the protocol.
@@ -279,4 +322,10 @@ impl Core {
         let is_allowed = |entry: &&Entry| self.settings.is_allowed(&entry.remote());
         catalog.entries().filter(is_allowed).cloned().collect()
     }
+}
+
+fn not_listed(name: &str) -> Error {
+    let text =
+        format!("The MCP server lists no tool '{name}', so the guard knows nothing about it.");
+    Error::new(ErrorKind::ToolExecution, text)
 }

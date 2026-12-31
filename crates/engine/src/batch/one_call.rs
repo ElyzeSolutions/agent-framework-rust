@@ -30,22 +30,31 @@ pub(super) struct Scope {
 pub(super) struct Track {
     ended: Mutex<Option<Ended>>,
     /// The observer knows the start of the call and not its end.
-    is_open: AtomicBool,
+    is_announced: AtomicBool,
+    /// The tool works, or a middleware around it.
+    is_working: AtomicBool,
     /// What the tool says about its work.
     pub(super) progress: Progress,
 }
 
 impl Track {
-    /// The end of the call, and whether the call started and has no end.
-    pub(super) fn take(&self) -> (Option<Ended>, bool) {
+    /// The end of the call. A call that started and has no end has the status that the observer must hear.
+    pub(super) fn take(&self) -> (Option<Ended>, Option<ToolStatus>) {
         let mut ended = self.ended.lock().unwrap_or_else(PoisonError::into_inner);
-        (ended.take(), self.is_open.load(Ordering::Acquire))
+        let open = if self.is_working.load(Ordering::Acquire) {
+            Some(ToolStatus::Uncertain)
+        } else {
+            let is_announced = self.is_announced.load(Ordering::Acquire);
+            is_announced.then_some(ToolStatus::Refused)
+        };
+        (ended.take(), open)
     }
 
     fn end(&self, ended: Ended) {
         *self.ended.lock().unwrap_or_else(PoisonError::into_inner) = Some(ended);
         self.progress.close();
-        self.is_open.store(false, Ordering::Release);
+        self.is_working.store(false, Ordering::Release);
+        self.is_announced.store(false, Ordering::Release);
     }
 }
 
@@ -60,15 +69,7 @@ impl Endpoint<ToolCall> for Body {
     fn call<'a>(&'a self, call: &'a mut ToolCall) -> MiddlewareFuture<'a, ToolCall> {
         Box::pin(async move {
             self.approved.check(&call.arguments)?;
-            if self.checked.as_ref() != Some(&call.arguments) {
-                call.arguments = call.tool().check_arguments(call.arguments.clone())?;
-            }
-            let work = call
-                .tool()
-                .run(call.arguments.clone(), call.context.clone());
-            let output = work.await?;
-            call.output = Some(output);
-            Ok(())
+            call.run_tool(self.checked.as_ref()).await
         })
     }
 }
@@ -87,10 +88,11 @@ pub(super) async fn one_call(
     }
     let event = started_event(&executable.call);
     // The tool waits for the observer. Without a saved start, nobody knows after a crash that the tool ran.
+    track.is_announced.store(true, Ordering::Release);
     if let Err(error) = setup.observe(event).await {
         return Some(error);
     }
-    track.is_open.store(true, Ordering::Release);
+    track.is_working.store(true, Ordering::Release);
     let id = crate::contents::id_of(&call).map(str::to_owned);
     let (ended, status) = run_call(&scope, executable, &track.progress).await;
     let abort = match &ended.after {
@@ -137,7 +139,7 @@ async fn run_call(
     let Executable {
         call,
         tool,
-        is_approved,
+        approval,
     } = executable;
     let Some(tool) = tool else {
         let ended = Ended {
@@ -148,7 +150,7 @@ async fn run_call(
         return (ended, ToolStatus::Refused);
     };
     let is_counted = counts(Some(&tool));
-    let mut state = prepare(&scope.context, &call, tool, is_approved);
+    let mut state = prepare(&scope.context, &call, tool, approval);
     state.call.context.progress = progress.clone();
     let body = Body {
         checked: state.checked,
@@ -193,7 +195,7 @@ pub(super) fn prepare(
     context: &ToolContext,
     call: &Content,
     tool: Tool,
-    is_approved: bool,
+    approval: Option<String>,
 ) -> Prepared {
     let body = call.as_function_call();
     let raw = body.map_or_default(FunctionCall::arguments_map);
@@ -206,7 +208,10 @@ pub(super) fn prepare(
     }
     let call = ToolCall::new(tool, checked.clone().unwrap_or(raw), context);
     Prepared {
-        call: if is_approved { call.approved() } else { call },
+        call: match approval {
+            Some(request_id) => call.approved().answers(request_id),
+            None => call,
+        },
         checked,
     }
 }
@@ -277,7 +282,7 @@ fn finish(
             (refused, ToolStatus::Refused)
         }
         other => {
-            let content = result::failed(call, &result::text_of(&other), config);
+            let content = result::failed(call, &other, config);
             (ended(vec![content], After::Next), ToolStatus::Failed)
         }
     }

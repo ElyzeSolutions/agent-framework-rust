@@ -6,12 +6,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::Tool;
-use agent_framework_core::types::{Content, JsonMap, Result};
+use agent_framework_core::types::{Content, Error, JsonMap, Result};
 
-use crate::arguments::TraceContext;
+use crate::arguments::{ArgumentRules, TraceContext};
 use crate::credentials::Credentials;
 use crate::error::wrong_setting;
-use crate::{Approval, ExtraArguments, RemoteTool, ResultContent, Sampling, TaskOptions};
+use crate::{
+    Approval, McpError, RemoteTool, ResultContent, Sampling, ServerAnswer, ServerGuard, TaskOptions,
+};
 
 /// Makes the contents for the model from a result, as JSON of the protocol.
 pub(crate) type ParseResult = Arc<dyn Fn(&JsonMap) -> Result<Vec<Content>> + Send + Sync>;
@@ -19,6 +21,8 @@ pub(crate) type ParseResult = Arc<dyn Fn(&JsonMap) -> Result<Vec<Content>> + Sen
 pub(crate) type ParsePrompt = Arc<dyn Fn(&JsonMap) -> Result<String> + Send + Sync>;
 /// Changes a new tool, for example puts it into a group.
 pub(crate) type Adapt = Arc<dyn Fn(&RemoteTool, Tool) -> Tool + Send + Sync>;
+/// Gives an error of the program for one of the server.
+pub(crate) type Explain = Arc<dyn Fn(&McpError) -> Option<Error> + Send + Sync>;
 
 /// The model loads the tools that it needs.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -41,6 +45,15 @@ impl OnDemand {
     }
 }
 
+/// Who can call a tool of a list.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ToolsFor {
+    /// Everybody, each with the own sign-in.
+    Everybody,
+    /// Only the person who got the list.
+    OnePerson,
+}
+
 #[derive(Clone)]
 pub(crate) struct Settings {
     pub(crate) name: String,
@@ -51,6 +64,7 @@ pub(crate) struct Settings {
     pub(crate) allowed: Option<BTreeSet<String>>,
     pub(crate) approval: Approval,
     pub(crate) request_timeout: Option<Duration>,
+    pub(crate) discovery_timeout: Option<Duration>,
     pub(crate) max_pages: Option<usize>,
     pub(crate) max_items: Option<usize>,
     pub(crate) result_content: ResultContent,
@@ -59,13 +73,16 @@ pub(crate) struct Settings {
     pub(crate) max_host_payload_bytes: Option<usize>,
     pub(crate) max_response_bytes: NonZeroUsize,
     pub(crate) max_result_chars: Option<NonZeroUsize>,
-    pub(crate) extra_arguments: ExtraArguments,
+    pub(crate) arguments: ArgumentRules,
     pub(crate) sampling: Option<Sampling>,
     pub(crate) on_demand: Option<OnDemand>,
     pub(crate) credentials: Option<Arc<dyn Credentials>>,
     pub(crate) headers: http::HeaderMap,
     pub(crate) tasks: Option<TaskOptions>,
     pub(crate) adapt: Option<Adapt>,
+    pub(crate) guard: Option<Arc<dyn ServerGuard>>,
+    pub(crate) explain: Option<Explain>,
+    pub(crate) tools_for: ToolsFor,
     pub(crate) trace_context: Option<TraceContext>,
     pub(crate) shows_text: bool,
     pub(crate) log_level: Option<String>,
@@ -83,6 +100,7 @@ impl Settings {
             allowed: None,
             approval: Approval::default(),
             request_timeout: Some(Duration::from_secs(30)),
+            discovery_timeout: Some(Duration::from_secs(120)),
             max_pages: Some(100),
             max_items: Some(1000),
             result_content: ResultContent::default(),
@@ -91,13 +109,16 @@ impl Settings {
             max_host_payload_bytes: Some(1024 * 1024),
             max_response_bytes: NonZeroUsize::MIN.saturating_add(16 * 1024 * 1024 - 1),
             max_result_chars: None,
-            extra_arguments: ExtraArguments::default(),
+            arguments: ArgumentRules::default(),
             sampling: None,
             on_demand: None,
             credentials: None,
             headers: http::HeaderMap::new(),
             tasks: Some(TaskOptions::default()),
             adapt: None,
+            guard: None,
+            explain: None,
+            tools_for: ToolsFor::Everybody,
             trace_context: None,
             shows_text: false,
             log_level: None,
@@ -109,6 +130,9 @@ impl Settings {
         let is_zero = |limit: Option<usize>| limit == Some(0);
         if self.request_timeout == Some(Duration::ZERO) {
             return Err(wrong_setting("request_timeout must be positive or None."));
+        }
+        if self.discovery_timeout == Some(Duration::ZERO) {
+            return Err(wrong_setting("discovery_timeout must be positive or None."));
         }
         if is_zero(self.max_pages) {
             return Err(wrong_setting(
@@ -129,6 +153,18 @@ impl Settings {
             return Err(wrong_setting(text));
         }
         self.tasks.as_ref().map_or(Ok(()), TaskOptions::check)
+    }
+
+    /// Shows the guard what an answer gives.
+    pub(crate) fn guarded(
+        &self,
+        answer: ServerAnswer<'_>,
+        mut contents: Result<Vec<Content>>,
+    ) -> Result<Vec<Content>> {
+        if let Some(guard) = &self.guard {
+            guard.answer(answer, &mut contents);
+        }
+        contents
     }
 
     /// All names of tools that the settings use.

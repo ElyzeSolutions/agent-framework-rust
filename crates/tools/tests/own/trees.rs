@@ -120,3 +120,22 @@ async fn output_during_a_kill_does_not_block_it() {
     assert_eq!(result.exit_code, 5);
     assert!(result.duration < GRACE);
 }
+
+/// The limit belongs to the program that uses this crate. The parent of this test has the value that it should have.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn the_end_of_a_tree_does_not_change_the_limit_for_open_files() {
+    let folder = tempdir().unwrap();
+    start(TREE, folder.path()).kill(GRACE).await;
+    let limit = |id: u32| {
+        let limits = std::fs::read_to_string(format!("/proc/{id}/limits")).unwrap();
+        let line = limits
+            .lines()
+            .find(|line| line.starts_with("Max open files"));
+        line.unwrap().to_owned()
+    };
+    assert_eq!(
+        limit(std::process::id()),
+        limit(std::os::unix::process::parent_id())
+    );
+}

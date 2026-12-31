@@ -1,0 +1,40 @@
+[package]
+name = "agent-framework-rust-monty"
+description = "Python code of a model in the interpreter Monty for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_monty"
+
+[features]
+# Run the code in processes of the program `monty`, from the crate `monty-runtime`.
+pool = ["dep:monty-pool", "dep:monty-types"]
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-tools.workspace = true
+futures-util.workspace = true
+monty-pool = { version = "1.7", optional = true }
+monty-types = { version = "1.7", optional = true }
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tracing.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-core = { workspace = true, features = ["testkit"] }
+agent-framework-rust-testkit.workspace = true
+base64.workspace = true
+schemars.workspace = true
+serde.workspace = true
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util", "time"] }
+
+[lints]
+workspace = true

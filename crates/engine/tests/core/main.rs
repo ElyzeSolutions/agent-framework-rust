@@ -11,3 +11,4 @@ mod test_middleware;
 mod test_middleware_context_result;
 mod test_middleware_with_chat;
 mod test_sessions;
+mod test_tools;

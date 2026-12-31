@@ -16,6 +16,7 @@ mod progress;
 mod props;
 mod raw;
 mod response;
+mod service_facts;
 mod shown;
 mod type_name;
 mod update;
@@ -35,7 +36,7 @@ pub use error::{Error, ErrorKind, Result};
 pub use join::{
     AgentResponseJoiner, ChatResponseJoiner, CumulativeUsageProjector, prepend_instructions,
 };
-pub use json_text::{Letters, spaced_json};
+pub use json_text::{Letters, canonical_json, spaced_json};
 pub use media_type::{
     detect_media_type, detect_media_type_of_base64, detect_media_type_of_data_uri,
 };
@@ -46,6 +47,7 @@ pub use progress::ToolProgress;
 pub use props::{JsonMap, TOOL_DEFINITIONS, get_property, merge_properties, with_property};
 pub use raw::Raw;
 pub use response::{AgentResponse, ChatResponse, ContinuationToken, OperationState};
+pub use service_facts::ServiceFacts;
 pub use shown::ShownUri;
 pub use update::{AgentResponseUpdate, ChatResponseUpdate};
 pub use usage::UsageDetails;

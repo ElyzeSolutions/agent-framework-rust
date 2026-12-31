@@ -1,0 +1,71 @@
+kind: Prompt
+name: AgentName
+description: Agent description
+instructions: You are a helpful assistant.
+model:
+  id: gpt-4o
+  options:
+    temperature: 0.7
+    maxOutputTokens: 1024
+    topP: 0.9
+    topK: 50
+    frequencyPenalty: 0.0
+    presencePenalty: 0.0
+    seed: 42
+    responseFormat: text
+    stopSequences:
+      - "###"
+      - "END"
+      - "STOP"
+    allowMultipleToolCalls: true
+tools:
+  - kind: codeInterpreter
+    inputs:
+      - kind: HostedFileContent
+        FileId: fileId123
+  - kind: function
+    name: GetWeather
+    description: Get the weather for a given location.
+    parameters:
+      - name: location
+        type: string
+        description: The city and state, e.g. San Francisco, CA
+        required: true
+      - name: unit
+        type: string
+        description: The unit of temperature. Possible values are 'celsius' and 'fahrenheit'.
+        required: false
+        enum:
+          - celsius
+          - fahrenheit
+  - kind: mcp
+    serverName: PersonInfoTool
+    serverDescription: Get information about a person.
+    connection:
+        kind: AnonymousConnection
+        endpoint: https://my-mcp-endpoint.com/api
+    allowedTools:
+      - "GetPersonInfo"
+      - "UpdatePersonInfo"
+      - "DeletePersonInfo"
+    approvalMode:
+      kind: HostedMcpServerToolRequireSpecificApprovalMode
+      AlwaysRequireApprovalToolNames:
+        - "UpdatePersonInfo"
+        - "DeletePersonInfo"
+      NeverRequireApprovalToolNames:
+        - "GetPersonInfo"
+  - kind: webSearch
+    name: WebSearchTool
+    description: Search the web for information.
+  - kind: fileSearch
+    name: FileSearchTool
+    description: Search files for information.
+    ranker: default
+    scoreThreshold: 0.5
+    maxResults: 5
+    maxContentLength: 2000
+    vectorStoreIds:
+      - 1
+      - 2
+      - 3

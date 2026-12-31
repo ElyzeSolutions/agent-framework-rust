@@ -1,6 +1,7 @@
 //! Calls of tools and prompts.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use agent_framework_core::Values;
 use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
@@ -8,20 +9,26 @@ use tracing::{Instrument as _, Span};
 
 use super::Core;
 use super::connection::{Connection, Open};
-use super::settings::Settings;
+use super::open::failed;
+use super::settings::{Settings, ToolsFor};
 use crate::arguments::META;
 use crate::link::{McpRequest, NamedRequest, in_time};
 use crate::result::{
-    Budget, HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, limit_text, prompt_text,
-    take_host_properties, tool_contents,
+    Budget, HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, label_of, limit_text,
+    prompt_text, take_host_properties, tool_contents,
 };
 use crate::trace::Subject;
-use crate::{McpError, RemoteKind, RemoteTool, arguments, questions, tasks};
+use crate::{Approval, McpError, RemoteKind, RemoteTool, arguments, questions, tasks};
 
 /// The result of a tool as the server gave it.
 pub(crate) struct Called(JsonMap);
 
 impl Called {
+    /// The security label that the server gave the result.
+    pub(crate) fn label(&self) -> Option<serde_json::Value> {
+        label_of(&self.0)
+    }
+
     /// The contents for the model. `keep` gets what is only for the program.
     ///
     /// A failure of the tool is an error, and the program still gets the whole result.
@@ -74,6 +81,14 @@ fn without_marks(mut contents: Vec<Content>) -> Vec<Content> {
     contents
 }
 
+/// A tool as a run has it. The server can list it in another way by now.
+#[derive(Clone, Copy)]
+pub(crate) struct Listed<'a> {
+    pub(crate) remote: &'a RemoteTool,
+    pub(crate) principal: Option<&'a str>,
+    pub(crate) needs_approval: bool,
+}
+
 /// How a call ended that did not work.
 enum Failure {
     /// The connection was gone before the server saw the request.
@@ -82,11 +97,11 @@ enum Failure {
 }
 
 impl Core {
-    /// Calls a tool. `remote` is its definition; without one the tool is looked up in the list.
+    /// Calls a tool. `listed` is the tool of a run; without one the tool is looked up in the list.
     pub(crate) async fn call_tool(
         self: &Arc<Self>,
         name: &str,
-        remote: Option<&RemoteTool>,
+        listed: Option<Listed<'_>>,
         given: JsonMap,
         values: &Values,
     ) -> Result<Called> {
@@ -100,16 +115,18 @@ impl Core {
         let call = async {
             let connection = self.connection(values).await?;
             let mut known = None;
-            if remote.is_none() {
+            if let Some(listed) = listed {
+                self.check_listed(&connection, listed).await?;
+            } else {
                 // The schema says which arguments may go to the server.
                 self.load_missing(&connection, &[RemoteKind::Tool]).await?;
                 known = connection.catalog().find(RemoteKind::Tool, name);
             }
-            let remote = remote.or(known.as_deref());
-            let extra = &self.settings.extra_arguments;
+            let remote = listed.map(|listed| listed.remote).or(known.as_deref());
+            let rules = &self.settings.arguments;
             let request = NamedRequest {
                 name: name.to_owned(),
-                arguments: arguments::for_server(name, remote, extra, values, given),
+                arguments: rules.for_tool(name, remote, values, given)?,
                 meta: arguments::meta(values, self.settings.trace_context.as_ref(), remote)?,
                 answers: None,
             };
@@ -124,13 +141,50 @@ impl Core {
         Ok(Called(result))
     }
 
-    /// Fills a prompt and gives its text.
+    /// Checks that the tool of a run is still for this person, and that it still runs without a yes when it did before.
+    async fn check_listed(
+        self: &Arc<Self>,
+        connection: &Arc<Connection>,
+        listed: Listed<'_>,
+    ) -> Result<()> {
+        if self.settings.tools_for == ToolsFor::OnePerson
+            && listed.principal != connection.principal.as_deref()
+        {
+            return Err(failed(
+                "Cannot reuse an MCP tool discovered for a different caller identity.",
+            ));
+        }
+        // When only tools are left, no list is kept, and the tool stays as the program got it.
+        if listed.needs_approval
+            || !matches!(self.settings.approval, Approval::Decide(_))
+            || self.is_abandoned.load(Ordering::Acquire)
+        {
+            return Ok(());
+        }
+        self.load_missing(connection, &[RemoteKind::Tool]).await?;
+        let name = listed.remote.remote_name();
+        let Some(now) = connection.catalog().find(RemoteKind::Tool, name) else {
+            return Err(failed(format!(
+                "The MCP server does not list the tool '{name}' any more."
+            )));
+        };
+        if self.settings.approval.is_needed(&now)? {
+            return Err(failed(format!(
+                "The approval policy of the MCP tool '{name}' changed; refresh the tools before invoking."
+            )));
+        }
+        Ok(())
+    }
+
+    /// Fills a prompt and gives its text and the security label of the server. A text that the program cannot read is an error of its
+    /// own, because the label counts for this error too. `listed` is the prompt of a run, as in [`call_tool`](Self::call_tool).
     pub(crate) async fn get_prompt(
         self: &Arc<Self>,
         name: &str,
-        arguments: JsonMap,
+        listed: Option<&RemoteTool>,
+        given: JsonMap,
         values: &Values,
-    ) -> Result<String> {
+    ) -> Result<(Result<String>, Option<serde_json::Value>)> {
         if !self.settings.load_prompts {
             return Err(Error::new(
                 ErrorKind::ToolExecution,
@@ -140,9 +194,18 @@ impl Core {
         let span = self.trace.span("prompts/get", Subject::Prompt(name));
         let call = async {
             let connection = self.connection(values).await?;
+            let rules = &self.settings.arguments;
+            let mut known = None;
+            if listed.is_none() && !rules.forced.is_empty() {
+                // The list says whether the prompt has an argument that only the program may give.
+                self.load_missing(&connection, &[RemoteKind::Prompt])
+                    .await?;
+                known = connection.catalog().find(RemoteKind::Prompt, name);
+            }
+            let remote = listed.or(known.as_deref());
             let request = McpRequest::GetPrompt(NamedRequest {
                 name: name.to_owned(),
-                arguments,
+                arguments: rules.for_prompt(name, remote, values, given)?,
                 meta: None,
                 answers: None,
             });
@@ -150,10 +213,10 @@ impl Core {
         };
         let result = self.traced(&span, call).await?;
         let text = match &self.settings.parse_prompt {
-            Some(parse) => parse(&result)?,
-            None => prompt_text(&result),
+            Some(parse) => parse(&result),
+            None => Ok(prompt_text(&result)),
         };
-        Ok(self.limited(text))
+        Ok((text.map(|text| self.limited(text)), label_of(&result)))
     }
 
     /// A text for the model, cut at the limit of the settings.
@@ -251,7 +314,7 @@ impl Core {
             // The server wrote this text for the caller.
             McpError::Rpc { ref message, .. } => {
                 let message = self.limited(message.clone());
-                Failure::Final(cause.into_error(ErrorKind::ToolExecution, message))
+                Failure::Final(self.explained(cause, ErrorKind::ToolExecution, message))
             }
             cause => {
                 let text = self.limited(format!("Failed to call {noun} '{name}': {cause}."));

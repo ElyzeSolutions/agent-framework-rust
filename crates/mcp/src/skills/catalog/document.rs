@@ -10,15 +10,25 @@ use base64::engine::general_purpose::STANDARD;
 use serde_json::Value;
 
 use super::wrong;
+use crate::McpServer;
+use crate::result::{label_of, size_within};
+use crate::skills::guarded;
 
 /// A file that was checked. A copy is cheap.
 #[derive(Clone)]
-pub(super) enum Document {
+pub(super) struct Document {
+    body: Body,
+    /// The security label of the server.
+    label: Option<Value>,
+}
+
+#[derive(Clone)]
+enum Body {
     Text(Arc<str>),
     Bytes(Arc<Blob>),
 }
 
-pub(super) struct Blob {
+struct Blob {
     bytes: Vec<u8>,
     media_type: Option<String>,
     /// Data of the server beside the bytes.
@@ -28,6 +38,43 @@ pub(super) struct Blob {
 impl Document {
     /// Reads the only part of the answer.
     pub(super) fn read(uri: &str, answer: &JsonMap, max_bytes: usize) -> Result<Self> {
+        let body = Body::read(uri, answer, max_bytes)?;
+        let label = label_of(answer);
+        Ok(Self { body, label })
+    }
+
+    pub(super) fn as_bytes(&self) -> &[u8] {
+        match &self.body {
+            Body::Text(text) => text.as_bytes(),
+            Body::Bytes(blob) => &blob.bytes,
+        }
+    }
+
+    /// All bytes that a copy in the cache needs, also what the server sent beside the file.
+    pub(super) fn weight(&self) -> usize {
+        let meta = match &self.body {
+            Body::Text(_) => None,
+            Body::Bytes(blob) => blob.meta.as_ref(),
+        };
+        let beside = [meta, self.label.as_ref()].into_iter().flatten();
+        let beside = beside.filter_map(|json| size_within(json, usize::MAX));
+        beside.fold(self.as_bytes().len(), usize::saturating_add)
+    }
+
+    pub(super) fn text(&self) -> Option<&Arc<str>> {
+        match &self.body {
+            Body::Text(text) => Some(text),
+            Body::Bytes(_) => None,
+        }
+    }
+
+    pub(super) const fn label(&self) -> Option<&Value> {
+        self.label.as_ref()
+    }
+}
+
+impl Body {
+    fn read(uri: &str, answer: &JsonMap, max_bytes: usize) -> Result<Self> {
         let parts = answer.get("contents").and_then(Value::as_array);
         let part = match parts.map_or(&[][..], Vec::as_slice) {
             [part] => part,
@@ -68,25 +115,14 @@ impl Document {
         })?;
         check_size(bytes.len())?;
         let media_type = part.get("mimeType").and_then(Value::as_str);
+        let media_type = media_type.filter(|name| name.len() <= MAX_MEDIA_TYPE);
+        let is_small =
+            |meta: &&Value| meta.is_object() && size_within(meta, MAX_META_BYTES).is_some();
         Ok(Self::Bytes(Arc::new(Blob {
             bytes,
             media_type: media_type.map(str::to_owned),
-            meta: part.get("_meta").filter(|meta| meta.is_object()).cloned(),
+            meta: part.get("_meta").filter(is_small).cloned(),
         })))
-    }
-
-    pub(super) fn as_bytes(&self) -> &[u8] {
-        match self {
-            Self::Text(text) => text.as_bytes(),
-            Self::Bytes(blob) => &blob.bytes,
-        }
-    }
-
-    pub(super) fn text(&self) -> Option<&Arc<str>> {
-        match self {
-            Self::Text(text) => Some(text),
-            Self::Bytes(_) => None,
-        }
     }
 
     fn contents(&self) -> Vec<Content> {
@@ -107,6 +143,11 @@ impl Document {
     }
 }
 
+/// The most bytes that a file keeps beside its own ones. The limits of a skill count only the bytes of its files.
+const MAX_META_BYTES: usize = 64 * 1024;
+/// The most letters of a media type.
+const MAX_MEDIA_TYPE: usize = 255;
+
 pub(super) fn too_large(uri: &str, max_bytes: usize) -> agent_framework_core::types::Error {
     wrong(format!(
         "Resource '{uri}' exceeds the maximum allowed size ({max_bytes} bytes)."
@@ -117,6 +158,7 @@ pub(super) fn too_large(uri: &str, max_bytes: usize) -> agent_framework_core::ty
 pub(super) struct Named {
     pub(super) name: String,
     pub(super) document: Document,
+    pub(super) server: McpServer,
 }
 
 impl SkillResource for Named {
@@ -124,7 +166,14 @@ impl SkillResource for Named {
         &self.name
     }
 
-    fn read(&self, _context: ToolContext) -> BoxFuture<'_, Result<Vec<Content>, ToolError>> {
-        Box::pin(std::future::ready(Ok(self.document.contents())))
+    fn read(&self, context: ToolContext) -> BoxFuture<'_, Result<Vec<Content>, ToolError>> {
+        let Document { body, label } = &self.document;
+        let contents = guarded(
+            &self.server,
+            label.as_ref(),
+            Some(&context),
+            body.contents(),
+        );
+        Box::pin(std::future::ready(contents.map_err(ToolError::from)))
     }
 }

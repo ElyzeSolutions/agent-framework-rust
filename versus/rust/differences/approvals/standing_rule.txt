@@ -1,0 +1,44 @@
+whole.turns[0].response.usage_details.input_token_count: expected 10, got 20
+whole.turns[0].response.usage_details.output_token_count: expected 5, got 10
+whole.turns[0].response.usage_details.total_token_count: expected 15, got 30
+whole.turns[0].session.state.in_memory.messages[1].contents[1]: expected nothing, got {"additional_properties":{},"function_call":{"additional_properties":{"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},"arguments":"{\"city\... (380 characters) #c6dbc1bfd1bdac40
+whole.turns[1].session.state._function_invocation_budget_state._function_result_payload_budget: expected {"limit_bytes":0,"retained_bytes":0}, got nothing
+whole.turns[1].session.state._function_invocation_budget_state.elapsed_seconds: expected nothing, got "<time>"
+whole.turns[1].session.state._function_invocation_budget_state.paused_at: expected nothing, got "<time>"
+whole.turns[1].session.state._function_invocation_budget_state.start_time: expected "<time>", got nothing
+whole.turns[1].session.state.in_memory.messages[1].contents[1]: expected nothing, got {"additional_properties":{},"function_call":{"additional_properties":{"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},"arguments":"{\"city\... (380 characters) #c6dbc1bfd1bdac40
+whole.turns[1].session.state.in_memory.messages[6].contents[2].function_call.additional_properties.fc_id: expected "fc_3_1", got "fc_3_0"
+whole.turns[1].session.state.in_memory.messages[6].contents[2].function_call.additional_properties.openai.item_id: expected "fc_3_1", got "fc_3_0"
+whole.turns[1].session.state.in_memory.messages[6].contents[2].function_call.arguments: expected "{\"path\":\"old.txt\"}", got "{\"city\":\"Bern\"}"
+whole.turns[1].session.state.in_memory.messages[6].contents[2].function_call.call_id: expected "call_3_1", got "call_3_0"
+whole.turns[1].session.state.in_memory.messages[6].contents[2].function_call.id: expected "af-call-<id-3>", got "af-call-<id-2>"
+whole.turns[1].session.state.in_memory.messages[6].contents[2].function_call.name: expected "delete_file", got "get_weather"
+whole.turns[1].session.state.in_memory.messages[6].contents[2].id: expected "af-call-<id-3>", got "af-call-<id-2>"
+whole.turns[1].session.state.in_memory.messages[6].contents[3]: expected nothing, got {"additional_properties":{},"function_call":{"additional_properties":{"fc_id":"fc_3_1","openai":{"item_id":"fc_3_1"},"status":"completed"},"arguments":"{\"path\... (383 characters) #712342c2db4394be
+whole.turns[2].session.state.in_memory.messages[1].contents[1]: expected nothing, got {"additional_properties":{},"function_call":{"additional_properties":{"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},"arguments":"{\"city\... (380 characters) #c6dbc1bfd1bdac40
+whole.turns[2].session.state.in_memory.messages[6].contents[2].function_call.additional_properties.fc_id: expected "fc_3_1", got "fc_3_0"
+whole.turns[2].session.state.in_memory.messages[6].contents[2].function_call.additional_properties.openai.item_id: expected "fc_3_1", got "fc_3_0"
+whole.turns[2].session.state.in_memory.messages[6].contents[2].function_call.arguments: expected "{\"path\":\"old.txt\"}", got "{\"city\":\"Bern\"}"
+whole.turns[2].session.state.in_memory.messages[6].contents[2].function_call.call_id: expected "call_3_1", got "call_3_0"
+whole.turns[2].session.state.in_memory.messages[6].contents[2].function_call.id: expected "af-call-<id-3>", got "af-call-<id-2>"
+whole.turns[2].session.state.in_memory.messages[6].contents[2].function_call.name: expected "delete_file", got "get_weather"
+whole.turns[2].session.state.in_memory.messages[6].contents[2].id: expected "af-call-<id-3>", got "af-call-<id-2>"
+whole.turns[2].session.state.in_memory.messages[6].contents[3]: expected nothing, got {"additional_properties":{},"function_call":{"additional_properties":{"fc_id":"fc_3_1","openai":{"item_id":"fc_3_1"},"status":"completed"},"arguments":"{\"path\... (383 characters) #712342c2db4394be
+whole.turns[2].session.state.in_memory.messages[7].contents[1].additional_properties._approval_request_id: expected "af-call-<id-3>", got nothing
+stream.turns[0].response.messages[0].author_name: expected nothing, got "UnnamedAgent"
+stream.turns[0].response.messages[1].author_name: expected nothing, got "UnnamedAgent"
+stream.turns[0].response.messages[2].author_name: expected nothing, got "UnnamedAgent"
+stream.turns[0].response.usage_details.input_token_count: expected 10, got 20
+stream.turns[0].response.usage_details.output_token_count: expected 5, got 10
+stream.turns[0].response.usage_details.total_token_count: expected 15, got 30
+stream.turns[0].updates[18].contents[0].usage_details.input_token_count: expected 10, got 20
+stream.turns[0].updates[18].contents[0].usage_details.output_token_count: expected 5, got 10
+stream.turns[0].updates[18].contents[0].usage_details.total_token_count: expected 15, got 30
+stream.turns[1].response.messages[0].author_name: expected nothing, got "UnnamedAgent"
+stream.turns[1].session.state._function_invocation_budget_state._function_result_payload_budget: expected {"limit_bytes":0,"retained_bytes":0}, got nothing
+stream.turns[1].session.state._function_invocation_budget_state.elapsed_seconds: expected nothing, got "<time>"
+stream.turns[1].session.state._function_invocation_budget_state.paused_at: expected nothing, got "<time>"
+stream.turns[1].session.state._function_invocation_budget_state.start_time: expected "<time>", got nothing
+stream.turns[2].response.messages[0].author_name: expected nothing, got "UnnamedAgent"
+stream.turns[2].response.messages[1].author_name: expected nothing, got "UnnamedAgent"
+stream.turns[2].session.state.in_memory.messages[7].contents[1].additional_properties._approval_request_id: expected "af-call-<id-3>", got nothing

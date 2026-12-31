@@ -28,7 +28,7 @@ mod running;
 mod setup;
 mod views;
 
-pub use otlp::{Compression, Protocol, Signal, Target};
+pub use otlp::{Compression, Protocol, Signal, Target, Tls};
 pub use plan::Plan;
 pub use running::Exporters;
 pub use setup::Setup;

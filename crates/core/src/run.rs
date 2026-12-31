@@ -46,7 +46,7 @@ pub struct ModelCallInfo {
     pub index: u32,
     /// Why the run calls the model.
     pub purpose: CallPurpose,
-    /// The time when the run must end.
+    /// The time when the run must end. The call that writes the last answer after a limit has none.
     pub deadline: Option<Instant>,
     /// Values of the program. The transport gets the Rust values.
     pub values: Values,

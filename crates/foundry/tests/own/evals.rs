@@ -1,16 +1,20 @@
 //! Evaluations: stop, drop, problems of the service, hostile answers, and what the log and `Debug` show.
 
-use agent_framework_core::telemetry::FreshProcess;
+use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_agent::ChatAgent;
 use agent_framework_core::StopToken;
+use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::{Content, ErrorKind, Message, Role};
 use agent_framework_evaluation::{EvalContext, EvalItem, Evaluator as _, Gate, RunStatus};
 use agent_framework_foundry::{FoundryEvals, FoundryProject};
-use agent_framework_testkit::Logs;
+use agent_framework_testkit::{FakeClient, Logs, say};
 use agent_framework_transport::{
     BoxFuture, Transport, TransportError, TransportRequest, TransportResponse,
 };
+use agent_framework_workflows::evaluation::WorkflowEvaluation;
+use agent_framework_workflows::{AgentExecutor, WorkflowBuilder};
 use http::StatusCode;
 use serde_json::{Value, json};
 use tokio::time::timeout;
@@ -159,6 +163,17 @@ fn pages_without_an_end_are_read_once() {
     }
 }
 
+/// The service always has a new place for the next page.
+#[test]
+fn the_number_of_pages_has_a_limit() {
+    let page = |place: u32| json!({"has_more": true, "last_id": place.to_string(), "data": [{"id": "", "status": "pass"}]});
+    let runs = Runs::new([completed(1)], (0..1200).map(page));
+    let results = evaluate(&runs.evals().build().unwrap(), &[item()]).unwrap();
+    assert_eq!(results.items.len(), 1000);
+    let error = results.error.unwrap();
+    assert!(error.contains("more pages than the limit"), "{error}");
+}
+
 #[test]
 fn an_id_of_the_service_cannot_change_the_path() {
     let page = json!({"has_more": true, "last_id": "../x?y=1&z#", "data": []});
@@ -279,4 +294,30 @@ fn a_run_counts_as_used_at_its_first_poll() {
     assert_eq!(process.token(), None);
     run(evaluation).unwrap();
     assert_eq!(process.token().as_deref(), Some("v1.10000000000000"));
+}
+
+#[test]
+fn the_agents_of_a_workflow_and_its_output_get_a_run_each() {
+    let agent = |id: &str, text: &str| {
+        let agent = ChatAgent::builder(FakeClient::new([say(text)])).name(id);
+        let agent = AgentExecutor::new(Arc::new(agent.build().unwrap())).id(id);
+        agent.build().unwrap()
+    };
+    let (planner, writer) = (agent("planner", "A plan"), agent("writer", "A trip"));
+    let workflow = WorkflowBuilder::new(&planner).edge(&planner, &writer);
+    let workflow = workflow.build().unwrap();
+    let runs = Runs::good();
+    let evals = runs.evals().evaluator("relevance").build().unwrap();
+    let evaluation = WorkflowEvaluation::new(&workflow, ["Plan a trip"]).evaluator(evals);
+    let results = run(evaluation.run()).unwrap();
+    assert_eq!((results.len(), results[0].passed()), (1, 1));
+    let agents: Vec<_> = results[0].sub_results.keys().collect();
+    assert_eq!(agents, ["planner", "writer"]);
+    let requests = runs.requests();
+    let starts = requests.iter().filter(|it| it.path.ends_with("runs"));
+    let answers = starts.map(|it| {
+        let body: Value = serde_json::from_slice(&it.body).unwrap();
+        body["data_source"]["source"]["content"][0]["item"]["response"].clone()
+    });
+    assert_eq!(answers.collect::<Vec<_>>(), ["A plan", "A trip", "A trip"]);
 }

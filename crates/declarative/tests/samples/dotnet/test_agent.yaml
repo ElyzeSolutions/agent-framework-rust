@@ -1,0 +1,84 @@
+kind: Prompt
+name: Test Agent
+description: Test Description
+instructions: You are a helpful assistant.
+additionalInstructions: Provide detailed and accurate responses.
+model:
+  id: gpt-4o
+  publisher: OpenAI
+  apiType: Chat
+  options:
+    modelId: gpt-4o
+    temperature: 0.7
+    maxOutputTokens: 1024
+    topP: 0.9
+    topK: 50
+    frequencyPenalty: 0.7
+    presencePenalty: 0.7
+    seed: 42
+    responseFormat: text
+    stopSequences:
+      - "###"
+      - "END"
+      - "STOP"
+    allowMultipleToolCalls: true
+    chatToolMode: auto
+    customProperty: customValue
+  connection:
+    kind: apiKey
+    endpoint: https://my-azure-openai-endpoint.openai.azure.com/
+    key: my-api-key
+tools:
+  - kind: codeInterpreter
+  - kind: function
+    name: GetWeather
+    description: Get the weather for a given location.
+    parameters:
+      - name: location
+        type: string
+        description: The city and state, e.g. San Francisco, CA
+        required: true
+      - name: unit
+        type: string
+        description: The unit of temperature. Possible values are 'celsius' and 'fahrenheit'.
+        required: false
+        enum:
+          - celsius
+          - fahrenheit
+  - kind: mcp
+    serverName: PersonInfoTool
+    serverDescription: Get information about a person.
+    allowedTools:
+      - "GetPersonInfo"
+      - "UpdatePersonInfo"
+      - "DeletePersonInfo"
+    approvalMode:
+      kind: HostedMcpServerToolRequireSpecificApprovalMode
+      AlwaysRequireApprovalToolNames:
+        - "UpdatePersonInfo"
+        - "DeletePersonInfo"
+      NeverRequireApprovalToolNames:
+        - "GetPersonInfo"
+    connection:
+        kind: AnonymousConnection
+        endpoint: https://my-mcp-endpoint.com/api
+  - kind: webSearch
+    name: WebSearchTool
+    description: Search the web for information.
+  - kind: fileSearch
+    name: FileSearchTool
+    description: Search files for information.
+    vectorStoreIds:
+      - 1
+      - 2
+      - 3
+outputSchema:
+    properties:
+        language:
+            type: string
+            required: true
+            description: The language of the answer.
+        answer:
+            type: string
+            required: true
+            description: The answer text.

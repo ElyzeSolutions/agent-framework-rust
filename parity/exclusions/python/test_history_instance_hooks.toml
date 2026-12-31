@@ -1,0 +1,9 @@
+[[exclude]]
+reason = "It exchanges a method of one Python history provider object."
+tests = [
+  "durabletask/tests/test_history_instance_hooks.py::test_base_hook_keeps_save_observation_and_original_state",
+  "durabletask/tests/test_history_instance_hooks.py::test_custom_hook_gets_exact_arguments_and_owns_subset_acceptance",
+  "durabletask/tests/test_history_instance_hooks.py::test_base_hook_bound_to_another_provider_is_delegated_without_observation",
+  "durabletask/tests/test_history_instance_hooks.py::test_instance_hook_exception_propagates_without_base_save_or_acceptance",
+  "durabletask/tests/test_history_instance_hooks.py::test_real_core_pipeline_dispatches_instance_hook",
+]

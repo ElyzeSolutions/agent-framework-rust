@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::{Context, Poll, ready};
 use std::time::Duration;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Error, JsonMap};
 use bytes::Bytes;
 use futures_util::Stream;
@@ -28,7 +29,7 @@ pub struct Frames {
 enum Source {
     /// A text that is ready.
     Whole(Option<Bytes>),
-    Direct(Encoder),
+    Direct(Box<Encoder>),
     Detached {
         frames: mpsc::Receiver<Bytes>,
         /// Tells the run that somebody reads.
@@ -62,7 +63,7 @@ impl Frames {
     }
 
     pub(super) fn direct(events: EventStream) -> Self {
-        Self::new(Source::Direct(Encoder::new(events)))
+        Self::new(Source::Direct(Box::new(Encoder::new(events))))
     }
 
     pub(super) const fn detached(frames: mpsc::Receiver<Bytes>, is_read: Arc<AtomicBool>) -> Self {
@@ -133,7 +134,7 @@ impl Encoder {
             Some(Ok(event)) => Some(frame(&event)),
             Some(Err(error)) => {
                 self.0 = None;
-                tracing::error!(%error, "an AG-UI run failed");
+                tracing::error!(error = %log_text(&error), "an AG-UI run failed");
                 Some(frame(&failure(&error)))
             }
             None => {

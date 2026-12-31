@@ -7,6 +7,7 @@ use agent_framework_agent::{ChatAgent, SessionHistory};
 use agent_framework_core::types::Error;
 use agent_framework_core::{ChatClient, Compaction, Environment, History, MiddlewareSet};
 use agent_framework_engine::LoopConfig;
+use agent_framework_harness::approval::ToolApproval;
 use agent_framework_openai::client::OpenAiChatClient;
 use versus::Agent;
 
@@ -32,9 +33,6 @@ fn client(model: &str, url: &str) -> Result<OpenAiChatClient, Error> {
 
 /// A new agent, with new clients and new tools. Nothing of an older one lives on in it.
 pub(crate) fn build(spec: &Agent, url: &str, log: &ToolLog) -> Result<ChatAgent, Failure> {
-    if spec.standing_approvals.is_some() {
-        return Err("missing: standing approvals".to_owned());
-    }
     let failed = |error: Error| error.to_string();
     let mut config = LoopConfig::default();
     loop_config(&spec.function_invocation, &mut config)?;
@@ -92,6 +90,12 @@ pub(crate) fn build(spec: &Agent, url: &str, log: &ToolLog) -> Result<ChatAgent,
     for (place, context) in spec.context.iter().enumerate() {
         builder = builder.provider(ScriptedContext::new(place, context, log)?);
     }
-    let middleware = spec.middleware.iter().fold(MiddlewareSet::new(), add);
+    let mut middleware = MiddlewareSet::new();
+    if let Some(standing) = &spec.standing_approvals {
+        let approved = standing.auto_approve.clone();
+        let approval = ToolApproval::new().approve_if(move |call| approved.contains(&call.name));
+        middleware = middleware.with_agent(approval);
+    }
+    let middleware = spec.middleware.iter().fold(middleware, add);
     builder.middleware(middleware).build().map_err(failed)
 }

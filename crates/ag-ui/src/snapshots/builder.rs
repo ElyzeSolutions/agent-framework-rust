@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{JsonMap, Result};
 use serde_json::{Value, json};
 
@@ -126,7 +127,7 @@ impl SnapshotBuilder {
                 match messages_to_snapshot(messages.clone()) {
                     Ok(messages) => self.sent = Some(messages),
                     Err(error) => {
-                        tracing::warn!(%error, "a MESSAGES_SNAPSHOT with a broken medium is not stored");
+                        tracing::warn!(error = %log_text(&error), "a MESSAGES_SNAPSHOT with a broken medium is not stored");
                     }
                 }
             }

@@ -18,10 +18,11 @@ pub const DEFERRED_RESULTS: &str = "workflow.defer_computer_function_results";
 /// Late messages that a run took and that no answer has carried. The Python version does not know it and keeps it.
 pub const TAKEN_MESSAGES: &str = "_taken_late_messages";
 
-/// The handle of a hosted agent: a machine of the service with files on it.
-pub const HOSTED_SESSION: &str = "foundry_hosted_agent_session_id";
-/// The user for whom a hosted agent works. The service trusts it.
+/// The user for whom a hosted agent of a Foundry project works. The service trusts it, so only a program may set it, and never a request of
+/// a user. An agent below another one that works with the same session gets it to read: it works for the same person.
 pub const HOSTED_USER: &str = "foundry_hosted_agent_user_identity";
+/// The handle of a hosted agent of a Foundry project: a machine of the service with files on it.
+pub const HOSTED_SESSION: &str = "foundry_hosted_agent_session_id";
 
 /// Names of the framework that do not start with `_`.
 const WITHOUT_MARK: [&str; 6] = [

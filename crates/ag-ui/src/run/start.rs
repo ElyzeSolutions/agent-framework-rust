@@ -23,7 +23,6 @@ use crate::approvals::ApprovalThread;
 use crate::ids::new_id;
 use crate::json::{is_filled, result_text};
 use crate::messages::leave_out_instructions;
-use crate::ownership;
 use crate::protocol::{Event, RunInput};
 use crate::resume::{ResumeProblem, read_answers};
 use crate::snapshots::{ThreadSession, place_results, question_id, session_id};
@@ -47,7 +46,7 @@ pub(super) async fn run(
         work.send_all(events).await;
         return Ok(());
     }
-    if let Err(refused) = ownership::claim_agent(&agent.0.agent, context.scope.as_deref()) {
+    if let Err(refused) = agent.claim(context.scope.as_deref()) {
         work.refuse(refused.message, refused.code).await;
         return Ok(());
     }

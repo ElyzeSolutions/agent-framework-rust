@@ -1,5 +1,6 @@
 //! A question of a workflow, for a person.
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Content, JsonMap};
 use agent_framework_workflows::{DataType, DataValue, RequestInfo};
 use serde_json::{Value, json};
@@ -13,7 +14,7 @@ const CARD: &str = "WorkflowInterruptEvent";
 /// A value as JSON. Without a JSON form the screen gets nothing in its place.
 pub(super) fn json_of(value: &DataValue) -> Value {
     value.to_json().unwrap_or_else(|error| {
-        tracing::warn!(kind = %value.data_type(), %error, "a value of the workflow has no JSON form; the screen gets null");
+        tracing::warn!(kind = %value.data_type(), error = %log_text(&error), "a value of the workflow has no JSON form; the screen gets null");
         Value::Null
     })
 }

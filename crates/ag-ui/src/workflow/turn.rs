@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{ErrorKind, JsonMap, Message, Result};
 use agent_framework_core::{Emitter, StopToken, Values};
 use agent_framework_workflows::{
@@ -181,7 +182,7 @@ async fn follow(work: &mut Work, task: &Task, run: WorkflowRun, is_quiet: bool) 
             Err(error) if error.kind() == ErrorKind::Cancelled => return Err(error),
             Err(error) => {
                 if !work.writer.has_failed() {
-                    tracing::error!(%error, "Workflow AG-UI stream failed");
+                    tracing::error!(error = %log_text(&error), "Workflow AG-UI stream failed");
                 }
                 let events = work.writer.fail(&format!("{:?}", error.kind()));
                 work.show(events).await;

@@ -10,7 +10,8 @@ use agent_framework_core::Session;
 use agent_framework_core::transcript::{Origin, Transcript};
 use agent_framework_core::types::{ChatResponse, Content, Error, Message, Result};
 
-use super::digest::RequestKeys;
+use super::LOCAL_HISTORY_CONVERSATION;
+use super::digest::{Counted, RequestKeys};
 use super::each_call::AcceptedAnswer;
 use super::open_batch::{self, OpenBatch, OpenCall};
 use super::settlement::{self, Input};
@@ -38,6 +39,8 @@ pub(crate) struct Kept {
     /// Late messages that are nowhere else. With a history of the program they wait for the first segment of this run. Else they wait
     /// until a request that has them is accepted.
     pub(super) late: Vec<Message>,
+    /// The session has the calls of the last answer, and none of them has started.
+    has_unstarted: bool,
     /// The input has results of the caller that no accepted request has carried. The caller can send them again, so a request without
     /// them would leave their calls open.
     pub(crate) has_caller_results: bool,
@@ -78,14 +81,26 @@ impl Kept {
             // The marks are for what the caller sent to this run.
             self.keys = RequestKeys::of(self.input.iter().map(|message| &**message));
         }
-        let ids = |content: &Content| {
-            let ids = CallRef::of(content);
-            (ids.call_id, ids.id)
-        };
-        let sent: HashSet<_> = crate::contents::all(&self.input).map(ids).collect();
         self.has_caller_results |= !results.is_empty();
+        // The input of this run can have some of the results already. A caller can leave the framework id out.
+        let (mut named, mut unnamed) = (HashSet::new(), Vec::new());
+        let sent = crate::contents::all(&self.input).filter(|content| is_result(content));
+        for sent in sent.map(CallRef::of) {
+            match sent.id {
+                Some(id) => {
+                    named.insert(id);
+                }
+                None => unnamed.extend(sent.call_id),
+            }
+        }
+        let mut unnamed: Counted = unnamed.into_iter().collect();
+        let mut is_sent = |result: &Content| {
+            let ids = CallRef::of(result);
+            ids.id.is_some_and(|id| named.contains(&id))
+                || ids.call_id.is_some_and(|call_id| unnamed.take(&call_id))
+        };
         let results = results.into_iter();
-        let results: Vec<Content> = results.filter(|one| !sent.contains(&ids(one))).collect();
+        let results: Vec<Content> = results.filter(|one| !is_sent(one)).collect();
         self.waited_results = (!results.is_empty()).then(|| Message::tool(results));
         self.waited = messages;
     }
@@ -151,9 +166,49 @@ impl Run {
         }
     }
 
+    /// Directly after an answer, and before the first `await` behind it. The service or a history has the calls of this answer now, and
+    /// it refuses each later request until they have results. So an error, a drop or a crash before the batch must not lose them.
+    pub(crate) fn keep_unstarted(&mut self, response: &ChatResponse) -> Result<()> {
+        let is_local = response.conversation_id.as_deref() == Some(LOCAL_HISTORY_CONVERSATION);
+        if self.setup.caller_session().is_none()
+            || !(is_local || self.service_conversation().is_some())
+        {
+            return Ok(());
+        }
+        let calls = open_calls(&response.messages);
+        let calls: Vec<OpenCall> = calls.iter().map(|call| OpenCall::new(call, [])).collect();
+        if calls.is_empty() {
+            return Ok(());
+        }
+        self.write_batch(calls, Some(response.messages.clone()))?;
+        self.kept.watch(Unfinished::kept_calls);
+        self.kept.has_unstarted = true;
+        Ok(())
+    }
+
+    /// The caller must answer the calls, or the batch has its own entry now.
+    pub(crate) fn forget_unstarted(&mut self) {
+        if std::mem::take(&mut self.kept.has_unstarted) {
+            self.forget_open_batch();
+        }
+    }
+
+    /// The run ends between an answer and its batch. What the run made has a result for each call, so a program can save it.
+    pub(crate) fn end_unstarted(&mut self, response: ChatResponse) {
+        let calls = open_calls(&response.messages);
+        let results = calls
+            .iter()
+            .map(|call| result::none(call, NoResult::NotStarted));
+        let results: Vec<Content> = results.collect();
+        let results = (!results.is_empty()).then(|| Message::tool(results));
+        let messages = response.messages.into_iter().chain(results);
+        self.made.extend(messages.map(Arc::new));
+    }
+
     /// Before the first call of a batch starts. After a crash or a drop, the session says which calls had started.
     pub(crate) fn open_batch(&mut self, calls: &[Slot]) -> Result<()> {
         let answer = self.kept.answer.take();
+        self.forget_unstarted();
         let Some(session) = self.setup.caller_session() else {
             return Ok(());
         };
@@ -168,6 +223,16 @@ impl Run {
         if calls.is_empty() {
             return Ok(());
         }
+        self.write_batch(calls, answer)?;
+        self.kept.watch(Unfinished::recorded);
+        Ok(())
+    }
+
+    fn write_batch(&self, calls: Vec<OpenCall>, answer: Option<Vec<Message>>) -> Result<()> {
+        let Some(session) = self.setup.caller_session() else {
+            return Ok(());
+        };
+        let is_recorded = self.setup.record_session().is_some();
         let mut batch = OpenBatch {
             calls,
             ..OpenBatch::default()
@@ -186,7 +251,6 @@ impl Run {
             batch.request_keys = Some(Vec::new());
         }
         open_batch::open(session, batch);
-        self.kept.watch(Unfinished::recorded);
         if is_recorded {
             self.forget_taken()?;
         }
@@ -209,7 +273,8 @@ impl Run {
 
     /// After a batch that stopped. Each call has a result. The run fails with its own error, so a problem here only goes to the log.
     pub(super) fn record_abort(&mut self, messages: &[Message]) {
-        log_failure(self.record(messages));
+        let recorded = self.record(messages);
+        self.log_failure(recorded);
     }
 
     fn record(&mut self, messages: &[Message]) -> Result<()> {
@@ -281,10 +346,10 @@ impl Run {
         if written.is_ok() {
             open_batch::remove(session);
             if has_late {
-                log_failure(self.forget_taken());
+                self.log_failure(self.forget_taken());
             }
         }
-        log_failure(written);
+        self.log_failure(written);
     }
 
     /// The last answer of a batch is here, so what waited with it goes on with this run. A history of the program has it already.
@@ -310,6 +375,9 @@ impl Run {
             return Ok(());
         }
         self.kept.late.clear();
+        // The request carried what had waited in the session too.
+        self.kept.waited.clear();
+        self.kept.waited_results = None;
         self.forget_taken()?;
         open_batch::remove(session);
         let entries = self.conversation.entries().iter();
@@ -326,7 +394,8 @@ impl Run {
             return false;
         };
         self.fresh_results.clear();
-        log_failure(self.clear_record());
+        let cleared = self.clear_record();
+        self.log_failure(cleared);
         self.follow_service(response);
         let calls = open_calls(&response.messages);
         let results = calls
@@ -354,9 +423,15 @@ impl Run {
         };
         if is_good {
             open_batch::remove(session);
-            log_failure(self.forget_taken());
+            self.log_failure(self.forget_taken());
         } else {
-            log_failure(open_batch::close(session));
+            self.log_failure(open_batch::close(session));
+        }
+    }
+
+    fn log_failure(&self, result: Result<()>) {
+        if let Err(error) = result {
+            tracing::error!(error = %self.setup.log_text(&error), "The results of tools could not go into the session.");
         }
     }
 }
@@ -370,10 +445,4 @@ fn open_call(slot: &Slot) -> Option<OpenCall> {
     contents
         .any(is_result)
         .then(|| OpenCall::new(&slot.call, ended.contents.iter().cloned()))
-}
-
-fn log_failure(result: Result<()>) {
-    if let Err(error) = result {
-        tracing::error!(%error, "The results of tools could not go into the session.");
-    }
 }

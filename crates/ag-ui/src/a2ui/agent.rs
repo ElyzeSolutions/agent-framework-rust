@@ -3,7 +3,9 @@
 use std::fmt;
 use std::sync::Arc;
 
-use agent_framework_core::{Agent, AgentInfo, AgentStream, OwnState, RunRequest, StopToken, Tool};
+use agent_framework_core::{
+    Agent, AgentInfo, AgentStream, ChatOptions, OwnState, RunRequest, StopToken, Tool,
+};
 use futures_util::StreamExt as _;
 
 use super::generate::{Surfaces, listed_tool};
@@ -116,6 +118,14 @@ impl Agent for A2uiAgent {
 
     fn history_keys(&self) -> Vec<String> {
         self.agent.history_keys()
+    }
+
+    fn keeps_state(&self) -> bool {
+        self.agent.keeps_state()
+    }
+
+    fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
+        self.agent.service_keeps(options)
     }
 
     fn own_state(&self) -> Option<&dyn OwnState> {

@@ -5,6 +5,8 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Content, ContentKind, FunctionCall, Message};
 
+use crate::approvals::CallRef;
+
 /// True for a call that this loop must answer: the service did not run it, and nobody else tells about it.
 pub(crate) fn is_actionable(content: &Content) -> bool {
     content
@@ -18,6 +20,14 @@ pub(crate) fn name_of(call: &Content) -> &str {
         .map_or("", |call| call.name.as_str())
 }
 
+/// True for the result of a tool or of the computer of the caller.
+pub(crate) fn is_result(content: &Content) -> bool {
+    matches!(
+        content.kind,
+        ContentKind::FunctionResult(_) | ContentKind::ComputerResult(_)
+    )
+}
+
 /// The framework id of a call or a result.
 pub(crate) fn id_of(content: &Content) -> Option<&str> {
     match &content.kind {
@@ -27,12 +37,32 @@ pub(crate) fn id_of(content: &Content) -> Option<&str> {
     }
 }
 
-/// True for an approval request that the service made for a tool of its own.
-pub(crate) fn is_hosted_approval(content: &Content) -> bool {
-    let Some(request) = content.as_approval_request() else {
-        return false;
+/// Gives a result the framework id of its call, when it has none.
+pub(crate) fn give_id(result: &mut Content, id: Option<&str>) {
+    let own = match &mut result.kind {
+        ContentKind::FunctionResult(result) => &mut result.id,
+        ContentKind::ComputerResult(result) => &mut result.id,
+        _ => return,
     };
-    let call = &request.function_call;
+    if own.is_none() {
+        *own = id.map(str::to_owned);
+    }
+}
+
+/// True for an approval request that the service made for a tool of its own, and for the answer to it.
+pub(crate) fn is_hosted_approval(content: &Content) -> bool {
+    match &content.kind {
+        ContentKind::ApprovalRequest(request) => is_hosted_call(&request.function_call),
+        ContentKind::ApprovalResponse(response) => response
+            .function_call
+            .as_deref()
+            .is_some_and(is_hosted_call),
+        _ => false,
+    }
+}
+
+/// True for a call that the service runs. Old data has only the name of the server.
+pub(crate) fn is_hosted_call(call: &Content) -> bool {
     let label = call.additional_properties.get("server_label");
     call.as_function_call().is_none_or(|call| call.hosted)
         || label
@@ -64,6 +94,43 @@ pub(crate) fn warn_empty_call_id() {
     tracing::warn!(
         "a function call had an empty call_id; the framework id takes its place, but the provider should send one"
     );
+}
+
+/// The names of the ids in the JSON form of a question. The Python version writes and reads them too.
+const CALL_ID: &str = "call_id";
+const ID: &str = "id";
+
+/// Gives a question of a tool the ids of its call, so that the answer finds the call. Only calls and results have fields for them,
+/// so another part carries them in its JSON form.
+pub(crate) fn mark_question(question: &mut Content, call_id: &str, id: &str) {
+    let mut json = question.to_json();
+    json.insert(CALL_ID.to_owned(), call_id.into());
+    json.entry(ID).or_insert_with(|| id.into());
+    if let Ok(mut marked) = Content::from_json(json) {
+        marked.raw = std::mem::take(&mut question.raw);
+        *question = marked;
+    }
+}
+
+/// The `call_id` and the framework id of the call that asked this question.
+pub(crate) fn question_ids(question: &Content) -> Option<(String, Option<String>)> {
+    if !question.user_input_request {
+        return None;
+    }
+    let json = question.to_json();
+    let text = |name: &str| Some(json.get(name)?.as_str()?.to_owned());
+    Some((text(CALL_ID)?, text(ID)))
+}
+
+/// The result that answers a question of a tool, or a call that the host runs. `None`: the part names no call.
+#[must_use]
+pub fn answer_to(request: &Content, answer: impl Into<String>) -> Option<Content> {
+    let call = CallRef::of(request);
+    let mut result = Content::function_result(call.call_id?, answer.into());
+    if let Some(body) = result.as_function_result_mut() {
+        body.id = call.id;
+    }
+    Some(result)
 }
 
 /// The calls of an answer that have no result yet, in the order of the model.

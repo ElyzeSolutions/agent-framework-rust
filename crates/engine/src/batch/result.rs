@@ -4,7 +4,7 @@ use agent_framework_core::types::{Content, ContentKind};
 use agent_framework_core::{ArgumentError, ToolError};
 
 use crate::LoopConfig;
-use crate::contents::name_of;
+use crate::contents::{mark_question, name_of};
 
 const FAILED: &str = "Error: Function failed.";
 const BAD_ARGUMENTS: &str = "Error: Argument parsing failed.";
@@ -20,6 +20,9 @@ const ABORTED_BEFORE: &str = "Error: Tool execution was aborted before a result 
 const UNCERTAIN: &str = "Error: The tool was stopped while it worked. It is not known whether the tool had an effect. Check the state before you call it again.";
 const NOT_STARTED: &str =
     "Error: The run was stopped before the tool started. The tool did not run.";
+const REJECTED: &str = "Error: Tool call invocation was rejected by user.";
+/// The mark on the result of a refused call.
+const REJECTION: &str = "_approval_rejection_result";
 
 /// Why a call of a batch has no result of its own.
 #[derive(Clone, Copy)]
@@ -81,6 +84,23 @@ pub(crate) fn unknown(call: &Content) -> Content {
         result.id = None;
     }
     content
+}
+
+/// The result of a call that a person refused. No tool failed.
+pub(crate) fn rejected(call: &Content) -> Content {
+    let mut content = text(call, REJECTED);
+    let mark = serde_json::Value::Bool(true);
+    content
+        .additional_properties
+        .insert(REJECTION.to_owned(), mark);
+    content
+}
+
+/// The result of a call that waited, when the tools are off now. `what` says why it waited.
+pub(crate) fn limited(call: &Content, what: &str) -> Content {
+    let text =
+        format!("Error: Function invocation limit reached before the {what} tool could run.");
+    error(call, text, "FunctionInvocationLimit")
 }
 
 /// The result of a call that got no place. It is not an error: no tool failed.
@@ -151,6 +171,8 @@ fn adopt(content: &mut Content, call: &Content) {
             }
         }
         ContentKind::ApprovalRequest(request) if request.id.is_empty() => request.id = id,
+        ContentKind::ApprovalRequest(_) | ContentKind::ConsentRequest(_) => {}
+        _ if content.user_input_request => mark_question(content, &call.call_id, &id),
         _ => {}
     }
 }

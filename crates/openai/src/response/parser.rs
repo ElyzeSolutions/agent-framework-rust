@@ -14,7 +14,7 @@ use serde_json::value::RawValue;
 use super::AnswerContext;
 use super::calls::{code_part, partial_image};
 use super::citations::search_addresses;
-use super::errors::{Interrupted, ServiceError, body_value, failed, unreadable};
+use super::errors::{Interrupted, body_value, failed, read_error, unreadable};
 use super::items::Items;
 use super::json::{Fields, Props, RawJson, is_said, take_text};
 use super::lifecycle::{ItemType, Reply, Stage, token};
@@ -104,7 +104,7 @@ impl Parser {
             // The text of a gateway is better than what is wrong with its form.
             let is_text = name == "error" && error.kind() == ErrorKind::ChatClientInvalidResponse;
             if is_text {
-                failed(ServiceError::read(&body_value(json.as_bytes())))
+                failed(read_error(&body_value(json.as_bytes())))
             } else {
                 error
             }
@@ -134,7 +134,7 @@ impl Parser {
         match kind {
             _ if has_error || kind == "error" => {
                 let event: Value = json.parse()?;
-                return Err(failed(ServiceError::read(&event)));
+                return Err(failed(read_error(&event)));
             }
             "response.created" => self.lifecycle(head.response, Stage::Created, &mut update)?,
             "response.in_progress" | "response.queued" => {

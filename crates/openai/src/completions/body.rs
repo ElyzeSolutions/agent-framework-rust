@@ -102,7 +102,7 @@ impl Writer<'_> {
             self.dialect,
             self.has_web_search,
         )?;
-        tools.extend(tool_list(options.extra.get("tools"))?);
+        tools.extend(tool_list(options.extra.get("tools"), None)?);
         if let Some(search) = search {
             fields.insert("web_search_options".to_owned(), search.into());
         }
@@ -211,7 +211,7 @@ fn add_extra_body(options: &ChatOptions, body: &mut CompletionBody) -> Result<()
         Some(_) => return Err(wrong("extra_body must be a mapping.")),
     };
     if let Some(tools) = more.remove("tools") {
-        body.tools = tool_list(Some(&tools))?;
+        body.tools = tool_list(Some(&tools), None)?;
     }
     match more.remove("messages") {
         None => {}

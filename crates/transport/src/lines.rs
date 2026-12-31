@@ -3,12 +3,13 @@
 //! The network cuts a body anywhere, also inside a letter or between `\r` and `\n`. So the readers keep bytes and look at each byte one
 //! time only. An image of some megabytes in one event costs no more than its length.
 
+use std::fmt;
 use std::mem::{replace, take};
 
 use bytes::Bytes;
 
 /// Reads lines from parts of a body. A line ends with `\n`, `\r\n` or `\r`.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct LineReader {
     line: Vec<u8>,
     /// The last byte was `\r`. A `\n` after it belongs to the same line end.
@@ -62,7 +63,7 @@ impl LineReader {
 }
 
 /// One server-sent event.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct Event {
     /// The name of the event. It is empty when the service writes none.
     pub name: String,
@@ -70,14 +71,41 @@ pub struct Event {
     pub data: Bytes,
 }
 
+/// The data can be the words of a person, so only their length is shown.
+impl fmt::Debug for Event {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Event")
+            .field("name", &self.name)
+            .field("bytes", &self.data.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl fmt::Debug for LineReader {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("LineReader")
+            .field("open_bytes", &self.line.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl fmt::Debug for EventReader {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("EventReader")
+            .field("lines", &self.lines)
+            .field("open_bytes", &self.open.data.len())
+            .finish_non_exhaustive()
+    }
+}
+
 /// Reads server-sent events from parts of a body.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct EventReader {
     lines: LineReader,
     open: OpenEvent,
 }
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 struct OpenEvent {
     name: String,
     data: Vec<u8>,

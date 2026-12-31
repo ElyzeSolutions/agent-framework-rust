@@ -7,13 +7,14 @@ mod answer;
 mod builder;
 mod client;
 mod connection;
-mod credential;
 mod input;
 
-pub use agent_framework_transport::{CredentialError, ServiceError, TokenCredential, token_from};
+pub use agent_framework_transport::{
+    CredentialError, ServiceError, TokenCredential, blocking_token, token_from,
+};
 pub use builder::{Builder, Cohere, Foundry};
 pub use client::CohereEmbeddingClient;
-pub use credential::{FOUNDRY_SCOPE, blocking_token};
+pub use connection::FOUNDRY_SCOPE;
 
 /// The address of Cohere.
 pub const COHERE_URL: &str = "https://api.cohere.com";

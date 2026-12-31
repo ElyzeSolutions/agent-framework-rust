@@ -1,0 +1,33 @@
+[package]
+name = "agent-framework-rust-sql-server"
+description = "A vector store in SQL Server and Azure SQL for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_sql_server"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-sql.workspace = true
+agent-framework-rust-types.workspace = true
+agent-framework-rust-vectors.workspace = true
+futures-util.workspace = true
+serde_json.workspace = true
+tiberius.workspace = true
+tokio = { workspace = true, features = ["net", "time"] }
+tokio-util.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-sql = { workspace = true, features = ["testing"] }
+agent-framework-rust-vectors = { workspace = true, features = ["conformance"] }
+serde.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
+uuid.workspace = true
+
+[lints]
+workspace = true

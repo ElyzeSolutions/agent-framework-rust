@@ -38,6 +38,7 @@ mod capabilities;
 mod record;
 mod request;
 mod results;
+pub mod time;
 
 use std::sync::Arc;
 

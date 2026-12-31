@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -14,7 +15,7 @@ use agent_framework_core::BoxFuture;
 use futures_util::stream::BoxStream;
 
 use super::handler::{keeping, reader_of};
-use super::pace::Paces;
+use super::pace::{MOST_WAITING_BYTES, Paces, WAITING_BYTES};
 use super::store::SharedTaskStore;
 use super::{A2AExecutor, IsolatedTaskStore, MemoryTaskStore, OwnedTaskStore};
 
@@ -129,6 +130,8 @@ pub(super) struct Shared {
     card: Option<AgentCard>,
     capabilities: AgentCapabilities,
     input_modes: Vec<String>,
+    /// How many bytes of events may wait for one reader.
+    pub waiting_bytes: u32,
     /// The tasks of the callers that are here now.
     callers: Mutex<HashMap<Option<String>, Arc<Tasks>>>,
 }
@@ -308,6 +311,7 @@ pub struct A2AServerBuilder {
     card: Option<AgentCard>,
     capabilities: Option<AgentCapabilities>,
     input_modes: Vec<String>,
+    waiting_bytes: u32,
 }
 
 impl A2AServerBuilder {
@@ -320,6 +324,7 @@ impl A2AServerBuilder {
             card: None,
             capabilities: None,
             input_modes: Vec::new(),
+            waiting_bytes: WAITING_BYTES,
         }
     }
 
@@ -386,6 +391,16 @@ impl A2AServerBuilder {
         self
     }
 
+    /// How many bytes of events may wait for one reader of a stream. Without this setting it is 8 MiB, and it is never more than 256 MiB.
+    /// One event can be bigger.
+    ///
+    /// A reader that is further behind holds the agent for up to 5 seconds. Then its stream ends with an error. The task goes on, so the
+    /// reader can get it or subscribe to it again. Each stream has its own limit: the service in front decides how many can be open.
+    pub fn waiting_bytes(mut self, bytes: NonZeroU32) -> Self {
+        self.waiting_bytes = bytes.get().min(MOST_WAITING_BYTES);
+        self
+    }
+
     /// Makes the server.
     #[must_use]
     pub fn build(self) -> A2AServer {
@@ -407,6 +422,7 @@ impl A2AServerBuilder {
             card: self.card,
             capabilities,
             input_modes: self.input_modes,
+            waiting_bytes: self.waiting_bytes,
             callers: Mutex::default(),
         }))
     }

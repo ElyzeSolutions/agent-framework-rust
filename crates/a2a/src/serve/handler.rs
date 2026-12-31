@@ -198,7 +198,7 @@ impl RequestHandler for A2AServer {
             .handler
             .send_streaming_message(&params, request)
             .await?;
-        Ok(read_ahead(events, reader, tasks))
+        Ok(read_ahead(events, reader, tasks, self.0.waiting_bytes))
     }
 
     async fn get_task(
@@ -236,7 +236,7 @@ impl RequestHandler for A2AServer {
         let tasks = self.of_caller(params)?;
         let reader = tasks.paces.join(request.id.clone());
         let events = tasks.handler.subscribe_to_task(params, request).await?;
-        Ok(read_ahead(events, reader, tasks))
+        Ok(read_ahead(events, reader, tasks, self.0.waiting_bytes))
     }
 
     async fn create_push_config(

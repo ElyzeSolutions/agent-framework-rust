@@ -30,6 +30,7 @@ mod notes;
 mod replaced;
 mod sessions;
 mod slow;
+mod slow_limits;
 mod stops;
 mod tasks;
 mod trust;

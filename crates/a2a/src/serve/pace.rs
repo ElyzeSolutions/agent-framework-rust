@@ -3,21 +3,39 @@
 //! The SDK has room for 32 events. A reader that is further behind gets an error in place of the rest of the answer: a person with a
 //! slow connection, but also the SDK itself when an answer has many messages. So a task of its own takes the events of a stream at once
 //! and keeps them for the person, and the agent gives the next event only when each reader is close behind.
+//!
+//! What it keeps has a limit in bytes. A reader that is so far behind holds the agent for a short time. When it still reads nothing, its
+//! stream ends with an error, and the agent and all other readers go on.
 
 use std::collections::HashMap;
 use std::future::poll_fn;
+use std::io;
 use std::pin::pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
+use a2a::{A2AError, StreamResponse};
 use futures_util::StreamExt as _;
 use futures_util::stream;
 use tokio::sync::{Semaphore, mpsc};
+use tokio::time::timeout;
 use tracing::Instrument as _;
 
 use super::handler::Events;
 
 /// How many events the agent may be in front.
 const AHEAD: usize = 8;
+
+/// How many bytes of events may wait for one reader.
+pub(super) const WAITING_BYTES: u32 = 8 * 1024 * 1024;
+/// A semaphore has room for this number on each machine.
+pub(super) const MOST_WAITING_BYTES: u32 = 256 * 1024 * 1024;
+
+/// How long the agent waits for a reader with too many events.
+const PATIENCE: Duration = Duration::from_secs(5);
+
+const TOO_SLOW: &str = "The reader of this stream is too slow, so the stream ends here. The task goes on: get the task, or \
+                        subscribe to it again.";
 
 type Rooms = HashMap<String, Vec<Arc<Semaphore>>>;
 
@@ -104,9 +122,17 @@ impl Drop for Reader {
 
 /// Takes the events at once and keeps them until somebody reads them. `kept` lives as long as the events come.
 ///
-/// The events that wait here are a part of the answer, and the task has the whole answer too.
-pub(super) fn read_ahead<T: Send + 'static>(mut events: Events, reader: Reader, kept: T) -> Events {
+/// The events that wait here are a part of the answer, and the task has the whole answer too. Not more than `limit` bytes wait, or one
+/// event when it is bigger.
+pub(super) fn read_ahead<T: Send + 'static>(
+    mut events: Events,
+    reader: Reader,
+    kept: T,
+    limit: u32,
+) -> Events {
+    // The permits are the limit of this queue: each event has one for each of its bytes until the reader takes it.
     let (out, waiting) = mpsc::unbounded_channel();
+    let room = Arc::new(Semaphore::new(limit as usize));
     let work = async move {
         let _kept = kept;
         loop {
@@ -115,15 +141,46 @@ pub(super) fn read_ahead<T: Send + 'static>(mut events: Events, reader: Reader, 
                 () = out.closed() => None,
             };
             let Some(event) = event else { break };
-            if out.send(event).is_err() {
+            let size = size_of(&event).min(limit);
+            // A reader that goes away gives all permits back.
+            let place = Arc::clone(&room).acquire_many_owned(size);
+            let Ok(place) = timeout(PATIENCE, place).await else {
+                tracing::warn!("the stream of a task ends early, because its reader is too slow");
+                let _ = out.send((Err(A2AError::internal(TOO_SLOW)), None));
+                break;
+            };
+            if out.send((event, place.ok())).is_err() {
                 break;
             }
         }
     };
     tokio::spawn(work.in_current_span());
     stream::unfold(waiting, |mut waiting| async move {
-        let event = waiting.recv().await?;
+        let (event, _place) = waiting.recv().await?;
         Some((event, waiting))
     })
     .boxed()
+}
+
+/// The size of an event as JSON. That is about its size in the memory.
+fn size_of(event: &Result<StreamResponse, A2AError>) -> u32 {
+    struct Count(usize);
+
+    impl io::Write for Count {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0 = self.0.saturating_add(bytes.len());
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let mut count = Count(0);
+    if let Ok(event) = event {
+        // An event that has no JSON form cannot go out either.
+        let _ = serde_json::to_writer(&mut count, event);
+    }
+    u32::try_from(count.0).unwrap_or(u32::MAX)
 }

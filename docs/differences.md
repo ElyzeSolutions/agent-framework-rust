@@ -1320,8 +1320,13 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   tasks of the others. For another store and a list without a conversation, all pages of the store are read.
 - Runs in one conversation with a session store wait for each other, so no run deletes the messages of the other one.
 - A run that the caller cancels, or that nobody reads any more in the mode without tasks, stops the agent. Its session is still saved.
+- When the agent replaces a text that it gave before, the artifact goes out again as a whole, without `append`, so the caller and the
+  stored task have only the new text. Python adds the new text behind the old one.
 - A slow reader gets the whole answer, and so does a caller who waits for an answer with many messages. The SDK alone gives an error
   after 32 events that nobody took.
+- What waits for one reader has a limit, 8 MiB without a setting. A reader that is further behind holds the agent for up to 5 seconds. When
+  it still reads nothing, its stream ends with an error. The task goes on, and the reader can get it or subscribe to it again.
+- An agent can give its answer only at its end, also after updates that have only metadata or counts. The answer is not lost.
 
 **Conversions for a server of your own**
 
@@ -2092,6 +2097,8 @@ framework, so a .NET program cannot read it.
 - The caller gets a general text when a session cannot be saved. The log has the reason.
 - A panic in an agent or in a workflow is a failure of the turn, as each other error.
 - The place `/invocations_ws` for a WebSocket is not there.
+- An agent can say everything only at its end, without an update before. A caller of a stream gets this text and the questions too. Python
+  ends the stream without them.
 - A number that JSON does not have, for example an endless one, is `null` in the output of a workflow. A key of a map that is a whole
   number becomes a text. Python refuses both.
 - The error for an output without a JSON form names its type. Python names the place in the value.
@@ -2099,6 +2106,8 @@ framework, so a .NET program cannot read it.
 
 **The hosts for the A2A protocol**
 
+- An agent can ask for an approval only in its final answer, without an update before. The task then waits for the person. In Python it is
+  completed, and nobody sees the question.
 - Each write of a task names the version that the host read. So only one container goes on with a task that waited, and an answer to a
   question counts one time in all of them. In Python two containers can do it at the same time.
 - An owner has a store of its own, with JSON inside. A list of tasks says how many are on its page, not how many there are.

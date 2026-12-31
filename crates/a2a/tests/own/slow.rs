@@ -23,7 +23,7 @@ fn long() -> FakeAgent {
     FakeAgent::streaming(parts.collect())
 }
 
-fn hello() -> SendMessageRequest {
+pub fn hello() -> SendMessageRequest {
     let message = Message::new(Role::User, vec![Part::text("Hello")]);
     SendMessageRequest {
         message,
@@ -34,7 +34,7 @@ fn hello() -> SendMessageRequest {
 }
 
 /// Waits for the end of the task, as somebody who comes back later.
-async fn ended(server: &A2AServer, id: &str) -> Task {
+pub async fn ended(server: &A2AServer, id: &str) -> Task {
     in_time(async {
         loop {
             let request = GetTaskRequest {

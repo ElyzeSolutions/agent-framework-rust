@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "The compiler checks this: a workflow builder cannot be made without its first executor, and the types of a handler are always complete."
+tests = [
+  "core/tests/workflow/test_validation.py::test_missing_start_executor",
+  "core/tests/workflow/test_validation.py::test_handler_ctx_missing_annotation_raises",
+  "core/tests/workflow/test_validation.py::test_handler_ctx_invalid_t_out_entries_raises",
+]
+
+[[exclude]]
+reason = "Rust executors have no classes, so there is no inheritance between them to check."
+tests = ["core/tests/workflow/test_validation.py::test_type_compatibility_inheritance"]

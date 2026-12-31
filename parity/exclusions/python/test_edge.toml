@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "The Python test has no check."
+tests = ["core/tests/workflow/test_edge.py::test_edge_can_handle"]
+
+[[exclude]]
+reason = "The test calls the condition without the event loop of Python. In Rust there is one way to ask a condition, and the test of the sent message checks it."
+tests = ["core/tests/workflow/test_edge.py::test_switch_case_edge_group_condition_error_propagates"]
+
+[[exclude]]
+reason = "Rust has one kind of future, so there is no list of kinds of awaitable values to check."
+tests = ["core/tests/workflow/test_edge.py::test_switch_case_edge_group_async_condition_future_and_custom_awaitable"]

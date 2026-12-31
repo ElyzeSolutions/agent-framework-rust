@@ -1,0 +1,8 @@
+[[exclude]]
+reason = "The choice of the outputs has one method for each meaning, so a wrong word or two names for one choice cannot be written."
+tests = [
+  "core/tests/workflow/test_output_executors_contract.py::test_output_from_all_other_is_rejected",
+  "core/tests/workflow/test_output_executors_contract.py::test_passing_both_output_executors_and_output_from_raises_type_error",
+  "core/tests/workflow/test_output_executors_contract.py::test_intermediate_executors_builder_parameter_is_not_public",
+  "core/tests/workflow/test_output_executors_contract.py::test_final_output_from_builder_parameter_is_not_public",
+]

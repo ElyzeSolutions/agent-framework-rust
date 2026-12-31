@@ -1,0 +1,19 @@
+[[exclude]]
+reason = "The test replaces a private method in a subclass so that one message runs the agent two times. An executor of the Rust version runs its agent one time for each message."
+tests = [
+    "core/tests/workflow/test_agent_executor.py::test_agent_executor_streaming_keeps_earlier_run_usage_within_one_invocation",
+]
+
+[[exclude]]
+reason = "The settings that contradict each other cannot be written: the filter is an argument of the method that chooses it, and there is no name of a mode."
+tests = [
+    "core/tests/workflow/test_agent_executor.py::test_context_mode_custom_requires_context_filter",
+    "core/tests/workflow/test_agent_executor.py::test_context_mode_invalid_value_raises",
+]
+
+[[exclude]]
+reason = "Python has two sets of values for one run, one for tools and one for the client. The Rust version has one set, and the other tests of this file cover it."
+tests = [
+    "core/tests/workflow/test_agent_executor.py::test_prepare_agent_run_args_extracts_function_invocation_kwargs",
+    "core/tests/workflow/test_agent_executor.py::test_prepare_agent_run_args_extracts_client_kwargs",
+]

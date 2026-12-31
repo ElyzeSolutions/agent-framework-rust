@@ -11,7 +11,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::Result;
-use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo};
+use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo, Tool};
 
 pub use agent_framework_core::Environment;
 pub use agent_framework_transport::{CredentialError, ExtraHeaders, TokenCredential, token_from};
@@ -177,6 +177,14 @@ impl ChatClient for OpenAiChatClient {
         let mut stream = ChatStream::from_future(async move { client.open(request).await });
         stream.follow(&stop);
         stream
+    }
+
+    fn web_search_tool(&self) -> Option<Tool> {
+        Some(crate::request::WebSearch::default().into())
+    }
+
+    fn shell_tool(&self, tool: Tool) -> Result<Option<Tool>> {
+        crate::request::local_shell(tool).map(Some)
     }
 }
 

@@ -17,3 +17,29 @@ reason = "Checks that the hash does not pickle an object twice. The Rust checkpo
 tests = [
   "foundry_hosting/tests/foundry_hosting/test_workflow_state.py::test_default_store_integrity_hashes_the_persisted_encoding_without_repickling",
 ]
+
+[[exclude]]
+reason = "The test is about the simple evaluator that Python uses when its engine is missing. It guesses at text that is no PowerFx. Rust always follows the rules of PowerFx."
+tests = [
+  "declarative/tests/test_workflow_state.py::TestWorkflowStateEvalSimple::test_addition_string_concat",
+  "declarative/tests/test_workflow_state.py::TestWorkflowStateEvalSimple::test_division_by_zero",
+  "declarative/tests/test_workflow_state.py::TestWorkflowStateEvalSimple::test_string_literal_single_quotes",
+  "declarative/tests/test_workflow_state.py::TestWorkflowStateEvalSimple::test_unknown_expression_returned_as_is",
+  "declarative/tests/test_workflow_state.py::TestWorkflowStateEvalSimpleCallExtent::test_argument_less_call_still_dispatches",
+  "declarative/tests/test_workflow_state.py::TestWorkflowStateParseFunctionArgs::test_empty_args",
+  "declarative/tests/test_workflow_state.py::TestWorkflowStateMemberEvaluation::test_fallback_member_access",
+  "declarative/tests/test_workflow_state.py::TestWorkflowStateMemberEvaluation::test_recursive_expression_values",
+  "declarative/tests/test_workflow_state.py::TestWorkflowStateMemberEvaluation::test_custom_namespace_preserves_unresolved_formula",
+]
+
+[[exclude]]
+reason = "Python can keep objects with attributes in the state. The Rust state holds only plain values."
+tests = [
+  "declarative/tests/test_workflow_state.py::TestWorkflowStateMemberEvaluation::test_append_does_not_mutate_rejected_member",
+]
+
+[[exclude]]
+reason = "The simple state of Python accepts a path with an empty part, and the state of a workflow refuses it. Rust has one state, which refuses it."
+tests = [
+  "declarative/tests/test_workflow_state.py::TestWorkflowStateMemberEvaluation::test_empty_dictionary_key_behavior_is_unchanged",
+]

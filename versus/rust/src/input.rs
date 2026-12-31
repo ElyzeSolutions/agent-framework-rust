@@ -3,6 +3,7 @@
 use agent_framework_core::types::{
     Arguments, Content, Error, JsonMap, Letters, Message, Role, spaced_json,
 };
+use agent_framework_harness::approval::{always_approve_tool, always_approve_tool_with_arguments};
 use serde_json::Value;
 use versus::{Approval, Decision, Turn};
 
@@ -80,8 +81,9 @@ fn decide(entry: &Approval, requests: &[Content]) -> Result<Content, Failure> {
     match entry.decision {
         Decision::Approve => content.to_approval_response(true).map_err(failed),
         Decision::Refuse => content.to_approval_response(false).map_err(failed),
-        Decision::ApproveToolAlways | Decision::ApproveArgumentsAlways => {
-            Err("missing: standing approvals".to_owned())
+        Decision::ApproveToolAlways => always_approve_tool(&content, None).map_err(failed),
+        Decision::ApproveArgumentsAlways => {
+            always_approve_tool_with_arguments(&content, None).map_err(failed)
         }
     }
 }

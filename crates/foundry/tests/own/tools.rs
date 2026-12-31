@@ -1,14 +1,14 @@
 //! Tools of the service with odd settings.
 
-use agent_framework_core::Tool;
 use agent_framework_core::types::{Content, ErrorKind};
+use agent_framework_core::{ChatClient as _, Tool};
 use agent_framework_foundry::tools::{
     A2aAgent, BingGrounding, BingSettings, CodeInterpreter, McpServer, MemorySearch,
 };
 use agent_framework_testkit::Logs;
 use serde_json::{Value, json};
 
-use crate::foundry::{body_of, raw_tool, sent_tool};
+use crate::foundry::{body_of, client, raw_tool, sent_tool};
 use crate::requests::{hello, map, open};
 
 fn interpreter(file: impl Into<agent_framework_foundry::tools::FileId>) -> CodeInterpreter {
@@ -107,4 +107,14 @@ fn debug_shows_no_key_and_no_person() {
     let shown = format!("{mcp:?} {agent:?} {memory:?}");
     assert!(shown.contains("test.example"), "{shown}");
     assert!(!shown.contains("private"), "{shown}");
+}
+
+#[test]
+fn the_client_offers_the_search_and_the_shell_of_the_service() {
+    let client = client();
+    let search = client.web_search_tool().unwrap();
+    assert_eq!(sent_tool(search).unwrap()["type"], "web_search");
+    let run = agent_framework_testkit::tool("run", &["command"], |_| String::new());
+    let shell = client.shell_tool(run).unwrap().unwrap();
+    assert_eq!(shell.spec().kind.as_deref(), Some("shell"));
 }

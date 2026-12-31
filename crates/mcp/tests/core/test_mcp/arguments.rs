@@ -329,7 +329,9 @@ async fn test_call_tool_forwards_only_declared_arguments() {
 #[tokio::test]
 async fn test_call_tool_forwards_runtime_kwargs_the_server_declares() {
     let fake = with_tool(&["param", "api_token"]);
-    let list = tools(&fake.server()).await;
+    // Here the program allows the name. Python sends each value that a server declares.
+    let builder = fake.builder().forward_values(["api_token"]);
+    let list = tools(&builder.build().unwrap()).await;
     let values = Values::new().with_json("api_token", "runtime-value");
     let context = context(values, &Session::new());
     run_with(&list[0], json!({"param": "value"}), context)

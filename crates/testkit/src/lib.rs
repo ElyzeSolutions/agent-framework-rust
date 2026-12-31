@@ -25,7 +25,7 @@ use agent_framework_core::types::{
 };
 
 pub use acting::{Act, ActingAgent, agent_update, text_updates};
-pub use agent::{AgentPlayed, FakeAgent, history, restored};
+pub use agent::{AgentPlayed, FakeAgent, history, play_agent, restored};
 pub use client::{BROKE_OUT, FakeClient, Reply};
 pub use confirm::check_no_local_call;
 pub use faults::{Fault, Requests, StrictPairs, broken_pair};

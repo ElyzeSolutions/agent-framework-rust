@@ -43,6 +43,18 @@ async fn the_program_ends_with_the_last_copy_of_the_agent() {
     assert_eq!(fake.commands().len(), 1);
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_program_that_does_not_answer_at_the_start_is_an_error() {
+    for method in ["connect", "status.get"] {
+        let fake = FakeCopilot::usual().silent(method);
+        let agent = fake.agent();
+        let error = agent.start().await.unwrap_err();
+        assert!(error.message().contains("does not answer"), "{error}");
+        fake.until(|fake| fake.living() == 0).await;
+        assert!(!agent.is_started().await);
+    }
+}
+
 #[tokio::test]
 async fn a_message_has_a_limit() {
     let run = async |length: usize| {

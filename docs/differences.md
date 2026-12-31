@@ -484,8 +484,8 @@ This file lists what this version does in another way on purpose.
 - A question of Copilot ends the run with an approval request when the caller has a session and no function answers it. The answer goes
   into the next run, and Copilot goes on with the same call. Python can only decide at once with a function, and it refuses without
   one.
-- A tool with `needs_approval` runs only after a yes for this call, also when Copilot does not ask. A tool without it runs without a
-  question when there is no function for permissions. Python refuses it then.
+- Without a function for permissions, a tool with `needs_approval` runs only after a yes for this call, also when Copilot does not ask,
+  and a tool without it runs at once. Python refuses both. With such a function, Copilot asks it, as in Python.
 - When the caller sends a new message and no answer, Copilot gets a no for the calls that waited.
 - A function for permissions that fails, or that panics, means no for this one question.
 - An answer "for the session" gets a scope only when Copilot named it completely. With a command or a tool that has no name, it is an

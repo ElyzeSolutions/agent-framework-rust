@@ -93,14 +93,14 @@ impl Clients {
             Source::Program { options, launcher } => {
                 let starting = apart(start(options.clone(), Arc::clone(launcher)));
                 let starting = timeout(START_TIME, starting).await;
-                let late = || Err(Error::new(ErrorKind::TimedOut, "it does not answer"));
                 starting
-                    .unwrap_or_else(|_| late())
+                    .unwrap_or_else(|_| Err(late()))
                     .map_err(|error| not_started(&error))?
             }
         };
         // When this fails, or when nobody waits for it any more, the drop ends the program.
-        version::check(&connection.client).await?;
+        let checked = timeout(START_TIME, version::check(&connection.client)).await;
+        checked.unwrap_or_else(|_| Err(not_started(&late())))?;
         let connection = Arc::new(connection);
         *open = Some(Arc::clone(&connection));
         Ok(connection)
@@ -123,6 +123,10 @@ impl Clients {
             program.end().await;
         }
     }
+}
+
+fn late() -> Error {
+    Error::new(ErrorKind::TimedOut, "it does not answer")
 }
 
 fn not_started(error: &Error) -> Error {

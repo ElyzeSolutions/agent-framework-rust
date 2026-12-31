@@ -13,7 +13,7 @@ use super::open::failed;
 use super::settings::{Settings, ToolsFor};
 use crate::arguments::META;
 use crate::link::{McpRequest, NamedRequest, in_time};
-use crate::questions::Asker;
+use crate::questions::{Asker, Run};
 use crate::result::{
     Budget, HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, label_of, limit_text,
     prompt_text, take_host_properties, tool_contents,
@@ -108,8 +108,9 @@ impl Core {
         name: &str,
         listed: Option<Listed<'_>>,
         given: JsonMap,
-        values: &Values,
+        run: Run<'_>,
     ) -> Result<Called> {
+        let values = run.values;
         if !self.settings.load_tools {
             return Err(Error::new(
                 ErrorKind::ToolExecution,
@@ -137,7 +138,7 @@ impl Core {
             };
             let request = McpRequest::CallTool(request);
             let result = self
-                .send_twice(&connection, &request, "tool", name, values)
+                .send_twice(&connection, &request, "tool", name, run)
                 .await?;
             // The newest list says what a result must be, also for a run that has the tool from an older one.
             let now = connection.catalog().find(RemoteKind::Tool, name);
@@ -225,7 +226,7 @@ impl Core {
                 meta: None,
                 answers: None,
             });
-            self.send_twice(&connection, &request, "prompt", name, values)
+            self.send_twice(&connection, &request, "prompt", name, Run::new(values))
                 .await
         };
         let result = self.traced(&span, call).await?;
@@ -272,7 +273,7 @@ impl Core {
         let span = self.trace.span(request.method(), Subject::Nothing);
         let call = async {
             let connection = self.connection(values).await?;
-            self.send_twice(&connection, request, noun, name, values)
+            self.send_twice(&connection, request, noun, name, Run::new(values))
                 .await
         };
         self.traced(&span, call).await
@@ -293,12 +294,12 @@ impl Core {
         request: &McpRequest,
         noun: &str,
         name: &str,
-        values: &Values,
+        run: Run<'_>,
     ) -> Result<JsonMap> {
         let closes = connection.closes();
         let open = self.open(connection).await?;
         self.reload_old_lists(connection, &open);
-        match self.send_once(&open, request, noun, name, values).await {
+        match self.send_once(&open, request, noun, name, run).await {
             Ok(result) => return Ok(result),
             Err(Failure::Final(error)) => return Err(error),
             Err(Failure::NotSent(cause)) => {
@@ -308,7 +309,7 @@ impl Core {
             }
         }
         let open = self.open(connection).await?;
-        let result = match self.send_once(&open, request, noun, name, values).await {
+        let result = match self.send_once(&open, request, noun, name, run).await {
             Ok(result) => Ok(result),
             Err(Failure::Final(error)) => Err(error),
             Err(Failure::NotSent(cause)) => return Err(lost(noun, name, cause)),
@@ -324,9 +325,9 @@ impl Core {
         request: &McpRequest,
         noun: &str,
         name: &str,
-        values: &Values,
+        run: Run<'_>,
     ) -> Result<JsonMap, Failure> {
-        let result = self.send_and_follow(open, request, values).await;
+        let result = self.send_and_follow(open, request, run).await;
         result.map_err(|cause| match cause {
             McpError::Closed => Failure::NotSent(cause),
             // The server can have done the work. Only the program knows whether a second call is safe.
@@ -353,12 +354,12 @@ impl Core {
         &self,
         open: &Arc<Open>,
         request: &McpRequest,
-        values: &Values,
+        run: Run<'_>,
     ) -> Result<JsonMap, McpError> {
         let _in_use = open.in_use.read().await;
         let asker = Asker {
             host: &open.host,
-            values,
+            run,
             limit: self.settings.request_timeout,
         };
         let result = questions::request(&*open.link, asker, request.clone()).await?;

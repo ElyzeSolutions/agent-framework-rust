@@ -6,8 +6,8 @@ use agent_framework_core::BoxFuture;
 use agent_framework_core::types::JsonMap;
 use rmcp::model::{
     ClientCapabilities, ClientConfig, ElicitRequestParams, ElicitResult, ElicitationCapability,
-    ErrorCode, ErrorData, FormElicitationCapability, Implementation, SamplingCapability,
-    TASKS_EXTENSION_ID, UrlElicitationCapability,
+    ErrorCode, ErrorData, FormElicitationCapability, Implementation, ProgressNotificationParam,
+    SamplingCapability, TASKS_EXTENSION_ID, UrlElicitationCapability,
 };
 use rmcp::service::{NotificationContext, RequestContext};
 use rmcp::{ClientHandler, RoleClient};
@@ -16,16 +16,18 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::json;
+use super::progress::Listeners;
 use crate::McpError;
 use crate::link::{LinkSetup, McpHost, Notice};
 
 pub(super) struct HostHandler {
     host: Arc<dyn McpHost>,
+    listeners: Listeners,
     config: ClientConfig,
 }
 
 impl HostHandler {
-    pub(super) fn new(setup: &LinkSetup) -> Self {
+    pub(super) fn new(setup: &LinkSetup, listeners: Listeners) -> Self {
         let mut capabilities = ClientCapabilities::default();
         if setup.offers_tasks {
             let tasks = (TASKS_EXTENSION_ID.to_owned(), serde_json::Map::new());
@@ -45,6 +47,7 @@ impl HostHandler {
         let program = Implementation::new("agent-framework-rust", env!("CARGO_PKG_VERSION"));
         Self {
             host: Arc::clone(&setup.host),
+            listeners,
             config: ClientConfig::new(capabilities, program),
         }
     }
@@ -111,6 +114,14 @@ impl ClientHandler for HostHandler {
         };
         let data = params.data;
         self.host.notice(Notice::Log { level, data });
+    }
+
+    async fn on_progress(
+        &self,
+        params: ProgressNotificationParam,
+        _context: NotificationContext<RoleClient>,
+    ) {
+        self.listeners.tell(&params);
     }
 
     async fn on_tool_list_changed(&self, _context: NotificationContext<RoleClient>) {

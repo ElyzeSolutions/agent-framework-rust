@@ -21,6 +21,7 @@ mod limits;
 mod persons;
 mod policy;
 mod process;
+mod progress;
 mod protocol;
 mod sampling;
 mod secrets;

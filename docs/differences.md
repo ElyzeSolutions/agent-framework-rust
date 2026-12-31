@@ -419,6 +419,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   (except this computer) or with a name or a password in it is declined, and nothing opens an address. One connection has 25 questions.
 - A server with a protocol before 2026-07-28 asks while its call is open. The time limit of the call stands until the answer is there. In
   Python it runs on. The question has no values of a run then, because that protocol does not say which call it is for.
+- The reader of a run hears how far a tool of a server is (`ToolContext::progress`). Python does not ask the server for it. A notice with a
+  smaller number than before does not count, and only the newest one is kept. A notice does not give the call more time.
 - The result of a tool with an `outputSchema` must match it, as in Python. The error names the place and the rule, and not the value. A
   schema with more than 1,000 references is not checked, because a small schema can take all time or memory.
 - A call that the server runs as a task ends after one hour (`TaskOptions::max_time`) with `McpError::TaskTimedOut`, and the server gets a

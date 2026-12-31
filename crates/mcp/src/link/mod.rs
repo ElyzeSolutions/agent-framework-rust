@@ -15,7 +15,7 @@ use http::HeaderMap;
 
 pub use request::{Answers, McpRequest, NamedRequest};
 
-use crate::{McpError, elicitation};
+use crate::{CallProgress, McpError, elicitation};
 
 /// Makes connections to one server.
 pub trait McpConnector: Send + Sync {
@@ -33,6 +33,17 @@ pub trait McpLink: Send + Sync {
 
     /// Sends one request and waits for its result, as JSON of the protocol. A dropped future cancels the request.
     fn request(&self, request: McpRequest) -> BoxFuture<'_, Result<JsonMap, McpError>>;
+
+    /// The same for a call of a tool, and `progress` hears how far the server is. A link without this method tells nothing.
+    ///
+    /// Only notices for this request may go to `progress`, and none after its end.
+    fn request_with_progress(
+        &self,
+        request: McpRequest,
+        _progress: CallProgress,
+    ) -> BoxFuture<'_, Result<JsonMap, McpError>> {
+        self.request(request)
+    }
 
     /// Opens the stream for changes of the lists. Only servers with protocol 2026-07-28 have it; older ones send the notices to the
     /// host without a request.

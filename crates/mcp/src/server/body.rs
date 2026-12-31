@@ -9,6 +9,7 @@ use super::Core;
 use super::call::Listed;
 use super::catalog::Definition;
 use crate::RemoteKind;
+use crate::questions::Run;
 use crate::result::Budget;
 
 pub(crate) struct RemoteBody {
@@ -40,7 +41,11 @@ impl RemoteBody {
                     principal: self.principal.as_deref(),
                     needs_approval: self.needs_approval,
                 };
-                let call = self.core.call_tool(name, Some(listed), arguments, values);
+                let run = Run {
+                    values,
+                    progress: Some(&context.progress),
+                };
+                let call = self.core.call_tool(name, Some(listed), arguments, run);
                 let called = call.await?;
                 let label = called.label();
                 let budget = Budget::of(&context.run_id);

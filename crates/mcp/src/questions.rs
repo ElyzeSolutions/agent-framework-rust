@@ -2,24 +2,42 @@
 
 use std::time::Duration;
 
-use agent_framework_core::Values;
 use agent_framework_core::types::JsonMap;
+use agent_framework_core::{Progress, Values};
 use futures_util::future::try_join_all;
 use serde_json::{Value, json};
 
-use crate::McpError;
 use crate::link::{Answers, McpHost as _, McpLink, McpRequest};
 use crate::server::Host;
+use crate::{CallProgress, McpError};
 
 /// The most times that a server gets answers before it gives a result, as in Python.
 const MAX_ROUNDS: u32 = 10;
 
-/// The run that sends a request.
+/// What a request gets from its run.
+#[derive(Clone, Copy)]
+pub(crate) struct Run<'a> {
+    /// They say whose question it is.
+    pub(crate) values: &'a Values,
+    /// Hears how far a call of a tool is.
+    pub(crate) progress: Option<&'a Progress>,
+}
+
+impl<'a> Run<'a> {
+    /// A run that nobody listens to.
+    pub(crate) const fn new(values: &'a Values) -> Self {
+        Self {
+            values,
+            progress: None,
+        }
+    }
+}
+
+/// Who sends a request.
 #[derive(Clone, Copy)]
 pub(crate) struct Asker<'a> {
     pub(crate) host: &'a Host,
-    /// The values of the run. They say whose question it is.
-    pub(crate) values: &'a Values,
+    pub(crate) run: Run<'a>,
     /// The time limit of one request.
     pub(crate) limit: Option<Duration>,
 }
@@ -34,11 +52,14 @@ pub(crate) async fn request(
 ) -> Result<JsonMap, McpError> {
     let mut empty_rounds = 0;
     for round in 0..=MAX_ROUNDS {
-        let result = asker
-            .host
-            .pauses
-            .in_time(asker.limit, link.request(request.clone()))
-            .await;
+        let answer = match asker.run.progress {
+            Some(progress) if matches!(request, McpRequest::CallTool(_)) => {
+                // A new one for each request, because the server starts again with small numbers.
+                link.request_with_progress(request.clone(), CallProgress::new(progress.clone()))
+            }
+            _ => link.request(request.clone()),
+        };
+        let result = asker.host.pauses.in_time(asker.limit, answer).await;
         let mut result = result.map_err(|cause| match round {
             0 => cause,
             _ => cause.after_start(),
@@ -99,7 +120,7 @@ impl Asker<'_> {
                     Value::Object(self.host.sample_for_call(params).await?)
                 }
                 Some("elicitation/create") => {
-                    Value::Object(self.host.elicit_for_call(params, self.values).await?)
+                    Value::Object(self.host.elicit_for_call(params, self.run.values).await?)
                 }
                 // The program gives a server no folders.
                 Some("roots/list") => json!({ "roots": [] }),

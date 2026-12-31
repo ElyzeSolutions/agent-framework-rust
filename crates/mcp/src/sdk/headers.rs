@@ -6,6 +6,7 @@ use rmcp::model::{
 };
 use rmcp::{Peer, RoleClient, ServiceError};
 
+use super::call::Caller;
 use super::direct;
 
 /// The most pages of the new list, as in Python. A list without an end cannot hold the call.
@@ -16,23 +17,23 @@ const MAX_PAGES: usize = 100;
 /// The SDK knows the headers of a tool only from the lists of this connection. When the server refuses the headers, it did not run the tool.
 /// So the list is loaded again, and the call goes out one more time.
 pub(super) async fn call_tool(
-    peer: &Peer<RoleClient>,
+    caller: &Caller<'_>,
     params: CallToolRequestParams,
     is_legacy: bool,
 ) -> Result<CallToolResponse, ServiceError> {
     if is_legacy {
-        return peer.call_tool_once(params).await;
+        return caller.once(params).await;
     }
-    let refused = match peer.call_tool_once(params.clone()).await {
+    let refused = match caller.once(params.clone()).await {
         Err(ServiceError::McpError(error)) if error.code == ErrorCode::HEADER_MISMATCH => {
             ServiceError::McpError(error)
         }
         other => return other,
     };
-    if !list_again(peer, &params.name).await {
+    if !list_again(caller.peer, &params.name).await {
         return Err(refused);
     }
-    peer.call_tool_once(params).await
+    caller.once(params).await
 }
 
 /// Loads the list up to the page with this tool. The SDK reads the headers out of each page. False: the server did not give the list.

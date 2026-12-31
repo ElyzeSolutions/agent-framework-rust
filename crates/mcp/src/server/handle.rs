@@ -12,6 +12,7 @@ use super::catalog::{Catalog, Entry};
 use super::connection::Connection;
 use super::{Core, McpServerBuilder};
 use crate::link::{LinkFacts, McpConnector, McpLink, Target};
+use crate::questions::Run;
 use crate::{RemoteKind, RemoteTool, ServerAnswer, ServerCommand, on_demand};
 
 const BOTH: [RemoteKind; 2] = [RemoteKind::Tool, RemoteKind::Prompt];
@@ -266,7 +267,9 @@ impl McpServer {
         } else {
             None
         };
-        let called = core.call_tool(name, None, arguments, values).await?;
+        let called = core
+            .call_tool(name, None, arguments, Run::new(values))
+            .await?;
         let label = called.label();
         let contents = called.into_plain_contents(&core.settings);
         core.guarded((None, remote.as_deref()), label.as_ref(), contents)
@@ -283,7 +286,10 @@ impl McpServer {
         arguments: JsonMap,
         values: &Values,
     ) -> Result<JsonMap> {
-        let result = self.core().call_tool(name, None, arguments, values).await?;
+        let result = self
+            .core()
+            .call_tool(name, None, arguments, Run::new(values))
+            .await?;
         Ok(result.into_json())
     }
 

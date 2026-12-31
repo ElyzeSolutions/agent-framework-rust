@@ -44,7 +44,7 @@ pub use apply::{Outcome, Phase, apply_compaction, apply_compaction_with};
 pub use bytes::message_bytes;
 pub use groups::{GroupRef, Groups};
 pub use links::{approval_pairs, open_approvals};
-pub use pairs::{CallPair, ContentPlace, call_result_pairs, completed_calls, new_requests};
+pub use pairs::{CallPair, ContentPlace, call_result_pairs, new_requests};
 pub use provider::CompactionProvider;
 pub use request::{OverBudget, RequestCounter, RequestTokens, check_history_is_local};
 pub use spans::{Span, group_messages};

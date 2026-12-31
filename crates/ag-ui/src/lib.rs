@@ -49,7 +49,7 @@ pub use resume::{ResumeAnswer, StrictAnswer, find_resume, read_answers, read_ans
 pub use run::{AgUiAgent, AgUiOptions, Conversation, EventStream, RunContext, RunFacts};
 pub use snapshots::{
     MemorySnapshots, SnapshotBuilder, SnapshotStore, ThreadKey, ThreadSession, ThreadSnapshot,
-    extend_history, place_results, session_id,
+    extend_history, session_id,
 };
 pub use state::{
     STATE_CARRIER, StateUpdate, TOOL_RESULT_DISPLAY, TOOL_RESULT_STATE, merge_state, state_carrier,

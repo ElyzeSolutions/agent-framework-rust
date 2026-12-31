@@ -21,6 +21,7 @@ mod source;
 mod spec;
 mod trace;
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::num::NonZeroU32;
 use std::sync::Arc;
@@ -122,6 +123,10 @@ pub struct ToolSpec {
     pub effect: ToolEffect,
     /// The most tokens of one result for the model. `None` is no limit.
     pub result_limit: Option<NonZeroU32>,
+    /// The arguments that the program sets in each call, whatever the model or a person writes. The loop does not set them, the code of the
+    /// tool does. A person who must say yes sees that the program sets them, see
+    /// [`Content::shown_call`](agent_framework_types::Content::shown_call).
+    pub forced_arguments: BTreeSet<String>,
     /// JSON of the program. The model never sees it.
     pub additional_properties: JsonMap,
 }

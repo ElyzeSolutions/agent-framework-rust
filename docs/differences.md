@@ -305,7 +305,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A JSON value of the program goes to a tool only when the program allows its name with `McpServerBuilder::forward_values` or
   `extra_arguments`. In Python a server gets each value whose name it writes into its schema, for example a token for another server.
 - `McpServerBuilder::force_values` is for values that decide rights, for example a tenant. The value of the program replaces the one of the
-  model, and without one the call is an error. With `forward_values` the model wins, as in Python.
+  model, and without one the call is an error. With `forward_values` the model wins, as in Python. A person who approves the call sees the
+  text "set by the program" for it.
 - When a model call for a server fails (sampling), the server gets only the fixed text "Failed to get chat message content." Python adds the
   text of the error, which can have an address or an account. The program gets the cause with `Sampling::on_failure`, and in the error of
   its own call when the server asked in place of a result.
@@ -440,6 +441,9 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 
 **Only in this version**
 
+- `ToolSpec::forced_arguments` names the arguments that the program sets. An approval request carries the names, and `Content::shown_call`
+  gives the call for a screen, with "set by the program" in place of the value of the model. The AG-UI and Responses servers show this one.
+  The call in the session and in the request stays the one of the model.
 - `ToolContext::progress` shows the reader how far a tool is. The model and the session never get it.
 - A `ToolGate` looks at each new call before a person is asked, before the caller gets it and before it runs. It can refuse or answer the
   call. It cannot approve one. `SkillsProvider::require_skill` uses it.

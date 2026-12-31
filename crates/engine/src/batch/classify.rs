@@ -88,17 +88,22 @@ fn sort(calls: Vec<Content>, answers: Vec<Option<Answered>>, run: &Run) -> Resul
             sorted.steps.push(Step::Answered(Box::new(answered)));
             continue;
         }
+        let ask = |call| {
+            let host_tool = || find(name_of(&call), &config.host_tools);
+            let tool = find(name_of(&call), &tools).or_else(host_tool);
+            approval_request(call, tool.as_ref())
+        };
         sorted.steps.push(match owner {
             Owner::Host => Step::Show(pause(call)),
             Owner::Loop if must_ask && can_wait => {
-                sorted.held.hidden.push(approval_request(call.clone()));
+                sorted.held.hidden.push(ask(call.clone()));
                 Step::Wait(call)
             }
             Owner::Loop if has_host && can_wait && !must_ask => {
                 sorted.held.deferred.push(call.clone());
                 Step::Wait(call)
             }
-            _ if must_ask => Step::Show(approval_request(call)),
+            _ if must_ask => Step::Show(ask(call)),
             Owner::Nobody if has_host => Step::Show(pause(call)),
             _ => Step::Run(Executable {
                 tool: find(name_of(&call), &tools),
@@ -145,9 +150,19 @@ pub(crate) fn pause(mut call: Content) -> Content {
     call
 }
 
-/// The question to a person whether a call may run. It has the id of the call.
-pub(crate) fn approval_request(call: Content) -> Content {
+/// The question to a person whether a call may run. It has the id of the call, and the names of the arguments that the tool does not take
+/// from the model.
+pub(crate) fn approval_request(call: Content, tool: Option<&Tool>) -> Content {
     let body = call.as_function_call();
     let id = body.map(|body| body.id.clone().unwrap_or_else(|| body.call_id.clone()));
-    Content::approval_request(id.unwrap_or_default(), call)
+    let request = Content::approval_request(id.unwrap_or_default(), call);
+    match tool {
+        Some(tool) => with_forced(request, tool),
+        None => request,
+    }
+}
+
+/// The request with the names of the arguments that the program sets.
+pub(crate) fn with_forced(request: Content, tool: &Tool) -> Content {
+    request.with_forced_arguments(tool.spec().forced_arguments.iter().map(String::as_str))
 }

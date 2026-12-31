@@ -14,7 +14,7 @@ pub use history::{
 pub use stored::stored_json;
 pub use turn::{FinishedTurn, Turn};
 
-use crate::BoxFuture;
+use crate::{BoxFuture, StateId};
 
 /// Adds messages, instructions, tools and middleware to a run, and learns from its answer.
 ///
@@ -58,5 +58,11 @@ pub trait ContextProvider: Send + Sync {
     /// The history, when this provider is one. The agent loads and saves it itself.
     fn as_history(&self) -> Option<&History> {
         None
+    }
+
+    /// The memories of the agents that this provider can start, also behind the tools that it adds, see
+    /// [`Agent::state_ids`](crate::Agent::state_ids).
+    fn state_ids(&self) -> Vec<StateId> {
+        Vec::new()
     }
 }

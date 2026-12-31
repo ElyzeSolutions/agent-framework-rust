@@ -3,6 +3,7 @@
 mod input;
 mod run;
 mod setup;
+mod state;
 #[cfg(feature = "schema")]
 mod typed;
 
@@ -14,6 +15,7 @@ use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message, Result}
 pub use input::IntoMessages;
 pub use run::{AgentExt, Run};
 pub use setup::{AgentSetup, HistorySetup};
+pub use state::StateId;
 #[cfg(feature = "schema")]
 pub use typed::{TypedAnswer, TypedRun};
 
@@ -69,10 +71,17 @@ pub trait Agent: Send + Sync {
         Vec::new()
     }
 
-    /// True when the agent itself remembers something between two runs, outside of the session. A workflow does. One such agent is for
-    /// one conversation, so a server must not use it for all people. An agent that wraps another one passes this on.
+    /// The memories that this agent uses outside of the session: its own, and the ones of all agents that it holds, also behind a tool.
+    /// A workflow has one. Two agents with the same name in this list share what a person wrote. An agent that wraps another one passes
+    /// this on.
+    fn state_ids(&self) -> Vec<StateId> {
+        self.tools().iter().flat_map(Tool::state_ids).collect()
+    }
+
+    /// True when the agent remembers something between two runs, outside of the session. One such agent is for one conversation, so a
+    /// server must not use it for all people. [`state_ids`](Self::state_ids) says it, so an agent changes only that one.
     fn keeps_state(&self) -> bool {
-        false
+        !self.state_ids().is_empty()
     }
 
     /// True when the chat and tool middleware and the gates of a request work in this agent. An agent whose model and tools run in another

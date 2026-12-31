@@ -36,6 +36,10 @@ pub enum ErrorKind {
     ChatClientContentFilter,
     /// Another service failed, for example a store or a memory service.
     Integration,
+    /// Another service gave an answer that nobody can use, for example too few vectors.
+    IntegrationInvalidResponse,
+    /// The part that the program uses does not have this feature, for example a store without this kind of search.
+    Unsupported,
     /// A content cannot be read, joined or converted.
     Content,
     /// Two contents are two different items. A caller keeps both.

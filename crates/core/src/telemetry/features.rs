@@ -110,6 +110,8 @@ features! {
     DECLARATIVE_AGENT = 75, "declarative.agent";
     /// A workflow was made from a definition.
     DECLARATIVE_WORKFLOW = 76, "declarative.workflow";
+    /// An Azure Functions app with durable agents was made.
+    AZUREFUNCTIONS = 78, "azurefunctions";
     /// A shell tool ran a command.
     TOOLS_SHELL = 79, "tools.shell";
     /// Code of a model ran in the interpreter Monty.

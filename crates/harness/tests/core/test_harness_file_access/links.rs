@@ -6,30 +6,10 @@ use std::path::Path;
 use agent_framework_harness::files::{DiskFileStore, FileQuery, FileStore, WriteMode};
 
 use super::disk;
-use crate::stores::{directories, files, found, refused, text, write};
+use crate::stores::{directories, files, found, link, refused, text, write};
 
 /// The words of the error for a link.
 const LINK: &str = "symbolic link";
-
-/// Makes a link. Without the right for it the answer is `false`, and the test proves nothing.
-fn link(target: &Path, link: &Path) -> bool {
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(target, link).unwrap();
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::{symlink_dir, symlink_file};
-
-        let make = if target.is_dir() {
-            symlink_dir(target, link)
-        } else {
-            symlink_file(target, link)
-        };
-        if make.is_err() {
-            return false;
-        }
-    }
-    true
-}
 
 /// A junction needs no right.
 #[cfg(windows)]

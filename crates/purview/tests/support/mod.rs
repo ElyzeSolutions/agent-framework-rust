@@ -11,7 +11,7 @@ use agent_framework_purview::{
     PurviewSettings, Verdict,
 };
 use agent_framework_testkit::{FakeTransport, HttpReply};
-use agent_framework_transport::{TokenCredential, TransportRequest, token_from};
+use agent_framework_transport::{BoxFuture, CredentialError, TokenCredential, TransportRequest};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use http::StatusCode;
@@ -127,12 +127,25 @@ pub fn token(claims: &Value) -> String {
     )
 }
 
+/// Gives the same token for each tenant.
+struct SameToken(String);
+
+impl TokenCredential for SameToken {
+    fn token<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<String, CredentialError>> {
+        Box::pin(async { Ok(self.0.clone()) })
+    }
+
+    fn token_of_tenant<'a>(
+        &'a self,
+        scope: &'a str,
+        _: &'a str,
+    ) -> BoxFuture<'a, Result<String, CredentialError>> {
+        self.token(scope)
+    }
+}
+
 pub fn credential(claims: &Value) -> impl TokenCredential + use<> {
-    let token = token(claims);
-    token_from(move || {
-        let token = token.clone();
-        async move { Ok(token) }
-    })
+    SameToken(token(claims))
 }
 
 /// The token of a person.

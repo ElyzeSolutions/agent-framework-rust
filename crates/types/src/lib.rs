@@ -42,7 +42,7 @@ pub use message::Message;
 pub use open::{FinishReason, Phase, Role};
 pub use place::{TextPlace, TextState};
 pub use progress::ToolProgress;
-pub use props::{JsonMap, get_property, merge_properties, with_property};
+pub use props::{JsonMap, TOOL_DEFINITIONS, get_property, merge_properties, with_property};
 pub use raw::Raw;
 pub use response::{AgentResponse, ChatResponse, ContinuationToken, OperationState};
 pub use update::{AgentResponseUpdate, ChatResponseUpdate};

@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "The test replaces a function of the Python module to get a tool mode that does not exist. In Rust the mode is an enum, so no such value can reach the client."
+tests = ["bedrock/tests/test_bedrock_client.py::test_prepare_options_unsupported_tool_mode_raises"]
+
+[[exclude]]
+reason = "Python takes one stop text or a list of them. In Rust the option is always a list, and another test checks that the list goes to the service."
+tests = ["bedrock/tests/test_bedrock_client.py::test_prepare_options_single_stop_string_becomes_list"]

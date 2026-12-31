@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::{Content, Result};
+use agent_framework_core::types::{Content, ContentKind, Message, Result};
 use agent_framework_openai::completions::OpenAiChatCompletionClient;
 use agent_framework_openai::request::OpenAi;
 use agent_framework_openai::response::{AnswerFacts, Interrupted};
@@ -15,7 +15,9 @@ use http::{HeaderMap, StatusCode};
 use serde_json::{Value, json};
 
 use crate::answers::Read;
-use crate::completions::{builder, choice, chunk, completion, delta, events, read, stream_of};
+use crate::completions::{
+    builder, choice, chunk, completion, delta, events, message, read, stream_of, written,
+};
 use crate::completions::{stream as streamed, stream_with};
 
 fn end(reason: &str) -> Value {
@@ -198,4 +200,87 @@ fn a_body_without_choices_is_an_error() {
     }
     let empty = read(&json!({"choices": []})).unwrap();
     assert_eq!(empty.messages, []);
+}
+
+fn custom(input: &str) -> Value {
+    json!({"id": "call_1", "type": "custom", "custom": {"name": "shell", "input": input}})
+}
+
+/// The calls in the property of each content that nobody knows.
+fn unknown(message: &Message) -> Vec<Value> {
+    let contents = message.contents.iter();
+    let contents = contents.filter(|it| matches!(it.kind, ContentKind::Other(_)));
+    let calls = contents.map(|it| it.additional_properties["openai"]["tool_call"].clone());
+    calls.collect()
+}
+
+/// The program can run a tool that is no function. It must see the call, and the service must get it back before the result.
+#[test]
+fn an_unknown_call_comes_as_a_content_and_goes_back() {
+    let function =
+        json!({"id": "call_2", "type": "function", "function": {"name": "f", "arguments": "{}"}});
+    let calls = json!([custom("ls"), function]);
+    let message = message(json!({"content": "Wait.", "tool_calls": calls}));
+    assert_eq!(unknown(&message), [custom("ls")]);
+    // A saved session keeps it.
+    let saved = serde_json::to_string(&message).unwrap();
+    let message: Message = serde_json::from_str(&saved).unwrap();
+    let result = Message::tool(vec![Content::function_result("call_1", "a.txt")]);
+    let sent = written(&crate::completions::client(), &[message, result]);
+    assert_eq!(sent[0]["content"], "Wait.");
+    assert_eq!(sent[0]["tool_calls"], calls);
+    assert_eq!(sent[1]["tool_call_id"], "call_1");
+}
+
+/// A part of a call is of no use, so the content comes one time, at the end.
+#[test]
+fn the_pieces_of_an_unknown_call_become_one_content() {
+    let piece = |index: i64, mut call: Value| {
+        call["index"] = index.into();
+        delta(json!({"tool_calls": [call]}))
+    };
+    let more = |text: &str| json!({"custom": {"input": text}});
+    let second =
+        json!({"id": "call_2", "type": "custom", "custom": {"name": "shell", "input": "p"}});
+    let mut complete = second.clone();
+    complete["custom"]["input"] = "pwd".into();
+    // The second time, the service gives both calls the number 0.
+    for index in [1, 0] {
+        let mut chunks = vec![
+            piece(0, custom("")),
+            piece(0, more("l")),
+            piece(0, more("s")),
+            piece(index, second.clone()),
+            piece(index, more("wd")),
+        ];
+        for has_reason in [true, false] {
+            if !has_reason {
+                chunks.pop();
+            }
+            if has_reason {
+                chunks.push(end("tool_calls"));
+            }
+            let read = streamed(&chunks);
+            let [message] = read.answer().messages.as_slice() else {
+                panic!("{:?}", read.answer().messages)
+            };
+            assert_eq!(unknown(message), [custom("ls"), complete.clone()]);
+            let updates = read.updates.iter().flat_map(|it| &it.contents);
+            assert_eq!(updates.count(), if has_reason { 2 } else { 0 });
+        }
+    }
+}
+
+/// Pieces of a function without a name or a kind are not an unknown call.
+#[test]
+fn an_incomplete_call_of_a_function_is_not_unknown() {
+    for call in [json!({"index": 0}), json!({"index": 0, "type": "function"})] {
+        let read = streamed(&[delta(json!({"tool_calls": [call]})), end("stop")]);
+        assert!(
+            read.answer()
+                .messages
+                .iter()
+                .all(|it| it.contents.is_empty())
+        );
+    }
 }

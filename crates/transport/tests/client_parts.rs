@@ -1,0 +1,190 @@
+//! The parts for the author of a client: lines, events, the login and the error of a service.
+#![cfg(test)]
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use agent_framework_transport::{
+    BearerToken, Body, BoxFuture, Event, EventReader, LineReader, Login, PRODUCT, ServiceError,
+    Transport, TransportError, TransportErrorKind, TransportRequest, TransportResponse,
+    add_product, secret_header,
+};
+use http::header::{AUTHORIZATION, USER_AGENT};
+use http::{HeaderMap, HeaderValue, Method, StatusCode};
+
+fn events(parts: &[&[u8]]) -> Vec<(String, String)> {
+    let (mut reader, mut events) = (EventReader::default(), Vec::new());
+    for part in parts {
+        reader.read(part, &mut events);
+    }
+    events.extend(reader.finish());
+    let text = |event: Event| (event.name, String::from_utf8(event.data.to_vec()).unwrap());
+    events.into_iter().map(text).collect()
+}
+
+fn lines(parts: &[&[u8]]) -> Vec<String> {
+    let (mut reader, mut lines) = (LineReader::default(), Vec::new());
+    let mut add = |line: &[u8]| lines.push(String::from_utf8(line.to_vec()).unwrap());
+    for part in parts {
+        reader.read(part, &mut add);
+    }
+    reader.finish(&mut add);
+    lines
+}
+
+#[test]
+fn a_body_gives_the_same_events_wherever_the_network_cuts_it() {
+    let body = "\u{feff}: hello\r\nevent: a\r\ndata: één\r\ndata:two\r\n\r\ndata\n\nevent: none\n\rdata: [1]\r\rid: 7\ndata: end".as_bytes();
+    let expected = [("a", "één\ntwo"), ("", ""), ("", "[1]"), ("", "end")];
+    let expected = expected.map(|(name, data)| (name.to_owned(), data.to_owned()));
+    assert_eq!(events(&[body]), expected);
+    for cut in 0..=body.len() {
+        let (first, second) = body.split_at(cut);
+        assert_eq!(events(&[first, second]), expected, "cut at {cut}");
+    }
+    let single: Vec<_> = body.chunks(1).collect();
+    assert_eq!(events(&single), expected);
+}
+
+#[test]
+fn a_body_gives_the_same_lines_wherever_the_network_cuts_it() {
+    let body = b"{\"a\":1}\r\n\r\n{\"b\":2}\n{\"c\":3}";
+    let expected = ["{\"a\":1}", "", "{\"b\":2}", "{\"c\":3}"];
+    for cut in 0..=body.len() {
+        let (first, second) = body.split_at(cut);
+        assert_eq!(lines(&[first, b"", second]), expected, "cut at {cut}");
+    }
+}
+
+/// Without a linear reader this test takes minutes.
+#[test]
+fn an_event_of_many_parts_takes_linear_time() {
+    let start = std::time::Instant::now();
+    let (mut reader, mut events) = (EventReader::default(), Vec::new());
+    reader.read(b"data: ", &mut events);
+    for _ in 0..200_000 {
+        reader.read(&[b'x'; 64], &mut events);
+    }
+    reader.read(b"\n\n", &mut events);
+    assert_eq!(events[0].data.len(), 200_000 * 64);
+    assert!(start.elapsed() < Duration::from_secs(20));
+}
+
+#[derive(Clone, Default)]
+struct Seen(Arc<Mutex<Vec<HeaderMap>>>);
+
+impl Transport for Seen {
+    fn send(
+        &self,
+        request: TransportRequest,
+    ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
+        self.0.lock().unwrap().push(request.headers);
+        let answer = TransportResponse::new(StatusCode::OK, HeaderMap::new(), Body::full(""));
+        Box::pin(async { Ok(answer) })
+    }
+
+    fn server_address(&self) -> Option<&str> {
+        Some("example.com")
+    }
+}
+
+struct NoToken;
+
+impl BearerToken for NoToken {
+    fn token(&self) -> BoxFuture<'_, Result<Arc<str>, Box<dyn std::error::Error + Send + Sync>>> {
+        Box::pin(async { Err("signed out".into()) })
+    }
+}
+
+fn request() -> TransportRequest {
+    TransportRequest::new(Method::POST, "chat", "")
+}
+
+#[tokio::test]
+async fn the_login_adds_headers_and_the_request_wins() {
+    let seen = Seen::default();
+    let headers = HeaderMap::from_iter([
+        ("x-key".parse().unwrap(), secret_header("one").unwrap()),
+        ("x-other".parse().unwrap(), HeaderValue::from_static("kept")),
+    ]);
+    let token: Arc<str> = "secret-token".into();
+    let login = Login::new(Arc::new(seen.clone()), headers).with_token(Arc::new(token));
+    login.send(request()).await.unwrap();
+    let mut own = request();
+    own.headers.insert("x-key", HeaderValue::from_static("two"));
+    own.headers
+        .insert(AUTHORIZATION, HeaderValue::from_static("Basic abc"));
+    login.send(own).await.unwrap();
+
+    let seen = seen.0.lock().unwrap();
+    assert_eq!(seen[0]["x-key"], "one");
+    assert_eq!(seen[0][AUTHORIZATION], "Bearer secret-token");
+    let shown = format!("{:?}", seen[0]);
+    assert!(
+        !shown.contains("secret-token") && !shown.contains("one"),
+        "{shown}"
+    );
+    assert_eq!(seen[1]["x-key"], "two");
+    assert_eq!(seen[1]["x-other"], "kept");
+    assert_eq!(seen[1][AUTHORIZATION], "Basic abc");
+    assert_eq!(login.server_address(), Some("example.com"));
+}
+
+#[tokio::test]
+async fn without_a_token_nothing_is_sent() {
+    let seen = Seen::default();
+    let login = Login::new(Arc::new(seen.clone()), HeaderMap::new()).with_token(Arc::new(NoToken));
+    let error = login.send(request()).await.unwrap_err();
+    assert_eq!(error.kind(), TransportErrorKind::Credential);
+    assert!(seen.0.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_key_with_a_line_break_is_refused_and_not_repeated() {
+    let error = secret_header("abc\ndef").unwrap_err();
+    assert!(!format!("{error} {error:?}").contains("abc"));
+}
+
+#[test]
+fn the_product_stands_before_the_name_of_the_program() {
+    let mut headers = HeaderMap::new();
+    add_product(&mut headers);
+    assert_eq!(headers[USER_AGENT], PRODUCT);
+    headers.insert(USER_AGENT, HeaderValue::from_static("shop/1"));
+    add_product(&mut headers);
+    assert_eq!(headers[USER_AGENT], format!("{PRODUCT} shop/1"));
+}
+
+#[test]
+fn an_error_of_a_service_says_what_to_do_and_hides_headers_and_body() {
+    let headers = HeaderMap::from_iter([
+        (
+            "retry-after".parse().unwrap(),
+            HeaderValue::from_static("1.5"),
+        ),
+        (
+            "x-request-id".parse().unwrap(),
+            HeaderValue::from_static("r-1"),
+        ),
+        (
+            "set-cookie".parse().unwrap(),
+            HeaderValue::from_static("private"),
+        ),
+    ]);
+    let error = ServiceError::new(
+        StatusCode::TOO_MANY_REQUESTS,
+        headers,
+        "{\"a\":\"private\"}",
+    )
+    .with_code(Some("BUSY".into()))
+    .with_message(None);
+    assert_eq!(error.to_string(), "HTTP 429: BUSY");
+    assert_eq!(error.retry_after(), Some(Duration::from_millis(1500)));
+    assert_eq!(error.request_id(), Some("r-1"));
+    assert!(!format!("{error:?}").contains("private"));
+
+    let page = "é".repeat(10_000);
+    let error = ServiceError::new(StatusCode::BAD_GATEWAY, HeaderMap::new(), page);
+    let text = error.with_message(None).to_string();
+    assert!(text.starts_with("HTTP 502: é") && text.chars().count() < 600);
+}

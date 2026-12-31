@@ -15,6 +15,8 @@ scenario ──> runner (Python or Rust) ──HTTP──> model server with scr
 
 - A **scenario** describes an agent, its tools, the answers of a scripted model and the turns of a conversation.
 - The **model server** speaks the OpenAI Responses API, with and without a stream. It plays the script and records each request.
+- The Rust **runner** in `rust/` uses the real `ChatAgent` and the real OpenAI client of this repository. At a restart it writes the
+  session and the open requests as text, and builds a new agent, client and tools from the text.
 - The Python **runner** uses the released packages with their real OpenAI client. `python/uv.lock` fixes all versions.
 - `expected/` has the saved results of Python. Nobody writes them by hand.
 - [python-surprises.md](python-surprises.md) lists results that look strange.
@@ -33,7 +35,13 @@ cargo run -p versus -- compare history/ -- PROGRAM  # run another runner and com
 cargo run -p versus -- serve basics/one_tool        # only start the model server
 ```
 
-The filter is a part of the name `<area>/<name>`. Without it all scenarios run. The exit code is 0 when all is good, 1 when a
+```bash
+cargo test -p versus-rust                           # compare this framework with the saved results
+cargo run -p versus-rust -- check approvals/        # the same for some scenarios, with a table
+cargo run -p versus-rust -- accept approvals/       # save the differences of today as the known ones
+```
+
+The filter is a part of the name `<area>/<name>`. Without it all scenarios run. The exit code of `versus` is 0 when all is good, 1 when a
 result is different and 2 when the tool itself cannot work or when no scenario has the filter in its name.
 
 `record` plays each scenario in two Python processes and does not save a result that changes from run to run. It does not save a
@@ -51,6 +59,38 @@ A difference is one line with its place:
 basics/one_tool
   whole.turns[0].requests[1].body.input[2].call_id: expected "call_1_0", got "call_other"
 ```
+
+## The known differences
+
+`cargo test` plays each scenario with this framework and fails for each difference that nobody explained. There are two places:
+
+- `rust/rules.toml` has the reasons. A `[[rule]]` is a wanted difference at one place that many scenarios have, such as the name of the
+  agent in each update. A `[[scenario]]` is a scenario that is not the same. Its `group` is `wanted`, `defect` or `missing`.
+- `rust/differences/<area>/<name>.txt` has the exact differences of such a scenario, one in each line. A long value is cut there and has
+  a checksum.
+
+The test also fails when a known difference goes away, when a rule explains nothing, and when a missing feature is there. So the files
+always show the truth of today.
+
+When the test fails after a change:
+
+1. Find the cause. Is it a mistake? Correct it.
+2. Is it wanted? Write the reason into `docs/differences.md`, and add the scenario to `rules.toml` when it is not there.
+3. Run `accept` with the name of the scenario, and read the change of its file line by line before you commit it. `accept` does not ask
+   whether a difference is good.
+
+In `rules.toml` a `*` in `paths` stands for one name or one number, and in `scenarios` for any letters. `python` and `rust` are JSON, a
+JSON text with `*`, or one of `nothing`, `a number`, `an object`, `an object with {...}`, `names` and `sorted names`.
+
+## Time and memory
+
+```bash
+cargo run --release -p versus-rust -- speed 200     # needs uv
+```
+
+Python and this framework have the same conversation with 200 turns. In each turn the model calls a tool and then writes some
+sentences, and the history is in the session. Each framework has a process of its own. The seconds include the model server, the CPU
+seconds include the start of the program. Only Linux gives the CPU seconds and the memory.
 
 ## The scenario format
 
@@ -229,7 +269,7 @@ What the record does not have:
 ## Write a runner
 
 `versus::Runner` is the interface. A runner in Rust implements it and calls `versus::play`. `tests/versus/replay.rs` has a small
-example. The runner for this framework has its place next to `Program` in `src/runner.rs`.
+example, and `rust/src/lib.rs` is the runner of this framework.
 
 A runner in another process reads one JSON object per line from stdin and writes one per line to stdout:
 

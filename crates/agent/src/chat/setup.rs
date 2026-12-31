@@ -1,16 +1,23 @@
 //! From the request of a caller to the request of the tool loop.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use agent_framework_core::types::{Error, Result};
 use agent_framework_core::{
-    Agent as _, ChatOptions, MiddlewareSet, RunRequest, Session, Tool, Turn, Values, join_tools,
+    Agent as _, ChatOptions, Delivery, MessageSource, MiddlewareSet, RecordTools, RunRequest,
+    Session, Tool, Turn, Values, join_tools,
 };
-use agent_framework_engine::{HistoryOwner, LoopRequest, RunSession};
+use agent_framework_engine::{
+    HistoryOwner, LoopRequest, RunSession, SaveEachCall, SaveGate, SessionInbox,
+};
 
 use super::ChatAgent;
 use super::conversation::Conversation;
+use super::each_call::Histories;
 use super::finish::{Finish, Save};
+use super::input;
+use super::record::ToolRecord;
 use super::source::Sources;
 use crate::{ForRun, HistoryMode, RunEnd};
 
@@ -64,6 +71,8 @@ pub(super) async fn prepare(
     let lease = lease.transpose()?;
     // The end of the run says it to this run only. A tool of the run can start other agents.
     let end = request.values.typed_mut().remove::<RunEnd>();
+    let gate = request.values.typed_mut().remove::<SaveGate>();
+    let is_asked = request.values.typed_mut().remove::<RecordTools>().is_some();
     let mut merged = settings.options.merge(&request.options);
     let client = agent.client().info();
     let conversation = Conversation::settle(&mut merged, request.session.as_ref(), client)?;
@@ -77,7 +86,9 @@ pub(super) async fn prepare(
         None if providers.is_empty() => RunSession::None,
         None => RunSession::Private(Session::new()),
     };
-    let mode = HistoryMode::AtEnd;
+    let saves_each_call = settings.saves_each_call && providers.histories().next().is_some();
+    let mode = history_mode(saves_each_call, conversation)?;
+    let mut start = input::read(session.get(), std::mem::take(&mut request.input))?;
 
     let mut turn = Turn::default();
     turn.agent = agent.info().clone();
@@ -86,9 +97,10 @@ pub(super) async fn prepare(
     turn.options
         .conversation_id
         .clone_from(&merged.conversation_id);
-    turn.input = std::mem::take(&mut request.input);
+    turn.input.clone_from(&start.new);
     turn.values = request.values.clone();
     providers.before_run(&mut turn, mode).await?;
+    let messages = input::conversation(&providers, &mut turn, &mut start);
 
     let mut options = with_providers(&settings.options, &mut turn).merge(&request.options);
     options.conversation_id = merged.conversation_id;
@@ -104,9 +116,22 @@ pub(super) async fn prepare(
     let mut middleware = settings.middleware.clone();
     middleware.extend(std::mem::take(&mut request.middleware));
     let values = values_of_run(agent, &middleware, request.values);
+    if settings.saves_each_call {
+        let histories = Arc::new(Histories(providers.clone()));
+        let own = SaveEachCall::new(histories, turn.session.clone(), conversation.service_keeps);
+        middleware = middleware.with_chat(match &gate {
+            Some(gate) => own.with_gate(gate.clone()),
+            None => own,
+        });
+    }
     middleware.extend(turn.take_middleware());
+    let record = (settings.records_tools || is_asked).then(ToolRecord::default);
+    if let Some(record) = &record {
+        middleware = middleware.with_chat(record.clone());
+    }
+    let late_messages = request.late_messages.or_else(|| inbox(&session));
     let loop_request = LoopRequest {
-        messages: providers.transcript(&turn).for_call(),
+        messages,
         options,
         session,
         history: if conversation.service_keeps {
@@ -114,6 +139,7 @@ pub(super) async fn prepare(
         } else {
             HistoryOwner::Program
         },
+        request_keys: start.keys,
         values,
         middleware,
         delivery: request.delivery,
@@ -121,16 +147,49 @@ pub(super) async fn prepare(
         compaction: request.compaction.or(&settings.compaction),
         stop: request.stop,
         observer: request.observer,
-        late_messages: request.late_messages,
+        late_messages,
     };
     let save = Save {
         providers,
         turn,
         mode,
         end: end.unwrap_or_default(),
+        gate,
         lease,
     };
-    Ok((loop_request, Finish::new(agent.info().clone(), save)))
+    let finish = Finish {
+        agent: agent.info().clone(),
+        save,
+        hides_response_id: mode == HistoryMode::EachCall,
+        record,
+        is_live: request.delivery == Delivery::Streamed,
+    };
+    Ok((loop_request, finish))
+}
+
+/// A local history of each call and an older conversation of the service do not fit together.
+fn history_mode(saves_each_call: bool, conversation: Conversation) -> Result<HistoryMode> {
+    if !saves_each_call {
+        return Ok(HistoryMode::AtEnd);
+    }
+    let Conversation {
+        service_keeps,
+        continues,
+    } = conversation;
+    SaveEachCall::check(service_keeps, continues)?;
+    Ok(if service_keeps {
+        HistoryMode::EachCallInService
+    } else {
+        HistoryMode::EachCall
+    })
+}
+
+/// The messages that wait in the session of the caller. Nobody can put one into a session that the agent made.
+fn inbox(session: &RunSession) -> Option<Arc<dyn MessageSource>> {
+    match session {
+        RunSession::Caller(session) => Some(Arc::new(SessionInbox::new(session))),
+        _ => None,
+    }
 }
 
 /// Adds the instructions and the tools of the providers to the options of the agent.

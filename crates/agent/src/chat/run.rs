@@ -5,9 +5,10 @@ use std::task::Poll;
 
 use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Result};
 use agent_framework_core::{
-    Agent as _, AgentContext, AgentStream, Endpoint, Halt, MiddlewareFuture, Next, RunRequest,
-    StopReason, StopToken,
+    Agent as _, AgentContext, AgentStream, Endpoint, MiddlewareFuture, RunRequest, StopReason,
+    StopToken,
 };
+use agent_framework_engine::run_middleware;
 use futures_util::StreamExt as _;
 
 use super::{ChatAgent, setup};
@@ -41,14 +42,13 @@ async fn open(agent: &ChatAgent, request: RunRequest, stop: &StopToken) -> Resul
         is_running: AtomicBool::new(false),
     };
     let mut context = AgentContext::new(agent.info().clone(), request);
-    let halt = {
-        let next = Next::new(&chain, &end);
-        let mut work = next.run(&mut context);
+    let reply = {
+        let mut work = std::pin::pin!(run_middleware(&chain, &end, &mut context));
         let mut stopped = std::pin::pin!(stop.stopped());
         let mut reason = None;
         std::future::poll_fn(|task| {
-            if let Poll::Ready(halt) = work.as_mut().poll(task) {
-                return Poll::Ready(halt);
+            if let Poll::Ready(reply) = work.as_mut().poll(task) {
+                return Poll::Ready(reply);
             }
             if reason.is_none()
                 && let Poll::Ready(new) = stopped.as_mut().poll(task)
@@ -57,18 +57,15 @@ async fn open(agent: &ChatAgent, request: RunRequest, stop: &StopToken) -> Resul
             }
             match &reason {
                 Some(reason) if !end.is_running.load(Ordering::Acquire) => {
-                    Poll::Ready(Err(Halt::Fail(cancelled(reason))))
+                    Poll::Ready(Err(cancelled(reason)))
                 }
                 _ => Poll::Pending,
             }
         })
-        .await
+        .await?
     };
-    if let Err(Halt::Fail(error)) = halt {
-        return Err(error);
-    }
     // A middleware may end the run without an answer. Then the answer is empty.
-    Ok(context.reply.take().unwrap_or_else(|| {
+    Ok(reply.unwrap_or_else(|| {
         AgentStream::from_response(AgentResponse {
             agent_id: Some(agent.info().id.to_string()),
             ..AgentResponse::default()

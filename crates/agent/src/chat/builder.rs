@@ -1,6 +1,7 @@
 //! Makes an agent.
 
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
@@ -21,6 +22,8 @@ pub(super) struct Settings {
     pub(super) sources: Sources,
     pub(super) middleware: MiddlewareSet,
     pub(super) compaction: Compaction,
+    pub(super) saves_each_call: bool,
+    pub(super) records_tools: bool,
     pub(super) session_keys: Vec<String>,
     pub(super) additional_properties: JsonMap,
 }
@@ -155,6 +158,25 @@ impl ChatAgentBuilder {
         self
     }
 
+    /// Saves the history after each model call, before the tools of its answer start. Without it, the history is saved one time after
+    /// a good run.
+    ///
+    /// So a run that breaks has its finished calls in the history. A run cannot use it together with a conversation that the model
+    /// service has, except when the service keeps this run too.
+    pub fn save_each_call(mut self, is_on: bool) -> Self {
+        self.settings.saves_each_call = is_on;
+        self
+    }
+
+    /// Writes the definitions of all tools that the model saw into each answer, for a later evaluation. An evaluation that runs the
+    /// agent itself asks for them with [`RecordTools`](agent_framework_core::RecordTools).
+    ///
+    /// It is off without this call, because it copies the schema of each tool into each answer.
+    pub fn record_tools(mut self, is_on: bool) -> Self {
+        self.settings.records_tools = is_on;
+        self
+    }
+
     /// Names a key of the session that belongs to this agent alone, for example a handle of its service. An agent that shares the
     /// session never sees it.
     pub fn session_key(mut self, key: impl Into<String>) -> Self {
@@ -195,6 +217,7 @@ impl ChatAgentBuilder {
             tool_loop: ToolLoop::from_shared(self.client, self.config)?,
             info: self.info,
             settings: self.settings,
+            is_open: AtomicBool::new(false),
         })))
     }
 }

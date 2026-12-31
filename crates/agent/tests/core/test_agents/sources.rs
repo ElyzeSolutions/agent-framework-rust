@@ -9,7 +9,7 @@ use agent_framework_core::{AgentExt, BoxFuture, Run, Session, Tool, ToolSource, 
 use agent_framework_testkit::{FakeClient, in_time, tool};
 use tokio::sync::{Mutex as AsyncMutex, Notify};
 
-type Events = Arc<Mutex<Vec<String>>>;
+pub(super) type Events = Arc<Mutex<Vec<String>>>;
 
 fn named(name: &str) -> Tool {
     tool(name, &[], |_| "ok".to_owned())
@@ -17,16 +17,16 @@ fn named(name: &str) -> Tool {
 
 /// A server with these tools. It writes down when it opens and closes.
 #[derive(Clone, Default)]
-struct Server {
+pub(super) struct Server {
     name: &'static str,
     tools: Vec<Tool>,
     events: Events,
-    fails: Arc<AtomicBool>,
+    pub(super) fails: Arc<AtomicBool>,
     is_open: Arc<AtomicBool>,
 }
 
 impl Server {
-    fn new(name: &'static str, tools: &[&str]) -> Self {
+    pub(super) fn new(name: &'static str, tools: &[&str]) -> Self {
         Self {
             name,
             tools: tools.iter().map(|name| named(name)).collect(),
@@ -34,7 +34,7 @@ impl Server {
         }
     }
 
-    fn logs_to(mut self, events: &Events) -> Self {
+    pub(super) fn logs_to(mut self, events: &Events) -> Self {
         self.events = Arc::clone(events);
         self
     }
@@ -116,28 +116,6 @@ async fn test_agent_close_cleans_up_mcp_tool_opened_during_run() {
     assert_eq!(*events.lock().unwrap(), ["lazy.enter"]);
     agent.close().await.unwrap();
     assert_eq!(*events.lock().unwrap(), ["lazy.enter", "lazy.exit"]);
-}
-
-/// Sources open in their order and close in the reverse order. After a failure the open ones are closed.
-#[tokio::test]
-async fn sources_open_in_order_and_close_after_a_failure() {
-    let events = Events::default();
-    let first = Server::new("first", &[]).logs_to(&events);
-    let second = Server::new("second", &[]).logs_to(&events);
-    second.fails.store(true, Ordering::SeqCst);
-    let agent = agent(&FakeClient::default(), [first, second.clone()]);
-    let error = agent.open().await.unwrap_err();
-    assert_eq!(error.message(), "MCP entry failed");
-    let take = || std::mem::take(&mut *events.lock().unwrap());
-    assert_eq!(take(), ["first.enter", "second.enter", "first.exit"]);
-    second.fails.store(false, Ordering::SeqCst);
-    agent.open().await.unwrap();
-    agent.close().await.unwrap();
-    agent.close().await.unwrap();
-    assert_eq!(
-        take(),
-        ["first.enter", "second.enter", "second.exit", "first.exit"]
-    );
 }
 
 /// A server whose tools depend on the person of the run. It connects one time, also when two runs start at the same time.

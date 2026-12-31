@@ -76,6 +76,9 @@ impl WorkflowState {
     ///
     /// The checkpoints stay in memory, for the 1000 conversations that were used last. A person with
     /// many of them loses the own old ones, and not the ones of others. See [`checkpoints`](Self::checkpoints).
+    ///
+    /// A conversation is never forgotten while its turn is open. So there can be more than 1000, at most one more for each open turn.
+    /// The next new conversation after these turns removes the ones too many. The server must limit how many turns are open.
     pub fn new<F>(name: impl Into<Arc<str>>, make: impl Fn() -> F + Send + Sync + 'static) -> Self
     where
         F: Future<Output = Result<Workflow>> + Send + 'static,
@@ -88,7 +91,11 @@ impl WorkflowState {
             name: name.into(),
             make: Arc::new(Box::new(move || Box::pin(make()))),
             first: OnceCell::new(),
-            places: Places::Memory(Box::new(Shelf::new(limits).shared_by(owner_of))),
+            places: Places::Memory(Box::new(
+                Shelf::new(limits)
+                    .shared_by(owner_of)
+                    .keeping(|storage| Arc::strong_count(storage) > 1),
+            )),
             turns: Turns::default(),
         }))
     }
@@ -176,13 +183,14 @@ impl WorkflowState {
     pub async fn open(&self, key: &SessionKey, stop: &StopToken) -> Result<OpenWorkflow> {
         let work = async {
             let turn = self.0.turns.wait(key).await;
-            self.resume(self.place(key)?, turn, stop).await
+            self.resume(key, self.place(key)?, turn, stop).await
         };
         unless_stopped(stop, work).await
     }
 
     async fn resume(
         &self,
+        key: &SessionKey,
         storage: Arc<dyn CheckpointStorage>,
         turn: TurnGuard,
         stop: &StopToken,
@@ -224,6 +232,8 @@ impl WorkflowState {
                 storage,
                 earlier,
                 stop: stop.clone(),
+                state: self.clone(),
+                key: key.clone(),
                 _turn: turn,
             });
         }
@@ -280,7 +290,18 @@ pub struct OpenWorkflow {
     storage: Arc<dyn CheckpointStorage>,
     earlier: Option<WorkflowResult>,
     stop: StopToken,
+    state: WorkflowState,
+    key: SessionKey,
     _turn: TurnGuard,
+}
+
+impl Drop for OpenWorkflow {
+    /// The end is a use too. Else the conversation with the longest turn is the first one that the next new conversation pushes out.
+    fn drop(&mut self) {
+        if let Places::Memory(shelf) = &self.state.0.places {
+            shelf.get(&self.key);
+        }
+    }
 }
 
 impl fmt::Debug for OpenWorkflow {

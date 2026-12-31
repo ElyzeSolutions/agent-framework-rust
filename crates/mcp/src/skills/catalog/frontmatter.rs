@@ -6,7 +6,7 @@
 use std::borrow::Cow;
 
 use agent_framework_core::types::JsonMap;
-use saphyr_parser::{Event, Parser, ScalarStyle, StrInput, Tag};
+use saphyr_parser::{Event, Parser, ScalarStyle, ScanError, StrInput, Tag};
 use serde_json::Value;
 
 /// The most levels, with the metadata itself as the first one.
@@ -26,7 +26,7 @@ pub(super) fn read(document: &str) -> Result<JsonMap, String> {
     let metadata = reader.mapping(1)?;
     // A second document must not be ignored.
     while let Some(event) = reader.0.next_event() {
-        let (event, _) = event.map_err(|error| error.to_string())?;
+        let (event, _) = event.map_err(|error| reason(&error))?;
         if !matches!(event, Event::DocumentEnd | Event::StreamEnd) {
             return Err("SKILL.md has more than one YAML document in its frontmatter.".into());
         }
@@ -71,7 +71,7 @@ impl<'a> Reader<'a> {
     fn next(&mut self) -> Result<Event<'a>, String> {
         match self.0.next_event() {
             Some(Ok((event, _))) => Ok(event),
-            Some(Err(error)) => Err(error.to_string()),
+            Some(Err(error)) => Err(reason(&error)),
             None => Err("the YAML ends too early".into()),
         }
     }
@@ -134,11 +134,22 @@ const NO_KEY: &str = "Skill frontmatter requires string keys and does not suppor
 
 fn check_depth(depth: usize) -> Result<(), String> {
     if depth > MAX_DEPTH {
-        return Err(format!(
-            "Skill frontmatter exceeds the maximum nesting depth of {MAX_DEPTH}."
-        ));
+        return Err(too_deep());
     }
     Ok(())
+}
+
+fn too_deep() -> String {
+    format!("Skill frontmatter exceeds the maximum nesting depth of {MAX_DEPTH}.")
+}
+
+/// The parser looks ahead and has its own limit, which is higher. An author must see only one limit.
+fn reason(error: &ScanError) -> String {
+    let text = error.to_string();
+    if text.contains("recursion limit") {
+        return too_deep();
+    }
+    text
 }
 
 /// Zero says that there is no anchor.

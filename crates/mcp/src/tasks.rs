@@ -13,7 +13,7 @@ use crate::link::{McpHost, McpLink, McpRequest, in_time};
 use crate::questions;
 
 /// The time between two polls when the server names none.
-const DEFAULT_INTERVAL: u64 = 1000;
+const DEFAULT_INTERVAL: i64 = 1000;
 
 /// How the client follows a call that the server runs as a task.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,6 +69,12 @@ impl TaskOptions {
                 "max_interval must be between 1 millisecond and 49 days.",
             ));
         }
+        let (low, high) = self.range();
+        if low > high {
+            return Err(wrong_setting(
+                "There must be a whole millisecond between min_interval and max_interval.",
+            ));
+        }
         if self.max_stuck_polls == 0 {
             return Err(wrong_setting("max_stuck_polls must be positive."));
         }
@@ -79,10 +85,10 @@ impl TaskOptions {
     }
 
     /// The limits in whole milliseconds. The lower one is rounded up and the upper one down.
-    fn range(&self) -> (u64, u64) {
+    fn range(&self) -> (i64, i64) {
         let low = self.min_interval.as_nanos().div_ceil(1_000_000);
         let high = self.max_interval.as_millis();
-        let number = |millis: u128| u64::try_from(millis).unwrap_or(u64::MAX);
+        let number = |millis: u128| i64::try_from(millis).unwrap_or(i64::MAX);
         (number(low), number(high))
     }
 }
@@ -170,7 +176,7 @@ async fn poll(
                      through {high} milliseconds."
                 )));
             }
-            tokio::time::sleep(Duration::from_millis(interval)).await;
+            tokio::time::sleep(Duration::from_millis(interval.unsigned_abs())).await;
         }
         is_first = false;
         let mut state = send(McpRequest::GetTask { id: id.to_owned() }).await?;
@@ -233,6 +239,9 @@ async fn poll(
     }
 }
 
-fn interval(state: &JsonMap) -> Option<u64> {
-    state.get("pollIntervalMs")?.as_u64()
+/// The time between two polls that the server names. It can be negative, and then it is an error of the server.
+fn interval(state: &JsonMap) -> Option<i64> {
+    let millis = state.get("pollIntervalMs")?;
+    let too_long = || millis.as_u64().map(|_| i64::MAX);
+    millis.as_i64().or_else(too_long)
 }

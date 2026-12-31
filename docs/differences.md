@@ -118,6 +118,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - Spaces at the ends of a file name stay, as in .NET. Python takes them away, so ` report.txt` in a list leads to `report.txt`.
 - A name on the disk that a path cannot reach, for example one with a `\` on Unix, is not in a list and not in a search. In Python its path
   leads to another file.
+- A file is opened folder by folder, and no step follows a link, so nobody can exchange a folder in the middle of a call. On Windows the
+  folders on the way stay open for that. Only an empty folder can become a junction there while it is open. Python checks the path and
+  then opens it.
 
 ## Mem0
 
@@ -862,6 +865,10 @@ is not finished, and a new version can change it.
 
 - On Windows, a path that ends with a dot names no program, as in .NET. Windows drops the dot, and then another file can start. Python
   accepts the path.
+- On Windows, the programs of Claude Code and GitHub Copilot are found only as an `.exe`. Python also finds the script `.cmd` that npm
+  makes. Windows runs such a script with `cmd`, which reads some letters of an argument as a command. The path of the program can be given.
+- On Windows, a stop ends such a program and all that it started at once, because there is no signal that asks it to end. They are in
+  one job, so nothing stays when the first program has ended already.
 
 **Answers and updates**
 

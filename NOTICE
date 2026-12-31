@@ -27,7 +27,7 @@ agent-framework-durable-extension
 
 dotnet/extensions, Microsoft.Extensions.AI
   https://github.com/dotnet/extensions
-  Tag v11.0.1, revision 1e8c914
+  Tag v11.1.0, revision ec513f2
   Copyright (c) .NET Foundation. MIT License, licenses/dotnet-extensions.txt
 
 azure-sdk-for-python, azure-ai-contentunderstanding

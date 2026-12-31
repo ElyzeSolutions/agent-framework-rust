@@ -23,6 +23,9 @@ mod completion_streams;
 mod completions;
 mod confirmed_calls;
 mod credentials;
+#[path = "../common/decisions.rs"]
+mod decisions;
+mod decisions_api;
 #[path = "../common/embeddings.rs"]
 mod embeddings;
 mod embeddings_api;

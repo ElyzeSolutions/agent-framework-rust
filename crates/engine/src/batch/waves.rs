@@ -57,7 +57,10 @@ impl Run {
             context: self.tool_context(),
         });
         let tracks: Vec<Arc<Track>> = calls.iter().map(|_| Arc::default()).collect();
-        let mut failure = self.announce_answered(&answered, &calls).await.err();
+        let mut failure = self.announce_session().await.err();
+        if failure.is_none() {
+            failure = self.announce_answered(&answered, &calls).await.err();
+        }
         if failure.is_none() {
             failure = self
                 .refuse_calls_without_place(&mut waiting, &mut calls)

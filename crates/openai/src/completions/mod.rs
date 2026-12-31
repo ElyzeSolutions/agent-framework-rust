@@ -12,6 +12,7 @@ mod messages;
 mod options;
 mod parts;
 mod tools;
+mod unknown;
 mod usage;
 
 use std::fmt;

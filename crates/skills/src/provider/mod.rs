@@ -102,6 +102,12 @@ impl SkillsProvider {
         }
     }
 
+    /// The source of the skills, for example to name them on a public card.
+    #[must_use]
+    pub fn source(&self) -> Arc<dyn SkillsSource> {
+        Arc::clone(&self.source)
+    }
+
     /// Sets the id, for an agent with two providers of skills. An empty text gives the usual id.
     #[must_use]
     pub fn with_id(mut self, id: impl Into<String>) -> Self {

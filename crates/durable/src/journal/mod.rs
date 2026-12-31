@@ -168,7 +168,9 @@ impl Journal {
     /// # Errors
     /// The store does not answer.
     pub async fn forget_session(&self, session: &str, end: SystemTime) -> Result<()> {
-        self.store.remove_session(session, end + self.keep).await
+        self.store
+            .remove_session(session, after(end, self.keep))
+            .await
     }
 
     pub(crate) fn now(&self) -> SystemTime {

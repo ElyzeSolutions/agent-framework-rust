@@ -329,5 +329,8 @@ async fn the_longest_times_are_only_very_long() {
         turn.finish(json!(1)).await.unwrap();
         let claim = journal.claim(&key()).await.unwrap();
         assert!(matches!(claim, Claim::Finished(answer) if answer == json!(1)));
+        let session = "@dafx-writer@k1";
+        journal.forget_session(session, clock.wall()).await.unwrap();
+        ours(journal.claim(&key()).await.unwrap());
     }
 }

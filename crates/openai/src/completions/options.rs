@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use crate::request::format::{only_schema, typed};
 use crate::request::item::not_empty;
 use crate::request::options::set;
+use crate::request::tools::mode_name;
 use crate::request::wrong;
 
 /// Keys of open options that are not fields of this API, or that the client writes itself.
@@ -83,33 +84,30 @@ fn number(bias: f64) -> Value {
 }
 
 /// A choice between tools means nothing without tools, and the service refuses it.
+///
+/// `listed`: the allowed tools, for a service that has a field for them. `None`: there is no list, or only these tools go out.
 pub(super) fn add_choice(
     fields: &mut JsonMap,
     choice: Option<&ToolChoice>,
+    listed: Option<Vec<Value>>,
     has_tools: bool,
-) -> Result<()> {
+) {
     if !has_tools {
         fields.remove("parallel_tool_calls");
         fields.remove("tool_choice");
-    } else if let Some(choice) = choice {
-        choice.validate()?;
-        let mode = match choice.mode {
-            ToolMode::Auto => "auto",
-            ToolMode::Required => "required",
-            ToolMode::None => "none",
-        };
-        if choice.function.is_none() && choice.allowed.is_some() {
-            tracing::warn!(
-                "the Chat Completions API cannot limit a choice to some of the tools, so the model can use all of them"
-            );
-        }
-        let choice = match &choice.function {
-            Some(name) => json!({"type": "function", "function": {"name": name}}),
-            None => mode.into(),
-        };
-        fields.insert("tool_choice".to_owned(), choice);
+        return;
     }
-    Ok(())
+    let Some(choice) = choice else { return };
+    let mode = mode_name(choice.mode());
+    let choice = match (choice.function_name(), listed) {
+        (Some(name), _) => json!({"type": "function", "function": {"name": name}}),
+        (None, Some(tools)) if tools.is_empty() => mode_name(ToolMode::None).into(),
+        (None, Some(tools)) => {
+            json!({"type": "allowed_tools", "allowed_tools": {"mode": mode, "tools": tools}})
+        }
+        (None, None) => mode.into(),
+    };
+    fields.insert("tool_choice".to_owned(), choice);
 }
 
 /// The form of the answer: the field `response_format`.

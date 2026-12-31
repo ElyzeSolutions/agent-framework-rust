@@ -121,7 +121,7 @@ async fn test_invalidated_final_no_tool_response_preserves_prior_continuation() 
         let requests = client.requests();
         assert_eq!(requests.len(), 2);
         let choice = requests[1].options.tool_choice.as_ref().unwrap();
-        assert_eq!(choice.mode, ToolMode::None);
+        assert_eq!(choice.mode(), ToolMode::None);
         assert_eq!(local.call_count(), 1);
         assert_eq!(session.get::<Value>(keys::BUDGET).unwrap(), None);
         assert_eq!(session.service_id(), Some(json!("valid-continuation")));

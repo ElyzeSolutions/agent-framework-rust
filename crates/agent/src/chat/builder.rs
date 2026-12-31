@@ -246,9 +246,6 @@ impl ChatAgentBuilder {
         self.settings.tool_values.extend(more);
         let options = &mut self.settings.options;
         options.validate()?;
-        if let Some(choice) = &options.tool_choice {
-            choice.validate()?;
-        }
         let mut tools = Vec::new();
         join_tools(&mut tools, &options.tools)?;
         options.tools = tools;

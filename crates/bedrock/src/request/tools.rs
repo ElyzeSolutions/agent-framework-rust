@@ -1,22 +1,22 @@
 //! The field `toolConfig`.
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{Tool, ToolChoice, ToolMode, ToolRunner};
+use agent_framework_core::{ChatOptions, Tool, ToolChoice, ToolMode, ToolRunner};
 use serde_json::{Value, json};
 
 use crate::object;
 
 /// The tools and the choice between them. `None`: the request has no tools.
-pub(super) fn config(tools: &[Tool], choice: Option<&ToolChoice>) -> Result<Option<Value>> {
-    if let Some(choice) = choice {
-        choice.validate()?;
-        if choice.allowed.is_some() {
-            tracing::warn!(
-                "allowed_tools is not supported by Bedrock; the setting will be ignored"
-            );
-        }
-    }
-    let mode = choice.map(|choice| choice.mode);
+///
+/// The service cannot choose between some of the tools. So it gets only the allowed ones.
+pub(super) fn config(options: &ChatOptions) -> Result<Option<Value>> {
+    let allowed = options.allowed_tools();
+    let tools: Vec<_> = (options.tools.iter())
+        .filter(|tool| allowed.has(tool))
+        .collect();
+    allowed.check(tools.is_empty())?;
+    let choice = options.tool_choice.as_ref();
+    let mode = choice.map(ToolChoice::mode);
     if tools.is_empty() && mode == Some(ToolMode::Required) {
         let text = "tool_choice='required' requires at least one tool to be configured, but no tools were provided.";
         return Err(Error::new(ErrorKind::InvalidValue, text));
@@ -25,9 +25,9 @@ pub(super) fn config(tools: &[Tool], choice: Option<&ToolChoice>) -> Result<Opti
     if tools.is_empty() || mode == Some(ToolMode::None) {
         return Ok(None);
     }
-    let tools: Vec<_> = tools.iter().map(tool).collect();
+    let tools: Vec<_> = tools.into_iter().map(tool).collect();
     let mut config = object([("tools", tools.into())]);
-    let choice = match (mode, choice.and_then(|choice| choice.function.as_deref())) {
+    let choice = match (mode, choice.and_then(|choice| choice.function_name())) {
         (None | Some(ToolMode::None), _) => return Ok(Some(config)),
         (Some(ToolMode::Auto), _) => json!({"auto": {}}),
         (Some(ToolMode::Required), None) => json!({"any": {}}),

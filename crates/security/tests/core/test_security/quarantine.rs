@@ -398,7 +398,7 @@ mod test_quarantine_client {
         assert_eq!(user.role.as_str(), "user");
         assert!(user.text().contains("Summarize this email"));
         assert!(request.options.tools.is_empty());
-        assert_eq!(request.options.tool_choice.unwrap().mode, ToolMode::None);
+        assert_eq!(request.options.tool_choice.unwrap().mode(), ToolMode::None);
         assert!(request.call.values.all_json().is_empty());
     }
 

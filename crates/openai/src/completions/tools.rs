@@ -3,7 +3,7 @@
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{Tool, ToolRunner, ToolSpec};
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::CompletionDialect;
 use crate::request::JsonText;
@@ -35,19 +35,19 @@ struct Definition<'a> {
 ///
 /// The order is the order of the program, because each change of it costs the prompt cache. This API cannot hide or group tools, so
 /// the model sees all of them.
-pub(super) fn write(
-    tools: &[Tool],
+pub(super) fn write<'a>(
+    tools: impl Iterator<Item = &'a Tool>,
     functions: &Functions,
     dialect: &dyn CompletionDialect,
     has_web_search: bool,
 ) -> Result<(Vec<JsonText>, Option<JsonMap>)> {
-    let mut out = Vec::with_capacity(tools.len());
+    let mut out = Vec::with_capacity(tools.size_hint().0);
     let mut search = None;
     for tool in tools {
         match tool.runner() {
             ToolRunner::Service(json) => {
                 let mut json = dialect.service_tool(JsonMap::clone(json))?;
-                if json.get("type").and_then(Value::as_str) != Some(WEB_SEARCH) {
+                if !has_type(&json, WEB_SEARCH) {
                     out.push(JsonText::new(&json)?);
                 } else if has_web_search {
                     json.remove("type");
@@ -60,6 +60,36 @@ pub(super) fn write(
         }
     }
     Ok((out, search))
+}
+
+/// How the list of allowed tools names a tool.
+pub(super) fn named(tool: &Tool) -> Value {
+    match tool.runner() {
+        ToolRunner::Service(json) => named_json(json),
+        _ => reference("function", tool.name()),
+    }
+}
+
+/// The same for a tool in the form of the service.
+pub(super) fn named_json(tool: &JsonMap) -> Value {
+    let kind = tool.get("type").and_then(Value::as_str);
+    let kind = kind.unwrap_or("function");
+    let inner = tool.get(kind).unwrap_or(&Value::Null);
+    let name = inner.get("name").or_else(|| tool.get("name"));
+    reference(kind, name.and_then(Value::as_str).unwrap_or_default())
+}
+
+fn reference(kind: &str, name: &str) -> Value {
+    json!({"type": kind, (kind): {"name": name}})
+}
+
+/// True for the search on the web, which is no tool in this API.
+pub(super) fn is_web_search(tool: &Tool) -> bool {
+    matches!(tool.runner(), ToolRunner::Service(json) if has_type(json, WEB_SEARCH))
+}
+
+fn has_type(tool: &JsonMap, kind: &str) -> bool {
+    tool.get("type").and_then(Value::as_str) == Some(kind)
 }
 
 /// The schema goes out as the tool has it.

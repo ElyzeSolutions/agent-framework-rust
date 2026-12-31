@@ -1,7 +1,7 @@
 //! The order of the steps of a run.
 
 use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Content, Result};
-use agent_framework_core::{CallPurpose, Emitter, FinalReason, ToolChoice, ToolMode};
+use agent_framework_core::{CallPurpose, Emitter, FinalReason, ToolChoice};
 
 use crate::approvals::{Held, Start};
 use crate::batch::classify::{Sorted, classify_new, find};
@@ -190,11 +190,6 @@ impl Run {
     /// use holds for the whole run.
     fn reset_required_choice(&mut self) {
         let choice = self.options.tool_choice.take();
-        self.options.tool_choice = match choice {
-            Some(choice) if choice.mode == ToolMode::Required => {
-                choice.allowed.map(|names| ToolChoice::AUTO.only(names))
-            }
-            other => other,
-        };
+        self.options.tool_choice = choice.and_then(ToolChoice::after_call);
     }
 }

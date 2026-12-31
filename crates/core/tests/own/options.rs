@@ -1,23 +1,26 @@
 //! Limits of the options that no test of Python covers.
 
 use agent_framework_core::embedding::{EmbeddingClientInfo, EmbeddingOptions};
-use agent_framework_core::types::JsonMap;
+use agent_framework_core::types::{ErrorKind, JsonMap};
 use agent_framework_core::{
-    ArgumentError, ChatOptions, Instructions, ToolChoice, ToolError, Values,
+    ArgumentError, ChatOptions, Instructions, Tool, ToolChoice, ToolError, Values,
 };
 use serde_json::json;
 
-/// Python reads all of these in the same way.
+/// Python reads all of these in the same way, besides the function that is not one of the allowed tools.
 #[test]
 fn a_tool_choice_can_name_no_function() {
     let read = |json| ToolChoice::from_json(&json);
     let any = read(json!({"mode": "required", "required_function_name": null}));
     assert_eq!(any.unwrap(), Some(ToolChoice::REQUIRED));
-    let both = json!({"mode": "required", "required_function_name": "f", "allowed_tools": ["g"]});
+    let both =
+        json!({"mode": "required", "required_function_name": "f", "allowed_tools": ["g", "f"]});
     assert_eq!(read(both.clone()).unwrap().unwrap().to_json(), both);
     for wrong in [
         json!({"mode": "auto", "required_function_name": null}),
         json!({"mode": "auto", "allowed_tools": null}),
+        json!({"mode": "required", "required_function_name": "f", "allowed_tools": ["g"]}),
+        json!({"mode": "required", "required_function_name": "f", "allowed_tools": []}),
         json!({"mode": null}),
         json!({}),
         json!([]),
@@ -26,6 +29,89 @@ fn a_tool_choice_can_name_no_function() {
     ] {
         assert!(read(wrong.clone()).is_err(), "{wrong}");
     }
+}
+
+/// "Exactly `f`" and "only `g`" exclude each other, so nobody can make such a choice.
+#[test]
+fn a_tool_choice_cannot_contradict_itself() {
+    let f = ToolChoice::function("f");
+    assert_eq!(
+        f.clone().only(["g", "f"]).unwrap().function_name(),
+        Some("f")
+    );
+    for wrong in [
+        f.clone().only(["g"]),
+        f.only([""; 0]),
+        ToolChoice::NONE.only(["f"]),
+        ToolChoice::NONE.only([""; 0]),
+    ] {
+        assert_eq!(wrong.unwrap_err().kind(), ErrorKind::Content);
+    }
+}
+
+/// The model must call a tool one time only. What it may not use, it may not use later either.
+#[test]
+fn the_list_of_a_choice_stays_after_the_call() {
+    let only = |choice: ToolChoice| choice.only(["f", "g"]).unwrap();
+    for (before, after) in [
+        (ToolChoice::AUTO, Some(ToolChoice::AUTO)),
+        (ToolChoice::NONE, Some(ToolChoice::NONE)),
+        (ToolChoice::REQUIRED, None),
+        (ToolChoice::function("f"), None),
+        (only(ToolChoice::AUTO), Some(only(ToolChoice::AUTO))),
+        (only(ToolChoice::REQUIRED), Some(only(ToolChoice::AUTO))),
+        (
+            only(ToolChoice::function("f")),
+            Some(only(ToolChoice::AUTO)),
+        ),
+    ] {
+        assert_eq!(before.after_call(), after);
+    }
+}
+
+/// A service gives its own tools other names than a function has.
+#[test]
+fn a_list_finds_the_tools_of_a_service() {
+    let names = ["f", "raw", "web_search", "docs", "googleSearch", "spec"];
+    let options = ChatOptions {
+        tool_choice: Some(ToolChoice::REQUIRED.only(names).unwrap()),
+        ..ChatOptions::default()
+    };
+    let allowed = options.allowed_tools();
+    let service = |json: serde_json::Value| Tool::service(json.as_object().unwrap().clone());
+    let function = |name: &str| Tool::declaration(name, "", json!({}));
+    for (tool, expected) in [
+        (function("f"), true),
+        (function("other"), false),
+        (
+            service(json!({"type": "function", "function": {"name": "raw"}})),
+            true,
+        ),
+        (
+            service(json!({"type": "function", "function": {"name": "x"}})),
+            false,
+        ),
+        (service(json!({"type": "custom", "name": "raw"})), true),
+        (service(json!({"type": "web_search"})), true),
+        (service(json!({"type": "web_search", "name": "x"})), false),
+        (
+            service(json!({"type": "mcp", "server_label": "docs"})),
+            true,
+        ),
+        (service(json!({"type": "mcp", "server_label": "x"})), false),
+        (service(json!({"googleSearch": {}})), true),
+        (service(json!({"toolSpec": {"name": "spec"}})), true),
+        (service(json!({"a": 1, "b": 2})), false),
+    ] {
+        assert_eq!(allowed.has(&tool), expected, "{tool:?}");
+        assert!(ChatOptions::default().allowed_tools().has(&tool));
+    }
+    assert!(allowed.check(false).is_ok());
+    assert_eq!(
+        allowed.check(true).unwrap_err().kind(),
+        ErrorKind::InvalidValue
+    );
+    assert!(ChatOptions::default().allowed_tools().check(true).is_ok());
 }
 
 /// A value that is set counts, also when it is zero or an empty list. An empty map says nothing.

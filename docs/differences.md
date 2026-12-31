@@ -18,6 +18,12 @@ This file lists what this version does in another way on purpose.
 - A tool whose schema is not a JSON object is an error when a run takes the tool. In Python it is an error when the tool is made.
 - `ChatOptions::to_json` and `from_json` save the options, as in .NET. The tools are not in the JSON. A name that is not known is an
   error, so that a mistake in a file is seen. In Python the options are a plain dictionary.
+- A tool choice cannot contradict itself. "Exactly this function" with a list of allowed tools that does not have it is an error when the
+  choice is made or read. Python takes it, and each client decides which of the two counts.
+- A list of allowed tools holds for every model client. A service with a field for the list gets the list, and each other service gets only
+  the allowed tools. Python drops the list for Anthropic, Bedrock and OpenAI Chat Completions, so the model can call every tool. A tool that
+  the service runs is in the list with its name, the label of its server, or its type, for example `web_search`.
+- A required call is an error before something is sent, when the list allows none of the tools of the request.
 - After a required call, the model decides again, and the list of the tools that it may use stays. Python forgets the whole choice, so
   the next answer can call a tool that the program did not allow. Without a list, no choice goes to the service, as in Python and .NET.
 
@@ -312,6 +318,11 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   `test_streaming_completed_text_without_annotations_emits_no_content`. Here they send the text first and then its end, and still prove that
   nothing is shown twice.
 
+**Allowed tools**
+
+- The list names a tool of the service by its type, and an MCP server by its label. Python writes each name as a function.
+- An empty list goes out as the choice `none`.
+
 ## Names and marks for the services
 
 - The framework calls itself `agent-framework-rust` with its version. The list of features and their numbers are the ones of Python.
@@ -338,6 +349,7 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 **Requests**
 
 - Each field of the Converse API can stand in `ChatOptions::extra`. It wins over the field of the client.
+- When a program allows only some tools, the service gets only these. When it allows none, the request is the one for the choice `none`.
 - A tool result with a number, a boolean or a text goes out as text, also inside of a list. The service refuses it as JSON.
 - Empty texts and empty tool descriptions are left out. The service refuses them.
 - A conversation with tool calls works without tools. When the program gives no tools, the request names the ones of the history. With the
@@ -392,6 +404,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - The option `instruction_role` does not exist. Python keeps it and never uses it in this client.
 - A strict schema with an object that is open on purpose is an error before something is sent, as in the Responses client. The service
   refuses such a schema.
+- OpenAI gets all tools and the list of the allowed ones in the field `allowed_tools`, so the prompt cache stays valid. The address decides:
+  `api.openai.com` or a region of it. Azure and each other service get only the allowed tools.
 
 **Answers**
 
@@ -774,6 +788,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
   inner object that is open on purpose is an error that names the place.
 - When there are more than four marks for the prompt cache, the last cache points of the messages count.
 - When a tool is hidden until the model searches for it, the client adds the search of the service.
+- When a program allows only some tools, the service gets only these. When it allows none, all tools go out with the choice `none`, because
+  the service refuses calls in the history of a request without tools.
 - Options that the service does not have give a warning.
 - Without credentials for Amazon or Google, the first request fails. The client does not start the login of another program.
 - At Bedrock, the signature, the files of a profile and the correction of a wrong clock are the ones of the Bedrock client.
@@ -783,6 +799,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 
 - An option that Gemini does not have is an error of the client with the name of the option, for example `user` or `logit_bias`. In Python
   the error comes from the library of Google.
+- When a program allows none of the functions, the mode is `NONE`. Python sends an empty list, and for Google an empty list is no limit. A
+  tool that Google runs goes out only when the list has it, because the list of Google is only for functions.
 - An answer that Google cuts and that the client continues is joined without a space. Python can put a space into a word.
 - Images and files in an answer become contents of the framework. Python drops them.
 - The result of a tool that a program sends again goes as an object, as Google asks for it. Python sends a JSON text.
@@ -853,6 +871,8 @@ These layers come from Microsoft.Extensions.AI for .NET. Python does not have th
 - One request makes at most ten image calls. The program can change this.
 - When the service keeps the conversation and the run has other tools, the model makes one call at a time. The service wants the results of
   all calls of an answer at once, but the image functions run here and the other tools run in the run.
+- A list of allowed tools can have `image_generation`. It then allows the image functions. The list stays after the first and after the last
+  image.
 - When an image fails, the model reads that it failed, and the log has only the kind of the error.
 - The values of the run, for example headers, do not go to the image service.
 
@@ -920,6 +940,8 @@ Python has no live sessions. The contract follows .NET; these parts are differen
 - A session is connected when the program gets it. .NET can hand out a session that is not connected yet.
 - The options of a session change when the program sends new ones and when the service confirms them. .NET waits for the
   confirmation, so a tool that the program just sent is unknown for a moment.
+- When a program allows only some tools, the session gets only these. The choice must come together with the tools, because the client
+  cannot take away what the session already has. .NET has no such list.
 - One reader at a time. A second one gets an error, and a later one goes on where the first one stopped. In .NET two readers take
   messages from each other.
 - The end of the connection in order ends the stream. A broken connection is an error, so the program knows that the answer is cut.

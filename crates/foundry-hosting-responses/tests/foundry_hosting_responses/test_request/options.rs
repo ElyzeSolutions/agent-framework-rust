@@ -61,11 +61,11 @@ fn test_response_options_preserve_tool_choice_constraints() {
         (lookup.clone(), ToolChoice::function("lookup")),
         (
             allowed("auto", json!([lookup])),
-            ToolChoice::AUTO.only(["lookup"]),
+            ToolChoice::AUTO.only(["lookup"]).unwrap(),
         ),
         (
             allowed("required", json!([])),
-            ToolChoice::REQUIRED.only([""; 0]),
+            ToolChoice::REQUIRED.only([""; 0]).unwrap(),
         ),
     ] {
         let options = options(json!({"tool_choice": wire}));

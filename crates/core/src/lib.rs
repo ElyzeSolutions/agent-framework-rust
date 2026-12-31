@@ -71,7 +71,7 @@ pub use middleware::{
 };
 pub use observer::{PrefixPart, RunEvent, RunObserver, ToolStatus, Verdict};
 pub use options::{
-    ChatOptions, Instructions, JsonSchemaFormat, ResponseFormat, ToolChoice, ToolMode,
+    AllowedTools, ChatOptions, Instructions, JsonSchemaFormat, ResponseFormat, ToolChoice, ToolMode,
 };
 pub use progress::{Progress, ProgressReader};
 pub use provider::{

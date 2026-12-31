@@ -5,6 +5,7 @@
     reason = "helpers take the result of `json!`, and a reference at each call says nothing"
 )]
 
+mod allowed_tools;
 #[expect(
     dead_code,
     reason = "the tests of the Python package use the rest of these helpers"

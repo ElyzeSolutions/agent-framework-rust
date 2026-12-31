@@ -11,7 +11,7 @@ pub(super) fn check(options: &ChatOptions) -> Result<()> {
         model: _,
         instructions: _,
         tools,
-        tool_choice,
+        tool_choice: _,
         allow_multiple_tool_calls,
         response_format: _,
         temperature,
@@ -62,9 +62,6 @@ pub(super) fn check(options: &ChatOptions) -> Result<()> {
     if *allow_multiple_tool_calls == Some(true) {
         let text = "TypeSafe supports one tool call per request.";
         return Err(wrong_request(text));
-    }
-    if let Some(choice) = tool_choice {
-        choice.validate()?;
     }
     if tools
         .iter()

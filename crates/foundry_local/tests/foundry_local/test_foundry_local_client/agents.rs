@@ -59,7 +59,7 @@ fn ask(
 }
 
 fn automatic() -> [Option<ToolChoice>; 3] {
-    let only = ToolChoice::AUTO.only(["add"]);
+    let only = ToolChoice::AUTO.only(["add"]).unwrap();
     [None, Some(ToolChoice::AUTO), Some(only)]
 }
 

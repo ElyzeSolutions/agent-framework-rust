@@ -7,6 +7,9 @@ use serde_json::Value;
 
 use super::tools;
 
+/// The type of the image tool.
+const KIND: &str = "image_generation";
+
 /// Puts functions in the place of the image tool. `None` when the request has no image tool. With several image tools the options of the
 /// last one count.
 pub(super) fn take_options(options: &mut ChatOptions) -> Result<Option<ImageOptions>> {
@@ -40,7 +43,24 @@ pub(super) fn take_options(options: &mut ChatOptions) -> Result<Option<ImageOpti
         }
     }
     options.tools = all;
+    allow_functions(options)?;
     Ok(Some(found))
+}
+
+/// A list of allowed tools names the image tool by its type. The model only knows the functions in its place.
+fn allow_functions(options: &mut ChatOptions) -> Result<()> {
+    let Some(choice) = &options.tool_choice else {
+        return Ok(());
+    };
+    let names = choice.allowed().unwrap_or_default();
+    if !names.iter().any(|name| name == KIND) {
+        return Ok(());
+    }
+    let others = names.iter().filter(|name| *name != KIND).cloned();
+    let functions = tools::functions().into_iter();
+    let functions = functions.map(|tool| tool.name().to_owned());
+    options.tool_choice = Some(choice.clone().only(others.chain(functions))?);
+    Ok(())
 }
 
 fn json_of(tool: &Tool) -> Option<&JsonMap> {
@@ -48,7 +68,7 @@ fn json_of(tool: &Tool) -> Option<&JsonMap> {
         return None;
     };
     let kind = json.get("type").and_then(Value::as_str);
-    (kind == Some("image_generation")).then_some(json)
+    (kind == Some(KIND)).then_some(json)
 }
 
 fn read(json: &JsonMap) -> ImageOptions {

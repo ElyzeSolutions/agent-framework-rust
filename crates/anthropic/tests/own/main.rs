@@ -5,6 +5,7 @@
     reason = "helpers take the result of `json!`, and a reference at each call says nothing"
 )]
 
+mod allowed_tools;
 #[path = "../common/answers.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod answers;

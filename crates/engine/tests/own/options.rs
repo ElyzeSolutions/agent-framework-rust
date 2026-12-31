@@ -104,7 +104,7 @@ async fn what_the_loop_sets_for_one_request_does_not_stay() {
     let modes = client.requests();
     let modes = modes
         .iter()
-        .map(|one| one.options.tool_choice.as_ref().map(|one| one.mode));
+        .map(|one| one.options.tool_choice.as_ref().map(ToolChoice::mode));
     assert_eq!(modes.collect::<Vec<_>>(), [Some(ToolMode::Required), None]);
 }
 
@@ -114,16 +114,16 @@ async fn the_allowed_tools_stay_after_a_required_call() {
     let named = ToolChoice::function("work");
     for (given, later) in [
         (
-            ToolChoice::REQUIRED.only(["work"]),
-            Some(ToolChoice::AUTO.only(["work"])),
+            ToolChoice::REQUIRED.only(["work"]).unwrap(),
+            Some(ToolChoice::AUTO.only(["work"]).unwrap()),
         ),
         (
-            ToolChoice::REQUIRED.only([""; 0]),
-            Some(ToolChoice::AUTO.only([""; 0])),
+            ToolChoice::REQUIRED.only([""; 0]).unwrap(),
+            Some(ToolChoice::AUTO.only([""; 0]).unwrap()),
         ),
         (
-            ToolChoice::AUTO.only(["work"]),
-            Some(ToolChoice::AUTO.only(["work"])),
+            ToolChoice::AUTO.only(["work"]).unwrap(),
+            Some(ToolChoice::AUTO.only(["work"]).unwrap()),
         ),
         (named, None),
     ] {

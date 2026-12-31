@@ -11,8 +11,11 @@ const FUNCTIONS: &str = "functionDeclarations";
 pub(super) fn add(options: &ChatOptions, is_vertex: bool, fields: &mut JsonMap) -> Result<()> {
     let mut functions = Vec::new();
     let mut tools = Vec::new();
+    let allowed = options.allowed_tools();
     for tool in &options.tools {
         match tool.runner() {
+            // The list of the service is only for functions.
+            ToolRunner::Service(own) if !own.contains_key(FUNCTIONS) && !allowed.has(tool) => {}
             ToolRunner::Service(own) if own.contains_key("type") => {
                 tracing::warn!(
                     tool = tool.name(),
@@ -27,8 +30,12 @@ pub(super) fn add(options: &ChatOptions, is_vertex: bool, fields: &mut JsonMap) 
         tools.insert(0, json!({FUNCTIONS: functions}));
     }
     if let Some(choice) = &options.tool_choice {
-        choice.validate()?;
-        let config = json!({"functionCallingConfig": calling(choice)});
+        let has_function = options.tools.iter().any(|tool| match tool.runner() {
+            ToolRunner::Service(own) => own.contains_key(FUNCTIONS),
+            _ => allowed.has(tool),
+        });
+        allowed.check(!has_function)?;
+        let config = json!({"functionCallingConfig": calling(choice, has_function)});
         fields.insert("toolConfig".to_owned(), config);
     }
     // The Developer API wants to be asked for the calls of its own tools when there are functions too.
@@ -65,13 +72,16 @@ fn has(tools: &[Value], is: impl Fn(&str) -> bool) -> bool {
         .any(|(name, _)| is(name))
 }
 
-fn calling(choice: &ToolChoice) -> Value {
-    let (mode, names) = match (choice.mode, &choice.function, &choice.allowed) {
-        (ToolMode::None, ..) => ("NONE", None),
-        (ToolMode::Auto, _, None) => ("AUTO", None),
-        (ToolMode::Auto, _, Some(names)) => ("VALIDATED", Some(names.clone())),
-        (ToolMode::Required, Some(name), _) => ("ANY", Some(vec![name.clone()])),
-        (ToolMode::Required, None, names) => ("ANY", names.clone()),
+/// `has_function`: the model may call one of the functions. An empty list means "all functions" for the service, so it never goes out.
+fn calling(choice: &ToolChoice, has_function: bool) -> Value {
+    let names = choice.allowed();
+    let (mode, names) = match (choice.mode(), choice.function_name()) {
+        (ToolMode::None, _) => ("NONE", None),
+        (ToolMode::Auto, _) if names.is_none() => ("AUTO", None),
+        (ToolMode::Auto, _) if !has_function => ("NONE", None),
+        (ToolMode::Auto, _) => ("VALIDATED", names.map(<[String]>::to_vec)),
+        (ToolMode::Required, Some(name)) => ("ANY", Some(vec![name.to_owned()])),
+        (ToolMode::Required, None) => ("ANY", names.map(<[String]>::to_vec)),
     };
     match names {
         Some(names) => json!({"mode": mode, "allowedFunctionNames": names}),

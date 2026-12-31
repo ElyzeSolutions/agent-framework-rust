@@ -147,28 +147,33 @@ fn test_tool_choice_required_with_name_sets_allowed_function_names() {
 #[test]
 fn test_tool_choice_auto_with_allowed_tools_uses_validated() {
     let expected = json!({"mode": "VALIDATED", "allowedFunctionNames": ["dummy", "other"]});
-    assert_eq!(calling(ToolChoice::AUTO.only(["dummy", "other"])), expected);
+    assert_eq!(
+        calling(ToolChoice::AUTO.only(["dummy", "other"]).unwrap()),
+        expected
+    );
 }
 
 #[test]
 fn test_tool_choice_auto_with_empty_allowed_tools_uses_validated() {
-    let expected = json!({"mode": "VALIDATED", "allowedFunctionNames": []});
-    assert_eq!(calling(ToolChoice::AUTO.only::<String>([])), expected);
+    // An empty list is the same as no list for Google, so the model could call all functions. Python sends it.
+    let nothing = ToolChoice::AUTO.only([""; 0]).unwrap();
+    assert_eq!(calling(nothing), json!({"mode": "NONE"}));
 }
 
 #[test]
 fn test_tool_choice_required_with_allowed_tools_uses_any() {
     let expected = json!({"mode": "ANY", "allowedFunctionNames": ["dummy"]});
-    assert_eq!(calling(ToolChoice::REQUIRED.only(["dummy"])), expected);
+    assert_eq!(
+        calling(ToolChoice::REQUIRED.only(["dummy"]).unwrap()),
+        expected
+    );
 }
 
 #[test]
 fn test_tool_choice_required_function_name_takes_precedence_over_allowed_tools() {
     let expected = json!({"mode": "ANY", "allowedFunctionNames": ["dummy"]});
-    assert_eq!(
-        calling(ToolChoice::function("dummy").only(["other"])),
-        expected
-    );
+    let both = ToolChoice::function("dummy").only(["other", "dummy"]);
+    assert_eq!(calling(both.unwrap()), expected);
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! Options of a model request.
 
+mod allowed;
 mod choice;
 mod format;
 mod instructions;
@@ -10,6 +11,7 @@ use std::fmt;
 
 use agent_framework_types::{ContinuationToken, Error, ErrorKind, JsonMap, Result};
 
+pub use allowed::AllowedTools;
 pub use choice::{ToolChoice, ToolMode};
 #[cfg(feature = "schema")]
 pub(crate) use format::DATA;

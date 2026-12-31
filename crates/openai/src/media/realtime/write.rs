@@ -1,7 +1,7 @@
 //! Turns the messages of a program into events of the service.
 
-use agent_framework_core::types::{JsonMap, Letters, Result, spaced_json};
-use agent_framework_core::{Tool, ToolRunner};
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, Letters, Result, spaced_json};
+use agent_framework_core::{AllowedTools, Tool, ToolChoice, ToolRunner};
 use agent_framework_media::realtime::{
     AudioFormat, ClientAction, ClientMessage, RealtimeOptions, RealtimeResponseOptions,
     SessionKind, TranscriptionOptions, VoiceDetection,
@@ -11,7 +11,7 @@ use serde_json::Value;
 use super::items;
 use crate::media::connection::body_fields;
 use crate::request::item::Item;
-use crate::request::tools::{choice, sorted};
+use crate::request::tools::{plain_choice, sorted};
 
 /// The event as JSON text.
 pub(super) fn event(message: &ClientMessage) -> Result<String> {
@@ -104,11 +104,11 @@ fn session(options: &RealtimeOptions) -> Result<JsonMap> {
         all.set("instructions", options.instructions.as_deref());
         all.set("max_output_tokens", options.max_output_tokens);
         all.set("output_modalities", modalities(&options.output_modalities));
-        all.set(
-            "tool_choice",
-            options.tool_choice.as_ref().map(choice).transpose()?,
-        );
-        all.set("tools", options.tools.as_deref().map(tools));
+        add_tools(
+            &mut all,
+            options.tool_choice.as_ref(),
+            options.tools.as_deref(),
+        )?;
     }
     all.put("audio", audio);
     Ok(all.finish(&options.extra))
@@ -131,11 +131,11 @@ fn response(options: &RealtimeResponseOptions) -> Result<JsonMap> {
     all.set("instructions", options.instructions.as_deref());
     all.set("max_output_tokens", options.max_output_tokens);
     all.set("output_modalities", modalities(&options.output_modalities));
-    all.set(
-        "tool_choice",
-        options.tool_choice.as_ref().map(choice).transpose()?,
-    );
-    all.set("tools", options.tools.as_deref().map(tools));
+    add_tools(
+        &mut all,
+        options.tool_choice.as_ref(),
+        options.tools.as_deref(),
+    )?;
     let mut metadata = Object::default();
     for (name, value) in &options.metadata {
         metadata.set(name, Some(as_text(value)));
@@ -194,7 +194,22 @@ fn turns(detection: VoiceDetection, is_transcription: bool) -> Value {
         .into()
 }
 
-fn tools(tools: &[Tool]) -> Vec<Value> {
+/// This API cannot choose between some of the tools. So it gets only the allowed ones.
+fn add_tools(all: &mut Object, choice: Option<&ToolChoice>, tools: Option<&[Tool]>) -> Result<()> {
+    let allowed = AllowedTools::new(choice);
+    if allowed.is_limited() && tools.is_none() {
+        let text = "The Realtime API cannot allow only some of the tools that a session has. Send the allowed tools with the choice.";
+        return Err(Error::new(ErrorKind::InvalidValue, text));
+    }
+    let tools = tools.map(|tools| write_tools(tools.iter().filter(|tool| allowed.has(tool))));
+    let is_empty = tools.as_ref().is_some_and(Vec::is_empty);
+    allowed.check(is_empty)?;
+    all.set("tool_choice", choice.map(plain_choice));
+    all.set("tools", tools);
+    Ok(())
+}
+
+fn write_tools<'a>(tools: impl Iterator<Item = &'a Tool>) -> Vec<Value> {
     let write = |tool: &Tool| {
         if let ToolRunner::Service(json) = tool.runner() {
             return Value::Object(JsonMap::clone(json));
@@ -207,5 +222,5 @@ fn tools(tools: &[Tool]) -> Vec<Value> {
             .with("parameters", parameters.collect::<JsonMap>())
             .into()
     };
-    tools.iter().map(write).collect()
+    tools.map(write).collect()
 }

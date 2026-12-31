@@ -88,7 +88,7 @@ async fn a_call_whose_time_passes_in_middleware_is_the_last_one() {
         assert_eq!(request.call.deadline, None);
         assert_eq!(request.call.purpose, CallPurpose::Final(FinalReason::Time));
         let choice = request.options.tool_choice.as_ref().unwrap();
-        assert_eq!(choice.mode, ToolMode::None);
+        assert_eq!(choice.mode(), ToolMode::None);
         assert_eq!((client.calls(), work.call_count()), (1, 0));
         assert_eq!(played.response().text(), BROKE_OUT);
     }
@@ -165,7 +165,7 @@ async fn a_tool_can_ask_for_the_answer() {
         CallPurpose::Final(FinalReason::Requested)
     );
     assert_eq!(
-        last.options.tool_choice.as_ref().unwrap().mode,
+        last.options.tool_choice.as_ref().unwrap().mode(),
         ToolMode::None
     );
     assert_eq!(last.options.tools.len(), 1, "the tools stay in the request");

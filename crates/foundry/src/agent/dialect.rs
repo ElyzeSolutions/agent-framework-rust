@@ -36,7 +36,8 @@ impl Bound {
         }
         let choice = options.tool_choice.as_ref();
         // The framework itself sets `auto`, so it is no wish of the program.
-        let is_choice = choice.is_some_and(|it| it.mode != ToolMode::Auto || it.allowed.is_some());
+        let is_choice =
+            choice.is_some_and(|it| it.mode() != ToolMode::Auto || it.allowed().is_some());
         let ignored: Vec<_> = [
             (is_choice, "tool_choice"),
             (

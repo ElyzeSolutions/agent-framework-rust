@@ -2,7 +2,7 @@
 
 use agent_framework_core::types::{JsonMap, Result, get_property};
 use agent_framework_core::{
-    ChatOptions, Tool, ToolChoice, ToolMode, ToolRunner, ToolSpec, ToolVisibility,
+    AllowedTools, ChatOptions, Tool, ToolMode, ToolRunner, ToolSpec, ToolVisibility,
 };
 use serde_json::Value;
 
@@ -26,12 +26,30 @@ pub(super) struct Written {
     pub(super) shell: Option<String>,
     /// How many tools have a mark for the prompt cache.
     pub(super) marks: usize,
+    /// The program allows none of the tools.
+    is_closed: bool,
 }
 
+/// The service cannot choose between some of the tools. So it gets only the allowed ones.
 pub(super) fn write(options: &ChatOptions) -> Result<Written> {
+    let allowed = options.allowed_tools();
+    let written = allowed_ones(options, &allowed)?;
+    let is_empty = written.tools.is_empty() && written.mcp_servers.is_empty();
+    allowed.check(is_empty)?;
+    if !(is_empty && allowed.is_limited()) {
+        return Ok(written);
+    }
+    // The service refuses calls in the history of a request without tools. So all go out, and the choice "none" closes them.
+    Ok(Written {
+        is_closed: true,
+        ..allowed_ones(options, &AllowedTools::default())?
+    })
+}
+
+fn allowed_ones(options: &ChatOptions, allowed: &AllowedTools<'_>) -> Result<Written> {
     let mut out = Written::default();
     let mut has_hidden = false;
-    for tool in &options.tools {
+    for tool in options.tools.iter().filter(|tool| allowed.has(tool)) {
         let spec = tool.spec();
         match tool.runner() {
             ToolRunner::Service(json) => out.add_service_tool(json),
@@ -50,7 +68,10 @@ pub(super) fn write(options: &ChatOptions) -> Result<Written> {
         Some(Value::Array(tools)) => {
             for tool in tools {
                 let tool = tool.as_object();
-                out.add_service_tool(tool.ok_or_else(|| wrong("A tool must be a mapping."))?);
+                let tool = tool.ok_or_else(|| wrong("A tool must be a mapping."))?;
+                if allowed.has_json(tool) {
+                    out.add_service_tool(tool);
+                }
             }
         }
         Some(_) => return Err(wrong("tools must be a list.")),
@@ -137,41 +158,26 @@ fn mcp_server(json: &JsonMap) -> Value {
 }
 
 /// The choice between the tools. The service has the switch for parallel calls only here.
-pub(super) fn choice(options: &ChatOptions, written: &Written) -> Result<Option<Value>> {
+pub(super) fn choice(options: &ChatOptions, written: &Written) -> Option<Value> {
     let serial = options.allow_multiple_tool_calls.map(|allowed| !allowed);
+    if written.is_closed {
+        let has_tools = !(written.tools.is_empty() && written.mcp_servers.is_empty());
+        return has_tools.then(|| Item::new("none").into());
+    }
     let item = match &options.tool_choice {
-        None if serial.is_none() || written.tools.is_empty() => return Ok(None),
+        None if serial.is_none() || written.tools.is_empty() => return None,
         None => Item::new("auto"),
-        Some(choice) => {
-            choice.validate()?;
-            if choice.allowed.is_some() {
-                tracing::warn!(
-                    "allowed_tools is not supported by Anthropic; the setting will be ignored"
-                );
+        Some(choice) => match (choice.mode(), choice.function_name()) {
+            (ToolMode::None, _) => return Some(Item::new("none").into()),
+            (ToolMode::Auto, _) => Item::new("auto"),
+            (ToolMode::Required, None) => Item::new("any"),
+            (ToolMode::Required, Some(name)) => {
+                let is_shell = written.shell.as_deref() == Some(name);
+                Item::new("tool").with("name", if is_shell { BASH } else { name })
             }
-            match choice {
-                ToolChoice {
-                    mode: ToolMode::None,
-                    ..
-                } => {
-                    return Ok(Some(Item::new("none").into()));
-                }
-                ToolChoice {
-                    mode: ToolMode::Auto,
-                    ..
-                } => Item::new("auto"),
-                ToolChoice { function: None, .. } => Item::new("any"),
-                ToolChoice {
-                    function: Some(name),
-                    ..
-                } => {
-                    let is_shell = written.shell.as_ref() == Some(name);
-                    Item::new("tool").with("name", if is_shell { BASH } else { name })
-                }
-            }
-        }
+        },
     };
-    Ok(Some(item.maybe("disable_parallel_tool_use", serial).into()))
+    Some(item.maybe("disable_parallel_tool_use", serial).into())
 }
 
 /// True when the program itself runs a tool with this name.

@@ -80,7 +80,7 @@ async fn test_max_iterations_makes_final_toolchoice_none_call() {
         .tool_choice
         .as_ref()
         .unwrap();
-    assert_eq!(choice.mode, ToolMode::None);
+    assert_eq!(choice.mode(), ToolMode::None);
 }
 
 #[tokio::test]

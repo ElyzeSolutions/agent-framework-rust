@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Message, Result, Role};
 use agent_framework_core::{
-    ChatClient, ChatOptions, ChatRequest, ChatStream, ClientInfo, Delivery, Emitter, ModelCallInfo,
-    Tool, ToolChoice, ToolMode, ToolRunner,
+    AllowedTools, ChatClient, ChatOptions, ChatRequest, ChatStream, ClientInfo, Delivery, Emitter,
+    ModelCallInfo, Tool, ToolChoice, ToolMode, ToolRunner,
 };
 use agent_framework_media::image::{ImageGenerator, ImageRequest};
 
@@ -168,7 +168,7 @@ impl Work {
                 round::add_results(&mut response, &made);
                 return Ok(joined(before, response));
             }
-            self.prepare_next(&mut request, &response, &made);
+            self.prepare_next(&mut request, &response, &made)?;
             round::hide_calls(&mut response);
             round::add_results(&mut response, &made);
             before = joined(before, response);
@@ -181,7 +181,7 @@ impl Work {
         request: &mut ChatRequest,
         response: &ChatResponse,
         made: &[tools::Made],
-    ) {
+    ) -> Result<()> {
         if let Some(id) = &response.conversation_id {
             // The service has all messages so far.
             request.options.conversation_id = Some(id.clone());
@@ -195,27 +195,37 @@ impl Work {
         request.messages.push(Message::new(Role::TOOL, results));
         let options = &mut request.options;
         // The model did what it had to do. It must be able to answer now.
-        if options
-            .tool_choice
-            .as_ref()
-            .is_some_and(|choice| choice.mode == ToolMode::Required)
-        {
-            options.tool_choice = None;
-        }
+        options.tool_choice = options.tool_choice.take().and_then(ToolChoice::after_call);
         if self.workshop.left == 0 {
             self.is_over = true;
-            let others = options.tools.iter().map(Tool::name);
-            let others: Vec<_> = others.filter(|name| !tools::is_ours(name)).collect();
-            options.tool_choice = Some(if others.is_empty() {
-                ToolChoice::NONE
-            } else {
-                let mut choice = options.tool_choice.take().unwrap_or(ToolChoice::AUTO);
-                let others = others.into_iter().map(str::to_owned);
-                choice.allowed.get_or_insert_with(|| others.collect());
-                choice
-            });
+            options.tool_choice = Some(without_images(options)?);
         }
+        Ok(())
     }
+}
+
+/// The model may use what it could use before, only no images.
+fn without_images(options: &ChatOptions) -> Result<ToolChoice> {
+    let choice = options.tool_choice.as_ref();
+    let allowed = choice.and_then(ToolChoice::allowed);
+    let names: Vec<_> = match allowed {
+        Some(allowed) => allowed.iter().map(String::as_str).collect(),
+        None => options
+            .tools
+            .iter()
+            .filter_map(AllowedTools::name_of)
+            .collect(),
+    };
+    let others: Vec<_> = names
+        .into_iter()
+        .filter(|name| !tools::is_ours(name))
+        .collect();
+    let is_none = choice.is_some_and(|choice| choice.mode() == ToolMode::None);
+    if others.is_empty() || is_none {
+        return Ok(ToolChoice::NONE);
+    }
+    let choice = choice.cloned().unwrap_or(ToolChoice::AUTO);
+    choice.only(others)
 }
 
 /// One answer from the answers of all rounds.

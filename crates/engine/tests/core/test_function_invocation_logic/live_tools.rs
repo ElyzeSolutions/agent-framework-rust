@@ -255,7 +255,7 @@ fn observe(seen: &Arc<Mutex<Vec<Seen>>>) -> impl Middleware<ChatContext> + use<>
     from_fn(move |context: &mut ChatContext, next| {
         let options = &context.request.options;
         let names = options.tools.iter().map(|tool| tool.name().to_owned());
-        let mode = options.tool_choice.as_ref().map(|choice| choice.mode);
+        let mode = options.tool_choice.as_ref().map(ToolChoice::mode);
         let entry = (mode, options.conversation_id.clone(), names.collect());
         requests.lock().unwrap().push(entry);
         Box::pin(async move { next.run(context).await })

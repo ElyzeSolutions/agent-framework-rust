@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use agent_framework_core::types::{ChatResponse, Content, ContentKind, JsonMap, Message};
 use agent_framework_core::{
-    ChatOptions, MiddlewareSet, Session, Tool, ToolCall, ToolContext, ToolError, ToolMode, from_fn,
+    ChatOptions, MiddlewareSet, Session, Tool, ToolCall, ToolChoice, ToolContext, ToolError,
+    ToolMode, from_fn,
 };
 use agent_framework_testkit::{
     FakeClient, Play, Played, answer, contents, kinds, options, restored, results, say,
@@ -241,7 +242,7 @@ async fn test_oauth_mixed_pause_retains_partial_input_and_budget() {
         let requests = client.requests();
         assert_eq!(requests.len(), 2);
         let choice = requests[1].options.tool_choice.as_ref();
-        assert_eq!(choice.unwrap().mode, ToolMode::None);
+        assert_eq!(choice.unwrap().mode(), ToolMode::None);
         let sent: Vec<Message> = requests[1].messages.visible().cloned().collect();
         let texts = results(&sent);
         assert_eq!(texts.iter().map(|(id, _)| *id).collect::<Vec<_>>(), ids);
@@ -306,7 +307,7 @@ async fn test_oauth_consent_with_host_call_and_session_settles_complete_batch_af
         assert_eq!(requests.len(), 2);
         let sent = &requests[1].options;
         assert_eq!(sent.conversation_id.as_deref(), Some("resp_calls"));
-        assert_eq!(sent.tool_choice.as_ref().unwrap().mode, ToolMode::None);
+        assert_eq!(sent.tool_choice.as_ref().unwrap().mode(), ToolMode::None);
         let sent: Vec<Message> = requests[1].messages.visible().cloned().collect();
         assert_eq!(kinds(&sent), ["function_result", "function_result"]);
         let sent = results(&sent);
@@ -359,7 +360,7 @@ async fn test_oauth_consent_reconciles_real_results_and_advances_service_history
         assert_eq!(requests.len(), 2);
         let sent = &requests[1].options;
         assert_eq!(sent.conversation_id.as_deref(), Some("resp_calls"));
-        assert_eq!(sent.tool_choice.as_ref().unwrap().mode, ToolMode::None);
+        assert_eq!(sent.tool_choice.as_ref().unwrap().mode(), ToolMode::None);
         let sent: Vec<Message> = requests[1].messages.visible().cloned().collect();
         let done = results(&sent);
         assert_eq!(done[0], ("completed", "preserved-result"));
@@ -410,7 +411,7 @@ async fn test_oauth_consent_with_multiple_terminal_results_is_a_tool_failure() {
         let requests = client.requests();
         assert_eq!(requests.len(), 2);
         let choice = requests[1].options.tool_choice.as_ref();
-        assert_ne!(choice.map(|choice| choice.mode), Some(ToolMode::None));
+        assert_ne!(choice.map(ToolChoice::mode), Some(ToolMode::None));
         let sent: Vec<Message> = requests[1].messages.visible().cloned().collect();
         let expected = [
             ("completed", "preserved-result"),

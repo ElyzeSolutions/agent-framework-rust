@@ -77,7 +77,7 @@ fn test_raw_foundry_agent_chat_client_warns_when_explicit_tool_control_is_ignore
         assert!(warning.contains("\"tool_choice\""), "{warning}");
         assert!(warning.contains("allow_multiple_tool_calls"), "{warning}");
         let options = ChatOptions {
-            tool_choice: Some(ToolChoice::AUTO.only(["one"])),
+            tool_choice: Some(ToolChoice::AUTO.only(["one"]).unwrap()),
             ..with_tools(vec![function()])
         };
         let (_, warnings) = seen(&preview(is_preview), options);

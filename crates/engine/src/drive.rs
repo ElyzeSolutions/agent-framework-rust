@@ -24,7 +24,10 @@ pub(crate) async fn drive(mut run: Run, out: Out) -> Result<LoopAnswer> {
             run.end_budget();
             run.announce_session().await.map(|()| end)
         }
-        Err(error) => Err(error),
+        Err(error) => {
+            run.forget_refused(&error);
+            Err(error)
+        }
     };
     run.close_record(end.is_ok());
     match end {

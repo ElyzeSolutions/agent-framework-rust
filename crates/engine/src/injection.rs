@@ -6,6 +6,8 @@
 use agent_framework_core::types::{Message, Result};
 use agent_framework_core::{BoxFuture, IntoMessages, MessageSource, Session, keys};
 
+use crate::recovery::left_messages;
+
 /// Puts messages behind the ones that wait already. Two threads can do it at the same time, and no message gets lost.
 ///
 /// # Errors
@@ -21,20 +23,24 @@ pub fn enqueue_messages(session: &Session, messages: impl IntoMessages) -> Resul
     })
 }
 
-/// A copy of the messages that wait.
+/// A copy of the messages that wait. Messages of a run that ended before an answer carried them come first: the next run sends them.
 ///
 /// # Errors
 ///
 /// The session has something else under the name of the waiting messages.
 pub fn pending_messages(session: &Session) -> Result<Vec<Message>> {
-    let waiting = session.get(keys::LATE_MESSAGES)?;
-    Ok(waiting.unwrap_or_default())
+    let mut all = left_messages(session)?;
+    let waiting: Option<Vec<Message>> = session.get(keys::LATE_MESSAGES)?;
+    all.extend(waiting.unwrap_or_default());
+    Ok(all)
 }
 
 /// Gives the waiting messages of a session to a run.
 ///
-/// The run takes them out of the session in the step in which it reads them, so no second run gets them too. When the run fails after
-/// that, its error has them: see [`PartialRun`](agent_framework_core::PartialRun).
+/// The run takes them out of the queue in the step in which it reads them, so no second run gets them too. They stay at another place of
+/// the session until an answer carries them. So nobody has to put them back after a dropped or failed run: the next one sends them
+/// first. Only when the service refuses the request as wrong or as not allowed, they do not come again. The error of a run has them too,
+/// see [`PartialRun`](agent_framework_core::PartialRun).
 #[derive(Debug, Clone)]
 pub struct SessionInbox(Session);
 

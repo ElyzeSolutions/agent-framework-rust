@@ -14,8 +14,7 @@ use serde_json::{Value, json};
 use super::CompletionDialect;
 use super::parts::part;
 use crate::request::calls::{arguments, json_text};
-use crate::request::item::Item;
-use crate::request::item::{fact, is_set};
+use crate::request::item::{Item, fact, is_set};
 use crate::request::parts::{BREAKPOINT, with_breakpoint};
 
 const REASONING: &str = "reasoning_details";

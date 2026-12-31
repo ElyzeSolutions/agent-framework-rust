@@ -44,7 +44,7 @@ pub(crate) fn has_waiting_computer_call(response: &ChatResponse) -> bool {
     contents.any(|content| content.as_computer_call().is_some() && content.user_input_request)
 }
 
-fn is_waiting(content: &Content) -> bool {
+pub(crate) fn is_waiting(content: &Content) -> bool {
     content.user_input_request
         || content.as_function_call().is_some()
         || content.as_approval_request().is_some()
@@ -146,7 +146,7 @@ fn without_arguments(mut content: Content) -> Content {
 }
 
 /// Neighbors for the same role share a message.
-fn by_role(contents: Vec<Content>) -> Vec<(Role, Vec<Content>)> {
+pub(crate) fn by_role(contents: Vec<Content>) -> Vec<(Role, Vec<Content>)> {
     let mut groups: Vec<(Role, Vec<Content>)> = Vec::new();
     for content in contents {
         let is_request = content.as_function_call().is_some() || content.user_input_request;
@@ -163,7 +163,7 @@ fn by_role(contents: Vec<Content>) -> Vec<(Role, Vec<Content>)> {
     groups
 }
 
-fn update(role: Role, contents: Vec<Content>) -> ChatResponseUpdate {
+pub(crate) fn update(role: Role, contents: Vec<Content>) -> ChatResponseUpdate {
     ChatResponseUpdate {
         role: Some(role),
         ..ChatResponseUpdate::new(contents)

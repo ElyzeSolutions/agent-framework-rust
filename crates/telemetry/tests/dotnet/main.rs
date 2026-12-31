@@ -3,6 +3,7 @@
 
 mod logging_agent_tests;
 mod logging_chat_client_tests;
+mod logging_decision_client_tests;
 #[path = "../common/media.rs"]
 mod media;
 mod open_telemetry_agent_tests;

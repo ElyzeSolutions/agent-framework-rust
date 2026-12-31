@@ -30,6 +30,7 @@ mod input;
 #[path = "../common/media.rs"]
 mod media;
 mod media_clients;
+mod offers;
 mod other_service;
 mod prompt_cache;
 mod python_completions;

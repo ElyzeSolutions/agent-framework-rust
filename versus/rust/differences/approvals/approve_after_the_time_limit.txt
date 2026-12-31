@@ -1,0 +1,16 @@
+whole.turns[0].session.state._function_invocation_budget_state._function_result_payload_budget: expected {"limit_bytes":0,"retained_bytes":0}, got nothing
+whole.turns[0].session.state._function_invocation_budget_state.elapsed_seconds: expected nothing, got "<time>"
+whole.turns[0].session.state._function_invocation_budget_state.paused_at: expected nothing, got "<time>"
+whole.turns[0].session.state._function_invocation_budget_state.start_time: expected "<time>", got nothing
+whole.turns[1].session.state.in_memory.messages[2].contents[0].additional_properties._approval_request_id: expected "af-call-<id-1>", got nothing
+whole.turns[2].session.state.in_memory.messages[2].contents[0].additional_properties._approval_request_id: expected "af-call-<id-1>", got nothing
+stream.turns[0].response.messages[0].author_name: expected nothing, got "UnnamedAgent"
+stream.turns[0].session.state._function_invocation_budget_state._function_result_payload_budget: expected {"limit_bytes":0,"retained_bytes":0}, got nothing
+stream.turns[0].session.state._function_invocation_budget_state.elapsed_seconds: expected nothing, got "<time>"
+stream.turns[0].session.state._function_invocation_budget_state.paused_at: expected nothing, got "<time>"
+stream.turns[0].session.state._function_invocation_budget_state.start_time: expected "<time>", got nothing
+stream.turns[1].response.messages[0].author_name: expected nothing, got "UnnamedAgent"
+stream.turns[1].response.messages[1].author_name: expected nothing, got "UnnamedAgent"
+stream.turns[1].session.state.in_memory.messages[2].contents[0].additional_properties._approval_request_id: expected "af-call-<id-1>", got nothing
+stream.turns[2].response.messages[0].author_name: expected nothing, got "UnnamedAgent"
+stream.turns[2].session.state.in_memory.messages[2].contents[0].additional_properties._approval_request_id: expected "af-call-<id-1>", got nothing

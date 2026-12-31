@@ -30,6 +30,8 @@ serde_json.workspace = true
 tokio = { workspace = true, features = ["rt", "sync"] }
 # Reads and writes the frames of a web socket. The connection itself comes from reqwest.
 tokio-tungstenite = { workspace = true, optional = true }
+# A line when an old token stays in use.
+tracing.workspace = true
 # The line between two parts of a form.
 uuid.workspace = true
 

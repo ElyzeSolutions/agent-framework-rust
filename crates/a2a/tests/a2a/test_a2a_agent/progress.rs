@@ -58,7 +58,8 @@ async fn test_streaming_working_update_user_role_mapping() {
     remote.add(done("task-u", &[("art-u", "Done")]));
     let updates = updates_of(&remote).await;
     assert_eq!(texts(&updates), ["User echo", "Done"]);
-    assert_eq!(updates[0].role, Some(OwnRole::USER));
+    // Python takes the role of the other agent. Here it never speaks as the user, see `docs/differences.md`.
+    assert_eq!(updates[0].role, Some(OwnRole::ASSISTANT));
 }
 
 #[tokio::test]

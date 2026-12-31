@@ -21,3 +21,5 @@ mod processes;
 mod sessions;
 #[cfg(unix)]
 mod trees;
+#[cfg(unix)]
+mod trust;

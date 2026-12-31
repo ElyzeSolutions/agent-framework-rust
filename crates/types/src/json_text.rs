@@ -18,40 +18,69 @@ pub enum Letters {
 /// Writes a value as Python's `json.dumps` does. With `sorted`, the keys of all objects are in alphabetical order.
 #[must_use]
 pub fn spaced_json(value: &Value, letters: Letters, sorted: bool) -> String {
+    let style = Style {
+        letters,
+        sorted,
+        comma: ", ",
+        colon: ": ",
+    };
     let mut text = String::new();
-    write_value(&mut text, value, letters, sorted);
+    write_value(&mut text, value, style);
     text
 }
 
-fn write_value(text: &mut String, value: &Value, letters: Letters, sorted: bool) {
+/// The one text of a value, to compare it: sorted keys, no spaces, and only letters of ASCII. Python writes it with
+/// `sort_keys=True, separators=(",", ":")`.
+#[must_use]
+pub fn canonical_json(value: &Value) -> String {
+    let style = Style {
+        letters: Letters::Ascii,
+        sorted: true,
+        comma: ",",
+        colon: ":",
+    };
+    let mut text = String::new();
+    write_value(&mut text, value, style);
+    text
+}
+
+#[derive(Clone, Copy)]
+struct Style {
+    letters: Letters,
+    sorted: bool,
+    comma: &'static str,
+    colon: &'static str,
+}
+
+fn write_value(text: &mut String, value: &Value, style: Style) {
     match value {
         Value::Array(items) => {
             text.push('[');
             for (position, item) in items.iter().enumerate() {
                 if position > 0 {
-                    text.push_str(", ");
+                    text.push_str(style.comma);
                 }
-                write_value(text, item, letters, sorted);
+                write_value(text, item, style);
             }
             text.push(']');
         }
         Value::Object(fields) => {
             let mut fields: Vec<_> = fields.iter().collect();
-            if sorted {
+            if style.sorted {
                 fields.sort_by_key(|(key, _)| *key);
             }
             text.push('{');
             for (position, (key, value)) in fields.into_iter().enumerate() {
                 if position > 0 {
-                    text.push_str(", ");
+                    text.push_str(style.comma);
                 }
-                write_text(text, key, letters);
-                text.push_str(": ");
-                write_value(text, value, letters, sorted);
+                write_text(text, key, style.letters);
+                text.push_str(style.colon);
+                write_value(text, value, style);
             }
             text.push('}');
         }
-        Value::String(string) => write_text(text, string, letters),
+        Value::String(string) => write_text(text, string, style.letters),
         Value::Number(number) => match number.as_f64().filter(|_| number.is_f64()) {
             Some(float) => write_float(text, float, &number.to_string()),
             None => text.push_str(&number.to_string()),

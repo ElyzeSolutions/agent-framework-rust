@@ -2,7 +2,7 @@
 
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use agent_framework_core::types::JsonMap;
 use agent_framework_core::{StopToken, ToolContext};
@@ -216,4 +216,29 @@ async fn values_of_variables_are_not_in_the_debug_text() {
         text.contains("AF_TOKEN") && !text.contains("secret-value"),
         "{text}"
     );
+}
+
+/// The shell ended and left a job. The next command first ends it, and somebody drops this command in the middle.
+#[tokio::test]
+async fn a_run_dropped_while_the_old_shell_ends_leaves_nothing() {
+    let folder = tempdir().unwrap();
+    let tool = tool(options(folder.path()));
+    let job = "(trap '' TERM; echo $(exec sh -c 'echo $PPID') > job; for i in $(seq 200); do sleep 0.1; done) \
+               > /dev/null 2>&1 & (sleep 0.2; kill -9 $$) > /dev/null 2>&1 & true";
+    assert_eq!(tool.run(job, None).await.unwrap().exit_code, 0);
+    let job = id_in(&folder.path().join("job")).await;
+    let start = Instant::now();
+    while tool.session().unwrap().process_id().await.is_some() {
+        assert!(start.elapsed() < Duration::from_secs(10));
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(is_alive(job));
+    let started = tool.run("touch started", None);
+    // The job does not listen, so its end takes two seconds.
+    let started = tokio::time::timeout(Duration::from_millis(500), started).await;
+    assert!(started.is_err());
+    all_end(&[job]).await;
+    assert!(!folder.path().join("started").exists());
+    let result = tool.run("printf alive", None).await.unwrap();
+    assert_eq!(result.stdout, "alive");
 }

@@ -176,7 +176,8 @@ async fn test_shell_logging_reports_unknown_workdir_when_reset_fails() {
     tool.start().await.unwrap();
     std::fs::rename(workdir, &moved).unwrap();
     let result = run(&tool, "pwd -P").await;
-    assert_eq!((result.exit_code, result.stdout), (0, real(moved)));
+    // Python runs the command where the shell is, with the exit code 0. See `docs/differences.md`.
+    assert_eq!((result.exit_code, &*result.stdout), (1, ""));
     assert_ne!(result.stderr, "");
     assert!(!records.execution().contains_key("workdir"));
 }

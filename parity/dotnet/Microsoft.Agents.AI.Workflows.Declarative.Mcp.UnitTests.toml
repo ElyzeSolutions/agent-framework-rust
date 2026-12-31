@@ -1,0 +1,128 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  # the MCP handler: which servers it may reach, the limits of an answer, headers, and errors that leave the handler usable.
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::DifferentOrigins_KeepRequestConfigurationAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::Factory_RedirectResponse_DoesNotContactOtherDestinationAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::InvocationFailure_PreservesFactoryHandlersAndAllowsNextInvocationAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ResponseLimits_Configuration_AppliesToSelectedResponseTypeAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ResponseLimits_OversizedToolResult_IsRejectedAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ToolCall_FormatsErrorTextOrReturnsEmptySuccessAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ToolCall_ForwardsArgumentsFromEitherDictionaryShapeAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::UnsupportedScheme_DoesNotAcquireHttpClientAsync",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::Constructor_WithInvalidAllowedHost_ShouldThrow",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::InvokeToolAsync_WithHostHeader_ShouldRejectBeforeClientCreationAsync",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::InvokeToolAsync_WithInvalidHeader_ShouldRejectBeforeClientCreationAsync",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::InvokeToolAsync_WithUnlistedDestination_ShouldRejectBeforeClientCreationAsync",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::InvokeToolAsync_WithoutAllowedHosts_ShouldRejectBeforeClientCreationAsync",
+]
+
+# Behavior that a Python test covers, too. That test is written in Rust.
+[same]
+"DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ListTools_PaginatedResultsPreserveOrderAndCloseSessionAsync" = "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_list_tools_preserves_catalog_and_pagination"
+"DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ListTools_WithEmptyArguments_ReturnsToolDefinitionsAndClosesSessionAsync" = "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_list_tools_preserves_catalog_and_pagination"
+"DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::SequentialInvocations_UseSeparateSessionsAsync" = "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_real_protocol_sessions_are_terminated_before_return"
+"DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::DiscoveryAndToolCalls_DisposeSessionsWithoutDisposingFactoryHandlersAsync" = "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_real_protocol_sessions_are_terminated_before_return"
+"DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::DifferentConnectionNames_DoNotRetainSessionsAsync" = "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_real_protocol_sessions_are_terminated_before_return"
+"DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::Factory_LoopbackInvocations_ReuseHandlerAndDisposeSeparateSessionsBeforeReturningAsync" = "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_real_protocol_sessions_are_terminated_before_return"
+"DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ActiveInvocation_RetainsResourcesUntilCompletionAsync" = "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_real_protocol_sessions_are_terminated_before_return"
+"DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ConcurrentInvocations_DoNotCoalesceOrSerializeSessionsAsync" = "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_invocations_own_separate_clients"
+"DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::FactoryFailure_DoesNotPreventNextInvocationAsync" = "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_provider_failure_propagates_without_constructing_tool"
+"DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ClientConnection_SessionCleanupFailure_StillCleansUpTransportAsync" = "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_cleanup_error_does_not_replace_invocation_outcome"
+"DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::CreateListToolsResultContent_WithTools_ShouldSerializeToolMetadataAsync" = "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_list_tools_preserves_catalog_and_pagination"
+"DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::InvokeToolAsync_WithListToolsArguments_ShouldThrowArgumentExceptionAsync" = "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_list_tools_rejects_arguments_before_provider"
+"DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::ConvertContentBlock_TextContentBlock_ShouldReturnTextContent" = "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_result_normalisation"
+
+[[skip]]
+reason = "The crate `mcp` turns the parts of an answer into contents, and its tests check each kind. This handler gives them on."
+tests = [
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::ConvertContentBlock_AudioContentBlock_WithBase64Payload_ShouldReturnDataContent",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::ConvertContentBlock_AudioContentBlock_WithEmptyData_ShouldReturnDataContentWithEmptyUri",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::ConvertContentBlock_BlockWithMeta_ShouldPropagateToAdditionalProperties",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::ConvertContentBlock_EmbeddedResourceBlock_WithBlobResource_ShouldReturnDataContent",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::ConvertContentBlock_EmbeddedResourceBlock_WithTextResource_ShouldReturnTextContent",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::ConvertContentBlock_ImageContentBlock_WithBase64Payload_ShouldReturnDataContent",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::ConvertContentBlock_ImageContentBlock_WithEmptyData_ShouldReturnDataContentWithEmptyUri",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::ConvertContentBlock_ResourceLinkBlock_WithMeta_ShouldPropagateToAdditionalProperties",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::ConvertContentBlock_ResourceLinkBlock_WithName_ShouldMapNameToFilenameAdditionalProperty",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::ConvertContentBlock_ResourceLinkBlock_WithNullMimeType_ShouldDefaultToOctetStream",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::ConvertContentBlock_ResourceLinkBlock_WithUri_ShouldReturnUriContent",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::ConvertContentBlock_ToolResultContentBlock_NotError_ShouldReturnFunctionResultContent",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::ConvertContentBlock_ToolResultContentBlock_WithIsError_ShouldSetException",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::ConvertContentBlock_ToolUseContentBlock_ShouldReturnFunctionCallContent",
+]
+
+[[skip]]
+reason = "Internal class of .NET: the stream that counts bytes. The MCP client here has the limit itself; a test checks it for a body and for an event."
+tests = [
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ResponseLimits_BodylessResponse_IsReturnedUnchangedAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ResponseLimits_CopyToAsyncPreservesResponseBodyAndHeadersAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ResponseLimits_SpanReadWritesOnlyWithinRequestedSlice",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ResponseLimits_EventBoundaries_ResetAcrossFragmentedReadsAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ResponseLimits_ByteBoundary_AllowsExactSizeAndRejectsNextByteAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ResponseLimits_UnknownLength_StopsReadingAtFirstExcessByteAsync",
+]
+
+[[skip]]
+reason = "The client here asks for no compressed answers and does not unpack one."
+tests = [
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ResponseLimits_CompressedToolResult_UsesDecodedSizeAsync",
+]
+
+[[skip]]
+reason = "The type of the limit has no zero and no negative number, so the compiler checks it."
+tests = [
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ResponseLimits_NonPositiveConfiguration_IsRejected",
+]
+
+[[skip]]
+reason = "C# only: arguments that are null, handler factories, handler pipelines and lists that the caller can still change. In Rust the program gives a finished MCP server object."
+tests = [
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::Constructor_WithNullAllowedHosts_ShouldThrow",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::Constructor_WithNullHttpClientName_ShouldThrow",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::Constructor_WithNullHttpMessageHandlerFactory_ShouldThrow",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::Factory_InvalidTransportSettings_RejectBeforeInitializationAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::Factory_UnsupportedPipeline_RejectsBeforeSendingAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::Factory_CyclicPipeline_RejectsBeforeSendingAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::Factory_SequentialInvocations_ReusePooledHandlersAndConfigurationAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::FactoryHandlerCleanup_IsNotPerformedByInvocationAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::AllowedHosts_AreCopiedAtConstructionAsync",
+]
+
+[[skip]]
+reason = "C# only: a token that is cancelled before the call. In Rust a call that nobody waits for does nothing."
+tests = [
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::InvokeToolAsync_WithCancelledToken_ShouldRejectBeforeClientCreationAsync",
+]
+
+[[skip]]
+reason = "Internal class of .NET: the check of the reserved tool name. The tests of the list of tools use it."
+tests = [
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::IsListToolsToolName_WithRegularToolName_ShouldReturnFalse",
+  "DefaultMcpToolHandlerTests.cs::DefaultMcpToolHandlerTests::IsListToolsToolName_WithReservedName_ShouldReturnTrue",
+]
+
+[[skip]]
+reason = "The protocol version belongs to the MCP server object, which the program makes in `choose_server`. The tests of the crate `mcp` check the versions."
+tests = [
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ProtocolSelection_PreservesPerInvocationInitializationAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ExplicitNewProtocol_DiscoversWithoutLegacyFallbackAsync",
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::ExplicitLegacyProtocol_RejectsVersionMismatchAndDisposesResourcesAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: the MCP client of a session opens the stream for messages of the server, as the client of Python."
+tests = [
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::RequestOnlyInvocation_DoesNotOpenStandaloneStreamAsync",
+]
+
+[[skip]]
+reason = "It tests the test server of .NET, not the handler."
+tests = [
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::LoopbackServer_RequestFailureDuringShutdown_IsNotSuppressedAsync",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: SendAsyncAllowsExactConfiguredHostAsync of the HTTP handler. Both use one list of allowed servers."
+tests = [
+  "DefaultMcpToolHandlerLifetimeTests.cs::DefaultMcpToolHandlerLifetimeTests::AllowedDestination_PreservesToolInvocationAsync",
+]

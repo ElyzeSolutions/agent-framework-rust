@@ -90,14 +90,13 @@ async fn sessions_do_not_share_a_history() {
     }
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_link_out_of_the_folder_is_refused() {
     let (folder, history, session) = files();
     let outside = tempdir().unwrap();
     let target = outside.path().join("other.jsonl");
     fs::write(&target, "").unwrap();
-    std::os::unix::fs::symlink(&target, history.path_of("s")).unwrap();
+    agent_framework_testkit::symlink(&target, history.path_of("s")).unwrap();
     let new = [Message::user("new")];
     for error in [
         history.load(&session).await.err(),

@@ -22,10 +22,8 @@ fn changed(root: &Path, limits: &CaptureLimits, change: impl FnOnce()) -> Vec<Co
     MountStates::default().written_with(&[writable(root, "/input")], limits, read)
 }
 
-#[cfg(unix)]
 mod links {
-    use std::os::unix::fs::symlink;
-
+    use agent_framework_testkit::symlink;
     use agent_framework_tools::sandbox::{FileRead, walk};
 
     use super::*;
@@ -115,7 +113,6 @@ mod links {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn test_capture_written_files_skips_file_replaced_after_validation() {
     for is_folder in [false, true] {

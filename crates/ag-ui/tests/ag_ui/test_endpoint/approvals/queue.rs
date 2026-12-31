@@ -260,7 +260,7 @@ async fn test_endpoint_collected_approval_preserves_original_expiration() {
         let (agent, _, ran) = queue();
         let store = ApprovalStore::new().pending_for(secs(30)).unwrap();
         let (store, clock) = with_clock(store.finished_for(secs(1)).unwrap());
-        let agent = AgUiAgent::new(Arc::new(agent), unconfirmed(), Arc::new(store));
+        let agent = AgUiAgent::with_approvals(Arc::new(agent), unconfirmed(), Arc::new(store));
         let talk = Talk::new(agent, "queue-expiration");
         let first = talk.ask("Act").await[0]["id"].clone();
         clock.advance(secs(20));
@@ -313,7 +313,7 @@ async fn test_endpoint_agent_approval_cancel_clears_queued_state_when_visible_en
     let thread = "thread-queued-cancel-evicted";
     let open = || {
         let store = Arc::new(ApprovalStore::new());
-        AgUiAgent::new(Arc::clone(&agent), unconfirmed(), store)
+        AgUiAgent::with_approvals(Arc::clone(&agent), unconfirmed(), store)
     };
     let before = open();
     let talk = Talk::new(before.clone(), thread);

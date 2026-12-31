@@ -101,7 +101,7 @@ impl Harness {
         let store = Arc::new(MemorySnapshots::new());
         let options = options.snapshots(Arc::<MemorySnapshots>::clone(&store));
         let agent = wrap(agent.build().expect("an agent"), wrapper);
-        let agent = AgUiAgent::new(agent, options, Arc::default());
+        let agent = AgUiAgent::with_approvals(agent, options, Arc::default());
         Self {
             talk: Talk::scoped(agent, THREAD),
             ran,

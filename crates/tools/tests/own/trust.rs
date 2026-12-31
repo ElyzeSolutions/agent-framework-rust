@@ -1,13 +1,20 @@
 //! Where a command of the model runs.
 
+use std::ffi::OsStr;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
 use agent_framework_tools::shell::{
-    LocalShellOptions, LocalShellTool, ShellApproval, ShellExecutor as _,
+    LocalShellOptions, LocalShellTool, SessionOptions, ShellApproval, ShellExecutor as _,
+    ShellSession,
 };
 use tempfile::tempdir;
 
+use crate::host::FakeHost;
+
 /// The documentation of the tool: each command starts in its directory.
 #[tokio::test]
-#[ignore = "T16: when the directory is gone, `cd` fails and the command runs where the last one was"]
 async fn a_command_never_runs_outside_when_its_directory_is_gone() {
     let folder = tempdir().unwrap();
     let work = folder.path().join("work");
@@ -27,4 +34,74 @@ async fn a_command_never_runs_outside_when_its_directory_is_gone() {
     // An error is right too.
     let result = tool.run("touch marker", None).await;
     assert!(!other.join("marker").exists(), "{result:?}");
+}
+
+/// The same in each shell. The session goes on, and the command runs again as soon as the directory is there.
+#[cfg(unix)]
+#[tokio::test]
+async fn each_shell_waits_for_its_directory() {
+    for shell in ["/bin/sh", "/bin/dash", "/bin/bash", "/bin/zsh"] {
+        if !Path::new(shell).exists() {
+            continue;
+        }
+        let folder = tempdir().unwrap();
+        let work = folder.path().join("it's work");
+        std::fs::create_dir(&work).unwrap();
+        let options = SessionOptions {
+            directory: Some(work.to_str().unwrap().to_owned()),
+            workdir: Some(folder.path().to_owned()),
+            ..SessionOptions::default()
+        };
+        let session = ShellSession::new(vec![shell.to_owned()], options).unwrap();
+        let time = Some(Duration::from_secs(20));
+        for _ in 0..2 {
+            let mut place = None;
+            let result =
+                session.run_with_workdir("set -x; touch marker; cd /", time, None, &mut place);
+            assert_eq!(result.await.unwrap().exit_code, 0, "{shell}");
+            assert!(work.join("marker").exists(), "{shell}");
+            let real = std::fs::canonicalize(&work).unwrap();
+            assert_eq!(place.as_deref(), real.to_str(), "{shell}");
+
+            std::fs::remove_dir_all(&work).unwrap();
+            let result = session
+                .run("echo wrong; false || true", time)
+                .await
+                .unwrap();
+            assert_eq!((result.exit_code, &*result.stdout), (1, ""), "{shell}");
+            assert!(result.stderr.contains("work"), "{shell}: {result:?}");
+            std::fs::create_dir(&work).unwrap();
+        }
+    }
+}
+
+/// Without a list a shell has all variables, and a list keeps the keys of the program away.
+#[test]
+fn a_shell_inherits_only_the_named_variables() {
+    let variables = |host: FakeHost, names: Option<&[&str]>| {
+        let host = host
+            .with("API_KEY", "secret")
+            .with("LANG", "C")
+            .with("PATH", "/usr/bin");
+        let options = LocalShellOptions {
+            inherit: names.map(|names| names.iter().map(|&name| name.to_owned()).collect()),
+            env: [("EXTRA".to_owned(), Some("1".to_owned()))].into(),
+            host: Arc::new(host),
+            ..LocalShellOptions::default()
+        };
+        LocalShellTool::new(options)?.variables()
+    };
+    let posix = || FakeHost::posix(&["/bin/sh"]);
+    assert!(
+        variables(posix(), None)
+            .unwrap()
+            .contains_key(OsStr::new("API_KEY"))
+    );
+    let some = variables(posix(), Some(&["PATH", "LANG", "MISSING"])).unwrap();
+    let names: Vec<_> = some.keys().map(|name| name.to_str().unwrap()).collect();
+    assert_eq!(names, ["EXTRA", "LANG", "PATH"]);
+    let error = variables(posix(), Some(&["LANG"])).unwrap_err();
+    assert!(error.to_string().contains("inherit"), "{error}");
+    // Names have another case only on Windows.
+    variables(posix(), Some(&["path"])).unwrap_err();
 }

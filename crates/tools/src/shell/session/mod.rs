@@ -45,6 +45,9 @@ const TIMED_OUT: i32 = 124;
 pub struct SessionOptions {
     /// The working directory at the start. Without one it is the directory of this process.
     pub workdir: Option<PathBuf>,
+    /// Each command starts in this directory again. When the shell cannot go there, the command does not run and has the exit code 1.
+    /// Without one a command starts where the last one ended.
+    pub directory: Option<String>,
     /// All variables of the shell. Without them it gets the ones of this process.
     pub variables: Option<Variables>,
     /// How much of each output of a command is kept.
@@ -60,6 +63,7 @@ impl Default for SessionOptions {
     fn default() -> Self {
         Self {
             workdir: None,
+            directory: None,
             variables: None,
             limits: OutputLimits::default(),
             probe_limit: 64 * 1024,
@@ -72,6 +76,7 @@ impl fmt::Debug for SessionOptions {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SessionOptions")
             .field("workdir", &self.workdir)
+            .field("directory", &self.directory)
             .field("variables", &Names(self.variables.as_ref()))
             .field("limits", &self.limits)
             .finish_non_exhaustive()
@@ -173,7 +178,7 @@ impl ShellSession {
 
     /// Runs a command, and before it asks the shell for the directory where it starts. Both share the time.
     ///
-    /// `probe` is a command that writes the directory. Without it the shell writes its current one. `workdir` gets the directory before the
+    /// `probe` is a command that writes the directory. Without it the shell writes the one where the command starts. `workdir` gets the directory before the
     /// command starts, and it stays as it is when the shell gives no full path.
     ///
     /// # Errors
@@ -355,8 +360,9 @@ impl ShellSession {
         let limit = HARD_LIMIT.saturating_mul(job.limits.stdout as u64);
         live.output.begin(CommandOutput::new(&marker, job.limits));
         let answer = async {
-            live.write(&command_script(live.dialect, job.command, &marker))
-                .await?;
+            let directory = self.options.directory.as_deref();
+            let script = command_script(live.dialect, directory, job.command, &marker);
+            live.write(&script).await?;
             live.answer(limit).await
         };
         let answer = within(job.timeout, answer).await;

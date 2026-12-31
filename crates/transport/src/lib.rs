@@ -7,6 +7,7 @@
 mod error;
 mod request;
 mod response;
+pub mod usage;
 
 #[cfg(feature = "reqwest")]
 mod reqwest_transport;

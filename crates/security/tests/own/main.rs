@@ -14,6 +14,7 @@ mod screen;
 mod server;
 mod server_labels;
 mod stopped_runs;
+mod summaries;
 mod turns;
 
 use std::sync::{Arc, Mutex};

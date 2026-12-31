@@ -450,6 +450,9 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
   workflow without the protection.
 - The policy decides about a tool that the caller runs before the caller gets the call: it blocks the call or asks a person, as for each other
   tool. Python gives such a call to the caller without a check.
+- A summary that `CompactionProvider` writes into the stored history has the label of the messages that it takes the place of. Python knows these
+  messages only for a summary of the loaded context, so a stored summary counts as the text of a stranger in the next run. A summary from
+  another session still does.
 - An answer that a gate gives in the place of a tool gets the label of a result of this tool. Python has no gates.
 - A result with two trackers, or a tracker and a policy with two different states, is an error.
 - Only the model of the own tracker reads hidden contents. Python has one more for the whole process.
@@ -1054,6 +1057,8 @@ is not finished, and a new version can change it.
 
 - An answer and its updates always name their agent, as in .NET. Python names it only in a few cases.
 - A run always has an answer. When middleware ends the run without one, the answer is empty. Python gives `None`.
+- An A2A, Claude, Copilot or Copilot Studio agent leaves the chat middleware, the tool middleware and the gates of a run out, as in Python,
+  because its model and its tools run in another place. Here each such run writes one warning with the agent and the kinds of middleware.
 - Each update says which part of the answer it belongs to, and names the model that wrote it. A token to continue a stream also has the
   number of the last event, so a reader can go on after a broken connection.
 - The last update with the record of the tools has the schema that the program wrote. In Python the client changes that schema.
@@ -1193,6 +1198,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 **Agent for others**
 
+- An agent that keeps the state of its conversation itself, for example a workflow as an agent, is an error: all callers would share it. In
+  Python they do.
 - Each message of the agent is an artifact of the task, also when the agent does not stream. Python writes status messages, and a server
   that does not keep the history of states loses them.
 - When the agent fails, the caller gets a general text, and the log has the reason. Python sends the text of the error. The program can
@@ -1912,6 +1919,8 @@ framework, so a .NET program cannot read it.
 - Pictures go to `CohereEmbeddingClient::foundry()`.
 
 ## Durable agents
+
+- An agent that keeps the state of its conversation itself, for example a workflow as an agent, is an error: all conversations would share it.
 
 **The end of a conversation**
 

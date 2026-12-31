@@ -111,6 +111,15 @@ names the word, and it stands above the line or inside of it.
 
 An attribute `#[instrument]` needs `skip_all`, and it has neither `err` nor `ret`: they write arguments, errors and results.
 
+## Agents around agents
+
+Most functions of the trait `Agent` have a default. A type that wraps an agent and forgets one hides the answer of the inner agent, and the
+compiler says nothing. So `check` finds each `impl Agent` below `crates/*/src` that holds an agent or calls the same function of something
+else, and names every function of the trait that is not there. A new function of the trait counts at once.
+
+`check` sees only that the function is there. `agent_framework_testkit::check_passes_on` proves that it gives the answer of the inner agent:
+call it in a test of each type that can wrap any agent.
+
 ## The report
 
 ```bash

@@ -108,7 +108,11 @@ fn check_functions(agent: &ChatAgent, client: &FoundryAgentClient) -> Result<()>
 
 impl Agent for FoundryAgent {
     fn runs_middleware(&self) -> bool {
-        true
+        self.agent.runs_middleware()
+    }
+
+    fn keeps_state(&self) -> bool {
+        self.agent.keeps_state()
     }
 
     fn info(&self) -> &AgentInfo {

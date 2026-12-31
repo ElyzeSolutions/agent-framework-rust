@@ -198,3 +198,9 @@ async fn a_whole_message_completes_its_parts() {
         assert_eq!(answer.text(), whole);
     }
 }
+
+#[tokio::test]
+async fn middleware_that_has_no_place_gives_one_warning() {
+    let agent = FakeCopilot::new([done(), done()]).agent();
+    agent_framework_testkit::check_left_out(&agent, &Session::new()).await;
+}

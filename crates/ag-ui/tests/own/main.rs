@@ -7,6 +7,7 @@ mod client_runs;
 mod endpoint;
 mod forced_arguments;
 mod ids;
+mod outside;
 mod owner;
 mod runs;
 #[path = "../ag_ui/support/mod.rs"]

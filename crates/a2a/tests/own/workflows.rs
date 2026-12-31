@@ -1,9 +1,10 @@
 //! A workflow as the work of a server that the program writes itself.
 
 use agent_framework_a2a::protocol::{AgentInterface, Message as Wire, Part, Role};
-use agent_framework_a2a::{CardBuilder, Modes, a2a_from_workflow, a2a_to_workflow};
+use agent_framework_a2a::{A2AExecutor, CardBuilder, Modes, a2a_from_workflow, a2a_to_workflow};
 use agent_framework_core::types::{
-    AgentResponse, AgentResponseUpdate, ContinuationToken, JsonMap, Message, OperationState,
+    AgentResponse, AgentResponseUpdate, ContinuationToken, ErrorKind, JsonMap, Message,
+    OperationState,
 };
 use agent_framework_testkit::{ScriptedAgent, in_time};
 use agent_framework_workflows::{
@@ -122,4 +123,19 @@ async fn an_answer_inside_an_output_shows_no_token() {
     assert!(parts.contains("Paris") && parts.contains("mine"), "{parts}");
     assert!(!parts.contains("secret"), "{parts}");
     assert!(!parts.contains("_operation_state"), "{parts}");
+}
+
+/// The workflow has the open questions and the state of one conversation. Another caller would go on with them.
+#[tokio::test]
+async fn a_workflow_as_an_agent_cannot_serve_all_callers() {
+    let agent = ScriptedAgent::saying("writer", "Paris");
+    let workflow = WorkflowBuilder::new(&agent).output_from([&agent]);
+    let workflow = workflow.name("Guide").build().unwrap().as_agent();
+    let executor = A2AExecutor::builder(workflow.build().unwrap()).build();
+    let error = executor.map(drop).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    assert!(
+        error.message().contains("all callers would share it"),
+        "{error}"
+    );
 }

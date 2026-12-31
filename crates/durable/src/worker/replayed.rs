@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_workflows::Workflow;
 use durabletask::wire::history_event::EventType;
 use durabletask::wire::{OrchestratorRequest, OrchestratorResponse};
 
@@ -19,18 +19,18 @@ pub(crate) type Replayed =
 /// What the worker knows about workflows. All names have small letters.
 #[derive(Default)]
 pub(super) struct Replays {
-    /// The form and the code by name and version.
-    code: HashMap<(String, String), (String, Replayed)>,
+    /// The workflow and its code by name and version.
+    code: HashMap<(String, String), (Workflow, Replayed)>,
     /// The agents of workflows by the name of their entity, with the orchestration of the workflow.
     agents: HashMap<String, (String, DurableAgent)>,
-    /// The form of the workflow by the name and the version of a step.
-    steps: HashMap<(String, String), String>,
+    /// The workflow by the name and the version of a step.
+    steps: HashMap<(String, String), Workflow>,
 }
 
 impl Replays {
-    pub(super) fn add(&mut self, name: &str, version: &str, signature: String, code: Replayed) {
+    pub(super) fn add(&mut self, name: &str, version: &str, workflow: Workflow, code: Replayed) {
         let key = (name.to_lowercase(), version.to_owned());
-        self.code.insert(key, (signature, code));
+        self.code.insert(key, (workflow, code));
     }
 
     pub(super) fn own(&mut self, entity: &str, orchestration: &str, agent: DurableAgent) {
@@ -44,27 +44,20 @@ impl Replays {
         (*owner == orchestration.to_lowercase()).then_some(agent)
     }
 
-    /// True when the same workflow is there already. Another one with the name is an error.
-    pub(super) fn has_same(&self, name: &str, version: &str, signature: &str) -> Result<bool> {
-        match self.code.get(&(name.to_lowercase(), version.to_owned())) {
-            None => Ok(false),
-            Some((known, _)) if known == signature => Ok(true),
-            Some(_) => Err(Error::new(
-                ErrorKind::InvalidValue,
-                format!("The worker has another workflow with the name '{name}'."),
-            )),
-        }
+    /// The workflow with the name of this orchestration.
+    pub(super) fn workflow(&self, name: &str, version: &str) -> Option<&Workflow> {
+        let known = self.code.get(&(name.to_lowercase(), version.to_owned()));
+        known.map(|(workflow, _)| workflow)
     }
 
-    pub(super) fn own_step(&mut self, name: &str, version: &str, signature: &str) {
+    pub(super) fn own_step(&mut self, name: &str, version: &str, workflow: &Workflow) {
         let key = (name.to_lowercase(), version.to_owned());
-        self.steps.insert(key, signature.to_owned());
+        self.steps.insert(key, workflow.clone());
     }
 
-    /// True when a workflow of this form has the step. It can be there for the other generation of names.
-    pub(super) fn has_step(&self, name: &str, version: &str, signature: &str) -> bool {
-        let known = self.steps.get(&(name.to_lowercase(), version.to_owned()));
-        known.is_some_and(|known| known == signature)
+    /// The workflow that has the step. Both generations of names share it.
+    pub(super) fn owner_of_step(&self, name: &str, version: &str) -> Option<&Workflow> {
+        self.steps.get(&(name.to_lowercase(), version.to_owned()))
     }
 
     pub(super) fn find(&self, request: &OrchestratorRequest) -> Option<Replayed> {

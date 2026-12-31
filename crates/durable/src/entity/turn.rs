@@ -14,7 +14,7 @@ use super::failure::{WRONG_FORM, code, failed};
 use super::guard::Progress;
 use super::old::Opened;
 use super::run::{Work, heard};
-use super::{HistoryMode, Settings, cleanup, replace, session};
+use super::{HistoryMode, PAUSE, Settings, cleanup, replace, session};
 use crate::history::{fill, load, mark_inputs};
 use crate::invalid;
 use crate::journal::{Claim, JournalObserver, Left, TurnJournal, TurnKey};
@@ -26,8 +26,9 @@ use crate::worker::{EntityCall, EntityReply, Fault};
 
 /// A second delivery looks this often whether the first worker is done.
 const LOOK: Duration = Duration::from_millis(500);
-/// After an error of the store of the notes.
-const PAUSE: Duration = Duration::from_secs(1);
+
+const TOO_OLD: &str = "This request is older than the turns that the agent remembers. It can have run before, so it does not run now. \
+                       Send it again with a new id and a new time.";
 
 /// A tool or a caller can give such a value, and the model can write one.
 const TOO_DEEP: &str = "A message of this turn has JSON that is nested too deep to be saved.";
@@ -60,7 +61,9 @@ impl Settings {
         let session_id = session::source_id(&old, &own)?;
         let request = read(call.input.clone().unwrap_or_default())?;
         let id = request.correlation_id.as_str();
-        self.forget_saved(&own, &old).await;
+        if call.is_saved {
+            self.forget_saved(&own, &old).await;
+        }
         self.tidy_notes();
         if let Some(answer) = old.response(id, self.now())? {
             let result = Some(reply(&old, id, &answer)?);
@@ -75,6 +78,7 @@ impl Settings {
         cleanup::check_notes(&old, &own)?;
         let mut state = old.clone();
         state.expire(self.now())?;
+        state.forget_proofs(&self.proofs, self.now())?;
         let new = state.new_messages(&request)?;
         let open = Open {
             input: new.messages()?,
@@ -83,7 +87,11 @@ impl Settings {
             state: &state,
             session_id,
         };
-        let end = self.finish_turn(&open).await?;
+        let end = if state.is_before_proofs(request.created_at)? {
+            self.ended_without_answer(id, "RequestTooOld", TOO_OLD)?
+        } else {
+            self.finish_turn(&open).await?
+        };
         let turn = Turn {
             request: &request,
             new: &new,
@@ -269,7 +277,14 @@ impl Settings {
             observer
         };
         let live = match &self.live {
-            Some(live) => Some(LiveTurn::open(Arc::clone(live), open.key()).await),
+            Some(live) => {
+                let order = match journal {
+                    Some(journal) => journal.starts().await,
+                    // Without notes only the clock knows which worker is the later one.
+                    None => u64::try_from(self.now().timestamp_millis()).unwrap_or_default(),
+                };
+                Some(LiveTurn::open(Arc::clone(live), open.key(), order).await)
+            }
             None => None,
         };
         let mut work = Work {

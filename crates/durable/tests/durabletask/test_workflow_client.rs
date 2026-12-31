@@ -5,7 +5,7 @@ use std::time::Duration;
 use agent_framework_core::types::ErrorKind;
 use agent_framework_durable::backend::{RunFailure, RunPhase};
 use agent_framework_durable::client::Polling;
-use agent_framework_durable::names::answer_event_name;
+use agent_framework_durable::names::{answer_event_name, public_request_id};
 use agent_framework_durable::{AddressVersion, WorkflowClient};
 use serde_json::{Value, json};
 
@@ -476,7 +476,7 @@ mod test_run_workflow {
 }
 
 mod test_subworkflow_hitl {
-    use super::{Board, Value, answer_event_name, child, json, open, orders};
+    use super::{Board, Value, answer_event_name, child, json, open, orders, public_request_id};
 
     fn waiting(request: &str) -> Value {
         json!({"state": "waiting_for_human_input", "pending_requests": [open(request, "inner")]})
@@ -632,6 +632,7 @@ mod test_subworkflow_hitl {
     #[tokio::test]
     async fn test_top_level_auto_request_id_is_not_treated_as_nested() {
         for id in ["auto::0", "looks~0~like a path"] {
+            let id = &*public_request_id(id);
             let board = Board::family([("parent".into(), None, waiting(id))]);
             orders(&board).answer("parent", id, true).await.unwrap();
             assert_eq!(

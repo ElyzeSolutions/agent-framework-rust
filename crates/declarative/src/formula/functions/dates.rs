@@ -32,7 +32,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }),
     Function::new("Hour", 1, 1, |call| part(call, 0, |at| at.hour().into())),
     Function::new("IsToday", 1, 1, |call| {
-        let now = call.context.clock.now().map(DateTime::date);
+        let now = call.clock().now().map(DateTime::date);
         give(now == Some(moment(&call, 0)?.civil().date()))
     }),
     Function::new("Minute", 1, 1, |call| {
@@ -43,7 +43,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
         part(call, 0, |at| at.second().into())
     }),
     Function::new("TimeZoneOffset", 0, 1, |call| {
-        let clock = call.context.clock;
+        let clock = call.clock();
         let at = if call.count() == 0 {
             clock.now().ok_or_else(|| outside(&call))?
         } else {
@@ -78,7 +78,7 @@ fn moment(call: &Call<'_>, index: usize) -> Result<Moment, FormulaError> {
     let moment = match &*value {
         Value::Text(text) => {
             call.spend(text.len())?;
-            let read = format::read_date(text, format::AMERICAN, call.context.clock);
+            let read = format::read_date(text, format::AMERICAN, call.clock());
             return read.ok_or_else(|| call.fail("The text is not a date or a time"));
         }
         Value::Blank => Moment::new(DateKind::DateTime, 0),
@@ -157,7 +157,7 @@ fn date_add(call: Call<'_>) -> Evaluated<'_> {
     let at = if is_on_wall {
         at.checked_add(step).ok()
     } else {
-        let clock = call.context.clock;
+        let clock = call.clock();
         let start: Option<Timestamp> = clock.timestamp(at);
         let end = start.and_then(|start| start.checked_add(step).ok());
         end.map(|end| clock.wall(end))
@@ -175,7 +175,7 @@ fn date_diff(call: Call<'_>) -> Evaluated<'_> {
         let moved = if unit == "Days" {
             0
         } else {
-            let clock = call.context.clock;
+            let clock = call.clock();
             i64::from(clock.offset(start).seconds() - clock.offset(end).seconds()) * 1000
         };
         let end = (to.millis() + moved).div_euclid(length);

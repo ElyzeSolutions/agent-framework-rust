@@ -57,7 +57,7 @@ impl Settings {
     }
 
     /// Deletes the conversation when its time is over now. A turn can have moved the end since the signal went out.
-    pub(super) async fn check_end(&self, call: &EntityCall) -> Result<EntityReply> {
+    pub(super) fn check_end(&self, call: &EntityCall) -> Result<EntityReply> {
         if call.state.is_none() {
             return Ok(EntityReply::default());
         }
@@ -72,7 +72,7 @@ impl Settings {
         }
         let now = self.now();
         if now >= end {
-            return Ok(self.gone(call).await);
+            return Ok(self.gone(call));
         }
         let expected = call.input.as_ref().and_then(|input| input.get(EXPECTED));
         let expected = expected.and_then(Value::as_str).and_then(time::read);

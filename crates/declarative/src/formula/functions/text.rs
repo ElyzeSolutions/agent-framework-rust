@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use super::call::{Call, give};
-use super::{ANY, Function};
+use super::{ANY, Form, Function, rows};
 use crate::formula::error::FormulaError;
 use crate::formula::eval::Evaluated;
 use crate::formula::format;
@@ -17,14 +17,16 @@ pub(super) const FUNCTIONS: &[Function] = &[
             return Ok(value);
         }
         give(call.boolean(0)?)
-    }),
+    })
+    .form(Form::Each),
     Function::new("Char", 1, 1, |call| {
         let code = u8::try_from(call.size(0)?).ok().filter(|code| *code > 0);
         let code = code.ok_or_else(|| call.fail("The number of a character is 1 to 255"))?;
         give(char::from(code).to_string())
-    }),
-    Function::new("Concat", 1, ANY, concat),
-    Function::new("Concatenate", 1, ANY, |call| join(call, None)),
+    })
+    .form(Form::Each),
+    Function::new("Concat", 1, ANY, concat).form(Form::Rows),
+    Function::new("Concatenate", 1, ANY, concatenate),
     Function::new("Decimal", 1, 2, |call| {
         let decimal = value(call)?.map(|number| {
             let number = number.to_decimal().map(Number::from_decimal);
@@ -36,7 +38,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
         let (text, end) = (call.text(0)?.to_lowercase(), call.text(1)?.to_lowercase());
         give(text.ends_with(&end))
     }),
-    Function::new("Find", 2, 3, find),
+    Function::new("Find", 2, 3, find).form(Form::Each),
     Function::new("Float", 1, 2, |call| {
         let float = value(call)?.map(|number| Value::float(number.as_f64()));
         give(float.unwrap_or_default())
@@ -45,8 +47,9 @@ pub(super) const FUNCTIONS: &[Function] = &[
     Function::new("Left", 2, 2, |call| {
         let (text, count) = (call.text(0)?, call.size(1)?);
         give(text.chars().take(count).collect::<String>())
-    }),
-    Function::new("Len", 1, 1, |call| give(call.text(0)?.chars().count())),
+    })
+    .form(Form::Each),
+    Function::new("Len", 1, 1, |call| give(call.text(0)?.chars().count())).form(Form::Each),
     Function::new("Lower", 1, 1, |call| give(call.text(0)?.to_lowercase())),
     Function::new("Mid", 2, 3, |call| {
         let (text, start) = (call.text(0)?, start(&call, 1)?);
@@ -56,7 +59,8 @@ pub(super) const FUNCTIONS: &[Function] = &[
             usize::MAX
         };
         give(text.chars().skip(start).take(count).collect::<String>())
-    }),
+    })
+    .form(Form::Each),
     Function::new("Proper", 1, 1, |call| give(proper(&call.text(0)?))),
     Function::new("Replace", 4, 4, |call| {
         let (text, start, count) = (call.text(0)?, start(&call, 1)?, call.size(2)?);
@@ -73,13 +77,14 @@ pub(super) const FUNCTIONS: &[Function] = &[
                 .skip(all.saturating_sub(count))
                 .collect::<String>(),
         )
-    }),
+    })
+    .form(Form::Each),
     Function::new("Split", 2, 2, split),
     Function::new("StartsWith", 2, 2, |call| {
         let (text, start) = (call.text(0)?.to_lowercase(), call.text(1)?.to_lowercase());
         give(text.starts_with(&start))
     }),
-    Function::new("Substitute", 3, 4, substitute),
+    Function::new("Substitute", 3, 4, substitute).form(Form::Each),
     Function::new("Text", 1, 3, text),
     Function::new("Trim", 1, 1, |call| {
         let text = call.text(0)?;
@@ -108,7 +113,7 @@ fn text(call: Call<'_>) -> Evaluated<'_> {
     }
     let (format, language) = (call.text(1)?, call.language(2)?);
     let is_wrong = match &*value {
-        Value::Text(text) => format::of_iso(text, call.context.clock).is_none(),
+        Value::Text(text) => format::of_iso(text, call.clock()).is_none(),
         value => !value.is_blank() && value.as_number().is_none(),
     };
     if is_wrong {
@@ -118,7 +123,7 @@ fn text(call: Call<'_>) -> Evaluated<'_> {
         )));
     }
     let number = call.context.operand(&value, call.at)?;
-    let text = format::write(number, &format, language, call.context.clock);
+    let text = format::write(number, &format, language, call.clock());
     let text = text.map_err(|reason| call.fail(reason))?;
     call.spend(text.len())?;
     give(text)
@@ -178,12 +183,24 @@ fn concat(call: Call<'_>) -> Evaluated<'_> {
     give(text)
 }
 
+/// `Concatenate(text, text, ...)`. With a table it gives one text for each row.
+fn concatenate(call: Call<'_>) -> Evaluated<'_> {
+    let values = (0..call.count()).map(|index| match &call.argument(index)?.kind {
+        ExprKind::QuotedName(name) => give(name.as_str()),
+        _ => call.value(index),
+    });
+    let values: Vec<_> = values.collect::<Result<_, _>>()?;
+    rows::for_each_row(call, &values, |call| join(call, None))
+}
+
 /// Joins the arguments. The rows of a table follow each other.
 fn join<'v>(call: Call<'v>, mut first: Option<Cow<'v, Value>>) -> Evaluated<'v> {
     let mut text = String::new();
     for index in 0..call.count() {
         // Some authors write a text in single quotes. That is a name for the parser.
-        if let ExprKind::QuotedName(name) = &call.argument(index)?.kind {
+        if call.given.is_none()
+            && let ExprKind::QuotedName(name) = &call.argument(index)?.kind
+        {
             text.push_str(name);
             continue;
         }
@@ -246,8 +263,7 @@ fn proper(text: &str) -> String {
 
 fn split(call: Call<'_>) -> Evaluated<'_> {
     let (text, separator) = (call.text(0)?, call.text(1)?);
-    // Each part is a value of its own.
-    call.spend(text.len())?;
+    call.reserve(text.matches(&*separator).count() + 1)?;
     let parts: Vec<Value> = if separator.is_empty() {
         text.chars().map(|c| c.to_string().into()).collect()
     } else {

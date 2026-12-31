@@ -3,9 +3,9 @@
 use std::borrow::Cow;
 
 use super::call::{Call, give};
-use super::{ANY, Function};
-use crate::formula::error::FormulaErrorKind;
+use super::{ANY, Form, Function};
 use crate::formula::eval::Evaluated;
+use crate::formula::format;
 use crate::value::Value;
 
 pub(super) const FUNCTIONS: &[Function] = &[
@@ -13,17 +13,24 @@ pub(super) const FUNCTIONS: &[Function] = &[
     Function::new("Blank", 0, 0, |_| give(Value::Blank)),
     Function::new("Coalesce", 1, ANY, coalesce),
     Function::new("If", 2, ANY, if_),
-    Function::new("IfError", 2, ANY, if_error),
     Function::new("IsBlank", 1, 1, |call| give(is_blank(&*call.value(0)?))),
     Function::new("IsEmpty", 1, 1, |call| give(call.rows(0)?.is_empty())),
-    Function::new("IsError", 1, 1, is_error),
+    Function::new("IsNumeric", 1, 1, |call| {
+        let value = call.value(0)?;
+        call.context.read(&value, call.at)?;
+        give(match &*value {
+            Value::Number(_) => true,
+            Value::Text(text) => format::read_number(text, format::AMERICAN).is_some(),
+            _ => false,
+        })
+    }),
     // `Not x` and `Not(x)` are the same operator for the parser, so there is no function here.
     Function::new("Or", 0, ANY, |call| all(call, false)),
     Function::new("Switch", 3, ANY, switch),
-    Function::new("With", 2, 2, with),
+    Function::new("With", 2, 2, with).form(Form::Rows),
 ];
 
-fn is_blank(value: &Value) -> bool {
+pub(super) fn is_blank(value: &Value) -> bool {
     match value {
         Value::Blank => true,
         Value::Text(text) => text.is_empty(),
@@ -84,35 +91,6 @@ fn switch(call: Call<'_>) -> Evaluated<'_> {
         index += 2;
     }
     otherwise(call, index)
-}
-
-/// `IfError(value, replacement, value, replacement, ..., result)`. Only a wrong value is an error here. A formula that is too large
-/// stops always.
-fn if_error(call: Call<'_>) -> Evaluated<'_> {
-    let mut index = 0;
-    let mut last = Cow::Owned(Value::Blank);
-    while index + 1 < call.count() {
-        last = match call.value(index) {
-            Err(error) if error.kind() == FormulaErrorKind::Value => {
-                return call.value(index + 1);
-            }
-            result => result?,
-        };
-        index += 2;
-    }
-    if index < call.count() {
-        call.value(index)
-    } else {
-        Ok(last)
-    }
-}
-
-fn is_error(call: Call<'_>) -> Evaluated<'_> {
-    match call.value(0) {
-        Ok(_) => give(false),
-        Err(error) if error.kind() == FormulaErrorKind::Value => give(true),
-        Err(error) => Err(error),
-    }
 }
 
 /// The fields of the record are names in the second argument.

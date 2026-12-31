@@ -5,6 +5,7 @@
 //! work has a limit.
 
 mod clock;
+mod collate;
 mod convert;
 mod error;
 mod eval;
@@ -14,6 +15,7 @@ mod lexer;
 mod limits;
 mod options;
 mod parser;
+mod random;
 mod syntax;
 
 use std::collections::BTreeSet;
@@ -24,6 +26,7 @@ pub use clock::FormulaClock;
 pub use error::{FormulaError, FormulaErrorKind};
 pub(crate) use functions::text_of_message;
 pub use limits::FormulaLimits;
+pub use random::FormulaRandom;
 
 use crate::value::{Record, Value};
 use syntax::{Expr, ExprKind};
@@ -78,10 +81,10 @@ impl Formula {
     ///
     /// A name is not there, a value has a wrong kind, or the formula needs too much work.
     pub fn evaluate(&self, names: &Record) -> Result<Value, FormulaError> {
-        self.run(names, false, FormulaClock::system())
+        self.evaluate_with(names, FormulaClock::system(), &FormulaRandom::default())
     }
 
-    /// As [`Self::evaluate`], with another clock or time zone.
+    /// As [`Self::evaluate`], with an own clock, time zone and source of random numbers.
     ///
     /// # Errors
     ///
@@ -90,8 +93,9 @@ impl Formula {
         &self,
         names: &Record,
         clock: &FormulaClock,
+        random: &FormulaRandom,
     ) -> Result<Value, FormulaError> {
-        self.run(names, false, clock)
+        self.run(names, false, Sources { clock, random })
     }
 
     /// The value of the formula. A name or a field that is not there is blank.
@@ -100,25 +104,29 @@ impl Formula {
     ///
     /// A value has a wrong kind, or the formula needs too much work.
     pub fn evaluate_or_blank(&self, names: &Record) -> Result<Value, FormulaError> {
-        self.run(names, true, FormulaClock::system())
+        let sources = Sources {
+            clock: FormulaClock::system(),
+            random: &FormulaRandom::default(),
+        };
+        self.run(names, true, sources)
     }
 
     /// The same for names that are not in one record.
     pub(crate) fn evaluate_in(
         &self,
         names: &dyn Names,
-        clock: &FormulaClock,
+        sources: Sources<'_>,
     ) -> Result<Value, FormulaError> {
-        self.run(names, true, clock)
+        self.run(names, true, sources)
     }
 
     fn run(
         &self,
         names: &dyn Names,
         is_lenient: bool,
-        clock: &FormulaClock,
+        sources: Sources<'_>,
     ) -> Result<Value, FormulaError> {
-        eval::evaluate(&self.root, names, is_lenient, clock)
+        eval::evaluate(&self.root, names, is_lenient, sources)
             .map_err(|error| error.placed(&self.text))
     }
 
@@ -143,6 +151,13 @@ impl Formula {
     }
 }
 
+/// What a formula gets from outside, next to its names.
+#[derive(Clone, Copy)]
+pub(crate) struct Sources<'s> {
+    pub(crate) clock: &'s FormulaClock,
+    pub(crate) random: &'s FormulaRandom,
+}
+
 /// The names that a formula sees.
 pub(crate) trait Names {
     /// The value of a name.
@@ -162,7 +177,8 @@ fn walk(expr: &Expr, visit: &mut dyn FnMut(&Expr)) {
         ExprKind::Field(inner, _)
         | ExprKind::Not(inner)
         | ExprKind::Negative(inner)
-        | ExprKind::Percent(inner) => walk(inner, visit),
+        | ExprKind::Percent(inner)
+        | ExprKind::As(inner, _) => walk(inner, visit),
         ExprKind::Chain(first, rest) => {
             walk(first, visit);
             for (_, expr) in rest {

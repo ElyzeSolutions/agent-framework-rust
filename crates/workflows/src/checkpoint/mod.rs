@@ -4,18 +4,24 @@ mod file;
 mod memory;
 pub(crate) mod time;
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
+use std::collections::btree_map::{BTreeMap, Entry};
 use std::fmt;
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use uuid::Uuid;
 
 pub use file::FileCheckpointStorage;
 pub use memory::InMemoryCheckpointStorage;
 
 use crate::{RequestInfo, WorkflowMessage};
+
+/// The place of the order of the sources in the facts of a checkpoint. It decides what a join gets. The names of an object in JSON have
+/// no order that each program and each database keeps, and Python refuses a checkpoint with a field that it does not know.
+const SOURCES: &str = "_message_sources";
 
 /// Everything that a workflow needs to go on, also in another process.
 ///
@@ -36,7 +42,7 @@ pub struct WorkflowCheckpoint {
     /// The time, in UTC and ISO 8601.
     #[serde(default = "time::now")]
     pub timestamp: String,
-    /// The messages that wait for the next round, for each source.
+    /// The messages that wait for the next round, for each source. The facts of the checkpoint have the order of the sources.
     #[serde(default)]
     pub messages: BTreeMap<String, Vec<WorkflowMessage>>,
     /// The shared state, with the states of the executors and the collected messages of each fan-in.
@@ -84,6 +90,38 @@ impl WorkflowCheckpoint {
             metadata: JsonMap::new(),
             version: version(),
         }
+    }
+
+    /// Sorts the messages by their source, and writes down which source came first.
+    pub(crate) fn put_messages(&mut self, messages: Vec<WorkflowMessage>) {
+        let mut sources: Vec<Value> = Vec::new();
+        for message in messages {
+            let waiting = match self.messages.entry(message.source_id.clone()) {
+                Entry::Vacant(new) => {
+                    sources.push(message.source_id.as_str().into());
+                    new.insert(Vec::new())
+                }
+                Entry::Occupied(known) => known.into_mut(),
+            };
+            waiting.push(message);
+        }
+        if sources.len() > 1 {
+            self.metadata.insert(SOURCES.to_owned(), sources.into());
+        }
+    }
+
+    /// Takes the messages in the order in which the sources sent them. Sources that the order does not name come last, by their name:
+    /// a checkpoint of an older version names none.
+    pub(crate) fn take_messages(&mut self) -> Vec<WorkflowMessage> {
+        let mut rest = std::mem::take(&mut self.messages);
+        let sources = self.metadata.get(SOURCES).and_then(Value::as_array);
+        let sources = sources.into_iter().flatten().filter_map(Value::as_str);
+        let mut messages: Vec<WorkflowMessage> = sources
+            .filter_map(|source| rest.remove(source))
+            .flatten()
+            .collect();
+        messages.extend(rest.into_values().flatten());
+        messages
     }
 }
 

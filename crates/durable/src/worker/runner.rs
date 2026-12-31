@@ -1,7 +1,6 @@
 //! Runs single items for a host that has its own connection to the scheduler.
 
 use std::fmt;
-use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -12,7 +11,6 @@ use durabletask::wire::{
     OrchestratorRequest, OrchestratorResponse, WorkItem,
 };
 use durabletask::worker_filters::Settlement;
-use futures_util::FutureExt;
 use serde_json::Value;
 use tokio::runtime::Handle;
 use tokio::sync::Semaphore;
@@ -28,7 +26,11 @@ const ALL: u32 = 256;
 /// Runs one item at a time for each call, without a connection to the scheduler. A host such as Azure Functions brings the item and
 /// takes the answer.
 ///
-/// At most 256 items run at the same time, and the next ones wait for a place. [`Fault::Redeliver`] says that the item is not done, and that the scheduler must give it out again. A clone is the same runner.
+/// At most 256 items run at the same time, and the next ones wait for a place. [`Fault::Redeliver`] says that the item is not done, and
+/// that the scheduler must give it out again. A clone is the same runner.
+///
+/// When the caller drops a future of an item that runs, the code goes on to its end and keeps its place, and [`stop`](Self::stop) waits
+/// for it.
 #[derive(Clone)]
 pub struct Runner {
     tasks: Arc<Tasks>,
@@ -113,7 +115,8 @@ impl Runner {
 
     async fn item(&self, request: Request) -> Result<Settlement, Fault> {
         // `stop` waits for all places, and it closes them at its end.
-        let place = self.places.acquire().await.map_err(|_| Fault::Redeliver)?;
+        let place = Arc::clone(&self.places).acquire_owned().await;
+        let place = place.map_err(|_| Fault::Redeliver)?;
         if self.signals.closing.is_stopped() {
             return Err(Fault::Redeliver);
         }
@@ -127,16 +130,19 @@ impl Runner {
             self.signals.clone(),
             Handle::current(),
         );
-        let done = AssertUnwindSafe(work).catch_unwind().await;
-        drop(place);
-        match done {
+        // The code runs in a thread that nobody can stop. So its place belongs to a task of its own, and not to the caller.
+        let done = tokio::spawn(async move {
+            let _place = place;
+            work.await
+        });
+        match done.await {
             Ok(Ok(answer)) => Ok(answer),
-            Ok(Err(_)) => {
-                // The error can have a text of the program.
+            Err(error) if error.is_panic() => Err(failed("The code of the step panicked.")),
+            // The error can have a text of the program.
+            Ok(Err(_)) | Err(_) => {
                 tracing::warn!("an item of the scheduler goes back");
                 Err(Fault::Redeliver)
             }
-            Err(_) => Err(failed("The code of the step panicked.")),
         }
     }
 

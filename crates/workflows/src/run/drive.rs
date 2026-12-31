@@ -235,6 +235,7 @@ impl Drive {
     async fn work(&self, out: &Emitter<WorkflowEvent>) -> Result<()> {
         let engine = &self.workflow().0.engine;
         self.context.board.drop_events();
+        engine.settle_joins(&self.context);
         engine
             .progress()
             .restored
@@ -252,7 +253,9 @@ impl Drive {
             self.save().await;
         }
         if let Some(id) = &self.run.checkpoint_id {
-            self.restore(id).await?;
+            // Few runs restore, so the others do not carry the room for it.
+            Box::pin(self.restore(id)).await?;
+            engine.settle_joins(&self.context);
         }
         if self.run.message.is_none() && self.run.run_values.is_some() {
             self.take_values()?;

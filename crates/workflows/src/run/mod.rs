@@ -186,6 +186,12 @@ impl<W: Runs> WorkflowRun<W> {
     }
 
     /// Goes on from a checkpoint, also from one of another process.
+    ///
+    /// When the restore fails, the workflow is as it was before, and its open requests still take answers. Only an executor with a
+    /// function that restores its state can keep a part of the new one, when it cannot save its state, or when the workflow never worked
+    /// before. The error names it: then build the workflow again.
+    ///
+    /// Restore again when you drop the run in the middle of the restore, because some executors can have the new state then.
     pub fn checkpoint(mut self, checkpoint_id: impl Into<String>) -> Self {
         self.checkpoint_id = Some(checkpoint_id.into());
         self

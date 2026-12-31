@@ -23,6 +23,7 @@ use super::ledger::with_address;
 use super::progress::{Progress, WorkflowPhase};
 use super::questions::{Admitted, Questions};
 use super::replay::{Replay, Start, Step};
+use super::room::StatusLimit;
 use super::wire::{
     InnerResult, Input, StepInput, StepOutput, WorkflowPlace, first_message, inner_input,
 };
@@ -34,6 +35,7 @@ pub(super) struct Plan {
     pub(super) version: String,
     pub(super) address: AddressVersion,
     pub(super) shows_events: bool,
+    pub(super) limit: StatusLimit,
 }
 
 /// The messages for one executor, in their order.
@@ -129,7 +131,7 @@ struct Flow<'a> {
 
 /// Runs a workflow from its start to its end, and gives its outputs as JSON text.
 pub(super) async fn run(plan: Arc<Plan>, replay: Replay, start: Start) -> Result<String> {
-    let progress = Rc::new(RefCell::new(Progress::new(plan.shows_events)));
+    let progress = Rc::new(RefCell::new(Progress::new(plan.shows_events, plan.limit)));
     let status = Rc::clone(&progress);
     replay.show(move || status.borrow().to_json());
     let result = async {

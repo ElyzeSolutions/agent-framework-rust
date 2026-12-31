@@ -69,7 +69,7 @@ pub use elicitation::{
     Elicitation, ElicitationAddress, ElicitationAnswer, ElicitationHandler, ElicitationRequest,
     ElicitationWants,
 };
-pub use error::McpError;
+pub use error::{McpError, StartError};
 pub use guard::{ServerAnswer, ServerGuard};
 pub use link::{
     Answers, LinkFacts, LinkSetup, ListWatch, McpConnector, McpHost, McpLink, McpRequest,

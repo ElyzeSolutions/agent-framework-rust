@@ -183,8 +183,8 @@ fn total(entries: &[Entry]) -> usize {
     sizes.fold(0, usize::saturating_add)
 }
 
-/// Cuts the largest requests until all have room, and gives the number of those that have none. A hidden one comes back when others have
-/// their answers.
+/// Cuts the largest requests until all have room, and gives the number of those that have none. A request without room hides no other one,
+/// and it comes back when others have their answers.
 fn fit_requests(limit: StatusLimit, entries: &mut Vec<Entry>, room: usize) -> usize {
     for start in [START, 0] {
         let mut left = total(entries);
@@ -199,14 +199,16 @@ fn fit_requests(limit: StatusLimit, entries: &mut Vec<Entry>, room: usize) -> us
             left = left.saturating_add(entry.size);
         }
     }
-    let (mut left, mut hidden) = (total(entries), 0);
-    while left > room
-        && let Some(entry) = entries.pop()
-    {
-        left = left.saturating_sub(entry.size);
-        hidden += 1;
-    }
-    hidden
+    let (all, mut used) = (entries.len(), 0_usize);
+    entries.retain(|entry| {
+        let with_it = used.saturating_add(entry.size);
+        let has_room = with_it <= room;
+        if has_room {
+            used = with_it;
+        }
+        has_room
+    });
+    all.saturating_sub(entries.len())
 }
 
 /// Gives the inner workflows that have room, the number of the others, and the bytes. A client computes the instance of an inner

@@ -2328,7 +2328,7 @@ framework, so a .NET program cannot read it.
 - Two requests with the same id in one run get different ids: the second one ends with `#2`. The events, the status and `requests` all show
   the id that `answer` needs.
 - The id `sub~0~approve` always means the request `approve` of the first run inside of the executor `sub`. A client sees an own request
-  whose id has a `~` with a double one, `sub~~0~~approve`. An id that begins with `dafxrq_v1_`, or that has more than 512 bytes, becomes a
+  whose id has a `~` with a double one, `sub~~0~~approve`. An id that begins with `dafxrq_v1_`, or that has more than 100 bytes, becomes a
   hash. `WorkflowPlace::request_id` and `names::public_request_id` give this form. In Python the own request and the one of the child have
   the same id. No published version had other ids. A run of an older development version that waits for a request with such an id cannot
   take the answer any more: end it and start it again. All other runs go on.

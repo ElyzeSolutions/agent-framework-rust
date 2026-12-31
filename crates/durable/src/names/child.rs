@@ -16,7 +16,6 @@ const REQUEST_DOMAIN: &str = "dafx/request/v1/";
 /// Begins each name that is made from a hash.
 const MADE: &str = "dafxrq_v1_";
 const MAX_EVENT_NAME: usize = 100;
-const MAX_REQUEST_ID: usize = 512;
 
 /// The instance id of the workflow that `executor` started as number `ordinal`.
 ///
@@ -67,16 +66,17 @@ fn made(domain: &str, text: &str) -> String {
 /// The id under which a client sees a request that a program asked with the id `request`.
 ///
 /// It is the same id for almost each request. A `~` counts double, so no id of a program looks like a path to an inner workflow. An id
-/// with more than 512 bytes, or with the begin of a name that [`answer_event_name`] makes, becomes a hash. So two requests never have
-/// one address.
+/// with more than 100 bytes, or with the begin of a name that [`answer_event_name`] makes, becomes a hash. So two requests never have
+/// one address, and a long id takes no place from the other requests in the status.
 #[must_use]
 pub fn public_request_id(request: &str) -> String {
     let start = request.get(..MADE.len());
     let is_reserved = start.is_some_and(|start| start.eq_ignore_ascii_case(MADE));
-    if is_reserved || request.len() > MAX_REQUEST_ID {
+    let public = request.replace(REQUEST_SEPARATOR, "~~");
+    if is_reserved || public.len() > MAX_EVENT_NAME {
         return made(REQUEST_DOMAIN, request);
     }
-    request.replace(REQUEST_SEPARATOR, "~~")
+    public
 }
 
 /// Puts one step before the id of a request: `<executor>~<ordinal>~<request>`. The request is the one that a client of the inner workflow

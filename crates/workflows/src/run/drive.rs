@@ -341,33 +341,9 @@ impl Drive {
                 let text = format!("Response provided for unknown request ID: {id}");
                 Error::new(ErrorKind::InvalidValue, text)
             })?;
-            let answer = fit_answer(answer, &request.response_type);
-            let message = WorkflowMessage::answer(request.clone(), answer);
-            self.check_answer(id, &message)?;
-            messages.push(message);
+            messages.push(self.workflow().read_answer(request, answer)?);
         }
         Ok(messages)
-    }
-
-    fn check_answer(&self, id: &str, message: &WorkflowMessage) -> Result<()> {
-        let Some(request) = &message.request else {
-            return Ok(());
-        };
-        let (found, wanted) = (message.data.data_type(), &request.response_type);
-        let graph = self.workflow().graph();
-        let readable = match graph.executor(&request.source_executor_id) {
-            Some(executor) if executor.can_answer(request.data.data_type(), wanted) => {
-                executor.can_handle(message)
-            }
-            // Nobody reads the answer, so only its type counts.
-            _ => true,
-        };
-        if found.can_fit(wanted) && readable {
-            return self.workflow().check_answer(request, &message.data);
-        }
-        let text =
-            format!("Response type mismatch for request ID {id}: expected {wanted}, got {found}");
-        Err(Error::new(ErrorKind::InvalidValue, text))
     }
 
     /// The requests to take back. A model cannot go on when one of its calls for a computer has no screen, so the other requests of the
@@ -403,6 +379,42 @@ impl Drive {
         self.context.state().commit();
         self.save().await;
         Ok(())
+    }
+}
+
+impl Workflow {
+    /// Checks an answer to a request in the same way as a run does. Nothing changes.
+    ///
+    /// The request can be an open one of this workflow, or one of a checkpoint that no run restored yet. A host can so refuse a wrong answer
+    /// before it starts a run.
+    ///
+    /// # Errors
+    ///
+    /// The executor that asked cannot read the answer, or it refuses it.
+    pub fn try_answer(&self, request: &RequestInfo, answer: &DataValue) -> Result<()> {
+        self.read_answer(request, answer).map(drop)
+    }
+
+    fn read_answer(&self, request: &RequestInfo, answer: &DataValue) -> Result<WorkflowMessage> {
+        let answer = fit_answer(answer, &request.response_type);
+        let message = WorkflowMessage::answer(request.clone(), answer);
+        let (found, wanted) = (message.data.data_type(), &request.response_type);
+        let readable = match self.graph().executor(&request.source_executor_id) {
+            Some(executor) if executor.can_answer(request.data.data_type(), wanted) => {
+                executor.can_handle(&message)
+            }
+            // Nobody reads the answer, so only its type counts.
+            _ => true,
+        };
+        if !(found.can_fit(wanted) && readable) {
+            let id = &request.request_id;
+            let text = format!(
+                "Response type mismatch for request ID {id}: expected {wanted}, got {found}"
+            );
+            return Err(Error::new(ErrorKind::InvalidValue, text));
+        }
+        self.check_answer(request, &message.data)?;
+        Ok(message)
     }
 }
 

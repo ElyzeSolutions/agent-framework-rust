@@ -138,10 +138,11 @@ impl AgentExecutor {
             user_turn_last: self.user_turn_last,
         });
         let (answered, cancelled) = (Arc::clone(&shared), Arc::clone(&shared));
-        let saved = Arc::clone(&shared);
+        let (saved, held) = (Arc::clone(&shared), Arc::clone(&shared));
         let build = Executor::builder(id)
             .kind("AgentExecutor")
-            .agent(self.agent);
+            .agent(self.agent)
+            .session(move || held.memory().session.clone());
         let build = on::<AgentExecutorRequest>(build, &shared, |_, input, _| input);
         let build = on::<AgentExecutorResponse>(build, &shared, |shared, input, _| {
             AgentExecutorRequest::new(shared.see(input))

@@ -158,6 +158,11 @@ impl Engine {
         }
     }
 
+    /// Forgets the messages that wait for others before they go on together.
+    pub(crate) fn empty_edges(&self) -> Result<()> {
+        self.edges.iter().try_for_each(|edge| edge.restore(None))
+    }
+
     /// Replaces everything that the workflow holds with a checkpoint.
     pub(crate) async fn restore(
         &self,

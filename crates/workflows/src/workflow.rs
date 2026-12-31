@@ -3,7 +3,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Error, ErrorKind, Result};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -12,8 +12,8 @@ use crate::checkpoint::checkpoint_error;
 use crate::graph::Settings;
 use crate::runner::{Engine, RunnerContext};
 use crate::{
-    DataType, DataValue, Designation, Executor, RequestInfo, RunState, WorkflowCheckpoint,
-    WorkflowData, WorkflowGraph, WorkflowRun,
+    CheckpointStorage, DataType, DataValue, Designation, Executor, RequestInfo, RunState,
+    WorkflowCheckpoint, WorkflowData, WorkflowGraph, WorkflowRun,
 };
 
 /// A checked graph that can run, see [`WorkflowBuilder`](crate::WorkflowBuilder).
@@ -69,6 +69,12 @@ impl Workflow {
         self.0.engine.progress().status
     }
 
+    /// Where the workflow keeps its checkpoints, when a run names no other place.
+    #[must_use]
+    pub fn storage(&self) -> Option<&Arc<dyn CheckpointStorage>> {
+        self.0.settings.storage.as_ref()
+    }
+
     /// The last checkpoint that this workflow saved or restored.
     #[must_use]
     pub fn last_checkpoint_id(&self) -> Option<String> {
@@ -99,6 +105,25 @@ impl Workflow {
         let own = open.iter().find(|one| one.request_id == request.request_id);
         let source = own.and_then(|own| self.graph().executor(&own.source_executor_id));
         source.map_or(Ok(()), |source| source.check_answer(request, answer))
+    }
+
+    /// Forgets the messages that a run left between two executors, when somebody dropped the run in the middle. Then the workflow takes
+    /// a new message again. The state and the open requests stay.
+    ///
+    /// # Errors
+    ///
+    /// The workflow works now.
+    pub fn forget_messages(&self) -> Result<()> {
+        // The lock stays until the end, so no run starts in between.
+        let progress = self.0.engine.progress();
+        if progress.running {
+            return Err(Error::new(
+                ErrorKind::Workflow,
+                "Workflow is running; its messages are in use.",
+            ));
+        }
+        self.0.board.take_messages();
+        self.0.engine.empty_edges()
     }
 
     fn context(&self) -> RunnerContext {

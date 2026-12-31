@@ -99,10 +99,7 @@ async fn prepare<W: Hosted>(
     // These two are for this workflow, and not for a workflow that is one of its agents.
     let typed = request.values.typed_mut();
     let checkpoints: RunCheckpoints = typed.remove().unwrap_or_default();
-    let mut run_values: Option<RunValues> = typed.remove();
-    for (name, value) in std::mem::take(request.values.all_json_mut()) {
-        run_values = Some(run_values.unwrap_or_default().with(name, value));
-    }
+    let run_values = take_run_values(&mut request.values);
     let providers = agent.0.providers.for_run(ForRun {
         has_session: request.session.is_some(),
         ..ForRun::default()
@@ -139,6 +136,15 @@ async fn prepare<W: Hosted>(
         );
     }
     Ok((work, turn, providers))
+}
+
+/// The JSON values of the caller, for the agents of the workflow.
+pub(super) fn take_run_values(values: &mut Values) -> Option<RunValues> {
+    let mut run_values: Option<RunValues> = values.typed_mut().remove();
+    for (name, value) in std::mem::take(values.all_json_mut()) {
+        run_values = Some(run_values.unwrap_or_default().with(name, value));
+    }
+    run_values
 }
 
 /// What the workflow gets.

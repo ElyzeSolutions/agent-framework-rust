@@ -13,6 +13,7 @@ mod late;
 mod logs;
 mod middleware;
 mod options;
+mod owner;
 mod progress;
 mod session;
 mod stream;

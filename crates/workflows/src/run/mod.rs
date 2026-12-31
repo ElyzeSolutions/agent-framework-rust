@@ -137,8 +137,8 @@ impl<W: Runs> WorkflowRun<W> {
         self
     }
 
-    /// Gives all Rust values of another run.
-    pub(crate) fn typed_values(mut self, values: Values) -> Self {
+    /// Gives all these Rust values, in place of the ones that the run has until now. A host has them from its own caller.
+    pub fn typed_values(mut self, values: Values) -> Self {
         self.values = values;
         self
     }

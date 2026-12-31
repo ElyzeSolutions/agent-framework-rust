@@ -5,6 +5,7 @@
 //! - `run`: one run. `answers` reads the answers of the caller to open requests.
 //! - `show`: what the caller sees of the events of the workflow. `output` reads one output.
 //! - `request`: a request of the workflow as a function call.
+//! - `owner`: to whom the conversations in a workflow belong.
 //! - `merge`: joins updates of several agents that ran at the same time.
 
 mod answers;
@@ -12,6 +13,7 @@ mod build;
 mod host;
 mod merge;
 mod output;
+mod owner;
 mod request;
 mod run;
 mod show;
@@ -20,7 +22,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_agent::Providers;
-use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
+use agent_framework_core::{Agent, AgentInfo, AgentStream, OwnState, RunRequest};
 
 pub use build::WorkflowAgentBuilder;
 use host::Hosted;
@@ -82,6 +84,10 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
 
     fn respond(&self, request: RunRequest) -> AgentStream {
         run::start(self.clone(), request)
+    }
+
+    fn own_state(&self) -> Option<&dyn OwnState> {
+        Some(self.workflow())
     }
 }
 

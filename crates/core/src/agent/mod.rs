@@ -1,6 +1,7 @@
 //! Something that can run.
 
 mod input;
+mod own_state;
 mod run;
 
 use std::sync::Arc;
@@ -9,6 +10,7 @@ use agent_framework_transcript::Tokenizer;
 use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message};
 
 pub use input::IntoMessages;
+pub use own_state::{OwnState, Owner};
 pub use run::{AgentExt, Run};
 
 use crate::{
@@ -66,6 +68,14 @@ pub trait Agent: Send + Sync {
     /// The keys of a session in which this agent keeps the messages. A host that saves the messages itself leaves them out.
     fn history_keys(&self) -> Vec<String> {
         Vec::new()
+    }
+
+    /// What this agent keeps itself, and not in the session of its caller. An agent without such a thing gives nothing, and an agent
+    /// around another one gives the state of the one inside.
+    ///
+    /// Such an agent also has no place for the middleware of a run.
+    fn own_state(&self) -> Option<&dyn OwnState> {
+        None
     }
 }
 

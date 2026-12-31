@@ -3,7 +3,7 @@
 use agent_framework_core::types::{
     Arguments, Content, ContentKind, Error, ErrorKind, FunctionCall, JsonMap, Message, Result,
 };
-use agent_framework_core::{Tool, Values};
+use agent_framework_core::{OwnState, Tool, Values};
 use serde_json::Value;
 use tracing::debug;
 use uuid::Uuid;
@@ -26,7 +26,7 @@ pub struct Given {
 }
 
 /// A workflow that can be an agent. Only this crate has them.
-pub trait Hosted: Runs {
+pub trait Hosted: Runs + OwnState {
     /// The id of an agent with this name, when the program gives none.
     fn agent_id(name: &str) -> String;
 

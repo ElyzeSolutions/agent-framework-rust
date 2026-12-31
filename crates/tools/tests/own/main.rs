@@ -4,4 +4,6 @@
 #[path = "../tools/processes.rs"]
 mod processes;
 #[cfg(unix)]
+mod sessions;
+#[cfg(unix)]
 mod trees;

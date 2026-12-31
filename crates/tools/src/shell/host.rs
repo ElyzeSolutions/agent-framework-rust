@@ -8,6 +8,18 @@ use std::path::Path;
 /// The variables of a process.
 pub type Variables = BTreeMap<OsString, OsString>;
 
+/// Shows only the names of variables. The values can be secrets.
+pub(super) struct Names<'a>(pub(super) Option<&'a Variables>);
+
+impl Debug for Names<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.0 {
+            Some(variables) => f.debug_set().entries(variables.keys()).finish(),
+            None => f.write_str("inherited"),
+        }
+    }
+}
+
 /// The computer as the search for a shell sees it. [`ThisHost`] is the real one. Another one is useful for a test.
 pub trait Host: Debug + Send + Sync {
     /// Whether the rules of Windows hold.

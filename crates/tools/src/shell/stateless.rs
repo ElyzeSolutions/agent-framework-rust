@@ -1,5 +1,6 @@
 //! One command in a shell of its own.
 
+use std::fmt;
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
@@ -8,7 +9,7 @@ use tokio::process::Command;
 
 use super::buffer::OutputLimits;
 use super::capture::{CaptureOptions, Captured, capture};
-use super::host::Variables;
+use super::host::{Names, Variables};
 use super::resolve::is_powershell;
 use super::{ShellError, ShellResult};
 use crate::process::Process;
@@ -18,7 +19,7 @@ pub(super) const POWERSHELL_UTF8: &str =
     "$OutputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false);";
 
 /// Where and how long a single command runs.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct StatelessOptions {
     /// The working directory. Without one it is the directory of this process.
     pub workdir: Option<PathBuf>,
@@ -28,6 +29,17 @@ pub struct StatelessOptions {
     pub timeout: Option<Duration>,
     /// How much of each output is kept.
     pub limits: OutputLimits,
+}
+
+impl fmt::Debug for StatelessOptions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("StatelessOptions")
+            .field("workdir", &self.workdir)
+            .field("variables", &Names(self.variables.as_ref()))
+            .field("timeout", &self.timeout)
+            .field("limits", &self.limits)
+            .finish()
+    }
 }
 
 /// Runs a command as the last argument of a new shell.

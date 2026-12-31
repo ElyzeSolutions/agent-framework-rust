@@ -33,6 +33,11 @@ rustix = { version = "1", features = ["fs", "process"] }
 agent-framework-rust-testkit.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+tracing.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+# Gives the tests a full process table, orphans, and another standard input.
+rustix = { version = "1", features = ["pipe", "process", "stdio"] }
 
 [lints]
 workspace = true

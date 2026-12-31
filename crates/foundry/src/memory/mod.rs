@@ -1,0 +1,355 @@
+//! What a Foundry project remembers about a person.
+
+mod builder;
+mod store;
+
+use std::fmt;
+use std::sync::Arc;
+use std::time::Duration;
+
+use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Result, Role};
+use agent_framework_core::{BoxFuture, ContextProvider, FinishedTurn, Session, Turn};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+pub use builder::FoundryMemoryBuilder;
+use builder::{MessageFilter, ScopeOf};
+use store::{Progress, Store, for_log};
+
+/// Gives an agent the memories of a memory store in a Foundry project, and lets the store learn from each run.
+///
+/// The first run of a session loads what the store knows about the person in general. Each run searches for memories that fit its new
+/// messages, and all of them go to the model as one message. After the run the store gets the texts of the person and of the agent. It
+/// learns from them later, see [`FoundryMemory::wait_for_updates`].
+///
+/// When the store fails, the run goes on without memories, and the log has a warning. No log has the scope, a message or a memory.
+///
+/// ```no_run
+/// use agent_framework_agent::ChatAgent;
+/// use agent_framework_core::types::Result;
+/// use agent_framework_foundry::{FoundryChatClient, FoundryMemory, FoundryProject};
+///
+/// # fn example(project: FoundryProject) -> Result<ChatAgent> {
+/// let memory = FoundryMemory::builder().project(project.clone()).store("notes").scope("user-1").build()?;
+/// let client = FoundryChatClient::builder().project(project).model("gpt-5").build()?;
+/// ChatAgent::builder(client).provider(memory).build()
+/// # }
+/// ```
+#[derive(Clone)]
+pub struct FoundryMemory(Arc<Inner>);
+
+struct Inner {
+    id: String,
+    store: Store,
+    scope: ScopeOf,
+    prompt: String,
+    update_delay: u32,
+    max_memories: Option<u32>,
+    searched: Option<MessageFilter>,
+    stored: Option<MessageFilter>,
+}
+
+/// What a session keeps. The names are the ones of Python.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct State {
+    /// The general memories were asked for.
+    initialized: bool,
+    static_memories: Vec<Memory>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    previous_search_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    previous_update_id: Option<String>,
+    /// The last update that nobody has seen at its end.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pending_update_id: Option<String>,
+    /// To whom all of this belongs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scope: Option<String>,
+    #[serde(flatten)]
+    others: JsonMap,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct Memory {
+    #[serde(default)]
+    content: String,
+}
+
+impl State {
+    /// Forgets all when it belongs to another person.
+    fn belongs_to(&mut self, scope: &str) {
+        if self.scope.as_deref().is_some_and(|known| known != scope) {
+            *self = Self::default();
+        }
+        self.scope.get_or_insert_with(|| scope.to_owned());
+    }
+}
+
+impl Inner {
+    /// Changes what the session keeps for this person. When the session belongs to another person in the meantime, nothing changes.
+    fn keep(&self, session: &Session, scope: &str, change: impl FnOnce(&mut State)) -> Result<()> {
+        session.update(&self.id, |state: &mut State| {
+            if state.scope.as_deref() == Some(scope) {
+                change(state);
+            }
+        })
+    }
+}
+
+impl FoundryMemory {
+    /// The id of a memory that got none.
+    pub const DEFAULT_ID: &'static str = "foundry_memory";
+
+    /// Starts to make a memory.
+    pub fn builder() -> FoundryMemoryBuilder {
+        FoundryMemoryBuilder::default()
+    }
+
+    /// The name of the memory store.
+    #[must_use]
+    pub fn store_name(&self) -> &str {
+        &self.0.store.name
+    }
+
+    /// The text before the memories in the message to the model.
+    #[must_use]
+    pub fn prompt(&self) -> &str {
+        &self.0.prompt
+    }
+
+    /// How many seconds the service waits for more messages before it learns from them.
+    #[must_use]
+    pub fn update_delay(&self) -> u32 {
+        self.0.update_delay
+    }
+
+    /// The scope of a session.
+    ///
+    /// # Errors
+    ///
+    /// The scope is empty.
+    pub fn scope(&self, session: &Session) -> Result<String> {
+        let scope = (self.0.scope)(session);
+        if scope.trim().is_empty() {
+            let text = "The session has no scope for its memories.";
+            return Err(Error::new(ErrorKind::InvalidValue, text));
+        }
+        Ok(scope)
+    }
+
+    /// Waits until the store has learned from the last run of this session, and asks for it at this interval. Stop it by dropping it.
+    ///
+    /// The service waits for its [delay](FoundryMemoryBuilder::update_delay) before it starts.
+    ///
+    /// # Errors
+    ///
+    /// The store could not learn, or it does not answer. A later call asks again.
+    pub async fn wait_for_updates(&self, session: &Session, interval: Duration) -> Result<()> {
+        let id = &self.0.id;
+        let state = session.get::<State>(id)?;
+        let Some(update) = state.and_then(|state| state.pending_update_id) else {
+            return Ok(());
+        };
+        while let Progress::Waits = self.0.store.progress(&update).await? {
+            tokio::time::sleep(interval).await;
+        }
+        session.update(id, |state: &mut State| {
+            // A run in the meantime can have sent a newer one.
+            state
+                .pending_update_id
+                .take_if(|pending| *pending == update);
+        })
+    }
+
+    /// Deletes all memories of the scope of this session. A scope without memories is no error.
+    ///
+    /// # Errors
+    ///
+    /// The session has no scope, or the store refuses the request.
+    pub async fn delete_memories(&self, session: &Session) -> Result<()> {
+        let scope = self.scope(session)?;
+        self.0.store.delete_scope(&scope).await?;
+        // The session has general memories in its state.
+        session.remove(&self.0.id);
+        Ok(())
+    }
+
+    /// Makes the memory store when the project does not have it. The models are names of deployments. `true` when this call made it.
+    ///
+    /// # Errors
+    ///
+    /// The project refuses the request.
+    pub async fn ensure_store(
+        &self,
+        chat_model: &str,
+        embedding_model: &str,
+        description: Option<&str>,
+    ) -> Result<bool> {
+        let store = &self.0.store;
+        store
+            .create_if_missing(chat_model, embedding_model, description)
+            .await
+    }
+
+    /// The general memories. The first run of a session loads them.
+    async fn general(&self, session: &Session, scope: &str) -> Result<Vec<String>> {
+        let Inner { id, store, .. } = &*self.0;
+        let state = session.update(id, |state: &mut State| {
+            state.belongs_to(scope);
+            state.clone()
+        })?;
+        if state.initialized {
+            let known = state.static_memories.into_iter();
+            return Ok(known.map(|memory| memory.content).collect());
+        }
+        let found = store.search(scope, Vec::new(), None, self.0.max_memories);
+        let found = found.await.map_or_else(
+            |error| {
+                self.warn("The general memories are not there.", &error);
+                Vec::new()
+            },
+            |found| found.memories,
+        );
+        self.0.keep(session, scope, |state| {
+            // Also after an error, so that a broken store does not slow down each run.
+            state.initialized = true;
+            let memories = found.iter().cloned();
+            state.static_memories = memories.map(|content| Memory { content }).collect();
+        })?;
+        Ok(found)
+    }
+
+    /// The memories that fit the new messages.
+    async fn fitting(
+        &self,
+        session: &Session,
+        scope: &str,
+        items: Vec<Value>,
+    ) -> Result<Vec<String>> {
+        let Inner { id, store, .. } = &*self.0;
+        let previous = session.read(id, |state: Option<&State>| {
+            let state = state.filter(|state| state.scope.as_deref() == Some(scope));
+            state.and_then(|state| state.previous_search_id.clone())
+        })?;
+        let found = store.search(scope, items, previous, self.0.max_memories);
+        let found = found.await?;
+        if !found.memories.is_empty() && found.search_id.is_some() {
+            self.0.keep(session, scope, |state| {
+                state.previous_search_id = found.search_id;
+            })?;
+        }
+        Ok(found.memories)
+    }
+
+    async fn recall(&self, turn: &mut Turn) -> Result<()> {
+        let session = turn.session.clone();
+        let scope = self.scope(&session)?;
+        let mut memories = self.general(&session, &scope).await?;
+        let filter = self.0.searched.as_ref();
+        let texts = turn.input.iter().filter_map(|it| text_of(it, filter));
+        let items: Vec<_> = texts.map(|text| item("user", &text)).collect();
+        if items.is_empty() {
+            return Ok(());
+        }
+        match self.fitting(&session, &scope, items).await {
+            Ok(found) => memories.extend(found),
+            Err(error) => self.warn("The search for memories failed.", &error),
+        }
+        memories.retain(|memory| !memory.trim().is_empty());
+        if !memories.is_empty() {
+            let text = format!("{}\n{}", self.0.prompt, memories.join("\n"));
+            turn.add_messages(&self.0.id, [Message::user(text)]);
+        }
+        tracing::debug!(
+            store = self.store_name(),
+            count = memories.len(),
+            "the run has memories"
+        );
+        Ok(())
+    }
+
+    async fn learn(&self, turn: &FinishedTurn) -> Result<()> {
+        let filter = self.0.stored.as_ref();
+        let messages = turn.input.iter().chain(&turn.answer.messages);
+        let items = messages.filter_map(|message| {
+            let role = match &message.role {
+                role if *role == Role::USER => "user",
+                role if *role == Role::ASSISTANT => "assistant",
+                _ => return None,
+            };
+            Some(item(role, &text_of(message, filter)?))
+        });
+        let items: Vec<_> = items.collect();
+        if items.is_empty() {
+            return Ok(());
+        }
+        let Inner { id, store, .. } = &*self.0;
+        let scope = self.scope(&turn.session)?;
+        let previous = turn.session.update(id, |state: &mut State| {
+            state.belongs_to(&scope);
+            state.previous_update_id.clone()
+        })?;
+        let update = store.update(&scope, items, previous, self.0.update_delay);
+        if let Some(update) = update.await? {
+            self.0.keep(&turn.session, &scope, |state| {
+                state.pending_update_id = Some(update.clone());
+                state.previous_update_id = Some(update);
+            })?;
+        }
+        Ok(())
+    }
+
+    fn warn(&self, what: &str, error: &Error) {
+        let (store, error) = (self.store_name(), for_log(error));
+        tracing::warn!(store, error, "{what}");
+    }
+}
+
+/// The text of a message that a filter chooses. `None` when there is nothing to read in it.
+fn text_of(message: &Message, filter: Option<&MessageFilter>) -> Option<String> {
+    let text = message.text();
+    let is_chosen = !text.trim().is_empty() && filter.is_none_or(|filter| filter(message));
+    is_chosen.then_some(text)
+}
+
+fn item(role: &str, text: &str) -> Value {
+    json!({"type": "message", "role": role, "content": text})
+}
+
+impl ContextProvider for FoundryMemory {
+    fn id(&self) -> &str {
+        &self.0.id
+    }
+
+    fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            mark_feature_used(features::FOUNDRY_MEMORY);
+            if let Err(error) = self.recall(turn).await {
+                self.warn("The run has no memories.", &error);
+            }
+            Ok(())
+        })
+    }
+
+    fn after_run<'a>(&'a self, turn: &'a FinishedTurn) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            if let Err(error) = self.learn(turn).await {
+                self.warn("The store cannot learn from this run.", &error);
+            }
+            Ok(())
+        })
+    }
+}
+
+/// The scope is about a person, so it is not shown.
+impl fmt::Debug for FoundryMemory {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("FoundryMemory")
+            .field("id", &self.0.id)
+            .field("store", &self.0.store.name)
+            .field("project", &self.0.store.project)
+            .finish_non_exhaustive()
+    }
+}

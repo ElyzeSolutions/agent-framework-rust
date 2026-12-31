@@ -210,9 +210,14 @@ impl TodoList {
         before - self.items.len()
     }
 
-    /// The two values that a store keeps.
-    pub(super) fn to_json(&self) -> (Value, Value) {
-        (json!(self.items), json!(self.next_id))
+    /// The two values that a store keeps. A list that nobody could load again is an error, so call it before the old list goes away.
+    pub(super) fn to_json(&self) -> Result<(Value, Value)> {
+        let is_blank = |item: &TodoItem| item.title.trim().is_empty();
+        if let Some(position) = self.items.iter().position(is_blank) {
+            let text = format!("Todo item at index {position} must have a non-empty title.");
+            return Err(Error::new(ErrorKind::InvalidValue, text));
+        }
+        Ok((json!(self.items), json!(self.next_id)))
     }
 
     /// Reads what a store kept. `place` starts the error about a list with a wrong form, `items_in` names the place in the error about

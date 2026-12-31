@@ -189,7 +189,7 @@ fn an_error_without_json_keeps_its_text() {
 
     let (text, cause) = refused("");
     assert!(text.ends_with("HTTP 502"), "{text}");
-    assert_eq!(cause.body, Value::Null);
+    assert!(cause.body.is_empty());
 }
 
 #[test]
@@ -219,7 +219,7 @@ fn the_text_of_an_error_can_be_at_other_places() {
         assert_eq!(cause.code.as_deref(), code, "{body}");
         assert_eq!(cause.message.as_deref(), message, "{body}");
         assert!(text.contains(message.unwrap_or("HTTP 502")), "{text}");
-        assert_ne!(cause.body, Value::Null);
+        assert!(!cause.body.is_empty());
 
         let mut event = body.clone();
         event["type"] = json!("error");

@@ -3,37 +3,24 @@
 //! The service pauses an answer that takes long (`pause_turn`). Then the client sends the answer back, and the service goes on. The
 //! caller sees one answer.
 
-use std::fmt;
 use std::sync::Arc;
-use std::time::Duration;
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{ChatResponse, FinishReason, Result, UsageDetails};
-use agent_framework_core::{ChatOptions, ChatRequest, ChatStream, Delivery};
-use agent_framework_transport::{CallInfo, HeaderNames, TransportRequest, TransportResponse};
+use agent_framework_core::{ChatRequest, ChatStream, Delivery};
+use agent_framework_transport::{
+    CallInfo, CallOptions, ExtraHeaders, TransportRequest, TransportResponse, encoded,
+};
 use http::Method;
-use http::header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
-use serde_json::Value;
+use http::header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderValue};
 
-use super::{Inner, wire};
+use super::Inner;
 use crate::request::{RequestBody, shell_name, wrong};
 use crate::response::{AnswerContext, no_answer, read_body, read_turn, service_error};
 
 const LONGEST_BODY: usize = 256 * 1024 * 1024;
 const LONGEST_ERROR: usize = 1024 * 1024;
 const PAUSED: &str = "pause_turn";
-
-/// Headers for one call. Put them into the values of the run: `Values::new().with(ExtraHeaders(headers))`.
-#[derive(Clone, Default)]
-pub struct ExtraHeaders(pub HeaderMap);
-
-/// A value can be a credential, so only the names are shown.
-impl fmt::Debug for ExtraHeaders {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let names = HeaderNames(&self.0);
-        f.debug_tuple("ExtraHeaders").field(&names).finish()
-    }
-}
 
 /// One call with all its requests.
 struct Call {
@@ -97,16 +84,20 @@ impl Inner {
         info.run_id = Some(Arc::clone(&request.call.run_id)).filter(|id| !id.is_empty());
         info.call_index = Some(request.call.index).filter(|index| *index > 0);
         info.deadline = request.call.deadline;
-        info.idle_timeout = timeout(options)?.or(self.idle_timeout);
+        let mut extra = CallOptions::read(&options.extra).map_err(wrong)?;
+        info.idle_timeout = extra.timeout.or(self.idle_timeout);
         info.context = request.call.values.typed().clone();
         let context = AnswerContext {
             local_shell: shell_name(&options.tools).map(str::to_owned),
             framing: self.route.framing(),
             ..AnswerContext::default()
         };
+        if let Some(ExtraHeaders(own)) = request.call.values.get() {
+            extra.headers.extend(own.clone());
+        }
         Ok(Call {
-            headers: extra_headers(request)?,
-            query: extra_query(options)?,
+            headers: extra.headers,
+            query: query(&extra.query),
             client: self,
             body,
             info,
@@ -204,60 +195,8 @@ impl Answers {
     }
 }
 
-/// The open option `extra_query`: more parameters of the address, for example for a gateway.
-fn extra_query(options: &ChatOptions) -> Result<String> {
-    let refused = || wrong("extra_query must be a mapping with texts, numbers or booleans.");
-    let fields = match options.extra.get("extra_query") {
-        None | Some(Value::Null) => return Ok(String::new()),
-        Some(Value::Object(fields)) => fields,
-        Some(_) => return Err(refused()),
-    };
-    let fields = fields.iter().filter(|(_, value)| !value.is_null());
-    let mut query = fields
-        .map(|(name, value)| {
-            let value = match value {
-                Value::String(text) => wire::encoded(text),
-                Value::Number(_) | Value::Bool(_) => wire::encoded(&value.to_string()),
-                _ => return Err(refused()),
-            };
-            Ok(format!("{}={value}", wire::encoded(name)))
-        })
-        .collect::<Result<Vec<_>>>()?;
-    query.sort_unstable();
-    Ok(query.join("&"))
-}
-
-/// Headers of this one call: in the open options, or in its values.
-fn extra_headers(request: &ChatRequest) -> Result<HeaderMap> {
-    let mut headers = HeaderMap::new();
-    if let Some(Value::Object(extra)) = request.options.extra.get("extra_headers") {
-        for (name, value) in extra {
-            let value = value
-                .as_str()
-                .and_then(|value| HeaderValue::from_str(value).ok());
-            let name = HeaderName::try_from(name).ok();
-            let (Some(name), Some(value)) = (name, value) else {
-                return Err(wrong(
-                    "extra_headers has a name or a value that a header cannot have.",
-                ));
-            };
-            headers.insert(name, value);
-        }
-    }
-    if let Some(ExtraHeaders(extra)) = request.call.values.get() {
-        headers.extend(extra.clone());
-    }
-    Ok(headers)
-}
-
-/// The open option `timeout`, in seconds.
-fn timeout(options: &ChatOptions) -> Result<Option<Duration>> {
-    match options.extra.get("timeout") {
-        None | Some(Value::Null) => Ok(None),
-        Some(value) => value
-            .as_f64()
-            .and_then(|seconds| Duration::try_from_secs_f64(seconds).ok())
-            .map(Some)
-            .ok_or_else(|| wrong("timeout must be a number of seconds.")),
-    }
+/// Parameters of the address, ready to use.
+fn query(all: &[(String, String)]) -> String {
+    let one = |(name, value): &(String, String)| format!("{}={}", encoded(name), encoded(value));
+    all.iter().map(one).collect::<Vec<_>>().join("&")
 }

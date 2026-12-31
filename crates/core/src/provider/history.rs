@@ -10,6 +10,9 @@ use super::ContextProvider;
 use crate::{BoxFuture, Session};
 
 /// Keeps the messages of conversations.
+///
+/// What a store accepts it gives back, unchanged and in order. It refuses all messages of a save when it cannot keep one of them:
+/// [`stored_json`](crate::stored_json) finds a message that nobody could read again. An empty id is the same as no id.
 pub trait HistoryStore: Send + Sync {
     /// The key of the store in an agent.
     fn id(&self) -> &str;

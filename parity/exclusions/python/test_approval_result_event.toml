@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test gives a decision that is no boolean. In Rust the type of the decision is a boolean."
+tests = [
+    "ag-ui/tests/ag_ui/test_approval_result_event.py::test_resolve_approval_responses_treats_non_boolean_decision_as_rejection",
+]

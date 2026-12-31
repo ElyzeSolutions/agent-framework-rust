@@ -76,6 +76,30 @@ new = [
   # sub-workflows: the executors of a sub-workflow share their state. The state of the parent is not visible there.
   "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step14_SharedState_WorksWithinSubworkflowAsync",
   "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step14a_SharedState_IsolatedAcrossSubworkflowBoundaryAsync",
+  # telemetry: one run gives exactly the expected number of spans of each kind, all in one tree.
+  "ObservabilityTests.cs::ObservabilityTests::CreatesWorkflowEndToEndActivities_WithCorrectName_DefaultAsync",
+  # telemetry: name, operation and conversation are on the span of the run when it starts, so a sampler can use them.
+  "ObservabilityTests.cs::ObservabilityTests::WorkflowRunActivity_ProvidesSemanticConventionsAtCreation",
+  "ObservabilityTests.cs::ObservabilityTests::WorkflowRunActivity_UsesConversationContextAtCreation",
+  # telemetry: a workflow without a name, or with a blank one, tells no name.
+  "ObservabilityTests.cs::ObservabilityTests::WorkflowActivities_WithoutMeaningfulName_OmitWorkflowNameAsync",
+  # telemetry: the program leaves out one kind of span, and the others stay.
+  "ObservabilityTests.cs::ObservabilityTests::DisableWorkflowBuild_PreventsWorkflowBuildActivityAsync",
+  "ObservabilityTests.cs::ObservabilityTests::DisableWorkflowRun_PreventsWorkflowRunActivityAsync",
+  "ObservabilityTests.cs::ObservabilityTests::DisableExecutorProcess_PreventsExecutorProcessActivityAsync",
+  "ObservabilityTests.cs::ObservabilityTests::DisableEdgeGroupProcess_PreventsEdgeGroupProcessActivityAsync",
+  "ObservabilityTests.cs::ObservabilityTests::DisableMessageSend_PreventsMessageSendActivityAsync",
+  # telemetry: inputs, outputs and messages are never in a span of a workflow, also with the switch for private data. A message that cannot become JSON does not stop the run.
+  "ObservabilityTests.cs::ObservabilityTests::EnableSensitiveData_DoesNotLogExecutorInputAndOutputAsync",
+  "ObservabilityTests.cs::ObservabilityTests::EnableSensitiveData_DoesNotLogMessageContentAsync",
+  "ObservabilityTests.cs::ObservabilityTests::EnableSensitiveData_UnserializableMessage_DoesNotFailWorkflowAsync",
+  # telemetry: the span of a run ends when the reader leaves early, when an executor fails, after each of several runs, and with all spans inside of it.
+  "WorkflowRunActivityStopTests.cs::WorkflowRunActivityStopTests::WorkflowRunActivity_IsStopped_Lockstep_InterruptedEnumerationAsync",
+  "WorkflowRunActivityStopTests.cs::WorkflowRunActivityStopTests::WorkflowRunActivity_IsStopped_Lockstep_ExecutorFailureAsync",
+  "WorkflowRunActivityStopTests.cs::WorkflowRunActivityStopTests::WorkflowRunActivity_IsStopped_Streaming_OffThread_MultiTurnAsync",
+  "WorkflowRunActivityStopTests.cs::WorkflowRunActivityStopTests::AllActivities_AreStopped_AfterWorkflowCompletionAsync",
+  # telemetry: a workflow that is refused at the build does not count as a used feature.
+  "WorkflowBuilderTests.cs::WorkflowFeatureUsageTests::Build_WhenValidationFails_DoesNotMarkCoreWorkflow",
   # a question in any form: a message, no person, a number, or nothing. The answer is never lost.
   "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::BuildOverallItem_InfersQueryFromInvocationPayload",
   "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::ExtractAgentData_NullData_UsesEmptyString",
@@ -243,11 +267,34 @@ new = [
 "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step9Async" = "core/tests/workflow/test_sub_workflow.py::test_sub_workflow_with_interception"
 "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step13Async" = "core/tests/workflow/test_sub_workflow.py::test_sub_workflow_checkpoint_restore_preserves_sub_workflow_state"
 "SampleSmokeTest.cs::SampleSmokeTest::Test_RunSample_Step13aAsync" = "core/tests/workflow/test_sub_workflow.py::test_sub_workflow_checkpoint_restore_preserves_sub_workflow_state"
+"ObservabilityTests.cs::ObservabilityTests::CreatesWorkflowEndToEndActivities_WithCorrectName_OffThreadAsync" = "core/tests/workflow/test_workflow_observability.py::test_end_to_end_workflow_tracing"
+"ObservabilityTests.cs::ObservabilityTests::CreatesWorkflowEndToEndActivities_WithCorrectName_ConcurrentAsync" = "core/tests/workflow/test_workflow_observability.py::test_end_to_end_workflow_tracing"
+"ObservabilityTests.cs::ObservabilityTests::CreatesWorkflowEndToEndActivities_WithCorrectName_LockstepAsync" = "core/tests/workflow/test_workflow_observability.py::test_end_to_end_workflow_tracing"
+"ObservabilityTests.cs::ObservabilityTests::CreatesWorkflowActivities_WithCorrectNameAsync" = "core/tests/workflow/test_workflow_observability.py::test_end_to_end_workflow_tracing"
+"ObservabilityTests.cs::ObservabilityTests::WorkflowBuildActivity_ReportsConfiguredDescription" = "core/tests/workflow/test_workflow_observability.py::test_end_to_end_workflow_tracing"
+"WorkflowRunActivityStopTests.cs::WorkflowRunActivityStopTests::WorkflowRunActivity_IsStopped_LockstepAsync" = "core/tests/workflow/test_workflow_observability.py::test_end_to_end_workflow_tracing"
+"WorkflowRunActivityStopTests.cs::WorkflowRunActivityStopTests::WorkflowRunActivity_IsStopped_OffThreadAsync" = "core/tests/workflow/test_workflow_observability.py::test_end_to_end_workflow_tracing"
+"WorkflowRunActivityStopTests.cs::WorkflowRunActivityStopTests::WorkflowRunActivity_IsStopped_Streaming_OffThreadAsync" = "core/tests/workflow/test_workflow_observability.py::test_end_to_end_workflow_tracing"
+"ObservabilityTests.cs::ObservabilityTests::WorkflowRunActivity_UsesSemanticConventionNameAsync" = "core/tests/workflow/test_workflow_observability.py::test_workflow_run_span_uses_semantic_convention_name"
+"ObservabilityTests.cs::ObservabilityTests::WorkflowRunActivity_WithoutConversationContext_DoesNotUseSessionIdAsync" = "core/tests/core/test_observability.py::test_workflow_span_uses_scoped_conversation_id"
+"WorkflowRunActivityStopTests.cs::WorkflowRunActivityStopTests::Lockstep_SessionActivity_DoesNotLeak_IntoCaller_ActivityCurrentAsync" = "core/tests/core/test_observability.py::test_start_workflow_span_does_not_attach_as_current"
 "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::ExtractAgentData_MatchedPair_ReturnsItem" = "foundry/tests/test_foundry_evals.py::TestExtractAgentEvalData::test_extracts_single_agent"
 "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::ExtractAgentData_AgentResponseData_ExtractsText" = "foundry/tests/test_foundry_evals.py::TestExtractAgentEvalData::test_extracts_single_agent"
 "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::ExtractAgentData_MultipleAgents_SeparatedByExecutorId" = "foundry/tests/test_foundry_evals.py::TestExtractAgentEvalData::test_extracts_multiple_agents"
 "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::ExtractAgentData_SkipsInternalExecutors" = "foundry/tests/test_foundry_evals.py::TestExtractAgentEvalData::test_skips_internal_executors"
 "WorkflowEvaluationTests.cs::WorkflowEvaluationTests::BuildOverallItem_WithFinalResponseAndExpectedOutput_StampsExpectedOutput" = "foundry/tests/test_foundry_evals.py::TestEvaluateWorkflow::test_expected_output_stamps_overall_items"
+
+[[skip]]
+reason = "In .NET a workflow has no spans until the program asks for them. In Python and in Rust they are there from the start, and the switch `ENABLE_INSTRUMENTATION` turns them off."
+tests = [
+  "ObservabilityTests.cs::ObservabilityTests::TelemetryDisabledByDefault_CreatesNoActivitiesAsync",
+]
+
+[[skip]]
+reason = "In .NET the program gives the source of the spans to the workflow. In Rust all spans go to `tracing`, and the program chooses the place with its subscriber."
+tests = [
+  "ObservabilityTests.cs::ObservabilityTests::WithOpenTelemetry_UsesProvidedActivitySourceAsync",
+]
 
 [[skip]]
 reason = "C# only: the test gives a null argument or an empty list. The Rust compiler refuses the first one, and `test_source_edge_group_invalid_number_of_targets` and `test_switch_case_edge_group_invalid_number_of_cases` cover the second one."

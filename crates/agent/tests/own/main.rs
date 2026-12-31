@@ -16,3 +16,4 @@ mod saving;
 mod stopped_runs;
 mod stores;
 mod support;
+mod telemetry;

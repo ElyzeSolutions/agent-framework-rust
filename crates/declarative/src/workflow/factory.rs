@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use agent_framework_core::telemetry::{Telemetry, features};
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{Agent, Tool};
+use agent_framework_core::{Agent, Tool, share};
 use agent_framework_workflows::{CheckpointStorage, Workflow, WorkflowSpan};
 
 use super::check::check;
@@ -73,14 +73,8 @@ impl WorkflowFactory {
 
     /// Adds an agent under the name that actions use. It wins over an agent of the definition with the same name.
     #[must_use]
-    pub fn agent(self, name: impl Into<String>, agent: impl Agent + 'static) -> Self {
-        self.shared_agent(name, Arc::new(agent))
-    }
-
-    /// The same as [`Self::agent`] with an agent that others use too.
-    #[must_use]
-    pub fn shared_agent(mut self, name: impl Into<String>, agent: Arc<dyn Agent>) -> Self {
-        self.agents.insert(name.into(), agent);
+    pub fn agent(mut self, name: impl Into<String>, agent: impl Agent + 'static) -> Self {
+        self.agents.insert(name.into(), share(agent, |it| it));
         self
     }
 
@@ -115,21 +109,15 @@ impl WorkflowFactory {
 
     /// Sets what sends the requests of `HttpRequestAction`. Without it no definition can have this action.
     #[must_use]
-    pub fn http_request_handler(self, handler: impl HttpRequestHandler + 'static) -> Self {
-        self.shared_http_request_handler(Arc::new(handler))
-    }
-
-    /// The same as [`Self::http_request_handler`] with a handler that others use too.
-    #[must_use]
-    pub fn shared_http_request_handler(mut self, handler: Arc<dyn HttpRequestHandler>) -> Self {
-        self.http = Some(handler);
+    pub fn http_request_handler(mut self, handler: impl HttpRequestHandler + 'static) -> Self {
+        self.http = Some(share(handler, |it| it));
         self
     }
 
     /// Sets what runs the calls of `InvokeMcpTool`. Without it no definition can have this action.
     #[must_use]
     pub fn mcp_tool_handler(mut self, handler: impl McpToolHandler + 'static) -> Self {
-        self.mcp = Some(Arc::new(handler));
+        self.mcp = Some(share(handler, |it| it));
         self
     }
 

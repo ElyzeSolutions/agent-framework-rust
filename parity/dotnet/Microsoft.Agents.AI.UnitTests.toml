@@ -1,5 +1,82 @@
 # Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
 new = [
+  # middleware: one agent middleware serves whole and streamed runs, also when it asks the agent for the other kind.
+  "AnonymousDelegatingAIAgentTests.cs::AnonymousDelegatingAIAgentTests::RunStreamingAsync_WithRunFuncOnly_ConvertsFromRunFuncAsync",
+  "AnonymousDelegatingAIAgentTests.cs::AnonymousDelegatingAIAgentTests::RunAsync_WithStreamingFuncOnly_ConvertsFromStreamingFuncAsync",
+  # agents: with a save after each model call, a provider hears one time that the run failed, and the question is saved one time.
+  "ChatClient/PerServiceCallChatHistoryPersistingChatClientTests.cs::PerServiceCallChatHistoryPersistingChatClientTests::RunAsync_NotifiesProviderOfFailure_WhenPerServiceCallPersistenceActiveAsync",
+  "ChatClient/PerServiceCallChatHistoryPersistingChatClientTests.cs::PerServiceCallChatHistoryPersistingChatClientTests::RunAsync_NotifiesAIContextProvidersOfFailure_ByDefaultAsync",
+  "ChatClient/PerServiceCallChatHistoryPersistingChatClientTests.cs::PerServiceCallChatHistoryPersistingChatClientTests::RunAsync_DeduplicatesRequestMessages_OnFailureDuringFicLoopAsync",
+  "ChatClient/PerServiceCallChatHistoryPersistingChatClientTests.cs::PerServiceCallChatHistoryPersistingChatClientTests::RunAsync_NotifiesProvidersOfFailure_WhenRequestHasRealConversationIdAsync",
+  # tools: a run without a call for the host leaves nothing in the session but the conversation.
+  "ChatClient/InvocableFunctionBypassingChatClientTests.cs::InvocableFunctionBypassingChatClientTests::GetResponseAsync_NoFunctionCalls_PassesThroughUnchangedAsync",
+  "ChatClient/InvocableFunctionBypassingChatClientTests.cs::InvocableFunctionBypassingChatClientTests::GetResponseAsync_OnlyInvocableCalls_PassesThroughUnchangedAsync",
+  "ChatClient/InvocableFunctionBypassingChatClientTests.cs::InvocableFunctionBypassingChatClientTests::GetStreamingResponseAsync_NoFunctionCalls_PassesThroughUnchangedAsync",
+  "ChatClient/InvocableFunctionBypassingChatClientTests.cs::InvocableFunctionBypassingChatClientTests::GetStreamingResponseAsync_InvocableOnly_PassesThroughWithoutBypassingAsync",
+  # agents: `RunHistory` is another history for one run. It is refused when the run continues a conversation of the service.
+  "ChatClient/ChatClientAgent_ChatHistoryManagementTests.cs::ChatClientAgent_ChatHistoryManagementTests::RunAsync_RejectsHistoryOverrideForServiceConversationAsync",
+  "ChatClient/ChatClientAgent_ChatHistoryManagementTests.cs::ChatClientAgent_ChatHistoryManagementTests::RunAsync_UsesOverrideChatHistoryProvider_WhenProvidedViaAdditionalPropertiesAsync",
+  # agents: the id of a `RunHistory` can be the one of the history that it replaces, and not the one of another provider.
+  "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::RunAsync_ThrowsWhenOverrideChatHistoryProviderStateKeyClashesWithAIContextProviderAsync",
+  "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::RunAsync_SucceedsWhenOverrideChatHistoryProviderSharesKeyWithDefaultAsync",
+  # agents: `RunClient` is another model client for one run.
+  "ChatClient/ChatClientAgentRunOptionsTests.cs::ChatClientAgentRunOptionsTests::RunAsync_WithChatClientFactory_UsesTransformedClientAsync",
+  "ChatClient/ChatClientAgentRunOptionsTests.cs::ChatClientAgentRunOptionsTests::RunStreamingAsync_WithChatClientFactory_UsesTransformedClientAsync",
+  "ChatClient/ChatClientAgentRunOptionsTests.cs::ChatClientAgentRunOptionsTests::RunAsync_MultipleCalls_ChatClientFactoryCalledEachTimeAsync",
+  "ChatClient/ChatClientAgentRunOptionsTests.cs::ChatClientAgentRunOptionsTests::RunAsync_AfterFactoryCall_WithoutFactory_UsesOriginalClientAsync",
+  "ChatClient/ChatClientAgentRunOptionsTests.cs::ChatClientAgentRunOptionsTests::RunAsync_ChatClientFactoryReturnsNull_ThrowsExceptionAsync",
+  # approvals: only the questions that somebody answered go out of the session, and a run without a question leaves nothing there.
+  "ChatClient/ApprovalResponseBindingChatClientTests.cs::ApprovalResponseBindingChatClientTests::PrepareApprovalMessages_NoAnswersToMove_ReturnsOriginalList",
+  "ChatClient/ApprovalResponseBindingChatClientTests.cs::ApprovalResponseBindingChatClientTests::GetResponseAsync_NoApprovalContent_PassesThroughUnchangedAsync",
+  "ChatClient/ApprovalResponseBindingChatClientTests.cs::ApprovalResponseBindingChatClientTests::RemoveSettledPendingApprovalRequests_RemovesOnlySettledRequestsAsync",
+  "ChatClient/ApprovalResponseBindingChatClientTests.cs::ApprovalResponseBindingChatClientTests::RemoveSettledPendingApprovalRequests_AllSettled_RemovesStateAsync",
+  # approvals: the hidden calls go out of the session together with the answers, and an answer without a question does not change.
+  "ChatClient/ApprovalNotRequiredFunctionBypassingChatClientTests.cs::ApprovalNotRequiredFunctionBypassingChatClientTests::GetResponseAsync_NoApprovalContent_PassesThroughUnchangedAsync",
+  "ChatClient/ApprovalNotRequiredFunctionBypassingChatClientTests.cs::ApprovalNotRequiredFunctionBypassingChatClientTests::GetResponseAsync_PreExistingEmptyMessage_IsPreservedAsync",
+  "ChatClient/ApprovalNotRequiredFunctionBypassingChatClientTests.cs::ApprovalNotRequiredFunctionBypassingChatClientTests::GetStreamingResponseAsync_NoApprovalContent_PassesThroughUnchangedAsync",
+  "ChatClient/ApprovalNotRequiredFunctionBypassingChatClientTests.cs::ApprovalNotRequiredFunctionBypassingChatClientTests::RemoveSettledAutoApprovals_RemovesOnlySettledCalls",
+  "ChatClient/ApprovalNotRequiredFunctionBypassingChatClientTests.cs::ApprovalNotRequiredFunctionBypassingChatClientTests::RemoveSettledAutoApprovals_AllSettled_RemovesState",
+  "ChatClient/ApprovalNotRequiredFunctionBypassingChatClientTests.cs::ApprovalNotRequiredFunctionBypassingChatClientTests::GetResponseAsync_PassesUsageThroughUnchangedAsync",
+  # a provider hears of a failed run. Python calls none, see `docs/differences.md`.
+  "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::RunAsyncInvokesAIContextProviderWhenGetResponseFailsAsync",
+  "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::RunAsyncInvokesMultipleAIContextProvidersOnFailureAsync",
+  "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::RunStreamingAsyncInvokesAIContextProviderWhenGetResponseFailsAsync",
+  "ChatClient/ChatClientAgent_ChatHistoryManagementTests.cs::ChatClientAgent_ChatHistoryManagementTests::RunAsync_NotifiesChatHistoryProvider_OnFailureAsync",
+  # a client that gives each session its own model
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Constructor_EmptyRoutes_Succeeds",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Constructor_WhitespaceRouteKey_Succeeds",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Constructor_UnknownDefaultRoute_Succeeds",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Constructor_ValidRoutes_ExposesRoutes",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Constructor_CopiesRoutes",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetActiveRoute_NewSession_ReturnsFirstRoute",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetActiveRoute_NewSessionWithDefaultRoute_ReturnsConfiguredDefault",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetActiveRoute_EmptyRoutesWithoutDefault_ThrowsInvalidOperationException",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::SetActiveRoute_KnownRoute_RoundTrips",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::SetActiveRoute_UnknownRoute_ThrowsArgumentException",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::SetActiveRoute_WhitespaceRouteWithClient_Succeeds",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::SetActiveRoute_SeparateSessions_AreIndependent",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::SetActiveRoute_SurvivesStateBagSerialization",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::StateKey_CustomValue_KeepsInstancesIndependent",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Routes_AddRoute_CanSelectAndRouteAsync",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Routes_ReplaceActiveRoute_UsesReplacementAsync",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Routes_RemoveActiveRoute_ThrowsWhenRequestRunsAsync",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetResponseAsync_RoutesToActiveRouteAsync",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetStreamingResponseAsync_RoutesToActiveRouteAsync",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetResponseAsync_NoRunContext_ThrowsInvalidOperationExceptionAsync",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetResponseAsync_AfterCompletedRun_DoesNotUseStaleRunContextAsync",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetResponseAsync_AfterNestedRun_UsesOuterSessionAsync",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetResponseAsync_NoSession_ThrowsInvalidOperationExceptionAsync",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetResponseAsync_ActiveRouteNoLongerRegistered_ThrowsInvalidOperationExceptionAsync",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetService_NoRunContext_ForwardsToDefaultRouteClient",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetService_RemovedDefaultRoute_ReturnsNull",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetService_EmptyRoutes_ReturnsNull",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetService_EmptyRoutes_CanCreateAgent",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetService_WithinRun_ForwardsToActiveRouteClientAsync",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Dispose_OwnsInnerClients_DisposesRouteClients",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Dispose_ByDefault_DoesNotDisposeRouteClients",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Dispose_OwnsInnerClients_DisposesOnlyCurrentlyRegisteredClients",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Dispose_OwnsInnerClients_DisposesAliasedClientOnce",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Dispose_CalledMultipleTimes_DisposesInnerClientOnce",
   # agents: an agent as a chat client: the options go to the run, each answer names the one conversation of the client, and another id is refused.
   "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithOptIn_ReturnsChatClient",
   "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_OverChatClientAgent_DoesNotRequireOptIn",
@@ -1819,6 +1896,13 @@ new = [
 [[skip]]
 reason = "C# only: a check for null arguments, an exception at the call instead of at the first read, `Dispose`, or a check by reflection that a copy names all members. The Rust compiler covers these cases."
 tests = [
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Constructor_NullRoutes_ThrowsArgumentNullException",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Constructor_NullRouteClient_Succeeds",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetActiveRoute_NullSession_ThrowsArgumentNullException",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::SetActiveRoute_NullClient_ThrowsArgumentException",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::SetActiveRoute_NullArguments_ThrowsArgumentNullException",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::Routes_UnusedNullClient_DoesNotAffectOtherRoutesAsync",
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetService_NullServiceType_ThrowsArgumentNullException",
   "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithNullAgent_ThrowsArgumentNullException",
   "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithNullMessages_ThrowsArgumentNullExceptionAsync",
   "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithNullMessages_ThrowsSynchronously",
@@ -1831,6 +1915,7 @@ tests = [
 [[skip]]
 reason = "C# only: `GetService` looks up an object by its type at run time. Python and Rust have no such lookup."
 tests = [
+  "ChatClient/RoutePersistingRoutingChatClientTests.cs::RoutePersistingRoutingChatClientTests::GetService_SelfType_ReturnsSelf",
   "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingAIAgentMetadata_ReturnsConsistentMetadata",
   "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingAIAgentMetadata_ReturnsMetadata",
   "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingAIAgentType_ReturnsBaseImplementation",
@@ -1867,18 +1952,10 @@ tests = [
 [[skip]]
 reason = "A provider has exactly one state key in Python (`source_id`). .NET allows a list of keys for one provider."
 tests = [
+  "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::RunAsync_ThrowsWhenMultiKeyOverrideChatHistoryProviderClashesWithAIContextProviderAsync",
   "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::Constructor_ThrowsWhenMultiKeyAIContextProvidersOverlap",
   "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::Constructor_ThrowsWhenMultiKeyChatHistoryProviderOverlapsWithAIContextProvider",
   "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::Constructor_SucceedsWithMultiKeyProvidersWithUniqueKeys",
-]
-
-[[skip]]
-reason = "Python calls no provider after a failed model call (`_agents.py`, `_run_after_providers` runs only when a response exists; checked with a script). .NET calls each one and gives it the error."
-tests = [
-  "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::RunAsyncInvokesAIContextProviderWhenGetResponseFailsAsync",
-  "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::RunAsyncInvokesMultipleAIContextProvidersOnFailureAsync",
-  "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::RunStreamingAsyncInvokesAIContextProviderWhenGetResponseFailsAsync",
-  "ChatClient/ChatClientAgent_ChatHistoryManagementTests.cs::ChatClientAgent_ChatHistoryManagementTests::RunAsync_NotifiesChatHistoryProvider_OnFailureAsync",
 ]
 
 [[skip]]
@@ -3743,4 +3820,20 @@ reason = "C# only: an id of a conversation without a session. In Rust `AgentClie
 tests = [
   "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithInvalidConversationIdAndUnsupportedAgent_ThrowsArgumentException",
   "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithConversationIdAndNoSession_ThrowsArgumentException",
+]
+
+[[skip]]
+reason = "Python lets an own history provider and a conversation of the service stand side by side: no error, the provider saves the messages, and the next request has the history and the conversation id (checked with a script). .NET returns an error, or removes the provider from the agent, and has three switches for it."
+tests = [
+  "ChatClient/ChatClientAgentTests.cs::ChatClientAgentTests::RunStreamingAsyncThrowsWhenChatHistoryProviderProvidedAndConversationIdReturnedByChatClientAsync",
+  "ChatClient/ChatClientAgent_ChatHistoryManagementTests.cs::ChatClientAgent_ChatHistoryManagementTests::RunAsync_Throws_WhenChatHistoryProviderProvidedAndConversationIdReturnedByChatClientAsync",
+  "ChatClient/ChatClientAgent_ChatHistoryManagementTests.cs::ChatClientAgent_ChatHistoryManagementTests::RunAsync_ClearsChatHistoryProvider_WhenThrowDisabledAndClearEnabledAsync",
+  "ChatClient/ChatClientAgent_ChatHistoryManagementTests.cs::ChatClientAgent_ChatHistoryManagementTests::RunAsync_Throws_WhenThrowEnabledRegardlessOfClearSettingAsync",
+  "ChatClient/ChatClientAgent_ChatHistoryManagementTests.cs::ChatClientAgent_ChatHistoryManagementTests::RunAsync_ExplicitChatHistoryProvider_Disengaged_WhenConflictHandlingDisabledAndConversationIdReturnedAsync",
+]
+
+[[skip]]
+reason = "Python never writes the marker of the local history into the session (`_agents.py`, `_update_session_from_chat_response` leaves it out). .NET writes it and the caller sees it."
+tests = [
+  "ChatClient/PerServiceCallChatHistoryPersistingChatClientTests.cs::PerServiceCallChatHistoryPersistingChatClientTests::RunAsync_SetsSentinelOnSession_WhenRequirePerServiceCallChatHistoryPersistenceActiveAsync",
 ]

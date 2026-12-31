@@ -6,3 +6,5 @@
 mod common;
 mod hostile;
 mod life;
+#[cfg(feature = "wasm")]
+mod real;

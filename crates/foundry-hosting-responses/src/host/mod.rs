@@ -10,6 +10,7 @@ mod prepare;
 mod provider;
 mod publish;
 mod session;
+mod toolboxes;
 mod turn;
 
 use std::fmt;
@@ -17,6 +18,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{Agent, BoxFuture};
+use agent_framework_foundry::toolbox::{FoundryToolbox, ToolboxSet};
 use agent_framework_foundry_hosting::{
     AgentSource, ExtraFields, FoundryServer, ParsedAgentRequest, Protocol, SessionStores,
     StateStores,
@@ -62,6 +64,7 @@ pub struct ResponsesHost {
     background: BackgroundSource,
     recovers: bool,
     most_items: Option<usize>,
+    offered: ToolboxSet,
     pub(crate) common: Common,
 }
 
@@ -88,6 +91,7 @@ impl ResponsesHost {
             background: BackgroundSource::default(),
             recovers: false,
             most_items: None,
+            offered: ToolboxSet::default(),
             common: Common::default(),
         }
     }
@@ -147,6 +151,18 @@ impl ResponsesHost {
         self.sessions = Some(stores);
         self
     }
+
+    /// Gives the agent the tools of these toolboxes in each run.
+    ///
+    /// Each answer opens them for its own caller, before the agent runs, and ends the connections when it is ready. When a person must
+    /// give a consent first, the answer asks for it and the agent does not run. A toolbox that is down is left out, with a line in the
+    /// log. Do not give the same toolboxes to the agent. When the agent opens its toolboxes itself, use `toolboxes` and not this method.
+    ///
+    /// The tools go to the agent in the options of the run. An agent of your own must take them from there.
+    pub fn offer_toolboxes(mut self, toolboxes: impl IntoIterator<Item = FoundryToolbox>) -> Self {
+        self.offered = ToolboxSet::new(toolboxes);
+        self
+    }
 }
 
 crate::common::settings!(ResponsesHost);
@@ -154,6 +170,7 @@ crate::common::settings!(ResponsesHost);
 impl Protocol for ResponsesHost {
     fn install(mut self, server: FoundryServer) -> Result<FoundryServer> {
         self.check()?;
+        let server = server.serve_agent("Responses", &self.agent)?;
         if let Some(count) = self.most_items {
             self.common.history = Some(count);
         }
@@ -169,6 +186,7 @@ impl Protocol for ResponsesHost {
             history: self.history,
             background: self.background,
             recovers: self.recovers,
+            offered: self.offered,
         };
         self.common.install(server, Arc::new(host))
     }
@@ -213,6 +231,7 @@ pub(crate) struct Host {
     history: HistorySource,
     background: BackgroundSource,
     recovers: bool,
+    offered: ToolboxSet,
 }
 
 impl Handler for Host {

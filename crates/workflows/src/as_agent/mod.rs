@@ -24,7 +24,9 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_agent::Providers;
-use agent_framework_core::{Agent, AgentInfo, AgentStream, OwnState, RunRequest};
+use agent_framework_core::{
+    Agent, AgentInfo, AgentSetup, AgentStream, ChatOptions, OwnState, RunRequest, StateId, Tool,
+};
 
 pub use build::WorkflowAgentBuilder;
 use host::Hosted;
@@ -90,8 +92,61 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
         run::start(self.clone(), request)
     }
 
+    /// Those of its own providers. The agents inside work in sessions of their own, and nothing of this session reaches them.
+    fn provider_keys(&self) -> Vec<String> {
+        let all = self.0.providers.iter();
+        all.map(|one| one.id().to_owned()).collect()
+    }
+
+    /// Nothing. The workflow keeps its questions in its state, and the approvals of an agent inside are in the session of that agent.
+    /// With their names, a tool could not share its session with the workflow: most agents have the same key.
+    fn approval_keys(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Nothing. The service handles of the agents inside are in their own sessions.
+    fn session_keys(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Those of its own histories, for the same reason as [`provider_keys`](Agent::provider_keys).
+    fn history_keys(&self) -> Vec<String> {
+        let all = self.0.providers.histories();
+        all.map(|history| history.store.id().to_owned()).collect()
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        let mut all = self.0.workflow.state_ids();
+        all.extend(self.0.providers.state_ids());
+        all
+    }
+
+    fn keeps_state(&self) -> bool {
+        true
+    }
+
     fn own_state(&self) -> Option<&dyn OwnState> {
         Some(self.workflow())
+    }
+
+    /// Nothing. Each agent inside has its own tools, and which of them run is known only in a run.
+    fn tools(&self) -> Vec<Tool> {
+        Vec::new()
+    }
+
+    /// False. The middleware of a request has no place between the agents inside.
+    fn runs_middleware(&self) -> bool {
+        false
+    }
+
+    /// Nothing. The agents inside can keep their messages in different places.
+    fn setup(&self) -> Option<AgentSetup> {
+        None
+    }
+
+    /// Not known, for the same reason as [`setup`](Agent::setup).
+    fn service_keeps(&self, _: &ChatOptions) -> Option<bool> {
+        None
     }
 }
 

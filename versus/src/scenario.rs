@@ -16,15 +16,31 @@ pub struct Scenario {
     /// How the turns run. The default is both modes.
     #[serde(default = "both_modes")]
     pub modes: Vec<Mode>,
+    /// Compare what the framework gives to `OpenTelemetry` too.
+    #[serde(default)]
+    pub telemetry: Option<Telemetry>,
     /// The agent.
     #[serde(default)]
     pub agent: Agent,
+    /// Agents that work one after the other, in place of `agent`.
+    #[serde(default)]
+    pub workflow: Option<Workflow>,
     /// The turns of the conversation.
     pub turns: Vec<Turn>,
 }
 
 fn both_modes() -> Vec<Mode> {
     vec![Mode::Whole, Mode::Stream]
+}
+
+/// What the framework may tell `OpenTelemetry`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Telemetry {
+    /// Only facts: the switch for private data is off, as without any setting.
+    Facts,
+    /// Also messages, instructions, arguments, results and texts of errors.
+    PrivateData,
 }
 
 /// How the caller asks for an answer.
@@ -48,6 +64,16 @@ impl Mode {
     }
 }
 
+/// A workflow that the caller uses as an agent. Each agent gets what the ones before it said, and the last one answers.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Workflow {
+    /// The name.
+    pub name: String,
+    /// The agents in their order.
+    pub agents: Vec<Agent>,
+}
+
 /// The agent under test.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -60,6 +86,8 @@ pub struct Agent {
     pub options: Map<String, Value>,
     /// The tools.
     pub tools: Vec<Tool>,
+    /// MCP servers whose tools the agent has. The model server plays them too.
+    pub mcp: Vec<McpServer>,
     /// The settings of the function-calling loop.
     pub function_invocation: Map<String, Value>,
     /// Where the history lives.
@@ -80,6 +108,34 @@ pub struct Agent {
     pub middleware: Vec<Middleware>,
     /// Named context providers.
     pub context: Vec<Context>,
+}
+
+/// An MCP server.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct McpServer {
+    /// The name. The address is `<url>/mcp/<name>`.
+    pub name: String,
+    /// The tools.
+    pub tools: Vec<McpTool>,
+}
+
+/// A tool of an MCP server.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct McpTool {
+    /// The name.
+    pub name: String,
+    /// The description.
+    pub description: String,
+    /// The JSON schema of the arguments.
+    pub parameters: Map<String, Value>,
+    /// The text that it returns.
+    #[serde(default)]
+    pub result: Option<String>,
+    /// It says that it failed, with this text.
+    #[serde(default)]
+    pub error: Option<String>,
 }
 
 /// Where the history lives.
@@ -122,6 +178,9 @@ pub struct Tool {
     /// The host answers the call. The tool is a declaration only.
     #[serde(default)]
     pub host_answers: bool,
+    /// The tool gives its work to this agent. Its requests use the next scripted answers.
+    #[serde(default)]
+    pub agent: Option<Box<Agent>>,
     /// What the tool does.
     #[serde(default)]
     pub result: Option<ToolResult>,

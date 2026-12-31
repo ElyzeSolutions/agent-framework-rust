@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use agent_framework_core::transcript::{Change, Entry, MessageKey, MessageList, Tokenizer};
 use agent_framework_core::types::{Content, JsonMap, Message, Result};
-use agent_framework_core::{BoxFuture, CompactionContext, CompactionStrategy, Tool};
+use agent_framework_core::{BoxFuture, CompactionContext, CompactionStrategy, Tool, share};
 use serde_json::{Value, json};
 
 use super::require;
@@ -36,15 +36,7 @@ impl AgentTriggeredCompactionStrategy {
     ///
     /// The tool of the strategy has no name.
     pub fn new(strategy: impl CompactionStrategy + 'static) -> Result<Self> {
-        Self::shared(Arc::new(strategy))
-    }
-
-    /// The same for a strategy that others use too.
-    ///
-    /// # Errors
-    ///
-    /// The tool of the strategy has no name.
-    pub fn shared(strategy: Arc<dyn CompactionStrategy>) -> Result<Self> {
+        let strategy: Arc<dyn CompactionStrategy> = share(strategy, |it| it);
         let tool = strategy
             .trigger_tool()
             .unwrap_or_else(|| request_tool("compact_context"));

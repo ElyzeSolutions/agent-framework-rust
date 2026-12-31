@@ -1,5 +1,7 @@
 //! A value of a definition whose formulas are read already.
 
+use std::collections::BTreeMap;
+
 use agent_framework_core::types::Result;
 
 use crate::formula::{Formula, FormulaError, FormulaLimits};
@@ -40,6 +42,14 @@ impl Term {
     /// A formula without its `=`.
     pub(crate) fn parse(formula: &str, limits: FormulaLimits) -> Self {
         Formula::parse_within(formula, limits).map_or_else(Self::Broken, Self::Formula)
+    }
+
+    /// Which entries of the program the value can name: one, or all when only a run knows it.
+    pub(crate) fn choices<'a, T>(&self, all: &'a BTreeMap<String, T>) -> Vec<&'a T> {
+        match self {
+            Self::Fixed(value) => all.get(&*value.to_text()).into_iter().collect(),
+            _ => all.values().collect(),
+        }
     }
 
     /// The first formula that cannot be read.

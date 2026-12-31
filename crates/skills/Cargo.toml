@@ -48,7 +48,7 @@ tracing.workspace = true
 rustix = { version = "1", features = ["fs"], optional = true }
 
 [dev-dependencies]
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-testkit = { path = "../testkit" }
 futures-util.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

@@ -6,6 +6,25 @@ use std::net::{Shutdown, TcpStream};
 
 use serde_json::Value;
 
+/// What happens with the connection after an answer.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum After {
+    Close,
+    Keep,
+}
+
+/// The end of an answer in chunks.
+pub(super) const LAST_CHUNK: &[u8] = b"0\r\n\r\n";
+
+/// A request as text.
+#[derive(Debug)]
+pub(super) struct Text {
+    method: String,
+    pub(super) path: String,
+    headers: BTreeMap<String, String>,
+    pub(super) body: Vec<u8>,
+}
+
 /// A request that arrived.
 #[derive(Debug)]
 pub(super) struct Request {
@@ -18,6 +37,24 @@ pub(super) struct Request {
 
 /// Reads one request. `None` means that the client opened a connection and sent nothing.
 pub(super) fn read(connection: &mut TcpStream) -> Result<Option<Request>> {
+    let Some(text) = read_text(connection)? else {
+        return Ok(None);
+    };
+    let body = if text.body.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&text.body)?
+    };
+    Ok(Some(Request {
+        method: text.method,
+        path: text.path,
+        headers: text.headers,
+        body,
+    }))
+}
+
+/// Reads one request and leaves its body as it is. `None` means that the client closed the connection.
+pub(super) fn read_text(connection: &mut TcpStream) -> Result<Option<Text>> {
     let mut reader = BufReader::new(connection);
     let mut line = String::new();
     if reader.read_line(&mut line)? == 0 {
@@ -49,12 +86,7 @@ pub(super) fn read(connection: &mut TcpStream) -> Result<Option<Request>> {
         .unwrap_or(0);
     let mut body = Vec::new();
     reader.take(length).read_to_end(&mut body)?;
-    let body = if body.is_empty() {
-        Value::Null
-    } else {
-        serde_json::from_slice(&body)?
-    };
-    Ok(Some(Request {
+    Ok(Some(Text {
         method,
         path,
         headers,
@@ -62,12 +94,13 @@ pub(super) fn read(connection: &mut TcpStream) -> Result<Option<Request>> {
     }))
 }
 
-/// Sends a whole answer and closes the connection.
+/// Sends a whole answer.
 pub(super) fn send(
     connection: &mut TcpStream,
     status: u16,
     headers: &[(String, String)],
     body: &Value,
+    after: After,
 ) -> Result<()> {
     let body = body.to_string();
     write_head(
@@ -76,6 +109,7 @@ pub(super) fn send(
         "application/json",
         headers,
         &content_length(&body),
+        after,
     )?;
     connection.write_all(body.as_bytes())?;
     connection.flush()
@@ -95,6 +129,7 @@ pub(super) fn send_half(
         "application/json",
         headers,
         &content_length(&body),
+        After::Close,
     )?;
     let half: Vec<u8> = body.bytes().take(body.len() / 2).collect();
     connection.write_all(&half)?;
@@ -125,8 +160,13 @@ fn write_head(
     content_type: &str,
     headers: &[(String, String)],
     length: &(String, String),
+    after: After,
 ) -> Result<()> {
-    let framing = ("connection".to_owned(), "close".to_owned());
+    let framing = match after {
+        After::Close => "close",
+        After::Keep => "keep-alive",
+    };
+    let framing = ("connection".to_owned(), framing.to_owned());
     let kind = ("content-type".to_owned(), content_type.to_owned());
     let mut head = format!("HTTP/1.1 {status} {}\r\n", reason(status));
     for (name, value) in headers.iter().chain([&kind, &framing, length]) {
@@ -148,33 +188,42 @@ fn reason(status: u16) -> &'static str {
     }
 }
 
+/// Sends the head of an answer that comes in chunks.
+pub(super) fn start_chunks(
+    connection: &mut TcpStream,
+    status: u16,
+    content_type: &str,
+    headers: &[(String, String)],
+    after: After,
+) -> Result<()> {
+    let length = ("transfer-encoding".to_owned(), "chunked".to_owned());
+    write_head(connection, status, content_type, headers, &length, after)
+}
+
+/// A server-sent event in a chunk of its own.
+pub(super) fn event(event: &Value) -> Vec<u8> {
+    let kind = event.get("type").and_then(Value::as_str);
+    let text = format!("event: {}\ndata: {event}\n\n", kind.unwrap_or("message"));
+    format!("{:x}\r\n{text}\r\n", text.len()).into_bytes()
+}
+
 /// An answer that is a stream of server-sent events. Without [`EventStream::end`] the client sees a broken answer.
 pub(super) struct EventStream(TcpStream);
 
 impl EventStream {
     pub(super) fn start(connection: &mut TcpStream, headers: &[(String, String)]) -> Result<Self> {
-        write_head(
-            connection,
-            200,
-            "text/event-stream; charset=utf-8",
-            headers,
-            &("transfer-encoding".to_owned(), "chunked".to_owned()),
-        )?;
+        let kind = "text/event-stream; charset=utf-8";
+        start_chunks(connection, 200, kind, headers, After::Close)?;
         connection.try_clone().map(Self)
     }
 
     pub(super) fn send(&mut self, event: &Value) -> Result<()> {
-        let kind = event
-            .get("type")
-            .and_then(Value::as_str)
-            .unwrap_or("message");
-        let text = format!("event: {kind}\ndata: {event}\n\n");
-        write!(self.0, "{:x}\r\n{text}\r\n", text.len())?;
+        self.0.write_all(&self::event(event))?;
         self.0.flush()
     }
 
     pub(super) fn end(mut self) -> Result<()> {
-        self.0.write_all(b"0\r\n\r\n")?;
+        self.0.write_all(LAST_CHUNK)?;
         self.0.flush()
     }
 }

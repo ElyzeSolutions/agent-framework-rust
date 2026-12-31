@@ -29,7 +29,7 @@ cli = ["declarative", "dep:agent-framework-rust-openai", "tokio/signal", "tracin
 # Reads agents and workflows from YAML files.
 declarative = ["dep:agent-framework-rust-declarative"]
 # The web files of the screen, made by Microsoft (MIT licence, see `ui/LICENSE`).
-ui = []
+ui = ["dep:flate2"]
 
 [dependencies]
 agent-framework-rust-agent.workspace = true
@@ -44,7 +44,7 @@ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"
 base64.workspace = true
 bytes.workspace = true
 # The script of the screen is large, so a browser gets it compressed.
-flate2 = { version = "1.2", default-features = false, features = ["rust_backend"] }
+flate2 = { version = "1.2", default-features = false, features = ["rust_backend"], optional = true }
 futures-util.workspace = true
 http.workspace = true
 percent-encoding.workspace = true
@@ -58,8 +58,8 @@ tracing-subscriber.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-core = { workspace = true, features = ["testkit"] }
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-core = { path = "../core", features = ["testkit"] }
+agent-framework-rust-testkit = { path = "../testkit" }
 tempfile = "3"
 tokio = { workspace = true, features = ["test-util"] }
 tower-service = "0.3"

@@ -82,7 +82,7 @@ async fn round_trip_chat_message_as_table() {
 #[tokio::test]
 async fn to_record_with_message_containing_hosted_file_content() {
     let agent = Scripted::saying("seen");
-    let factory = WorkflowFactory::new().shared_agent("Eye", agent.shared());
+    let factory = WorkflowFactory::new().agent("Eye", agent.shared());
     let call =
         json!({"kind": "InvokeAzureAgent", "agent": {"name": "Eye"}, "conversationId": "First"});
     let flow = Flow::with(factory, json!({"actions": [full(), call]}));

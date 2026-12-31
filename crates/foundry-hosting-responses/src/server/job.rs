@@ -234,6 +234,7 @@ impl Running<'_> {
         };
         // A panic of the program must not leave an answer that never ends.
         let end = AssertUnwindSafe(turn).catch_unwind().await;
+        self.leave_toolboxes();
         let end = end.unwrap_or_else(|_| Err(Failure::broken("The agent panicked.")));
         let end = match end {
             _ if exchange.is_cancelled() => End::Cancelled,
@@ -258,6 +259,21 @@ impl Running<'_> {
         }
         self.sink.flush(&mut output.answer, &exchange.closing).await;
         Some(end)
+    }
+
+    /// Each request has its own connections to the toolboxes. The answer does not wait for their end.
+    fn leave_toolboxes(&self) {
+        let toolboxes = &self.server.settings.toolboxes;
+        // Without an id of the call, all requests on your own machine share a connection.
+        if toolboxes.toolboxes().is_empty() || self.exchange.context.call_id.is_none() {
+            return;
+        }
+        let (toolboxes, values) = (toolboxes.clone(), self.exchange.values());
+        tokio::spawn(async move {
+            if let Err(error) = toolboxes.end_request(&values).await {
+                tracing::warn!(kind = ?error.kind(), "a connection to a toolbox stays open after its request");
+            }
+        });
     }
 
     fn log(&self, failure: &Failure) {

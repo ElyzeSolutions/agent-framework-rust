@@ -1,0 +1,13 @@
+[[exclude]]
+reason = "The test checks a helper of the Python tests."
+tests = [
+  "durabletask/tests/test_workflow_selection_occurrences.py::test_request_oracle_excludes_only_valid_top_level_bookkeeping_timestamp",
+  "durabletask/tests/test_workflow_selection_occurrences.py::test_known_selection_regression_oracle_rejects_ephemeral_copy_receipts",
+]
+
+[[exclude]]
+reason = "The test calls the internal ledger of Python step by step, with receipts that Rust does not have. The same results are checked through runs in this file."
+tests = [
+  "durabletask/tests/test_workflow_selection_occurrences.py::test_repeat_selection_keeps_first_wire_id_and_stages_receipts_until_dispatch_succeeds",
+  "durabletask/tests/test_workflow_selection_occurrences.py::test_selection_count_and_revision_transitions_reach_cold_entity_once",
+]

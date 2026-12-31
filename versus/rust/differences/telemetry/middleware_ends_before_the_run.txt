@@ -1,0 +1,2 @@
+whole.turns[0].response: expected nothing, got {"additional_properties":{},"agent_id":"<agent_id-1>","messages":[],"type":"agent_response"}
+stream.turns[0].response: expected nothing, got {"additional_properties":{},"agent_id":"<agent_id-1>","messages":[],"type":"agent_response"}

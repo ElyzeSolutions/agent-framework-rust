@@ -66,8 +66,8 @@ uuid.workspace = true
 
 [dev-dependencies]
 agent-framework-rust-openai = { path = "../openai", default-features = false }
-agent-framework-rust-core = { workspace = true, features = ["testkit"] }
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-core = { path = "../core", features = ["testkit"] }
+agent-framework-rust-testkit = { path = "../testkit" }
 tempfile = "3"
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "test-util", "time"] }
 

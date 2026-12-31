@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "The test reads a history that an older Python version wrote. A Rust program cannot go on with a run of a Python program."
+tests = [
+  "durabletask/tests/test_workflow_sdk_history_replay.py::test_historical_activity_results_characterize_admission_metadata_change",
+  "durabletask/tests/test_workflow_sdk_history_replay.py::test_sdk_characterizes_historical_sibling_schedule_incompatibility",
+]

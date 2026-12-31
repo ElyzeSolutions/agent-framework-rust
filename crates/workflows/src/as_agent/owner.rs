@@ -13,7 +13,7 @@ use crate::{FunctionWorkflow, Workflow};
 /// An agent that hears a no can ask again, and nobody sees these questions. After so many times they stay open.
 const MOST_ROUNDS: usize = 3;
 
-/// The agent executors keep conversations. A workflow without one belongs to nobody.
+/// Some executors keep a conversation, for example those with an agent. A workflow without one belongs to nobody.
 impl OwnState for Workflow {
     fn owners(&self) -> Vec<Owner> {
         let mut owners = Vec::new();
@@ -22,7 +22,7 @@ impl OwnState for Workflow {
             if let Some(inner) = executor.workflow() {
                 owners.extend(inner.owners());
             }
-            if let Some(inner) = executor.agent().and_then(|agent| agent.own_state()) {
+            for inner in executor.agents().filter_map(|agent| agent.own_state()) {
                 owners.extend(inner.owners());
             }
         }
@@ -30,14 +30,7 @@ impl OwnState for Workflow {
     }
 
     fn agents(&self) -> Vec<Arc<dyn Agent>> {
-        let mut agents = Vec::new();
-        for executor in self.graph().executors() {
-            agents.extend(executor.agent().map(Arc::clone));
-            if let Some(inner) = executor.workflow() {
-                agents.extend(inner.agents());
-            }
-        }
-        agents
+        Self::agents(self).into_iter().cloned().collect()
     }
 
     fn cancel(
@@ -81,11 +74,11 @@ fn open_ids(workflow: &Workflow) -> impl Iterator<Item = String> {
     open.map(|request| request.request_id)
 }
 
-/// Nobody can see which agents a function uses, and it gets the sessions for them from its author. Its
-/// open questions stop nobody: a new message starts it again.
+/// Nobody can see which agents a function uses, and it gets the sessions for them from its author. Its open question and the results of
+/// its steps belong to one caller: the ids of the questions are easy to guess, and the answer of another one would show what is there.
 impl OwnState for FunctionWorkflow {
     fn owners(&self) -> Vec<Owner> {
-        Vec::new()
+        vec![self.owner().clone()]
     }
 
     fn agents(&self) -> Vec<Arc<dyn Agent>> {

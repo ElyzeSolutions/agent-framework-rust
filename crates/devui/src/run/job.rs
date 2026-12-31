@@ -110,7 +110,7 @@ impl Job {
 
     /// The last events of the run. It gives the very last one.
     async fn end(&mut self, result: Result<(), Failure>) -> Value {
-        self.send(Vec::new()).await;
+        self.send(|_| Vec::new()).await;
         let Err(failure) = result else {
             return self.mapper.finish();
         };
@@ -135,20 +135,25 @@ impl Job {
             (text.clone(), text)
         };
         // The reader gets one last event, and it has this failure.
-        self.mapper.fail(&short);
-        let events = self.mapper.error(&long, None);
-        self.send(events).await;
+        self.send(|mapper| {
+            mapper.fail(&short);
+            mapper.error(&long, None)
+        })
+        .await;
         self.mapper.finish()
     }
 
     /// Gives events to the reader, after the spans that ended before them.
-    pub(super) async fn send(&mut self, events: Vec<Value>) {
+    ///
+    /// The mapper makes the events after the spans, so each event has a higher number than the one before. The screen takes an event
+    /// with a lower number for an old one and does not show it.
+    pub(super) async fn send(&mut self, make: impl FnOnce(&mut Mapper) -> Vec<Value> + Send) {
         for span in self.traces.drain() {
             for event in self.mapper.trace(&span) {
                 self.push(event).await;
             }
         }
-        for event in events {
+        for event in make(&mut self.mapper) {
             self.push(event).await;
         }
     }

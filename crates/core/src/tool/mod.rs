@@ -12,10 +12,12 @@ mod function;
 mod json;
 mod limits;
 mod list;
+mod memories;
 mod output;
 mod parts;
 mod problem;
 mod properties;
+mod question;
 mod saved;
 mod schema;
 mod source;
@@ -40,13 +42,14 @@ pub use exposed::{ExposedTools, RecordTools};
 pub use list::{IntoTools, LiveTools, join_tools};
 pub use output::{IntoToolOutput, Json};
 pub use properties::ResultProperties;
+pub use question::ApprovalQuestion;
 pub use schema::canonical_schema;
 #[cfg(feature = "schema")]
 pub use schema::schema_of;
 pub use source::ToolSource;
 pub use spec::{ToolEffect, ToolGroup, ToolVisibility};
 
-use crate::{Agent, BoxFuture};
+use crate::{Agent, BoxFuture, StateId};
 use trace::Trace;
 
 /// The code of a tool. Most tools are async functions, see [`Tool::new`]. Implement the trait for a tool with a type of its own.
@@ -81,6 +84,11 @@ pub trait ToolBody: Send + Sync {
     /// The agent that does the work, when the tool is one.
     fn agent(&self) -> Option<&Arc<dyn Agent>> {
         None
+    }
+
+    /// The memories of the agents that the tool can start, see [`Agent::state_ids`]. A tool with other tools inside gives theirs.
+    fn state_ids(&self) -> Vec<StateId> {
+        self.agent().map_or_default(Agent::state_ids)
     }
 }
 
@@ -198,6 +206,15 @@ impl Tool {
         match &self.0.runner {
             ToolRunner::Local(body) => body.agent(),
             ToolRunner::Host | ToolRunner::Service(_) => None,
+        }
+    }
+
+    /// The memories of the agents that the tool can start, see [`Agent::state_ids`]. Agents can be tools of each other.
+    #[must_use]
+    pub fn state_ids(&self) -> Vec<StateId> {
+        match &self.0.runner {
+            ToolRunner::Local(body) => memories::once(self, || body.state_ids()),
+            ToolRunner::Host | ToolRunner::Service(_) => Vec::new(),
         }
     }
 

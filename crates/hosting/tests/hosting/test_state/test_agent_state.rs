@@ -79,8 +79,8 @@ fn counted(
 #[tokio::test]
 async fn test_default_session_store_is_fresh_in_memory_store() {
     let agent: Arc<dyn Agent> = Arc::new(agent());
-    let state = AgentState::from_shared(Arc::clone(&agent));
-    let other = AgentState::from_shared(Arc::clone(&agent));
+    let state = AgentState::new(Arc::clone(&agent));
+    let other = AgentState::new(Arc::clone(&agent));
 
     assert!(Arc::ptr_eq(&state.agent().await.unwrap(), &agent));
     state.session(&key("a")).await.unwrap();
@@ -260,14 +260,10 @@ fn workflow_agents() -> [Arc<dyn Agent>; 2] {
 async fn test_rejects_workflow_agent_instance() {
     for agent in workflow_agents() {
         let logs = Logs::start();
-        is_refused(AgentState::from_shared(Arc::clone(&agent)).agent().await);
+        is_refused(AgentState::new(Arc::clone(&agent)).agent().await);
         assert!(logs.texts().join(" ").contains("WorkflowState"));
         // A wrapper does not hide it.
-        is_refused(
-            AgentState::new(LoggedAgent::from_shared(agent))
-                .agent()
-                .await,
-        );
+        is_refused(AgentState::new(LoggedAgent::new(agent)).agent().await);
     }
 }
 

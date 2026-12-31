@@ -69,7 +69,8 @@ fn test_executor_completed_event_serialization_to_json() {
 fn test_executor_failed_event() {
     let event = after_begin("exec_fail", &failed("exec_fail", "Executor failed"));
     is_action(&event, "done", "exec_fail", "failed");
-    let error = event["item"]["error"].to_string();
+    // A text, because the screen shows an object only as "[object Object]".
+    let error = event["item"]["error"].as_str().unwrap();
     assert!(error.contains("Executor failed"), "{error}");
 }
 

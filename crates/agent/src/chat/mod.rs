@@ -4,6 +4,7 @@ mod builder;
 mod conversation;
 mod each_call;
 mod finish;
+mod for_run;
 mod input;
 mod record;
 mod run;
@@ -20,12 +21,13 @@ use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
     Agent, AgentInfo, AgentSetup, AgentStream, ChatClient, ChatOptions, HistorySetup, RunRequest,
-    SaveContext, Tool, ToolSource,
+    SaveContext, StateId, Tool, ToolSource, share,
 };
 use agent_framework_engine::ToolLoop;
 
 pub use builder::ChatAgentBuilder;
 pub use finish::run_end;
+pub use for_run::{RunClient, RunHistory};
 pub use setup::OwnKeys;
 pub use source::RunToolSources;
 pub use stopped::{KeptQuestion, SaveStoppedRuns};
@@ -66,14 +68,9 @@ struct Parts {
 }
 
 impl ChatAgent {
-    /// Starts an agent with this model.
+    /// Starts an agent with this model. It can be an `Arc` that other parts use too.
     pub fn builder(client: impl ChatClient + 'static) -> ChatAgentBuilder {
-        ChatAgentBuilder::new(Arc::new(client))
-    }
-
-    /// Starts an agent with a model that other parts use too.
-    pub fn builder_with(client: Arc<dyn ChatClient>) -> ChatAgentBuilder {
-        ChatAgentBuilder::new(client)
+        ChatAgentBuilder::new(share(client, |it| it))
     }
 
     /// Starts another agent with the settings of this one, and with the same id.
@@ -187,6 +184,14 @@ impl Agent for ChatAgent {
 
     fn respond(&self, request: RunRequest) -> AgentStream {
         run::start(self.clone(), request)
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        let tools = self.tools();
+        let mut all: Vec<_> = tools.iter().flat_map(Tool::state_ids).collect();
+        all.extend(self.0.providers.state_ids());
+        all.extend_from_slice(&self.client().info().state_ids);
+        all
     }
 
     fn session_keys(&self) -> Vec<String> {

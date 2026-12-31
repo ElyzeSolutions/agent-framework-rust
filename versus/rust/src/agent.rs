@@ -8,6 +8,7 @@ use agent_framework_core::types::Error;
 use agent_framework_core::{ChatClient, Compaction, Environment, History, MiddlewareSet};
 use agent_framework_engine::LoopConfig;
 use agent_framework_harness::approval::ToolApproval;
+use agent_framework_mcp::McpServer;
 use agent_framework_openai::client::OpenAiChatClient;
 use versus::Agent;
 
@@ -42,7 +43,14 @@ pub(crate) fn build(spec: &Agent, url: &str, log: &ToolLog) -> Result<ChatAgent,
     }
     let mut visible = Vec::new();
     for tool in &spec.tools {
-        let built = tools::build(tool, log)?;
+        let built = match &tool.agent {
+            None => tools::build(tool, log)?,
+            Some(inner) => {
+                let inner = build(inner, url, log)?.as_tool();
+                let inner = inner.name(&tool.name).description(&tool.description);
+                inner.build().map_err(failed)?
+            }
+        };
         if tool.hidden {
             config.host_tools.push(built);
         } else {
@@ -73,6 +81,10 @@ pub(crate) fn build(spec: &Agent, url: &str, log: &ToolLog) -> Result<ChatAgent,
     }
     builder = builder.tools(visible);
 
+    for server in &spec.mcp {
+        let server = McpServer::http(&server.name, format!("{url}/mcp/{}", server.name));
+        builder = builder.tool_source(server.build().map_err(failed)?);
+    }
     if spec.history == versus::History::Memory {
         let mut store = SessionHistory::new();
         for (name, value) in &spec.history_settings {

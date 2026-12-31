@@ -3,8 +3,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Message, Result};
+use agent_framework_core::{Agent, BoxFuture};
 use agent_framework_workflows::{BoxError, Context};
 use serde_json::Value;
 
@@ -70,6 +70,12 @@ pub trait GroupChatManager: Send + Sync {
     /// The id of the orchestrator in the workflow, when the program does not set one.
     fn id(&self) -> Option<Arc<str>> {
         None
+    }
+
+    /// The agents that the manager asks. A server needs them to see whether two people would share something, see
+    /// [`ExecutorBuilder::holds_agents`](agent_framework_workflows::ExecutorBuilder::holds_agents).
+    fn agents(&self) -> Vec<Arc<dyn Agent>> {
+        Vec::new()
     }
 
     /// Changes the new messages before the participants get them. The conversation of the manager keeps the messages as they are.

@@ -4,12 +4,13 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{Emitter, ResponseStream};
+use agent_framework_core::{Emitter, Owner, ResponseStream};
 use serde_json::{Value, json};
 use tracing::{Instrument as _, warn};
 
 use super::context::{RunContext, mismatch};
 use super::drive::{Driver, End, Work};
+use super::output::FunctionOutput;
 use super::place::{Replay, Run, Wishes};
 use crate::checkpoint::checkpoint_error;
 use crate::graph::{canonical, sha256};
@@ -21,27 +22,6 @@ use crate::{
 };
 
 type Function = dyn Fn(&DataValue, RunContext) -> Result<Work> + Send + Sync;
-
-/// What the function of a workflow can return: a value that becomes the output of the workflow, or `()` for no output.
-pub trait FunctionOutput: Send + 'static {
-    /// The output, if there is one.
-    fn into_output(self) -> Option<DataValue>;
-}
-
-impl FunctionOutput for () {
-    fn into_output(self) -> Option<DataValue> {
-        None
-    }
-}
-
-impl<T: WorkflowData> FunctionOutput for T {
-    fn into_output(self) -> Option<DataValue> {
-        let value = self.into_value();
-        // `None` is no output.
-        let empty = value.to_json().is_ok_and(|json| json.is_null());
-        (!empty).then_some(value)
-    }
-}
 
 /// Collects the settings of a [`FunctionWorkflow`].
 #[derive(Clone)]
@@ -97,6 +77,7 @@ impl FunctionWorkflowBuilder {
             signature: sha256(&canonical(&signature)),
             settings: self,
             progress: Mutex::default(),
+            owner: Owner::new(),
         }))
     }
 }
@@ -146,6 +127,8 @@ struct Inner {
     settings: FunctionWorkflowBuilder,
     signature: String,
     progress: Mutex<Progress>,
+    /// To whom the open question and the results of the steps belong.
+    owner: Owner,
 }
 
 #[derive(Default)]
@@ -205,6 +188,10 @@ impl FunctionWorkflow {
     #[must_use]
     pub fn name(&self) -> &str {
         &self.0.settings.name
+    }
+
+    pub(crate) fn owner(&self) -> &Owner {
+        &self.0.owner
     }
 
     /// What the workflow is for.

@@ -4,7 +4,7 @@ use agent_framework_core::types::{ApprovalRequest, Content, FunctionCall, JsonMa
 use serde_json::{Value, json};
 
 use super::tools::{arguments_event, call_ended};
-use super::{EventWriter, approval_interrupt, custom};
+use super::{Asker, EventWriter, approval_interrupt, custom};
 use crate::ids::new_id;
 use crate::json::written;
 use crate::messages::CONFIRM;
@@ -39,6 +39,14 @@ pub(crate) fn is_hosted(call: &Content) -> bool {
         || label
             .and_then(Value::as_str)
             .is_some_and(|label| !label.is_empty())
+}
+
+/// Does the agent that asked have this call in its record? Its loop gives each such call an id of its own.
+///
+/// It matters behind a workflow: only the agent inside can write its record.
+pub(crate) fn is_recorded(call: &Content) -> bool {
+    let id = call.as_function_call().and_then(|call| call.id.as_deref());
+    id.is_some_and(|id| !id.is_empty())
 }
 
 /// The arguments that a person can change: all without the ones that the program sets.
@@ -83,7 +91,9 @@ impl EventWriter {
         ));
         if let Some(id) = id {
             // The service checks its own arguments, so nobody can change them here.
-            let known = (!is_hosted(&request.function_call)).then_some(&own);
+            let is_fixed = is_hosted(&request.function_call)
+                || (self.asker == Asker::InWorkflow && is_recorded(&request.function_call));
+            let known = (!is_fixed).then_some(&own);
             self.interrupts.push(approval_interrupt(&id, call, known));
         }
         if self.confirms {

@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "A selection gets the targets as a slice in Rust, and cannot change them."
+tests = [
+  "durabletask/tests/test_workflow_routing.py::TestSelectorTargetValidation::test_selector_cannot_expand_targets_by_mutating_argument",
+]

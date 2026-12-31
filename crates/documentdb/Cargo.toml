@@ -27,7 +27,7 @@ serde_json.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-vectors = { workspace = true, features = ["conformance"] }
+agent-framework-rust-vectors = { path = "../vectors", features = ["conformance"] }
 # The fake server of the crate for MongoDB uses these.
 mongodb.workspace = true
 regex.workspace = true

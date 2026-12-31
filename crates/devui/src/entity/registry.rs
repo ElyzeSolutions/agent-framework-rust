@@ -191,6 +191,25 @@ impl Registry {
         rows.row(id)?.found.as_ref().map(|found| found.path.clone())
     }
 
+    /// The variables that the definition reads now. The file can be another one than at the start of the server.
+    pub(crate) fn variables(&self, id: &str) -> Vec<String> {
+        let file = {
+            let mut rows = self.rows();
+            let found = rows.row(id).and_then(|row| row.found.as_ref());
+            found.map(|found| found.file.clone())
+        };
+        let look = self.loader.as_ref().zip(file);
+        let look = look.and_then(|(loader, file)| loader.look(&file));
+        let variables = look.map_or_default(|look| look.variables).into_iter();
+        variables.map(|variable| variable.name).collect()
+    }
+
+    /// The variables of the environment that the clients of the loader read.
+    pub(crate) fn settings(&self) -> Vec<String> {
+        let loader = self.loader.as_ref();
+        loader.map_or_default(|loader| loader.settings())
+    }
+
     /// Runs the work for the end of all entities, one time.
     pub async fn clean(&self) {
         let mut last = {

@@ -4,6 +4,7 @@ mod input;
 mod own_state;
 mod run;
 mod setup;
+mod state;
 #[cfg(feature = "schema")]
 mod typed;
 
@@ -16,6 +17,7 @@ pub use input::IntoMessages;
 pub use own_state::{OwnState, Owner};
 pub use run::{AgentExt, Run};
 pub use setup::{AgentSetup, HistorySetup};
+pub use state::StateId;
 #[cfg(feature = "schema")]
 pub use typed::{TypedAnswer, TypedRun};
 
@@ -71,18 +73,28 @@ pub trait Agent: Send + Sync {
         Vec::new()
     }
 
-    /// True when the agent itself remembers something between two runs, outside of the session. A workflow does. One such agent is for
-    /// one conversation, so a server must not use it for all people. An agent that wraps another one passes this on.
+    /// The memories that this agent uses outside of the session: its own, and the ones of all agents that it holds, also behind a tool.
+    /// A workflow has one. Two agents with the same name in this list share what a person wrote. An agent that wraps another one passes
+    /// this on.
     ///
-    /// The usual answer is whether there is an [`own_state`](Self::own_state). An agent that keeps something but cannot say to whom it
-    /// belongs answers `true` and gives no own state.
+    /// A host that takes a new agent for each request reads it. [`own_state`](Self::own_state) is for a host that lets one person use
+    /// the same agent again: it says to whom the conversations inside belong.
+    fn state_ids(&self) -> Vec<StateId> {
+        self.tools().iter().flat_map(Tool::state_ids).collect()
+    }
+
+    /// True when the agent, or one that it holds, remembers something between two runs outside of the session. A workflow does. One such
+    /// agent is for one conversation, so a server must not use it for all people.
+    ///
+    /// The usual answer is whether there is an [`own_state`](Self::own_state) or one of the [`state_ids`](Self::state_ids). An agent that
+    /// cannot name what it keeps answers `true`. An agent that wraps another one passes this on.
     fn keeps_state(&self) -> bool {
-        self.own_state().is_some()
+        self.own_state().is_some() || !self.state_ids().is_empty()
     }
 
     /// True when the chat and tool middleware and the gates of a request work in this agent. An agent whose model and tools run in another
-    /// place cannot do it. Middleware can protect something, so who brings some must ask first. An agent that wraps another one passes
-    /// this on.
+    /// place cannot do it: it leaves them out and writes a warning, or refuses the run. Middleware can protect something, so a part that
+    /// brings some of its own must ask first. An agent that wraps another one passes this on.
     fn runs_middleware(&self) -> bool {
         false
     }
@@ -180,7 +192,7 @@ impl Compaction {
     /// A strategy with its own counter.
     pub fn new(strategy: impl CompactionStrategy + 'static) -> Self {
         Self {
-            strategy: Some(Arc::new(strategy)),
+            strategy: Some(crate::share(strategy, |it| it)),
             tokenizer: None,
         }
     }

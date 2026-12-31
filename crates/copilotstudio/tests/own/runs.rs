@@ -361,3 +361,10 @@ async fn a_part_of_spaces_stays_between_two_words() {
         .stream();
     assert_eq!(in_time(stream.finish()).await.unwrap().text(), "one \ntwo");
 }
+
+#[tokio::test]
+async fn middleware_that_has_no_place_gives_one_warning() {
+    let service = Service::default().then(&[activity("message", "one", "1")]);
+    let service = service.then(&[activity("message", "two", "2")]);
+    agent_framework_testkit::check_left_out(&service.agent(), &conversation("c")).await;
+}

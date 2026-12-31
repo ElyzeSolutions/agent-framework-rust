@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use agent_framework_core::types::{Content, Error, Message};
-use agent_framework_core::{Agent, ChatOptions, Delivery, RunRequest, Session};
+use agent_framework_core::{Agent, ChatOptions, Delivery, RunRequest, Session, Tool};
 use agent_framework_foundry::toolbox::consent_requests;
 use agent_framework_foundry_hosting::ParsedAgentRequest;
 use futures_util::StreamExt as _;
@@ -18,7 +18,7 @@ use super::session::Sessions;
 use super::{Host, decisions, keys_of_history};
 use crate::answer::End;
 use crate::failure::{Failure, Result};
-use crate::output::{Meaning, Output, usage};
+use crate::output::{Meaning, Output, updates_of, usage};
 use crate::server::{Exchange, Sink};
 
 const NEEDS_PARSER: &str = "The agent asked the caller to run a tool, but this host accepts a tool result from the caller only with \
@@ -37,13 +37,19 @@ pub(super) enum Ran {
     Failed(Failure),
 }
 
-/// Runs the agent for one request.
+/// Runs the agent for one request. Each way out ends the connections of the request.
 pub(super) async fn turn(
     host: &Host,
     exchange: &Exchange,
     output: &mut Output,
     sink: &Sink,
 ) -> Result<End> {
+    let end = answer(host, exchange, output, sink).await;
+    host.close_toolboxes(exchange).await;
+    end
+}
+
+async fn answer(host: &Host, exchange: &Exchange, output: &mut Output, sink: &Sink) -> Result<End> {
     let prepare = exchange.unless_stopped(prepare(host, exchange));
     let prepared = prepare.await.ok_or_else(Failure::stopped)??;
     let turn = Turn {
@@ -53,6 +59,7 @@ pub(super) async fn turn(
         parsed: prepared.parsed,
         sessions: prepared.sessions,
         configuration: prepared.configuration,
+        tools: prepared.tools,
     };
     let agent = match prepared.agent {
         Ok(agent) => agent,
@@ -72,6 +79,8 @@ pub(super) struct Turn<'a> {
     pub(super) parsed: Option<ParsedAgentRequest>,
     pub(super) sessions: Sessions,
     pub(super) configuration: Configuration,
+    /// The tools of the toolboxes of the host.
+    pub(super) tools: Vec<Tool>,
 }
 
 /// A session that is ready for the run.
@@ -225,6 +234,7 @@ impl Turn<'_> {
             }
             HistorySource::Agent => {}
         }
+        options.tools.extend(self.tools.iter().cloned());
         options
     }
 
@@ -268,7 +278,7 @@ impl Turn<'_> {
         RunRequest {
             session: Some(session.clone()),
             options: self.options(),
-            values: self.exchange.values(),
+            values: self.host.values(self.exchange),
             delivery: Delivery::Streamed,
             stop: self.exchange.stop.clone(),
             ..RunRequest::new(messages)
@@ -284,10 +294,11 @@ impl Turn<'_> {
         let mut stream = agent.respond(self.request(&ready.session, ready.messages.clone()));
         stream.follow(&self.exchange.closing);
         let mut waiting = Waiting::default();
-        let mut has_usage = false;
+        let (mut has_usage, mut is_silent) = (false, true);
         while let Some(update) = stream.next().await {
             let update = update?;
             for content in &update.contents {
+                is_silent &= content.as_usage().is_some();
                 if let Some(counts) = content.as_usage()
                     && usage::has_counts(counts)
                 {
@@ -317,12 +328,21 @@ impl Turn<'_> {
         if !has_usage && let Some(counts) = &answer.usage_details {
             let content = Content::usage(counts.clone());
             publisher.output.add(&content, None, Meaning::default())?;
+            has_usage = true;
         }
         if answer.continuation_token.is_some() && answer.finish_reason.is_none() {
             return Err(Failure::broken(
                 "The inner agent returned an unfinished provider response; configure background_source='inference_service' with \
                  history_source='inference_service' to resume it.",
             ));
+        }
+        if is_silent {
+            // An agent can also say everything only at its end.
+            let whole = updates_of(answer);
+            whole
+                .iter()
+                .try_for_each(|update| publisher.check(update))?;
+            return publisher.publish(whole, true, has_usage).await;
         }
         publisher.publish(waiting.into_updates(), false, true).await
     }

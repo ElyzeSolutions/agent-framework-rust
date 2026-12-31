@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::ErrorKind;
 use agent_framework_durable::FileJournal;
-use agent_framework_durable::journal::Claim;
+use agent_framework_durable::journal::{Claim, JournalStore as _};
 use serde_json::json;
 
 use super::{journal, key, ours, wait};
@@ -81,6 +81,25 @@ async fn half_a_write_changes_nothing() {
     assert!(turn.renew().await.unwrap());
     wait(&clock);
     ours(journal.claim(&key()).await.unwrap());
+}
+
+/// A program that died in the middle of a write left the text of a conversation. A file of the system stops nobody.
+#[tokio::test]
+async fn a_purge_removes_the_work_of_a_dead_program() {
+    let folder = tempfile::tempdir().unwrap();
+    let store = FileJournal::new(folder.path()).unwrap();
+    let work = folder.path().join("work");
+    fs::write(work.join("half"), "17\nprivate").unwrap();
+    fs::create_dir(work.join("turn")).unwrap();
+    fs::write(work.join("turn").join("1"), "17\nprivate").unwrap();
+    fs::write(folder.path().join(".DS_Store"), "").unwrap();
+    let now = std::time::SystemTime::now();
+    store.purge(now).await.unwrap();
+    assert_eq!(files(&work).len(), 2, "somebody can still work on them");
+    let later = now + std::time::Duration::from_hours(25);
+    store.purge(later).await.unwrap();
+    assert_eq!(files(&work).len(), 0);
+    assert_eq!(fs::read_dir(&work).unwrap().count(), 0);
 }
 
 #[tokio::test]

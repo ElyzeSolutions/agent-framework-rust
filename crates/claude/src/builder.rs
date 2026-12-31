@@ -3,8 +3,10 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use agent_framework_core::types::{FunctionCall, Result};
-use agent_framework_core::{AgentInfo, Environment, IntoTools, Settings, join_tools};
+use agent_framework_core::types::Result;
+use agent_framework_core::{
+    AgentInfo, ApprovalQuestion, Environment, IntoTools, Settings, join_tools,
+};
 use uuid::Uuid;
 
 use crate::agent::Parts;
@@ -95,7 +97,7 @@ impl ClaudeAgentBuilder {
     /// A run cannot change it. When the function fails, the call is refused.
     pub fn on_function_approval<F, B>(mut self, decide: F) -> Self
     where
-        F: Fn(FunctionCall) -> B + Send + Sync + 'static,
+        F: Fn(ApprovalQuestion) -> B + Send + Sync + 'static,
         B: Future<Output = Result<bool>> + Send + 'static,
     {
         self.setup.approve = Some(Arc::new(move |call| Box::pin(decide(call))));

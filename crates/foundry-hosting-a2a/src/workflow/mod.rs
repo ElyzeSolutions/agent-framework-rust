@@ -95,6 +95,7 @@ impl A2AWorkflowHost {
 
 impl Protocol for A2AWorkflowHost {
     fn install(self, server: FoundryServer) -> Result<FoundryServer> {
+        let server = server.serve_workflow("A2A", &self.workflow)?;
         self.parts.install(server, Job::Workflow(self.workflow))
     }
 }

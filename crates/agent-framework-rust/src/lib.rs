@@ -29,6 +29,8 @@
 
 /// The contracts between the parts: clients, tools, sessions, middleware, providers, streams.
 pub use agent_framework_core as core;
+/// Spans, measurements and log lines for agents and clients.
+pub use agent_framework_telemetry as telemetry;
 /// How a client sends its requests, and how a program brings a way of its own.
 pub use agent_framework_transport as transport;
 
@@ -86,6 +88,10 @@ pub use agent_framework_chatkit as chatkit;
 /// The Claude Code program as an agent.
 #[cfg(feature = "claude")]
 pub use agent_framework_claude as claude;
+
+/// Layers around a model client: a cache, routing, another client after a failure, images and a selection of tools.
+#[cfg(feature = "clients")]
+pub use agent_framework_clients as clients;
 
 /// Embeddings of Cohere.
 #[cfg(feature = "cohere")]
@@ -194,6 +200,10 @@ pub use agent_framework_hyperlight as hyperlight;
 /// Tools, prompts and skills of MCP servers.
 #[cfg(feature = "mcp")]
 pub use agent_framework_mcp as mcp;
+
+/// The contracts for images, speech, files, vector stores and live sessions.
+#[cfg(feature = "media")]
+pub use agent_framework_media as media;
 
 /// Long-term memory with Mem0.
 #[cfg(feature = "mem0")]

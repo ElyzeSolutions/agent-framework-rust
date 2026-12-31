@@ -68,8 +68,11 @@ impl Host {
         let Some(decide) = &self.permissions else {
             return Err("canUseTool callback is not provided".to_owned());
         };
+        let tool_name = take_text(&mut request, "tool_name").ok_or("The tool has no name")?;
+        let forced = self.tools.forced(&tool_name);
         let question = PermissionQuestion {
-            tool_name: take_text(&mut request, "tool_name").ok_or("The tool has no name")?,
+            forced_arguments: forced.map(str::to_owned).collect(),
+            tool_name,
             input: take_map(&mut request, "input"),
             tool_use_id: take_text(&mut request, "tool_use_id"),
             details: request,

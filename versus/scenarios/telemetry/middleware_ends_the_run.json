@@ -1,0 +1,18 @@
+{
+  "why": "Middleware of a tool ends the run after the tool. The spans say that this is no error.",
+  "telemetry": "private_data",
+  "agent": {
+    "name": "Guide",
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "result": {"value": "Sunny"}
+      }
+    ],
+    "middleware": [{"kind": "terminate", "tool": "get_weather", "after_the_tool": true}]
+  },
+  "turns": [{"input": "Weather in Bern?", "model": [{"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]}]}]
+}

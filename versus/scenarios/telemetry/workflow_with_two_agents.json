@@ -1,0 +1,14 @@
+{
+  "why": "Two agents work one after the other. The spans show the build, the run, the executors, the edges and the messages, and each agent is below its executor.",
+  "telemetry": "private_data",
+  "workflow": {
+    "name": "Relay",
+    "agents": [{"name": "Writer", "instructions": "Write one sentence."}, {"name": "Editor", "instructions": "Make it shorter."}]
+  },
+  "turns": [
+    {
+      "input": "A sentence about Bern.",
+      "model": [{"items": [{"text": "Bern is a city in Switzerland."}]}, {"items": [{"text": "Bern is Swiss."}]}]
+    }
+  ]
+}

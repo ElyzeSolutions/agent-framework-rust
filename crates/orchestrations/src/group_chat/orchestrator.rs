@@ -67,6 +67,7 @@ impl Orchestrator {
     pub(super) fn executor(self, id: Arc<str>) -> Result<Executor> {
         let build = Executor::builder(id)
             .kind("GroupChatOrchestrator")
+            .holds_agents(self.manager.get().agents())
             .keep("chat", &self.memory);
         let one = Arc::new(self);
         let (saved, restored) = (Arc::clone(&one), Arc::clone(&one));

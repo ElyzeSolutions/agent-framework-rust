@@ -37,6 +37,9 @@ impl Default for Worker {
 impl Worker {
     /// Works for the scheduler until somebody stops it. A lost connection comes back alone.
     ///
+    /// All workers of one hub must know the same entities: the emulator gives a turn to any of them, and a worker without the agent
+    /// refuses it. Programs with different agents need a hub each.
+    ///
     /// # Errors
     /// The settings or the names cannot be used.
     pub fn start(&self, scheduler: &Scheduler, tasks: Arc<Tasks>) -> Result<RunningWorker> {

@@ -75,6 +75,31 @@ async fn an_event_of_an_older_run_does_not_reach_the_reader() {
     assert_eq!(seen(&handle, None).await, all);
 }
 
+/// The reader comes back, and the first new event is one of a worker that lost the turn.
+#[tokio::test]
+async fn a_reader_that_comes_back_stays_with_its_run() {
+    let model = FakeClient::new([parts(&["unused"])]);
+    let live = Arc::new(MemoryLive::new());
+    let room = Room::open(Arc::clone(&live) as _, &model, Vec::new());
+    let address = room.agent().create_session().address().unwrap().unwrap();
+    let handle = room.agent().handle(address, "t").unwrap();
+    let key = TurnKey::new(handle.address().entity().unwrap().to_string(), "t");
+    let start = |run: &str| LiveEvent::new(run, LiveKind::Started);
+    live.push(&key, vec![start("1"), start("2")]).await.unwrap();
+    let cursor = {
+        let mut updates = Box::pin(handle.updates(None));
+        in_time(updates.next()).await.unwrap().unwrap();
+        in_time(updates.next()).await.unwrap().unwrap().cursor
+    };
+    let update = AgentResponseUpdate::text_part("late");
+    let events = vec![
+        LiveEvent::new("1", LiveKind::Update(Box::new(update))),
+        LiveEvent::new("2", LiveKind::Ended),
+    ];
+    live.push(&key, events).await.unwrap();
+    assert_eq!(seen(&handle, Some(cursor)).await, ["<end>"]);
+}
+
 /// How a channel is broken.
 #[derive(Clone, Copy, PartialEq)]
 enum Trouble {

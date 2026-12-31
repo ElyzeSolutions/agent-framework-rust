@@ -139,6 +139,7 @@ impl Protocol for InvocationsHost {
         if let Some(agent) = self.agent.shared() {
             check_agent(agent.as_ref()).map_err(wrong)?;
         }
+        let server = server.serve_agent("Invocations", &self.agent)?;
         let config = server.config().clone();
         let (sessions, names) = match (self.sessions, self.state) {
             (Some(sessions), _) => (sessions, ""),

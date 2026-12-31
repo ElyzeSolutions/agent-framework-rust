@@ -195,7 +195,7 @@ mod test_as_agent_signature_parity {
     #[tokio::test]
     async fn test_as_agent_accepts_context_providers_kwarg() {
         let agent = upper().build().as_agent().provider(Named).build().unwrap();
-        let ids: Vec<_> = agent.providers().iter().map(|one| one.id()).collect();
+        let ids: Vec<_> = agent.providers().iter().map(ContextProvider::id).collect();
         assert_eq!(ids, ["named"]);
     }
 

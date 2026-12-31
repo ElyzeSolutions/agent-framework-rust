@@ -5,6 +5,21 @@ use serde_json::Value;
 
 use crate::invalid;
 
+/// The reader of JSON goes no deeper, and a state that nobody can read again would end the conversation.
+const DEEPEST: usize = 127;
+
+/// Whether a program can read the text of this value again.
+pub(crate) fn is_readable(value: &JsonMap) -> bool {
+    fn fits(value: &Value, rest: usize) -> bool {
+        match value {
+            Value::Array(items) => rest > 0 && items.iter().all(|item| fits(item, rest - 1)),
+            Value::Object(items) => rest > 0 && items.values().all(|item| fits(item, rest - 1)),
+            _ => true,
+        }
+    }
+    value.values().all(|value| fits(value, DEEPEST - 1))
+}
+
 pub(crate) fn object<'a>(value: &'a Value, name: &str) -> Result<&'a JsonMap> {
     value
         .as_object()

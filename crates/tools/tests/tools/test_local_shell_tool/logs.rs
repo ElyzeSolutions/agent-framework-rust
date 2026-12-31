@@ -1,3 +1,4 @@
+use agent_framework_testkit::in_another_process;
 use agent_framework_tools::shell::{OutputLimits, ShellDecision, ShellPolicy};
 use tempfile::tempdir;
 
@@ -128,6 +129,12 @@ async fn test_shell_logging_records_cancellation_and_propagates_it() {
 
 #[tokio::test]
 async fn test_shell_logging_reports_persistent_workdir_after_cd() {
+    // The model chose the folder, so the log has it only when the process allows private data.
+    let test =
+        "test_local_shell_tool::logs::test_shell_logging_reports_persistent_workdir_after_cd";
+    if !in_another_process(test, &[("ENABLE_SENSITIVE_DATA", "true")]) {
+        return;
+    }
     for keep_directory in [true, false] {
         let records = Records::start();
         let folder = tempdir().unwrap();
@@ -153,6 +160,11 @@ async fn test_shell_logging_reports_persistent_workdir_after_cd() {
 
 #[tokio::test]
 async fn test_shell_logging_reports_persistent_workdir_without_configured_workdir() {
+    // The model chose the folder, so the log has it only when the process allows private data.
+    let test = "test_local_shell_tool::logs::test_shell_logging_reports_persistent_workdir_without_configured_workdir";
+    if !in_another_process(test, &[("ENABLE_SENSITIVE_DATA", "true")]) {
+        return;
+    }
     let records = Records::start();
     let folder = tempdir().unwrap();
     let tool = tool(persistent());
@@ -252,6 +264,11 @@ async fn test_shell_logging_workdir_probe_overflow_is_not_a_timeout() {
 
 #[tokio::test]
 async fn test_shell_logging_workdir_probe_preserves_pwd() {
+    // The model chose this folder, so only a program that allows private data has it in the log.
+    let test = "test_local_shell_tool::logs::test_shell_logging_workdir_probe_preserves_pwd";
+    if !in_another_process(test, &[("ENABLE_SENSITIVE_DATA", "true")]) {
+        return;
+    }
     let records = Records::start();
     let folder = tempdir().unwrap();
     let actual = folder.path().join("real");

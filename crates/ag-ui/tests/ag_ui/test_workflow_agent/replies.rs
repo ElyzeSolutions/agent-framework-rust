@@ -63,8 +63,7 @@ async fn check_content(mode: &str, is_list: bool, parts: &Value, expected: &Valu
     };
     let (store, storage) = (store(), storage());
     let start = || {
-        let runner =
-            runner(mode, build.clone()).shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+        let runner = runner(mode, build.clone()).snapshots(Arc::<MemorySnapshots>::clone(&store));
         runner.checkpoints(Arc::<InMemoryCheckpointStorage>::clone(&storage))
     };
     let mut runner = start();
@@ -182,8 +181,7 @@ async fn check_overlap(client_id: Option<&str>, parts: &Value, content: &Value) 
     let handled = Ran::new();
     let store = store();
     let workflow = named(asks::<Vec<Dict>>(&handled, "user-input"));
-    let runner =
-        AgUiWorkflow::new(workflow).shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+    let runner = AgUiWorkflow::new(workflow).snapshots(Arc::<MemorySnapshots>::clone(&store));
     let start = json!({"id": "start", "role": "user", "content": "start"});
     no_error(&BY.send(&runner, &json!({"messages": [start]})).await);
     // The same words in an earlier turn stand for none of the two answers.
@@ -224,7 +222,7 @@ async fn test_workflow_hitl_resume_persists_media_only_contents_for_replay() {
     let handled = Ran::new();
     let store = store();
     let runner = AgUiWorkflow::new(named(asks::<Dict>(&handled, "media-input")));
-    let runner = runner.shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+    let runner = runner.snapshots(Arc::<MemorySnapshots>::clone(&store));
     no_error(&BY.start(&runner).await);
     let wav = json!({"type": "base64", "value": "YWJj", "mimeType": "audio/wav"});
     let contents = json!([{"type": "audio", "source": wav}]);
@@ -275,7 +273,7 @@ async fn check_decision(mode: &str, kind: &'static str) {
     let start = || {
         let log = handled.clone();
         let runner = runner(mode, move || asks_decision(kind, &log));
-        let runner = runner.shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+        let runner = runner.snapshots(Arc::<MemorySnapshots>::clone(&store));
         runner.checkpoints(Arc::<InMemoryCheckpointStorage>::clone(&storage))
     };
     let mut runner = start();

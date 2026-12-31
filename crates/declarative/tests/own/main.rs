@@ -2,9 +2,11 @@
 #![cfg(test)]
 
 mod formula;
+mod holders;
 mod hostile;
 mod http;
 mod powerfx;
+mod questions;
 mod restarts;
 mod samples;
 #[expect(

@@ -14,8 +14,9 @@ repository (`publish = false`).
    ```
 
 2. Rename `## Unreleased` in `CHANGELOG.md` to `## 0.2.0`, and add a new empty `## Unreleased` above it.
-3. Merge the change into `main` and wait for the workflow `CI`.
-4. Start the workflow `Release` by hand on `main` with the version, and without `publish`. It builds each package as a user gets it and
+3. Look at [what was never proven for real](development.md#never-proven-for-real), and test what you can.
+4. Merge the change into `main` and wait for the workflow `CI`.
+5. Start the workflow `Release` by hand on `main` with the version, and without `publish`. It builds each package as a user gets it and
    shows what crates.io has already. It changes nothing.
 
 ## The first release
@@ -27,7 +28,7 @@ scope `publish-new` and an end date:
 CARGO_REGISTRY_TOKEN=<token> .github/publish.sh upload
 ```
 
-crates.io takes 5 new crates at once, and then one in 10 minutes. So the first release of 70 crates takes about 11 hours. The script
+crates.io takes 5 new crates at once, and then one in 10 minutes. So the first release of 72 crates takes about 11 hours. The script
 waits and goes on. You can stop it and start it again: it skips what is there. The team of crates.io can raise the limit for an account
 when you ask before (help@crates.io).
 
@@ -80,6 +81,9 @@ It needs these parts, and a test of `crates/agent-framework-rust` checks them:
 - `Cargo.toml` with a description, `documentation`, `readme`, `keywords`, `categories` and `include.workspace = true` (or a list of its own).
 - `README.md` with an example. `src/lib.rs` compiles it as a test.
 - Links to `LICENSE`, `NOTICE` and `licenses` of this folder. Cargo puts the files into the package.
+- Our crates in `[dev-dependencies]` with a `path` and no version. Otherwise two crates can wait for each other on crates.io.
 - A feature in `crates/agent-framework-rust`, unless it is a part that every agent has.
+
+A crate that stays private has `publish = false` and a reason in the same test.
 
 The first version of a new crate needs the steps of the first release.

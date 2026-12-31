@@ -100,7 +100,7 @@ fn test_endpoint_snapshot_store_requires_explicit_authorization_mode() {
 
 #[test]
 fn test_endpoint_wrapped_snapshot_store_requires_explicit_authorization_mode() {
-    let options = AgUiOptions::new().shared_snapshots(Arc::new(MemorySnapshots::new()));
+    let options = AgUiOptions::new().snapshots(Arc::new(MemorySnapshots::new()));
     let agent = AgUiAgent::with_options(Stub::new(&json!([])), options);
     refused(
         Endpoint::builder(agent).build(),

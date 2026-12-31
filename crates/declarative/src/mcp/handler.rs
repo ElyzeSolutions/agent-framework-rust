@@ -1,5 +1,6 @@
 //! The ready handler for the MCP tools of a workflow.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::num::NonZeroUsize;
 use std::time::Duration;
@@ -76,6 +77,10 @@ impl DefaultMcpToolHandler {
     /// Makes the server for each call, for example with credentials for the name of the connection. The handler sets the limits of the
     /// list and which arguments can go out, and the headers of the definition when it has some. With `None` the handler makes the
     /// server itself.
+    ///
+    /// For an argument that only the program may give, for example a tenant, use [`McpServerBuilder::force_value`]. The values of the run
+    /// do not come here. A call that needs an approval comes here two times: before the question, for the names of these arguments, and
+    /// after the yes. So it must not start anything.
     #[must_use]
     pub fn choose_server<F, B>(mut self, choose: F) -> Self
     where
@@ -136,6 +141,18 @@ impl DefaultMcpToolHandler {
             .build()
     }
 
+    /// The names of the arguments that the server of the program sets.
+    async fn forced(&self, invocation: McpToolInvocation) -> Result<Option<BTreeSet<String>>> {
+        self.allowed.check(&invocation.server_url)?;
+        headers(&invocation.headers)?;
+        let server = match &self.choose {
+            Some(choose) => choose(invocation).await?,
+            None => None,
+        };
+        let names = |server: McpServerBuilder| server.forced_values().map(str::to_owned).collect();
+        Ok(Some(server.map_or_default(names)))
+    }
+
     async fn invoke(&self, invocation: McpToolInvocation) -> Result<McpToolResult> {
         let is_list = invocation.tool_name == LIST_TOOLS;
         if is_list && !invocation.arguments.is_empty() {
@@ -158,6 +175,13 @@ impl DefaultMcpToolHandler {
 impl McpToolHandler for DefaultMcpToolHandler {
     fn invoke_tool(&self, invocation: McpToolInvocation) -> BoxFuture<'_, Result<McpToolResult>> {
         Box::pin(self.invoke(invocation))
+    }
+
+    fn forced_arguments(
+        &self,
+        invocation: McpToolInvocation,
+    ) -> BoxFuture<'_, Result<Option<BTreeSet<String>>>> {
+        Box::pin(self.forced(invocation))
     }
 }
 

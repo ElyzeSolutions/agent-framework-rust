@@ -14,6 +14,7 @@ mod results;
 mod rust_tests;
 mod sources;
 mod upstream;
+mod wrappers;
 
 use std::io::{self, Write};
 use std::process::ExitCode;
@@ -21,6 +22,7 @@ use std::process::ExitCode;
 use cli::{Arguments, Command, Format};
 use error::Error;
 use report::Report;
+use results::Evidence;
 
 fn main() -> ExitCode {
     let mut out = io::stdout().lock();
@@ -65,6 +67,7 @@ fn run(arguments: &Arguments, out: &mut impl Write) -> Result<bool, Error> {
         Command::Check => {
             let mut problems = judge::judge(root)?.problems;
             problems.extend(log_lines::problems(root)?);
+            problems.extend(wrappers::problems(root)?);
             return show_problems(&problems, out);
         }
         Command::Report {
@@ -72,10 +75,11 @@ fn run(arguments: &Arguments, out: &mut impl Write) -> Result<bool, Error> {
             format,
             complete,
         } => {
-            let outcomes = results.as_deref().map(results::read).transpose()?;
             let judgement = judge::judge(root)?;
-            let outcomes = outcomes.map(|outcomes| judgement.name_results(outcomes));
-            let report = Report::new(judgement, outcomes.as_ref());
+            let saved = root.join("parity/results");
+            let names = |results| judgement.name_results(results);
+            let evidence = Evidence::read(results.as_deref(), &saved, names)?;
+            let report = Report::new(judgement, &evidence);
             let text = match format {
                 Format::Table => render::table(&report),
                 Format::List => render::open_tests(&report),

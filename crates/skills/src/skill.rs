@@ -58,6 +58,7 @@ pub trait Skill: Send + Sync {
     }
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<T: Skill + ?Sized> Skill for Arc<T> {
     fn frontmatter(&self) -> &SkillFrontmatter {
         (**self).frontmatter()

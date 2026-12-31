@@ -7,6 +7,9 @@
 //! A durable agent uses it alone. A step of your own that runs an agent can use it too: ask with [`Journal::claim`], look at
 //! [`TurnJournal::left`], give the run a [`JournalObserver`], and save the answer with [`TurnJournal::finish`].
 //!
+//! [`MemoryJournal`] is for tests and [`FileJournal`] for the workers of one machine. `CosmosJournal` in the crate
+//! `agent-framework-rust-cosmos` (feature `journal`) is for workers on more than one machine.
+//!
 //! The notes have the text of the conversation. They are as private as the conversation.
 
 mod file;
@@ -86,6 +89,12 @@ pub enum Lost {
 }
 
 impl Journal {
+    /// The same store and the same rules.
+    pub(crate) fn is_like(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.store, &other.store)
+            && (self.lease, self.keep, self.attempts) == (other.lease, other.keep, other.attempts)
+    }
+
     /// Notes in this store.
     pub fn new(store: Arc<dyn JournalStore>) -> Self {
         Self {

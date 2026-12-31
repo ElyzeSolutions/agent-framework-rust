@@ -33,6 +33,7 @@ mod tool_approval_response_content_tests;
 mod tool_call_content_tests;
 mod tool_result_content_tests;
 mod uri_content_tests;
+mod usage_aggregator_tests;
 mod usage_content_tests;
 mod usage_details_tests;
 mod web_search_tool_call_content_tests;

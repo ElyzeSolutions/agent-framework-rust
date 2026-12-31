@@ -26,8 +26,8 @@ serde_json.workspace = true
 tokio = { workspace = true, features = ["time"] }
 
 [dev-dependencies]
-agent-framework-rust-sql = { workspace = true, features = ["testing"] }
-agent-framework-rust-vectors = { workspace = true, features = ["conformance"] }
+agent-framework-rust-sql = { path = "../sql", features = ["testing"] }
+agent-framework-rust-vectors = { path = "../vectors", features = ["conformance"] }
 serde.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 uuid.workspace = true

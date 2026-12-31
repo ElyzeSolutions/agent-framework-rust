@@ -32,12 +32,12 @@ async fn it_also_sees_a_provider_that_comes_later() {
         let agent = agent_framework_agent::ChatAgent::builder(FakeClient::default());
         let agent = if is_later {
             agent
-                .shared_provider(std::sync::Arc::clone(&secure) as _)
+                .provider(std::sync::Arc::clone(&secure))
                 .provider(Notes)
         } else {
             agent
                 .provider(Notes)
-                .shared_provider(std::sync::Arc::clone(&secure) as _)
+                .provider(std::sync::Arc::clone(&secure))
         };
         let mut talk = Talk::new(FakeClient::default());
         (talk.agent, talk.secure) = (agent, secure);

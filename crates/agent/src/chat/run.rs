@@ -127,8 +127,9 @@ impl Endpoint<AgentContext> for RunStep {
             let mut span = setup::span(&self.agent, &mut request);
             let prepared = span.prepare(setup::prepare(&self.agent, request, &self.last));
             // After an error the caller can send the question again.
-            let (request, finish) = prepared.await.inspect_err(|_| self.last.forget())?;
-            let mut reply = span.around(|| finish.around(self.agent.0.tool_loop.run(request)));
+            let (tool_loop, request, finish) =
+                prepared.await.inspect_err(|_| self.last.forget())?;
+            let mut reply = span.around(|| finish.around(tool_loop.run(request)));
             let running = Running::new(&self.is_running);
             // A middleware can try again after a refused request, so it must hear of the refusal here.
             reply.ready().await?;

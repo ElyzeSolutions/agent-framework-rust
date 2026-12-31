@@ -64,6 +64,18 @@ fn write_value(text: &mut String, value: &Value) {
     }
 }
 
+/// Who can change the arguments of a call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Editing {
+    /// The person.
+    Person,
+    /// Nobody: the model service checks its own call.
+    Hosted,
+    /// Nobody: an agent inside a workflow has the call in its record, and takes only a yes or a no. A change would get lost, and the call
+    /// would run with the first arguments.
+    Recorded,
+}
+
 /// What the server knows about the call in a question.
 pub(crate) struct Asked<'a> {
     pub(crate) id: &'a str,
@@ -71,13 +83,13 @@ pub(crate) struct Asked<'a> {
     pub(crate) arguments: &'a str,
     /// The names of the arguments that the program sets. The person saw a text in place of their values.
     pub(crate) forced: &'a [String],
-    pub(crate) is_hosted: bool,
+    pub(crate) editing: Editing,
 }
 
 /// Reads the answer to one question. An argument that the program sets keeps the value of the model, which nobody uses. A client that sends
 /// one is refused.
 pub(crate) fn read(payload: &Value, asked: &Asked<'_>) -> Result<Said, ResumeProblem> {
-    let Asked { id, is_hosted, .. } = *asked;
+    let Asked { id, editing, .. } = *asked;
     let refuse = |text: String, code| {
         Err(ResumeProblem {
             message: text,
@@ -125,7 +137,7 @@ pub(crate) fn read(payload: &Value, asked: &Asked<'_>) -> Result<Said, ResumePro
             );
         }
     };
-    if !changed.is_empty() && is_hosted {
+    if !changed.is_empty() && editing == Editing::Hosted {
         return refuse(
             format!(
                 "Hosted approval resume for interruptId '{id}' does not support edited arguments."
@@ -146,6 +158,14 @@ pub(crate) fn read(payload: &Value, asked: &Asked<'_>) -> Result<Said, ResumePro
         {
             return refuse(
                 format!("{about} has invalid type for edited argument '{name}'."),
+                INVALID_RESPONSE,
+            );
+        }
+        if editing == Editing::Recorded && arguments.get(&name) != Some(&value) {
+            return refuse(
+                format!(
+                    "{about} cannot change arguments: an agent in a workflow runs only the call that it asked about."
+                ),
                 INVALID_RESPONSE,
             );
         }

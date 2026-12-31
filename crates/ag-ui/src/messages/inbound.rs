@@ -14,6 +14,7 @@ use super::host_payload::{
     HOST_PAYLOAD, HOST_PAYLOAD_OMITTED, MODEL_CONTENT, is_mcp_result, read_model_items, safe_text,
 };
 use super::role::{framework_role, protocol_role};
+use super::sent::clean_sent_items;
 use crate::json::{first, first_text, is_filled, read_object, text_of};
 
 /// The property of an approval response that says if the decision was a real `true` or `false`.
@@ -24,15 +25,20 @@ pub(crate) const DECISION_IS_BOOLEAN: &str = "_ag_ui_approval_decision_is_boolea
 /// A message of the tool with a JSON object that has `accepted` is the answer of a person to an approval. When the
 /// person changed arguments, the call in `messages` gets them too, because the screen shows it.
 ///
+/// The result of an MCP tool that a client sent can have only texts and media with an address. `messages` loses its other parts.
+///
 /// # Errors
 ///
 /// A medium has an address that is not allowed. See [`read_medium`](super::read_medium).
 pub fn read_messages(messages: &mut [Sourced<JsonMap>]) -> Result<Vec<Sourced<Message>>> {
     let mut reader = Reader::default();
     for index in 0..messages.len() {
-        let Some(raw) = messages.get(index) else {
+        let Some(raw) = messages.get_mut(index) else {
             break;
         };
+        if !raw.from_store {
+            clean_sent_items(&mut raw.message);
+        }
         let role = protocol_role(raw.message.get("role"));
         let from_store = raw.from_store;
         let (message, change) = match role {

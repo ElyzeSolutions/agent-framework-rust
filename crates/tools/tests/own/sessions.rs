@@ -5,9 +5,11 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use agent_framework_core::types::JsonMap;
-use agent_framework_core::{StopToken, ToolContext};
+use agent_framework_core::{ContextProvider as _, StopToken, ToolContext};
+use agent_framework_testkit::Logs;
 use agent_framework_tools::shell::{
-    LocalShellOptions, LocalShellTool, ShellApproval, ShellExecutor, ShellFunction, ShellMode,
+    LocalShellOptions, LocalShellTool, ShellApproval, ShellEnvironmentOptions,
+    ShellEnvironmentProvider, ShellExecutor, ShellFunction, ShellMode,
 };
 use serde_json::Value;
 use tempfile::tempdir;
@@ -241,4 +243,46 @@ async fn a_run_dropped_while_the_old_shell_ends_leaves_nothing() {
     assert!(!folder.path().join("started").exists());
     let result = tool.run("printf alive", None).await.unwrap();
     assert_eq!(result.stdout, "alive");
+}
+
+/// The model chooses the folder with `cd`, and its name can say something about a person.
+#[tokio::test]
+async fn the_log_has_no_folder_that_the_model_chose() {
+    let logs = Logs::start();
+    let folder = tempdir().unwrap();
+    let tool = LocalShellTool::new(LocalShellOptions {
+        workdir: Some(folder.path().to_owned()),
+        keep_directory: true,
+        approval: ShellApproval::NotRequired,
+        acknowledge_unsafe: true,
+        ..LocalShellOptions::default()
+    });
+    let tool = tool.unwrap();
+    let command = "mkdir 'balance of ana 1200' && cd 'balance of ana 1200'";
+    tool.run(command, None).await.unwrap();
+    tool.run("echo hi", None).await.unwrap();
+    let lines = logs.texts().concat();
+    let real = folder.path().canonicalize().unwrap();
+    assert_eq!(lines.matches(real.to_str().unwrap()).count(), 1, "{lines}");
+    assert!(lines.contains("<hidden>"), "{lines}");
+    assert!(!lines.contains("balance of ana"), "{lines}");
+}
+
+/// The next command finds the folder and the variables of the last one. So a server must not give one such shell to two people.
+#[test]
+fn a_shell_that_goes_on_is_a_memory_of_its_agent() {
+    let [first, second] = [(); 2].map(|()| tool(LocalShellOptions::default()));
+    let ids = |tool: &Arc<LocalShellTool>| tool.as_function(ShellFunction::default()).state_ids();
+    assert_eq!(first.state_ids().len(), 1);
+    assert_eq!(ids(&first), first.state_ids());
+    assert_ne!(ids(&second), first.state_ids());
+    let shell: Arc<dyn ShellExecutor> = Arc::<LocalShellTool>::clone(&first);
+    let provider = ShellEnvironmentProvider::new(shell, ShellEnvironmentOptions::default());
+    assert_eq!(provider.state_ids(), first.state_ids());
+
+    let each_time = tool(LocalShellOptions {
+        mode: ShellMode::Stateless,
+        ..LocalShellOptions::default()
+    });
+    assert_eq!(ids(&each_time), []);
 }

@@ -1,5 +1,6 @@
 """Builds the agent of a scenario with the public API of the framework."""
 
+from itertools import pairwise
 from typing import Any
 
 from agent_framework import (
@@ -7,8 +8,10 @@ from agent_framework import (
     CharacterEstimatorTokenizer,
     CompactionProvider,
     InMemoryHistoryProvider,
+    MCPStreamableHTTPTool,
     MessageInjectionMiddleware,
     ToolApprovalMiddleware,
+    WorkflowBuilder,
 )
 from agent_framework.openai import OpenAIChatClient
 from openai import AsyncOpenAI
@@ -22,7 +25,7 @@ SUMMARY_MODEL = "test-summary-model"
 
 
 def build_agent(spec: dict[str, Any], openai: AsyncOpenAI, log: ToolLog) -> Agent:
-    tools = [(tool.get("hidden", False), build_tool(tool, log)) for tool in spec.get("tools", [])]
+    tools = [(tool.get("hidden", False), build_any_tool(tool, openai, log)) for tool in spec.get("tools", [])]
     invocation = dict(spec.get("function_invocation", {}))
     if hidden := [tool for is_hidden, tool in tools if is_hidden]:
         invocation["additional_tools"] = hidden
@@ -30,6 +33,8 @@ def build_agent(spec: dict[str, Any], openai: AsyncOpenAI, log: ToolLog) -> Agen
     summary_client = OpenAIChatClient(model=SUMMARY_MODEL, async_client=openai)
     strategy = build_strategy(spec.get("compaction"), summary_client)
     visible = [tool for is_hidden, tool in tools if not is_hidden]
+    root = str(openai.base_url).removesuffix("/v1/")
+    visible += [MCPStreamableHTTPTool(server["name"], f"{root}/mcp/{server['name']}") for server in spec.get("mcp", [])]
     if (spec.get("compaction") or {}).get("strategy") == "agent_triggered":
         visible.append(strategy.tool)
     options = dict(spec.get("options", {}))
@@ -46,6 +51,21 @@ def build_agent(spec: dict[str, Any], openai: AsyncOpenAI, log: ToolLog) -> Agen
         require_per_service_call_history_persistence=spec.get("history_after_each_model_call", False),
         compaction_strategy=strategy,
     )
+
+
+def build_any_tool(spec: dict[str, Any], openai: AsyncOpenAI, log: ToolLog) -> Any:
+    if (inner := spec.get("agent")) is None:
+        return build_tool(spec, log)
+    return build_agent(inner, openai, log).as_tool(name=spec["name"], description=spec.get("description", ""))
+
+
+def build_workflow(spec: dict[str, Any], openai: AsyncOpenAI, log: ToolLog) -> Any:
+    """Agents one after the other, as one agent."""
+    agents = [build_agent(agent, openai, log) for agent in spec["agents"]]
+    builder = WorkflowBuilder(name=spec["name"], start_executor=agents[0], output_from=[agents[-1]])
+    for one, next_one in pairwise(agents):
+        builder.add_edge(one, next_one)
+    return builder.build().as_agent()
 
 
 def build_context(spec: dict[str, Any], summary_client: Any, log: ToolLog) -> list[Any]:

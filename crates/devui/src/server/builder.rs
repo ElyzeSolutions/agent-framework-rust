@@ -82,14 +82,9 @@ impl DevUi {
         Self::default()
     }
 
-    /// Shows an agent.
+    /// Shows an agent. See [`Entity::agent`] for one that the program uses too.
     pub fn agent<A: Agent + 'static>(self, agent: A) -> Self {
         self.entity(Entity::agent(agent))
-    }
-
-    /// Shows an agent that the program uses too.
-    pub fn shared_agent(self, agent: Arc<dyn Agent>) -> Self {
-        self.entity(Entity::shared_agent(agent))
     }
 
     /// Shows a workflow.

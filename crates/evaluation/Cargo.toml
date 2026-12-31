@@ -22,10 +22,10 @@ futures-util.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-agent.workspace = true
-agent-framework-rust-harness.workspace = true
-agent-framework-rust-skills.workspace = true
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-agent = { path = "../agent" }
+agent-framework-rust-harness = { path = "../harness" }
+agent-framework-rust-skills = { path = "../skills" }
+agent-framework-rust-testkit = { path = "../testkit" }
 serde.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 

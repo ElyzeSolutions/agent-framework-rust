@@ -44,3 +44,29 @@ impl Listeners {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use agent_framework_core::Progress;
+    use rmcp::model::NumberOrString;
+
+    use super::*;
+
+    /// A connection can live for months, so an ended call must leave nothing.
+    #[test]
+    fn an_ended_call_has_no_listener() {
+        let listeners = Listeners::default();
+        let token = |number| ProgressToken(NumberOrString::Number(number));
+        let listen = |number| {
+            let progress = CallProgress::new(Progress::default());
+            listeners.listen(token(number), progress)
+        };
+        let first = listen(1);
+        let second = listen(2);
+        drop(first);
+        assert!(!listeners.open().contains_key(&token(1)));
+        assert!(listeners.open().contains_key(&token(2)));
+        drop(second);
+        assert!(listeners.open().is_empty());
+    }
+}

@@ -405,17 +405,43 @@ async fn a_schema_opens_no_address_and_a_wrong_one_is_an_error() {
     assert!(http.seen().is_empty());
 }
 
+fn link(index: usize) -> Value {
+    json!({"$ref": format!("#/$defs/{index}")})
+}
+
+/// A schema for a text, with so many references one after the other.
+fn chain(length: usize, next: &dyn Fn(usize) -> Value) -> Value {
+    let mut parts: JsonMap = (0..length)
+        .map(|index| (index.to_string(), next(index + 1)))
+        .collect();
+    parts.insert(length.to_string(), json!({"type": "string"}));
+    json!({"$ref": "#/$defs/0", "$defs": parts})
+}
+
+/// A check that could need more stack than there is does not start. The result still counts, and the log says it.
+#[tokio::test]
+async fn a_schema_that_is_too_large_is_left_out() {
+    let (recorder, _guard) = crate::support::record::Recorder::start();
+    result_of(chain(900, &link), structured(json!(5)))
+        .await
+        .unwrap_err();
+    // Each level of the value can go through the whole chain.
+    let deep = json!([[[[[[[[[[[[5]]]]]]]]]]]]);
+    result_of(chain(900, &link), structured(json!([5])))
+        .await
+        .unwrap_err();
+    assert!(recorder.warnings().is_empty());
+    for (schema, value) in [(chain(1100, &link), json!(5)), (chain(900, &link), deep)] {
+        result_of(schema, structured(value)).await.unwrap();
+    }
+    let log = recorder.warnings();
+    let left_out = log.iter().filter(|line| line.contains("too complex"));
+    assert_eq!(left_out.count(), 2, "{log:?}");
+}
+
 /// These schemas are small and would take the time or the stack of a simple check.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_schema_that_wants_to_use_all_time_or_memory_does_not() {
-    let link = |index: usize| json!({"$ref": format!("#/$defs/{index}")});
-    let chain = |length: usize, next: &dyn Fn(usize) -> Value| {
-        let mut parts: JsonMap = (0..length)
-            .map(|index| (index.to_string(), next(index + 1)))
-            .collect();
-        parts.insert(length.to_string(), json!({"type": "string"}));
-        json!({"$ref": "#/$defs/0", "$defs": parts})
-    };
     let round = json!({"$ref": "#/$defs/a", "$defs": {"a": {"allOf": [{"$ref": "#"}, {"$ref": "#/$defs/a"}]}}});
     let mut list = json!("x");
     let mut nested = json!({"type": "string"});

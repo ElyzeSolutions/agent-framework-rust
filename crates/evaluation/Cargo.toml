@@ -1,0 +1,23 @@
+[package]
+name = "agent-framework-rust-evaluation"
+description = "Evaluations for Agent Framework for Rust: checks answers of agents, locally or with a service"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_evaluation"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+futures-util.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+
+[lints]
+workspace = true

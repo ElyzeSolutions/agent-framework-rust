@@ -26,7 +26,7 @@ a2a-client = { package = "a2a-client-lf", version = "0.3.1", optional = true }
 a2a-server = { package = "a2a-server-lf", version = "0.6.1", default-features = false, optional = true }
 agent-framework-rust-agent = { workspace = true, optional = true }
 agent-framework-rust-core.workspace = true
-agent-framework-rust-skills = { workspace = true, optional = true }
+agent-framework-rust-skills = { path = "../skills", version = "0.1.0", default-features = false, optional = true }
 async-trait = { workspace = true, optional = true }
 axum = { version = "0.8", default-features = false, optional = true }
 base64.workspace = true

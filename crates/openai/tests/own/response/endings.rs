@@ -243,3 +243,39 @@ fn a_dropped_stream_drops_the_body() {
     drop(answer);
     assert!(is_dropped.load(Ordering::Relaxed));
 }
+
+/// The network can give a part without bytes, also between the two bytes of a line end.
+#[test]
+fn an_empty_part_of_a_body_changes_nothing() {
+    let parts = [
+        Ok(Bytes::from_static(
+            b"data: {\"type\":\"response.completed\",\r",
+        )),
+        Ok(Bytes::new()),
+        Ok(Bytes::from_static(
+            b"\ndata: \"response\":{\"status\":\"completed\"}}\r\n\r\n",
+        )),
+    ];
+    let read = read_parts(Body::stream(stream::iter(parts)), context());
+    read.end.unwrap();
+}
+
+#[test]
+fn debug_shows_no_value_of_a_header() {
+    let mut headers = http::HeaderMap::new();
+    let value = http::HeaderValue::from_static("private-value");
+    headers.insert(http::header::SET_COOKIE, value);
+    let mut facts = AnswerFacts::default();
+    facts.headers.clone_from(&headers);
+    let mut context = context();
+    context.headers.clone_from(&headers);
+    let extra = agent_framework_openai::client::ExtraHeaders(headers);
+    for text in [
+        format!("{facts:?}"),
+        format!("{context:?}"),
+        format!("{extra:?}"),
+    ] {
+        assert!(!text.contains("private-value"), "{text}");
+        assert!(text.contains("set-cookie"), "{text}");
+    }
+}

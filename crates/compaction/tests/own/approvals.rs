@@ -92,3 +92,40 @@ fn a_call_that_only_the_request_has_is_open_until_its_result() {
     assert_eq!(groups(&messages), [0, 0, 2, 0, 0]);
     assert_eq!(compacted(&messages), [1, 2, 4, 5]);
 }
+
+/// The first round is finished. So the second one has a call of its own, that only the request has.
+#[test]
+fn a_request_with_the_call_id_of_a_finished_call_is_a_new_call() {
+    let request = || Content::approval_request("r", call("a"));
+    let alone = [
+        calls(&["a"]),
+        answer("a"),
+        Message::new(Role::ASSISTANT, vec![request()]),
+        Message::user("wait"),
+        approves("r", None),
+        answer("a"),
+    ];
+    assert_eq!(groups(&alone), [0, 0, 2, 3, 2, 2]);
+
+    let mut messages = vec![
+        calls(&["a"]),
+        answer("a"),
+        Message::new(Role::ASSISTANT, vec![call("b"), request()]),
+        answer("b"),
+        Message::user("wait"),
+        approves("r", None),
+    ];
+    let compacted = |messages: &[Message]| {
+        let mut list = MessageList::from(messages.to_vec());
+        ToolResultCompactionStrategy::new(0).compact_now(&mut list);
+        let ids = list.entries().iter().filter(|entry| !entry.is_excluded());
+        ids.flat_map(|entry| &entry.message.contents)
+            .filter(|content| content.as_function_call().is_some())
+            .count()
+    };
+    // The person said yes, and the second call has no result yet. Only the first round is finished.
+    assert_eq!(compacted(&messages), 1);
+    messages.push(answer("a"));
+    assert_eq!(groups(&messages), [0, 0, 2, 2, 4, 2, 2]);
+    assert_eq!(compacted(&messages), 0);
+}

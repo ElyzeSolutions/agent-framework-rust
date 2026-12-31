@@ -28,6 +28,12 @@ struct Place<U> {
     sent: u64,
     taken: u64,
     waiting: Vec<Waker>,
+    /// Who reads the stream. A sender in another task wakes it.
+    reader: Option<Waker>,
+    /// The reader runs the function now and looks for an update after it.
+    is_looking: bool,
+    /// The function ended or the stream was dropped. Nobody takes an update any more.
+    is_closed: bool,
 }
 
 struct Slot<U>(Mutex<Place<U>>);
@@ -37,8 +43,25 @@ impl<U> Slot<U> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The reader goes to look for an update.
+    fn look(&self, reader: &Waker) {
+        let mut place = self.lock();
+        place.is_looking = true;
+        let is_known = place.reader.as_ref().is_some_and(|it| it.will_wake(reader));
+        let old = if is_known {
+            None
+        } else {
+            place.reader.replace(reader.clone())
+        };
+        // The last waker of a task can drop its work, and that work can use this place.
+        drop(place);
+        drop(old);
+    }
+
+    /// Takes the update. Without one, the next sender wakes the reader.
     fn take(&self, reader: &Waker) -> Option<U> {
         let mut place = self.lock();
+        place.is_looking = false;
         let update = place.update.take()?;
         place.taken += 1;
         let waiting = std::mem::take(&mut place.waiting);
@@ -51,6 +74,17 @@ impl<U> Slot<U> {
             }
         }
         Some(update)
+    }
+
+    /// Ends each wait of a sender: nobody reads any more.
+    fn close(&self) {
+        let mut place = self.lock();
+        place.is_closed = true;
+        let waiting = std::mem::take(&mut place.waiting);
+        let rest = (place.update.take(), place.reader.take());
+        drop(place);
+        drop(rest);
+        waiting.into_iter().for_each(Waker::wake);
     }
 }
 
@@ -76,19 +110,46 @@ impl<U> Emitter<U> {
             sent: 0,
             taken: 0,
             waiting: Vec::new(),
+            reader: None,
+            is_looking: false,
+            is_closed: false,
         }))))
     }
 
+    /// True when nobody reads any more: the function ended, or its stream was stopped or dropped.
+    ///
+    /// Only a task of its own can see this. It should end then.
+    #[must_use]
+    pub fn is_closed(&self) -> bool {
+        self.0.lock().is_closed
+    }
+
     /// Gives one update to the reader and waits until the reader wants more.
+    ///
+    /// Another task can call it too. When nobody reads any more, the update is dropped and the wait ends.
     pub async fn send(&self, update: U) {
         let mut update = Some(update);
         let mut number = 0;
+        let mut has_paused = false;
         std::future::poll_fn(|context| {
             let mut place = self.0.lock();
+            if place.is_closed {
+                drop(place);
+                // A task that sends for ever must not keep its thread for itself.
+                if std::mem::replace(&mut has_paused, true) {
+                    return Poll::Ready(());
+                }
+                context.waker().wake_by_ref();
+                return Poll::Pending;
+            }
+            let mut reader = None;
             if update.is_some() && place.update.is_none() {
                 place.update = update.take();
                 place.sent += 1;
                 number = place.sent;
+                if !place.is_looking {
+                    reader.clone_from(&place.reader);
+                }
             }
             if update.is_none() && place.taken >= number {
                 return Poll::Ready(());
@@ -99,6 +160,10 @@ impl<U> Emitter<U> {
                 .any(|waker| waker.will_wake(context.waker()))
             {
                 place.waiting.push(context.waker().clone());
+            }
+            drop(place);
+            if let Some(reader) = reader {
+                reader.wake();
             }
             Poll::Pending
         })
@@ -136,6 +201,12 @@ impl<U: Send + 'static, F: 'static> Live<U, F> {
 
 impl<U, F> Unpin for Live<U, F> {}
 
+impl<U, F> Drop for Live<U, F> {
+    fn drop(&mut self) {
+        self.slot.close();
+    }
+}
+
 impl<U, F> Stream for Live<U, F> {
     type Item = Result<Part<U, F>>;
 
@@ -146,13 +217,19 @@ impl<U, F> Stream for Live<U, F> {
                 && let Poll::Ready(reason) = stop.poll(context)
             {
                 this.body = None;
+                this.slot.close();
                 return Poll::Ready(Some(Err(cancelled(&reason))));
             }
+            this.slot.look(context.waker());
             if let Poll::Ready(end) = body.as_mut().poll(context) {
                 this.body = None;
                 this.end = Some(end);
             }
-            if let Some(update) = this.slot.take(context.waker()) {
+            let update = this.slot.take(context.waker());
+            if this.body.is_none() {
+                this.slot.close();
+            }
+            if let Some(update) = update {
                 return Poll::Ready(Some(Ok(Part::Update(update))));
             }
             if this.body.is_some() {

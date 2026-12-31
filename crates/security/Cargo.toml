@@ -1,0 +1,48 @@
+[package]
+name = "agent-framework-rust-security"
+description = "Security labels of Agent Framework for Rust: who wrote a text, who may read it, and which tool calls that allows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_security"
+
+[[test]]
+name = "core"
+required-features = ["mcp"]
+
+[[test]]
+name = "own"
+required-features = ["mcp"]
+
+[features]
+default = ["mcp"]
+# Labels for the tools, the prompts and the skills of MCP servers.
+mcp = ["dep:agent-framework-rust-mcp", "dep:agent-framework-rust-skills"]
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-engine.workspace = true
+agent-framework-rust-mcp = { workspace = true, optional = true }
+agent-framework-rust-skills = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-ag-ui = { path = "../ag-ui", version = "0.1.0", default-features = false }
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-compaction.workspace = true
+agent-framework-rust-telemetry.workspace = true
+agent-framework-rust-testkit.workspace = true
+futures-util.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
+
+[lints]
+workspace = true

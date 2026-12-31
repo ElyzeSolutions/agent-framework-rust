@@ -127,8 +127,9 @@ impl OwnTool {
             // The functions of the caller had this call before.
             Guard::Caller => return true,
             Guard::Person => {
-                return self.desk.permissions.is_some()
-                    || self.desk.take_allowed(name, id, arguments);
+                // A yes is used up in any case. It must not stay for another call.
+                let is_allowed = self.desk.take_allowed(name, id, arguments);
+                return is_allowed || self.desk.permissions.is_some();
             }
             Guard::Callback(callback) => callback,
         };

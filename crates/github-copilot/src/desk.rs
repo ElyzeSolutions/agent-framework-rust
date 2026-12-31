@@ -15,13 +15,14 @@ use tracing::{Instrument, Span};
 
 use crate::approvals::{call_of, is_same_call, tool_of};
 use crate::callbacks::{ApprovalCallback, PermissionCallback, PermissionQuestion};
+use crate::events::text;
 use crate::locks::Id;
 use crate::permissions::{complete, once};
 
 /// Something that the run must know.
 pub(crate) enum Signal {
-    /// This call waits for a person.
-    Question(Box<FunctionCall>),
+    /// This call waits for a person. The text is the id that Copilot uses for the question.
+    Question(String, Box<FunctionCall>),
     /// A tool of the framework ended.
     ToolDone,
     /// A tool says that it is not safe to go on.
@@ -127,7 +128,7 @@ impl Desk {
     }
 
     /// The answer that needs no person. `None`: somebody must decide.
-    fn known(&self, id: &str, question: &Value, data: &PermissionRequestData) -> bool {
+    fn known(&self, question: &Value, data: &PermissionRequestData) -> bool {
         let Some((name, arguments)) = tool_of(question) else {
             return false;
         };
@@ -145,11 +146,17 @@ impl Desk {
             }
         }
         // Copilot can have two questions about one call: one for the hook, and one for the tool.
-        let call = call_of(id, question, |_| true);
-        let allowed = &self.state().allowed;
-        allowed
-            .iter()
-            .any(|known| is_same_call(known, name, &call.call_id, &arguments))
+        let id = text(question, "toolCallId").unwrap_or_default();
+        let allowed = &mut self.state().allowed;
+        let known = allowed
+            .iter_mut()
+            .find(|known| is_same_call(known, name, id, &arguments));
+        if let Some(known) = known {
+            // From now on the yes is for this call only.
+            id.clone_into(&mut known.call_id);
+            return true;
+        }
+        false
     }
 
     async fn decide(
@@ -160,7 +167,7 @@ impl Desk {
     ) -> PermissionResult {
         let question = Value::from(&data);
         let request = id.to_string();
-        if self.known(&request, &question, &data) {
+        if self.known(&question, &data) {
             return PermissionResult::approve_once();
         }
         if let Some(callback) = &self.permissions {
@@ -191,8 +198,8 @@ impl Desk {
         if !self.can_wait {
             return PermissionResult::user_not_available();
         }
-        let call = call_of(&request, &question, |name| self.own(name).is_some());
-        self.tell(Signal::Question(Box::new(call)));
+        let call = call_of(&question, |name| self.own(name).is_some());
+        self.tell(Signal::Question(request, Box::new(call)));
         // Copilot waits now, also after the end of this run.
         PermissionResult::NoResult
     }

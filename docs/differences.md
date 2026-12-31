@@ -310,6 +310,36 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 
 - `McpToolset` gives an agent the tools of many servers. One that is down, slow or without a sign-in does not stop the others.
 
+## Security labels
+
+The crate `security` is the FIDES feature of Python. .NET does not have it. Labels, hidden contents and entries of the log have the same JSON.
+
+**Stricter than Python**
+
+- A call that no tracker saw is refused. Python lets it pass with a warning.
+- Only the tool gets a hidden content. In Python the middleware between the policy and the tool can read it too.
+- The text of an error of an untrusted tool, or of a tool with hidden arguments, is replaced before the model can get it. The first error is
+  the cause of the new one. The text of a trusted error counts as read, also when a middleware around the tracker tries the call again.
+- A conversation that the service keeps goes on only while the session has its label. Python can make a lost label again from a local history.
+- Work that the service did with its own tools makes the conversation untrusted.
+- A result with two trackers, or a tracker and a policy with two different states, is an error.
+- Only the model of the own tracker reads hidden contents. Python has one more for the whole process.
+
+**Other ways to the same end**
+
+- The place of the provider in the list does not matter: it reads the messages when all providers are ready. In Python it must be the last one
+  when it has a labeler.
+- The session keeps a hash of each content that its label covers, about 80 bytes. Python marks the messages. So a history from another place
+  counts as untrusted, and a host that kept it itself calls `SecureAgent::remember`.
+- A reference as a whole object in an argument is plain JSON. The text forms count.
+- The labels of an MCP server are a setting, `McpLabels::protect`. They hold for tools, prompts and skills, and for calls of the program. Python
+  has an own class around the server.
+- A server can name persons only on top of the ones of the program, also when a tool of the program asks it. When this tool makes a new content
+  from the answer, it must give its own context to the inner call: Rust has no variable of the running task that could find it.
+- The descriptions of the skills of a server are in the instructions without a label, as in Python.
+- An agent that is a tool and shares the session never gets the labels of the outer agent, and cannot change them. With a `SecureAgent` of its
+  own it starts trusted, also in an untrusted conversation. The policy of the outer agent decides if the model may call it there.
+
 ## Approvals in the tool loop
 
 - An answer always runs the call that the session recorded, and only after the framework id of the call fits. This check cannot be
@@ -327,6 +357,35 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A call that was hidden from the caller and needs an approval asks again.
 - An id that the caller wrote is short and without line ends in the log.
 - A call that waits for the caller a second time, because its tool changed, is once in the request. Python sends it two times.
+
+## Calls, results and the observer
+
+**Two things that look equal**
+
+- A result closes the call that its framework id names. Python looks only at the `call_id`, so with two calls under one `call_id` it can
+  run the finished one again.
+- Arguments behind complete arguments are a second call, also when the name, the `call_id` and the arguments are equal. Python makes
+  one call of both. A finished call that a service says again stays one call: its part has `MergeMode::Replace` or the same framework
+  id, or it repeats arguments that came in several parts.
+- A result about an unknown tool has the framework id of its call. Python leaves the id out.
+- After a failed run, a result or a decision goes away only when the session has the result of the same call. Python also drops the one
+  of another call with the same `call_id`.
+- Each message that waits beside a partial answer takes the place of one equal message, so two equal ones
+  stay two. Python does not keep them.
+- A request that only gives results has no result that came from the service itself.
+
+**When the observer stops the run**
+
+- The run takes an answer over before the observer hears of its end. So a stop there never sends results a second time.
+- The calls of an answer that a service or a history has are in the session before the first tool starts. After a stop, a drop or a
+  crash, the next run says that these calls did not run.
+- Each start that the observer heard of has an end, also when the observer stops the run at the start.
+
+**Options of a request**
+
+- A change of the options in chat middleware holds for all later requests of the run, as in Python. In Python this is not so when
+  middleware sets a new map of options. Here there is no difference between the two. A tool that middleware adds can run, and a tool
+  that it removes cannot.
 
 ## Late messages and progress
 
@@ -476,6 +535,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - The client sends each request to the address of the settings. The newest client for Python first asks the service for the address.
 - An answer has the id of the agent, its time and the finish reason `stop`, as in .NET. In a stream the last part of the text has the
   finish reason, so each part waits for the next one.
+- A part of the text that has only spaces stays when a word came before it. .NET drops it, and then two words are one. Spaces before the
+  first word are left out, as in .NET.
 - A second run of a session that is still busy is an error. In Python two first runs start two conversations.
 - The agent takes no context providers. Python takes them and never calls them. Middleware of a run works; Python does not call it.
 
@@ -486,6 +547,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A call that a person must allow ends the run with an approval request when the caller has a session. The answer goes into the next
   run, and only the call that waited runs, one time. Python can only decide at once with a function, and it refuses the call without
   one. A question of Claude Code itself becomes an approval request in the same way. For it, Claude makes the call a second time.
+- An approval request has an id of its own, because Claude Code can use the id of a call again. An answer is for this one call: the same
+  conversation, the same id, the same tool and the same arguments. Two answers that contradict each other are an error.
+- A program that ends without a result is an error, also when it ends well. Python takes the part of the answer that came as the whole.
 - When the caller sends a new message and no answer, the call that waited is over. Claude Code cannot go on before it.
 - Claude Code gets the usual variables, the ones for a proxy, and the ones that start with `ANTHROPIC_` or `CLAUDE_`. Python gives it
   all variables, also the secrets of the program. `inherit_environment` does the same.
@@ -511,6 +575,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - Without a function for permissions, a tool with `needs_approval` runs only after a yes for this call, also when Copilot does not ask,
   and a tool without it runs at once. Python refuses both. With such a function, Copilot asks it, as in Python.
 - When the caller sends a new message and no answer, Copilot gets a no for the calls that waited.
+- An approval request has an id of its own, because Copilot can use its ids again. An answer is for this one question. For a tool of the
+  framework it allows one call with the same id, the same tool and the same arguments. When Copilot does not tell the id of the call, the
+  tool and the arguments decide. Two answers that contradict each other are an error.
 - A function for permissions that fails, or that panics, means no for this one question.
 - An answer "for the session" gets a scope only when Copilot named it completely. With a command or a tool that has no name, it is an
   answer for one time.
@@ -528,7 +595,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - `CopilotOptions` is a value of the run. An unknown name in `options.extra` is an error. Python gives it to the library.
 - The end of the time for an answer is an error of the kind `TimedOut`, with the number of seconds.
 - `provider` also switches the models of GitHub off, because version 2 can have both.
-- A message that Copilot sends without its parts is also in the stream. Python leaves it out.
+- A message that Copilot sends without its parts is also in the stream, and so is the rest of a message that came only in part. Python
+  leaves it out. When the parts say something else, the message takes their place (`MergeMode::Replace`).
 - An update has its time. The token counts also have `cost` and `duration`. A tool that failed without a text says "Tool execution
   failed". Arguments that are no object stand below the name `value`. All of this is as in .NET.
 - A tool of the service, for example the search of a chat service, is left out with a warning.

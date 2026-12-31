@@ -88,6 +88,10 @@ fn fold_pause(response: &mut ChatResponse, contents: Vec<Content>) -> Vec<ChatRe
     updates
 }
 
+fn is_call(content: &Content) -> bool {
+    content.as_function_call().is_some()
+}
+
 /// Puts each paused call in the place of its call, and each approval request behind its call. The rest has no call in the answer.
 fn place_requests(
     response: &mut ChatResponse,
@@ -96,9 +100,8 @@ fn place_requests(
     let (mut by_id, mut left) = (BTreeMap::new(), Vec::new());
     for (id, request) in requests {
         match id {
-            Some(id) => {
-                by_id.insert(id, request);
-            }
+            // One call can have more than one request.
+            Some(id) => by_id.entry(id).or_insert_with(Vec::new).push(request),
             None => left.push(request),
         }
     }
@@ -117,23 +120,20 @@ fn place_requests(
         }
         let mut contents = Vec::with_capacity(message.contents.len() + by_id.len());
         for content in std::mem::take(&mut message.contents) {
-            let request = match content.as_function_call() {
+            let requests = match content.as_function_call() {
                 Some(_) => id_of(&content).and_then(|id| by_id.remove(id)),
                 None => None,
             };
-            match request {
-                Some(paused) if paused.as_function_call().is_some() => contents.push(paused),
-                Some(request) => contents.extend([content, request]),
-                None => contents.push(content),
+            let requests = requests.unwrap_or_default();
+            if !requests.iter().any(is_call) {
+                contents.push(content);
             }
+            contents.extend(requests);
         }
         message.contents = contents;
     }
-    left.extend(
-        by_id
-            .into_values()
-            .filter(|content| content.as_function_call().is_none()),
-    );
+    let rest = by_id.into_values().flatten();
+    left.extend(rest.filter(|content| !is_call(content)));
     left
 }
 

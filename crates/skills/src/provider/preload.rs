@@ -72,7 +72,7 @@ pub(super) async fn preload(id: &str, skills: &[Arc<dyn Skill>], turn: &mut Turn
         if is_in(&loaded, name) {
             continue;
         }
-        let Ok(text) = skill.content().await else {
+        let Ok(text) = skill.instructions(None).await else {
             // The text of the error can hold private data, so it is not in the log.
             error!("Error loading skill '{name}' before the run");
             continue;
@@ -81,7 +81,9 @@ pub(super) async fn preload(id: &str, skills: &[Arc<dyn Skill>], turn: &mut Turn
         let call_id = call_ids.next();
         let arguments = json!({"skill_name": name}).to_string();
         let call = Content::function_call(&call_id, LOAD_SKILL, arguments);
-        let result = Content::function_result(call_id, text.as_ref());
+        let facts = text.additional_properties.clone();
+        let mut result = Content::function_result(call_id, vec![text]);
+        result.additional_properties = facts;
         let result = result.with_property(SKILL_CONTEXT_NAME, name);
         // One pair for each skill. So compaction can hide one of them.
         let pair = [

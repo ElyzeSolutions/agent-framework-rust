@@ -174,6 +174,13 @@ impl Stage {
         result
     }
 
+    /// Work of this computer for the code, for example a request to a slow server. Nobody can end it.
+    pub fn busy(&self, time: Duration) {
+        self.kill.is_busy.store(true, Ordering::SeqCst);
+        thread::sleep(time);
+        self.kill.is_busy.store(false, Ordering::SeqCst);
+    }
+
     /// The real folder of `/output`.
     pub fn output(&self) -> &Path {
         self.setup.output.as_deref().unwrap()

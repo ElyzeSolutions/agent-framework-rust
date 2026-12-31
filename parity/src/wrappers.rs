@@ -161,9 +161,14 @@ fn passes_on(item: &ImplItem) -> bool {
     let ImplItem::Fn(function) = item else {
         return false;
     };
+    let name = function.sig.ident.to_string();
+    // Each agent collects these ids from its tools and its providers, so this alone makes no wrapper.
+    if name == "state_ids" {
+        return false;
+    }
     let mut calls = Calls::default();
     calls.visit_block(&function.block);
-    calls.0.contains(&function.sig.ident.to_string())
+    calls.0.contains(&name)
 }
 
 /// The last word of each path.

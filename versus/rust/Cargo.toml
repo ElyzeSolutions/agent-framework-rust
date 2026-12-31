@@ -20,9 +20,12 @@ agent-framework-rust-core.workspace = true
 agent-framework-rust-engine.workspace = true
 agent-framework-rust-harness.workspace = true
 agent-framework-rust-openai.workspace = true
+futures-util.workspace = true
+# The time of the processor.
+rustix = { version = "1", default-features = false, features = ["std", "time"] }
 serde.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"] }
+tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
 # The rules of the comparison are a file that a person writes.
 toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
 versus = { path = ".." }

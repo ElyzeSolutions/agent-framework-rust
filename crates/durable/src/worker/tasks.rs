@@ -4,15 +4,19 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
+use anyhow::bail;
 use durabletask::task_registry::{Orchestration, TaskRegistry};
+use durabletask::wire::{OrchestratorRequest, OrchestratorResponse};
 use serde_json::Value;
 
+use super::replayed::{Replayed, Replays};
 use super::{ActivityHandler, EntityHandler};
+use crate::entity::DurableAgent;
 use crate::sdk_gaps::{async_handlers, names};
 
 /// The names that a worker knows, with their code. Names are compared without case.
 #[derive(Default)]
-pub struct Tasks(TaskRegistry);
+pub struct Tasks(TaskRegistry, Replays);
 
 impl Tasks {
     /// No names.
@@ -77,6 +81,66 @@ impl Tasks {
             .0
             .add_orchestrator(name, version, activities, Some(code));
         added.map_err(|_| refused("orchestration", name))
+    }
+
+    /// Adds an orchestration that reads its history itself. `signature` names its form.
+    pub(crate) fn replayed(
+        &mut self,
+        name: &str,
+        version: &str,
+        signature: String,
+        code: impl Fn(OrchestratorRequest) -> anyhow::Result<OrchestratorResponse>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Result<()> {
+        // The scheduler asks the registry which names this worker knows.
+        self.orchestration(name, version, [], |_, _| {
+            bail!("a workflow has its own code")
+        })?;
+        self.1.add(name, version, signature, Arc::new(code));
+        Ok(())
+    }
+
+    /// True when the same workflow is there already. Another one with the name is an error.
+    pub(crate) fn has_same(&self, name: &str, version: &str, signature: &str) -> Result<bool> {
+        self.1.has_same(name, version, signature)
+    }
+
+    /// The own code of an orchestration, if it has one.
+    pub(crate) fn find_replayed(&self, request: &OrchestratorRequest) -> Option<Replayed> {
+        self.1.find(request)
+    }
+
+    /// Adds an agent of a workflow.
+    pub(crate) fn own_agent(&mut self, orchestration: &str, agent: DurableAgent) -> Result<()> {
+        for entity in agent.entities()? {
+            self.1.own(&entity, orchestration, agent.clone());
+        }
+        agent.register(self)
+    }
+
+    /// Adds a step of a workflow with this form.
+    pub(crate) fn own_step(
+        &mut self,
+        name: &str,
+        version: &str,
+        signature: &str,
+        handler: impl ActivityHandler + 'static,
+    ) -> Result<()> {
+        self.activity(name, version, handler)?;
+        self.1.own_step(name, version, signature);
+        Ok(())
+    }
+
+    /// True when a workflow of this form has the step already.
+    pub(crate) fn has_step(&self, name: &str, version: &str, signature: &str) -> bool {
+        self.1.has_step(name, version, signature)
+    }
+
+    /// The agent of this workflow with this entity, if it is there.
+    pub(crate) fn agent_of(&self, entity: &str, orchestration: &str) -> Option<&DurableAgent> {
+        self.1.agent_of(entity, orchestration)
     }
 
     /// All names, for a host that must list them.

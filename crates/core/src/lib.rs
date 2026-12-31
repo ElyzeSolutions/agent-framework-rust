@@ -66,7 +66,7 @@ pub use provider::{
 pub use run::{
     CallPurpose, FinalReason, MessageSource, ModelCallInfo, PartialRun, RunControl, RunLimits,
 };
-pub use session::{InnerLease, RunLease, Session, StateValue, keys};
+pub use session::{InnerLease, RunLease, Session, StateValue, finite_json, keys};
 pub use settings::{Environment, Secret, SettingValue, Settings, exactly_one};
 pub use shared::share;
 pub use stop::{StopReason, StopToken};

@@ -4,7 +4,8 @@
 
 ```bash
 cargo fmt --check
-cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo clippy --locked --workspace --exclude agent-framework-rust-hyperlight --all-targets --all-features -- -D warnings
+cargo clippy --locked -p agent-framework-rust-hyperlight --all-targets -- -D warnings
 cargo test --locked
 ```
 
@@ -16,6 +17,8 @@ cargo deny check                                   # licences and known problems
 ```
 
 [releasing.md](releasing.md) explains a release and the parts of a new crate.
+
+The feature `wasm` of Hyperlight needs a special build: [hyperlight.md](hyperlight.md).
 
 ## Rules for the code
 

@@ -153,6 +153,8 @@ Without a feature there is no client, no TLS and no database driver.
 `reqwest` and `axum` are on by default and bring nothing alone: they say that the clients and the servers that you choose come with a ready
 way to send requests and with ready routes. Without them (`default-features = false`) a program brings its own.
 
+`openai-realtime` adds live sessions with speech to `openai`.
+
 Three features compile or load a large library, so they have their own names: `duckdb-driver`, `foundry-local-sdk` and `monty-pool`.
 
 ## More

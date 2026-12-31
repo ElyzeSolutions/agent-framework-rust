@@ -1,0 +1,29 @@
+[[exclude]]
+reason = "In Python the name of the workflow is optional in the client, and each call can give another one. In Rust a client always has one name, and a wrong name is an error when it is made."
+tests = [
+  "durabletask/tests/test_workflow_client.py::TestWorkflowNameTargeting::test_uses_constructor_default",
+  "durabletask/tests/test_workflow_client.py::TestWorkflowNameTargeting::test_per_call_overrides_default",
+  "durabletask/tests/test_workflow_client.py::TestWorkflowNameTargeting::test_raises_when_no_name_resolvable",
+  "durabletask/tests/test_workflow_client.py::TestOwnershipValidation::test_scoped_status_query_rejects_unregistrable_name",
+  "durabletask/tests/test_workflow_client.py::TestAwaitWorkflowOutput::test_unscoped_client_requires_name_before_waiting_or_decoding",
+  "durabletask/tests/test_workflow_client.py::TestStreamWorkflow::test_unscoped_stream_requires_name_before_polling_or_decoding",
+]
+
+[[exclude]]
+reason = "Python carries its objects as pickle, with their class names. In Rust a value is JSON with the name of its type, so nothing loads code."
+tests = [
+  "durabletask/tests/test_workflow_client.py::TestAwaitWorkflowOutput::test_reconstructs_typed_outputs",
+  "durabletask/tests/test_workflow_client.py::TestSendHitlResponse::test_rejects_root_pickle_markers_before_delivery",
+]
+
+[[exclude]]
+reason = "The status comes from the backend as JSON, so it cannot be a text that is no JSON."
+tests = [
+  "durabletask/tests/test_workflow_client.py::TestGetPendingHitlRequests::test_returns_empty_on_invalid_json",
+]
+
+[[exclude]]
+reason = "Python reads requests of older versions that have their id only as a name. In Rust each request has its id."
+tests = [
+  "durabletask/tests/test_workflow_client.py::TestGetPendingHitlRequests::test_falls_back_to_dict_key_for_request_id",
+]

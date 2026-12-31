@@ -9,7 +9,7 @@ use agent_framework_core::{Agent, AgentStream, BoxFuture, RunRequest, Session, S
 use tokio::sync::OnceCell;
 
 use crate::owner::hash_of;
-use crate::{Owner, RecentSessions, TurnGuard, Turns};
+use crate::{Owner, RecentSessions, TurnGuard, Turns, new_id};
 
 type Factory = Box<dyn Fn() -> BoxFuture<'static, Result<Arc<dyn Agent>>> + Send + Sync>;
 

@@ -9,3 +9,4 @@
 - Settings of a client or a store from the program, a `.env` file and the environment, with secrets that no log shows.
 - Live texts of the Responses API say what they are for, where they belong and where they end. Texts and function calls that come only at the end of a stream arrive, and a stream in the background can go on after each event.
 - Vector stores in PostgreSQL with `pgvector` and in SQL Server 2025, on one shared crate for SQL databases.
+- Tools, prompts, skills and sampling of MCP servers over HTTP and child processes, with a sign-in for each person, limits, long tasks and tools that the model loads when it needs them.

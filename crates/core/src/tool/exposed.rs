@@ -15,6 +15,13 @@ use super::{Tool, ToolRunner};
 #[derive(Debug, Clone, Default)]
 pub struct ExposedTools(BTreeMap<String, Exposed>);
 
+/// Asks a run to write the tools that the model saw into its answer. Put it into the values of the run:
+/// `agent.run("Hi").value(RecordTools)`.
+///
+/// Only the run that gets it writes them. The agents that its tools start do not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct RecordTools;
+
 #[derive(Debug, Clone)]
 struct Exposed {
     description: String,

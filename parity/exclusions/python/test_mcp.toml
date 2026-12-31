@@ -1,0 +1,143 @@
+[[exclude]]
+reason = "Python still accepts an old name, an old order of arguments or an old kind of server, and tells about it with a warning. The Rust version has no older version to stay compatible with."
+tests = [
+  "core/tests/core/test_mcp.py::test_mcp_task_options_compatibility_shim",
+  "core/tests/core/test_mcp.py::test_mcp_task_options_compatibility",
+  "core/tests/core/test_mcp.py::test_mcp_tool_base_constructor_preserves_positional_tool_name_prefix",
+  "core/tests/core/test_mcp.py::test_mcp_websocket_tool_is_deprecated",
+  "core/tests/core/test_mcp.py::test_mcp_tool_sampling_defaults_stay_silent_until_callback_is_used",
+  "core/tests/core/test_mcp.py::test_mcp_tool_sampling_configuration_warns_once",
+  "core/tests/core/test_mcp.py::test_mcp_tool_each_sampling_option_warns",
+  "core/tests/core/test_mcp.py::test_mcp_progressive_disclosure_warns_on_construction",
+  "core/tests/core/test_mcp.py::test_mcp_progressive_load_and_unload_suppress_experimental_context_warnings",
+]
+
+[[exclude]]
+reason = "Python accepts two kinds of connections of the program: a client of the SDK, and an older session without a client. The Rust version has one kind, and the tests with a client are here."
+tests = [
+  "core/tests/core/test_mcp.py::test_mcp_session_getter_warns_for_low_level_compatibility_path",
+  "core/tests/core/test_mcp.py::test_mcp_session_setter_rejects_client_backed_connection_without_mutating_state",
+  "core/tests/core/test_mcp.py::test_mcp_streamable_http_preserves_url_with_supplied_session_compatibility",
+  "core/tests/core/test_mcp.py::test_mcp_streamable_http_rejects_supplied_client_and_session_before_other_conflicts",
+  "core/tests/core/test_mcp.py::test_mcp_stdio_preserves_command_with_supplied_session_compatibility",
+  "core/tests/core/test_mcp.py::test_mcp_stdio_allows_session_without_command",
+  "core/tests/core/test_mcp.py::test_mcp_stdio_rejects_supplied_client_and_session_before_other_conflicts",
+  "core/tests/core/test_mcp.py::test_mcp_tool_reuses_supplied_session",
+  "core/tests/core/test_mcp.py::test_replacing_supplied_session_preserves_caller_ownership",
+  "core/tests/core/test_mcp.py::test_supplied_session_does_not_drive_mrtr_automatically",
+]
+
+[[exclude]]
+reason = "One constructor in Python takes an address, a command and an open client, and refuses wrong pairs while the program runs. In Rust each way to connect has its own function, so a wrong pair does not compile."
+tests = [
+  "core/tests/core/test_mcp.py::test_mcp_streamable_http_rejects_url_with_supplied_client",
+  "core/tests/core/test_mcp.py::test_mcp_streamable_http_requires_connection_source",
+  "core/tests/core/test_mcp.py::test_mcp_stdio_rejects_command_with_supplied_client",
+  "core/tests/core/test_mcp.py::test_mcp_stdio_requires_connection_source",
+  "core/tests/core/test_mcp.py::test_mcp_streamable_http_rejects_framework_owned_http_options_with_supplied_client",
+  "core/tests/core/test_mcp.py::test_mcp_streamable_http_lists_all_framework_owned_http_options_with_supplied_client",
+  "core/tests/core/test_mcp.py::test_mcp_streamable_http_get_mcp_client_requires_framework_owned_url",
+  "core/tests/core/test_mcp.py::test_mcp_stdio_rejects_framework_owned_options_with_supplied_client",
+  "core/tests/core/test_mcp.py::test_mcp_stdio_lists_all_framework_owned_options_with_supplied_client",
+  "core/tests/core/test_mcp.py::test_mcp_stdio_get_mcp_client_requires_framework_owned_command",
+  "core/tests/core/test_mcp.py::test_mcp_tool_rejects_unentered_supplied_client",
+  "core/tests/core/test_mcp.py::test_mcp_transport_tools_preserve_supplied_client_ownership",
+]
+
+[[exclude]]
+reason = "The test gives a value of a wrong type, or one text where a list of texts is usual. The Rust types refuse it when the program compiles."
+tests = [
+  "core/tests/core/test_mcp.py::test_mcp_tool_rejects_invalid_approval_default",
+  "core/tests/core/test_mcp.py::test_normalize_additional_tool_argument_names_single_string",
+  "core/tests/core/test_mcp.py::test_normalize_additional_tool_argument_names_mapping_with_string_values",
+  "core/tests/core/test_mcp.py::test_parse_tool_result_from_mcp_structured_content_non_serializable",
+]
+
+[[exclude]]
+reason = "The test reads the line of the Python program that a warning points at. A warning in Rust has no such place."
+tests = [
+  "core/tests/core/test_mcp.py::test_mcp_tool_approval_warning_points_at_the_constructing_caller",
+]
+
+[[exclude]]
+reason = "The tool that loads others needs a list of tools that can change during a run. In Python a caller can forget it. In Rust the context of each call has it."
+tests = [
+  "core/tests/core/test_mcp.py::test_mcp_progressive_load_tool_rejects_missing_live_tool_list",
+]
+
+[[exclude]]
+reason = "Python keeps values of a call in context variables of its tasks, and the test looks at them. The Rust version passes these values as arguments, so nothing can stay behind."
+tests = [
+  "core/tests/core/test_mcp.py::test_mcp_result_capture_is_scoped_to_its_owner",
+  "core/tests/core/test_mcp.py::test_mcp_streamable_http_tool_header_provider_contextvar_reset_after_call",
+  "core/tests/core/test_mcp.py::test_mcp_streamable_http_tool_header_provider_snapshot_restored_after_call",
+  "core/tests/core/test_mcp.py::test_lifecycle_owner_does_not_inherit_call_headers",
+]
+
+[[exclude]]
+reason = "A generated tool in Python has a second function that changes its result after the one of the server. A tool in Rust does not have it."
+tests = [
+  "core/tests/core/test_mcp.py::test_function_tool_result_parser_cannot_discard_mcp_host_payload",
+]
+
+[[exclude]]
+reason = "The test gives an exception object to the function that receives messages. In Rust this function takes only messages of the server, and errors have their own way."
+tests = [
+  "core/tests/core/test_mcp.py::test_mcp_tool_message_handler_error",
+]
+
+[[exclude]]
+reason = "The test checks which of two clients of the Python SDK a request uses. Other tests here check what the server gets."
+tests = [
+  "core/tests/core/test_mcp.py::test_call_tool_uses_sdk_client_for_framework_owned_connection",
+  "core/tests/core/test_mcp.py::test_get_prompt_uses_sdk_client_for_framework_owned_connection",
+]
+
+[[exclude]]
+reason = "Libraries in Python stop their own work with the same exception as a cancellation from outside, and the framework must tell them apart and find the real cause. In Rust work that is cancelled is dropped, and a failure of a connection is a normal error."
+tests = [
+  "core/tests/core/test_mcp.py::test_connect_cleanup_on_initialization_failure",
+  "core/tests/core/test_mcp.py::test_connect_cancelled_error_during_transport_creation_raises_tool_exception",
+  "core/tests/core/test_mcp.py::test_connect_cancelled_error_during_session_creation_raises_tool_exception",
+  "core/tests/core/test_mcp.py::test_connect_cancelled_error_during_initialize_raises_tool_exception",
+  "core/tests/core/test_mcp.py::test_connect_genuine_cancellation_during_transport_creation_propagates",
+  "core/tests/core/test_mcp.py::test_connect_genuine_cancellation_during_session_creation_propagates",
+  "core/tests/core/test_mcp.py::test_aenter_cancelled_error_during_connect_is_catchable_as_exception",
+  "core/tests/core/test_mcp.py::test_should_propagate_cancelled_error_returns_false_for_non_cancelled_error",
+  "core/tests/core/test_mcp.py::test_should_propagate_cancelled_error_returns_false_when_no_current_task",
+  "core/tests/core/test_mcp.py::test_should_propagate_cancelled_error_returns_true_when_task_is_cancelling",
+  "core/tests/core/test_mcp.py::test_should_propagate_cancelled_error_returns_false_when_task_not_cancelling",
+  "core/tests/core/test_mcp.py::test_connect_cancelled_error_during_session_creation_includes_exception_in_message",
+  "core/tests/core/test_mcp.py::test_connect_cancelled_error_during_session_creation_log_respects_sensitive_data",
+  "core/tests/core/test_mcp.py::test_describe_error_unwraps_single_member_exception_group",
+  "core/tests/core/test_mcp.py::test_describe_error_unmasks_cancel_scope_via_context",
+  "core/tests/core/test_mcp.py::test_describe_error_keeps_bare_cancellation",
+  "core/tests/core/test_mcp.py::test_connect_bare_cancel_names_cleanup_error_from_exit_stack",
+]
+
+[[exclude]]
+reason = "A connection in Python must close in the task that opened it, so the framework has a task that owns it. In Rust each task can close a connection."
+tests = [
+  "core/tests/core/test_mcp.py::test_mcp_tool_close_cleans_up_in_original_task",
+  "core/tests/core/test_mcp.py::test_mcp_tool_connect_reset_cleans_up_in_original_task",
+  "core/tests/core/test_mcp.py::test_mcp_tool_connect_from_lifecycle_owner_bypasses_request_lock",
+  "core/tests/core/test_mcp.py::test_mcp_tool_close_from_lifecycle_owner_bypasses_request_lock",
+  "core/tests/core/test_mcp.py::test_mcp_tool_safe_close_reraises_other_runtime_errors",
+  "core/tests/core/test_mcp.py::test_mcp_tool_safe_close_handles_alternate_cancel_scope_error",
+  "core/tests/core/test_mcp.py::test_mcp_tool_safe_close_handles_cancelled_error",
+  "core/tests/core/test_mcp.py::test_mcp_tool_safe_close_handles_cleanup_exception_group",
+  "core/tests/core/test_mcp.py::test_failed_connect_stops_the_lifecycle_owner",
+]
+
+[[exclude]]
+reason = "Python adds headers with a hook on an HTTP client that the program can share, and must add and remove the hook with care. In Rust each connection has its own client and gets the headers directly."
+tests = [
+  "core/tests/core/test_mcp.py::test_mcp_streamable_http_tool_httpx_client_cleanup",
+  "core/tests/core/test_mcp.py::test_mcp_streamable_http_tool_hook_not_duplicated_on_repeated_get_mcp_client",
+  "core/tests/core/test_mcp.py::test_mcp_streamable_http_tool_header_provider_with_httpx_event_hook",
+  "core/tests/core/test_mcp.py::test_mcp_streamable_http_tool_removes_header_hook_on_close",
+  "core/tests/core/test_mcp.py::test_mcp_streamable_http_tool_removes_hook_without_mutating_active_hook_list",
+  "core/tests/core/test_mcp.py::test_mcp_streamable_http_tool_keeps_header_hook_until_cancelled_close_finishes",
+  "core/tests/core/test_mcp.py::test_mcp_header_scoped_client_tags_send_requests",
+  "core/tests/core/test_mcp.py::test_mcp_header_scoped_client_delegates_unwrapped_attributes",
+]

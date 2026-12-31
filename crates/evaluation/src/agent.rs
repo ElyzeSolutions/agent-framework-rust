@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Message, Result};
-use agent_framework_core::{Agent, AgentExt, IntoMessages, IntoTools, StopToken, Tool};
+use agent_framework_core::{
+    Agent, AgentExt, IntoMessages, IntoTools, RecordTools, StopToken, Tool,
+};
 
 use crate::stop::ensure_running;
 use crate::{
@@ -213,7 +215,8 @@ impl<'a> AgentEvaluation<'a> {
             (None, Some(agent)) => {
                 ensure_running(&self.stop)?;
                 // The run ends itself in order after the stop, so nobody drops it here.
-                Some(agent.run(case.query.clone()).stop(&self.stop).await?)
+                let run = agent.run(case.query.clone()).value(RecordTools);
+                Some(run.stop(&self.stop).await?)
             }
             _ => None,
         };

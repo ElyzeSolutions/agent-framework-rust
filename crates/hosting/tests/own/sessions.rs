@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{AgentStream, RunRequest, StopToken};
-use agent_framework_hosting::{AgentState, Owner, RecentSessions, ShelfLimits};
+use agent_framework_hosting::{AgentState, HostError, Owner, RecentSessions, ShelfLimits};
 use agent_framework_testkit::{Act, ActingAgent, in_time};
 
 fn owner(name: &str) -> Owner {
@@ -240,4 +240,32 @@ async fn many_sessions_of_one_person_keep_the_one_of_another() {
         }
     }
     assert_eq!(run(&helper, "ben", "chat").await.unwrap(), 2);
+}
+
+/// The run that made it too large is over, and its tools can have done something. So it ends well, and only the next one is refused.
+#[tokio::test]
+async fn a_session_that_is_too_large_takes_no_new_run() {
+    let store = Arc::new(RecentSessions::default().session_bytes(2000));
+    let state = AgentState::new(ActingAgent::saying("ok"))
+        .sessions(Arc::<RecentSessions>::clone(&store) as _);
+    let key = state.key(&owner("ana"), "long").unwrap();
+    assert_eq!(run(&state, "ana", "long").await.unwrap(), 1);
+    let stop = StopToken::new();
+    let session = state.open(&key, &stop).await.unwrap();
+    session.session().set("note", "x".repeat(2000));
+    session.save().await.unwrap();
+    drop(session);
+
+    let error = run(&state, "ana", "long").await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Storage);
+    let told = HostError::from_run(&error);
+    assert_eq!(told.status, 400);
+    assert_eq!(told.code.as_deref(), Some("context_length_exceeded"));
+    // A copy is no way around it, and other sessions still work.
+    let copy = state.key(&owner("ana"), "copy").unwrap();
+    state.open_branch(&key, &copy, &stop).await.unwrap_err();
+    assert_eq!(run(&state, "ana", "other").await.unwrap(), 1);
+    // The caller can start again.
+    state.session_store().delete(&key).await.unwrap();
+    assert_eq!(run(&state, "ana", "long").await.unwrap(), 1);
 }

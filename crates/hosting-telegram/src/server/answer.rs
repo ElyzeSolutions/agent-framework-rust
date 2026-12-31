@@ -7,7 +7,7 @@ use std::time::Duration;
 use agent_framework_agent::SessionKey;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Session, StopToken};
-use agent_framework_hosting::{Outlet, Work, unless_stopped};
+use agent_framework_hosting::{HostError, Outlet, Work, unless_stopped};
 use futures_util::StreamExt as _;
 use serde_json::Value;
 use tokio::time::{Instant, sleep, timeout};
@@ -106,7 +106,11 @@ impl Reply {
         let stop = StopToken::new();
         let wait = self.site.state.open(&self.key, &stop);
         let opened = tokio::select! {
-            opened = wait => opened?,
+            // Nobody can open a session that is too long, so no run works in it, and a new one is the way out.
+            opened = wait => match opened {
+                Err(error) if error.downcast_ref::<HostError>().is_none() => return Err(error),
+                opened => opened.ok(),
+            },
             why = self.halt() => return Err(Error::new(ErrorKind::Cancelled, why)),
         };
         self.site

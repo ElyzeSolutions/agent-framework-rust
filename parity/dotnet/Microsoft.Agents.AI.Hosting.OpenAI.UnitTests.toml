@@ -1,5 +1,6 @@
 # Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet` of the crate `hosting-openai`.
-# Open: the tests of workflows behind the server (OpenAIResponsesHostingTests, OpenAIResponsesSerializationTests, WorkflowFailureStreamingTests).
+# Open: the answers of the server have no item for a step of a workflow (`executor_action`), which .NET adds to the API of OpenAI.
+# The tests that wait for it are in OpenAIResponsesSerializationTests and WorkflowFailureStreamingTests.
 new = [
   "AgentInvocationContextTests.cs::AgentInvocationContextTests::Constructor_WithIdGenerator_InitializesCorrectly",
   "AgentInvocationContextTests.cs::AgentInvocationContextTests::ResponseId_ReturnsIdGeneratorResponseId",
@@ -248,6 +249,7 @@ new = [
   "OpenAIResponsesConformanceTests.cs::OpenAIResponsesConformanceTests::RefusalStreamingRequestResponseAsync",
   "OpenAIResponsesConformanceTests.cs::OpenAIResponsesConformanceTests::ImageInputStreamingRequestResponseAsync",
   "OpenAIResponsesConformanceTests.cs::OpenAIResponsesConformanceTests::MutualExclusiveErrorAsync",
+  "OpenAIResponsesHostingTests.cs::OpenAIResponsesHostingTests::WorkflowRoute_RunThenResume_AdvancesCheckpointAcrossTurnsAsync",
   "OpenAIResponsesIntegrationTests.cs::OpenAIResponsesIntegrationTests::CreateResponseStreaming_WithSimpleMessage_ReturnsStreamingUpdatesAsync",
   "OpenAIResponsesIntegrationTests.cs::OpenAIResponsesIntegrationTests::CreateResponse_WithSimpleMessage_ReturnsCompleteResponseAsync",
   "OpenAIResponsesIntegrationTests.cs::OpenAIResponsesIntegrationTests::CreateResponseStreaming_WithMultipleChunks_StreamsAllContentAsync",
@@ -380,6 +382,7 @@ new = [
   "StreamingEventConformanceTests.cs::StreamingEventConformanceTests::ParseStreamingEvents_SseFormatCompliance_ValidAsync",
   "StreamingEventConformanceTests.cs::StreamingEventConformanceTests::ParseStreamingEvents_EventPairing_ValidAsync",
   "StreamingEventConformanceTests.cs::StreamingEventConformanceTests::ParseStreamingEvents_NoDuplicateSequenceNumbers_ValidAsync",
+  "WorkflowFailureStreamingTests.cs::WorkflowFailureStreamingTests::HostedWorkflowFailure_NonStreaming_ReturnsServerErrorWithHostSelectedTextAsync",
 ]
 
 [same]

@@ -122,7 +122,7 @@ fn test_init_requires_storage_capability_for_agent_server_history() {
 #[test]
 fn test_failed_init_does_not_mutate_agent() {
     let agent = Arc::new(with_options(&recording(), &storing_option(true)));
-    let source = AgentSource::from_shared(Arc::clone(&agent) as Arc<dyn Agent>).unwrap();
+    let source = AgentSource::from_shared(Arc::clone(&agent) as Arc<dyn Agent>);
     assert_refused(host_of(source).recover_background(), "background_recovery");
     assert_eq!(agent.options().store, Some(true));
 }

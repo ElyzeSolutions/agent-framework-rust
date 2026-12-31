@@ -160,6 +160,7 @@ impl Protocol for InvocationsWorkflowHost {
         if self.stored_output == 0 {
             return Err(wrong("The limit `stored_output` must be more than 0."));
         }
+        let server = server.serve_workflow("Invocations", &self.workflow)?;
         let config = server.config().clone();
         let mut states = WorkflowStates::new(default_state(self.state, &config)?);
         if let Some(checkpoints) = self.checkpoints {

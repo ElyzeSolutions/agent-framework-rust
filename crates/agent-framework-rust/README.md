@@ -61,6 +61,8 @@ A feature with the name `hosting-openai` gives the module `agent_framework::host
 | `typesafe` | Typed questions with TypeSafe AI. |
 | `cohere` | Embeddings of Cohere. |
 | `nvidia` | Embeddings of NVIDIA NIM. |
+| `clients` | Layers around a model client: a cache, routing, another client after a failure, images and a selection of tools. |
+| `media` | The contracts for images, speech, files, vector stores and live sessions. |
 
 **Agents that run in another place**
 

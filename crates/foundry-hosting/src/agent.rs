@@ -120,7 +120,11 @@ impl ExtraFields {
 type Make<R> = dyn Fn(Arc<R>) -> BoxFuture<'static, Result<Arc<dyn Agent>>> + Send + Sync;
 
 /// Where a host gets its agent: one agent for all requests, or a new one for each request `R`.
-pub struct AgentSource<R>(Kind<R>);
+pub struct AgentSource<R> {
+    kind: Kind<R>,
+    /// The id that the program gave. Without one, the id of a ready agent counts.
+    id: Option<Arc<str>>,
+}
 
 enum Kind<R> {
     Ready(Arc<dyn Agent>),
@@ -129,16 +133,18 @@ enum Kind<R> {
 
 impl<R> Clone for AgentSource<R> {
     fn clone(&self) -> Self {
-        Self(match &self.0 {
+        let kind = match &self.kind {
             Kind::Ready(agent) => Kind::Ready(Arc::clone(agent)),
             Kind::Each(make) => Kind::Each(Arc::clone(make)),
-        })
+        };
+        let id = self.id.clone();
+        Self { kind, id }
     }
 }
 
 impl<R> fmt::Debug for AgentSource<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self.0 {
+        f.write_str(match self.kind {
             Kind::Ready(_) => "AgentSource::Ready",
             Kind::Each(_) => "AgentSource::Each",
         })
@@ -153,17 +159,34 @@ impl<R: Send + Sync + 'static> AgentSource<R> {
     /// The agent is a workflow, or it has one behind a tool, see [`Agent::state_ids`]. All requests would share its memory. The hosts for
     /// workflows also keep its saved states and its open questions.
     pub fn new<A: Agent + 'static>(agent: A) -> Result<Self> {
-        Self::from_shared(Arc::new(agent))
+        refuse_workflow(&agent)?;
+        Ok(Self::from_shared(Arc::new(agent)))
     }
 
-    /// The same as [`new`](Self::new), for an agent that others use too.
-    ///
-    /// # Errors
-    ///
-    /// The same as for [`new`](Self::new).
-    pub fn from_shared(agent: Arc<dyn Agent>) -> Result<Self> {
-        refuse_workflow(&*agent)?;
-        Ok(Self(Kind::Ready(agent)))
+    /// The same as [`new`](Self::new), for an agent that others use too. The server refuses the same agents then, see
+    /// [`FoundryServer::serve_agent`](crate::FoundryServer::serve_agent).
+    #[must_use]
+    pub fn from_shared(agent: Arc<dyn Agent>) -> Self {
+        Self::of(Kind::Ready(agent))
+    }
+
+    const fn of(kind: Kind<R>) -> Self {
+        Self { kind, id: None }
+    }
+
+    /// Names the agent. A server with several protocols needs it for a function, because it cannot see which agent the function makes.
+    /// Give all protocols the same id, and only when they serve the same agent.
+    #[must_use]
+    pub fn with_id(mut self, id: impl Into<Arc<str>>) -> Self {
+        self.id = Some(id.into());
+        self
+    }
+
+    /// The id that [`with_id`](Self::with_id) gave, or the one of the ready agent.
+    #[must_use]
+    pub fn id(&self) -> Option<&str> {
+        let own = || self.shared().map(|agent| &*agent.info().id);
+        self.id.as_deref().or_else(own)
     }
 
     /// A new agent for each request, for example with tools that have the rights of its user.
@@ -174,7 +197,7 @@ impl<R: Send + Sync + 'static> AgentSource<R> {
         A: Agent + 'static,
         F: Future<Output = Result<A>> + Send + 'static,
     {
-        Self(Kind::Each(Arc::new(move |request| {
+        Self::of(Kind::Each(Arc::new(move |request| {
             let agent = make(request);
             Box::pin(async move {
                 let agent = agent.await?;
@@ -187,7 +210,7 @@ impl<R: Send + Sync + 'static> AgentSource<R> {
     /// The one agent for all requests. Nothing for a function that makes a new agent each time.
     #[must_use]
     pub fn shared(&self) -> Option<&Arc<dyn Agent>> {
-        match &self.0 {
+        match &self.kind {
             Kind::Ready(agent) => Some(agent),
             Kind::Each(_) => None,
         }
@@ -199,14 +222,15 @@ impl<R: Send + Sync + 'static> AgentSource<R> {
     ///
     /// The function of the program failed.
     pub async fn agent(&self, request: &Arc<R>) -> Result<Arc<dyn Agent>> {
-        match &self.0 {
+        match &self.kind {
             Kind::Ready(agent) => Ok(Arc::clone(agent)),
             Kind::Each(make) => make(Arc::clone(request)).await,
         }
     }
 }
 
-fn refuse_workflow(agent: &dyn Agent) -> Result<()> {
+/// A workflow remembers something outside of the session, also when another agent is around it.
+pub(crate) fn refuse_workflow(agent: &dyn Agent) -> Result<()> {
     if agent.keeps_state() {
         return Err(wrong(
             "Agent hosts do not support WorkflowAgent, also not behind a tool of the agent, and no other agent that keeps the state of its \

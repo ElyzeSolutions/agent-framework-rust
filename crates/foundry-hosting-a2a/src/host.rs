@@ -114,6 +114,7 @@ impl A2AHost {
 
 impl Protocol for A2AHost {
     fn install(self, server: FoundryServer) -> Result<FoundryServer> {
+        let server = server.serve_agent("A2A", &self.agent)?;
         let (sessions, names) = if let Some(sessions) = self.sessions {
             (sessions, "")
         } else {

@@ -39,9 +39,9 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-core = { workspace = true, features = ["testkit"] }
-agent-framework-rust-agent.workspace = true
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-core = { path = "../core", features = ["testkit"] }
+agent-framework-rust-agent = { path = "../agent" }
+agent-framework-rust-testkit = { path = "../testkit" }
 futures-util.workspace = true
 tokio = { workspace = true, features = ["macros", "test-util"] }
 

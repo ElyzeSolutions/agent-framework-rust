@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_agent::{AgentTool, ChatAgent};
 use agent_framework_core::Agent;
-use agent_framework_foundry_hosting::{AgentSource, WorkflowSource};
+use agent_framework_foundry_hosting::{AgentSource, FoundryServer, HostConfig, WorkflowSource};
 use agent_framework_testkit::{ActingAgent, FakeClient};
 use agent_framework_workflows::WorkflowBuilder;
 
@@ -21,10 +21,15 @@ async fn a_host_refuses_a_workflow_behind_a_tool_and_behind_a_shared_agent() {
             async move { Ok(holds) }
         })
     };
+    let serve = |agent: Arc<dyn Agent>| {
+        let source = AgentSource::<()>::from_shared(agent);
+        let server = FoundryServer::from(HostConfig::default());
+        server.serve_agent("Protocol", &source).unwrap_err()
+    };
     let errors = [
         AgentSource::<()>::new(holds.clone()).unwrap_err(),
-        AgentSource::<()>::from_shared(Arc::new(holds)).unwrap_err(),
-        AgentSource::<()>::from_shared(Arc::new(remembers)).unwrap_err(),
+        serve(Arc::new(holds)),
+        serve(Arc::new(remembers)),
         made.agent(&Arc::new(())).await.err().unwrap(),
     ];
     for error in errors {

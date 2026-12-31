@@ -340,3 +340,20 @@ async fn a_yes_of_a_hook_of_the_sdk_is_enough() {
     assert_eq!(fake.answer("1")["textResultForLlm"], "deleted");
     assert_eq!(runs.lock().unwrap().len(), 1);
 }
+
+#[tokio::test(start_paused = true)]
+#[ignore = "F8: equal request and tool IDs make an explicit call ID act as a wildcard"]
+async fn review_equal_ids_still_bind_the_approved_call() {
+    let input = file("a.txt");
+    let scene = Scene::new([vec![
+        asks("call-1", &own_tool("call-1", "delete", &input)).into(),
+        calls("2", "delete", &input).into(),
+        message("Done.").into(),
+        idle().into(),
+    ]]);
+    let answer = scene.run("Delete a.txt").await;
+    let pending = questions(&answer);
+    assert_eq!(call_of(&pending[0]).call_id, "call-1");
+    scene.run(answered(&pending[0], true)).await;
+    assert_eq!(scene.runs(), 0, "call-2 had no approval");
+}

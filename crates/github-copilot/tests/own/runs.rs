@@ -165,3 +165,15 @@ async fn a_long_stream_is_read_in_time() {
     assert_eq!(parts.len(), 30_000);
     assert_eq!(answer.text().len(), 150_000);
 }
+
+#[tokio::test]
+#[ignore = "F4: a partial delta hides the rest of the complete Copilot message"]
+async fn review_final_message_completes_partial_deltas() {
+    let fake = FakeCopilot::new([vec![
+        Step::from(delta("Hel")),
+        message("Hello").into(),
+        idle().into(),
+    ]]);
+    let (_, answer) = in_time(stream(fake.agent().run("Hi"))).await.unwrap();
+    assert_eq!(answer.text(), "Hello");
+}

@@ -12,6 +12,7 @@ use agent_framework_types::{Error, ErrorKind, JsonMap, Result};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
+pub use finite::finite_json;
 use state::State;
 pub use state::StateValue;
 

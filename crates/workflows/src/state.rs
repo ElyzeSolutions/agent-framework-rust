@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use agent_framework_core::finite_json;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -39,7 +40,7 @@ impl State {
     ///
     /// The value has no JSON form.
     pub fn set<T: Serialize>(&self, key: impl Into<String>, value: T) -> Result<()> {
-        let value = serde_json::to_value(value)?;
+        let value = finite_json(&value)?;
         self.lock().pending.insert(key.into(), Some(value));
         Ok(())
     }

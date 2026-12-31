@@ -1,22 +1,55 @@
 //! Reads the events of a body while they come.
 
 use agent_framework_core::ChatStream;
+use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Error, Result};
 use agent_framework_transport::Body;
 use futures_util::{FutureExt as _, StreamExt as _};
 use serde::de::IgnoredAny;
 
-use super::AnswerContext;
-use super::collector::Collector;
-use super::errors::interrupted;
+use super::errors::{Interrupted, interrupted};
 use super::json::RawJson;
-use super::parser::{End, Parser};
 use super::sse::{Event, EventReader};
 
-pub(super) fn read(mut body: Body, context: AnswerContext) -> ChatStream {
+/// How far an answer is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum End {
+    /// More must come.
+    Open,
+    /// The answer is complete when the body ends in order. More events can still come.
+    Known,
+    /// The last event came.
+    Reached,
+}
+
+/// Turns the events of one answer into updates, and the updates into the final answer.
+pub(crate) trait ReadEvents: Send + 'static {
+    /// Reads one event. `name` is its name outside of the JSON. An event can say nothing.
+    ///
+    /// # Errors
+    ///
+    /// The event is an error of the service, or it is not readable.
+    fn read(&mut self, json: &RawJson, name: &str) -> Result<Option<ChatResponseUpdate>>;
+
+    /// The mark after the last event came.
+    fn done(&mut self) {}
+
+    fn end(&self) -> End;
+
+    /// What to say when the body ends here.
+    fn interrupted(&self) -> Interrupted;
+
+    /// Gives the final answer.
+    fn finish(self) -> Result<ChatResponse>;
+
+    /// Changes an error for the caller.
+    fn explain(&self, error: Error) -> Error {
+        error
+    }
+}
+
+pub(crate) fn read(mut body: Body, mut parser: impl ReadEvents) -> ChatStream {
     ChatStream::generate(|out| async move {
         let mut reader = EventReader::default();
-        let mut parser = Parser::new(context);
-        let mut collector = Collector::default();
         let mut events = Vec::new();
         while parser.end() != End::Reached {
             let mut is_last = false;
@@ -36,6 +69,7 @@ pub(super) fn read(mut body: Body, context: AnswerContext) -> ChatStream {
             for event in events.drain(..) {
                 let data = event.data.trim_ascii();
                 if data.starts_with(DONE) {
+                    parser.done();
                     is_last = true;
                     break;
                 }
@@ -43,9 +77,10 @@ pub(super) fn read(mut body: Body, context: AnswerContext) -> ChatStream {
                 if data.is_empty() && event.name != "error" {
                     continue;
                 }
-                let update = parser.read(&RawJson(event.data), &event.name)?;
-                collector.add(&update)?;
-                out.send(update).await;
+                let update = parser.read(&RawJson(event.data), &event.name);
+                if let Some(update) = update.map_err(|error| parser.explain(error))? {
+                    out.send(update).await;
+                }
                 if parser.end() == End::Reached {
                     break;
                 }
@@ -57,7 +92,8 @@ pub(super) fn read(mut body: Body, context: AnswerContext) -> ChatStream {
                 End::Open => false,
             };
             if is_last && !is_complete {
-                return Err(interrupted(parser.interrupted(), cause));
+                let error = interrupted(parser.interrupted(), cause);
+                return Err(parser.explain(error));
             }
             if is_last {
                 break;
@@ -70,7 +106,7 @@ pub(super) fn read(mut body: Body, context: AnswerContext) -> ChatStream {
                 break;
             }
         }
-        collector.finish(&parser.addresses)
+        parser.finish()
     })
 }
 

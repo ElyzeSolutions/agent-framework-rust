@@ -6,7 +6,7 @@ use std::sync::Arc;
 use agent_framework_types::{AgentResponse, JsonMap, Message};
 use serde_json::{Value, json};
 
-use crate::middleware::{ChatContext, Middleware, MiddlewareSet, ToolCall};
+use crate::middleware::{ChatContext, Middleware, MiddlewareSet, ToolCall, ToolGate};
 use crate::{AgentInfo, ChatOptions, Instructions, Session, Tool, Values};
 
 /// The key of the mark that says where a message comes from.
@@ -107,6 +107,11 @@ impl Turn {
     /// Adds middleware around each tool call.
     pub fn add_tool_middleware(&mut self, middleware: impl Middleware<ToolCall> + 'static) {
         self.middleware.tool.push(Arc::new(middleware));
+    }
+
+    /// Adds a gate: it looks at each new tool call before a person is asked about it.
+    pub fn add_tool_gate(&mut self, gate: impl ToolGate + 'static) {
+        self.middleware.gates.push(Arc::new(gate));
     }
 
     /// Takes the middleware of the providers. The agent does it.

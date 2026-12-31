@@ -4,13 +4,16 @@
 //! credentials, headers of your program, retries, a limit for parallel requests, and accounting. [`HttpTransport`] is a ready one
 //! for simple programs. Write your own when you need more; no change of the client is necessary.
 
+mod credential;
 mod error;
 mod request;
 mod response;
+pub mod usage;
 
 #[cfg(feature = "reqwest")]
 mod reqwest_transport;
 
+pub use credential::{CredentialError, TokenCredential, token_from};
 pub use error::{TransportError, TransportErrorKind};
 pub use request::{CallInfo, HeaderNames, TransportRequest};
 pub use response::{Body, TransportResponse};

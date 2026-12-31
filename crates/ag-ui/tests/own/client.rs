@@ -8,7 +8,7 @@ use agent_framework_testkit::{FakeTransport, HttpReply, in_time, results, tool};
 use http::StatusCode;
 use serde_json::{Value, json};
 
-fn sends(events: &[Value]) -> HttpReply {
+pub(super) fn sends(events: &[Value]) -> HttpReply {
     let lines: Vec<_> = events
         .iter()
         .map(|event| format!("data: {event}\n\n"))
@@ -16,7 +16,7 @@ fn sends(events: &[Value]) -> HttpReply {
     HttpReply::status(StatusCode::OK, lines.concat())
 }
 
-fn call(id: &str, arguments: &str) -> [Value; 3] {
+pub(super) fn call(id: &str, arguments: &str) -> [Value; 3] {
     [
         json!({"type": "TOOL_CALL_START", "toolCallId": id, "toolCallName": "note"}),
         json!({"type": "TOOL_CALL_ARGS", "toolCallId": id, "delta": arguments}),
@@ -24,12 +24,12 @@ fn call(id: &str, arguments: &str) -> [Value; 3] {
     ]
 }
 
-fn client(transport: &FakeTransport) -> AgUiChatClient {
+pub(super) fn client(transport: &FakeTransport) -> AgUiChatClient {
     let client = AgUiChatClient::builder("https://example.test/run");
     client.transport(transport.clone()).build().unwrap()
 }
 
-fn agent(transport: &FakeTransport, tool: &Tool) -> ChatAgent {
+pub(super) fn agent(transport: &FakeTransport, tool: &Tool) -> ChatAgent {
     let agent = ChatAgent::builder(client(transport)).tools(tool.clone());
     agent.build().unwrap()
 }
@@ -155,7 +155,6 @@ fn a_closed_question_without_an_answer_has_no_payload() {
 }
 
 #[tokio::test]
-#[ignore = "F2: a completed run authorizes a later unfinished run's tool"]
 async fn review_each_run_needs_its_own_end() {
     let note = tool("note", &["text"], |_| "noted".to_owned());
     let mut events = vec![

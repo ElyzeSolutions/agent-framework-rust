@@ -3,7 +3,7 @@
 use agent_framework_core::types::{JsonMap, Result, Role};
 use agent_framework_core::{JsonSchemaFormat, ResponseFormat};
 use agent_framework_durable::{AgentSessionId, DurableSession, RunAnswer, RunRequest};
-use agent_framework_testkit::{Logs, ManualClock};
+use agent_framework_testkit::Logs;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
@@ -90,11 +90,9 @@ pub async fn run_at(
     reads: usize,
 ) -> RunAnswer {
     let desk = Counter::new(states);
-    let clock = ManualClock::new();
-    let start = agent_framework_core::Clock::wall(&clock);
-    let now = std::time::SystemTime::from(at(now));
-    clock.advance(now.duration_since(start).unwrap());
-    let client = desk.client().with_clock(Arc::new(clock));
+    let client = desk
+        .client()
+        .with_clock(Arc::new(crate::state::At(at(now))));
     let polling = agent_framework_durable::Polling::every(Duration::from_millis(250), 3);
     let agent = client.with_polling(polling).agent("assistant").unwrap();
     let mut request = RunRequest::new("question", CORRELATION).unwrap();
@@ -136,9 +134,12 @@ fn invalid_states() -> Vec<(&'static str, String)> {
         state.to_string()
     };
     let old_entry = json!({"$type": SENTINEL, "createdAt": COMPLETED, "messages": []});
+    // Without the profile, Python also refuses it. Here it is a closed content then.
+    let profile = json!({"profile": "agent-framework-python.content", "version": 1});
+    let closed = json!({"$type": "unknown", "content": null, "pythonContentEncoding": profile});
     let old_answer = json!({
         "$type": "response", "correlationId": CORRELATION, "createdAt": COMPLETED,
-        "messages": [{"role": "assistant", "contents": [{"$type": "unknown", "content": null}]}],
+        "messages": [{"role": "assistant", "contents": [closed]}],
     });
     vec![
         ("malformed-json", format!("{{{SENTINEL}")),
@@ -208,7 +209,8 @@ async fn test_native_stored_error_stops_before_a_later_valid_response() {
                     "Failed to read the stored agent response.",
                 )
             };
-            let (code, text) = &errors(&answer.response)[0];
+            let errors = errors(&answer.response);
+            let (code, text) = errors.first().unwrap_or_else(|| panic!("no error: {case}"));
             assert_eq!((code.as_str(), text.as_str()), expected, "{case}");
             let properties = json!({"durable_status": "error", "correlation_id": CORRELATION});
             assert_eq!(json!(answer.response.additional_properties), properties);

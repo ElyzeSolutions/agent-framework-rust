@@ -99,6 +99,7 @@ impl Engine {
         let mut lanes = Vec::new();
         for (source, messages) in &sources {
             let Some(places) = self.by_source.get(source) else {
+                // Safe in a log: `source` is the name of an executor.
                 debug!("No outgoing edges found for executor {source}; dropping messages.");
                 continue;
             };

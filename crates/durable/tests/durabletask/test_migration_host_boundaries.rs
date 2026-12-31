@@ -1,6 +1,6 @@
 //! Port of `test_migration_host_boundaries.py`: the operation `migrate` of a new entity.
 
-use agent_framework_core::types::Message;
+use agent_framework_durable::HistoryMode;
 use agent_framework_durable::durabletask::wire::operation_result::ResultType;
 use agent_framework_durable::durabletask::wire::{EntityBatchRequest, OperationRequest};
 use agent_framework_durable::worker::{Runner, Tasks};
@@ -207,8 +207,8 @@ async fn test_migration_cold_host_restores_structured_service_id_without_provide
             assert_eq!(saved_session(&program.host), source["data"]["session"]);
 
             let agent = Plain::say("reply-1");
-            let mut cold =
-                Host::of(agent.durable(), "dest-session").with_state(&program.host.raw());
+            let durable = agent.durable().with_history(HistoryMode::default());
+            let mut cold = Host::of(durable, "dest-session").with_state(&program.host.raw());
             cold.say("question", "fresh").await;
             let requests = agent.requests.lock().unwrap();
             let session = requests[0].session.as_ref().unwrap();

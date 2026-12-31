@@ -221,6 +221,17 @@ impl McpServer {
         Ok(catalog.entries().map(Entry::remote).collect())
     }
 
+    /// Asks the server for the definitions of its tools, as JSON of the protocol. The limits of the lists hold. It changes nothing for
+    /// the other calls.
+    ///
+    /// # Errors
+    ///
+    /// The credentials, the connection or the list failed.
+    pub async fn list_tools(&self, values: &Values) -> Result<Vec<JsonMap>> {
+        let connection = self.core().connection(values).await?;
+        self.core().definitions(&connection).await
+    }
+
     /// What the server said about itself. It connects when it must.
     ///
     /// # Errors
@@ -291,7 +302,8 @@ impl McpServer {
         arguments: JsonMap,
         values: &Values,
     ) -> Result<String> {
-        self.core().get_prompt(name, arguments, values).await?.0
+        let filled = self.core().get_prompt(name, None, arguments, values);
+        filled.await?.0
     }
 
     /// Reads a resource. The result is JSON of the protocol.

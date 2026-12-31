@@ -1,0 +1,14 @@
+[[exclude]]
+reason = "Python has the same function two times, with and without `async`. In Rust it is one function, which the tests of the other class cover."
+tests = [
+  "declarative/tests/test_declarative_loader.py::TestAgentFactoryAsyncMethods::test_create_agent_from_yaml_async_with_client",
+  "declarative/tests/test_declarative_loader.py::TestAgentFactoryAsyncMethods::test_create_agent_from_dict_async_with_client",
+  "declarative/tests/test_declarative_loader.py::TestAgentFactoryAsyncMethods::test_create_agent_from_dict_async_invalid_kind_raises",
+]
+
+[[exclude]]
+reason = "The test replaces the import of a Python module to see the arguments of a constructor. In Rust the program gives the client, and other tests cover the response format of the agent."
+tests = [
+  "declarative/tests/test_declarative_loader.py::TestProviderResponseFormat::test_response_format_in_default_options",
+  "declarative/tests/test_declarative_loader.py::TestProviderResponseFormat::test_no_default_options_without_output_schema",
+]

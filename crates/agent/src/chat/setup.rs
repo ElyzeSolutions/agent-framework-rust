@@ -6,7 +6,7 @@ use std::sync::Arc;
 use agent_framework_core::types::{Error, Message, Result};
 use agent_framework_core::{
     Agent as _, ChatOptions, Delivery, MessageSource, MiddlewareSet, RecordTools, RunRequest,
-    Session, StopToken, Tool, Turn, Values, join_tools,
+    Session, SkipHistories, StopToken, Tool, Turn, Values, join_tools,
 };
 use agent_framework_engine::{
     LoopRequest, RunSession, SaveEachCall, SaveGate, SessionInbox, StoppedRun,
@@ -23,6 +23,7 @@ use super::input;
 use super::record::ToolRecord;
 use super::source::Sources;
 use super::stopped::{LastTry, Lease, Question, SaveStoppedRuns};
+use crate::providers::with_additions;
 use crate::{ForRun, HistoryMode, Providers, RunEnd};
 
 /// The keys of the session that belong to the agent that runs. A tool finds it in the values of the run.
@@ -105,8 +106,7 @@ pub(super) async fn prepare(
     last: &LastTry,
 ) -> Result<(LoopRequest, Finish)> {
     let settings = &agent.0.settings;
-    let lease = request.session.as_ref().map(Session::begin_run);
-    let mut lease = Lease::new(lease.transpose()?);
+    let mut lease = Lease::new(request.take_session()?);
     // The end of the run says it to this run only. A tool of the run can start other agents.
     let end = request.values.typed_mut().remove::<RunEnd>();
     let gate = request.values.typed_mut().remove::<SaveGate>();
@@ -116,11 +116,7 @@ pub(super) async fn prepare(
     let mut merged = settings.options.merge(&request.options);
     let client = agent.client().info();
     let conversation = Conversation::settle(&mut merged, request.session.as_ref(), client)?;
-    let providers = agent.0.providers.for_run(ForRun {
-        has_session: request.session.is_some(),
-        continues: conversation.continues,
-        service_keeps: conversation.service_keeps,
-    });
+    let providers = providers_of_run(agent, &mut request, conversation);
     let session = run_session(request.session.as_ref(), &providers);
     let saves_each_call = settings.saves_each_call && providers.histories().next().is_some();
     let mode = history_mode(saves_each_call, conversation)?;
@@ -141,7 +137,7 @@ pub(super) async fn prepare(
     providers.before_run(&mut turn, mode).await?;
     let messages = input::conversation(&providers, &mut turn, &mut start)?;
 
-    let mut options = with_providers(&settings.options, &mut turn).merge(&request.options);
+    let mut options = with_additions(&settings.options, &mut turn).merge(&request.options);
     options.conversation_id = merged.conversation_id;
     options.extra = merged.extra;
     options.tools = all_tools(
@@ -207,6 +203,23 @@ pub(super) async fn prepare(
         is_live: request.delivery == Delivery::Streamed,
     };
     Ok((loop_request, finish))
+}
+
+fn providers_of_run(
+    agent: &ChatAgent,
+    request: &mut RunRequest,
+    conversation: Conversation,
+) -> Providers {
+    let providers = agent.0.providers.for_run(ForRun {
+        has_session: request.session.is_some(),
+        continues: conversation.continues,
+        service_keeps: conversation.service_keeps,
+    });
+    // It counts for this run only. A tool of the run can start other agents.
+    match request.values.typed_mut().remove::<SkipHistories>() {
+        Some(SkipHistories) => providers.without_loading(),
+        None => providers,
+    }
 }
 
 fn with_gate(saves: SaveEachCall, gate: Option<&SaveGate>) -> SaveEachCall {
@@ -278,19 +291,6 @@ fn inbox(session: &RunSession) -> Option<Arc<dyn MessageSource>> {
         RunSession::Caller(session) => Some(Arc::new(SessionInbox::new(session))),
         _ => None,
     }
-}
-
-/// Adds the instructions and the tools of the providers to the options of the agent.
-fn with_providers(options: &ChatOptions, turn: &mut Turn) -> ChatOptions {
-    let mut options = options.clone();
-    for more in std::mem::take(&mut turn.instructions) {
-        options.instructions = Some(match options.instructions.take() {
-            Some(known) => known.join(more),
-            None => more,
-        });
-    }
-    options.tools.append(&mut turn.tools);
-    options
 }
 
 /// All tools of the run. Two different ones with the same name are an error before the model is called.

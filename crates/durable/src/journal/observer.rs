@@ -46,7 +46,11 @@ impl JournalObserver {
 
     async fn note(&self, event: &RunEvent) -> Verdict {
         match event {
-            RunEvent::ModelCallEnded { calls, .. } => {
+            RunEvent::ModelCallEnded {
+                is_answered: true,
+                calls,
+                ..
+            } => {
                 self.is_answered.store(calls.is_empty(), Ordering::Release);
                 self.journal.input_arrived().await;
                 return Verdict::Continue;

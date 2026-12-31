@@ -6,8 +6,10 @@ use agent_framework_core::types::{Content, Message, Role as OwnRole};
 use serde_json::{Value, json};
 
 mod from_run;
+mod labels;
 mod to_run;
 mod values;
+mod workflows;
 
 fn modes<const N: usize>(names: [&str; N]) -> Modes {
     Modes::new(names).unwrap()

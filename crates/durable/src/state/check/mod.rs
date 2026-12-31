@@ -104,6 +104,10 @@ fn check_entry(entry: &JsonMap, is_current: bool) -> Result<()> {
     } else {
         entry.get("$type").and_then(Value::as_str)
     };
+    if !is_current && !kind.is_some_and(|kind| ENTRIES.contains(&kind)) {
+        // Nobody knows what is in it.
+        return Ok(());
+    }
     if let Some(id) = entry.get("correlationId") {
         if !is_current {
             texts(entry, &["correlationId"], "entry")?;
@@ -115,7 +119,8 @@ fn check_entry(entry: &JsonMap, is_current: bool) -> Result<()> {
             check_identifier(id, "entry.correlationId")?;
         }
     }
-    if let Some(at) = entry.get("createdAt") {
+    // Old programs wrote times in several forms. One that this program cannot read counts as no time.
+    if let Some(at) = entry.get("createdAt").filter(|_| is_current) {
         Instant::read(at, "entry.createdAt")?;
     }
     if let Some(messages) = entry.get("messages") {

@@ -132,8 +132,8 @@ fn time(value: &Value) -> SystemTime {
         .into()
 }
 
-fn check(end: SystemTime) -> Option<Value> {
-    Some(json!({"expectedExpirationTimeUtc": text(end)}))
+fn check(end: SystemTime) -> Value {
+    json!({"expectedExpirationTimeUtc": text(end)})
 }
 
 #[tokio::test]
@@ -210,7 +210,7 @@ async fn isolated_preserves_unauthorized_legacy_ttl_without_mutation_async() {
     let mut harness = Harness::ending(Some(5), "1.1.0", end);
     let saved = harness.state.clone();
     harness.go_to(6);
-    harness.call(CHECK, check(end)).await.unwrap_err();
+    harness.call(CHECK, Some(check(end))).await.unwrap_err();
     assert_eq!(harness.state, saved);
 }
 
@@ -225,7 +225,7 @@ async fn legacy_entity_with_explicit_expiration_deletes_only_when_process_legacy
             harness.agent = agent.with_old_sessions();
         }
         let saved = harness.state.clone();
-        let result = harness.call(CHECK, check(end)).await;
+        let result = harness.call(CHECK, Some(check(end))).await;
         assert_eq!(result.is_ok(), takes_old);
         assert_eq!(harness.state, saved.filter(|_| !takes_old));
     }
@@ -240,7 +240,7 @@ async fn auto_applies_protected_floor_when_clearing_ttl_async() {
     harness.set_time_to_live(None);
     harness.agent = harness.agent.clone().with_retention(rules);
     let end = harness.end().unwrap();
-    harness.call(CHECK, check(end)).await.unwrap_err();
+    harness.call(CHECK, Some(check(end))).await.unwrap_err();
     assert_eq!(harness.state, saved);
 }
 
@@ -250,7 +250,7 @@ async fn stale_later_check_does_not_reschedule_earlier_current_expiration_async(
     let mut harness = Harness::ending(Some(10), "2.0.0", end);
     let saved = harness.state.clone();
     let later = end + MINUTE * 10;
-    harness.call(CHECK, check(later)).await.unwrap();
+    harness.call(CHECK, Some(check(later))).await.unwrap();
     assert_eq!(harness.state, saved);
     assert_eq!(harness.signals.len(), 0);
 }
@@ -258,7 +258,10 @@ async fn stale_later_check_does_not_reschedule_earlier_current_expiration_async(
 #[tokio::test]
 async fn delayed_signal_against_deleted_entity_removes_empty_placeholder_async() {
     let mut harness = Harness::new(Some(10));
-    harness.call(CHECK, check(harness.start)).await.unwrap();
+    harness
+        .call(CHECK, Some(check(harness.start)))
+        .await
+        .unwrap();
     assert_eq!(harness.state, None);
     assert_eq!(harness.signals.len(), 0);
 }

@@ -29,7 +29,13 @@ pub(super) fn raw_identity(message: &JsonMap) -> String {
     message.insert("type".to_owned(), "message".into());
     message.entry("contents").or_insert_with(|| json!([]));
     with_properties(&mut message);
-    each_content(&mut message, &mut with_properties);
+    each_content(&mut message, &mut |content| {
+        with_properties(content);
+        // Older senders do not know the field, so its usual value must not change the name.
+        if content.get("hosted") == Some(&Value::Bool(false)) {
+            content.remove("hosted");
+        }
+    });
     snapshot_digest(&message)
 }
 
@@ -49,6 +55,16 @@ pub(super) fn without_raw(message: &JsonMap) -> JsonMap {
         content.remove(RAW);
     });
     message
+}
+
+/// Whether each content says what it is.
+pub(crate) fn has_types(message: &mut JsonMap) -> bool {
+    let mut has_types = true;
+    each_content(message, &mut |content| {
+        let kind = content.get("type").and_then(Value::as_str);
+        has_types &= kind.is_some_and(|kind| !kind.is_empty());
+    });
+    has_types
 }
 
 /// Goes through the contents of a message, and through the contents in them.

@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test asks if a Python class fits a protocol. The Rust compiler checks that."
+tests = [
+  "declarative/tests/test_invoke_mcp_tool_executor.py::TestProtocol::test_stub_handler_satisfies_protocol",
+]

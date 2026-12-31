@@ -294,6 +294,7 @@ fn result_text(result: &FunctionResult) -> Cow<'_, str> {
     let left_out = items.iter().filter(is_file).count();
     if left_out > 0 {
         let call_id = result.call_id.as_str();
+        // Safe in a log: `left_out` is a number.
         tracing::warn!(
             call_id,
             left_out,

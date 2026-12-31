@@ -2,6 +2,7 @@
 
 use agent_framework_agent::SessionHistory;
 use agent_framework_core::{History, SaveContext};
+use agent_framework_durable::HistoryMode;
 use agent_framework_testkit::{FakeClient, say};
 
 use crate::host::Host;
@@ -18,17 +19,18 @@ async fn test_canonical_audit_keeps_exact_transcript_but_only_primary_subset_is_
         let primary = Store::new("external");
         let client = FakeClient::new(["answer-1", "answer-2"].map(say));
         let agent = || {
-            let mut audit = History::new(SessionHistory::new()).write_only();
+            let mut audit = History::new(SessionHistory::with_id("audit")).write_only();
             audit.save_input = input;
             audit.save_answers = answers;
             audit.save_context = SaveContext::No;
             let primary = History::new(primary.clone());
             let agent = builder(&client).save_each_call(is_per_call);
-            durable(if is_first {
+            let agent = durable(if is_first {
                 agent.provider(audit).provider(primary)
             } else {
                 agent.provider(primary).provider(audit)
-            })
+            });
+            agent.with_history(HistoryMode::Session("audit".to_owned()))
         };
         let mut host = Host::of(agent(), "thread");
         host.run(request("first", &["A", "B"])).await;

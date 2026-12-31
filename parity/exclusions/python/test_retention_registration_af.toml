@@ -1,0 +1,27 @@
+[[exclude]]
+reason = "The app does not copy the settings of a durable agent. It gives the program the agent itself, and `DurableAgent` has the tests of each setting."
+tests = [
+  "azurefunctions/tests/test_retention_registration_af.py::test_functions_uses_the_public_inheritance_sentinel",
+  "azurefunctions/tests/test_retention_registration_af.py::test_app_defaults_reach_the_entity_consumer",
+  "azurefunctions/tests/test_retention_registration_af.py::test_pressure_budget_is_independent_of_retention",
+  "azurefunctions/tests/test_retention_registration_af.py::test_budget_override_distinguishes_omitted_and_disabled",
+]
+
+[[exclude]]
+reason = "Python looks for the place of the history in the providers of an agent and changes them. Here the program names the place, and an agent never changes."
+tests = [
+  "azurefunctions/tests/test_retention_registration_af.py::test_ambiguous_history_fails_before_any_registration",
+  "azurefunctions/tests/test_retention_registration_af.py::test_registration_and_factory_validation_do_not_replace_history",
+]
+
+[[exclude]]
+reason = "The app takes one agent at a time. An error leaves the earlier ones, and the test for an invalid setting shows that the new one is not there."
+tests = [
+  "azurefunctions/tests/test_retention_registration_af.py::test_constructor_preflights_all_initial_agents_and_workflows",
+]
+
+[[exclude]]
+reason = "In Python an Azure Functions app does not know the limit of the scheduler. Here the limit is a number with a default, see `DurableAgent::with_state_limit`."
+tests = [
+  "azurefunctions/tests/test_retention_registration_af.py::test_functions_backend_limit_error_is_raised_before_invocation",
+]

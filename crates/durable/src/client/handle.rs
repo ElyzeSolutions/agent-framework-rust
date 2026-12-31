@@ -12,7 +12,7 @@ use serde_json::Value;
 use super::answers::{timed_out, unreadable};
 use super::{DurableClient, RunAnswer};
 use crate::names::AgentSessionId;
-use crate::state::{SavedState, StoredResponse};
+use crate::state::{EntryKind, SavedState, StoredResponse};
 
 /// One read of the state must not take the whole time of the caller.
 const READ: Duration = Duration::from_secs(10);
@@ -77,6 +77,7 @@ impl RunHandle {
                 Err(_) => tracing::warn!("the scheduler does not answer"),
             }
         }
+        // Safe in a log: `reads` is a number.
         tracing::warn!(reads, turn = %self.correlation_id, "no answer of a durable agent in time");
         RunAnswer::of(timed_out(reads, self.now()))
     }
@@ -92,7 +93,8 @@ impl RunHandle {
             Some(RunAnswer::of(answer))
         };
         // The errors of the reader can have parts of the state. They end here.
-        let Ok(state) = SavedState::from_text(state) else {
+        let state = SavedState::from_text(state).ok().filter(is_known);
+        let Some(state) = state else {
             return unreadable(
                 "state_read_error",
                 "Failed to read the stored agent response.",
@@ -142,6 +144,16 @@ impl RunHandle {
             value,
             message_count: Some(state.message_count()),
         }))
+    }
+}
+
+/// An old state can have an entry of a kind that nobody knows here. It could be the answer, so a caller must not wait for another one.
+fn is_known(state: &SavedState) -> bool {
+    match state {
+        SavedState::Legacy(state) => state
+            .entries()
+            .all(|entry| entry.kind() != EntryKind::Unknown),
+        SavedState::Current(_) => true,
     }
 }
 

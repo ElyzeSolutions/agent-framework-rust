@@ -1,0 +1,55 @@
+{
+  "Data": {
+    "req": {
+      "Url": "http://127.0.0.1:17071/api/agents/Counter/run",
+      "Method": "POST",
+      "Query": {},
+      "Headers": {
+        "Accept": [
+          "*/*"
+        ],
+        "Host": [
+          "127.0.0.1:17071"
+        ],
+        "User-Agent": [
+          "curl/8.7.1"
+        ],
+        "Content-Type": [
+          "application/json"
+        ],
+        "x-functions-key": [
+          "THE-KEY-OF-THE-HOST"
+        ]
+      },
+      "Params": {},
+      "Identities": [
+        {
+          "AuthenticationType": null,
+          "IsAuthenticated": false,
+          "Actor": null,
+          "BootstrapContext": null,
+          "Claims": [],
+          "Label": null,
+          "Name": null
+        }
+      ],
+      "Body": "{\"message\": \"one ä\"}"
+    },
+    "client": "\"{\\\"taskHubName\\\": \\\"default\\\", \\\"connectionName\\\": null, \\\"creationUrls\\\": null, \\\"managementUrls\\\": null, \\\"baseUrl\\\": null, \\\"requiredQueryStringParameters\\\": \\\"code=THE-KEY-OF-THE-HOST\\\", \\\"rpcBaseUrl\\\": \\\"http://127.0.0.1:1\\\", \\\"httpBaseUrl\\\": \\\"http://localhost:17071/runtime/webhooks/durabletask\\\", \\\"useForwardedHost\\\": false, \\\"maxGrpcMessageSizeInBytes\\\": 4194304, \\\"grpcHttpClientTimeout\\\": \\\"\\\\\\\"00:01:40\\\\\\\"\\\"}\""
+  },
+  "Metadata": {
+    "Query": {},
+    "Headers": {
+      "Accept": "*/*",
+      "Host": "127.0.0.1:17071",
+      "User-Agent": "curl/8.7.1",
+      "Content-Type": "application/json",
+      "x-functions-key": "THE-KEY-OF-THE-HOST"
+    },
+    "sys": {
+      "MethodName": "http-Counter",
+      "UtcNow": "2026-12-31T06:58:57.194899Z",
+      "RandGuid": "45bf0f39-68b9-4af3-9492-78e8c9e6012f"
+    }
+  }
+}

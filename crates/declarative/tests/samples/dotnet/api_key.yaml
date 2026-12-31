@@ -1,0 +1,10 @@
+kind: Prompt
+name: AgentName
+description: Agent description
+instructions: You are a helpful assistant.
+model:
+  id: gpt-4o
+  connection:
+    kind: ApiKey
+    endpoint: https://my-azure-openai-endpoint.openai.azure.com/
+    key: my-api-key

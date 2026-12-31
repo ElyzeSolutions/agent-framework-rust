@@ -11,6 +11,8 @@ use agent_framework_skills::{
 };
 use tempfile::TempDir;
 
+use crate::logs::logs_of;
+
 /// A folder with the skills `a` and `b`, and a document and a script in `a`.
 fn disk() -> TempDir {
     let disk = tempfile::tempdir().unwrap();
@@ -167,4 +169,15 @@ fn many_aliases_cost_nothing() {
         writeln!(yaml, "l{level}: &l{level} [{below}]").unwrap();
     }
     assert_eq!(read(yaml.trim_end()).unwrap().name(), "a");
+}
+
+/// A file that a filter of the program removes has no wrong ending, so the log does not say so.
+#[test]
+fn a_file_that_a_filter_removes_is_not_in_the_log() {
+    let disk = disk();
+    let source = source(&disk).with_resource_filter(|_, _| false);
+    let runtime = tokio::runtime::Builder::new_current_thread().build();
+    let (counts, logs) = logs_of(|| runtime.unwrap().block_on(members(&source)));
+    assert_eq!(counts, (0, 1));
+    assert!(!logs.iter().any(|line| line.contains("Skipping file")));
 }

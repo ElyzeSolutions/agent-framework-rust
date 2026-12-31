@@ -3,10 +3,10 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_agent::{ChatAgent, ChatAgentBuilder, SessionHistory};
-use agent_framework_core::types::{Content, Error, ErrorKind, FunctionCall, Message};
+use agent_framework_core::types::{Content, Error, ErrorKind, FunctionCall, Message, Result};
 use agent_framework_core::{
-    AgentContext, AgentExt, BoxFuture, ChatOptions, History, Middleware, MiddlewareSet, RunEvent,
-    RunObserver, Session, Tool, ToolContext, Verdict, from_fn,
+    AgentContext, AgentExt, BoxFuture, ChatOptions, History, HistoryStore, Middleware,
+    MiddlewareSet, RunEvent, RunObserver, Session, Tool, ToolContext, Verdict, from_fn,
 };
 use agent_framework_engine::{SaveGate, enqueue_messages, pending_messages};
 use agent_framework_testkit::{
@@ -122,6 +122,52 @@ async fn a_second_try_keeps_the_finished_work() {
         expected.extend(["assistant:text:done", "user:text:b"]);
         assert_eq!(texts(&client, 3), expected);
     }
+}
+
+/// A store that gives an id to each message.
+struct WithIds(SessionHistory);
+
+impl HistoryStore for WithIds {
+    fn id(&self) -> &str {
+        self.0.id()
+    }
+
+    fn load<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Result<Vec<Message>>> {
+        Box::pin(async move {
+            let mut messages = self.0.load(session).await?;
+            for (number, message) in messages.iter_mut().enumerate() {
+                message.message_id = Some(format!("m{number}"));
+            }
+            Ok(messages)
+        })
+    }
+
+    fn save<'a>(&'a self, session: &'a Session, new: &'a [Message]) -> BoxFuture<'a, Result<()>> {
+        self.0.save(session, new)
+    }
+}
+
+/// The ids of a store do not hide that it has the messages which the failed run left.
+#[tokio::test]
+async fn a_store_with_own_ids_does_not_get_a_message_twice() {
+    let client = FakeClient::new([
+        answer(vec![call()]).into(),
+        Reply::from(Error::new(ErrorKind::ChatClient, "too busy")),
+        say("done").into(),
+    ]);
+    let agent = ChatAgent::builder(client.clone()).tools(work(&Log::default()));
+    let agent = agent.provider(History::new(WithIds(SessionHistory::new())));
+    let agent = agent.save_each_call(true).build().unwrap();
+    let session = Session::new();
+    in_time(agent.run("a").session(&session)).await.unwrap_err();
+    in_time(agent.run("b").session(&session)).await.unwrap();
+    let expected = [
+        "user:text:a",
+        "assistant:function_call:c1",
+        "tool:function_result:c1",
+        "user:text:b",
+    ];
+    assert_eq!(texts(&client, 2), expected);
 }
 
 /// Checks the answer of a run, and lets only a good one be saved.

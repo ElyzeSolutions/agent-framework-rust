@@ -123,7 +123,7 @@ impl Run {
             ErrorKind::ChatClientInvalidRequest | ErrorKind::ChatClientContentFilter
         );
         if is_refused && let Err(error) = self.forget_taken() {
-            tracing::error!(%error, "The late messages of a refused request stay in the session.");
+            tracing::error!(error = %self.setup.log_text(&error), "The late messages of a refused request stay in the session.");
         }
     }
 

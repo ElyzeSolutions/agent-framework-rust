@@ -56,7 +56,7 @@ impl FoundryLocalClientBuilder {
 
     /// Makes the service, for example with settings of your own. When the client cannot be made, the new service is dropped again.
     ///
-    /// The client needs this or [`service`](Self::service).
+    /// Without this and without [`service`](Self::service), the client uses the SDK of Microsoft, which needs the feature `sdk`.
     #[must_use]
     pub fn open_service<F>(mut self, open: impl FnOnce() -> F + Send + 'static) -> Self
     where
@@ -173,11 +173,7 @@ impl FoundryLocalClientBuilder {
                 ));
             }
             (None, Some(opener)) => opener,
-            (None, None) => {
-                return Err(wrong(
-                    "The client has no Foundry Local: give a service or a way to open one.",
-                ));
-            }
+            (None, None) => ready_opener()?,
         };
         let (connector, timeout) = (self.connector, self.timeout);
         run_alone(async move {
@@ -214,6 +210,19 @@ impl FoundryLocalClientBuilder {
         })
         .await
     }
+}
+
+#[cfg(feature = "sdk")]
+#[expect(clippy::unnecessary_wraps, reason = "without the feature it fails")]
+fn ready_opener() -> Result<Opener> {
+    Ok(Box::new(|| Box::pin(crate::sdk::usual())))
+}
+
+#[cfg(not(feature = "sdk"))]
+fn ready_opener() -> Result<Opener> {
+    Err(wrong(
+        "The feature `sdk` of agent-framework-rust-foundry-local is off, so the client needs a service of the program.",
+    ))
 }
 
 impl fmt::Debug for FoundryLocalClientBuilder {

@@ -348,7 +348,7 @@ fn test_full_sparse_input_journal_preserves_evicted_revisions_and_delta_behavior
     let changed = message(3, "upstream", "new revision");
     let messages = [first, third, revised, gap.clone(), changed.clone()];
     let request = json!({
-        "message": "", "correlationId": "next", "context_messages": messages,
+        "message": "", "correlationId": "next", "contextMessages": messages,
     });
     let request = RunRequest::from_json(request).unwrap();
     let new = state.new_messages(&request).unwrap();

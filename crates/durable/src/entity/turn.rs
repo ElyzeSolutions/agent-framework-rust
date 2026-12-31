@@ -113,6 +113,7 @@ impl Settings {
                     };
                 }
                 Ok(Claim::Lost(reason)) => {
+                    // Safe in a log: `reason` is an enum of the journal without any text.
                     tracing::error!(?reason, "a durable turn cannot go on");
                     return Ok(self.unknown(open)?);
                 }
@@ -229,6 +230,7 @@ impl Settings {
             request: open.request,
             input,
             session: session.clone(),
+            saved_session: open.state.session(),
             info,
             observer: &observer,
         };

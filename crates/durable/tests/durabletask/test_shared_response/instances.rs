@@ -237,8 +237,8 @@ fn test_recognized_content_uses_base_constructors_and_does_not_activate_business
     let content = &loaded.messages[0].contents[0];
     assert_eq!(content.additional_properties["business"], business);
     assert!(content.as_function_call().is_none());
-    let text = content.as_function_result().unwrap().text();
-    assert_eq!(serde_json::from_str::<Value>(text).unwrap(), business);
+    let result = content.as_function_result().unwrap().result.as_ref();
+    assert_eq!(result, Some(&business));
 }
 
 #[test]

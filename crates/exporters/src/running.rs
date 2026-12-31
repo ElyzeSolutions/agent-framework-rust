@@ -41,15 +41,9 @@ impl Exporters {
         } = setup;
         for target in &plan.targets {
             match target.signal {
-                Signal::Traces => {
-                    let exporter = span_exporter(target)?;
-                    spans.push(Box::new(|builder| builder.with_batch_exporter(exporter)));
-                }
-                Signal::Metrics => metrics.push(periodic(metric_exporter(target)?)),
-                Signal::Logs => {
-                    let exporter = log_exporter(target)?;
-                    logs.push(Box::new(|builder| builder.with_batch_exporter(exporter)));
-                }
+                Signal::Traces => spans.push(span_exporter(target)?),
+                Signal::Metrics => metrics.push(metric_exporter(target)?),
+                Signal::Logs => logs.push(log_exporter(target)?),
             }
         }
         if plan.console {

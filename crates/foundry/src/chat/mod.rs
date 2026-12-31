@@ -8,7 +8,7 @@ mod reasoning;
 use std::fmt;
 
 use agent_framework_core::types::Result;
-use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo};
+use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo, Tool};
 use agent_framework_openai::client::OpenAiChatClient;
 use agent_framework_openai::request::RequestBody;
 
@@ -88,6 +88,14 @@ impl ChatClient for FoundryChatClient {
 
     fn respond(&self, request: ChatRequest) -> ChatStream {
         self.inner.respond(request)
+    }
+
+    fn web_search_tool(&self) -> Option<Tool> {
+        Some(crate::tools::WebSearch::default().into())
+    }
+
+    fn shell_tool(&self, tool: Tool) -> Result<Option<Tool>> {
+        self.inner.shell_tool(tool)
     }
 }
 

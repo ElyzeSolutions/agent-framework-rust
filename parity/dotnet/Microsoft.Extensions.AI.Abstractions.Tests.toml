@@ -191,6 +191,82 @@ new = [
   "Embeddings/EmbeddingTests.cs::EmbeddingTests::JsonDeserialization_KnownPayload",
   # list of embeddings: add range
   "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::AddRange",
+  # routing: a function chooses the client of a request one time and can change the request, but not the one of the caller. The clients stay open.
+  "ChatRouting/RoutingChatClientTests.cs::RoutingChatClientTests::Create_SelectsClientForRequest",
+  "ChatRouting/RoutingChatClientTests.cs::RoutingChatClientTests::Create_DoesNotReselectAfterFailure",
+  "ChatRouting/RoutingChatClientTests.cs::RoutingChatClientTests::Create_DoesNotDisposeSelectedClient",
+  "ChatRouting/RoutingContextTests.cs::RoutingContextTests::RoutingContext_CarriesRequestInputs",
+  # images: a request with its options and its original images goes to the generator as it is, through layers too, and the response has a JSON form.
+  "Image/DelegatingImageGeneratorTests.cs::DelegatingImageGeneratorTests::GenerateImagesAsyncDefaultsToInnerGeneratorAsync",
+  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::JsonSerialization_Roundtrips",
+  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::ImageGenerationResponseFormat_JsonSerialization_Roundtrips",
+  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::JsonSerialization_Roundtrips",
+  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::JsonSerialization_Empty_Roundtrips",
+  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::JsonSerialization_WithVariousContentTypes_Roundtrips",
+  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::EditImageAsync_DataContent_CallsGenerateImagesAsync",
+  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::EditImageAsync_ByteArray_CallsGenerateImagesAsync",
+  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::EditImageAsync_ByteArray_InfersCorrectMediaType",
+  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::EditImageAsync_AllMethods_PassDefaultOptionsAndCancellation",
+  "Image/ImageGeneratorTests.cs::ImageGeneratorTests::GenerateImagesAsync_CallsCallback",
+  "Image/ImageGeneratorTests.cs::ImageGeneratorTests::GenerateImagesAsync_WithOptions_PassesThroughCorrectly",
+  "Image/ImageGeneratorTests.cs::ImageGeneratorTests::GenerateImagesAsync_WithEditRequest_PassesThroughCorrectly",
+  # speech to text: the parts of a stream become one answer: neighboring texts join, the time goes from the first start to the last end, and token counts add up.
+  "SpeechToText/DelegatingSpeechToTextClientTests.cs::DelegatingSpeechToTextClientTests::GetTextAsyncDefaultsToInnerClientAsync",
+  "SpeechToText/DelegatingSpeechToTextClientTests.cs::DelegatingSpeechToTextClientTests::GetStreamingTextAsyncDefaultsToInnerClientAsync",
+  "SpeechToText/SpeechToTextClientTests.cs::SpeechToTextClientTests::GetTextAsync_CreatesTextMessageAsync",
+  "SpeechToText/SpeechToTextClientTests.cs::SpeechToTextClientTests::GetStreamingTextAsync_CreatesStreamingUpdatesAsync",
+  "SpeechToText/SpeechToTextOptionsTests.cs::SpeechToTextOptionsTests::JsonSerialization_Roundtrips",
+  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::JsonSerialization_Roundtrips",
+  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::ToString_OutputsText",
+  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::ToSpeechToTextResponseUpdates_ReturnsExpectedUpdate",
+  "SpeechToText/SpeechToTextResponseUpdateExtensionsTests.cs::SpeechToTextResponseUpdateExtensionsTests::ToSpeechToTextResponse_SuccessfullyCreatesResponse",
+  "SpeechToText/SpeechToTextResponseUpdateExtensionsTests.cs::SpeechToTextResponseUpdateExtensionsTests::ToSpeechToTextResponse_Coalescing_VariousSequenceAndGapLengths",
+  "SpeechToText/SpeechToTextResponseUpdateExtensionsTests.cs::SpeechToTextResponseUpdateExtensionsTests::ToSpeechToTextResponse_UsageContentExtractedFromContents",
+  "SpeechToText/SpeechToTextResponseUpdateKindTests.cs::SpeechToTextResponseUpdateKindTests::Constructor_Value_Roundtrips",
+  "SpeechToText/SpeechToTextResponseUpdateKindTests.cs::SpeechToTextResponseUpdateKindTests::Singletons_UseKnownValues",
+  "SpeechToText/SpeechToTextResponseUpdateKindTests.cs::SpeechToTextResponseUpdateKindTests::JsonSerialization_Roundtrips",
+  "SpeechToText/SpeechToTextResponseUpdateTests.cs::SpeechToTextResponseUpdateTests::Text_Get_UsesFirstTextContent",
+  "SpeechToText/SpeechToTextResponseUpdateTests.cs::SpeechToTextResponseUpdateTests::JsonSerialization_Roundtrips",
+  # text to speech: the parts of a stream become one answer with one content for each part of the sound.
+  "TextToSpeech/DelegatingTextToSpeechClientTests.cs::DelegatingTextToSpeechClientTests::GetAudioAsyncDefaultsToInnerClientAsync",
+  "TextToSpeech/DelegatingTextToSpeechClientTests.cs::DelegatingTextToSpeechClientTests::GetStreamingAudioAsyncDefaultsToInnerClientAsync",
+  "TextToSpeech/TextToSpeechClientTests.cs::TextToSpeechClientTests::GetAudioAsync_CreatesAudioResponseAsync",
+  "TextToSpeech/TextToSpeechClientTests.cs::TextToSpeechClientTests::GetStreamingAudioAsync_CreatesStreamingUpdatesAsync",
+  "TextToSpeech/TextToSpeechOptionsTests.cs::TextToSpeechOptionsTests::JsonSerialization_Roundtrips",
+  "TextToSpeech/TextToSpeechResponseTests.cs::TextToSpeechResponseTests::JsonSerialization_Roundtrips",
+  "TextToSpeech/TextToSpeechResponseTests.cs::TextToSpeechResponseTests::ToTextToSpeechResponseUpdates_ReturnsExpectedUpdate",
+  "TextToSpeech/TextToSpeechResponseUpdateExtensionsTests.cs::TextToSpeechResponseUpdateExtensionsTests::ToTextToSpeechResponse_SuccessfullyCreatesResponse",
+  "TextToSpeech/TextToSpeechResponseUpdateExtensionsTests.cs::TextToSpeechResponseUpdateExtensionsTests::ToTextToSpeechResponse_UsageContentExtractedFromContents",
+  "TextToSpeech/TextToSpeechResponseUpdateKindTests.cs::TextToSpeechResponseUpdateKindTests::Constructor_Value_Roundtrips",
+  "TextToSpeech/TextToSpeechResponseUpdateKindTests.cs::TextToSpeechResponseUpdateKindTests::Singletons_UseKnownValues",
+  "TextToSpeech/TextToSpeechResponseUpdateKindTests.cs::TextToSpeechResponseUpdateKindTests::JsonSerialization_Roundtrips",
+  "TextToSpeech/TextToSpeechResponseUpdateTests.cs::TextToSpeechResponseUpdateTests::JsonSerialization_Roundtrips",
+  # files at the provider: upload, download into memory or into a folder, and the scope of a content. A file of this computer is never overwritten.
+  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::UploadAsyncDefaultsToInnerClientAsync",
+  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::DownloadAsyncDefaultsToInnerClientAsync",
+  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::GetFileInfoAsyncDefaultsToInnerClientAsync",
+  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::ListFilesAsyncDefaultsToInnerClientAsync",
+  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::DeleteAsyncDefaultsToInnerClientAsync",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::UploadAsync_DataContent_PassesCorrectArgs",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::UploadAsync_FilePath_CreatesStreamAndInfersMediaType",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::UploadAsync_FilePath_EmptyPath_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_SavesStreamToFilePath",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_DirectoryPath_UsesFileName",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_DirectoryPath_NoFileName_UsesFileId",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_EmptyDestinationPath_UsesCurrentDirectory",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_FileAlreadyExists_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_EmptyFileId_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_WhitespaceFileId_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsync_HostedFileContent_PassesFileId",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsync_HostedFileContent_FlowsScope",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsync_HostedFileContent_ExplicitOptionsScopeWins",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsDataContentAsync_ReturnsCorrectDataContent",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsDataContentAsync_EmptyFileId_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsDataContentAsync_WhitespaceFileId_Throws",
+  "Files/HostedFileClientOptionsTests.cs::HostedFileClientOptionsTests::JsonSerialization_Roundtrips",
+  "Files/HostedFileDownloadStreamTests.cs::HostedFileDownloadStreamTests::ToDataContentAsync_BuffersStreamContent",
+  "Files/HostedFileDownloadStreamTests.cs::HostedFileDownloadStreamTests::ToDataContentAsync_NullMediaType_DefaultsToOctetStream",
+  "Files/HostedFileDownloadStreamTests.cs::HostedFileDownloadStreamTests::ToDataContentAsync_EmptyStream_ReturnsEmptyData",
 ]
 
 # The Python test with the same behavior.
@@ -972,4 +1048,206 @@ tests = [
 reason = "C# only: a generator for a base type stands in for one of a derived type."
 tests = [
   "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Generator_SupportsCovariantInput",
+]
+
+[[skip]]
+reason = "C# only: the test passes null, or the test function gives null back. A Rust value is never null here."
+tests = [
+  "ChatRouting/RoutingChatClientTests.cs::RoutingChatClientTests::Create_RejectsNullSelector",
+  "ChatRouting/RoutingChatClientTests.cs::RoutingChatClientTests::Create_NullSelectionThrowsForNonStreamingAndStreaming",
+  "ChatRouting/RoutingChatClientTests.cs::RoutingChatClientTests::Create_RejectsNullMessagesForNonStreamingAndStreaming",
+]
+
+[[skip]]
+reason = "C# only: finding an object by its .NET type through `GetService`. A Rust program holds the router itself."
+tests = [
+  "ChatRouting/RoutingChatClientTests.cs::RoutingChatClientTests::GetService_ReturnsSelfAndNullForUnknownOrKeyed",
+]
+
+[[skip]]
+reason = "C# only: the test passes null, or a factory gives null back. A Rust value is never null here."
+tests = [
+  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::RequiresInnerClient",
+  "Image/DelegatingImageGeneratorTests.cs::DelegatingImageGeneratorTests::RequiresInnerImageGenerator",
+  "SpeechToText/DelegatingSpeechToTextClientTests.cs::DelegatingSpeechToTextClientTests::RequiresInnerSpeechToTextClient",
+  "TextToSpeech/DelegatingTextToSpeechClientTests.cs::DelegatingTextToSpeechClientTests::RequiresInnerTextToSpeechClient",
+  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::EditImageAsync_DataContent_NullArguments_Throws",
+  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::EditImageAsync_ByteArray_NullGenerator_Throws",
+  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::EditImageAsync_ByteArray_NullFileName_Throws",
+  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::EditImageAsync_ByteArray_NullPrompt_Throws",
+  "SpeechToText/SpeechToTextClientExtensionsTests.cs::SpeechToTextClientExtensionsTests::GetTextAsync_InvalidArgs_Throws",
+  "SpeechToText/SpeechToTextClientExtensionsTests.cs::SpeechToTextClientExtensionsTests::GetStreamingTextAsync_InvalidArgs_Throws",
+  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::Constructor_InvalidArgs_Throws",
+  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::Constructor_List_InvalidArgs_Throws",
+  "SpeechToText/SpeechToTextResponseUpdateExtensionsTests.cs::SpeechToTextResponseUpdateExtensionsTests::InvalidArgs_Throws",
+  "TextToSpeech/TextToSpeechResponseTests.cs::TextToSpeechResponseTests::Constructor_InvalidArgs_Throws",
+  "TextToSpeech/TextToSpeechResponseUpdateExtensionsTests.cs::TextToSpeechResponseUpdateExtensionsTests::InvalidArgs_Throws",
+  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::Contents_SetNull_ReturnsEmpty",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::UploadAsync_DataContent_NullClient_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::UploadAsync_DataContent_NullContent_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::UploadAsync_FilePath_NullClient_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::UploadAsync_FilePath_NullPath_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_NullClient_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_NullFileId_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadToAsync_NullDestinationPath_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsync_HostedFileContent_NullClient_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsync_HostedFileContent_NullContent_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsDataContentAsync_NullClient_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::DownloadAsDataContentAsync_NullFileId_Throws",
+]
+
+[[skip]]
+reason = "C# only: finding an object by its .NET type through `GetService`. A Rust program holds the client itself."
+tests = [
+  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::GetServiceThrowsForNullType",
+  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::GetServiceReturnsSelfForIHostedFileClientType",
+  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::GetServiceDelegatesToInnerForOtherTypes",
+  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::GetServiceDelegatesToInnerIfKeyIsNotNull",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetMetadata_CallsGetServiceWithCorrectType",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetMetadata_NullClient_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetServiceGeneric_CallsGetServiceWithCorrectType",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetServiceGeneric_WithKey_PassesKey",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetServiceGeneric_NullClient_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetRequiredService_ReturnsService",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetRequiredService_WithKey_PassesKey",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetRequiredService_NotFound_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetRequiredService_NullClient_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetRequiredServiceNonGeneric_ReturnsService",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetRequiredServiceNonGeneric_NotFound_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetRequiredServiceNonGeneric_NullClient_Throws",
+  "Files/HostedFileClientExtensionsTests.cs::HostedFileClientExtensionsTests::GetRequiredServiceNonGeneric_NullServiceType_Throws",
+  "Image/DelegatingImageGeneratorTests.cs::DelegatingImageGeneratorTests::GetServiceThrowsForNullType",
+  "Image/DelegatingImageGeneratorTests.cs::DelegatingImageGeneratorTests::GetServiceReturnsSelfIfCompatibleWithRequestAndKeyIsNull",
+  "Image/DelegatingImageGeneratorTests.cs::DelegatingImageGeneratorTests::GetServiceDelegatesToInnerIfKeyIsNotNull",
+  "Image/DelegatingImageGeneratorTests.cs::DelegatingImageGeneratorTests::GetServiceDelegatesToInnerIfNotCompatibleWithRequest",
+  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::GetService_InvalidArgs_Throws",
+  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::GetService_ValidGenerator_CallsUnderlyingGetService",
+  "Image/ImageGeneratorExtensionsTests.cs::ImageGeneratorExtensionsTests::GetService_ReturnsCorrectType",
+  "Image/ImageGeneratorTests.cs::ImageGeneratorTests::GetService_WithServiceKey_ReturnsNull",
+  "Image/ImageGeneratorTests.cs::ImageGeneratorTests::GetService_WithoutServiceKey_CallsCallback",
+  "SpeechToText/DelegatingSpeechToTextClientTests.cs::DelegatingSpeechToTextClientTests::GetServiceThrowsForNullType",
+  "SpeechToText/DelegatingSpeechToTextClientTests.cs::DelegatingSpeechToTextClientTests::GetServiceReturnsSelfIfCompatibleWithRequestAndKeyIsNull",
+  "SpeechToText/DelegatingSpeechToTextClientTests.cs::DelegatingSpeechToTextClientTests::GetServiceDelegatesToInnerIfKeyIsNotNull",
+  "SpeechToText/DelegatingSpeechToTextClientTests.cs::DelegatingSpeechToTextClientTests::GetServiceDelegatesToInnerIfNotCompatibleWithRequest",
+  "SpeechToText/SpeechToTextClientExtensionsTests.cs::SpeechToTextClientExtensionsTests::GetService_InvalidArgs_Throws",
+  "TextToSpeech/DelegatingTextToSpeechClientTests.cs::DelegatingTextToSpeechClientTests::GetServiceThrowsForNullType",
+  "TextToSpeech/DelegatingTextToSpeechClientTests.cs::DelegatingTextToSpeechClientTests::GetServiceReturnsSelfIfCompatibleWithRequestAndKeyIsNull",
+  "TextToSpeech/DelegatingTextToSpeechClientTests.cs::DelegatingTextToSpeechClientTests::GetServiceDelegatesToInnerIfKeyIsNotNull",
+  "TextToSpeech/DelegatingTextToSpeechClientTests.cs::DelegatingTextToSpeechClientTests::GetServiceDelegatesToInnerIfNotCompatibleWithRequest",
+  "TextToSpeech/TextToSpeechClientExtensionsTests.cs::TextToSpeechClientExtensionsTests::GetService_InvalidArgs_Throws",
+]
+
+[[skip]]
+reason = "The test fixes the JSON names of .NET. Rust writes the names of the Python data types; a round trip has its own test."
+tests = [
+  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::JsonDeserialization_KnownPayload",
+  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::JsonDeserialization_KnownPayload",
+  "SpeechToText/SpeechToTextOptionsTests.cs::SpeechToTextOptionsTests::JsonDeserialization_KnownPayload",
+  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::JsonDeserialization_KnownPayload",
+  "SpeechToText/SpeechToTextResponseUpdateTests.cs::SpeechToTextResponseUpdateTests::JsonDeserialization_KnownPayload",
+  "TextToSpeech/TextToSpeechOptionsTests.cs::TextToSpeechOptionsTests::JsonDeserialization_KnownPayload",
+  "TextToSpeech/TextToSpeechResponseTests.cs::TextToSpeechResponseTests::JsonDeserialization_KnownPayload",
+  "TextToSpeech/TextToSpeechResponseUpdateTests.cs::TextToSpeechResponseUpdateTests::JsonDeserialization_KnownPayload",
+]
+
+[[skip]]
+reason = "Trivial: C# needs a copy constructor for a subclass. A Rust value has `Clone`."
+tests = [
+  "Files/HostedFileClientOptionsTests.cs::HostedFileClientOptionsTests::CopyConstructors_EnableHierarchyCloning",
+  "Files/HostedFileClientOptionsTests.cs::HostedFileClientOptionsTests::CopyConstructor_Null_Valid",
+  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::Clone_CreatesIndependentCopy",
+  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::CopyConstructors_EnableHierarchyCloning",
+  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::CopyConstructor_Null_Valid",
+  "SpeechToText/SpeechToTextOptionsTests.cs::SpeechToTextOptionsTests::CopyConstructors_EnableHierarchyCloning",
+  "SpeechToText/SpeechToTextOptionsTests.cs::SpeechToTextOptionsTests::CopyConstructor_Null_Valid",
+  "TextToSpeech/TextToSpeechOptionsTests.cs::TextToSpeechOptionsTests::CopyConstructors_EnableHierarchyCloning",
+  "TextToSpeech/TextToSpeechOptionsTests.cs::TextToSpeechOptionsTests::CopyConstructor_Null_Valid",
+]
+
+[[skip]]
+reason = "Trivial: a record with a name, an address and a model."
+tests = [
+  "Files/HostedFileClientMetadataTests.cs::HostedFileClientMetadataTests::DefaultConstructor_PropertiesAreNull",
+  "Files/HostedFileClientMetadataTests.cs::HostedFileClientMetadataTests::Constructor_WithBothValues_Roundtrips",
+  "Files/HostedFileClientMetadataTests.cs::HostedFileClientMetadataTests::Constructor_WithOnlyProviderName",
+  "Files/HostedFileClientMetadataTests.cs::HostedFileClientMetadataTests::Constructor_WithOnlyProviderUri",
+  "Image/ImageGeneratorMetadataTests.cs::ImageGeneratorMetadataTests::Constructor_NullValues_AllowedAndRoundtrip",
+  "Image/ImageGeneratorMetadataTests.cs::ImageGeneratorMetadataTests::Constructor_Value_Roundtrips",
+  "SpeechToText/SpeechToTextClientMetadataTests.cs::SpeechToTextClientMetadataTests::Constructor_NullValues_AllowedAndRoundtrip",
+  "SpeechToText/SpeechToTextClientMetadataTests.cs::SpeechToTextClientMetadataTests::Constructor_Value_Roundtrips",
+  "TextToSpeech/TextToSpeechClientMetadataTests.cs::TextToSpeechClientMetadataTests::Constructor_NullValues_AllowedAndRoundtrip",
+  "TextToSpeech/TextToSpeechClientMetadataTests.cs::TextToSpeechClientMetadataTests::Constructor_Value_Roundtrips",
+]
+
+[[skip]]
+reason = "C# only: `Dispose`. A Rust client is freed with its last owner."
+tests = [
+  "Files/DelegatingHostedFileClientTests.cs::DelegatingHostedFileClientTests::DisposeDisposesInnerClient",
+  "Image/DelegatingImageGeneratorTests.cs::DelegatingImageGeneratorTests::Dispose_SetsFlag",
+  "Image/DelegatingImageGeneratorTests.cs::DelegatingImageGeneratorTests::Dispose_MultipleCallsSafe",
+  "Image/ImageGeneratorTests.cs::ImageGeneratorTests::Dispose_SetsFlag",
+  "Image/ImageGeneratorTests.cs::ImageGeneratorTests::Dispose_MultipleCallsSafe",
+]
+
+[[skip]]
+reason = "Trivial: the test sets a property and reads it again."
+tests = [
+  "Files/HostedFileClientOptionsTests.cs::HostedFileClientOptionsTests::PropsDefault",
+  "Files/HostedFileClientOptionsTests.cs::HostedFileClientOptionsTests::PropsRoundtrip",
+  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::Constructor_Parameterless_PropsDefaulted",
+  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::Properties_Roundtrip",
+  "Image/ImageGenerationOptionsTests.cs::ImageGenerationOptionsTests::ImageGenerationResponseFormat_Values_AreValid",
+  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::Constructor_Parameterless_PropsDefaulted",
+  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::Constructor_List_PropsRoundtrip",
+  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::Contents_Set_Roundtrips",
+  "Image/ImageGenerationResponseTests.cs::ImageGenerationResponseTests::RawRepresentation_Roundtrips",
+  "SpeechToText/SpeechToTextOptionsTests.cs::SpeechToTextOptionsTests::Constructor_Parameterless_PropsDefaulted",
+  "SpeechToText/SpeechToTextOptionsTests.cs::SpeechToTextOptionsTests::Properties_Roundtrip",
+  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::Constructor_Parameterless_PropsDefaulted",
+  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::Constructor_String_PropsRoundtrip",
+  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::Constructor_List_PropsRoundtrip",
+  "SpeechToText/SpeechToTextResponseTests.cs::SpeechToTextResponseTests::Properties_Roundtrip",
+  "SpeechToText/SpeechToTextResponseUpdateTests.cs::SpeechToTextResponseUpdateTests::Constructor_PropsDefaulted",
+  "SpeechToText/SpeechToTextResponseUpdateTests.cs::SpeechToTextResponseUpdateTests::Properties_Roundtrip",
+  "TextToSpeech/TextToSpeechOptionsTests.cs::TextToSpeechOptionsTests::Constructor_Parameterless_PropsDefaulted",
+  "TextToSpeech/TextToSpeechOptionsTests.cs::TextToSpeechOptionsTests::Properties_Roundtrip",
+  "TextToSpeech/TextToSpeechResponseTests.cs::TextToSpeechResponseTests::Constructor_Parameterless_PropsDefaulted",
+  "TextToSpeech/TextToSpeechResponseTests.cs::TextToSpeechResponseTests::Constructor_List_PropsRoundtrip",
+  "TextToSpeech/TextToSpeechResponseTests.cs::TextToSpeechResponseTests::Properties_Roundtrip",
+  "TextToSpeech/TextToSpeechResponseUpdateTests.cs::TextToSpeechResponseUpdateTests::Constructor_PropsDefaulted",
+  "TextToSpeech/TextToSpeechResponseUpdateTests.cs::TextToSpeechResponseUpdateTests::Properties_Roundtrip",
+  "Files/HostedFileDownloadStreamTests.cs::HostedFileDownloadStreamTests::Defaults_ReturnNull",
+]
+
+[[skip]]
+reason = "C# compares these names without upper and lower case. Rust compares names as they are, as in Python."
+tests = [
+  "SpeechToText/SpeechToTextResponseUpdateKindTests.cs::SpeechToTextResponseUpdateKindTests::Equality_UsesOrdinalIgnoreCaseComparison",
+  "TextToSpeech/TextToSpeechResponseUpdateKindTests.cs::TextToSpeechResponseUpdateKindTests::Equality_UsesOrdinalIgnoreCaseComparison",
+]
+
+[[skip]]
+reason = "C# only: the test passes null or a text of spaces to a constructor. A kind that comes from a service is never an error in Rust: it stays as it is."
+tests = [
+  "SpeechToText/SpeechToTextResponseUpdateKindTests.cs::SpeechToTextResponseUpdateKindTests::Constructor_NullOrWhiteSpace_Throws",
+  "TextToSpeech/TextToSpeechResponseUpdateKindTests.cs::TextToSpeechResponseUpdateKindTests::Constructor_NullOrWhiteSpace_Throws",
+]
+
+[[skip]]
+reason = "The test helper of .NET answers with an empty response when it has no callback. The test checks only that helper."
+tests = [
+  "Image/ImageGeneratorTests.cs::ImageGeneratorTests::GenerateImagesAsync_NoCallback_ReturnsEmptyResponse",
+]
+
+[[skip]]
+reason = "The bytes of a Rust request are always there; a client gets `FileData`, and speech_to_text_client_tests proves that a content becomes one."
+tests = [
+  "SpeechToText/SpeechToTextClientExtensionsTests.cs::SpeechToTextClientExtensionsTests::GetStreamingTextAsync_CreatesTextMessageAsync",
+]
+
+[[skip]]
+reason = "C# only: a stream class has methods to write. A Rust body can only be read."
+tests = [
+  "Files/HostedFileDownloadStreamTests.cs::HostedFileDownloadStreamTests::CanWrite_ReturnsFalse",
+  "Files/HostedFileDownloadStreamTests.cs::HostedFileDownloadStreamTests::WriteApis_ThrowNotSupportedException",
 ]

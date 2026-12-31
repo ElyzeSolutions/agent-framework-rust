@@ -3,14 +3,14 @@
 //! The agent runs a call only when its session has the question. The session of a run is new, so the server writes the questions
 //! that a person answered now. The names of the fields are the ones of the framework.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use agent_framework_core::types::{Content, FunctionCall, JsonMap, Message, Result};
 use agent_framework_core::{Session, keys};
 use serde_json::{Value, json};
 
 use super::decision::Verdict;
-use crate::approvals::{Approval, ApprovalStore, ApprovalThread};
+use crate::approvals::{Approval, ApprovalStatus, ApprovalStore, ApprovalThread};
 use crate::json::{first, first_text};
 
 const PENDING: &str = "pending_approval_requests";
@@ -57,9 +57,6 @@ pub(super) fn response(verdict: &Verdict) -> Content {
 
 /// Writes the questions of these decisions into the session. A question that is there gets the arguments of the decision.
 pub(super) fn write_questions(session: &Session, verdicts: &[Verdict]) -> Result<()> {
-    if verdicts.is_empty() {
-        return Ok(());
-    }
     session.update(keys::APPROVALS, |record: &mut JsonMap| {
         for verdict in verdicts {
             write_question(record, verdict);
@@ -103,6 +100,72 @@ fn write_question(record: &mut JsonMap, verdict: &Verdict) {
         Some(ids) => ids.push(id.into()),
         None => groups.push(json!({"approval_request_ids": [id], "approval_requests": siblings})),
     }
+}
+
+/// Looks at the questions of the agent that no decision of this run has and whose approval is over. The agent waits for all
+/// questions of one answer of the model, so such a question would keep the others from running for ever.
+///
+/// Gives those that the person refused or closed. The agent must hear a no. A question whose call ran already, or that nobody can
+/// answer any more, goes out of the record.
+pub(super) fn leftovers(
+    session: &Session,
+    store: &ApprovalStore,
+    thread: &ApprovalThread,
+    verdicts: &[Verdict],
+) -> Result<Vec<Verdict>> {
+    let mut over: HashMap<String, Approval> = HashMap::new();
+    for approval in store.of_thread(thread) {
+        let id = request_id(&approval).to_owned();
+        if approval.status.is_over() {
+            over.insert(id, approval);
+        } else {
+            over.remove(&id);
+        }
+    }
+    for verdict in verdicts {
+        over.remove(request_id(&verdict.approval));
+    }
+    let mut refused = Vec::new();
+    if over.is_empty() || !session.contains(keys::APPROVALS) {
+        return Ok(refused);
+    }
+    session.update(keys::APPROVALS, |record: &mut JsonMap| {
+        let mut gone = BTreeSet::new();
+        if let Some(pending) = list(record, PENDING) {
+            pending.retain(|request| {
+                let Some((id, approval)) = id_in(request).and_then(|id| over.remove_entry(id))
+                else {
+                    return true;
+                };
+                let is_no = matches!(
+                    approval.status,
+                    ApprovalStatus::Rejected | ApprovalStatus::Cancelled
+                );
+                if is_no {
+                    let arguments = serde_json::from_str(&approval.question.arguments);
+                    refused.push(Verdict {
+                        arguments: arguments.unwrap_or_default(),
+                        approval,
+                        is_yes: false,
+                    });
+                } else {
+                    gone.insert(id);
+                }
+                is_no
+            });
+        }
+        if let Some(groups) = list(record, GROUPS).filter(|_| !gone.is_empty()) {
+            groups.retain_mut(|group| {
+                let ids = group.get_mut("approval_request_ids");
+                let Some(ids) = ids.and_then(Value::as_array_mut) else {
+                    return true;
+                };
+                ids.retain(|id| !id.as_str().is_some_and(|id| gone.contains(id)));
+                !ids.is_empty()
+            });
+        }
+    })?;
+    Ok(refused)
 }
 
 fn list<'a>(record: &'a mut JsonMap, name: &str) -> Option<&'a mut Vec<Value>> {

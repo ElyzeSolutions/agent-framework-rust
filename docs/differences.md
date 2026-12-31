@@ -24,9 +24,19 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A call in an answer of the Responses API that still runs in the background is only there for information. The complete answer brings
   it again.
 - An AG-UI server confirms a call with the end of the run (`RUN_FINISHED`). When an answer has several runs, the run of the call
-  counts, and each later run must end too. Python refuses a call only after `RUN_ERROR`, and runs it when the stream was cut.
+  counts, and each later run must end too. An end with the `runId` of another run is no end. Python refuses a call only after `RUN_ERROR`, and runs it when the stream was cut.
 - When an answer of an AG-UI server has several runs, their messages and calls stay apart also when the server uses an id again. The open
   questions, the result and the finish reason are those of the last run. Python keeps the old ones.
+
+## AG-UI
+
+- Messages of a client with the role `system` or `developer` are left out, with a warning in the log. A person who writes to the agent
+  must not give it instructions. `AgUiOptions::trust_client_instructions(true)` keeps them. Python always gives them to the model.
+- When an approved call did not start and its question opens again, the changes of the person are gone. The next yes is for the arguments
+  that the screen shows. Python keeps the changed arguments.
+- A state of the client reaches the session only under a name that belongs to the program. Python protects fewer names.
+- With `Conversation::Service` the client never gets the id of the conversation at the service. It gets an id of the server.
+- An answer that is longer than 256 MiB ends in the client with an error. `max_answer` changes the limit. Python has none.
 
 ## OpenAI client
 

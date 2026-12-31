@@ -8,8 +8,10 @@ use agent_framework_core::types::{
     JsonMap, Message, Result,
 };
 use agent_framework_core::{
-    ChatContext, ChatOptions, Halt, MiddlewareSet, RunRequest, StopToken, Tool, from_fn, keys,
+    ChatContext, ChatOptions, Halt, MiddlewareSet, RunRequest, StopToken, Tool, Values, from_fn,
+    keys,
 };
+use agent_framework_telemetry::TelemetryConversation;
 use futures_util::StreamExt;
 use serde_json::Value;
 
@@ -156,7 +158,7 @@ pub(super) async fn run(work: Work, task: Task) -> Result<()> {
             tools: task.tools,
             ..ChatOptions::default()
         },
-        values: task.context.values.with(facts),
+        values: named(task.context.values.with(facts), &live.work),
         middleware,
         stop: task.stop,
         ..RunRequest::default()
@@ -180,13 +182,22 @@ pub(super) async fn run(work: Work, task: Task) -> Result<()> {
     }
 }
 
+/// The spans of the run get the id of the thread when the client gave one. The id of the service changes with each answer.
+fn named(values: Values, work: &Work) -> Values {
+    if !work.has_thread_id || values.get::<TelemetryConversation>().is_some() {
+        return values;
+    }
+    values.with(TelemetryConversation::new(work.thread_id.clone()))
+}
+
 impl Live {
-    /// The first events. Ids that the client did not give come from the model service.
+    /// The first events. Ids that the client did not give come from the model service, except when the client must not know them.
     async fn open(&mut self, first: Option<&AgentResponseUpdate>) {
         if self.work.is_started {
             return;
         }
         if !self.work.has_thread_id
+            && !self.work.agent.hides_service_id()
             && let Some(id) = self.service_id.get()
         {
             self.work.snapshots.set_thread(id.as_str());
@@ -302,7 +313,12 @@ impl Live {
         let Some(call) = request.function_call.as_function_call() else {
             return;
         };
-        if is_replacement(content) && self.permits.ask_again(call.id.as_deref(), &request.id) {
+        let arguments = canonical(&call.arguments_map());
+        if is_replacement(content)
+            && self
+                .permits
+                .ask_again(call.id.as_deref(), &request.id, &arguments)
+        {
             return;
         }
         let Some(id) = interrupt_id(content, request)
@@ -324,7 +340,7 @@ impl Live {
             &id,
             call_id,
             &call.name,
-            &canonical(&call.arguments_map()),
+            &arguments,
         );
         question.threads.extend(self.service_thread());
         question.occurrence_id.clone_from(&call.id);
@@ -339,6 +355,9 @@ impl Live {
     /// The same thread under the id of the model service. A client without an id comes back with this one.
     fn service_thread(&self) -> Option<ApprovalThread> {
         let id = self.service_id.get()?;
+        if self.work.agent.hides_service_id() {
+            return None;
+        }
         let thread = ApprovalThread::new(self.work.approval_scope.as_deref(), &id).ok()?;
         (thread != self.work.thread).then_some(thread)
     }

@@ -6,7 +6,8 @@ use agent_framework_core::transcript::{Entry, MessageList, Origin};
 use agent_framework_core::types::{AgentResponse, ChatResponse, Message, Result};
 use agent_framework_core::{
     BoxFuture, ChatClient, ChatContext, ChatOptions, Compaction, ContextProvider, Delivery,
-    History, Middleware, MiddlewareSet, SaveContext, Session, StopToken, Tool, ToolCall, Turn,
+    History, MessageSource, Middleware, MiddlewareSet, SaveContext, Session, StopToken, Tool,
+    ToolCall, Turn,
 };
 use agent_framework_engine::{
     CallHistory, HistoryOwner, LoopAnswer, LoopConfig, LoopRequest, LoopStream, NamedMessages,
@@ -35,6 +36,8 @@ pub struct TestAgent {
     pub gate: Option<SaveGate>,
     /// Stops the runs.
     pub stop: StopToken,
+    /// Gives the runs messages while they work.
+    pub late_messages: Option<Arc<dyn MessageSource>>,
     providers: Vec<Arc<dyn ContextProvider>>,
 }
 
@@ -58,6 +61,7 @@ impl TestAgent {
             saves_each_call: false,
             gate: None,
             stop: StopToken::new(),
+            late_messages: None,
             providers: Vec::new(),
         }
     }
@@ -189,6 +193,7 @@ impl TestAgent {
             middleware,
             compaction: self.compaction.clone(),
             stop: self.stop.clone(),
+            late_messages: self.late_messages.clone(),
             ..LoopRequest::default()
         };
         Ok(Prepared {
@@ -250,10 +255,7 @@ impl TestAgent {
         let response: &ChatResponse = &answer.response;
         let answer = AgentResponse {
             messages: response.messages.clone(),
-            response_id: response
-                .response_id
-                .clone()
-                .filter(|_| !self.saves_each_call),
+            response_id: response.response_id.clone(),
             ..AgentResponse::default()
         };
         let turn = Arc::new(turn.finish(answer));
@@ -333,6 +335,11 @@ impl Histories {
 }
 
 impl CallHistory for Histories {
+    fn read_ids(&self) -> Vec<Arc<str>> {
+        let readable = self.0.iter().filter(|history| history.load);
+        readable.map(|history| history.store.id().into()).collect()
+    }
+
     fn load<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Result<Vec<NamedMessages>>> {
         Box::pin(async {
             let mut loaded = Vec::new();

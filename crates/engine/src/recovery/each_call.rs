@@ -24,6 +24,10 @@ pub type NamedMessages = (Arc<str>, Vec<Message>);
 
 /// The histories of an agent, for a run that saves after each model call.
 pub trait CallHistory: Send + Sync {
+    /// The ids of the histories that the model is meant to read. When the service keeps the conversation, nothing reads them, and a
+    /// warning says so.
+    fn read_ids(&self) -> Vec<Arc<str>>;
+
     /// The messages of all histories that the model reads, each list with the id of its history. It runs before each model call but the
     /// first one: that one uses the messages that the agent prepared.
     fn load<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Result<Vec<NamedMessages>>>;
@@ -116,6 +120,14 @@ impl SaveEachCall {
         Ok(())
     }
 
+    fn warn_of_unread(&self) {
+        for id in self.shared.history.read_ids() {
+            tracing::warn!(
+                "HistoryProvider '{id}' has load_messages=True but the chat client stores history server-side; skipping local history load and relying on the service-managed conversation. Set store=False to load from the provider, or load_messages=False to silence this warning."
+            );
+        }
+    }
+
     /// Makes the messages of a later call: the history, the context, and what is new.
     async fn load(&self, context: &mut ChatContext) -> Result<()> {
         let mut entries: Vec<Entry> = Vec::new();
@@ -148,7 +160,11 @@ impl Middleware<ChatContext> for SaveEachCall {
         next: Next<'a, ChatContext>,
     ) -> MiddlewareFuture<'a, ChatContext> {
         Box::pin(async move {
-            if !self.service_keeps {
+            if self.service_keeps {
+                if context.request.call.index <= 1 {
+                    self.warn_of_unread();
+                }
+            } else {
                 if context.request.call.index > 1 {
                     self.load(context).await?;
                 }
@@ -239,6 +255,7 @@ impl Saver {
         if !self.service_keeps {
             // The history has the request and the answer, so the loop sends only what comes after them.
             response.conversation_id = Some(LOCAL_HISTORY_CONVERSATION.to_owned());
+            response.response_id = None;
         }
         Ok(response)
     }

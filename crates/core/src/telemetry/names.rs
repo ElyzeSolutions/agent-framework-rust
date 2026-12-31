@@ -42,6 +42,12 @@ pub const FREQUENCY_PENALTY: &str = "gen_ai.request.frequency_penalty";
 pub const PRESENCE_PENALTY: &str = "gen_ai.request.presence_penalty";
 /// The forms of an embedding, as a JSON list.
 pub const ENCODING_FORMATS: &str = "gen_ai.request.encoding_formats";
+/// The numbers in each embedding.
+pub const DIMENSION_COUNT: &str = "gen_ai.embeddings.dimension.count";
+/// More options of a request, as JSON. It is private data.
+pub const REQUEST_PROPERTIES: &str = "agent_framework.request.additional_properties";
+/// More values of an answer, as JSON. It is private data.
+pub const RESPONSE_PROPERTIES: &str = "agent_framework.response.additional_properties";
 
 /// The id of the answer.
 pub const RESPONSE_ID: &str = "gen_ai.response.id";

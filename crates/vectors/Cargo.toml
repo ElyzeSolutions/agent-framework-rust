@@ -17,6 +17,7 @@ conformance = ["dep:tokio"]
 
 [dependencies]
 agent-framework-rust-core.workspace = true
+agent-framework-rust-telemetry.workspace = true
 agent-framework-rust-transcript.workspace = true
 agent-framework-rust-types.workspace = true
 base64.workspace = true
@@ -34,6 +35,7 @@ uuid = { workspace = true, features = ["serde", "v5"] }
 
 [dev-dependencies]
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }
+agent-framework-rust-testkit.workspace = true
 agent-framework-rust-vectors = { path = ".", features = ["conformance"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 

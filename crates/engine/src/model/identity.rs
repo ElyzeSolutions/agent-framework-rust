@@ -226,10 +226,13 @@ struct Text {
     is_escaped: bool,
     /// The JSON object or list has its end.
     is_complete: bool,
+    /// More came behind the end. So the text is no JSON, and nobody has to read it again for each part.
+    is_over: bool,
 }
 
 impl Text {
     fn push(&mut self, more: &str) {
+        self.is_over |= self.is_complete;
         self.text.push_str(more);
         for byte in more.bytes() {
             if std::mem::take(&mut self.is_escaped) {
@@ -251,6 +254,7 @@ impl Text {
 
     fn is_equal(&self, other: &str) -> bool {
         let read = |text: &str| serde_json::from_str::<Value>(text).ok();
-        self.text == other || read(&self.text).is_some_and(|own| Some(own) == read(other))
+        self.text == other
+            || !self.is_over && read(&self.text).is_some_and(|own| Some(own) == read(other))
     }
 }

@@ -143,3 +143,15 @@ async fn long_arguments_in_small_parts_take_linear_time() {
     assert_eq!(seen[0]["a"].as_str().unwrap().len(), 1_000_000);
     assert!(started.elapsed() < Duration::from_secs(10));
 }
+
+/// A service that never stops behind the end of a long call costs no new reading of the long text for each part.
+#[tokio::test]
+async fn many_parts_behind_long_arguments_take_linear_time() {
+    let long = format!(r#"{{"a":"{}"}}"#, "x".repeat(1_000_000));
+    let mut parts = vec![with_id(part("work", &long))];
+    parts.extend((0..10_000).map(|_| with_id(part("", "{}"))));
+    let started = Instant::now();
+    let (_, calls) = run(parts).await;
+    assert_eq!(calls.len(), 1);
+    assert!(started.elapsed() < Duration::from_secs(10));
+}

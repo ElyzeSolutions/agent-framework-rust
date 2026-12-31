@@ -36,12 +36,16 @@ pub(super) fn not_found(checkpoint_id: &str) -> Error {
     checkpoint_error(format!("No checkpoint found with ID {checkpoint_id}"))
 }
 
+pub(super) fn cannot_encode(error: serde_json::Error) -> Error {
+    checkpoint_error(format!("The checkpoint cannot be encoded: {error}")).with_source(error)
+}
+
 impl CheckpointStorage for InMemoryCheckpointStorage {
     fn save<'a>(&'a self, checkpoint: &'a WorkflowCheckpoint) -> BoxFuture<'a, Result<String>> {
         Box::pin(async move {
             let saved = Saved {
                 workflow_name: checkpoint.workflow_name.clone(),
-                json: serde_json::to_string(checkpoint)?,
+                json: serde_json::to_string(checkpoint).map_err(cannot_encode)?,
             };
             let id = checkpoint.checkpoint_id.clone();
             self.lock().insert(id.clone(), saved);

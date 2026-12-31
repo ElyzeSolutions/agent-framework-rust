@@ -10,7 +10,7 @@ use agent_framework_core::types::{Error, Result};
 use tokio::sync::{Mutex as Turn, OwnedMutexGuard};
 use tracing::{debug, warn};
 
-use super::memory::not_found;
+use super::memory::{cannot_encode, not_found};
 use super::{CheckpointStorage, WorkflowCheckpoint, checkpoint_error};
 
 /// Saves each checkpoint as `<id>.json` in one folder.
@@ -59,8 +59,10 @@ impl FileCheckpointStorage {
     /// The file of a checkpoint. An id can come from outside, so it must not lead out of the folder.
     fn path(&self, checkpoint_id: &str) -> Result<PathBuf> {
         let refused = || checkpoint_error(format!("Invalid checkpoint ID: {checkpoint_id}"));
-        // A drive or a share of Windows is refused on each system, because a storage can move.
-        let windows = checkpoint_id.starts_with('\\') || checkpoint_id.get(1..2) == Some(":");
+        // An absolute path of Windows is refused on each system, because the id can come from another one.
+        let absolute = |rest: &str| rest.starts_with(['\\', '/']);
+        let windows = checkpoint_id.starts_with('\\')
+            || checkpoint_id.get(1..2) == Some(":") && checkpoint_id.get(2..).is_some_and(absolute);
         if checkpoint_id.is_empty() || checkpoint_id.contains('\0') || windows {
             return Err(refused());
         }
@@ -97,12 +99,20 @@ fn failed(what: &str, error: std::io::Error) -> Error {
     checkpoint_error(format!("{what}: {error}")).with_source(error)
 }
 
-/// Runs work with files beside the async code.
+/// Runs work with files beside the async code. The work goes on when its caller goes away, and then a failure goes to the log.
 async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<T> {
-    let result = tokio::task::spawn_blocking(work).await;
-    result.unwrap_or_else(|error| {
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    let log = tracing::dispatcher::get_default(Clone::clone);
+    tokio::task::spawn_blocking(move || {
+        if let Err(Err(error)) = sender.send(work()) {
+            tracing::dispatcher::with_default(&log, || {
+                warn!("The work with a checkpoint file failed after its caller went away: {error}");
+            });
+        }
+    });
+    receiver.await.unwrap_or_else(|error| {
         Err(checkpoint_error("The work with a checkpoint file stopped").with_source(error))
     })
 }
@@ -168,7 +178,7 @@ impl CheckpointStorage for FileCheckpointStorage {
         Box::pin(async move {
             let id = checkpoint.checkpoint_id.clone();
             let path = self.path(&id)?;
-            let json = serde_json::to_vec_pretty(checkpoint)?;
+            let json = serde_json::to_vec_pretty(checkpoint).map_err(cannot_encode)?;
             let turn: OwnedMutexGuard<()> = line(&path).lock_owned().await;
             // The turn goes into the work. So when the caller goes away, the next save still waits until this file is written.
             blocking(move || {
@@ -218,10 +228,16 @@ impl CheckpointStorage for FileCheckpointStorage {
     fn delete<'a>(&'a self, checkpoint_id: &'a str) -> BoxFuture<'a, Result<bool>> {
         Box::pin(async move {
             let path = self.path(checkpoint_id)?;
-            blocking(move || match std::fs::remove_file(&path) {
-                Ok(()) => Ok(true),
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
-                Err(error) => Err(failed("A checkpoint cannot be deleted", error)),
+            // On macOS two deletes at the same moment can both succeed, so they wait for each other.
+            let turn = line(&path).lock_owned().await;
+            blocking(move || {
+                let result = std::fs::remove_file(&path);
+                drop(turn);
+                match result {
+                    Ok(()) => Ok(true),
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+                    Err(error) => Err(failed("A checkpoint cannot be deleted", error)),
+                }
             })
             .await
         })

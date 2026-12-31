@@ -4,6 +4,12 @@
 mod helpers;
 mod logs;
 mod test_agent_run_event_typing;
+mod test_checkpoint;
+mod test_checkpoint_decode;
+mod test_checkpoint_encode;
+mod test_checkpoint_storage_conformance;
+mod test_checkpoint_unrestricted_pickle;
+mod test_checkpoint_validation;
 mod test_edge;
 mod test_executor;
 mod test_function_executor;

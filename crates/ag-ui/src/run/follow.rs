@@ -122,6 +122,7 @@ pub(super) async fn run(work: Work, task: Task) -> Result<()> {
         .state_at_start(task.state.clone())
         .predict(options.predictions.iter().cloned())
         .confirm(options.confirms)
+        .of_workflow(work.keeps_questions())
         .hide_text(options.has_structured_answer);
     let has_state = !options.state_schema.is_empty() && !task.state.is_empty();
     let mut opening: Vec<Event> = shared_state::rules_event(&options.predictions)

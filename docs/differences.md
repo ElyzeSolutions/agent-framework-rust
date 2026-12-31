@@ -55,6 +55,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A question about a call shows "set by the program" for an argument of `ToolSpec::forced_arguments`, also in a workflow. The person can
   change the other arguments, one by one or all with `editedArgs`. An answer that has such an argument is refused. The events
   `TOOL_CALL_ARGS` go out before the question, and they have the value that the model wrote. The server never uses this value.
+- When an agent inside a workflow asks about a call, the person can say yes or no, and cannot change the arguments: the agent runs only the
+  call in its record. Python offers the change, takes it, and runs the first arguments. An executor of the program can ask with arguments
+  that the person can change.
 - A decision with `tool_approval` (yes to later calls too) counts in a workflow only when a person sends it. One in the question itself does
   not count.
 - AG-UI runs no tools itself. An approved call goes back into the run of the agent, with its middleware. A call beside it that needed no
@@ -62,6 +65,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - An approval ends only a call that this run opened. A result goes to the newest call of its id that has none. In Python an id that comes
   back in a later turn can get the result of the old one.
 - A question is saved before the client sees it, and the snapshot before `MESSAGES_SNAPSHOT` goes out. A person can answer at once.
+- In the result of an MCP tool that a client sends, only texts and media with an address count for the model. A file of the model service, a
+  property, or another part is left out, because the client can make it up. Parts from the store stay as they are.
 - Approvals of a session that nobody uses are forgotten after 7 days.
 - The state for the model keeps letters that are not ASCII. Python writes them as `\u....`.
 - A partial text of a predicted state can have escaped quotes. Python cuts the text at the first one.
@@ -72,6 +77,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - The function for the scope and the layers of the program are in place of the dependencies of FastAPI.
 - A body above 32 MiB is a 413, and a body that is not JSON by its content type is a 415. Python has no limits.
 - A detached run whose reader takes nothing for 60 seconds goes on without the reader. Python waits.
+- One scope can have a quarter of the detached runs (`max_detached_per_scope`). One more is a 429. In Python one person can take all places.
+- `MemorySnapshots` is full: the scope with the most threads loses its oldest one. Python drops the oldest one of all people.
 - The last event of a run comes when the thread is free again, so the next request gets no 409.
 
 ### Client

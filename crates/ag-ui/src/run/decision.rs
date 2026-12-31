@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use agent_framework_core::types::{Content, JsonMap};
 use serde_json::Value;
 
-use super::payload::{self, INVALID, Said};
+use super::payload::{self, Editing, INVALID, Said};
 use crate::approvals::{
     Approval, ApprovalError, ApprovalOwner, ApprovalStatus, ApprovalStore, ApprovalThread, Decided,
     Decision, Permit,
@@ -76,6 +76,8 @@ impl Answered {
 pub(super) struct Desk<'a> {
     pub(super) store: &'a ApprovalStore,
     pub(super) thread: &'a ApprovalThread,
+    /// The agent keeps its questions itself, as a workflow does.
+    pub(super) keeps_questions: bool,
 }
 
 impl Desk<'_> {
@@ -170,6 +172,17 @@ impl Desk<'_> {
         )
     }
 
+    fn editing(&self, approval: &Approval) -> Editing {
+        let question = &approval.question;
+        if question.server_label.is_some() {
+            Editing::Hosted
+        } else if self.keeps_questions && question.occurrence_id.is_some() {
+            Editing::Recorded
+        } else {
+            Editing::Person
+        }
+    }
+
     fn take(
         &self,
         answers: &[StrictAnswer],
@@ -205,7 +218,7 @@ impl Desk<'_> {
                 id,
                 arguments: &shown,
                 forced: &approval.question.forced_arguments,
-                is_hosted: approval.question.server_label.is_some(),
+                editing: self.editing(&approval),
             };
             let said = payload::read(&answer.payload, &asked)?;
             decisions.push(Decision {

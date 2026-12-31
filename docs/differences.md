@@ -193,6 +193,13 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A save can work although the run hears of an error, for example when the answer of the database gets lost. The next run then finds the
   calls of this run in the history by their framework ids, and does not save or send them a second time. Python has them two times, and a
   service refuses this conversation.
+- After a run, the session forgets the results of its tools when each history that the model reads has saved. A store that is only written
+  counts only when the model reads none. In Python the first history that saves the input is enough: when the save of an audit works and
+  the one of the history fails, the next run knows neither the question nor the results, and the tools can run again. Here the next run
+  brings them again, and an audit that had them already gets them a second time.
+- When one history has the questions and another one has the answers, and the save of the question fails, the next run has the question,
+  the call and its result one time each. Python looks for them only at the end of the histories, so the model gets the call and its
+  result two times when the answer is behind them.
 - When the caller sends the same message again after such an error, and the history has the complete run already, the message is a new
   question.
 - In a vector history, an empty id of a message counts as no id. In Python all messages with an empty id are one record, so only the last

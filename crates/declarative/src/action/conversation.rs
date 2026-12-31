@@ -142,9 +142,7 @@ impl Part {
         let value = self.value.text(state)?;
         Ok(match self.kind {
             Kind::Text => Content::text(value),
-            Kind::Image => {
-                Content::uri(value, Some(self.media_type.as_deref().unwrap_or("image/*")))?
-            }
+            Kind::Image => message::image(value, self.media_type.as_deref())?,
             Kind::File => Content::hosted_file(value),
         })
     }

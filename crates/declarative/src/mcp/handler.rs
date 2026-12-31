@@ -10,7 +10,7 @@ use http::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::Value;
 
 use super::{McpToolHandler, McpToolInvocation, McpToolResult};
-use crate::http::Allowed;
+use crate::http::{Allowed, check_headers};
 
 /// The name of the operation that gives the list of tools.
 const LIST_TOOLS: &str = "tools/list";
@@ -98,6 +98,7 @@ impl DefaultMcpToolHandler {
 
     async fn server_for(&self, invocation: &McpToolInvocation) -> Result<McpServer> {
         let url = self.allowed.check(&invocation.server_url)?;
+        let headers = headers(&invocation.headers)?;
         let chosen = match &self.choose {
             Some(choose) => choose(invocation.clone()).await?,
             None => None,
@@ -106,8 +107,8 @@ impl DefaultMcpToolHandler {
             let label = invocation.server_label.as_deref();
             McpServer::http(label.unwrap_or("McpClient"), url.as_str())
         });
-        if !invocation.headers.is_empty() {
-            server = server.headers(headers(&invocation.headers)?);
+        if !headers.is_empty() {
+            server = server.headers(headers);
         }
         if invocation.is_approved {
             // Else the server would run something other than what the person saw, when its schema changed since.
@@ -197,7 +198,9 @@ fn headers(pairs: &[(String, String)]) -> Result<HeaderMap> {
         let value = HeaderValue::from_str(value).map_err(|_| wrong(name))?;
         Ok((key, value))
     });
-    headers.collect()
+    let headers = headers.collect::<Result<HeaderMap>>()?;
+    check_headers(&headers, None)?;
+    Ok(headers)
 }
 
 async fn call(server: &McpServer, invocation: McpToolInvocation) -> Result<McpToolResult> {

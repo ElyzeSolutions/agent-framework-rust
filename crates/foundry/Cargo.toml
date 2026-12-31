@@ -20,6 +20,10 @@ name = "foundry"
 required-features = ["toolbox"]
 
 [[test]]
+name = "foundry_hosting_responses"
+required-features = ["toolbox"]
+
+[[test]]
 name = "own"
 required-features = ["toolbox"]
 

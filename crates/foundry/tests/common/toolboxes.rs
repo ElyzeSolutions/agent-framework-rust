@@ -12,6 +12,7 @@ use agent_framework_testkit::{FakeClient, say};
 use agent_framework_transport::{BoxFuture, CredentialError, TokenCredential};
 use serde_json::{Value, json};
 
+use crate::gate::Gate;
 use crate::mcp_http::{HttpServer, Request, Response, legacy_start};
 
 /// The header with the id of the call.
@@ -21,29 +22,41 @@ pub const NEEDS_CONSENT: i64 = -32006;
 /// A page for a consent that is allowed without a setting.
 pub const LINK: &str = "https://x.consent.azure-apim.net/login?data=abc";
 
-/// Gives `secret`, or fails, and remembers the scopes.
+#[derive(Default)]
+struct Login {
+    scopes: Mutex<Vec<String>>,
+    fails: AtomicBool,
+    token: Mutex<Option<String>>,
+}
+
+/// Gives `secret` or another token, or fails, and remembers the scopes.
 #[derive(Clone, Default)]
-pub struct SignIn(Arc<(Mutex<Vec<String>>, AtomicBool)>);
+pub struct SignIn(Arc<Login>);
 
 impl SignIn {
     pub fn scopes(&self) -> Vec<String> {
-        self.0.0.lock().unwrap().clone()
+        self.0.scopes.lock().unwrap().clone()
     }
 
     pub fn fail(&self) {
-        self.0.1.store(true, Ordering::Relaxed);
+        self.0.fails.store(true, Ordering::Relaxed);
+    }
+
+    pub fn set_token(&self, token: &str) {
+        *self.0.token.lock().unwrap() = Some(token.to_owned());
     }
 }
 
 impl TokenCredential for SignIn {
     fn token<'a>(&'a self, scope: &'a str) -> BoxFuture<'a, Result<String, CredentialError>> {
-        self.0.0.lock().unwrap().push(scope.to_owned());
-        let fails = self.0.1.load(Ordering::Relaxed);
+        self.0.scopes.lock().unwrap().push(scope.to_owned());
+        let fails = self.0.fails.load(Ordering::Relaxed);
+        let token = self.0.token.lock().unwrap().clone();
         Box::pin(async move {
             if fails {
                 return Err("the login service is away".into());
             }
-            Ok("secret".to_owned())
+            Ok(token.unwrap_or_else(|| "secret".to_owned()))
         })
     }
 }
@@ -57,6 +70,8 @@ struct State {
     answers: Mutex<HashMap<String, Answer>>,
     /// Methods that never answer.
     silent: Mutex<Vec<String>>,
+    /// Methods that wait before they answer.
+    gates: Mutex<HashMap<String, Gate>>,
     sessions: AtomicUsize,
 }
 
@@ -110,6 +125,10 @@ impl Remote {
                 if is_silent {
                     std::future::pending::<()>().await;
                 }
+                let gate = state.gates.lock().unwrap().get(request.rpc()).cloned();
+                if let Some(gate) = gate {
+                    gate.pass().await;
+                }
                 state.answer(&request)
             }
         });
@@ -148,6 +167,14 @@ impl Remote {
     /// The method does not answer from now on.
     pub fn silence(&self, method: &str) {
         self.state.silent.lock().unwrap().push(method.to_owned());
+    }
+
+    /// Each request with the method waits at this gate from now on.
+    pub fn hold(&self, method: &str) -> Gate {
+        let gate = Gate::new();
+        let mut gates = self.state.gates.lock().unwrap();
+        gates.insert(method.to_owned(), gate.clone());
+        gate
     }
 
     pub fn endpoint(&self, name: &str) -> String {

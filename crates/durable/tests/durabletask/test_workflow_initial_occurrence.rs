@@ -16,8 +16,12 @@ async fn test_nonempty_initial_string_keeps_occurrence_receipt_when_cycle_return
         let is_first = Condition::new("is_first", |answer: &AgentExecutorResponse| {
             answer.agent_response.text() == "one"
         });
-        let build = WorkflowBuilder::new(&first).name("initial-cycle").output_from([&first]);
-        let build = build.edge_when(&first, &second, is_first).edge(&second, &first);
+        let build = WorkflowBuilder::new(&first)
+            .name("initial-cycle")
+            .output_from([&first]);
+        let build = build
+            .edge_when(&first, &second, is_first)
+            .edge(&second, &first);
         build.build().unwrap()
     });
     let turn = bench.run("initial-cycle", "root", json!("go")).await;
@@ -53,7 +57,9 @@ async fn test_nonagent_initial_string_and_loop_messages_stay_raw() {
         };
         let raw = Executor::function("raw", raw).unwrap();
         let back = crate::bench::pass("back");
-        let build = WorkflowBuilder::new(&raw).name("raw-cycle").output_from([&raw]);
+        let build = WorkflowBuilder::new(&raw)
+            .name("raw-cycle")
+            .output_from([&raw]);
         build.edge(&raw, &back).edge(&back, &raw).build().unwrap()
     });
     let turn = bench.run("raw-cycle", "root", json!("go")).await;

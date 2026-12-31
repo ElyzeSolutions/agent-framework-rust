@@ -114,22 +114,54 @@ impl Tasks {
         names.iter().any(|known| known.eq_ignore_ascii_case(name))
     }
 
+    /// All names, for a host that must list them.
+    #[must_use]
+    pub fn names(&self) -> TaskNames {
+        let names = self.0.snapshot();
+        let of = |list: Vec<durabletask::task_registry::Registration>| {
+            let list = list.into_iter().map(|one| TaskName {
+                name: one.name,
+                version: one.version,
+            });
+            list.collect()
+        };
+        TaskNames {
+            entities: names.entities,
+            activities: of(names.activities),
+            orchestrations: of(names.orchestrators),
+        }
+    }
+
     pub(crate) const fn registry(&self) -> &TaskRegistry {
         &self.0
     }
 }
 
+/// The names in [`Tasks`], in alphabetical order.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TaskNames {
+    /// The entities.
+    pub entities: Vec<String>,
+    /// The steps.
+    pub activities: Vec<TaskName>,
+    /// The orchestrations.
+    pub orchestrations: Vec<TaskName>,
+}
+
+/// One name with its version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TaskName {
+    /// The name.
+    pub name: String,
+    /// The version. Empty: the code without a version.
+    pub version: String,
+}
+
 impl fmt::Debug for Tasks {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let names = self.0.snapshot();
-        let of = |list: &[durabletask::task_registry::Registration]| -> Vec<String> {
-            list.iter().map(|one| one.name.clone()).collect()
-        };
-        f.debug_struct("Tasks")
-            .field("entities", &names.entities)
-            .field("activities", &of(&names.activities))
-            .field("orchestrations", &of(&names.orchestrators))
-            .finish()
+        f.debug_tuple("Tasks").field(&self.names()).finish()
     }
 }
 

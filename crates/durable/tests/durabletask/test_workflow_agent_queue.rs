@@ -23,7 +23,9 @@ async fn test_registered_agent_queue_is_fifo_without_repeating_consumed_messages
             };
             let seed = Executor::function("seed", run).unwrap();
             let agent = node("agent", &kept);
-            let build = WorkflowBuilder::new(&seed).name("agent-queue").edge(&seed, &agent);
+            let build = WorkflowBuilder::new(&seed)
+                .name("agent-queue")
+                .edge(&seed, &agent);
             let build = if has_child {
                 let run = |_: String, _: Context| async {
                     unreachable!("the inner workflow waits while the agent works")
@@ -48,10 +50,15 @@ async fn test_registered_agent_queue_is_fifo_without_repeating_consumed_messages
             assert_eq!(wire_ids(input).len(), 1);
             turn = bench.step("root", call).await;
         }
-        let ids = bench.asked.iter().flat_map(|(_, request)| wire_ids(request));
+        let ids = bench
+            .asked
+            .iter()
+            .flat_map(|(_, request)| wire_ids(request));
         assert_eq!(different(ids), texts.len());
         let calls = seen(&client);
-        let last = calls.iter().map(|call| call.last().unwrap().trim_start_matches("user:"));
+        let last = calls
+            .iter()
+            .map(|call| call.last().unwrap().trim_start_matches("user:"));
         assert_eq!(last.collect::<Vec<_>>(), texts);
         assert!(turn.todo.is_empty());
         assert_eq!(turn.end.is_none(), has_child);

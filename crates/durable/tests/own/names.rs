@@ -26,10 +26,10 @@ fn an_error_does_not_show_the_key() {
 #[test]
 fn a_saved_session_keeps_its_generation() {
     let address = AgentSessionId::new("a", "k").with_version(AddressVersion::V2);
-    let saved = json!(DurableSession::at(address.clone()));
+    let saved = json!(DurableSession::at(&address));
     assert_eq!(saved["durable_entity_version"], 2);
     let restored: DurableSession = serde_json::from_value(saved.clone()).unwrap();
-    assert_eq!(restored.address, Some(address));
+    assert_eq!(restored.address().unwrap(), Some(address));
 
     for wrong in [
         json!(3),

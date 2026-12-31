@@ -1,6 +1,8 @@
 //! The JSON of a client as the first message.
 
-use agent_framework_workflows::{Context, DataType, Executor, Workflow, WorkflowBuilder, WorkflowData};
+use agent_framework_workflows::{
+    Context, DataType, Executor, Workflow, WorkflowBuilder, WorkflowData,
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -59,7 +61,10 @@ mod test_coerce_initial_input {
         // It stays a map, and the executor takes no maps. So the run fails, and nobody makes a text of it.
         let mut bench = Bench::new(starts_with::<String>);
         let turn = bench.run("typed", "root", json!({"content_id": "x"})).await;
-        assert!(turn.failure().contains("'start' cannot take the input"), "{turn:?}");
+        assert!(
+            turn.failure().contains("'start' cannot take the input"),
+            "{turn:?}"
+        );
         assert_eq!(bench.steps, [""; 0]);
         // An executor for all values gets it as it is.
         let input = json!({"content_id": "x"});
@@ -79,7 +84,11 @@ mod test_coerce_initial_input {
     #[tokio::test]
     async fn test_pickle_marker_injection_is_neutralized() {
         // The mark is an unknown field, and no program reads it.
-        let input = json!({"__pickled__": "<crafted-base64-payload>", "content_id": "x", "title": "T"});
-        assert_eq!(first::<Submission>(input).await, json!({"content_id": "x", "title": "T"}));
+        let input =
+            json!({"__pickled__": "<crafted-base64-payload>", "content_id": "x", "title": "T"});
+        assert_eq!(
+            first::<Submission>(input).await,
+            json!({"content_id": "x", "title": "T"})
+        );
     }
 }

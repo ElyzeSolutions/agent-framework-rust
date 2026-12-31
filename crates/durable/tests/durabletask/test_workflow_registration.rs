@@ -51,11 +51,21 @@ mod test_plan_workflow_registration {
 
     #[tokio::test]
     async fn test_mixed_executors_are_partitioned() {
-        let make = || two("orders", &node("agent-node", &model(&["yes"])), &pass("router"));
+        let make = || {
+            two(
+                "orders",
+                &node("agent-node", &model(&["yes"])),
+                &pass("router"),
+            )
+        };
         let mut bench = crate::bench::Bench::new(make);
         bench.run("orders", "root", serde_json::json!("go")).await;
         assert_eq!(bench.steps, ["dafx-orders-start", "dafx-orders-router"]);
-        let entities: Vec<&str> = bench.asked.iter().map(|(entity, _)| entity.as_str()).collect();
+        let entities: Vec<&str> = bench
+            .asked
+            .iter()
+            .map(|(entity, _)| entity.as_str())
+            .collect();
         assert_eq!(entities, ["@dafx-orders-agent-node@root"]);
     }
 
@@ -66,7 +76,10 @@ mod test_plan_workflow_registration {
             let node = agent_framework_workflows::AgentExecutor::new(agent);
             single("orders", &node.id("custom-executor-id").build().unwrap())
         };
-        assert_eq!(names(make), ["dafx-orders", "dafx-orders-custom-executor-id"]);
+        assert_eq!(
+            names(make),
+            ["dafx-orders", "dafx-orders-custom-executor-id"]
+        );
     }
 
     #[test]
@@ -78,7 +91,13 @@ mod test_plan_workflow_registration {
         // The executor of the inner workflow is no step of its own.
         assert_eq!(
             names(make),
-            ["dafx-inner", "dafx-inner-leaf", "dafx-outer", "dafx-outer-router", "dafx-outer-start"]
+            [
+                "dafx-inner",
+                "dafx-inner-leaf",
+                "dafx-outer",
+                "dafx-outer-router",
+                "dafx-outer-start"
+            ]
         );
     }
 }
@@ -96,7 +115,10 @@ mod test_collect_hosted_workflows {
 
     #[test]
     fn test_single_workflow_yields_itself() {
-        assert_eq!(names(|| single("solo", &pass("node"))), ["dafx-solo", "dafx-solo-node"]);
+        assert_eq!(
+            names(|| single("solo", &pass("node"))),
+            ["dafx-solo", "dafx-solo-node"]
+        );
     }
 
     #[test]
@@ -105,7 +127,12 @@ mod test_collect_hosted_workflows {
             let inner = single("shared", &pass("leaf"));
             two("outer", &inside("a", &inner), &inside("b", &inner))
         };
-        let expected = ["dafx-outer", "dafx-outer-start", "dafx-shared", "dafx-shared-leaf"];
+        let expected = [
+            "dafx-outer",
+            "dafx-outer-start",
+            "dafx-shared",
+            "dafx-shared-leaf",
+        ];
         assert_eq!(names(make), expected);
         // Two outer workflows can have the same one inside, too.
         let mut tasks = Tasks::new();
@@ -114,9 +141,15 @@ mod test_collect_hosted_workflows {
                 let inner = single("shared", &pass("leaf"));
                 Ok(single(name, &inside("sub", &inner)))
             };
-            DurableWorkflow::new(make).unwrap().register(&mut tasks).unwrap();
+            DurableWorkflow::new(make)
+                .unwrap()
+                .register(&mut tasks)
+                .unwrap();
         }
-        assert_eq!(all(&tasks), ["dafx-one", "dafx-shared", "dafx-shared-leaf", "dafx-two"]);
+        assert_eq!(
+            all(&tasks),
+            ["dafx-one", "dafx-shared", "dafx-shared-leaf", "dafx-two"]
+        );
     }
 
     #[test]
@@ -126,7 +159,15 @@ mod test_collect_hosted_workflows {
             let middle = single("mid_wf", &inside("l", &leaf));
             single("top_wf", &inside("m", &middle))
         };
-        assert_eq!(names(make), ["dafx-leaf_wf", "dafx-leaf_wf-x", "dafx-mid_wf", "dafx-top_wf"]);
+        assert_eq!(
+            names(make),
+            [
+                "dafx-leaf_wf",
+                "dafx-leaf_wf-x",
+                "dafx-mid_wf",
+                "dafx-top_wf"
+            ]
+        );
     }
 
     #[test]
@@ -135,7 +176,10 @@ mod test_collect_hosted_workflows {
             let (one, two_) = (single("shared", &pass("x")), single("shared", &pass("y")));
             two("outer", &inside("a", &one), &inside("b", &two_))
         });
-        assert!(error.contains("Two different workflows have the name 'shared'"), "{error}");
+        assert!(
+            error.contains("Two different workflows have the name 'shared'"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -144,6 +188,9 @@ mod test_collect_hosted_workflows {
             let (one, two_) = (single("shared", &pass("x")), single("Shared", &pass("x")));
             two("outer", &inside("a", &one), &inside("b", &two_))
         });
-        assert!(error.contains("Two different workflows have the name"), "{error}");
+        assert!(
+            error.contains("Two different workflows have the name"),
+            "{error}"
+        );
     }
 }

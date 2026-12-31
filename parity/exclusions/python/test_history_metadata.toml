@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "An entry of the state does not change after it was read, and a value that comes out of it is a copy."
+tests = [
+  "durabletask/tests/test_history_metadata.py::test_explicit_typed_created_at_mutation_overrides_the_original_raw_timestamp",
+  "durabletask/tests/test_history_metadata.py::test_from_run_response_captures_detached_response_additional_properties",
+  "durabletask/tests/test_history_metadata.py::test_to_run_response_returns_detached_extension_data_for_normal_entries",
+]

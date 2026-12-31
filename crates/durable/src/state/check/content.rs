@@ -3,6 +3,7 @@
 use agent_framework_core::types::{JsonMap, Result};
 use serde_json::Value;
 
+use super::super::StoredMessage;
 use super::super::json::{array, object, one_of, optional_object, required, texts};
 use super::{Instant, check_counter, check_identifier};
 use crate::invalid;
@@ -75,6 +76,7 @@ pub(super) fn check_messages(value: &Value, is_current: bool) -> Result<()> {
             Instant::read(at, "message.createdAt")?;
         }
         optional_object(message, "extensionData", "message")?;
+        StoredMessage::new(message).check_history_id()?;
         if let Some(contents) = message.get("contents") {
             for content in array(contents, "message.contents")? {
                 check_content(content)?;

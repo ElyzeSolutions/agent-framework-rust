@@ -1,7 +1,7 @@
 //! Which executor gets a message, and what comes with it.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use agent_framework_core::types::{AgentResponse, Message};
 use agent_framework_workflows::{
@@ -17,7 +17,12 @@ use crate::bench::{
 
 #[tokio::test]
 async fn test_targeted_single_edge_still_evaluates_condition() {
-    for (target, allowed) in [(None, false), (None, true), (Some("sink"), false), (Some("sink"), true)] {
+    for (target, allowed) in [
+        (None, false),
+        (None, true),
+        (Some("sink"), false),
+        (Some("sink"), true),
+    ] {
         let asked = Arc::new(AtomicUsize::new(0));
         let count = Arc::clone(&asked);
         let (notes, ..) = both(move |notes| {
@@ -32,7 +37,11 @@ async fn test_targeted_single_edge_still_evaluates_condition() {
             build.edge_when(&source, &sink, condition).build().unwrap()
         })
         .await;
-        let expected: &[&str] = if allowed { &["sink:source<source"] } else { &[] };
+        let expected: &[&str] = if allowed {
+            &["sink:source<source"]
+        } else {
+            &[]
+        };
         assert_eq!(notes, expected);
         // One time in the memory. The scheduler reads the history again in each turn: that asks again, and routes nothing twice.
         assert!(asked.load(Ordering::SeqCst) >= 2);
@@ -59,7 +68,11 @@ async fn test_explicit_target_is_intersected_with_graph_selection() {
                 build.build().unwrap()
             })
             .await;
-            let expected: &[&str] = if target == "sink" { &["sink:source<source"] } else { &[] };
+            let expected: &[&str] = if target == "sink" {
+                &["sink:source<source"]
+            } else {
+                &[]
+            };
             assert_eq!(notes, expected);
         }
     }
@@ -115,10 +128,11 @@ async fn test_fanin_waits_for_every_source_and_preserves_source_ids() {
 fn joined(client: &agent_framework_testkit::FakeClient) -> Workflow {
     let source = emitter("source", None, 1);
     let (left, right) = (emitter("left", None, 1), emitter("right", None, 1));
-    let end = |id: &str| {
-        Executor::function(id, |_: Vec<String>, _: Context| async { Ok(()) }).unwrap()
-    };
-    let child = SubWorkflow::new("child", &single("inner", &end("leaf"))).build().unwrap();
+    let end =
+        |id: &str| Executor::function(id, |_: Vec<String>, _: Context| async { Ok(()) }).unwrap();
+    let child = SubWorkflow::new("child", &single("inner", &end("leaf")))
+        .build()
+        .unwrap();
     let mut build = WorkflowBuilder::new(&source).name("plural");
     build = build.fan_out(&source, [&left, &right]);
     for target in [&end("activity"), &node("agent", client), &child] {
@@ -138,14 +152,20 @@ async fn test_plural_sources_survive_all_task_metadata_and_sequential_agent_queu
         bench.perform("root", &turn.todo[1]).await,
     ];
     let turn = bench.feed("root", results.into()).await;
-    let [Todo::Activity { input, .. }, Todo::Agent { input: agent, .. }, Todo::Child { input: child, .. }] =
-        &*turn.todo
+    let [
+        Todo::Activity { input, .. },
+        Todo::Agent { input: agent, .. },
+        Todo::Child { input: child, .. },
+    ] = &*turn.todo
     else {
         panic!("three kinds of steps: {:?}", turn.todo);
     };
     assert_eq!(input["delivery"]["sources"], json!(["left", "right"]));
     assert_eq!(agent["message"], json!("left\nright"));
-    assert_eq!(child["input"]["__subworkflow_input__"]["value"], json!(["left", "right"]));
+    assert_eq!(
+        child["input"]["__subworkflow_input__"]["value"],
+        json!(["left", "right"])
+    );
     let turn = bench.go_on("root", turn).await;
     assert_eq!(turn.texts(), [""; 0]);
 }
@@ -162,7 +182,8 @@ async fn test_matcher_counts_occurrences_not_branch_copy_positions() {
                 let build = WorkflowBuilder::new(&start).name("matcher");
                 let sink = node("sink", &kept);
                 let pass = |id: &str| {
-                    let run = |answer: AgentExecutorResponse, ctx: Context<AgentExecutorResponse>| async move {
+                    let run = |answer: AgentExecutorResponse,
+                               ctx: Context<AgentExecutorResponse>| async move {
                         ctx.send(answer);
                         Ok(())
                     };
@@ -198,7 +219,9 @@ async fn test_distinct_equal_emissions_and_repeated_selection_keep_distinct_tran
             let sink = AgentExecutor::new(agent("sink", &model(&["done"])));
             let sink = sink.id("sink").filter(|messages: Vec<Message>| {
                 let places = [1, 0, 0].iter();
-                places.map(|place: &usize| messages[*place].clone()).collect()
+                places
+                    .map(|place: &usize| messages[*place].clone())
+                    .collect()
             });
             let sink = sink.build().unwrap();
             let build = WorkflowBuilder::new(&seed).name("multiplicity");
@@ -224,9 +247,17 @@ async fn test_activity_join_keeps_ancestor_occurrence_through_agent_ingestion() 
             let seed = history("seed", vec![with_id("ancestor", Some("ancestor"))]);
             let joined = |priors: Vec<AgentExecutorResponse>| {
                 let own = with_id("joined", Some("joined"));
-                let mut talk: Vec<Message> =
-                    priors[0].full_conversation.first().cloned().into_iter().collect();
-                talk.extend(priors.iter().filter_map(|prior| prior.full_conversation.last().cloned()));
+                let mut talk: Vec<Message> = priors[0]
+                    .full_conversation
+                    .first()
+                    .cloned()
+                    .into_iter()
+                    .collect();
+                talk.extend(
+                    priors
+                        .iter()
+                        .filter_map(|prior| prior.full_conversation.last().cloned()),
+                );
                 talk.push(own.clone());
                 answer_of("join", AgentResponse::from(own), talk)
             };
@@ -259,16 +290,28 @@ async fn test_activity_join_keeps_ancestor_occurrence_through_agent_ingestion() 
         };
         assert_eq!(entity, "@dafx-occurrence-sink@root");
         assert_eq!(wire_texts(first), ["ancestor"]);
-        let branches: &[&str] = if is_shared { &["left", "right", "joined"] } else { &["left", "joined"] };
+        let branches: &[&str] = if is_shared {
+            &["left", "right", "joined"]
+        } else {
+            &["left", "joined"]
+        };
         // The agent knows the ancestor already.
         assert_eq!(wire_texts(second), branches);
         let calls = seen(&client);
         for call in &calls {
-            assert_eq!(call.iter().filter(|text| text.ends_with(":ancestor")).count(), 1);
+            assert_eq!(
+                call.iter()
+                    .filter(|text| text.ends_with(":ancestor"))
+                    .count(),
+                1
+            );
         }
         let mut ids = wire_ids(first);
         ids.extend(wire_ids(second));
-        assert_eq!((ids.len(), different(&ids)), (branches.len() + 1, branches.len() + 1));
+        assert_eq!(
+            (ids.len(), different(&ids)),
+            (branches.len() + 1, branches.len() + 1)
+        );
     }
 }
 
@@ -278,13 +321,20 @@ async fn test_public_hitl_rejection_keeps_request_pending_for_corrected_reply() 
     let waiting = bench.run("hitl-admission", "root", json!("decision")).await;
     assert_eq!(waiting.requests(), ["approval"]);
     // Marks of another program are only data, and no text.
-    for wrong in [json!({"__type__": "builtins:dict"}), json!({"__pickled__": "inert"}), Value::Null] {
+    for wrong in [
+        json!({"__type__": "builtins:dict"}),
+        json!({"__pickled__": "inert"}),
+        Value::Null,
+    ] {
         let turn = bench.answer("root", "approval", wrong).await;
         assert_eq!(turn.names(), ["dafx-hitl-admission-gate"]);
         assert_eq!(turn.requests(), ["approval"]);
         let turn = bench.go_on("root", turn).await;
         assert_eq!((turn.requests(), &turn.end), (vec!["approval"], &None));
-        assert_eq!(turn.status["pending_requests"], waiting.status["pending_requests"]);
+        assert_eq!(
+            turn.status["pending_requests"],
+            waiting.status["pending_requests"]
+        );
     }
     let turn = bench.answer("root", "approval", json!("yes")).await;
     let turn = bench.go_on("root", turn).await;

@@ -33,16 +33,20 @@ mod test_start_workflow {
 
     #[tokio::test]
     async fn test_valid_version_looking_workflow_name_preserves_logical_name_and_instance_id() {
-        for (address, expected) in
-            [(AddressVersion::V1, "dafx-v2-orders"), (AddressVersion::V2, "dafx-v2-v2-orders")]
-        {
+        for (address, expected) in [
+            (AddressVersion::V1, "dafx-v2-orders"),
+            (AddressVersion::V2, "dafx-v2-v2-orders"),
+        ] {
             let board = Board::default();
             let client = named(&board, "v2-orders").with_address(address);
             client.start_as("original", "go").await.unwrap();
             let [start] = &*board.started() else {
                 panic!("one start");
             };
-            assert_eq!((start.name.as_str(), start.id.as_str()), (expected, "original"));
+            assert_eq!(
+                (start.name.as_str(), start.id.as_str()),
+                (expected, "original")
+            );
         }
     }
 
@@ -59,12 +63,22 @@ mod test_start_workflow {
     #[tokio::test]
     async fn test_start_workflow_schedules_orchestrator() {
         let board = Board::default();
-        let id = orders(&board).with_version("3").start("hello").await.unwrap();
+        let id = orders(&board)
+            .with_version("3")
+            .start("hello")
+            .await
+            .unwrap();
         let [start] = &*board.started() else {
             panic!("one start");
         };
-        assert_eq!((start.name.as_str(), start.version.as_str()), ("dafx-orders", "3"));
-        assert_eq!((&start.id, &start.input), (&id, &Some(wrapped(&json!("hello")))));
+        assert_eq!(
+            (start.name.as_str(), start.version.as_str()),
+            ("dafx-orders", "3")
+        );
+        assert_eq!(
+            (&start.id, &start.input),
+            (&id, &Some(wrapped(&json!("hello"))))
+        );
     }
 
     #[tokio::test]
@@ -101,7 +115,10 @@ mod test_ownership_validation {
     #[tokio::test]
     async fn test_runtime_status_returns_none_for_foreign_instance() {
         let board = Board::running(json!({}));
-        assert_eq!(named(&board, "billing").phase("instance-1").await.unwrap(), None);
+        assert_eq!(
+            named(&board, "billing").phase("instance-1").await.unwrap(),
+            None
+        );
     }
 
     #[tokio::test]
@@ -114,7 +131,10 @@ mod test_ownership_validation {
     #[tokio::test]
     async fn test_pending_hitl_empty_for_foreign_instance() {
         let board = Board::running(json!({"pending_requests": [open("req-1", "x")]}));
-        let requests = named(&board, "billing").requests("instance-1").await.unwrap();
+        let requests = named(&board, "billing")
+            .requests("instance-1")
+            .await
+            .unwrap();
         assert_eq!(requests.len(), 0);
     }
 
@@ -122,13 +142,19 @@ mod test_ownership_validation {
     async fn test_send_hitl_rejects_foreign_instance() {
         let board = Board::running(json!({"pending_requests": [open("req-1", "x")]}));
         let client = named(&board, "billing");
-        let error = client.answer("instance-1", "req-1", true).await.unwrap_err();
+        let error = client
+            .answer("instance-1", "req-1", true)
+            .await
+            .unwrap_err();
         assert!(error.to_string().contains("does not belong"), "{error}");
         let error = client.terminate("instance-1").await.unwrap_err();
         assert!(error.to_string().contains("does not belong"), "{error}");
         assert_eq!((board.raised().len(), board.ended().len()), (0, 0));
         // An instance that is not there gives the same text. So nobody learns which ids are in use.
-        let unknown = client.answer("instance-2", "req-1", true).await.unwrap_err();
+        let unknown = client
+            .answer("instance-2", "req-1", true)
+            .await
+            .unwrap_err();
         assert_eq!(unknown.to_string().replace('2', "1"), error.to_string());
     }
 
@@ -142,7 +168,10 @@ mod test_ownership_validation {
         );
         state.name = "DAFX-Orders".into();
         let board = Board::showing([state]);
-        orders(&board).answer("instance-1", "req-1", true).await.unwrap();
+        orders(&board)
+            .answer("instance-1", "req-1", true)
+            .await
+            .unwrap();
         assert_eq!(board.raised().len(), 1);
     }
 }
@@ -181,15 +210,23 @@ mod test_await_workflow_output {
     #[tokio::test]
     async fn test_unscoped_client_requires_name_even_for_generated_name() {
         // A client always has a name, and it reads nothing of another workflow.
-        let board = done(Some(json!([{"type": "string", "value": "of somebody else"}])));
-        let error = named(&board, "billing").outputs("instance-1").await.unwrap_err();
+        let board = done(Some(
+            json!([{"type": "string", "value": "of somebody else"}]),
+        ));
+        let error = named(&board, "billing")
+            .outputs("instance-1")
+            .await
+            .unwrap_err();
         assert!(error.to_string().contains("does not belong"), "{error}");
         assert!(!error.to_string().contains("somebody else"), "{error}");
     }
 
     #[tokio::test]
     async fn test_raises_runtime_error_on_failed_status() {
-        for (phase, name) in [(RunPhase::Failed, "Failed"), (RunPhase::Terminated, "Terminated")] {
+        for (phase, name) in [
+            (RunPhase::Failed, "Failed"),
+            (RunPhase::Terminated, "Terminated"),
+        ] {
             let mut state = state("instance-1", phase, json!({}));
             state.failure = Some(RunFailure {
                 kind: "Error".into(),
@@ -213,7 +250,10 @@ mod test_get_runtime_status {
 
     #[tokio::test]
     async fn test_returns_none_when_no_state() {
-        assert_eq!(orders(&Board::default()).phase("instance-1").await.unwrap(), None);
+        assert_eq!(
+            orders(&Board::default()).phase("instance-1").await.unwrap(),
+            None
+        );
     }
 }
 
@@ -227,7 +267,10 @@ mod test_get_pending_hitl_requests {
 
     #[tokio::test]
     async fn test_returns_empty_when_no_state() {
-        let requests = orders(&Board::default()).requests("instance-1").await.unwrap();
+        let requests = orders(&Board::default())
+            .requests("instance-1")
+            .await
+            .unwrap();
         assert_eq!(requests.len(), 0);
     }
 
@@ -241,12 +284,18 @@ mod test_get_pending_hitl_requests {
     async fn test_parses_pending_requests() {
         let board = Board::running(json!({"pending_requests": [open("req-1", "approver")]}));
         let requests = orders(&board).requests("instance-1").await.unwrap();
-        assert_eq!(serde_json::to_value(&requests).unwrap(), json!([open("req-1", "approver")]));
+        assert_eq!(
+            serde_json::to_value(&requests).unwrap(),
+            json!([open("req-1", "approver")])
+        );
     }
 
     #[tokio::test]
     async fn test_ignores_non_dict_entries() {
-        assert_eq!(count(json!({"pending_requests": ["not-a-request"]})).await, 0);
+        assert_eq!(
+            count(json!({"pending_requests": ["not-a-request"]})).await,
+            0
+        );
     }
 
     #[tokio::test]
@@ -262,8 +311,14 @@ mod test_send_hitl_response {
     async fn test_raises_orchestration_event_with_request_id() {
         let board = Board::running(json!({"pending_requests": [open("req-1", "gate")]}));
         let answer = json!({"approved": true});
-        orders(&board).answer("instance-1", "req-1", &answer).await.unwrap();
-        assert_eq!(board.raised(), [("instance-1".to_owned(), "req-1".to_owned(), answer)]);
+        orders(&board)
+            .answer("instance-1", "req-1", &answer)
+            .await
+            .unwrap();
+        assert_eq!(
+            board.raised(),
+            [("instance-1".to_owned(), "req-1".to_owned(), answer)]
+        );
     }
 }
 
@@ -285,7 +340,11 @@ mod test_stream_workflow {
     fn showing(states: &[(RunPhase, &[Value])]) -> Board {
         let states = states.iter();
         Board::showing(states.map(|(phase, events)| {
-            state("instance-1", *phase, json!({"state": "running", "events": events}))
+            state(
+                "instance-1",
+                *phase,
+                json!({"state": "running", "events": events}),
+            )
         }))
     }
 
@@ -294,7 +353,9 @@ mod test_stream_workflow {
     }
 
     fn kinds(events: &[RoundEvent]) -> Vec<Value> {
-        let events = events.iter().map(|one| serde_json::to_value(&one.event).unwrap());
+        let events = events
+            .iter()
+            .map(|one| serde_json::to_value(&one.event).unwrap());
         events.map(|event| event["type"].clone()).collect()
     }
 
@@ -323,13 +384,21 @@ mod test_stream_workflow {
 
     #[tokio::test]
     async fn test_streams_typed_event_data_roundtrip() {
-        let output = event("output", "processor", &json!({"type": "integer", "value": 7}));
+        let output = event(
+            "output",
+            "processor",
+            &json!({"type": "integer", "value": 7}),
+        );
         let board = showing(&[
             (RunPhase::Running, std::slice::from_ref(&output)),
             (RunPhase::Completed, std::slice::from_ref(&output)),
         ]);
-        let [RoundEvent { event: WorkflowEvent::Output { executor_id, data }, .. }] =
-            &*all(&board).await.unwrap()
+        let [
+            RoundEvent {
+                event: WorkflowEvent::Output { executor_id, data },
+                ..
+            },
+        ] = &*all(&board).await.unwrap()
         else {
             panic!("one output");
         };
@@ -340,7 +409,11 @@ mod test_stream_workflow {
     async fn test_stream_rechecks_workflow_name_before_decoding_each_poll() {
         let null = json!({"type": "null", "value": null});
         let first = event("executor_invoked", "first", &null);
-        let mut other = state("instance-1", RunPhase::Completed, json!({"events": [first]}));
+        let mut other = state(
+            "instance-1",
+            RunPhase::Completed,
+            json!({"events": [first]}),
+        );
         other.name = "dafx-other".into();
         let status = json!({"events": [first]});
         let board = Board::showing([state("instance-1", RunPhase::Running, status), other]);
@@ -348,7 +421,11 @@ mod test_stream_workflow {
         let [Ok(_), Err(error)] = &*events else {
             panic!("one event and one error: {events:?}");
         };
-        assert!(error.to_string().contains("does not belong to the targeted workflow"));
+        assert!(
+            error
+                .to_string()
+                .contains("does not belong to the targeted workflow")
+        );
         assert_eq!(board.looks(), 2);
     }
 }
@@ -369,12 +446,19 @@ mod test_run_workflow {
         let mut tasks = Tasks::new();
         let make = || {
             let (first, second, end) = (pass("first"), relay("second"), sink("end"));
-            let build = WorkflowBuilder::new(&first).name("orders").output_from([&end]);
+            let build = WorkflowBuilder::new(&first)
+                .name("orders")
+                .output_from([&end]);
             build.chain([&first, &second, &end]).build()
         };
-        DurableWorkflow::new(make).unwrap().register(&mut tasks).unwrap();
+        DurableWorkflow::new(make)
+            .unwrap()
+            .register(&mut tasks)
+            .unwrap();
         let hub = MemoryHub::new();
-        let worker = Worker::default().start_in_memory(&hub, Arc::new(tasks)).unwrap();
+        let worker = Worker::default()
+            .start_in_memory(&hub, Arc::new(tasks))
+            .unwrap();
         let client = WorkflowClient::new(hub, "orders").unwrap();
         let outputs = in_time(client.run("hello")).await.unwrap();
         let texts: Vec<String> = outputs.iter().filter_map(|output| output.get()).collect();
@@ -399,8 +483,9 @@ mod test_subworkflow_hitl {
 
     fn inside(executor: &str, runs: &[String]) -> Value {
         let runs = runs.iter().enumerate();
-        let runs: serde_json::Map<String, Value> =
-            runs.map(|(number, id)| (number.to_string(), id.as_str().into())).collect();
+        let runs: serde_json::Map<String, Value> = runs
+            .map(|(number, id)| (number.to_string(), id.as_str().into()))
+            .collect();
         json!({"state": "running", "subworkflows": {executor: runs}})
     }
 
@@ -408,7 +493,11 @@ mod test_subworkflow_hitl {
     fn one(request: &str) -> (Board, String) {
         let below = child("parent", "sub", 0);
         let board = Board::family([
-            ("parent".into(), None, inside("sub", std::slice::from_ref(&below))),
+            (
+                "parent".into(),
+                None,
+                inside("sub", std::slice::from_ref(&below)),
+            ),
             (below.clone(), Some("parent".into()), waiting(request)),
         ]);
         (board, below)
@@ -419,8 +508,16 @@ mod test_subworkflow_hitl {
         let middle = child("parent", "mid", 0);
         let leaf = child(&middle, "leaf", 0);
         let board = Board::family([
-            ("parent".into(), None, inside("mid", std::slice::from_ref(&middle))),
-            (middle.clone(), Some("parent".into()), inside("leaf", std::slice::from_ref(&leaf))),
+            (
+                "parent".into(),
+                None,
+                inside("mid", std::slice::from_ref(&middle)),
+            ),
+            (
+                middle.clone(),
+                Some("parent".into()),
+                inside("leaf", std::slice::from_ref(&leaf)),
+            ),
             (leaf.clone(), Some(middle), waiting("deep")),
         ]);
         (board, leaf)
@@ -428,7 +525,10 @@ mod test_subworkflow_hitl {
 
     async fn ids(board: &Board) -> Vec<String> {
         let requests = orders(board).requests("parent").await.unwrap();
-        requests.into_iter().map(|request| request.request_id).collect()
+        requests
+            .into_iter()
+            .map(|request| request.request_id)
+            .collect()
     }
 
     #[tokio::test]
@@ -456,29 +556,44 @@ mod test_subworkflow_hitl {
     #[tokio::test]
     async fn test_send_qualified_response_routes_to_child_instance() {
         let (board, below) = one("req-9");
-        orders(&board).answer("parent", "sub~0~req-9", true).await.unwrap();
+        orders(&board)
+            .answer("parent", "sub~0~req-9", true)
+            .await
+            .unwrap();
         assert_eq!(board.raised(), [(below, "req-9".to_owned(), json!(true))]);
     }
 
     #[tokio::test]
     async fn test_send_deeply_qualified_response_routes_to_leaf() {
         let (board, leaf) = deep();
-        orders(&board).answer("parent", "mid~0~leaf~0~deep", 1).await.unwrap();
+        orders(&board)
+            .answer("parent", "mid~0~leaf~0~deep", 1)
+            .await
+            .unwrap();
         assert_eq!(board.raised(), [(leaf, "deep".to_owned(), json!(1))]);
     }
 
     #[tokio::test]
     async fn test_send_qualified_response_unknown_subworkflow_raises() {
         let board = Board::family([("parent".into(), None, json!({"state": "running"}))]);
-        let error = orders(&board).answer("parent", "sub~0~req-9", true).await.unwrap_err();
-        assert!(error.to_string().contains("No active sub-workflow"), "{error}");
+        let error = orders(&board)
+            .answer("parent", "sub~0~req-9", true)
+            .await
+            .unwrap_err();
+        assert!(
+            error.to_string().contains("No active sub-workflow"),
+            "{error}"
+        );
         assert_eq!(board.raised().len(), 0);
     }
 
     #[tokio::test]
     async fn test_unqualified_response_still_targets_named_instance() {
         let board = Board::family([("parent".into(), None, waiting("req-1"))]);
-        orders(&board).answer("parent", "req-1", true).await.unwrap();
+        orders(&board)
+            .answer("parent", "req-1", true)
+            .await
+            .unwrap();
         assert_eq!(board.raised()[0].0, "parent");
     }
 
@@ -492,15 +607,24 @@ mod test_subworkflow_hitl {
             (runs[1].clone(), above, waiting("r2")),
         ]);
         assert_eq!(ids(&board).await, ["sub~0~r1", "sub~1~r2"]);
-        orders(&board).answer("parent", "sub~1~r2", 1).await.unwrap();
-        assert_eq!(board.raised(), [(runs[1].clone(), "r2".to_owned(), json!(1))]);
+        orders(&board)
+            .answer("parent", "sub~1~r2", 1)
+            .await
+            .unwrap();
+        assert_eq!(
+            board.raised(),
+            [(runs[1].clone(), "r2".to_owned(), json!(1))]
+        );
     }
 
     #[tokio::test]
     async fn test_nested_leaf_request_id_with_double_colon_round_trips() {
         let (board, below) = one("auto::0");
         assert_eq!(ids(&board).await, ["sub~0~auto::0"]);
-        orders(&board).answer("parent", "sub~0~auto::0", 1).await.unwrap();
+        orders(&board)
+            .answer("parent", "sub~0~auto::0", 1)
+            .await
+            .unwrap();
         assert_eq!(board.raised(), [(below, "auto::0".to_owned(), json!(1))]);
     }
 
@@ -509,7 +633,10 @@ mod test_subworkflow_hitl {
         for id in ["auto::0", "looks~0~like a path"] {
             let board = Board::family([("parent".into(), None, waiting(id))]);
             orders(&board).answer("parent", id, true).await.unwrap();
-            assert_eq!(board.raised(), [("parent".to_owned(), id.to_owned(), json!(true))]);
+            assert_eq!(
+                board.raised(),
+                [("parent".to_owned(), id.to_owned(), json!(true))]
+            );
         }
     }
 }

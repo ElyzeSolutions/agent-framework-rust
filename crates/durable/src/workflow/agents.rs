@@ -12,8 +12,7 @@ use crate::entity::RUN;
 use crate::invalid;
 use crate::names::{AddressVersion, AgentSessionId, scoped_executor_id};
 use crate::request::RunRequest;
-use crate::state::Outcome;
-use crate::state::delivery::outcome_of;
+use crate::state::{Outcome, outcome_of};
 
 /// The short text of a request is only for a person who looks at the scheduler.
 const PREVIEW: usize = 1024;
@@ -132,7 +131,7 @@ impl Agents {
         let answer = result.map_err(|failure| failed(&format!("failed: {}", failure.message)))?;
         let answer: Value = serde_json::from_str(answer.as_deref().unwrap_or("null"))
             .map_err(|_| failed("gave an answer that is not JSON."))?;
-        let response = crate::orchestration::read(answer)?.response;
+        let response = crate::orchestration::agent::read(answer)?.response;
         let status = response.additional_properties.get("durable_status");
         if status.is_some_and(|status| status == "already_completed") {
             return Err(failed("returned an expired durable response."));

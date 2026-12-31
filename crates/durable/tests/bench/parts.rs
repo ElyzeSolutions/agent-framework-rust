@@ -9,7 +9,8 @@ use agent_framework_core::Agent;
 use agent_framework_core::types::{AgentResponse, Content, Message, Role};
 use agent_framework_testkit::{FakeClient, in_time, say};
 use agent_framework_workflows::{
-    AgentExecutor, AgentExecutorResponse, Context, DataType, DataValue, Executor, Workflow, WorkflowBuilder,
+    AgentExecutor, AgentExecutorResponse, Context, DataType, DataValue, Executor, Workflow,
+    WorkflowBuilder,
 };
 use serde_json::{Value, json};
 
@@ -84,10 +85,12 @@ pub fn asker(id: &str, request: &str) -> Executor {
                 Ok(())
             }
         })
-        .on_answer(|question: String, answer: String, ctx: Context<(), String>| async move {
-            ctx.output(format!("{question}={answer}"));
-            Ok(())
-        })
+        .on_answer(
+            |question: String, answer: String, ctx: Context<(), String>| async move {
+                ctx.output(format!("{question}={answer}"));
+                Ok(())
+            },
+        )
         .build()
         .unwrap()
 }
@@ -105,7 +108,10 @@ pub fn agent(name: &str, client: &FakeClient) -> Arc<dyn Agent> {
 
 /// The agent as an executor with its name as the id.
 pub fn node(name: &str, client: &FakeClient) -> Executor {
-    AgentExecutor::new(agent(name, client)).id(name).build().unwrap()
+    AgentExecutor::new(agent(name, client))
+        .id(name)
+        .build()
+        .unwrap()
 }
 
 /// A model that gives these texts one after the other.
@@ -117,7 +123,10 @@ pub fn model(texts: &[&str]) -> FakeClient {
 pub fn seen(client: &FakeClient) -> Vec<Vec<String>> {
     let calls = client.requests();
     let text = |message: &Message| format!("{}:{}", message.role, message.text());
-    calls.iter().map(|call| call.messages.iter().map(text).collect()).collect()
+    calls
+        .iter()
+        .map(|call| call.messages.iter().map(text).collect())
+        .collect()
 }
 
 /// A question for a permission, as an agent gives it.
@@ -233,7 +242,10 @@ pub fn with_id(text: &str, id: Option<&str>) -> Message {
 
 /// The ids of the messages in a request to an agent.
 pub fn wire_ids(request: &Value) -> Vec<&str> {
-    let ids = request["contextMessageIds"].as_array().into_iter().flatten();
+    let ids = request["contextMessageIds"]
+        .as_array()
+        .into_iter()
+        .flatten();
     ids.map(|id| id.as_str().unwrap()).collect()
 }
 
@@ -254,15 +266,24 @@ pub fn gate(kind: &DataType, notes: &Notes) -> Workflow {
     let (kind, notes) = (kind.clone(), notes.clone());
     let gate = Executor::builder("gate")
         .on(move |_: String, ctx: Context<(), Value>| {
-            ctx.ask_value("approval", DataValue::new("decision".to_owned()), kind.clone());
+            ctx.ask_value(
+                "approval",
+                DataValue::new("decision".to_owned()),
+                kind.clone(),
+            );
             async { Ok(()) }
         })
-        .on_answer(move |question: String, answer: Value, ctx: Context<(), Value>| {
-            assert_eq!((question.as_str(), ctx.request_id()), ("decision", Some("approval")));
-            notes.add(answer.to_string());
-            ctx.output(answer);
-            async { Ok(()) }
-        });
+        .on_answer(
+            move |question: String, answer: Value, ctx: Context<(), Value>| {
+                assert_eq!(
+                    (question.as_str(), ctx.request_id()),
+                    ("decision", Some("approval"))
+                );
+                notes.add(answer.to_string());
+                ctx.output(answer);
+                async { Ok(()) }
+            },
+        );
     single("typed", &gate.build().unwrap())
 }
 
@@ -275,17 +296,19 @@ pub fn siblings(notes: &Notes) -> Workflow {
             ctx.ask_with_id::<String, String>("qA", "initial".to_owned());
             async { Ok(()) }
         })
-        .on_answer(move |question: String, answer: String, ctx: Context<(), String>| {
-            let id = ctx.request_id().unwrap_or_default().to_owned();
-            note.add(format!("{id}={answer}"));
-            if id == "qA" {
-                ctx.output(format!("derived-{answer}"));
-                ctx.ask_with_id::<String, String>("qC", "follow-up".to_owned());
-            } else {
-                assert_eq!((id.as_str(), question.as_str()), ("qC", "follow-up"));
-            }
-            async { Ok(()) }
-        });
+        .on_answer(
+            move |question: String, answer: String, ctx: Context<(), String>| {
+                let id = ctx.request_id().unwrap_or_default().to_owned();
+                note.add(format!("{id}={answer}"));
+                if id == "qA" {
+                    ctx.output(format!("derived-{answer}"));
+                    ctx.ask_with_id::<String, String>("qC", "follow-up".to_owned());
+                } else {
+                    assert_eq!((id.as_str(), question.as_str()), ("qC", "follow-up"));
+                }
+                async { Ok(()) }
+            },
+        );
     let note = notes.clone();
     let second = Executor::builder("b")
         .on(|_: String, ctx: Context<(), String>| {

@@ -43,19 +43,37 @@ async fn test_registered_generic_request_matches_core_and_invalid_reply_remains_
         (DataType::list(whole()), json!([true]), json!([7])),
         (DataType::list(whole()), json!({"0": 1}), json!([])),
         (map(whole()), json!({"a": "bad"}), json!({"a": 7})),
-        (map(DataType::list(optional(whole()))), json!({"a": [1, "2"]}), json!({"a": [1, null]})),
+        (
+            map(DataType::list(optional(whole()))),
+            json!({"a": [1, "2"]}),
+            json!({"a": [1, null]}),
+        ),
         (optional(DataType::list(whole())), json!("bad"), Value::Null),
-        (DataType::OneOf(vec![whole(), String::data_type()]), json!([1]), json!("yes")),
+        (
+            DataType::OneOf(vec![whole(), String::data_type()]),
+            json!([1]),
+            json!("yes"),
+        ),
         (bool::data_type(), json!(1), json!(true)),
     ];
     for (kind, wrong, right) in cases {
         let (mut bench, notes, first) = waiting(&kind).await;
         let shown = &first.status["pending_requests"][0]["response_type"];
-        assert_eq!(serde_json::from_value::<DataType>(shown.clone()).unwrap(), kind);
+        assert_eq!(
+            serde_json::from_value::<DataType>(shown.clone()).unwrap(),
+            kind
+        );
         for _ in 0..2 {
             let turn = reply(&mut bench, &wrong).await;
-            assert_eq!(turn.status["pending_requests"], first.status["pending_requests"]);
-            assert_eq!((&turn.end, notes.all()), (&None, Vec::new()), "{kind}: {wrong}");
+            assert_eq!(
+                turn.status["pending_requests"],
+                first.status["pending_requests"]
+            );
+            assert_eq!(
+                (&turn.end, notes.all()),
+                (&None, Vec::new()),
+                "{kind}: {wrong}"
+            );
         }
         let turn = reply(&mut bench, &right).await;
         assert_eq!(notes.all(), [right.to_string()]);
@@ -114,7 +132,11 @@ async fn test_nested_model_validation_rejects_invalid_fields_and_literal_members
         json!([{"__type__": "os:system"}]),
     ] {
         let turn = reply(&mut bench, &wrong).await;
-        assert_eq!((turn.requests(), notes.all()), (vec!["approval"], Vec::new()), "{wrong}");
+        assert_eq!(
+            (turn.requests(), notes.all()),
+            (vec!["approval"], Vec::new()),
+            "{wrong}"
+        );
     }
     let turn = reply(&mut bench, &json!([{"count": 7, "verdict": "approve"}])).await;
     assert!(turn.end.is_some());
@@ -132,7 +154,10 @@ async fn test_nested_models_and_tuple_json_follow_installed_core_not_pydantic_co
     for (kind, answer, is_right) in kinds {
         let (mut bench, notes, _) = waiting(&kind).await;
         let turn = reply(&mut bench, &answer).await;
-        assert_eq!((turn.end.is_some(), notes.all().len()), (is_right, usize::from(is_right)));
+        assert_eq!(
+            (turn.end.is_some(), notes.all().len()),
+            (is_right, usize::from(is_right))
+        );
     }
 }
 
@@ -176,7 +201,10 @@ async fn test_unpublished_event_does_not_consume_a_different_pending_request() {
     let (mut bench, notes, _) = waiting(&DataType::list(i64::data_type())).await;
     let turn = bench.answer("root", "future-fixed-id", json!([1])).await;
     assert!(turn.todo.is_empty());
-    assert_eq!((turn.requests(), notes.all()), (vec!["approval"], Vec::new()));
+    assert_eq!(
+        (turn.requests(), notes.all()),
+        (vec!["approval"], Vec::new())
+    );
 }
 
 fn client(board: &Board) -> WorkflowClient {
@@ -188,7 +216,10 @@ async fn test_sdk_leaf_delivery_does_not_require_a_published_pending_record() {
     let requests = json!({"pending_requests": [open("approval", "gate")]});
     for (status, is_shown) in [(json!({}), false), (Value::Null, false), (requests, true)] {
         let board = Board::running(status);
-        client(&board).answer("instance-1", "approval", [7]).await.unwrap();
+        client(&board)
+            .answer("instance-1", "approval", [7])
+            .await
+            .unwrap();
         let sent = ("instance-1".to_owned(), "approval".to_owned(), json!([7]));
         assert_eq!(board.raised(), [sent]);
         let shown = client(&board).requests("instance-1").await.unwrap();
@@ -201,9 +232,18 @@ async fn test_sdk_real_terminal_state_overrides_stale_pending_status() {
     for phase in [RunPhase::Completed, RunPhase::Failed, RunPhase::Terminated] {
         let stale = json!({"pending_requests": [open("approval", "gate")]});
         let board = Board::showing([state("instance-1", phase, stale)]);
-        assert_eq!(client(&board).requests("instance-1").await.unwrap().len(), 0);
-        let error = client(&board).answer("instance-1", "approval", [7]).await.unwrap_err();
-        assert!(error.to_string().contains("terminal runtime status"), "{error}");
+        assert_eq!(
+            client(&board).requests("instance-1").await.unwrap().len(),
+            0
+        );
+        let error = client(&board)
+            .answer("instance-1", "approval", [7])
+            .await
+            .unwrap_err();
+        assert!(
+            error.to_string().contains("terminal runtime status"),
+            "{error}"
+        );
         assert_eq!(board.raised().len(), 0);
     }
 }
@@ -212,7 +252,10 @@ async fn test_sdk_real_terminal_state_overrides_stale_pending_status() {
 async fn test_sdk_unknown_or_nonterminal_runtime_state_preserves_buffering() {
     for phase in [RunPhase::Pending, RunPhase::Running, RunPhase::Suspended] {
         let board = Board::showing([state("instance-1", phase, Value::Null)]);
-        client(&board).answer("instance-1", "approval", [7]).await.unwrap();
+        client(&board)
+            .answer("instance-1", "approval", [7])
+            .await
+            .unwrap();
         assert_eq!(board.raised().len(), 1);
     }
 }
@@ -223,8 +266,14 @@ async fn test_early_reply_cannot_supply_its_own_child_address() {
     let board = Board::running(status);
     let forged = json!({"subworkflows": {"sub": {"1": "of somebody else"}}, "response": [7]});
     for request in ["missing~0~approval", "sub~1~approval", "sub~0~approval"] {
-        let error = client(&board).answer("instance-1", request, &forged).await.unwrap_err();
-        assert!(error.to_string().contains("No active sub-workflow"), "{error}");
+        let error = client(&board)
+            .answer("instance-1", request, &forged)
+            .await
+            .unwrap_err();
+        assert!(
+            error.to_string().contains("No active sub-workflow"),
+            "{error}"
+        );
     }
     assert_eq!(board.raised().len(), 0);
 }
@@ -264,7 +313,10 @@ async fn test_numeric_overflow_is_a_sanitized_rejection_then_corrected() {
     });
     bench.run("typed", "root", json!("go")).await;
     let turn = reply(&mut bench, &json!(u64::MAX)).await;
-    assert_eq!((turn.requests(), notes.all()), (vec!["approval"], Vec::new()));
+    assert_eq!(
+        (turn.requests(), notes.all()),
+        (vec!["approval"], Vec::new())
+    );
     reply(&mut bench, &json!(7)).await;
     assert_eq!(notes.all(), ["7"]);
 }
@@ -350,7 +402,10 @@ async fn test_handler_and_output_errors_become_sdk_terminal_failures() {
     let turn = reply(&mut bench, &json!(7)).await;
     assert_eq!(turn.status["state"], "failed");
     assert_eq!(turn.requests(), [""; 0]);
-    assert!(turn.events().contains(&("executor_failed".into(), "gate".into())));
+    assert!(
+        turn.events()
+            .contains(&("executor_failed".into(), "gate".into()))
+    );
     bench.same_after_restart("root", &turn).await;
 }
 
@@ -358,12 +413,17 @@ async fn test_handler_and_output_errors_become_sdk_terminal_failures() {
 async fn test_rejected_activity_returns_only_safe_admission_metadata() -> Result<()> {
     let secret = "a very private text";
     let (mut bench, notes, _) = waiting(&i64::data_type()).await;
-    let turn = bench.answer("root", "approval", json!({"secret": secret})).await;
+    let turn = bench
+        .answer("root", "approval", json!({"secret": secret}))
+        .await;
     let result = bench.perform("root", turn.only()).await;
     assert!(!format!("{result:?}").contains(secret), "{result:?}");
     let turn = bench.feed("root", vec![result]).await;
     assert!(!turn.status.to_string().contains(secret));
-    assert_eq!((turn.requests(), notes.all()), (vec!["approval"], Vec::new()));
+    assert_eq!(
+        (turn.requests(), notes.all()),
+        (vec!["approval"], Vec::new())
+    );
     Ok(())
 }
 
@@ -404,7 +464,10 @@ async fn test_rejected_responses_do_not_spend_handler_convergence_budget() {
         assert_eq!((turn.requests(), &turn.end), (vec!["approval"], &None));
     }
     let turn = reply(&mut bench, &json!([7])).await;
-    assert_eq!((turn.texts().len(), kept.all()), (0, vec!["[7]".to_owned()]));
+    assert_eq!(
+        (turn.texts().len(), kept.all()),
+        (0, vec!["[7]".to_owned()])
+    );
     drop(notes);
 }
 
@@ -416,10 +479,16 @@ async fn test_invalid_reply_preserves_sibling_wait_and_ready_sibling_delivery() 
     bench.run("siblings", "root", json!("go")).await;
     let turn = bench.answer("root", "qA", json!(7)).await;
     let turn = bench.go_on("root", turn).await;
-    assert_eq!((turn.requests(), notes.all()), (vec!["qA", "qB"], Vec::new()));
+    assert_eq!(
+        (turn.requests(), notes.all()),
+        (vec!["qA", "qB"], Vec::new())
+    );
     let turn = bench.answer("root", "qB", json!("sibling")).await;
     let turn = bench.go_on("root", turn).await;
-    assert_eq!((turn.requests(), notes.all()), (vec!["qA"], vec!["qB=sibling".to_owned()]));
+    assert_eq!(
+        (turn.requests(), notes.all()),
+        (vec!["qA"], vec!["qB=sibling".to_owned()])
+    );
     let turn = bench.answer("root", "qA", json!("corrected")).await;
     bench.go_on("root", turn).await;
     let turn = bench.answer("root", "qC", json!("more")).await;

@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "The types of the interface make this impossible: an older schema has its own type without a writer, and a time is in UTC."
+tests = [
+  "durabletask/tests/test_delivery_transition.py::test_downgrading_to_an_individually_valid_legacy_snapshot_cannot_discard_receipts",
+  "durabletask/tests/test_delivery_transition.py::test_transition_rejects_non_datetime_and_naive_clocks",
+]

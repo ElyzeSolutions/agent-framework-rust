@@ -36,7 +36,11 @@ impl Board {
         let board = Self::default();
         for state in states {
             let mut cards = board.0.lock().unwrap();
-            cards.states.entry(state.id.clone()).or_default().push_back(state);
+            cards
+                .states
+                .entry(state.id.clone())
+                .or_default()
+                .push_back(state);
         }
         board
     }
@@ -106,7 +110,11 @@ impl Backend for Board {
         cards.looks += 1;
         let states = cards.states.get_mut(id);
         ready(states.and_then(|states| {
-            if states.len() > 1 { states.pop_front() } else { states.front().cloned() }
+            if states.len() > 1 {
+                states.pop_front()
+            } else {
+                states.front().cloned()
+            }
         }))
     }
 

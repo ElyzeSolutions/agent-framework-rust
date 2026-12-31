@@ -32,9 +32,22 @@ pub use parts::*;
 /// An action that the scheduler must do now.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Todo {
-    Activity { id: i32, name: String, input: Value },
-    Child { id: i32, name: String, instance: String, input: Value },
-    Agent { call: String, entity: String, input: Value },
+    Activity {
+        id: i32,
+        name: String,
+        input: Value,
+    },
+    Child {
+        id: i32,
+        name: String,
+        instance: String,
+        input: Value,
+    },
+    Agent {
+        call: String,
+        entity: String,
+        input: Value,
+    },
 }
 
 impl Todo {
@@ -48,7 +61,9 @@ impl Todo {
 
     pub fn input(&self) -> &Value {
         match self {
-            Self::Activity { input, .. } | Self::Child { input, .. } | Self::Agent { input, .. } => input,
+            Self::Activity { input, .. }
+            | Self::Child { input, .. }
+            | Self::Agent { input, .. } => input,
         }
     }
 }
@@ -77,7 +92,10 @@ impl Turn {
     /// The only action of the turn.
     pub fn only(&self) -> &Todo {
         let [todo] = &*self.todo else {
-            panic!("one action, and not {:?} with the end {:?}", self.todo, self.end);
+            panic!(
+                "one action, and not {:?} with the end {:?}",
+                self.todo, self.end
+            );
         };
         todo
     }
@@ -87,13 +105,20 @@ impl Turn {
         let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
         let events = self.status["events"].as_array().into_iter().flatten();
         let events = events.map(|shown| &shown["event"]);
-        events.map(|event| (text(&event["type"]), text(&event["executor_id"]))).collect()
+        events
+            .map(|event| (text(&event["type"]), text(&event["executor_id"])))
+            .collect()
     }
 
     /// The ids of the open requests.
     pub fn requests(&self) -> Vec<&str> {
-        let requests = self.status["pending_requests"].as_array().into_iter().flatten();
-        requests.filter_map(|request| request["request_id"].as_str()).collect()
+        let requests = self.status["pending_requests"]
+            .as_array()
+            .into_iter()
+            .flatten();
+        requests
+            .filter_map(|request| request["request_id"].as_str())
+            .collect()
     }
 
     /// The outputs of a run that ended well.
@@ -148,7 +173,8 @@ impl Bench {
     /// Starts a run as a client does.
     pub async fn start(&mut self, workflow: &str, instance: &str, input: Value) -> Turn {
         let input = json!({ "_durable_workflow_version": 2, "input": input });
-        self.start_as(&format!("dafx-{workflow}"), instance, None, &input).await
+        self.start_as(&format!("dafx-{workflow}"), instance, None, &input)
+            .await
     }
 
     /// Starts a run with this exact input.
@@ -249,8 +275,17 @@ impl Bench {
                     Err(Fault::Redeliver) => panic!("nobody stopped the worker"),
                 }
             }
-            Todo::Agent { call, entity, input } => self.ask(call, entity, input).await,
-            Todo::Child { id, name, instance: child, input } => {
+            Todo::Agent {
+                call,
+                entity,
+                input,
+            } => self.ask(call, entity, input).await,
+            Todo::Child {
+                id,
+                name,
+                instance: child,
+                input,
+            } => {
                 let turn = Box::pin(self.start_as(name, child, Some(instance), input)).await;
                 let turn = Box::pin(self.go_on(child, turn)).await;
                 child_ended(*id, &turn)
@@ -275,7 +310,14 @@ impl Bench {
         if let Some(state) = done.entity_state {
             self.entities.insert(entity.to_owned(), state);
         }
-        match done.results.into_iter().next().unwrap().result_type.unwrap() {
+        match done
+            .results
+            .into_iter()
+            .next()
+            .unwrap()
+            .result_type
+            .unwrap()
+        {
             ResultType::Success(done) => answered(call, done.result),
             ResultType::Failure(failure) => {
                 EventType::EntityOperationFailed(EntityOperationFailedEvent {

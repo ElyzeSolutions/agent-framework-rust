@@ -1,0 +1,10 @@
+[[exclude]]
+reason = "Python can have a second history provider that only writes into the same state. In this version the state keeps the conversation once."
+tests = [
+  "durabletask/tests/test_history_audit_ownership.py::test_single_audit_compatibility_does_not_relax_other_admission_guards",
+  "durabletask/tests/test_history_audit_ownership.py::test_durable_audit_is_admitted_and_keeps_exact_appends_and_final_annotations",
+  "durabletask/tests/test_history_audit_ownership.py::test_failure_before_or_after_audit_never_accepts_its_unselected_snapshot",
+  "durabletask/tests/test_history_audit_ownership.py::test_durable_audit_service_true_false_true_preserves_configuration_and_primary_authority",
+  "durabletask/tests/test_history_audit_ownership.py::test_ordinary_audit_preserves_primary_subset_and_service_ownership_transitions",
+  "durabletask/tests/test_history_audit_ownership.py::test_single_explicit_nonwriting_durable_primary_remains_available_for_client_owned_run",
+]

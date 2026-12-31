@@ -81,8 +81,17 @@ pub(crate) fn content_to_shared(content: Value) -> Result<Value> {
     Ok(target.into())
 }
 
+/// Who wrote a content.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Owner {
+    /// The saved answer of a turn.
+    Answer,
+    /// An entry of the conversation. The Python version keeps the properties of a content in the profile there.
+    Entry,
+}
+
 /// The JSON of the framework for a shared content that passed the check.
-pub(crate) fn content_to_core(content: &Value) -> Result<Value> {
+pub(crate) fn content_to_core(content: &Value, owner: Owner) -> Result<Value> {
     let source = object(content, "content")?;
     let kind = source
         .get("$type")
@@ -99,11 +108,15 @@ pub(crate) fn content_to_core(content: &Value) -> Result<Value> {
     let (core, _, names) = (KINDS.iter().find(|(_, shared, _)| *shared == kind))
         .ok_or_else(|| invalid("Unsupported shared content discriminator."))?;
     let mut target: JsonMap = unpack(source, names)?;
-    if target.contains_key("additional_properties") {
+    let own = target.get("additional_properties");
+    let has_own = own.is_some_and(Value::is_object);
+    if own.is_some() && (owner == Owner::Answer || !has_own) {
         return Err(invalid("Core field metadata cannot override known fields."));
     }
     // This field is open in the shared form, so it can be another value than an object.
-    if let Some(data @ Value::Object(_)) = source.get("extensionData") {
+    if let Some(data @ Value::Object(_)) = source.get("extensionData")
+        && !has_own
+    {
         target.insert("additional_properties".to_owned(), data.clone());
     }
     target.insert("type".to_owned(), (*core).into());

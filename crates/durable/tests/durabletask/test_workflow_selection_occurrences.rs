@@ -36,9 +36,13 @@ fn selection(client: &FakeClient, id: Option<&str>, copies: usize, is_reverse: b
             (_, false) => &[1],
         };
         let sources = sources.iter();
-        sources.flat_map(|place| std::iter::repeat_n(*place, copies)).collect()
+        sources
+            .flat_map(|place| std::iter::repeat_n(*place, copies))
+            .collect()
     });
-    let build = WorkflowBuilder::new(&seed).name("selection").output_from([&sink]);
+    let build = WorkflowBuilder::new(&seed)
+        .name("selection")
+        .output_from([&sink]);
     let build = build.fan_out(&seed, [&sink, &later]).edge(&later, &sink);
     build.build().unwrap()
 }
@@ -77,7 +81,11 @@ async fn test_known_selected_occurrences_are_not_redelivered_after_filtering() {
 fn again(id: &str, talk: Vec<Message>, times: usize) -> Executor {
     let run = move |_: String, ctx: Context<AgentExecutorResponse>| {
         for _ in 0..times {
-            ctx.send(answer_of("source", AgentResponse::new(talk.clone()), talk.clone()));
+            ctx.send(answer_of(
+                "source",
+                AgentResponse::new(talk.clone()),
+                talk.clone(),
+            ));
         }
         async { Ok(()) }
     };
@@ -99,7 +107,10 @@ async fn test_equal_new_emissions_never_share_selection_copy_receipts() {
         for (_, request) in &bench.asked {
             assert_eq!(different(wire_ids(request)), 2);
         }
-        let all = bench.asked.iter().flat_map(|(_, request)| wire_ids(request));
+        let all = bench
+            .asked
+            .iter()
+            .flat_map(|(_, request)| wire_ids(request));
         assert_eq!(different(all), 6);
     }
 }
@@ -133,7 +144,11 @@ async fn test_selection_copy_receipts_are_isolated_per_target() {
         build.fan_out(&seed, [&left, &right]).build().unwrap()
     });
     bench.run("targets", "root", json!("go")).await;
-    let ids: Vec<Vec<&str>> = bench.asked.iter().map(|(_, request)| wire_ids(request)).collect();
+    let ids: Vec<Vec<&str>> = bench
+        .asked
+        .iter()
+        .map(|(_, request)| wire_ids(request))
+        .collect();
     let [left, right] = &*ids else {
         panic!("two requests: {ids:?}");
     };
@@ -146,7 +161,10 @@ async fn test_selection_copy_receipts_are_isolated_per_target() {
 /// Joins the conversations of its sources.
 fn gather(id: &str) -> Executor {
     let run = |priors: Vec<AgentExecutorResponse>, ctx: Context<AgentExecutorResponse>| {
-        let talk = priors.into_iter().flat_map(|prior| prior.full_conversation).collect();
+        let talk = priors
+            .into_iter()
+            .flat_map(|prior| prior.full_conversation)
+            .collect();
         ctx.send(answer_of("join", AgentResponse::default(), talk));
         async { Ok(()) }
     };
@@ -170,7 +188,11 @@ async fn joined(is_first: bool, places: fn(usize) -> Vec<usize>) -> Vec<Value> {
         build.build().unwrap()
     });
     bench.run("branches", "root", json!("go")).await;
-    bench.asked.into_iter().map(|(_, request)| request).collect()
+    bench
+        .asked
+        .into_iter()
+        .map(|(_, request)| request)
+        .collect()
 }
 
 #[tokio::test]
@@ -185,7 +207,13 @@ async fn test_full_projection_of_shared_ancestor_copies_still_collapses_one_occu
 
 #[tokio::test]
 async fn test_registered_branch_join_does_not_redeliver_ancestor_when_one_slot_is_repeated() {
-    let places = |count| if count == 1 { vec![0, 0] } else { vec![0, 2, 0] };
+    let places = |count| {
+        if count == 1 {
+            vec![0, 0]
+        } else {
+            vec![0, 2, 0]
+        }
+    };
     let requests = joined(true, places).await;
     let [first, second] = &*requests else {
         panic!("two requests: {requests:?}");
@@ -198,7 +226,11 @@ async fn test_registered_branch_join_does_not_redeliver_ancestor_when_one_slot_i
 #[tokio::test]
 async fn test_adding_repetition_does_not_turn_inherited_branch_slots_into_new_emissions() {
     // The two copies of the branches are one message. Only the third one is new.
-    let requests = joined(true, |count| if count == 1 { vec![0] } else { vec![0, 2, 0] }).await;
+    let requests = joined(
+        true,
+        |count| if count == 1 { vec![0] } else { vec![0, 2, 0] },
+    )
+    .await;
     let [first, second] = &*requests else {
         panic!("two requests: {requests:?}");
     };
@@ -208,7 +240,14 @@ async fn test_adding_repetition_does_not_turn_inherited_branch_slots_into_new_em
 
 #[tokio::test]
 async fn test_branch_aliases_keep_shared_ancestry_but_explicit_repetitions_have_stable_ranks() {
-    let requests = joined(true, |count| if count == 1 { vec![0, 0] } else { vec![0, 0, 0] }).await;
+    let requests = joined(true, |count| {
+        if count == 1 {
+            vec![0, 0]
+        } else {
+            vec![0, 0, 0]
+        }
+    })
+    .await;
     let [first, second] = &*requests else {
         panic!("two requests: {requests:?}");
     };

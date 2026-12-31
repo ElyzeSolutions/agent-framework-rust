@@ -13,7 +13,9 @@ fn selecting(notes: &Notes, chosen: &'static [&'static str]) -> Workflow {
         assert_eq!(targets, ["target_a", "target_b"]);
         chosen.iter().map(|id| (*id).to_owned()).collect()
     });
-    let build = WorkflowBuilder::new(&source).name("routing").edge(&source, &other);
+    let build = WorkflowBuilder::new(&source)
+        .name("routing")
+        .edge(&source, &other);
     let build = build.fan_out_select(&source, [&left, &right], choose);
     build.build().unwrap()
 }
@@ -21,9 +23,7 @@ fn selecting(notes: &Notes, chosen: &'static [&'static str]) -> Workflow {
 mod test_selector_target_validation {
     use serde_json::json;
 
-    use super::{
-        Condition, Notes, Switch, WorkflowBuilder, emitter, noted, selecting,
-    };
+    use super::{Condition, Notes, Switch, WorkflowBuilder, emitter, noted, selecting};
     use crate::bench::{Bench, both};
 
     #[tokio::test]
@@ -37,7 +37,10 @@ mod test_selector_target_validation {
         ];
         for chosen in wrong {
             let notes = Notes::default();
-            let core = selecting(&notes, chosen).run("go".to_owned()).await.unwrap_err();
+            let core = selecting(&notes, chosen)
+                .run("go".to_owned())
+                .await
+                .unwrap_err();
             let mut bench = Bench::new(move || selecting(&notes, chosen));
             let turn = bench.run("routing", "root", json!("go")).await;
             assert_eq!(turn.failure(), core.to_string());
@@ -82,7 +85,9 @@ mod test_selector_target_validation {
             });
             let switch = Switch::new().case(never, &noted("target_a", notes));
             let switch = switch.otherwise(&noted("target_b", notes));
-            let build = WorkflowBuilder::new(&source).name("routing").edge(&source, &other);
+            let build = WorkflowBuilder::new(&source)
+                .name("routing")
+                .edge(&source, &other);
             build.switch(&other, switch).build().unwrap()
         };
         let (notes, ..) = both(make).await;

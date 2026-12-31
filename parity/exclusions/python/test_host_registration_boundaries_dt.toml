@@ -1,0 +1,25 @@
+[[exclude]]
+reason = "The test checks that a list in the test file has each field of a Python class."
+tests = [
+  "durabletask/tests/test_host_registration_boundaries_dt.py::test_shared_configuration_cases_cover_every_setting_field",
+]
+
+[[exclude]]
+reason = "Python copies the agent and puts its own history into the copy, so it must check that a copy works. This version never copies or changes the agent of the program."
+tests = [
+  "durabletask/tests/test_host_registration_boundaries_dt.py::test_actual_adapter_preparation_fails_during_registration",
+  "durabletask/tests/test_host_registration_boundaries_dt.py::test_dry_preparation_preserves_original_agent_and_provider_configuration",
+  "durabletask/tests/test_host_registration_boundaries_dt.py::test_uncopyable_unresolved_durable_provider_fails_at_registration",
+]
+
+[[exclude]]
+reason = "A Python worker gives each name to another library at once, and that call can fail in the middle. Here the names go into one list, and nothing of another library runs before the worker starts."
+tests = [
+  "durabletask/tests/test_host_registration_boundaries_dt.py::test_standalone_native_failure_also_blocks_reuse_and_start",
+]
+
+[[exclude]]
+reason = "Python asks the worker for the limit of its backend, and some workers do not know it. Here an agent always has a limit, and the program can set another one."
+tests = [
+  "durabletask/tests/test_host_registration_boundaries_dt.py::test_generic_grpc_worker_does_not_imply_a_dts_budget",
+]

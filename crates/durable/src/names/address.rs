@@ -3,6 +3,7 @@
 use std::fmt;
 
 use agent_framework_core::types::Result;
+use durabletask::EntityId;
 
 use crate::invalid;
 
@@ -98,6 +99,17 @@ impl AgentSessionId {
         self
     }
 
+    /// The address, when it is one of this agent. The scheduler does not look at the case of a name.
+    pub(crate) fn checked_for(self, agent: &str) -> Result<Self> {
+        if self.name.to_lowercase() == agent.to_lowercase() {
+            return Ok(self);
+        }
+        Err(invalid(format!(
+            "The session belongs to the agent '{}' and not to '{agent}'. Two agents cannot use one session.",
+            self.name
+        )))
+    }
+
     /// The name of the entity in the scheduler.
     ///
     /// # Errors
@@ -105,6 +117,17 @@ impl AgentSessionId {
     /// The agent has no name.
     pub fn entity_name(&self) -> Result<String> {
         self.version.name(&self.name)
+    }
+
+    /// The entity in the scheduler.
+    ///
+    /// # Errors
+    ///
+    /// The agent has no name, or a name with an `@`.
+    pub fn entity(&self) -> Result<EntityId> {
+        let name = self.entity_name()?;
+        EntityId::new(&name, &self.key)
+            .map_err(|_| invalid("The name of a durable agent must have no '@'."))
     }
 
     /// Reads an address.

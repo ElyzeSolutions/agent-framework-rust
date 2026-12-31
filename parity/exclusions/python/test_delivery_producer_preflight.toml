@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "Every value in an answer is JSON already."
+tests = [
+  "durabletask/tests/test_delivery_producer_preflight.py::test_staging_rejects_live_extra_before_calling_its_serializer",
+]

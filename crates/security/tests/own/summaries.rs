@@ -8,7 +8,7 @@ use agent_framework_compaction::{
 };
 use agent_framework_core::types::ChatResponse;
 use agent_framework_core::{Compaction, CompactionStrategy, History, Session, keys};
-use agent_framework_security::{Integrity, Label};
+use agent_framework_security::{Integrity, Label, LabelTracker, PolicyEnforcer, SecureAgent};
 use agent_framework_testkit::{FakeClient, contents, reloaded, say};
 use serde_json::{Value, json};
 
@@ -23,11 +23,18 @@ enum Maker {
     LastCall,
     /// The compaction of the stored history after the run.
     AfterRun,
-    /// The same, with a text that a model writes.
+    /// The same, and the history gets the messages after each call of the model.
+    AfterEachCall,
+    /// The same as after the run, with a text that a model writes.
     ModelAfterRun,
 }
 
-const MAKERS: [Maker; 3] = [Maker::LastCall, Maker::AfterRun, Maker::ModelAfterRun];
+const MAKERS: [Maker; 4] = [
+    Maker::LastCall,
+    Maker::AfterRun,
+    Maker::AfterEachCall,
+    Maker::ModelAfterRun,
+];
 
 impl Maker {
     fn add_to(self, agent: ChatAgentBuilder) -> ChatAgentBuilder {
@@ -44,6 +51,7 @@ impl Maker {
                 ..Compaction::default()
             }),
             Self::AfterRun => agent.provider(after(of_results())),
+            Self::AfterEachCall => agent.provider(after(of_results())).save_each_call(true),
             Self::ModelAfterRun => {
                 let model = FakeClient::new([say(DIGEST), say(DIGEST)]);
                 let strategy = SummarizationStrategy::new(Arc::new(model));
@@ -56,23 +64,27 @@ impl Maker {
     /// A text of the summary that no other message has.
     const fn mark(self) -> &'static str {
         match self {
-            Self::LastCall | Self::AfterRun => "[Tool results:",
+            Self::LastCall | Self::AfterRun | Self::AfterEachCall => "[Tool results:",
             Self::ModelAfterRun => DIGEST,
         }
     }
 }
 
-/// A conversation whose first run called this tool, and whose history has a summary of it.
+/// A conversation whose first run called this tool, and whose history has a summary of it. The second run is there because the history
+/// gets the messages of a run after the compaction of the history.
 async fn after_a_summary(maker: Maker, policy: Value, next: Vec<ChatResponse>) -> Talk {
     let (reads, _) = tool("reads", policy, "the text of the tool");
-    let mut client = FakeClient::new([calls("reads", json!({})), say("read")]);
+    let mut client = FakeClient::new([calls("reads", json!({})), say("read"), say("fine")]);
     for answer in next {
         client = client.then(answer);
     }
-    let talk = Talk::new(client).tool(&reads);
+    // The model reads the text of a stranger itself.
+    let secure = SecureAgent::new(LabelTracker::new().show_untrusted(), PolicyEnforcer::new());
+    let talk = Talk::with(client, secure).tool(&reads);
     let talk =
         talk.build(|agent| maker.add_to(agent.provider(History::new(SessionHistory::new()))));
     talk.say("one").await;
+    talk.say("more").await;
     talk
 }
 

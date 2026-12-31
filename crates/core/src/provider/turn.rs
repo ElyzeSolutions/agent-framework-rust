@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use agent_framework_types::{AgentResponse, JsonMap, Message};
+use agent_framework_types::{AgentResponse, JsonMap, Message, Result};
 use serde_json::{Value, json};
 
 use crate::middleware::{ChatContext, Middleware, MiddlewareSet, ToolCall, ToolGate};
@@ -46,6 +46,12 @@ pub struct Turn {
 
 /// A message, and the id of the provider that gave it.
 type NamedMessage = (Arc<str>, Arc<Message>);
+
+type OnSummary = dyn Fn(&FinishedTurn, &Message, &[Arc<Message>]) -> Result<()> + Send + Sync;
+
+/// Who wants to hear of the summaries in a stored history. It is in the values of the run, so it is there at the end too.
+#[derive(Clone, Default)]
+struct SummaryListeners(Vec<Arc<OnSummary>>);
 
 impl Turn {
     /// The messages of the providers so far, each list with the id of its provider. After compaction a provider can have several
@@ -121,6 +127,22 @@ impl Turn {
         self.replaced.get(&key).map(Vec::as_slice)
     }
 
+    /// Asks to hear of each summary that a provider writes into the stored history after this run. The function gets the summary as the
+    /// next run loads it, and the messages that it takes the place of. A message in a store can say this about itself, but nobody knows if
+    /// that is true.
+    pub fn on_stored_summary(
+        &mut self,
+        listener: impl Fn(&FinishedTurn, &Message, &[Arc<Message>]) -> Result<()>
+        + Send
+        + Sync
+        + 'static,
+    ) {
+        let known = self.values.get::<SummaryListeners>().cloned();
+        let mut all = known.unwrap_or_default();
+        all.0.push(Arc::new(listener));
+        self.values.typed_mut().insert(all);
+    }
+
     /// Adds instructions.
     pub fn add_instructions(&mut self, instructions: impl Into<Instructions>) {
         self.instructions.push(instructions.into());
@@ -180,6 +202,20 @@ pub struct FinishedTurn {
     pub input: Vec<Message>,
     /// The answer.
     pub answer: AgentResponse,
+}
+
+impl FinishedTurn {
+    /// Says that the stored history has a new summary, and which messages it takes the place of. A provider that compacts the history
+    /// after a run calls it.
+    ///
+    /// # Errors
+    ///
+    /// Somebody who [listens](Turn::on_stored_summary) could not take it.
+    pub fn stored_summary(&self, summary: &Message, originals: &[Arc<Message>]) -> Result<()> {
+        let listeners = self.values.get::<SummaryListeners>();
+        let mut listeners = listeners.into_iter().flat_map(|all| &all.0);
+        listeners.try_for_each(|listener| listener(self, summary, originals))
+    }
 }
 
 /// Says where a message comes from. A mark that the message has already stays, and gets only what is missing.

@@ -201,8 +201,13 @@ impl Desk<'_> {
                 continue;
             }
             let shown = shown_arguments(&approval);
-            let is_hosted = approval.question.server_label.is_some();
-            let said = payload::read(&answer.payload, id, &shown, is_hosted)?;
+            let asked = payload::Asked {
+                id,
+                arguments: &shown,
+                forced: &approval.question.forced_arguments,
+                is_hosted: approval.question.server_label.is_some(),
+            };
+            let said = payload::read(&answer.payload, &asked)?;
             decisions.push(Decision {
                 interrupt_id: id.clone(),
                 is_yes: said.is_yes,
@@ -247,7 +252,7 @@ impl Desk<'_> {
     }
 }
 
-/// The arguments that the person saw. A later answer must be compared with them, not with the ones that the person made.
+/// The arguments of the question. A later answer must be compared with them, not with the ones that the person made.
 fn shown_arguments(approval: &Approval) -> String {
     let decision = approval
         .decision

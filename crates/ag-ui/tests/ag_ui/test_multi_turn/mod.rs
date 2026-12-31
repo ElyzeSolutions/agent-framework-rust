@@ -1,6 +1,7 @@
 //! Two turns: the client sends back what it got.
 
 mod service;
+mod workflow;
 
 use agent_framework_ag_ui::{AgUiAgent, PredictState};
 

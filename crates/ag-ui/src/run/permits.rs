@@ -9,7 +9,9 @@ use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Content, Error, ErrorKind};
 use agent_framework_core::{ChatContext, Halt, MiddlewareSet, ToolCall, ToolError, from_fn};
 
-use crate::approvals::{Approval, ApprovalOwner, ApprovalStatus, ApprovalStore, Permit};
+use crate::approvals::{
+    Approval, ApprovalId, ApprovalOwner, ApprovalStatus, ApprovalStore, Permit,
+};
 
 /// One permission, and the ids under which the agent knows its call.
 struct Held {
@@ -43,6 +45,16 @@ struct Shared {
     refused: Mutex<Vec<String>>,
     /// What the middleware of the run saw.
     seen: Mutex<Seen>,
+    beside: Mutex<Beside>,
+}
+
+/// The calls that waited beside the approved ones.
+#[derive(Default)]
+struct Beside {
+    /// The approval that keeps their results.
+    keeper: Option<ApprovalId>,
+    /// Results from before the end of the approved call.
+    early: Vec<Content>,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -75,6 +87,7 @@ impl Permits {
             open: Mutex::default(),
             refused: Mutex::default(),
             seen: Mutex::default(),
+            beside: Mutex::default(),
         }))
     }
 
@@ -187,6 +200,15 @@ impl Permits {
         } else {
             Settled::Refused
         })
+    }
+
+    /// Keeps the result of a call that waited beside the approved ones, so that the same yes shows it again.
+    pub(super) fn keep_beside(&self, content: &Content) {
+        let mut beside = lock(&self.0.beside);
+        match beside.keeper {
+            Some(keeper) => self.0.store.add_result(keeper, content.detached()),
+            None => beside.early.push(content.detached()),
+        }
     }
 
     /// The response of the person to the call with this result.
@@ -342,6 +364,14 @@ impl Shared {
         if let Err(error) = self.store.settle(&held.permit, vec![content.detached()]) {
             tracing::warn!(error = %log_text(&error), "the result of an approved call was not kept");
             self.store.recover(&held.permit);
+            return;
+        }
+        if held.is_yes {
+            let mut beside = lock(&self.beside);
+            let keeper = *beside.keeper.get_or_insert(held.permit.approval);
+            for result in beside.early.drain(..) {
+                self.store.add_result(keeper, result);
+            }
         }
     }
 }

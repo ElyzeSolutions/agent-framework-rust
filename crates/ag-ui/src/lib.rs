@@ -6,11 +6,14 @@
 //! - [`AgUiAgent`]: runs an agent for one request and gives the events.
 //! - [`Endpoint`]: the address of such an agent. The feature `axum` makes a route of it.
 //! - [`AgUiChatClient`]: a server of AG-UI as the model of an agent.
+//! - `AgUiWorkflow` with the feature `workflows`: the same for a workflow.
 //! - [`Event`] and [`RunInput`]: the types of the protocol.
 //! - [`messages_from_json`] and [`messages_to_json`]: messages of the protocol and of the framework.
+//! - [`A2ui`]: surfaces with cards, forms and lists that a model designs for the screen.
 //! - [`EventWriter`]: from the contents of an answer to events.
 //! - [`state_update`]: the answer of a tool that changes the state on the screen.
 
+mod a2ui;
 mod approvals;
 mod client;
 mod emit;
@@ -18,6 +21,7 @@ mod endpoint;
 mod ids;
 mod json;
 mod messages;
+mod ownership;
 mod predict;
 mod protocol;
 mod resume;
@@ -25,7 +29,13 @@ mod run;
 mod snapshots;
 mod state;
 mod tools;
+#[cfg(feature = "workflows")]
+mod workflow;
 
+pub use a2ui::{
+    A2UI_SCHEMA_CONTEXT, A2ui, A2uiAgent, A2uiAttempt, A2uiContext, A2uiGuidelines, A2uiProblem,
+    check_a2ui_components,
+};
 pub use approvals::{
     Approval, ApprovalError, ApprovalId, ApprovalOutcome, ApprovalOwner, ApprovalStatus,
     ApprovalStore, ApprovalThread, Decided, Decision, NewApproval, Permit, QuestionState,
@@ -56,6 +66,10 @@ pub use state::{
     state_of_arguments, state_update,
 };
 pub use tools::{run_tools, tools_from_json, tools_to_json};
+#[cfg(feature = "workflows")]
+pub use workflow::{
+    AgUiWorkflow, WorkflowWriter, workflow_contents, workflow_interrupt, workflow_response,
+};
 
 /// The example of the README compiles.
 #[cfg(doctest)]

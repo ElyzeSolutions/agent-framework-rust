@@ -7,26 +7,26 @@ use crate::json::read_object;
 use crate::resume::ResumeProblem;
 
 /// The codes for answers to approvals.
-pub(super) const INVALID: &str = "APPROVAL_RESUME_INVALID";
+pub(crate) const INVALID: &str = "APPROVAL_RESUME_INVALID";
 const INVALID_RESPONSE: &str = "APPROVAL_RESUME_INVALID_RESPONSE";
 
 /// One decision that fits to its question.
 #[derive(Debug)]
-pub(super) struct Said {
-    pub(super) is_yes: bool,
+pub(crate) struct Said {
+    pub(crate) is_yes: bool,
     /// All arguments of the call, with the changes of the person.
-    pub(super) arguments: JsonMap,
+    pub(crate) arguments: JsonMap,
 }
 
 impl Said {
     /// The arguments as sorted JSON without spaces.
-    pub(super) fn canonical(&self) -> String {
+    pub(crate) fn canonical(&self) -> String {
         canonical(&self.arguments)
     }
 }
 
 /// Sorted JSON without spaces. Two calls with the same arguments give the same text.
-pub(super) fn canonical(arguments: &JsonMap) -> String {
+pub(crate) fn canonical(arguments: &JsonMap) -> String {
     let mut text = String::new();
     write_object(&mut text, arguments);
     text
@@ -64,13 +64,20 @@ fn write_value(text: &mut String, value: &Value) {
     }
 }
 
-/// Reads the answer to one question. `original` are the arguments that the person saw.
-pub(super) fn read(
-    payload: &Value,
-    id: &str,
-    original: &str,
-    is_hosted: bool,
-) -> Result<Said, ResumeProblem> {
+/// What the server knows about the call in a question.
+pub(crate) struct Asked<'a> {
+    pub(crate) id: &'a str,
+    /// The arguments of the model.
+    pub(crate) arguments: &'a str,
+    /// The names of the arguments that the program sets. The person saw a text in place of their values.
+    pub(crate) forced: &'a [String],
+    pub(crate) is_hosted: bool,
+}
+
+/// Reads the answer to one question. An argument that the program sets keeps the value of the model, which nobody uses. A client that sends
+/// one is refused.
+pub(crate) fn read(payload: &Value, asked: &Asked<'_>) -> Result<Said, ResumeProblem> {
+    let Asked { id, is_hosted, .. } = *asked;
     let refuse = |text: String, code| {
         Err(ResumeProblem {
             message: text,
@@ -88,7 +95,13 @@ pub(super) fn read(
             INVALID,
         );
     };
-    let mut arguments: JsonMap = serde_json::from_str(original).unwrap_or_default();
+    let mut arguments: JsonMap = serde_json::from_str(asked.arguments).unwrap_or_default();
+    let mut forced = JsonMap::new();
+    for name in asked.forced {
+        if let Some((name, value)) = arguments.remove_entry(name) {
+            forced.insert(name, value);
+        }
+    }
     let whole = payload.remove("editedArgs").filter(|it| !it.is_null());
     let changed = match whole {
         None => payload,
@@ -138,6 +151,7 @@ pub(super) fn read(
         }
         arguments.insert(name, value);
     }
+    arguments.extend(forced);
     Ok(Said { is_yes, arguments })
 }
 

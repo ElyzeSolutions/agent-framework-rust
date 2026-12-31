@@ -12,8 +12,8 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use agent_framework_core::Agent;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_core::{Agent, Owner};
 use serde_json::json;
 use tokio::sync::Mutex;
 use tracing::Span;
@@ -71,6 +71,9 @@ struct Inner {
     nested: Option<Workflow>,
     forget: Vec<build::Forget>,
     agent: Option<Arc<dyn Agent>>,
+    session: Option<build::FindSession>,
+    /// To whom the conversation of the agent belongs.
+    owner: Owner,
     lock: Mutex<()>,
     /// A host has it for one request.
     is_reserved: AtomicBool,
@@ -184,6 +187,13 @@ impl Executor {
     #[must_use]
     pub fn agent(&self) -> Option<&Arc<dyn Agent>> {
         self.0.agent.as_ref()
+    }
+
+    /// The marks of what an agent executor keeps: its own memory, and its session, which others can have too.
+    pub(crate) fn owners(&self) -> Vec<Owner> {
+        let session = self.0.session.as_ref().map(|find| find().owner().clone());
+        let own = self.0.agent.is_some().then(|| self.0.owner.clone());
+        own.into_iter().chain(session).collect()
     }
 
     /// Takes the executor for one request. False when somebody has it already.

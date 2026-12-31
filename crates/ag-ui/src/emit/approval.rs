@@ -41,15 +41,13 @@ pub(crate) fn is_hosted(call: &Content) -> bool {
             .is_some_and(|label| !label.is_empty())
 }
 
-/// Takes the way out to replace all arguments at once: a person cannot write the ones of the program. Each other one can still change
-/// alone.
-fn without_whole_form(interrupt: &mut JsonMap) {
-    let fields = interrupt
-        .get_mut("responseSchema")
-        .and_then(|schema| schema.get_mut("properties"));
-    if let Some(fields) = fields.and_then(Value::as_object_mut) {
-        fields.remove("editedArgs");
+/// The arguments that a person can change: all without the ones that the program sets.
+pub(crate) fn own_arguments(request: &Content, arguments: &JsonMap) -> JsonMap {
+    let mut own = arguments.clone();
+    for name in request.forced_arguments() {
+        own.remove(name);
     }
+    own
 }
 
 impl EventWriter {
@@ -66,12 +64,7 @@ impl EventWriter {
             return;
         };
         let arguments = call.arguments_map();
-        let mut own = arguments.clone();
-        let mut has_forced = false;
-        for name in content.forced_arguments() {
-            own.remove(name);
-            has_forced = true;
-        }
+        let own = own_arguments(content, &arguments);
         let predicted = self.prediction.values_of(&call.name, &own);
         if !predicted.is_empty() {
             self.state.extend(predicted);
@@ -91,11 +84,7 @@ impl EventWriter {
         if let Some(id) = id {
             // The service checks its own arguments, so nobody can change them here.
             let known = (!is_hosted(&request.function_call)).then_some(&own);
-            let mut interrupt = approval_interrupt(&id, call, known);
-            if has_forced {
-                without_whole_form(&mut interrupt);
-            }
-            self.interrupts.push(interrupt);
+            self.interrupts.push(approval_interrupt(&id, call, known));
         }
         if self.confirms {
             self.write_question(call, &arguments, events);

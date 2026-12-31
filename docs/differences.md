@@ -49,6 +49,65 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - With `Conversation::Service` the client never gets the id of the conversation at the service. It gets an id of the server.
 - An answer that is longer than 256 MiB ends in the client with an error. `max_answer` changes the limit. Python has none.
 
+### Runs, approvals and snapshots
+
+- Two tools with one name are an error, also when one is of the server and one of the client. In Python the one of the server wins.
+- A question about a call shows "set by the program" for an argument of `ToolSpec::forced_arguments`, also in a workflow. The person can
+  change the other arguments, one by one or all with `editedArgs`. An answer that has such an argument is refused. The events
+  `TOOL_CALL_ARGS` go out before the question, and they have the value that the model wrote. The server never uses this value.
+- A decision with `tool_approval` (yes to later calls too) counts in a workflow only when a person sends it. One in the question itself does
+  not count.
+- AG-UI runs no tools itself. An approved call goes back into the run of the agent, with its middleware. A call beside it that needed no
+  approval waits too, because the run stops at the question.
+- An approval ends only a call that this run opened. A result goes to the newest call of its id that has none. In Python an id that comes
+  back in a later turn can get the result of the old one.
+- A question is saved before the client sees it, and the snapshot before `MESSAGES_SNAPSHOT` goes out. A person can answer at once.
+- Approvals of a session that nobody uses are forgotten after 7 days.
+- The state for the model keeps letters that are not ASCII. Python writes them as `\u....`.
+- A partial text of a predicted state can have escaped quotes. Python cuts the text at the first one.
+- An error in the stream has the kind of the error (`ErrorKind`) as its code, and no text of a provider.
+
+### Endpoint
+
+- The function for the scope and the layers of the program are in place of the dependencies of FastAPI.
+- A body above 32 MiB is a 413, and a body that is not JSON by its content type is a 415. Python has no limits.
+- A detached run whose reader takes nothing for 60 seconds goes on without the reader. Python waits.
+- The last event of a run comes when the thread is free again, so the next request gets no 409.
+
+### Client
+
+- The client sends `threadId` and `runId` in camel case, as the protocol says. Python sends snake case.
+- When a stream breaks after a call for a tool of the client, the answer is an error and nobody runs the tool.
+- An event that is not JSON is left out. The log has its length and not its text.
+
+### Workflows
+
+- `RUN_ERROR` is the last event. In Python more events can follow.
+- A second request for a workflow that still runs gets `WORKFLOW_BUSY`. In Python both runs meet in one workflow.
+- After a run that a client cut or that failed, the messages inside the workflow are gone, and its open questions come again with the next
+  request. In Python the next run takes the old messages too.
+- When the client only cancels questions, the outputs and the new questions of the workflow are shown. Python drops them.
+- A workflow can also be served as an agent. When the client cancels its question, a question that comes up after that is taken back too,
+  because nobody sees it. In Python it stays open, and the next message of the person fails.
+- An executor cannot send `RUN_STARTED` or `RUN_FINISHED`.
+- The workflow of a thread is forgotten after 7 days without use, and the oldest goes when a scope has more than 1,000. Python keeps all.
+- The reason of an error is in the log only when the workflow has `sensitive_data(true)`. The client gets the code and a general text.
+- A client that brings an own checkpoint cannot throw away an open question of another thread in a shared workflow. It gets
+  `WORKFLOW_RESUME_NOT_FOUND`.
+- An instruction (`system`) in an answer to a question is refused.
+
+### Surfaces (A2UI)
+
+- The program names the model that designs a surface. Python takes the client of the agent.
+- `generate_a2ui` is a normal tool of the run. It waits for the tools before it. Python has an own loop for it, and a second one for agents
+  that do not run their tools. An agent that leaves its calls to the caller makes no surfaces in Rust.
+- When a tool ends the run, or when an exact limit is reached, the call for the surface gets a result that says so. In Python it stays
+  without a result, and the next request to the model has an open call.
+- The catalog that the program names always wins over the one of the client.
+- When the model for the surface fails, the model of the agent and the client read only that it failed. Python gives them the error text.
+- More than one result in one tool message is read. Python reads the first one, so it can miss the surface that must change.
+- The check reports at most 20 circles.
+
 ## OpenAI client
 
 - An output item or a part of a message with an unknown type stays in its place as an unknown content. The next request sends the item

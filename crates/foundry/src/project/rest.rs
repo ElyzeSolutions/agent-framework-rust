@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_openai::response::{ServiceError, service_error};
-use agent_framework_transport::{TransportError, TransportRequest};
+use agent_framework_transport::{Transport, TransportError, TransportRequest};
 use http::header::{ACCEPT, CONTENT_TYPE};
 use http::{HeaderName, HeaderValue, Method};
 use serde_json::Value;
@@ -22,37 +22,48 @@ impl FoundryProject {
         body: Option<&Value>,
         headers: &[(&'static str, &'static str)],
     ) -> Result<Value> {
-        let bytes = body.map(serde_json::to_vec).transpose()?;
-        let json = HeaderValue::from_static("application/json");
-        let mut request = TransportRequest::new(method, path, bytes.unwrap_or_default());
-        if body.is_some() {
-            request.headers.insert(CONTENT_TYPE, json.clone());
-        }
-        request.headers.insert(ACCEPT, json);
-        for (name, value) in headers {
-            let name = HeaderName::from_static(name);
-            let value = HeaderValue::from_static(value);
-            request.headers.insert(name, value);
-        }
-        let answer = self.0.transport.send(request).await.map_err(no_answer)?;
-        let body = answer.body.read(LONGEST_BODY).await.map_err(no_answer);
-        if !answer.status.is_success() {
-            let body = body.unwrap_or_default();
-            return Err(refused(&service_error(
-                answer.status,
-                &answer.headers,
-                &body,
-            )));
-        }
-        let body = body?;
-        if body.is_empty() {
-            return Ok(Value::Null);
-        }
-        serde_json::from_slice(&body).map_err(|error| {
-            let text = "The Foundry project answered with something that is not JSON.";
-            Error::new(ErrorKind::Integration, text).with_source(error)
-        })
+        call(&*self.0.transport, method, path, body, headers).await
     }
+}
+
+/// Sends one request over this connection. An empty answer is `null`.
+pub(crate) async fn call(
+    transport: &dyn Transport,
+    method: Method,
+    path: &str,
+    body: Option<&Value>,
+    headers: &[(&'static str, &'static str)],
+) -> Result<Value> {
+    let bytes = body.map(serde_json::to_vec).transpose()?;
+    let json = HeaderValue::from_static("application/json");
+    let mut request = TransportRequest::new(method, path, bytes.unwrap_or_default());
+    if body.is_some() {
+        request.headers.insert(CONTENT_TYPE, json.clone());
+    }
+    request.headers.insert(ACCEPT, json);
+    for (name, value) in headers {
+        let name = HeaderName::from_static(name);
+        let value = HeaderValue::from_static(value);
+        request.headers.insert(name, value);
+    }
+    let answer = transport.send(request).await.map_err(no_answer)?;
+    let body = answer.body.read(LONGEST_BODY).await.map_err(no_answer);
+    if !answer.status.is_success() {
+        let body = body.unwrap_or_default();
+        return Err(refused(&service_error(
+            answer.status,
+            &answer.headers,
+            &body,
+        )));
+    }
+    let body = body?;
+    if body.is_empty() {
+        return Ok(Value::Null);
+    }
+    serde_json::from_slice(&body).map_err(|error| {
+        let text = "The Foundry project answered with something that is not JSON.";
+        Error::new(ErrorKind::Integration, text).with_source(error)
+    })
 }
 
 fn no_answer(error: TransportError) -> Error {

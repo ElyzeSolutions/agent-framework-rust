@@ -5,18 +5,25 @@
     reason = "helpers take the result of `json!`, and a reference at each call says nothing"
 )]
 
+#[path = "../common/agents.rs"]
+#[expect(dead_code, reason = "the tests of Python use more of it")]
+mod agents;
 mod ai_project_client_extensions_tests;
 #[path = "../../../openai/tests/common/answers.rs"]
 #[expect(dead_code, reason = "the tests of the crate openai use more of it")]
 mod answers;
+mod client_headers_extensions_tests;
 mod feature_usage_user_agent_policy_tests;
 #[path = "../common/foundry.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod foundry;
+mod foundry_agent_tests;
 mod foundry_ai_tool_tests;
 mod foundry_chat_client_tests;
 mod foundry_feature_usage_activation_tests;
+mod foundry_hosted_request_tests;
 mod project_responses_client_extensions_tests;
 #[path = "../../../openai/tests/common/requests.rs"]
 #[expect(dead_code, reason = "the tests of the crate openai use more of it")]
 mod requests;
+mod served_model_policy_tests;

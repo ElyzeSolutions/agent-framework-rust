@@ -3,6 +3,9 @@
 /// The chat client.
 pub(crate) const CHAT_CLIENT: u8 = 48;
 
+/// The client of an agent of the service.
+pub(crate) const AGENT: u8 = 49;
+
 /// Only these hosts, and the hosts below them, get the usage token.
 pub(crate) const HOSTS: [&str; 3] = [
     "inference.ai.azure.com",

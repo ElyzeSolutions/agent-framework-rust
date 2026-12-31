@@ -5,6 +5,9 @@
     reason = "helpers take the result of `json!`, and a reference at each call says nothing"
 )]
 
+#[path = "../common/agents.rs"]
+#[expect(dead_code, reason = "the tests of Python use more of it")]
+mod agents;
 #[path = "../../../openai/tests/common/answers.rs"]
 #[expect(dead_code, reason = "the tests of the crate openai use more of it")]
 mod answers;

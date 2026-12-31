@@ -15,6 +15,8 @@ use crate::consent;
 /// Reads one answer of Foundry.
 #[derive(Default)]
 pub(crate) struct FoundryHook {
+    /// An agent of the service keeps its reasoning itself, so no request gives it back.
+    leaves_reasoning: bool,
     /// The requests for a consent that are out already, by their id. A stream can say the same one three times.
     seen: Mutex<HashSet<String>>,
 }
@@ -50,6 +52,14 @@ fn kind(item: &Value) -> Option<&str> {
 }
 
 impl FoundryHook {
+    /// For answers whose reasoning never goes back.
+    pub(crate) fn without_reasoning() -> Self {
+        Self {
+            leaves_reasoning: true,
+            ..Self::default()
+        }
+    }
+
     /// The content for a request that is not out yet.
     fn consent(&self, source: &Value) -> Option<Content> {
         let content = consent::content(source)?;
@@ -87,7 +97,7 @@ impl AnswerHook for FoundryHook {
                 let content = item.and_then(|item| self.consent(&item));
                 update.contents.extend(content);
             }
-            Some("response.output_item.done") => {
+            Some("response.output_item.done") if !self.leaves_reasoning => {
                 if let Some(item) = item() {
                     reasoning::keep_one(&item, &mut update.contents);
                 }
@@ -98,7 +108,8 @@ impl AnswerHook for FoundryHook {
     }
 
     fn answer(&self, body: &RawJson, answer: &mut ChatResponse) -> Result<()> {
-        if let Ok(WithOutput { output }) = body.read()
+        if !self.leaves_reasoning
+            && let Ok(WithOutput { output }) = body.read()
             && let Value::Array(items) = output
         {
             reasoning::keep(&items, &mut answer.messages);

@@ -13,6 +13,8 @@ use agent_framework_openai::client::OpenAiChatClient;
 use agent_framework_openai::request::RequestBody;
 
 pub use builder::FoundryChatClientBuilder;
+pub(crate) use dialect::clean_include;
+pub(crate) use hook::FoundryHook;
 
 use crate::features;
 use crate::project::FoundryProject;
@@ -78,7 +80,7 @@ impl FoundryChatClient {
 }
 
 /// The part of a project with the API of the models.
-const FOLDER: &str = "openai/v1/";
+pub(crate) const FOLDER: &str = "openai/v1/";
 
 impl ChatClient for FoundryChatClient {
     fn info(&self) -> &ClientInfo {

@@ -17,6 +17,7 @@ default = ["reqwest"]
 reqwest = ["agent-framework-rust-transport/reqwest", "agent-framework-rust-openai/reqwest"]
 
 [dependencies]
+agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
 agent-framework-rust-openai = { path = "../openai", version = "0.1.0", default-features = false }
 agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
@@ -28,7 +29,6 @@ tokio = { workspace = true, features = ["sync"] }
 tracing.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-agent.workspace = true
 agent-framework-rust-testkit.workspace = true
 bytes.workspace = true
 futures-util.workspace = true

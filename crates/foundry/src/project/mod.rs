@@ -16,6 +16,7 @@ use serde_json::Value;
 
 pub use builder::FoundryProjectBuilder;
 pub(crate) use builder::{setting, settings, wrong};
+pub(crate) use rest::call;
 pub use token::{AccessToken, CachedCredential, TokenSource};
 pub(crate) use wire::Route;
 

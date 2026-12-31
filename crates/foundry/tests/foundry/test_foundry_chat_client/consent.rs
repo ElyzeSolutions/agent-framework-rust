@@ -1,75 +1,37 @@
 use agent_framework_core::ChatOptions;
-use agent_framework_core::types::{ChatResponseUpdate, Role};
-use agent_framework_openai::response::RawJson;
-use agent_framework_testkit::Logs;
 use http::StatusCode;
-use serde_json::{Value, json};
+use serde_json::json;
 
-use crate::answers::{added, body, with};
-use crate::foundry::{client_of, consents, read, send};
+use crate::answers::with;
+use crate::consents::{gives_nothing, shows_event, shows_item};
+use crate::foundry::{client_of, consents, send};
 use crate::requests::{Service, hello, whole};
-
-/// The update of one event at the start of a stream.
-fn update(event: Value) -> ChatResponseUpdate {
-    let end = json!({"type": "response.completed", "response": {"id": "r", "status": "completed"}});
-    let service = Service::with(StatusCode::OK, &json!(body(&[event.clone(), end])));
-    let mut read = read(&client_of(&service), hello(ChatOptions::default()));
-    assert_eq!(read.updates.len(), 2, "{:?}", read.end);
-    let update = read.updates.swap_remove(0);
-    let raw = update.raw.get::<RawJson>().unwrap();
-    assert_eq!(raw.read::<Value>().unwrap(), event);
-    update
-}
-
-fn item(id: &str, link: Value) -> Value {
-    added(&json!({"type": "oauth_consent_request", "consent_link": link, "id": id}))
-}
-
-fn gives_nothing(id: &str, link: Value) {
-    let logs = Logs::start();
-    let update = update(item(id, link));
-    assert!(update.contents.is_empty(), "{:?}", update.contents);
-    let warnings = logs.warnings().join("\n");
-    assert!(warnings.contains(id), "{warnings}");
-}
 
 #[test]
 fn test_parse_chunk_surfaces_oauth_consent_request() {
-    let link = "https://consent-host.example.com/login?data=abc123";
-    let update = update(item("oauth-item-1", json!(link)));
-    let [consent] = <[_; 1]>::try_from(consents(&update.contents)).unwrap();
-    assert_eq!(consent["consent_link"], link);
-    assert_eq!(consent["id"], "oauth-item-1");
-    assert_eq!(update.role, Some(Role::ASSISTANT));
+    let update = shows_item(client_of);
     assert_eq!(update.model.as_deref(), Some("test-model"));
 }
 
 #[test]
 fn test_parse_chunk_skips_non_https_oauth_consent() {
-    gives_nothing("oauth-item-2", json!("http://insecure.example.com/login"));
+    let link = json!("http://insecure.example.com/login");
+    gives_nothing(client_of, "oauth-item-2", link);
 }
 
 #[test]
 fn test_parse_chunk_handles_missing_consent_link() {
-    gives_nothing("oauth-item-3", json!(null));
+    gives_nothing(client_of, "oauth-item-3", json!(null));
 }
 
 #[test]
 fn test_parse_chunk_handles_empty_string_consent_link() {
-    gives_nothing("oauth-item-4", json!(""));
+    gives_nothing(client_of, "oauth-item-4", json!(""));
 }
 
 #[test]
 fn test_parse_chunk_surfaces_oauth_consent_requested_event() {
-    let link = "https://consent-host.example.com/authorize?code=xyz";
-    let update = update(json!({
-        "type": "response.oauth_consent_requested",
-        "consent_link": link,
-        "id": "consent-event-1",
-    }));
-    let [consent] = <[_; 1]>::try_from(consents(&update.contents)).unwrap();
-    assert_eq!(consent["consent_link"], link);
-    assert_eq!(update.role, Some(Role::ASSISTANT));
+    shows_event(client_of);
 }
 
 #[test]

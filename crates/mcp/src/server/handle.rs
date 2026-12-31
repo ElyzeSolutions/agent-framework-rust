@@ -173,6 +173,17 @@ impl McpServer {
         self.tools_of(&connection, session)
     }
 
+    /// The tools of the open connection that all persons share. It asks nothing.
+    pub(super) fn shared_tools(&self) -> Vec<Tool> {
+        if self.core().settings.credentials.is_some() {
+            return Vec::new();
+        }
+        let connection = self.core().pool.shared();
+        let connection = connection.filter(|connection| connection.is_open());
+        let tools = connection.map(|connection| self.tools_of(&connection, None));
+        tools.and_then(Result::ok).unwrap_or_default()
+    }
+
     fn tools_of(&self, connection: &Connection, session: Option<&Session>) -> Result<Vec<Tool>> {
         let entries = self.core().visible(&connection.catalog());
         let Some(settings) = &self.core().settings.on_demand else {

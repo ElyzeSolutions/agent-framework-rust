@@ -54,6 +54,7 @@ tokio = { workspace = true, features = ["process", "rt", "sync", "time"] }
 tracing.workspace = true
 
 [dev-dependencies]
+agent-framework-rust-agent.workspace = true
 agent-framework-rust-testkit.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "test-util"] }
 

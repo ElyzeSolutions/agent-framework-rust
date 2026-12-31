@@ -1,8 +1,9 @@
 //! Tools, prompts and skills of MCP servers for Agent Framework.
 //!
-//! An [`McpServer`] is one server, over HTTP or as a child process. It gives its tools and prompts as tools of the framework. An
-//! [`McpToolset`] gives the tools of several servers to an agent, and one server that is down does not stop the others. With the feature
-//! `skills`, which is on by default, `McpSkillsSource` and `McpSkillCatalog` give the skills of a server.
+//! An [`McpServer`] is one server, over HTTP or as a child process. It gives its tools and prompts as tools of the framework, and
+//! an agent takes it as a source of tools. An [`McpToolset`] is a context provider with the tools of several servers, and one server
+//! that is down does not stop the others. With the feature `skills`, which is on by default, `McpSkillsSource` and `McpSkillCatalog`
+//! give the skills of a server.
 //!
 //! ```no_run
 //! # async fn example() -> agent_framework_core::types::Result<()> {

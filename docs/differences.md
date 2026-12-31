@@ -94,6 +94,8 @@ This file lists what this version does in another way on purpose.
 - A ZIP file can use only the methods "stored" and "deflated".
 - Numbers in the metadata of a skill have 64 bits. .NET keeps each digit.
 - The settings of a server for the skills extension must be a JSON object. .NET also takes other values.
+- `ChatAgent::open` does not connect a server with credentials. Only a run says who asks, so the first run of each person connects.
+  `ChatAgent::tools` does not show the tools of such a server.
 
 **Only in this version**
 

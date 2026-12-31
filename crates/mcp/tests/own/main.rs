@@ -10,6 +10,7 @@
 #[expect(dead_code, reason = "the other targets use these parts")]
 mod support;
 
+mod agent;
 mod limits;
 mod persons;
 mod process;

@@ -37,6 +37,13 @@ impl Pool {
         places.map(|place| Arc::clone(&place.connection)).collect()
     }
 
+    /// The connection that all persons share, when it was used before.
+    pub(crate) fn shared(&self) -> Option<Arc<Connection>> {
+        let places = self.lock();
+        let place = places.connections.get(&Identity::Shared)?;
+        Some(Arc::clone(&place.connection))
+    }
+
     /// Finds or makes the connection of a person. The second value has the connections that must give their place.
     fn get(
         &self,

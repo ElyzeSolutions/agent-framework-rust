@@ -11,6 +11,7 @@ mod handle;
 mod open;
 mod pool;
 mod settings;
+mod source;
 mod watch;
 
 use std::sync::Arc;

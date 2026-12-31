@@ -7,7 +7,7 @@ use agent_framework_core::{Session, keys};
 use serde_json::Value;
 
 /// What the framework itself keeps in a session. It belongs to one agent.
-const OF_THE_FRAMEWORK: [&str; 6] = [
+const OF_THE_FRAMEWORK: [&str; 7] = [
     keys::APPROVALS,
     keys::SETTLEMENT,
     keys::BUDGET,
@@ -15,6 +15,7 @@ const OF_THE_FRAMEWORK: [&str; 6] = [
     "_function_result_payload_budget",
     keys::OPEN_BATCH,
     keys::LATE_MESSAGES,
+    keys::TAKEN_MESSAGES,
 ];
 
 /// A session for the inner agent. Its changes go back to the outer session one time, also when somebody drops the call.

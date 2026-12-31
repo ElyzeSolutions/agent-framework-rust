@@ -1,6 +1,7 @@
 //! Tests of this project, for what the tests of Python do not check.
 #![cfg(test)]
 
+mod agent_tool;
 mod chat;
 mod compaction;
 mod files;

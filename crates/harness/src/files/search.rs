@@ -10,7 +10,7 @@ use super::FileStore;
 use super::error::{FileError, FileResult};
 use super::glob::{self, Glob};
 use super::lines::{split_lines, without_end};
-use super::path::{join, normal_directory};
+use super::path::{is_exact, join, normal_directory};
 use crate::work::blocking;
 
 /// The most letters of a pattern.
@@ -243,7 +243,12 @@ async fn scan_files<S: FileStore + ?Sized>(
         if !is_in_scope || !glob::takes(glob.as_ref(), &name) {
             continue;
         }
-        let text = match store.read(&join(&query.directory, &name)).await {
+        let path = join(&query.directory, &name);
+        if !is_exact(&path) {
+            skipped += 1;
+            continue;
+        }
+        let text = match store.read(&path).await {
             Ok(Some(text)) => text,
             // Somebody removed it since then.
             Ok(None) => continue,

@@ -53,18 +53,3 @@ fn a_pattern_that_grows_too_much_is_refused() {
     let pattern = r"(((\w{50}){50}){50}){50}";
     assert!(SearchPattern::new(pattern, Duration::from_secs(1)).is_err());
 }
-
-#[tokio::test]
-#[ignore = "finding 8"]
-async fn search_matches_the_contents_of_the_named_disk_file() {
-    use agent_framework_harness::files::DiskFileStore;
-
-    let folder = tempfile::tempdir().unwrap();
-    std::fs::write(folder.path().join("report.txt"), "draft").unwrap();
-    std::fs::write(folder.path().join(" report.txt"), "final").unwrap();
-    let store = DiskFileStore::new(folder.path()).unwrap();
-    let query = FileQuery::new("", "final");
-    let results = store.search(&query).await.unwrap();
-    let names: Vec<_> = results.iter().map(|item| item.file_name.as_str()).collect();
-    assert_eq!(names, [" report.txt"]);
-}

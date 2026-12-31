@@ -7,7 +7,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
 
 use super::super::error::{FileError, FileResult};
-use super::super::path::{join, split};
+use super::super::path::{is_exact, join, split};
 use super::super::search::{FileQuery, timed_out};
 use super::super::{EntryKind, FileEntry, WriteMode, glob};
 use super::root::{kind, walk, walk_and_make};
@@ -136,9 +136,10 @@ fn directory(root: &Path, path: &str) -> FileResult<Option<Folder>> {
     }
 }
 
-/// The files and directories, sorted by their names.
-fn entries(folder: &Folder) -> io::Result<Vec<(String, EntryKind)>> {
+/// The files and directories of the folder with this path, sorted by their names. Only names that a caller can use are there.
+fn entries(folder: &Folder, path: &str) -> io::Result<Vec<(String, EntryKind)>> {
     let names = folder.names()?.into_iter();
+    let names = names.filter(|(name, _)| is_exact(&join(path, name)));
     let known = names.filter_map(|(name, kind)| match kind {
         Kind::Directory => Some((name, EntryKind::Directory)),
         Kind::File if !is_part(&name) => Some((name, EntryKind::File)),
@@ -153,7 +154,7 @@ pub(super) fn list(root: &Path, path: &str) -> FileResult<Vec<FileEntry>> {
     let Some(folder) = directory(root, path)? else {
         return Ok(Vec::new());
     };
-    let entries = entries(&folder)?.into_iter();
+    let entries = entries(&folder, path)?.into_iter();
     let mut entries: Vec<_> = entries
         .map(|(name, kind)| FileEntry { name, kind })
         .collect();
@@ -193,14 +194,15 @@ pub(super) fn find(root: &Path, path: &str, query: &FileQuery) -> FileResult<Vec
         if end.is_some_and(|end| Instant::now() >= end) {
             return Err(timed_out(query.limits.time));
         }
-        let folder = match directory(root, &join(path, &place)) {
+        let here = join(path, &place);
+        let folder = match directory(root, &here) {
             Ok(Some(folder)) => folder,
             Ok(None) => continue,
             // Somebody changed the directory to a link since we saw it.
             Err(FileError::Refused(_)) if !place.is_empty() => continue,
             Err(error) => return Err(error),
         };
-        for (name, kind) in entries(&folder)? {
+        for (name, kind) in entries(&folder, &here)? {
             let name = join(&place, &name);
             match kind {
                 EntryKind::Directory if query.is_recursive => open.push(name),

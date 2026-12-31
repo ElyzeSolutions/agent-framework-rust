@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "Python joins its clients from several base classes, and the test reads their order at run time. In Rust the engine owns the function loop and a client has no layers."
+tests = ["anthropic/tests/test_anthropic_provider_clients.py::test_provider_client_wraps_raw_client_with_standard_layer_order"]
+
+[[exclude]]
+reason = "The test only gives the client to an agent, for the type checker of Python. In Rust each build proves that the client has the trait of a chat client."
+tests = [
+  "anthropic/tests/test_anthropic_provider_clients.py::test_agent_accepts_anthropic_foundry_clients",
+  "anthropic/tests/test_anthropic_provider_clients.py::test_agent_accepts_anthropic_bedrock_clients",
+  "anthropic/tests/test_anthropic_provider_clients.py::test_agent_accepts_anthropic_vertex_clients",
+]

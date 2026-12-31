@@ -1,6 +1,6 @@
 [package]
 name = "agent-framework-rust-cosmos"
-description = "Chat history and memory in Azure Cosmos DB for Agent Framework for Rust"
+description = "Chat history, memory and vectors in Azure Cosmos DB for Agent Framework for Rust"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,11 +11,17 @@ repository.workspace = true
 [lib]
 name = "agent_framework_cosmos"
 
+[features]
+default = ["vectors"]
+# Collections of vectors. A program that needs only the history or the memory leaves it out.
+vectors = ["dep:agent-framework-rust-vectors"]
+
 [dependencies]
 # Its rule finds the messages that a store has already.
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
 agent-framework-rust-transport.workspace = true
+agent-framework-rust-vectors = { workspace = true, optional = true }
 base64.workspace = true
 futures-util.workspace = true
 # The service wants an HMAC-SHA256 on each request that uses the key of the account.
@@ -30,6 +36,7 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+agent-framework-rust-vectors = { workspace = true, features = ["conformance"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
 
 [lints]

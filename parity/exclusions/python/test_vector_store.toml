@@ -32,3 +32,29 @@ tests = [
 [[exclude]]
 reason = "There is one constructor for a key and one for a token, so a program cannot give both."
 tests = ["azure-ai-search/tests/test_vector_store.py::test_constructor_rejects_credential_and_key_before_settings"]
+
+[[exclude]]
+reason = "Python loads the names of the package late. A crate has a cargo feature for it."
+tests = ["azure-cosmos/tests/azure_cosmos/test_vector_store.py::test_package_vector_exports_are_lazy"]
+
+[[exclude]]
+reason = "A connection in Rust closes when the last store or collection that uses it goes away. Nobody has to say who owns it."
+tests = [
+  "azure-cosmos/tests/azure_cosmos/test_vector_store.py::test_owned_store_closes_client",
+  "azure-cosmos/tests/azure_cosmos/test_vector_store.py::test_store_does_not_retain_abandoned_collection_handles",
+]
+
+[[exclude]]
+reason = "A store over a client of the program takes no settings and reads no variables, so there is nothing to ignore."
+tests = [
+  "azure-cosmos/tests/azure_cosmos/test_vector_store.py::test_injected_clients_ignore_connection_settings",
+  "azure-cosmos/tests/azure_cosmos/test_vector_store.py::test_injected_clients_ignore_invalid_ambient_settings",
+]
+
+[[exclude]]
+reason = "A store takes one client and the name of the database. There is no second object with a name of its own that could differ."
+tests = [
+  "azure-cosmos/tests/azure_cosmos/test_vector_store.py::test_injected_proxy_rejects_mismatched_name",
+  "azure-cosmos/tests/azure_cosmos/test_vector_store.py::test_injected_proxy_accepts_matching_name",
+  "azure-cosmos/tests/azure_cosmos/test_vector_store.py::test_rejects_multiple_injected_clients",
+]

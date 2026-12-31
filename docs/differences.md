@@ -453,3 +453,11 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - All indexes of a collection are made first, and then the store waits for them.
 - One write or deletion is tried again after a lost connection or a new primary server.
 - `null` for an option is the same as no option.
+
+## Azure DocumentDB
+
+- The same rules as for MongoDB: one more try after a lost connection, times with milliseconds, no objects in a filter.
+- The connection always uses TLS. A connection string that switches it off is an error.
+- A test of a list does not mix the list and its items. In Python a list with a null in it is null, and `contains` does not find it.
+- A list without an order has the order of the keys, so that the pages fit together.
+- A key of another type in the collection is an error of the answer.

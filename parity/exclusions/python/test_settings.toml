@@ -53,3 +53,15 @@ tests = [
   "qdrant/tests/qdrant/test_settings.py::test_injected_client_bypasses_environment_settings",
   "qdrant/tests/qdrant/test_settings.py::test_injected_client_ignores_connection_settings",
 ]
+
+[[exclude]]
+reason = "A definition is a value that the program gives. There is no register of definitions for types."
+tests = ["azure-documentdb/tests/azure_documentdb/test_settings.py::test_registered_model_definition_precedes_environment_without_explicit_definition"]
+
+[[exclude]]
+reason = "A store takes one database. There is no second name that could differ from it."
+tests = ["azure-documentdb/tests/azure_documentdb/test_settings.py::test_injected_proxy_rejects_mismatched_name"]
+
+[[exclude]]
+reason = "A connection in Rust closes when the last store or collection that uses it goes away. Nobody has to say who owns it."
+tests = ["azure-documentdb/tests/azure_documentdb/test_settings.py::test_created_client_closes_once"]

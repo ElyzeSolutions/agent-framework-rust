@@ -106,10 +106,13 @@ files = ["tests/azure_cosmos/test_vector_store_integration.py"]
 
 [azure-documentdb]
 in = [
-  "tests/azure_documentdb/test_integration.py",
   "tests/azure_documentdb/test_settings.py",
   "tests/azure_documentdb/test_vector_store.py",
 ]
+
+[[azure-documentdb.out]]
+reason = "Live tests against a service or an emulator."
+files = ["tests/azure_documentdb/test_integration.py"]
 
 [azurefunctions]
 in = [

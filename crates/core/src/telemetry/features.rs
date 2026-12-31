@@ -58,6 +58,8 @@ features! {
     MEM0 = 69, "mem0";
     /// The client of Microsoft Purview was used.
     PURVIEW = 70, "purview";
+    /// A client of AG-UI sent a request.
+    AG_UI = 72, "ag_ui";
     /// The memory in Azure Cosmos DB took part in a run.
     AZURE_COSMOS_MEMORY = 82, "azure_cosmos_memory";
     /// The client of NVIDIA sent a request.

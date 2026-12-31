@@ -7,7 +7,6 @@ use agent_framework_workflows::{
     CheckpointStorage as _, Context, Executor, InMemoryCheckpointStorage, Workflow,
     WorkflowBuilder, WorkflowCheckpoint,
 };
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 

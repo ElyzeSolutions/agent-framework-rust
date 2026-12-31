@@ -647,6 +647,7 @@ dependencies = [
  "indexmap",
  "jiff",
  "percent-encoding",
+ "regex",
  "reqwest 0.13.6",
  "rust_decimal",
  "saphyr-parser",

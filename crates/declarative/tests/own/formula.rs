@@ -167,9 +167,9 @@ fn an_error_names_its_place_and_no_value() {
     use FormulaErrorKind::{Function, Syntax, Value};
     let cases = [
         (
-            "Patch(1, 2)",
+            "Trace(1, 2)",
             Function,
-            "The function 'Patch' is not supported (line 1, column 1)",
+            "The function 'Trace' is not supported (line 1, column 1)",
         ),
         (
             "upper(\"a\")",
@@ -261,7 +261,7 @@ fn an_error_names_its_place_and_no_value() {
         (
             "1 / 0",
             Value,
-            "The calculation has no result or a too large one (line 1, column 5)",
+            "The formula divides by zero (line 1, column 5)",
         ),
         (
             "If(Local.name, 1, 2)",

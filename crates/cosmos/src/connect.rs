@@ -1,4 +1,4 @@
-//! How a history reaches its container.
+//! How a store reaches its container.
 
 use std::sync::Arc;
 
@@ -11,41 +11,44 @@ use crate::environment::require;
 use crate::{Container, ContainerSpec, CosmosClient, Credential, RestClient, SignedTransport};
 
 /// Where the settings of the connection come from.
-pub(super) struct Connection {
-    pub(super) endpoint: Option<String>,
-    pub(super) database: Option<String>,
-    pub(super) container: Option<String>,
-    pub(super) credential: Option<Credential>,
-    pub(super) transport: Option<Arc<dyn Transport>>,
-    pub(super) client: Option<Arc<dyn CosmosClient>>,
-    pub(super) owns_client: bool,
-    pub(super) environment: Environment,
-    pub(super) create_container: bool,
+pub(crate) struct Connection {
+    pub(crate) endpoint: Option<String>,
+    pub(crate) database: Option<String>,
+    pub(crate) container: Option<String>,
+    pub(crate) credential: Option<Credential>,
+    pub(crate) transport: Option<Arc<dyn Transport>>,
+    pub(crate) client: Option<Arc<dyn CosmosClient>>,
+    pub(crate) owns_client: bool,
+    pub(crate) environment: Environment,
+    pub(crate) create_container: bool,
+    /// Creates the database too, before the container.
+    pub(crate) create_database: bool,
 }
 
 /// The container, or what is necessary to create it.
-pub(super) enum Place {
+pub(crate) enum Place {
     Ready(Arc<dyn Container>),
     ToCreate {
         client: Arc<dyn CosmosClient>,
         spec: Box<ContainerSpec>,
+        with_database: bool,
         /// Empty until the creation worked. So a failure is not kept, and two first uses create it one time.
         container: OnceCell<Arc<dyn Container>>,
     },
 }
 
 /// A connection with checked settings.
-pub(super) struct Connected {
-    pub(super) database: String,
-    pub(super) container: String,
-    pub(super) place: Place,
-    /// The client, when the history must close it.
-    pub(super) owned: Option<Arc<dyn CosmosClient>>,
+pub(crate) struct Connected {
+    pub(crate) database: String,
+    pub(crate) container: String,
+    pub(crate) place: Place,
+    /// The client, when the store must close it.
+    pub(crate) owned: Option<Arc<dyn CosmosClient>>,
 }
 
 impl Connected {
-    /// The program knows the names, not the history.
-    pub(super) fn in_container(container: Arc<dyn Container>) -> Self {
+    /// The program knows the names, not the store.
+    pub(crate) fn in_container(container: Arc<dyn Container>) -> Self {
         Self {
             database: String::new(),
             container: String::new(),
@@ -54,23 +57,46 @@ impl Connected {
         }
     }
 
-    pub(super) async fn open(&self) -> Result<Arc<dyn Container>> {
+    pub(crate) async fn open(&self) -> Result<Arc<dyn Container>> {
         match &self.place {
             Place::Ready(container) => Ok(Arc::clone(container)),
             Place::ToCreate {
                 client,
                 spec,
+                with_database,
                 container,
             } => {
-                let create = || client.create_container(&self.database, spec);
+                let create = || async {
+                    if *with_database {
+                        client.create_database(&self.database).await?;
+                    }
+                    client.create_container(&self.database, spec).await
+                };
                 Ok(Arc::clone(container.get_or_try_init(create).await?))
             }
         }
     }
 }
 
+impl Default for Connection {
+    fn default() -> Self {
+        Self {
+            endpoint: None,
+            database: None,
+            container: None,
+            credential: None,
+            transport: None,
+            client: None,
+            owns_client: false,
+            environment: Environment::process(),
+            create_container: true,
+            create_database: false,
+        }
+    }
+}
+
 impl Connection {
-    pub(super) fn connect(self, key_paths: &[&str], ttl: Option<i64>) -> Result<Connected> {
+    pub(crate) fn connect(self, key_paths: &[&str], ttl: Option<i64>) -> Result<Connected> {
         let environment = self.environment;
         let name = "AZURE_COSMOS_DATABASE_NAME";
         let database = require(&environment, "database_name", self.database, &[name])?;
@@ -101,6 +127,7 @@ impl Connection {
             Place::ToCreate {
                 client: Arc::clone(&client),
                 spec: Box::new(spec),
+                with_database: self.create_database,
                 container: OnceCell::new(),
             }
         } else {

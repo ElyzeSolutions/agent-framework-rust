@@ -86,6 +86,10 @@ fn holds(condition: &str, document: &Value, parameter: &dyn Fn(&str) -> Value) -
     if condition == "(NOT IS_DEFINED(c.superseded_by) OR IS_NULL(c.superseded_by))" {
         return document.get("superseded_by").is_none_or(Value::is_null);
     }
+    if let Some(field) = condition.strip_prefix("NOT IS_DEFINED(") {
+        let field = field.trim_end_matches(')').strip_prefix("c.").unwrap();
+        return document.get(field).is_none();
+    }
     if let Some(inside) = condition.strip_prefix("ARRAY_CONTAINS(") {
         let (list, field) = inside.trim_end_matches(')').split_once(", ").unwrap();
         let list = parameter(list);

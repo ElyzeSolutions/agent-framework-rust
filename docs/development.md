@@ -63,4 +63,8 @@ with Atlas Search, Oracle, PostgreSQL, PowerShell, Qdrant, Redis and SQL Server.
 | Folders behind a junction on Windows | `agent-framework-rust-harness`: two tests in `test_harness_file_access::links` | A run on Windows: start the workflow `Windows` with `harness`. |
 | The services of Azure behind the emulators, with a sign-in of Microsoft Entra: Storage, DocumentDB, the Durable Task Scheduler and Functions | None | An account of Azure. The emulators have a public key or no sign-in. |
 
-Remove a line when the test passed. No test calls a real model.
+Remove a line when the test passed.
+
+No test calls a real model. By hand, the examples `01_first_agent`, `02_tools`, `03_streaming` and `10_structured_answer` ran against a
+model of Azure OpenAI with the Responses API on 31 December 2026: a plain answer, a call of a tool, live updates and a typed answer. The
+clients of the other model services have only met prepared answers that follow the documents and the tests of Microsoft.

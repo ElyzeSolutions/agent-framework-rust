@@ -3,6 +3,7 @@
 //! - [`SequentialBuilder`]: the agents work one after the other on the same conversation.
 //! - [`ConcurrentBuilder`]: the agents work at the same time, and an aggregator joins their answers.
 //! - [`GroupChatBuilder`]: the agents talk with each other, and an orchestrator says who speaks next.
+//! - [`HandoffBuilder`]: an agent answers the person, or gives the conversation to another agent.
 //! - [`MagenticBuilder`]: a manager makes a plan, gives instructions to the agents, and looks at the progress.
 //!
 //! Each builder takes agents and own executors as [`Participant`]s and gives a normal
@@ -28,6 +29,7 @@ mod concurrent;
 mod conversation;
 mod fences;
 mod group_chat;
+mod handoff;
 mod input;
 mod leader;
 mod magentic;
@@ -43,6 +45,10 @@ pub use fences::fence_bodies;
 pub use group_chat::{
     AgentManager, AgentOrchestrationOutput, GroupChatBuilder, GroupChatDecision, GroupChatManager,
     GroupChatState, RoundRobinManager,
+};
+pub use handoff::{
+    AutonomousMode, HANDOFF_INSTRUCTIONS, HANDOFF_SENT, HandoffAgentUserRequest, HandoffBuilder,
+    HandoffSentEvent, SharedToolCalls, handoff_tool_name,
 };
 pub use magentic::{
     MAGENTIC_MANAGER_NAME, MAGENTIC_ORCHESTRATOR_EVENT, MagenticBuilder, MagenticContext,

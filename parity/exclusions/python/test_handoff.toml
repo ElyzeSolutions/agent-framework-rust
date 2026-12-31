@@ -1,0 +1,19 @@
+[[exclude]]
+reason = "Reads the source of the Python constructor to find a forgotten argument. In Rust the copy of an agent keeps all its settings, and other tests look at them."
+tests = [
+  "orchestrations/tests/test_handoff.py::test_handoff_clone_forwards_every_agent_constructor_field",
+]
+
+[[exclude]]
+reason = "The Rust compiler refuses an agent of another kind."
+tests = [
+  "orchestrations/tests/test_handoff.py::test_handoff_builder_rejects_non_agent_supports_agent_run",
+]
+
+[[exclude]]
+reason = "The test needs a real model service. The same steps have tests with a fake model."
+tests = [
+  "orchestrations/tests/test_handoff.py::test_simple_handoff_workflow",
+  "orchestrations/tests/test_handoff.py::test_simple_handoff_workflow_with_request_and_response",
+  "orchestrations/tests/test_handoff.py::test_simple_handoff_workflow_with_approval_request",
+]

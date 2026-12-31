@@ -1104,8 +1104,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 **All teams**
 
-- A team gives the answers of the other agents to an agent as texts, with the name of who said it. Calls of tools, their results and
-  thoughts stay with the agent that made them. In Python, a Magentic team sends them to everybody.
+- In a group chat, a Magentic team and a team with handoffs, an agent gets the answers of the others as texts, with the name of who said
+  it. Calls of tools, their results and thoughts stay with the agent that made them. In Python, a Magentic team sends them to everybody.
+  A sequential team passes the whole conversation on, as in Python.
 - A builder makes each manager with a function, so two workflows of one builder never share its state. In Python they can.
 - The builder refuses a wrong setting when it builds, and not in each setter.
 - .NET turns the answers of other agents into messages of a user, and shows the answers of all participants as progress. Python does
@@ -1143,6 +1144,24 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The signal to begin again goes only to participants with a handler for it.
 - The calls of the manager for the facts and for the plan give back only text to it, without its thoughts.
 - .NET asks a person about the plan by default. Python does not, and so does Rust.
+
+**Handoff**
+
+- After 50 handoffs without a message of a person, the team asks the person. In Python two agents can give the conversation to each other
+  until the workflow ends with an error after 100 steps. `max_handoffs(None)` takes the limit away.
+- The tool for a handoff ends the run of the agent itself, behind all middleware. In Python a middleware of the builder does it. The rules
+  are the same: only a call that really ran moves the conversation, and only to the agent that the builder gave to this tool.
+- All agents hear each new input. In Python only the first input goes to all, and a later one only to the start agent.
+- What the others say while an agent waits for the answer about a tool comes with its next turn. In Python it is lost.
+- A setting for an agent that is not in the team is an error. Python ignores it.
+- By default the agents share only texts, as in Python. .NET shares all calls of tools without the handoffs. `shared_tool_calls` does the
+  same in Rust, and `handoff_instructions` adds the instructions of .NET.
+- The tools have the names of Python (`handoff_to_<name>`) and no arguments. .NET counts them, and asks for a reason.
+- After an answer without a handoff, the team asks the person, as in Python. In .NET the run ends.
+- The condition for the end is also looked at after a handoff, as in Python. .NET does not.
+- An agent that gets the conversation back gets the result of its handoff. .NET adds a message of a user that says to go on.
+- A second handoff between the same two agents replaces the first one with a warning, a target without a description gets a usual text, and
+  a limit of 0 prompts asks the person at once. All three are as in Python, and .NET refuses them.
 
 ## Microsoft Foundry
 

@@ -2,12 +2,16 @@ mod upgrade;
 
 use std::sync::Arc;
 
-use agent_framework_azurefunctions::{AppSettings, Configure, HttpRequest, host_json};
+use agent_framework_azurefunctions::{
+    AppSettings, Configure, HttpRequest, WorkflowOptions, host_json,
+};
+use agent_framework_durable::names::orchestration_name;
 use agent_framework_durable::{AddressVersion, AgentSessionId, DurableAgent};
 use http::Method;
 use serde_json::{Value, json};
 
 use crate::host::{Echo, Host, app, app_with, functions, outcome};
+use crate::stage::{Stage, Todo, node, single, status};
 
 /// An app whose new conversations have addresses of the second generation.
 fn second(legacy: bool) -> AppSettings {
@@ -252,5 +256,49 @@ async fn test_functions_handler_rejects_unsupported_state_without_changes_or_mod
             assert!(outcome(&batch).is_err(), "{operation}: {state}");
             assert_eq!(batch.entity_state, Some(state));
         }
+    }
+}
+
+/// In the second generation, `dafx-v2-orders` is the name of the workflow `orders`.
+#[test]
+fn test_functions_workflow_registration_checks_only_opted_in_namespace() {
+    let workflow = || Ok(single("v2-orders", &node("chat", "assistant")));
+    let mut app = app_with(second(false), []);
+    assert!(app.add_workflow(workflow).is_err());
+    assert_eq!(functions(&app, "orchestrationTrigger"), [""; 0]);
+
+    let mut app = app_with(AppSettings::default(), []);
+    app.add_workflow(workflow).unwrap();
+    assert_eq!(functions(&app, "orchestrationTrigger"), ["dafx-v2-orders"]);
+}
+
+/// The conversations of a run have addresses of the generation of its name.
+#[tokio::test]
+async fn test_generated_functions_workflow_dispatch_depends_on_recorded_name_not_fleet() {
+    for version in [AddressVersion::V1, AddressVersion::V2] {
+        let mut app = app_with(second(false), []);
+        let options = WorkflowOptions {
+            old_runs: true,
+            ..WorkflowOptions::default()
+        };
+        let workflow = || Ok(single("schema-workflow", &node("chat", "assistant")));
+        app.add_workflow_with(workflow, options).unwrap();
+        let host = Stage::new(app);
+        let name = orchestration_name("schema-workflow", version).unwrap();
+        let input = json!({"_durable_workflow_version": 2, "input": "hello"});
+
+        host.begin(&name, "original-workflow-id", None, &input)
+            .await;
+
+        let [Todo::Ask { entity, .. }] = &*host.waiting() else {
+            panic!("the run must ask its agent");
+        };
+        let prefix = version.prefix();
+        let expected = format!("@{prefix}schema-workflow-chat@original-workflow-id");
+        assert_eq!(*entity, expected);
+        assert_eq!(host.log().asked, []);
+        // The routes know the runs of both.
+        let run = status("schema-workflow", "original-workflow-id");
+        assert_eq!(host.status("schema-workflow", &run).await.status, 200);
     }
 }

@@ -245,12 +245,13 @@ fn get_streaming_text_async_segment_updates_surface_timing_metadata() {
     }
 }
 
-const FORMATS: [(&[u8], &str); 6] = [
+const FORMATS: [(&[u8], &str); 7] = [
     (b"RIFF\0\0\0\0WAVE", "audio.wav"),
     (b"ID3\x04\0\0\0\0\0\0\0\0", "audio.mp3"),
     (b"\xff\xfb\x90\0\0\0\0\0\0\0\0\0", "audio.mp3"),
     (b"\x1a\x45\xdf\xa3\x01\0\0\0\0\0\0\0", "audio.webm"),
     (b"\0\0\0 ftypM4A ", "audio.m4a"),
+    (b"OggS\0\x02\0\0\0\0\0\0", "audio.ogg"),
     (
         b"\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c",
         "audio.mp3",

@@ -333,3 +333,33 @@ fn the_client_offers_the_search_of_the_service() {
     assert!(matches!(search.runner(), ToolRunner::Service(_)));
     assert!(client.shell_tool(search).unwrap().is_none());
 }
+
+/// Gemini wants as many results in a turn as there are calls in the turn before it.
+#[test]
+fn calls_in_several_messages_go_out_as_one_turn() {
+    let call = |id: &str| assistant(vec![Content::function_call(id, "look", "{}")]);
+    let result = |id: &str| Message::tool(vec![Content::function_result(id, "found")]);
+    let messages = vec![
+        Message::user("Look."),
+        call("a"),
+        Message::assistant("One more."),
+        call("b"),
+        result("a"),
+        result("b"),
+        Message::assistant("Done."),
+        Message::assistant("Really."),
+    ];
+    let body = crate::service::body_of(messages, ChatOptions::default());
+    let sent_call = |id: &str| json!({"functionCall": {"id": id, "name": "look", "args": {}}});
+    let sent_result = |id: &str| json!({"functionResponse": {"id": id, "name": "look", "response": {"result": "found"}}});
+    assert_eq!(
+        body["contents"],
+        json!([
+            {"role": "user", "parts": [{"text": "Look."}]},
+            {"role": "model", "parts": [sent_call("a"), {"text": "One more."}, sent_call("b")]},
+            {"role": "user", "parts": [sent_result("a"), sent_result("b")]},
+            {"role": "model", "parts": [{"text": "Done."}]},
+            {"role": "model", "parts": [{"text": "Really."}]},
+        ])
+    );
+}

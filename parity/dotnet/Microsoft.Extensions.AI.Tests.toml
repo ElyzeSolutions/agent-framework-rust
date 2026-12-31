@@ -317,6 +317,46 @@ new = [
   # A message that was not sent has its reason in the log: a stop, or the kind of the error.
   "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::SendAsync_LogsCancellation",
   "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::SendAsync_LogsErrors",
+  "Decisions/ConfigureOptionsDecisionClientTests.cs::ConfigureOptionsDecisionClientTests::ConfigureOptions_ReturnedInstancePassedToNextClient",
+  "Decisions/DecisionClientBuilderTests.cs::DecisionClientBuilderTests::BuildsPipelineInOrderAdded",
+  "Decisions/DecisionClientBuilderTests.cs::DecisionClientBuilderTests::TypedExtensionsWorkOverBuiltPipeline",
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::GetDecisionAsync_BindsTypedResultAndRetainsResponse",
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::GetDecisionAsync_JsonStateOverloadSendsStateAndOptionalContents",
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::GetDecisionAsync_SendsJsonNullState",
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::GetDecisionAsync_UnansweredBoundQuestionThrowsAndExposesResponse",
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::GetDecisionAsync_MultipleUnansweredQuestionsAreAllNamed",
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::GetDecisionAsync_RejectsResponseNotMatchingSentRequest",
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::GetDecisionAsync_BindsPartialOrReorderedDistributions",
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::GetDecisionAsync_RejectsRequiredUnmappedProperties",
+  "Decisions/DecisionDefinitionTests.cs::DecisionDefinitionTests::EnumDefinition_PreservesExactIdsAndRejectsInvalidMappings",
+  "Decisions/DecisionDefinitionTests.cs::DecisionDefinitionTests::Create_UsesExplicitDeclarationsAndMetadataDescriptions",
+  "Decisions/DecisionDefinitionTests.cs::DecisionDefinitionTests::Create_ValidatesArguments",
+  "Decisions/DecisionDefinitionTests.cs::DecisionDefinitionTests::ExpectedScore_UsesLevelIdsRegardlessOfReportedOrder",
+  "Decisions/DecisionDefinitionTests.cs::DecisionDefinitionTests::ExpectedScore_UsesDistributionAndScoreRequiresReportedValue",
+  "Decisions/DecisionDefinitionTests.cs::DecisionDefinitionTests::Create_RejectsNestedDuplicateFlagsAndReadOnlySelectors",
+  "Decisions/DecisionDefinitionTests.cs::DecisionDefinitionTests::Create_RejectsPropertiesIgnoredByTheJsonContract",
+  "Decisions/DecisionDefinitionTests.cs::DecisionDefinitionTests::Create_UsesPropertyDescriptionAndExplicitInstructionPrecedence",
+  "Decisions/DecisionDefinitionTests.cs::DecisionDefinitionTests::Create_UsesConfiguredJsonPropertyName",
+  "Decisions/DecisionDefinitionTests.cs::DecisionDefinitionTests::Create_UsesConfiguredEnumConverterForCandidateIds",
+  "Decisions/DecisionRoutingProofTests.cs::DecisionRoutingProofTests::ConsumerOwnedTypedDecisionSelectorSelectsConfiguredClientAndPreservesRequest",
+  "Decisions/DecisionRoutingProofTests.cs::DecisionRoutingProofTests::ConsumerOwnedTypedDecisionSelectorForwardsStreamingResponse",
+  "Decisions/DecisionRoutingProofTests.cs::DecisionRoutingProofTests::ConsumerOwnedTypedDecisionSelectorRequiresConfiguredCandidate",
+  "Decisions/DecisionRoutingProofTests.cs::DecisionRoutingProofTests::ConsumerOwnedTypedDecisionSelectorPropagatesDecisionFailureBeforeChat",
+  "Decisions/DecisionRoutingProofTests.cs::DecisionRoutingProofTests::ConsumerOwnedTypedDecisionSelectorPropagatesCancellationBeforeChat",
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::AIFunctionFactory_UsesAnnotatedMethodAndTypedDecisionDefinition",
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::AsAIFunction_ExposesStateAndReturnsOnlyTheResult",
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::AsAIFunction_StateSchemaMatchesNonNullableParameterSchema",
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::AsAIFunction_SendsJsonNullStateArgumentAsJsonNullState",
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::AsAIFunction_PreservesFactoryOptionsAndClonesDecisionOptionsPerInvocation",
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::AsAIFunction_PropagatesProviderAndCancellationFailures",
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::AsAIFunction_RejectsMismatchedResponsesBeforeReturningAResult",
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::AsAIFunction_PropagatesUnansweredBoundQuestion",
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::AIFunctionFactory_CanReturnResultAndRecordResponsePerInvocation",
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::AIFunctionFactory_PropagatesCancellationProviderAndHostFailures",
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::AIFunctionFactory_RejectsResponseCorrelationBeforeResultMapping",
+  "Decisions/LoggingDecisionClientTests.cs::LoggingDecisionClientTests::GetDecisionAsync_LogsInvocationAndCompletion",
+  "Decisions/LoggingDecisionClientTests.cs::LoggingDecisionClientTests::GetDecisionAsync_LogsCancellation",
+  "Decisions/LoggingDecisionClientTests.cs::LoggingDecisionClientTests::GetDecisionAsync_LogsFailure",
 ]
 
 # The Python test with the same behavior.
@@ -1063,4 +1103,73 @@ tests = [
   "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::DisposeAsync_CanBeCalledMultipleTimes",
   "SpeechToText/OpenTelemetrySpeechToTextClientTests.cs::OpenTelemetrySpeechToTextClientTests::InvalidArgs_Throws",
   "TextToSpeech/OpenTelemetryTextToSpeechClientTests.cs::OpenTelemetryTextToSpeechClientTests::InvalidArgs_Throws",
+]
+
+[[skip]]
+reason = "C# only: null checks of arguments. A Rust type is never null."
+tests = [
+  "Decisions/ConfigureOptionsDecisionClientTests.cs::ConfigureOptionsDecisionClientTests::ConfigureOptionsDecisionClient_InvalidArgs_Throws",
+  "Decisions/ConfigureOptionsDecisionClientTests.cs::ConfigureOptionsDecisionClientTests::ConfigureOptions_InvalidArgs_Throws",
+  "Decisions/DecisionClientBuilderTests.cs::DecisionClientBuilderTests::DoesNotAcceptNullInnerService",
+  "Decisions/DecisionClientBuilderTests.cs::DecisionClientBuilderTests::DoesNotAcceptNullFactories",
+  "Decisions/DecisionClientBuilderTests.cs::DecisionClientBuilderTests::DoesNotAllowFactoriesToReturnNull",
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::GetDecisionAsync_ValidatesArguments",
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::DecisionUnansweredException_ValidatesArguments",
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::AsAIFunction_RejectsNullClient",
+  "Decisions/LoggingDecisionClientTests.cs::LoggingDecisionClientTests::LoggingDecisionClient_InvalidArgs_Throws",
+]
+
+[[skip]]
+reason = "Rust has no dependency injection container."
+files = [
+  "Decisions/DecisionClientDependencyInjectionPatterns.cs",
+]
+tests = [
+  "Decisions/DecisionClientBuilderTests.cs::DecisionClientBuilderTests::PassesServiceProviderToFactories",
+  "Decisions/DecisionClientBuilderTests.cs::DecisionClientBuilderTests::UsesEmptyServiceProviderWhenNoServicesProvided",
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::AsAIFunction_CanBeRegisteredPerScopeWithOneClientResolution",
+  "Decisions/LoggingDecisionClientTests.cs::LoggingDecisionClientTests::UseLogging_AvoidsInjectingNopClient",
+  "Decisions/LoggingDecisionClientTests.cs::LoggingDecisionClientTests::UseLogging_ResolvesLoggerFactoryPerBuild",
+  "Decisions/LoggingDecisionClientTests.cs::LoggingDecisionClientTests::UseLogging_InvokesConfigure",
+]
+
+[[skip]]
+reason = "Rust has no such overloads: the caller makes the request with its state and its contents, which have their own methods and their own types. The tests of the request check them."
+tests = [
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::GetDecisionAsync_SnapshotsContentsAndValidatesInputs",
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::GetDecisionAsync_TypedStateOverloadCombinesStateAndContents",
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::GetDecisionAsync_ContentAsStateThrows",
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::AsAIFunction_RejectsContentState",
+]
+
+[[skip]]
+reason = "C# only: settings of the JSON serializer of .NET, or its generated code. In Rust `serde` writes a type in one way."
+tests = [
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::GetDecisionAsync_StateOverloadUsesDefinitionSerializerOptions",
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::GetDecisionAsync_PreservesGlobalNumberHandlingAndIgnoreSettings",
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::GetDecisionAsync_PreservesPropertyNumberHandlingAndIgnoreSettings",
+  "Decisions/DecisionDefinitionTests.cs::DecisionDefinitionTests::Create_RejectsPropertySpecificEnumConverters",
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::Create_SupportsCombinedSourceGeneratedResolvers",
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::AsAIFunction_RequiresStateMetadataWhenDefinitionOptionsDoNotContainIt",
+]
+
+[[skip]]
+reason = "Rust has no cancellation token: dropping the future of a call stops it."
+tests = [
+  "Decisions/DecisionClientTypedExtensionsTests.cs::DecisionClientTypedExtensionsTests::GetDecisionAsync_PropagatesCancellation",
+]
+
+[[skip]]
+reason = "C# only: how the serializer of .NET fills properties that have no setter. In Rust the program gives the function that fills the value."
+tests = [
+  "Decisions/DecisionDefinitionTests.cs::DecisionDefinitionTests::Create_RejectsGetOnlyPropertyWhenSerializerUsesParameterlessConstructor",
+  "Decisions/DecisionDefinitionTests.cs::DecisionDefinitionTests::Create_UsesJsonConstructorForGetOnlyProperties",
+  "Decisions/DecisionDefinitionTests.cs::DecisionDefinitionTests::Create_AcceptsInheritedGetOnlyPropertyBoundByDerivedConstructor",
+  "Decisions/DecisionDefinitionTests.cs::DecisionDefinitionTests::Create_RejectsMaterializationWhenSerializationGetterMasksActualValue",
+]
+
+[[skip]]
+reason = "C# only: attributes on a method give the name and the description of a tool, and options replace them. In Rust the program gives both once."
+tests = [
+  "Decisions/DecisionTypedFunctionTests.cs::DecisionTypedFunctionTests::AIFunctionFactory_OptionsOverrideAnnotatedMetadata",
 ]

@@ -77,14 +77,21 @@ impl Runner {
         }
     }
 
-    /// Runs one step of an orchestration. `instance` is the id of the orchestration.
+    /// Runs one step of an orchestration. `instance` is the id of the orchestration. An empty `version` is the step without a version.
     ///
     /// # Errors
     ///
     /// The step failed, or [`Fault::Redeliver`] as for [`Self::entity`].
-    pub async fn activity(&self, name: &str, instance: &str, input: Value) -> Result<Value, Fault> {
+    pub async fn activity(
+        &self,
+        name: &str,
+        version: &str,
+        instance: &str,
+        input: Value,
+    ) -> Result<Value, Fault> {
         let request = ActivityRequest {
             name: name.to_owned(),
+            version: (!version.is_empty()).then(|| version.to_owned()),
             input: Some(input.to_string()),
             orchestration_instance: Some(OrchestrationInstance {
                 instance_id: instance.to_owned(),

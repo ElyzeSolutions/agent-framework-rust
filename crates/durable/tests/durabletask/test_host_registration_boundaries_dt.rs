@@ -148,7 +148,7 @@ type Change = fn(DurableAgent) -> DurableAgent;
 fn test_shared_workflow_reuse_requires_identical_resolved_settings() {
     let retention = Retention::new().with_budget(StateBudget::BackendLimit);
     assert_eq!(retention.mode, RetentionMode::KeepAll);
-    let changes: [Change; 10] = [
+    let changes: [Change; 9] = [
         |agent| agent.with_retention(Retention::new()),
         |agent| {
             let mode = RetentionMode::FollowCompaction;
@@ -165,7 +165,6 @@ fn test_shared_workflow_reuse_requires_identical_resolved_settings() {
         |agent| agent.with_check_pause(Duration::from_secs(17)),
         |agent| agent.with_history(HistoryMode::Replay),
         |agent| agent.with_listener(Arc::new(Listener)),
-        |agent| agent.with_old_sessions(),
     ];
     for (number, change) in changes.into_iter().enumerate() {
         let mut tasks = Tasks::new();
@@ -175,13 +174,7 @@ fn test_shared_workflow_reuse_requires_identical_resolved_settings() {
         let before = tasks.names();
         let second = outer(second, &[("sub", child)]);
         let error = configure_with(&mut tasks, &second, change).unwrap_err();
-        // Old sessions need the second generation of names, so this one fails before.
-        let expected = if number == 9 {
-            "Old sessions"
-        } else {
-            "other settings"
-        };
-        assert!(error.contains(expected), "{number}: {error}");
+        assert!(error.contains("other settings"), "{number}: {error}");
         assert_eq!(tasks.names(), before);
         configure(&mut tasks, &second).unwrap();
         assert_eq!(tasks.names().entities, ["dafx-shared-node"]);

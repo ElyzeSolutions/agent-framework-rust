@@ -50,6 +50,10 @@ impl Record {
         self.0.entry(name.to_owned()).or_insert(Value::Blank)
     }
 
+    pub(crate) fn values_mut(&mut self) -> impl Iterator<Item = &mut Value> {
+        self.0.values_mut()
+    }
+
     /// True when the name is there.
     #[must_use]
     pub fn contains(&self, name: &str) -> bool {

@@ -182,9 +182,20 @@ impl DurableAgent {
     ///
     /// Turn this on after the last worker of the old program stopped, never before. It needs [`AddressVersion::V2`]: new
     /// conversations have the new address, and this worker also takes the old one.
+    ///
+    /// Inside a workflow it does not count. An old run has old addresses only: register the workflow a second time with
+    /// [`AddressVersion::V1`] for it.
     #[must_use]
     pub fn with_old_sessions(self) -> Self {
         self.with(|settings| settings.old_sessions = Some(OldSessions::default()))
+    }
+
+    /// The agent as a part of a workflow. The workflow says its address, and an old run calls it only at the old one.
+    pub(crate) fn inside_workflow(self, version: AddressVersion) -> Self {
+        self.with(|settings| {
+            settings.version = version;
+            settings.old_sessions = None;
+        })
     }
 
     /// The same as [`with_old_sessions`](Self::with_old_sessions), with what the old deployment knows about each conversation.

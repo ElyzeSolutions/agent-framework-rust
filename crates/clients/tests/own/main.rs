@@ -3,6 +3,8 @@
 
 mod cache;
 mod cache_store;
+#[cfg(feature = "schema")]
+mod decisions;
 mod images;
 #[path = "../common/live.rs"]
 mod live;

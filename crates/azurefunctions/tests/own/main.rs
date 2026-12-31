@@ -4,6 +4,9 @@
 #[path = "../azurefunctions/host.rs"]
 #[expect(dead_code, reason = "the tests of Python use the rest")]
 mod host;
+#[path = "../stage/mod.rs"]
+#[expect(dead_code, reason = "the tests of Python use the rest")]
+mod stage;
 
 mod files;
 mod owner;
@@ -14,3 +17,5 @@ mod routes;
 mod run;
 mod server;
 mod triggers;
+mod workflow_owner;
+mod workflows;

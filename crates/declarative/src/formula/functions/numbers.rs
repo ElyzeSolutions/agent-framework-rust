@@ -70,7 +70,11 @@ pub(super) const FUNCTIONS: &[Function] = &[
 fn numbers(call: Call<'_>) -> Result<Vec<Number>, FormulaError> {
     let first = call.value(0)?;
     if first.as_table().is_none() && !(first.is_blank() && call.count() == 1) {
-        return (0..call.count()).map(|index| call.number(index)).collect();
+        let operand = |index| {
+            let value = call.value(index)?;
+            call.context.operand(&value, call.argument(index)?.at)
+        };
+        return (0..call.count()).map(operand).collect();
     }
     let rows = call.rows_of(first)?;
     let mut numbers = Vec::new();
@@ -82,7 +86,7 @@ fn numbers(call: Call<'_>) -> Result<Vec<Number>, FormulaError> {
             call.keep(std::borrow::Cow::Borrowed(convert::single(row)))?
         };
         if !value.is_blank() {
-            numbers.push(convert::number(&value).map_err(|reason| call.fail(reason))?);
+            numbers.push(call.context.operand(&value, call.at)?);
         }
     }
     Ok(numbers)
@@ -90,7 +94,8 @@ fn numbers(call: Call<'_>) -> Result<Vec<Number>, FormulaError> {
 
 fn sum(numbers: &[Number]) -> Option<Number> {
     numbers.iter().try_fold(Number::default(), |sum, number| {
-        sum.calculate(Operation::Add, *number)
+        // The sum of dates is a number, as in `PowerFx`.
+        sum.calculate(Operation::Add, number.as_plain())
     })
 }
 

@@ -1,5 +1,3 @@
-# The tests without an answer are about workflows. They stay open until the app has workflows.
-
 # Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
 new = [
   "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::ShouldWaitForResponse_OnlyHonorsTheWorkflowParameter",
@@ -14,6 +12,40 @@ new = [
   "FunctionMetadataFactoryTests.cs::FunctionMetadataFactoryTests::CreateActivityTrigger_SetsCorrectNameAndBindings",
   "FunctionMetadataFactoryTests.cs::FunctionMetadataFactoryTests::CreateOrchestrationTrigger_SetsCorrectNameAndBindings",
   "FunctionMetadataFactoryTests.cs::FunctionMetadataFactoryTests::AzureFunctionsSamples_EnableHostWorkItemFilteringInHostJson",
+  "BuiltInFunctionsWorkflowJsonEndpointTests.cs::BuiltInFunctionsWorkflowJsonEndpointTests::GetWorkflowStatusAsync_MissingRunId_ReturnsJsonErrorAsync",
+  "BuiltInFunctionsWorkflowJsonEndpointTests.cs::BuiltInFunctionsWorkflowJsonEndpointTests::GetWorkflowStatusAsync_UnknownRun_ReturnsJsonErrorAsync",
+  "BuiltInFunctionsWorkflowJsonEndpointTests.cs::BuiltInFunctionsWorkflowJsonEndpointTests::GetWorkflowStatusAsync_ExistingRun_ReturnsJsonAsync",
+  "BuiltInFunctionsWorkflowJsonEndpointTests.cs::BuiltInFunctionsWorkflowJsonEndpointTests::RespondToWorkflowAsync_MissingRunId_ReturnsJsonErrorAsync",
+  "BuiltInFunctionsWorkflowJsonEndpointTests.cs::BuiltInFunctionsWorkflowJsonEndpointTests::RespondToWorkflowAsync_MalformedBody_ReturnsJsonErrorAsync",
+  "BuiltInFunctionsWorkflowJsonEndpointTests.cs::BuiltInFunctionsWorkflowJsonEndpointTests::RespondToWorkflowAsync_MissingEventName_ReturnsJsonErrorAsync",
+  "BuiltInFunctionsWorkflowJsonEndpointTests.cs::BuiltInFunctionsWorkflowJsonEndpointTests::RespondToWorkflowAsync_UnknownRun_ReturnsJsonErrorAsync",
+  "BuiltInFunctionsWorkflowJsonEndpointTests.cs::BuiltInFunctionsWorkflowJsonEndpointTests::RespondToWorkflowAsync_TerminalRun_ReturnsJsonErrorAsync",
+  "BuiltInFunctionsWorkflowJsonEndpointTests.cs::BuiltInFunctionsWorkflowJsonEndpointTests::RespondToWorkflowAsync_UnexpectedEvent_ReturnsJsonErrorAsync",
+  "BuiltInFunctionsWorkflowJsonEndpointTests.cs::BuiltInFunctionsWorkflowJsonEndpointTests::RespondToWorkflowAsync_PendingEvent_ReturnsJsonAsync",
+  "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::IsOrchestrationOwnedByWorkflow_ValidatesCorrectly",
+  "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::ShouldReturnWorkflowJson_DefaultsToJsonUnlessOnlyTextIsAccepted",
+  "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::WaitForWorkflowCompletionAsync_Timeout_ReturnsAsyncWorkflowResponseAsync",
+  "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::CreateWorkflowAcceptedResponseAsync_HonorsContentNegotiationAsync",
+  "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::WaitForWorkflowCompletionAsync_Completed_HonorsContentNegotiationAsync",
+  "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::WaitForWorkflowCompletionAsync_Failed_HonorsContentNegotiationAsync",
+  "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::RunWorkflowOrchestrationHttpTriggerAsync_ValidationError_HonorsContentNegotiationAsync",
+  "DurableAgentFunctionMetadataTransformerTests.cs::DurableAgentFunctionMetadataTransformerTests::Transform_SkipsAgents_WithoutExplicitOptions",
+  "DurableTaskClientWorkflowExtensionsTests.cs::DurableTaskClientWorkflowExtensionsTests::AsWorkflowClient_StartsRegisteredWorkflowByNameAsync",
+  "DurableTaskClientWorkflowExtensionsTests.cs::DurableTaskClientWorkflowExtensionsTests::AsWorkflowClient_ThrowsWhenWorkflowNotRegisteredAsync",
+  "DurableTaskClientWorkflowExtensionsTests.cs::DurableTaskClientWorkflowExtensionsTests::AsWorkflowClient_InAgentOnlyAppThrowsWorkflowNotRegisteredAsync",
+  "FunctionMetadataFactoryTests.cs::FunctionMetadataFactoryTests::CreateWorkflowMcpToolTrigger_SetsCorrectNameAndBindings",
+  "FunctionMetadataFactoryTests.cs::FunctionMetadataFactoryTests::CreateWorkflowMcpToolTrigger_UsesDefaultDescription_WhenNull",
+  "FunctionsDurableConfigurationCompositionTests.cs::FunctionsDurableConfigurationCompositionTests::ConfigureDurableAgentsThenWorkflows_RoutesAllBuiltInEntryPointsAsync",
+  "FunctionsDurableConfigurationCompositionTests.cs::FunctionsDurableConfigurationCompositionTests::ConfigureDurableWorkflowsThenAgents_RoutesAllBuiltInEntryPointsAsync",
+  "FunctionsDurableConfigurationCompositionTests.cs::FunctionsDurableConfigurationCompositionTests::ConfigureDurableOptions_DoesNotGiveWorkflowRegisteredAgentsAnHttpEndpoint",
+  "FunctionsDurableConfigurationCompositionTests.cs::FunctionsDurableConfigurationCompositionTests::ConfigureDurableWorkflowsThenAgents_GivesPromotedAgentItsOwnHttpEndpoint",
+  "FunctionsDurableConfigurationCompositionTests.cs::FunctionsDurableConfigurationCompositionTests::ConfigureDurableWorkflowsThenAgents_GeneratesPromotedAgentFunctionsExactlyOnce",
+  "FunctionsDurableConfigurationCompositionTests.cs::FunctionsDurableConfigurationCompositionTests::ConfigureDurableAgentsThenWorkflows_GeneratesSharedAgentFunctionsExactlyOnce",
+  "FunctionsDurableConfigurationCompositionTests.cs::FunctionsDurableConfigurationCompositionTests::ConfigureDurableOptions_Phase2ProcessLegacyEntities_EmitsBothV2AndLegacyTriggersWithoutDuplicates",
+  "FunctionsDurableConfigurationCompositionTests.cs::FunctionsDurableConfigurationCompositionTests::ConfigureDurableOptions_CrossKindCollisionBetweenWorkflowV2WriterAndAgentWriter_ThrowsInvalidOperationException",
+  "FunctionsDurableConfigurationCompositionTests.cs::FunctionsDurableConfigurationCompositionTests::ConfigureDurableOptions_CrossKindCollisionBetweenActivityV2WriterAndAgentWriter_ThrowsInvalidOperationException",
+  "FunctionsDurableConfigurationCompositionTests.cs::FunctionsDurableConfigurationCompositionTests::ConfigureDurableWorkflows_StatusEndpointNameCollision_ThrowsInvalidOperationException",
+  "FunctionsDurableConfigurationCompositionTests.cs::FunctionsDurableConfigurationCompositionTests::ConfigureDurableWorkflows_NamesContainingHttpPrefix_GenerateDistinctFunctions",
 ]
 
 [same]
@@ -42,6 +74,7 @@ new = [
 "BuiltInFunctionsSessionIdAliasTests.cs::BuiltInFunctionsSessionIdAliasTests::AddAgentHttpDeprecationHeaders_AddsMigrationHeadersOnlyForLegacyRequests" = "azurefunctions/tests/test_app.py::TestHttpRunRoute::test_http_run_round_trips_explicit_session_id"
 "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::TryGetWaitTimeout_ValidatesSeconds" = "azurefunctions/tests/test_app.py::TestWaitForResponseAndCorrelationId::test_workflow_wait_timeout_seconds_rejects_invalid_values"
 "DurableAgentFunctionMetadataTransformerTests.cs::DurableAgentFunctionMetadataTransformerTests::Transform_RespectsProcessLegacyEntitiesOption" = "azurefunctions/tests/test_entity_schema_upgrade_af.py::test_functions_requires_explicit_host_filtering_configuration_acknowledgement"
+"FunctionsDurableConfigurationCompositionTests.cs::FunctionsDurableConfigurationCompositionTests::MetadataManager_ValidatesCompletedOptionsBeforeMcpFactoryAsync" = "azurefunctions/tests/test_retention_registration_af.py::test_invalid_settings_fail_before_registration"
 
 [[skip]]
 reason = "Python differs: the tool has no argument for the form of its answer, and .NET says in its description that only .NET has it."
@@ -55,6 +88,7 @@ reason = "C# only: a token for the end of a call. In Rust a call ends when its f
 tests = [
   "BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::Mcp_Cancellation_ReachesDurableClientAsync",
   "BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::Mcp_PendingUntilCancellation_DoesNotReturnEmptySuccessAsync",
+  "BuiltInFunctionsWorkflowRoutingTests.cs::BuiltInFunctionsWorkflowRoutingTests::WaitForWorkflowCompletionAsync_CallerCancellation_PropagatesAsync",
 ]
 
 [[skip]]
@@ -86,4 +120,16 @@ tests = [
 reason = "Python differs: it refuses a key with an `@`, because the scheduler cannot tell it from an address (test_http_run_rejects_a_session_key_durabletask_cannot_address)."
 tests = [
   "BuiltInFunctionsAgentOutcomeTests.cs::BuiltInFunctionsAgentOutcomeTests::HttpAndMcp_AtPrefixedCurrentVersionSessionKey_RoundTripsWithoutSwitchingToLegacyEntityAsync",
+]
+
+[[skip]]
+reason = "C# only: a second form of the call that adds agents. `FunctionApp` has one."
+tests = [
+  "FunctionsDurableConfigurationCompositionTests.cs::FunctionsDurableConfigurationCompositionTests::ConfigureDurableOptions_GeneratesSameAgentFunctionsAsConfigureDurableAgents",
+]
+
+[[skip]]
+reason = "C# only: two objects make the list of functions one after the other. Here one plan has all functions, and the two tests about a collision in the whole app check it."
+tests = [
+  "FunctionsDurableConfigurationCompositionTests.cs::FunctionsDurableConfigurationCompositionTests::MetadataTransformers_DirectCrossKindCollision_ThrowsInsteadOfSilentlyOmittingTrigger",
 ]

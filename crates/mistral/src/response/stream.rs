@@ -20,6 +20,7 @@ pub(crate) fn read(mut body: Body, failure: Failure) -> ChatStream {
         let mut reader = EventReader::default();
         let mut events = Vec::new();
         let mut calls = OpenCalls::default();
+        let mut has_events = false;
         let mut is_open = true;
         while is_open {
             if let Some(part) = body.next().await {
@@ -29,6 +30,7 @@ pub(crate) fn read(mut body: Body, failure: Failure) -> ChatStream {
                 events.extend(reader.finish());
                 is_open = false;
             }
+            has_events |= !events.is_empty();
             for event in events.drain(..) {
                 let data = event.data.trim_ascii();
                 if data == b"[DONE]" {
@@ -43,6 +45,10 @@ pub(crate) fn read(mut body: Body, failure: Failure) -> ChatStream {
                 joiner.push(update.clone())?;
                 out.send(update).await;
             }
+        }
+        if !has_events {
+            // The page of a gateway is no answer, also with the status of a success.
+            return Err(failure.invalid("the stream has no event"));
         }
         let rest = calls.finish();
         if !rest.is_empty() {

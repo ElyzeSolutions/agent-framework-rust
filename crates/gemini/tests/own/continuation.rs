@@ -232,3 +232,32 @@ fn a_stop_ends_the_wait_for_the_service() {
         answer.unwrap_err();
     });
 }
+
+/// A service that gives the same token again and again would keep the client busy without an end.
+#[test]
+fn a_token_that_leads_nowhere_ends_the_answer() {
+    let same = || piece("x", Some("a"), Some("CONTINUATION"));
+    let whole = Service::new([body(same()), body(same()), body(same())]);
+    let error = ask(&whole, ChatOptions::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::ChatClientInvalidResponse);
+    assert_eq!(whole.requests().len(), 2);
+
+    let events = || Answer::Events(vec![same()], None);
+    let stream = Service::new([events(), events(), events()]);
+    let error = send(&client_of(&stream), hello(ChatOptions::default())).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::ChatClientInvalidResponse);
+    assert_eq!(stream.requests().len(), 2);
+
+    let breaking = || broken(vec![same()]);
+    let service = Service::new((0..10).map(|_| breaking()));
+    send(&client_of(&service), hello(ChatOptions::default())).unwrap_err();
+    assert_eq!(service.requests().len(), 4);
+}
+
+/// The page of a gateway is no answer, also with the status of a success.
+#[test]
+fn a_stream_without_an_event_is_an_error() {
+    let service = Service::new([Answer::Events(Vec::new(), None)]);
+    let error = send(&client_of(&service), hello(ChatOptions::default())).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::ChatClientInvalidResponse);
+}

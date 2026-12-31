@@ -15,6 +15,7 @@ use agent_framework_transport::{
 };
 use bytes::Bytes;
 use futures_util::StreamExt as _;
+use http::header::{CONTENT_TYPE, HeaderValue};
 use http::{HeaderMap, StatusCode};
 use serde_json::{Value, json};
 
@@ -80,7 +81,11 @@ impl Transport for Server {
         let next = self.answers.lock().unwrap().pop_front().expect("an answer");
         let answer = |status, body| Ok(TransportResponse::new(status, HeaderMap::new(), body));
         let answer = match next {
-            Answer::Body(status, text) => answer(status, Body::full(text)),
+            Answer::Body(status, text) => {
+                let json = HeaderValue::from_static("application/json");
+                let headers = HeaderMap::from_iter([(CONTENT_TYPE, json)]);
+                Ok(TransportResponse::new(status, headers, Body::full(text)))
+            }
             Answer::Parts(parts, error) => {
                 let error = error.map(|kind| Err(TransportError::new(kind, "the line broke")));
                 let parts = parts.into_iter().map(|part| Ok(Bytes::from(part)));

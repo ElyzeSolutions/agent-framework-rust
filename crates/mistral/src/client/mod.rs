@@ -7,6 +7,8 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{JsonMap, Result, ShownUri};
 use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
+use agent_framework_transport::TransportResponse;
+use http::header::CONTENT_TYPE;
 
 pub use builder::MistralChatClientBuilder;
 
@@ -100,12 +102,23 @@ async fn open(client: MistralChatClient, request: ChatRequest) -> Result<ChatStr
     // After this line nothing holds the messages any more.
     drop((body, request.messages));
     let answer = connection.send(out, failure).await?;
-    if streamed {
-        Ok(read_stream(answer.body, failure))
-    } else {
-        let answer = read_whole(answer.body, failure, model).await?;
-        Ok(ChatStream::from_response(answer))
+    if streamed && !is_json(&answer) {
+        return Ok(read_stream(answer.body, failure));
     }
+    let answer = read_whole(answer.body, failure, model).await?;
+    Ok(ChatStream::from_response_with(answer, move |answer| {
+        if streamed {
+            answer.to_updates()
+        } else {
+            Vec::new()
+        }
+    }))
+}
+
+/// A gateway can answer without a stream.
+fn is_json(answer: &TransportResponse) -> bool {
+    let kind = answer.headers.get(CONTENT_TYPE);
+    kind.is_some_and(|kind| kind.as_bytes().starts_with(b"application/json"))
 }
 
 impl fmt::Debug for MistralChatClient {

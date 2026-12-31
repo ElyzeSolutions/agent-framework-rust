@@ -9,7 +9,7 @@ use futures_util::StreamExt as _;
 use serde_json::{Map, Value};
 
 use super::continuation::{add_usage, clear_finish, goes_on, token, usage};
-use super::{CHAT, Reader, unreadable};
+use super::{CHAT, Reader, invalid, stuck, unreadable};
 use crate::client::Call;
 
 /// How often the client connects again without a new event between.
@@ -28,6 +28,7 @@ pub(crate) fn read(first: Body, call: Call) -> ChatStream {
             joiner: ChatResponseJoiner::new(),
             before: Map::new(),
             piece: Piece::default(),
+            has_events: false,
         };
         let mut body = first;
         let mut failures = 0;
@@ -40,10 +41,15 @@ pub(crate) fn read(first: Body, call: Call) -> ChatStream {
                 // What goes wrong after the last event changes nothing.
                 return answer.joiner.finish();
             }
-            if piece.has_progress {
+            let is_same = piece.token.is_some() && piece.token == start;
+            if piece.has_progress && !is_same {
                 failures = 0;
             }
+            if end.is_ok() && !answer.has_events {
+                return Err(invalid("the stream has no event"));
+            }
             let token = match (&end, piece.token) {
+                (Ok(()), Some(_)) if call.may_go_on && is_same => return Err(stuck()),
                 (_, Some(token)) if call.may_go_on => token,
                 // Nothing came, so the same piece can come again.
                 (Err(_), _) if !piece.has_progress && start.is_some() => {
@@ -85,6 +91,8 @@ struct Answer<'a> {
     /// The tokens of the pieces before this one.
     before: Map<String, Value>,
     piece: Piece,
+    /// Something in the form of a stream came.
+    has_events: bool,
 }
 
 /// One body.
@@ -118,6 +126,7 @@ impl Answer<'_> {
     }
 
     async fn add(&mut self, event: &Event, may_go_on: bool) -> Result<()> {
+        self.has_events = true;
         let data = event.data.trim_ascii();
         // Some gateways keep the connection alive with an empty event, or say `[DONE]` at the end.
         if data.is_empty() || data == b"[DONE]" {

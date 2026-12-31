@@ -88,6 +88,22 @@ fn a_broken_stream_is_an_error_before_its_end_and_nothing_after_it() {
     );
 }
 
+#[test]
+fn an_answer_in_one_body_is_read_as_a_stream() {
+    let client = client_of(&Server::whole(say("whole")));
+    let (seen, end) = updates(&client, hello(ChatOptions::default()));
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].text(), "whole");
+    assert_eq!(end.unwrap().text(), "whole");
+}
+
+#[test]
+fn a_page_in_the_place_of_a_stream_is_an_error() {
+    let server = Server::new([Answer::Parts(vec!["<html>\n</html>\n".into()], None)]);
+    let error = send(&client_of(&server), hello(ChatOptions::default())).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::ChatClientInvalidResponse);
+}
+
 fn refused(status: StatusCode, body: Value) -> agent_framework_core::types::Error {
     let server = Server::new([Answer::Body(status, body.to_string())]);
     ask(&server, ChatOptions::default()).unwrap_err()

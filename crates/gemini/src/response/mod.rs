@@ -61,6 +61,17 @@ pub(crate) fn unreadable(cause: serde_json::Error) -> Error {
     Error::new(ErrorKind::ChatClientInvalidResponse, text).with_source(cause)
 }
 
+/// The service sent an answer that nobody can use.
+pub(crate) fn invalid(what: &str) -> Error {
+    let text = format!("Gemini chat request failed: {what}");
+    Error::new(ErrorKind::ChatClientInvalidResponse, text)
+}
+
+/// The service cut the answer and gave the token that this very piece began with. To follow it would never end.
+pub(crate) fn stuck() -> Error {
+    invalid("the next piece of the answer has the token of the piece before")
+}
+
 /// The first candidate. The client asks for one, so there is no other.
 pub(crate) fn candidate(answer: &Value) -> Option<&Value> {
     answer.get("candidates")?.get(0)

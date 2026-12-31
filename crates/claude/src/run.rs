@@ -276,7 +276,7 @@ impl Turn<'_> {
         let waiting = deferred(result);
         let waits = waiting.is_some();
         if let Some((id, name, input)) = waiting {
-            let request = approval_request(&id, &name, input);
+            let request = approval_request(self.session, &id, &name, input);
             keep(self.session, &request)?;
             let part = AgentResponseUpdate {
                 role: Some(Role::ASSISTANT),

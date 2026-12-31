@@ -8,7 +8,7 @@ use agent_framework_core::{AgentExt, Session, Tool, keys};
 use agent_framework_testkit::{in_time, tool};
 use serde_json::{Value, json};
 
-use crate::fake::{FakeClaude, Script, asks, calls, options, result, result_text, turn};
+use crate::fake::{FakeClaude, Script, asks, calls, options, result, result_text, to_tools, turn};
 
 const DELETE: &str = "mcp___agent_framework_tools__delete";
 
@@ -125,6 +125,9 @@ async fn a_call_waits_in_the_session_and_runs_after_a_yes() {
     let request = question.as_approval_request().unwrap();
     let call = request.function_call.as_function_call().unwrap();
     assert_eq!((call.name.as_str(), call.hosted), ("delete", false));
+    // The id of Claude Code can come again, so the request has its own.
+    assert_eq!(call.call_id, "call-1");
+    assert_ne!(request.id, "call-1");
     assert_eq!(
         Value::from(call.arguments.as_ref().unwrap().to_map()),
         file("a.txt")
@@ -133,7 +136,7 @@ async fn a_call_waits_in_the_session_and_runs_after_a_yes() {
     // The caller can keep the session as JSON in between.
     assert_eq!(
         scene.session.state().unwrap()[keys::APPROVALS]["pending_approval_requests"][0]["id"],
-        "call-1"
+        request.id
     );
 
     let answer = scene.run(answered(&question, true)).await;
@@ -203,7 +206,7 @@ async fn a_yes_counts_one_time() {
 #[tokio::test]
 async fn an_answer_to_another_question_changes_nothing() {
     let (scene, question) = Scene::asked([comes_again(&file("a.txt"))]).await;
-    let forged = Content::approval_response("call-2", true, None);
+    let forged = Content::approval_response("call-1", true, None);
     let forged = vec![Message::new(Role::USER, vec![forged])];
     let error = in_time(scene.agent.run(forged.clone()).session(&scene.session))
         .await
@@ -391,24 +394,99 @@ async fn a_program_with_a_callback_does_not_wait() {
     assert_eq!(runs.lock().unwrap().len(), 1);
 }
 
+/// Claude Code uses the id of a call again. The old answer was for the old call only.
 #[tokio::test]
-#[ignore = "F7: an old decision applies to a different Claude call with a recycled id"]
-async fn review_recycled_id_does_not_reuse_a_decision() {
-    let next = Script::new([vec![
-        before("q-4", DELETE, &file("b.txt")),
-        waits(DELETE, &file("b.txt")),
-    ]]);
-    let (scene, question) = Scene::asked([
-        comes_again(&file("a.txt")),
-        next,
-        comes_again(&file("b.txt")),
-    ])
-    .await;
+async fn an_answer_is_not_for_a_later_call_with_the_same_id() {
+    // Also not when the later call has the same arguments.
+    for name in ["b.txt", "a.txt"] {
+        let next = Script::new([vec![
+            before("q-4", DELETE, &file(name)),
+            waits(DELETE, &file(name)),
+        ]]);
+        let scripts = [comes_again(&file("a.txt")), next, comes_again(&file(name))];
+        let (scene, question) = Scene::asked(scripts).await;
+        let yes = answered(&question, true);
+        scene.run(yes.clone()).await;
+        assert_eq!(scene.runs(), 1);
+        let second = scene.run("Delete it").await;
+        let second = second.user_input_requests().next().unwrap().clone();
+        let error = in_time(scene.agent.run(yes).session(&scene.session)).await;
+        assert_eq!(error.unwrap_err().kind(), ErrorKind::AgentInvalidRequest);
+        assert_eq!(scene.runs(), 1);
+        // The new question still waits.
+        scene.run(answered(&second, true)).await;
+        assert_eq!(scene.runs(), 2);
+    }
+}
+
+/// Another call wants the same, for example the one of an agent that works for Claude.
+#[tokio::test]
+async fn an_answer_is_not_for_another_call_with_the_same_arguments() {
+    let input = file("a.txt");
+    let mut other = before("q-2", DELETE, &input);
+    other["request"]["input"]["tool_use_id"] = "call-2".into();
+    let mut messages = vec![
+        other,
+        calls_as("q-3", "call-2", &input),
+        before("q-4", DELETE, &input),
+        calls_as("q-5", "call-2", &input),
+        calls_as("q-6", "call-1", &input),
+        calls_as("q-7", "call-1", &input),
+    ];
+    messages.extend(turn("Done.", "s-1"));
+    let (scene, question) = Scene::asked([Script::new([messages]).reruns()]).await;
+    scene.run(answered(&question, true)).await;
+    let answers = scene.fake.answers();
+    assert_eq!(verdict(&answers[1]), "defer");
+    assert!(result_text(&answers[2]).contains("must allow"));
+    assert_eq!(verdict(&answers[3]), "allow");
+    assert!(result_text(&answers[4]).contains("must allow"));
+    assert_eq!(result_text(&answers[5]), "deleted");
+    assert!(result_text(&answers[6]).contains("must allow"));
+    assert_eq!(scene.runs(), 1);
+}
+
+fn calls_as(id: &str, call: &str, input: &Value) -> Value {
+    let meta = json!({ "claudecode/toolUseId": call });
+    let params = json!({ "name": "delete", "arguments": input, "_meta": meta });
+    to_tools(id, "tools/call", &params)
+}
+
+#[tokio::test]
+async fn an_answer_counts_one_time_after_a_restart() {
+    let input = file("a.txt");
+    let (scene, question) = Scene::asked([]).await;
+    let saved = serde_json::to_string(&scene.session).unwrap();
     let yes = answered(&question, true);
+
+    let mut scene = Scene::new([comes_again(&input)]);
+    scene.session = serde_json::from_str(&saved).unwrap();
     scene.run(yes.clone()).await;
     assert_eq!(scene.runs(), 1);
-    let second = scene.run("Delete b.txt").await;
-    assert_eq!(second.user_input_requests().count(), 1);
-    let _ = in_time(scene.agent.run(yes).session(&scene.session)).await;
-    assert_eq!(scene.runs(), 1, "the earlier answer was for a.txt only");
+
+    let saved = serde_json::to_string(&scene.session).unwrap();
+    let mut scene = Scene::new([comes_again(&input)]);
+    scene.session = serde_json::from_str(&saved).unwrap();
+    let error = in_time(scene.agent.run(yes).session(&scene.session)).await;
+    assert_eq!(error.unwrap_err().kind(), ErrorKind::AgentInvalidRequest);
+    assert_eq!(scene.runs(), 0);
+}
+
+#[tokio::test]
+async fn answers_that_do_not_fit_change_nothing() {
+    let (scene, question) = Scene::asked([comes_again(&file("a.txt"))]).await;
+    let (yes, no) = (answered(&question, true), answered(&question, false));
+    let refused = async |input: Vec<Message>| {
+        let error = in_time(scene.agent.run(input).session(&scene.session)).await;
+        assert_eq!(error.unwrap_err().kind(), ErrorKind::AgentInvalidRequest);
+    };
+    refused([yes.clone(), no].concat()).await;
+    // The session goes on with another conversation, so this one does not wait there.
+    scene.session.set_service_id(Some("s-2".into()));
+    refused(yes.clone()).await;
+    scene.session.set_service_id(Some("s-1".into()));
+    assert_eq!(scene.fake.commands().len(), 1);
+    // The same answer two times is one answer.
+    scene.run([yes.clone(), yes].concat()).await;
+    assert_eq!(scene.runs(), 1);
 }

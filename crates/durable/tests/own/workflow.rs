@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind};
-use agent_framework_durable::Backend;
 use agent_framework_durable::backend::RunPhase;
+use agent_framework_durable::{AddressVersion, Backend, DurableAgent, DurableWorkflow, Tasks};
 use agent_framework_testkit::in_time;
 use agent_framework_workflows::{
     AgentExecutorResponse, Context, Executor, SubWorkflow, WorkflowBuilder, WorkflowEvent,
@@ -41,6 +41,28 @@ fn review(notes: &Notes) -> Shop {
             .output_from([&end]);
         build.chain([&first, &ask, &writer, &end]).build().unwrap()
     })
+}
+
+/// The workflow says the address of its agents. So one app can have it in both generations, also when its agents take old sessions.
+#[test]
+fn an_agent_inside_a_workflow_has_only_the_address_of_the_workflow() {
+    let mut tasks = Tasks::new();
+    let writer = model(&[]);
+    let form = DurableWorkflow::new(move || Ok(single("Review", &node("writer", &writer))));
+    let form = form.unwrap().with_agents(DurableAgent::with_old_sessions);
+    for (address, names) in [
+        (AddressVersion::V2, &["dafx-v2-review-writer"][..]),
+        (
+            AddressVersion::V1,
+            &["dafx-review-writer", "dafx-v2-review-writer"],
+        ),
+    ] {
+        let one = form.clone().with_address(address);
+        one.register(&mut tasks).unwrap();
+        let mut found = tasks.names().entities;
+        found.sort();
+        assert_eq!(found, names);
+    }
 }
 
 #[tokio::test]

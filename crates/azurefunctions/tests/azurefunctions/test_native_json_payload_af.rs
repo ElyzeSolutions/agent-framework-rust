@@ -3,14 +3,17 @@ use std::sync::{Arc, Mutex};
 use agent_framework_azurefunctions::AppSettings;
 use agent_framework_core::types::{AgentResponse, Message};
 use agent_framework_core::{Agent, AgentInfo, AgentStream, ChatOptions, RunRequest};
+use agent_framework_durable::backend::RunPhase;
 use agent_framework_durable::durabletask::EntityId;
 use agent_framework_durable::durabletask::task_registry::Orchestration;
 use agent_framework_durable::{AgentSessionId, HistoryMode};
+use agent_framework_workflows::{DataType, WorkflowData};
 use chrono::{TimeDelta, Utc};
 use serde_json::{Value, json};
 
 use crate::host::{Echo, Host, app_with, outcome};
 use crate::replay::{Replay, asked, end};
+use crate::stage::{Notes, Stage, asking, echo, echoing, inside, single, stage, state};
 
 const EMPTY: &str = r#"{"schemaVersion":"2.0.0","data":{"conversationHistory":[],"terminalResults":{},"completionReceipts":{}}}"#;
 
@@ -206,4 +209,94 @@ async fn test_get_agent_input_result_and_entity_state_keep_envelopes_as_data() {
         Ok(value.clone())
     );
     assert_eq!(end(&run.again().await), Ok(value));
+}
+
+/// Values that some program reads as more than data.
+fn payload() -> Value {
+    json!({
+        "nested": [envelope(), {"__pickled__": "gASVAAAA", "__type__": "tests:_Probe"}],
+        "zero": 0,
+        "no": false,
+        "nothing": null,
+    })
+}
+
+#[tokio::test]
+async fn test_generated_workflow_start_and_child_result_keep_envelopes_as_data() {
+    for is_nested in [false, true] {
+        let notes = Notes::default();
+        let kept = notes.clone();
+        let host = stage(move || {
+            let leaf = single("json-leaf", &echo("echo", &kept));
+            if is_nested {
+                single("json-parent", &inside("child", &leaf))
+            } else {
+                leaf
+            }
+        });
+        let name = if is_nested {
+            "json-parent"
+        } else {
+            "json-leaf"
+        };
+
+        host.run_root(name, &payload()).await;
+
+        assert_eq!(notes.all(), [payload()]);
+        assert_eq!(host.log().steps.len(), 1);
+        assert_eq!(host.outputs("root"), [payload()]);
+        assert_eq!(host.root(name).await["output"], json!([payload()]));
+        assert_eq!(host.cold("root").await.0, 1);
+        assert_eq!(notes.all().len(), 1);
+    }
+}
+
+/// The answer to a question comes as an event, also before the run asks.
+#[tokio::test]
+async fn test_framework_event_keeps_envelopes_as_data() {
+    let values = [
+        payload(),
+        envelope(),
+        json!([envelope()]),
+        json!("{\"__class__\": \"_Probe\"}"),
+        json!(""),
+        json!(0),
+        json!(false),
+        Value::Null,
+    ];
+    for value in values {
+        for is_early in [false, true] {
+            let notes = Notes::default();
+            let kept = notes.clone();
+            let host = stage(move || asking("events", &DataType::Any, &kept));
+            let input = json!({"_durable_workflow_version": 2, "input": "ready?"});
+            host.begin("dafx-events", "root", None, &input).await;
+            if !is_early {
+                host.work().await;
+            }
+            host.events("root", &[("approval", value.to_string())])
+                .await;
+            assert_eq!(notes.all(), [Value::Null; 0]);
+            host.work().await;
+
+            assert_eq!(notes.all(), std::slice::from_ref(&value));
+            assert_eq!(host.outputs("root"), std::slice::from_ref(&value));
+            assert_eq!(host.cold("root").await.0, 1);
+        }
+    }
+}
+
+#[tokio::test]
+async fn test_workflow_status_keeps_output_and_custom_status_envelopes_as_data() {
+    let host = Stage::new(crate::stage::app_of(echoing("json")));
+    let mut done = state("root", "dafx-json", RunPhase::Completed);
+    let kind = serde_json::to_value(Value::data_type()).unwrap();
+    done.output = Some(json!([{"type": kind, "value": payload()}]));
+    done.status = Some(payload());
+    host.show([done]);
+
+    let body = host.root("json").await;
+
+    assert_eq!(body["output"], json!([payload()]));
+    assert_eq!(body["customStatus"], payload());
 }

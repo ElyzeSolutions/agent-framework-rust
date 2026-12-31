@@ -17,6 +17,14 @@ async fn serve(agent: Arc<dyn Agent>) -> Result<(), Box<dyn Error>> {
 }
 ```
 
+`app.add_workflow(make)` adds a workflow, with the routes `workflow/{name}/run`, `workflow/{name}/status/{instanceId}` and
+`workflow/{name}/respond/{instanceId}/{requestId}` for the answer of a person. A step gives the person the address with `WorkflowLinks`.
+
+Set `AppSettings::owner` when a sign-in is in front of the app: a conversation and a run then belong to the caller that started them.
+Without it, each caller with the key of the function can read and answer each run whose id it knows.
+
+The example `functions_app` has an agent, an orchestration and a workflow that asks a person.
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

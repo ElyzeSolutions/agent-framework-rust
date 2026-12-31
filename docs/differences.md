@@ -2404,4 +2404,28 @@ framework, so a .NET program cannot read it.
 
 - When the time is over, the error says that the agent is still at work.
 
-Workflows are not in the app yet.
+**Workflows**
+
+- `add_workflow` takes a function that builds the workflow, and the app calls it before each step. The routes are the ones of Python:
+  `workflow/{name}/run`, `workflow/{name}/status/{instanceId}` and `workflow/{name}/respond/{instanceId}/{requestId}`.
+- With `AppSettings::owner` a run belongs to the caller that started it. Every other caller gets the status 404, for the status and for
+  an answer, as for a run that does not exist. The id of a run then has a mark of its caller at its end, so two callers can use the same
+  `runId`. When another person must decide, write a route of your own with `AppHandler::workflow_client`. In Python each caller with
+  the key of the function sees and answers each run whose id it knows.
+- The same `runId` a second time gives the status 409 and starts nothing. A `runId` cannot start with `dafxsw_`: a workflow inside of
+  another one has such an id.
+- The input is JSON or a text. A text like `NaN` or `{"a": Infinity}` is refused, as in Python.
+- An answer to a question that the run did not ask yet waits for the question, as in Python. .NET refuses it. An answer after the end
+  has the status 409, as in Python. .NET has 400.
+- The status and the answer to a question are always JSON. Only the start gives a text to a caller that wants one.
+- A status shows no events, because the host refuses more than 16 KB. An approval in it says which arguments the program sets, and does
+  not show what the model wrote there.
+- The agents of a workflow have no route and no tool, and `health` does not name them. `AppSettings::workflow_agents` and
+  `WorkflowOptions::configure` have their durable settings.
+- A workflow is a tool of the MCP server only with `WorkflowOptions::mcp_tool`. When the time is over, for example because a person must
+  decide, the tool says that the run goes on, with its id.
+- An app can have more than one version of a workflow, and new runs have the last one. An app with new addresses goes on with the runs of
+  an older program with `WorkflowOptions::old_runs`.
+- An agent, a workflow and a step cannot have the same name for the host, for example an agent and a workflow `orders`. This is an error
+  when the app starts, and the app stays as it was.
+- A wrong answer for an agent takes no step of its own (`dafx__hitl-...`): the run itself looks at it.

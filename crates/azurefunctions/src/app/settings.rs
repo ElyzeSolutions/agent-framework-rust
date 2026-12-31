@@ -18,15 +18,16 @@ pub struct AppSettings {
     pub auth_level: AuthLevel,
     /// The app has the function `health`. It shows the names of the agents.
     pub health_check: bool,
-    /// Each agent has the route `agents/{name}/run`.
+    /// Each agent has the route `agents/{name}/run`. The routes of a workflow are always there.
     pub http_endpoints: bool,
-    /// Each agent is a tool of the MCP server of the app. The host then needs a storage account in `AzureWebJobsStorage`, also on the
+    /// Each agent is a tool of the MCP server of the app. A workflow is one only with
+    /// [`WorkflowOptions::mcp_tool`](crate::WorkflowOptions::mcp_tool). The host then needs a storage account in `AzureWebJobsStorage`, also on the
     /// machine of a developer.
     pub mcp_tools: bool,
     /// How long a caller waits for an answer, and how often the app looks for it. The host and the network in front of it end a request
     /// after some minutes, so a long time is no help.
     pub polling: Polling,
-    /// The largest body of a request to an agent, in bytes. Default: 1 MiB.
+    /// The largest body of a request, in bytes. Default: 1 MiB.
     pub body_limit: usize,
     /// The generation of the addresses of new conversations.
     ///
@@ -39,10 +40,15 @@ pub struct AppSettings {
     /// With a rule, a conversation belongs to the caller that started it. The same id of another caller is another conversation, and a
     /// caller without an owner gets the status 401. Conversations from the time without a rule do not go on. Without a rule, the key of
     /// the function is the only check.
+    ///
+    /// The same holds for the runs of a workflow: only the caller that started a run sees its status and answers its questions. Every
+    /// other caller gets the answer for a run that does not exist.
     pub owner: Option<OwnerRule>,
     /// The durable settings of all agents. Without it they are the ones of [`DurableAgent::new`]: without a journal, and conversations
     /// stay until somebody deletes them.
     pub configure: Option<Configure>,
+    /// The durable settings of the agents inside of workflows. Without it they are the ones of [`configure`](Self::configure).
+    pub workflow_agents: Option<Configure>,
 }
 
 impl Default for AppSettings {
@@ -57,6 +63,7 @@ impl Default for AppSettings {
             address_version: AddressVersion::default(),
             owner: None,
             configure: None,
+            workflow_agents: None,
         }
     }
 }
@@ -73,6 +80,7 @@ impl fmt::Debug for AppSettings {
             .field("address_version", &self.address_version)
             .field("owner", &self.owner.is_some())
             .field("configure", &self.configure.is_some())
+            .field("workflow_agents", &self.workflow_agents.is_some())
             .finish()
     }
 }

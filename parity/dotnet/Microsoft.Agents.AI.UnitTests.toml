@@ -813,6 +813,9 @@ new = [
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_WhenProviderCancelsWithoutCallerCancellation_DoesNotThrowAsync",
   # chat memory: message invoking, before the call, no results, returns only input messages
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_BeforeAIInvoke_NoResults_ReturnsOnlyInputMessagesAsync",
+  # telemetry: the program switches off the spans of the requests to the model. The span of the run stays.
+  "OpenTelemetryAgentTests.cs::OpenTelemetryAgentTests::AutoWireChatClient_Disabled_DoesNotEmitChatSpan_Async",
+  "OpenTelemetryAgentTests.cs::OpenTelemetryAgentTests::AutoWireChatClient_StreamingDisabled_DoesNotEmitChatSpan_Async",
   # copilotstudio: a session that is JSON null, a list or a text is an error.
   "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::DeserializeSession_NonObjectState_ThrowsArgumentExceptionAsync",
   # copilotstudio: a service id of another agent (not a text) is refused before any request, whole and streamed.

@@ -28,6 +28,9 @@ pub struct LoopConfig {
     pub shows_errors_to_model: bool,
     /// The log can have the text of an error of a tool. Such a text can hold private data.
     pub logs_private_data: bool,
+    /// Each request to the model has a span and its measurements. Without it only the run and the tools have them, for example because
+    /// the client has spans of its own.
+    pub observes_requests: bool,
     /// Tools that the model does not get from the loop, but that it knows from another place. A call to one of them goes back to the
     /// caller.
     pub host_tools: Vec<Tool>,
@@ -49,6 +52,7 @@ impl Default for LoopConfig {
             stops_on_unknown_tool: false,
             shows_errors_to_model: false,
             logs_private_data: false,
+            observes_requests: true,
             host_tools: Vec::new(),
             middleware: MiddlewareSet::new(),
             compaction: Compaction::default(),

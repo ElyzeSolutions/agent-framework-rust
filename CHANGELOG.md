@@ -3,6 +3,7 @@
 ## Unreleased
 
 - First version, in development.
+- A call of a tool runs only when the provider confirmed the end of the answer: not after a filter, a guardrail, a limit, a failure or a cut stream. `confirm_answer` and `confirm_end` give the same rule to your own chat client.
 - Skills in code and in folders, with resources, scripts and a cache.
 - Embeddings, vector stores, filters and search as a tool, with a store in memory and conformance tests for the author of a store.
 - Evaluations: checks of answers in the program, a trait for services that score, gates for a build, and runs of an agent with test questions.
@@ -13,6 +14,8 @@
 - Live texts of the Responses API say what they are for, where they belong and where they end. Texts and function calls that come only at the end of a stream arrive, and a stream in the background can go on after each event.
 - Vector stores in PostgreSQL with `pgvector`, in SQL Server 2025, in Oracle AI Database 26ai, and in DuckDB behind a feature, on one shared crate for SQL databases.
 - Spans, measurements and log lines for agents, model calls and tools, with the names of the GenAI conventions of OpenTelemetry. Private texts are only there when the program allows it.
+- Spans for workflows: build, run, executors, edges and messages, with links from an executor to the senders of its messages, also after a restart from a checkpoint.
+- The crate `agent-framework-rust-opentelemetry` brings them to OpenTelemetry, and `agent-framework-rust-exporters` sets up OTLP, the console and the resource from the usual variables.
 - Requests to the model name the framework in `User-Agent`. Requests to Azure also say which features the process used. Two variables switch it off, the same ones as in Python.
 - Amazon Bedrock: a chat client of the Converse API with streams, tools, images, reasoning and structured answers, and an embedding client of the Titan models. Requests are signed with keys of the environment, of a profile or of your own source, or use an API key. A wrong clock of the machine is corrected.
 - Cohere: an embedding client for texts, images and both together, at Cohere or in Microsoft Foundry.
@@ -27,4 +30,4 @@
 - A context provider that tells the model which shell, system and programs it has.
 - `execute_code`: the model writes Python code that calls the tools of the agent. The code is checked first, and it runs in its own process with limits. This is no sandbox.
 - Agents on other machines over the A2A protocol, and a server that offers an agent to others: with tasks, streams, conversations, separate callers, and a card with the skills of the agent.
-- Graph workflows: typed executors and edges that are checked before the run, rounds with checkpoints as JSON, questions to a person, workflows in workflows, agents as executors, a workflow as an agent, workflows as one async function, and drawings with Graphviz and Mermaid.
+- Graph workflows: typed executors and edges that are checked before the run, rounds with checkpoints as JSON, questions to a person, workflows in workflows, agents as executors, a workflow as an agent, workflows as one async function, and drawings with Graphviz and Mermaid. The crate `evaluation` scores the agents and the output of a workflow.

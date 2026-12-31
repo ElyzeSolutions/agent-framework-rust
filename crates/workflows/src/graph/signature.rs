@@ -53,9 +53,15 @@ fn group_signature(group: &EdgeGroup) -> Value {
         })
         .collect();
     let mut sources = group.source_ids();
-    sources.sort_unstable();
+    // The handler of a join gets one list in this order.
+    if !matches!(group.kind(), EdgeGroupKind::FanIn) {
+        sources.sort_unstable();
+    }
     let mut targets = group.target_ids();
-    targets.sort_unstable();
+    // A selection can choose a target by its place.
+    if !matches!(group.kind(), EdgeGroupKind::FanOut(Some(_))) {
+        targets.sort_unstable();
+    }
     let choice = match group.kind() {
         EdgeGroupKind::FanOut(selection) => selection.as_ref().map(Selection::name).into(),
         // The order of the branches decides, so it is a part of the graph.

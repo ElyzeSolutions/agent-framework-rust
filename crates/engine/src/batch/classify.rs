@@ -103,7 +103,7 @@ fn sort(calls: Vec<Content>, answers: Vec<Option<Answered>>, run: &Run) -> Resul
             _ => Step::Run(Executable {
                 tool: find(name_of(&call), &tools),
                 call,
-                is_approved: false,
+                approval: None,
             }),
         });
     }

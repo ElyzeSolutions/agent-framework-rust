@@ -3,6 +3,7 @@
 use std::fmt;
 
 use agent_framework_core::types::{ChatResponse, Message, Raw, Result, Role};
+use agent_framework_core::{confirm_end, is_local_call};
 use agent_framework_transport::utc;
 use bytes::Bytes;
 use http::{HeaderMap, StatusCode};
@@ -84,11 +85,16 @@ pub(super) fn read(
             Some(message) => contents(message, None, dialect)?,
             None => Vec::new(),
         };
+        let reason = finish_reason(choice);
+        // Each choice has its own end.
+        if contents.iter().any(is_local_call) {
+            confirm_end(reason.as_ref(), true)?;
+        }
         let mut message = Message::new(Role::ASSISTANT, contents);
         // Several choices are several answers, and the service has no id for each of them.
         message.message_id = response.response_id.clone().filter(|_| choices.len() == 1);
         response.messages.push(message);
-        response.finish_reason = finish_reason(choice).or(response.finish_reason);
+        response.finish_reason = reason.or(response.finish_reason);
         logprobs = choice.field("logprobs");
     }
     let fingerprint = body.system_fingerprint.as_deref();

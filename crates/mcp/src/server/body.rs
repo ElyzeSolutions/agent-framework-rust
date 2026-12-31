@@ -7,8 +7,8 @@ use agent_framework_core::{BoxFuture, ToolBody, ToolContext, ToolError};
 
 use super::Core;
 use super::catalog::Definition;
-use crate::RemoteKind;
 use crate::result::Budget;
+use crate::{RemoteKind, ServerAnswer};
 
 pub(crate) struct RemoteBody {
     pub(crate) core: Arc<Core>,
@@ -20,19 +20,32 @@ impl RemoteBody {
         let remote = self.definition.get();
         let name = remote.remote_name();
         let values = &context.values;
-        match remote.kind() {
+        let answer: Result<_, Error> = match remote.kind() {
             RemoteKind::Prompt => {
-                let text = self.core.get_prompt(name, arguments, values).await?;
-                Ok(vec![Content::text(text)])
+                let (text, label) = self.core.get_prompt(name, arguments, values).await?;
+                let contents = text.map(|text| vec![Content::text(text)]);
+                Ok((contents, label))
             }
             RemoteKind::Tool => {
                 let properties = &context.result_properties;
                 let keep = |key, value| properties.set(key, value);
                 let call = self.core.call_tool(name, Some(&remote), arguments, values);
-                call.await?
-                    .into_contents(&self.core.settings, &Budget::of(&context.run_id), keep)
+                let called = call.await?;
+                let label = called.label();
+                let budget = Budget::of(&context.run_id);
+                Ok((
+                    called.into_contents(&self.core.settings, &budget, keep),
+                    label,
+                ))
             }
-        }
+        };
+        let (contents, label) = answer?;
+        let answer = ServerAnswer {
+            context: Some(context),
+            remote: Some(&remote),
+            label: label.as_ref(),
+        };
+        self.core.settings.guarded(answer, contents)
     }
 }
 

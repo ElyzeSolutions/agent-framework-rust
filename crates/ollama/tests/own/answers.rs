@@ -4,8 +4,10 @@ use std::time::{Duration, Instant};
 
 use agent_framework_core::embedding::{EmbeddingClient, EmbeddingOptions, IntoInputs as _};
 use agent_framework_core::types::{ErrorKind, FinishReason};
-use agent_framework_core::{ChatClient, ChatOptions, Environment, StopToken};
+use agent_framework_core::{ChatClient, ChatOptions, Delivery, Environment, StopToken};
+use agent_framework_engine::{LoopConfig, LoopRequest, ToolLoop};
 use agent_framework_ollama::{OllamaAnswer, OllamaEmbeddingClient, ServiceError};
+use agent_framework_testkit::check_no_local_call;
 use agent_framework_transport::{
     BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest, TransportResponse,
 };
@@ -13,7 +15,8 @@ use http::StatusCode;
 use serde_json::{Value, json};
 
 use crate::service::{
-    Answer, Server, answer, ask, builder, client_of, hello, run, send, stream_of, updates,
+    Answer, Server, answer, ask, builder, call, client_of, hello, hello_world, run, send,
+    stream_answer, stream_of, updates, with_tools,
 };
 
 fn line(text: &str) -> Value {
@@ -181,4 +184,67 @@ fn a_wrong_answer_with_vectors_is_an_error() {
         embed(Server::default(), image).kind(),
         ErrorKind::InvalidValue
     );
+}
+
+fn with_call(more: Value) -> Value {
+    answer(call(), more)
+}
+
+/// Python gives the answer with its reason here, so the answer stays. Its call is only there for information.
+#[test]
+fn an_answer_that_reached_a_limit_keeps_its_call_and_nobody_runs_it() {
+    let end = || json!({"done": true, "done_reason": "length"});
+    let streams = [
+        vec![
+            with_call(json!({"done": false})),
+            answer(json!({"content": ""}), end()),
+        ],
+        vec![with_call(end())],
+    ];
+    let mut answers: Vec<_> = streams
+        .map(|lines| client_of(&Server::stream(lines)).respond(hello(ChatOptions::default())))
+        .into();
+    let whole = hello(ChatOptions::default()).with_delivery(Delivery::Whole);
+    answers.push(client_of(&Server::whole(with_call(end()))).respond(whole));
+    for answer in answers {
+        let answer = run(check_no_local_call(answer)).unwrap();
+        assert_eq!(answer.finish_reason, Some(FinishReason::LENGTH));
+        let contents = answer.messages[0].contents.iter();
+        let calls: Vec<_> = contents.filter_map(|it| it.as_function_call()).collect();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].arguments_map()["arg1"], "value1");
+    }
+}
+
+/// The loop joins the updates itself, so it must see the last word too.
+#[test]
+fn the_tool_loop_does_not_run_a_call_after_a_limit() {
+    let lines = [
+        with_call(json!({"done": false})),
+        answer(
+            json!({"content": ""}),
+            json!({"done": true, "done_reason": "length"}),
+        ),
+    ];
+    let server = Server::new([stream_answer(lines)]);
+    let tool_loop = ToolLoop::new(client_of(&server), LoopConfig::default()).unwrap();
+    let request = LoopRequest::new(
+        vec![agent_framework_core::types::Message::user("hello world")],
+        with_tools(vec![hello_world()]),
+    );
+    let answer = run(tool_loop.run(request).finish()).unwrap();
+    assert_eq!(answer.response.finish_reason, Some(FinishReason::LENGTH));
+    let messages = answer.response.messages.iter();
+    let mut contents = messages.flat_map(|message| &message.contents);
+    assert!(!contents.any(|it| it.as_function_result().is_some()));
+    // One answer was prepared, so a second request would panic.
+    assert_eq!(server.bodies().len(), 1);
+}
+
+#[test]
+fn a_stream_without_its_last_line_does_not_confirm_a_call() {
+    let server = Server::stream([with_call(json!({"done": false}))]);
+    let answer = client_of(&server).respond(hello(ChatOptions::default()));
+    let error = run(check_no_local_call(answer)).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::ResponseInvalidated);
 }

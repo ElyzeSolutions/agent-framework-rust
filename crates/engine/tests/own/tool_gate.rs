@@ -26,7 +26,7 @@ impl<F: Fn(&ToolCall) -> GateAnswer + Send + Sync> ToolGate for Gate<F> {
 }
 
 /// Refuses the tool with this name.
-fn refuses(name: &'static str) -> impl ToolGate {
+pub(super) fn refuses(name: &'static str) -> impl ToolGate {
     Gate(move |call: &ToolCall| {
         assert!(!call.is_approved());
         if call.tool().name() == name {

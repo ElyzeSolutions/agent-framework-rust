@@ -6,6 +6,8 @@ new = [
   "UserAgentPolicyTests.cs::UserAgentPolicyTests::AzureOpenAIOrigin_RejectsNonAzureOpenAIOrigins",
   # openai: a run of an agent over the Responses client to an Azure host sends exactly one request, and its `User-Agent` on the wire has the name of the framework and the current usage token. Python tests only the function that writes the header.
   "UserAgentPolicyTests.cs::UserAgentPolicyTests::AzureOpenAIResponsesAgent_EmitsBaseAndFeatureUserAgentAsync",
+  # openai: a request of the Chat Completions client to an Azure host has the name of the framework and the usage token in `User-Agent`.
+  "UserAgentPolicyTests.cs::UserAgentPolicyTests::AzureOpenAIChatAgent_EmitsBaseAndFeatureUserAgentAsync",
   # openai: with `AGENT_FRAMEWORK_FEATURE_MASK_DISABLED=true`, a request of a whole run to an Azure host has the name of the framework in `User-Agent`, but no usage token. Python tests the switch only in the functions that write the text, not on a request. .NET uses Chat Completions here; write the Rust test with the Responses client.
   "UserAgentPolicyTests.cs::UserAgentPolicyTests::AzureOpenAIChatAgent_DisabledMaskEmitsOnlyBaseUserAgentAsync",
   # openai: with `store = false`, the body of one request has `store: false` and also `include: ["reasoning.encrypted_content"]`. Without the first part the service keeps the conversation. Python proves the two parts in two different tests: `test_prepare_options_store_parameter_handling` never looks at `include`, and `test_tool_loop_store_false_replays_encrypted_reasoning_group` never looks at `store`.

@@ -6,5 +6,11 @@ tests = [
 ]
 
 [[exclude]]
+reason = "In Rust one value (`WorkflowCase`) holds a question and the output that somebody expects. So there are no two lists with different lengths."
+tests = [
+  "foundry/tests/test_foundry_evals.py::TestEvaluateWorkflow::test_expected_output_length_mismatch_raises",
+]
+
+[[exclude]]
 reason = "Rust has only one kind of client, and it never blocks the thread. So a program cannot give a client of the wrong kind."
 tests = ["foundry/tests/test_foundry_evals.py::TestResolveOpenaiClientAsyncCheck::test_sync_client_raises"]

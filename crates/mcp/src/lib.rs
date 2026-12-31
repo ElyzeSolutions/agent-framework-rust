@@ -29,6 +29,7 @@ mod approval;
 mod arguments;
 mod credentials;
 mod error;
+mod guard;
 mod link;
 mod names;
 mod on_demand;
@@ -48,6 +49,7 @@ pub use approval::{Approval, ApprovalLists};
 pub use arguments::ExtraArguments;
 pub use credentials::{CallHeaders, Credentials};
 pub use error::McpError;
+pub use guard::{ServerAnswer, ServerGuard};
 pub use link::{
     Answers, LinkFacts, LinkSetup, ListWatch, McpConnector, McpHost, McpLink, McpRequest,
     NamedRequest, Notice, SharedHeaders, Target,

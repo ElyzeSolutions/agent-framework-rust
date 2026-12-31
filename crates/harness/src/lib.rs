@@ -5,6 +5,7 @@
 //!   otherwise.
 //! - [`file_memory`]: notes that the model writes for itself, one folder for each session.
 //! - [`files`]: the places for these files, for example a folder that no path can leave.
+//! - [`looping`]: runs the agent again until its work is done.
 //! - [`mod@todo`]: a list of tasks that the model keeps itself.
 //! - [`mode`]: ways to work, for example `plan` and `execute`.
 
@@ -12,9 +13,11 @@ pub mod approval;
 pub mod file_access;
 pub mod file_memory;
 pub mod files;
+pub mod looping;
 pub mod mode;
 mod rounds;
 mod state;
+mod texts;
 pub mod todo;
 mod tools;
 mod work;
@@ -22,5 +25,6 @@ mod work;
 pub use approval::ToolApproval;
 pub use file_access::FileAccessProvider;
 pub use file_memory::FileMemoryProvider;
+pub use looping::AgentLoop;
 pub use mode::ModeProvider;
 pub use todo::TodoProvider;

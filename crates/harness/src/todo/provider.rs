@@ -85,6 +85,17 @@ impl TodoProvider {
         self
     }
 
+    /// The items of a session that are not complete.
+    ///
+    /// # Errors
+    ///
+    /// The store failed, or the list is damaged.
+    pub async fn open_items(&self, session: &Session) -> Result<Vec<TodoItem>> {
+        let list = self.list(session).load().await?;
+        let open = list.items().iter().filter(|item| !item.is_complete);
+        Ok(open.cloned().collect())
+    }
+
     fn list(&self, session: &Session) -> List {
         List {
             id: Arc::clone(&self.id),

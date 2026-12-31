@@ -70,6 +70,21 @@ impl Rounds {
         Ok(())
     }
 
+    /// Who runs.
+    pub(crate) fn agent(&self) -> &AgentInfo {
+        &self.agent
+    }
+
+    /// What the parts around the agent tell each other.
+    pub(crate) fn metadata(&self) -> &Values {
+        &self.metadata
+    }
+
+    /// Stops the round that works, in order. No other round can begin.
+    pub(crate) fn stop_token(&self) -> &StopToken {
+        &self.stop
+    }
+
     /// Starts the next round with this input.
     pub(crate) async fn open(&mut self, input: Vec<Message>) -> Result<Opened> {
         self.usage.complete_inner_stream();
@@ -161,6 +176,13 @@ impl Total {
             answer.unmeasured_usage_counts = unmeasured;
         }
         self.sum = answer;
+    }
+
+    /// Adds messages between two answers.
+    pub(crate) fn add_messages(&mut self, messages: impl IntoIterator<Item = Message>) {
+        if self.keep == Keep::All {
+            self.sum.messages.extend(messages);
+        }
     }
 
     /// The answer of the whole run. The end of the last round is the end of the run.

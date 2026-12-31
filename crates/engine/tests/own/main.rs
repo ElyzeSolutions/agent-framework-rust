@@ -3,8 +3,11 @@
 
 mod consent;
 mod events;
+mod injection;
 mod late_messages;
 mod limits;
+mod middleware;
+mod recovery;
 mod requests;
 mod rules;
 mod stop;

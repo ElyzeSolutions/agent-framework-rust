@@ -663,6 +663,135 @@ new = [
   "Shared/UsageAggregatorTests.cs::UsageAggregatorTests::Combine_OneSideOnlyReportsExtraCounters_PreservesThem",
   # loop: a model call in the middle of a run that reports no usage does not reset or stop the sum of the run.
   "Shared/UsageAggregatorTests.cs::UsageAggregatorTests::Accumulate_SeveralAccumulations_UpdatesAggregate",
+  # evaluations: a conversation without a message of a person has an empty question, and all messages are the answer.
+  "EvaluationTests.cs::EvaluationTests::SplitConversation_NoUserTurnPreservesAllResponseMessages",
+  # evaluations: query and response of an item follow the split of the item, also when the program wrote the split.
+  "EvaluationTests.cs::EvaluationTests::EvalItem_ConversationConstructor_FullSplitter_ExtractsFromFirstUser",
+  "EvaluationTests.cs::EvaluationTests::Split_CustomSplitter_WorksAsItemProperty",
+  # evaluations: the items of one conversation share a context.
+  "EvaluationTests.cs::EvaluationTests::PerTurnItems_PropagatesToolsAndContext",
+  # evaluations: a stopped token ends the local evaluator with an error of the kind `Cancelled`.
+  "EvaluationTests.cs::EvaluationTests::LocalEvaluator_WithCancelledToken_ThrowsOperationCanceledExceptionAsync",
+  # evaluations: the checks for keywords and for called tools. Python has them and tests only a small part.
+  "EvaluationTests.cs::EvaluationTests::KeywordCheck_AllKeywordsPresent_PassesAsync",
+  "EvaluationTests.cs::EvaluationTests::KeywordCheck_MissingKeyword_FailsAsync",
+  "EvaluationTests.cs::EvaluationTests::KeywordCheck_CaseInsensitiveByDefault_PassesAsync",
+  "EvaluationTests.cs::EvaluationTests::KeywordCheck_CaseSensitive_FailsOnWrongCaseAsync",
+  "EvaluationTests.cs::EvaluationTests::ToolCalledCheck_ToolPresent_PassesAsync",
+  "EvaluationTests.cs::EvaluationTests::ToolCalledCheck_ToolMissing_FailsAsync",
+  # evaluations: checks that only .NET has. `any_tool_called_check` is `ToolCallsPresent` of .NET; the check of Python with this name looks at the expected calls.
+  "EvaluationTests.cs::EvaluationTests::NonEmpty_PassesForNonEmptyResponse",
+  "EvaluationTests.cs::EvaluationTests::NonEmpty_FailsForEmptyResponse",
+  "EvaluationTests.cs::EvaluationTests::NonEmpty_FailsForWhitespaceResponse",
+  "EvaluationTests.cs::EvaluationTests::ContainsExpected_PassesWhenResponseContainsExpected",
+  "EvaluationTests.cs::EvaluationTests::ContainsExpected_FailsWhenResponseMissesExpected",
+  "EvaluationTests.cs::EvaluationTests::ContainsExpected_FailsWhenNoExpectedOutput",
+  "EvaluationTests.cs::EvaluationTests::ContainsExpected_CaseSensitive_FailsOnCaseMismatch",
+  "EvaluationTests.cs::EvaluationTests::ContainsExpected_CaseInsensitive_PassesOnCaseMismatch",
+  "EvaluationTests.cs::EvaluationTests::HasImageContent_PassesWhenConversationContainsImage",
+  "EvaluationTests.cs::EvaluationTests::HasImageContent_FailsWhenNoImageInConversation",
+  "EvaluationTests.cs::EvaluationTests::ToolCallsPresent_PassesWhenConversationHasToolCalls",
+  "EvaluationTests.cs::EvaluationTests::ToolCallsPresent_FailsWhenNoToolCalls",
+  # evaluations: arguments are compared by value: 3 is 3.0, and true is not 1. A list is a list here, and .NET compares its text.
+  "EvaluationTests.cs::EvaluationTests::ToolCallArgsMatch_MatchesTypedExpectationsAgainstJsonArguments",
+  # evaluations: the error names the report and only the agents that failed.
+  "EvaluationTests.cs::EvaluationTests::AssertAllPassed_WithReportAndSubResults_IdentifiesOnlyFailingAgents",
+  # evaluations: a score without a decision does not fail an item.
+  "EvaluationTests.cs::EvaluationTests::AgentEvaluationResults_NumericMetric_HighScorePasses",
+  "EvaluationTests.cs::EvaluationTests::AgentEvaluationResults_NumericMetric_WithFailedInterpretation_Fails",
+  "EvaluationTests.cs::EvaluationTests::AgentEvaluationResults_NumericMetric_WithoutInterpretation_Passes",
+  # evaluations: a reference to the newest version of an evaluator of a service.
+  "EvaluationTests.cs::EvaluationTests::GeneratedEvaluatorRef_Latest_ProducesVersionlessReference",
+  # evaluations: a part of a rubric that applies and has no score is too low. An unknown part is an error when the results have parts, so a typing mistake does not pass (Python passes).
+  "EvaluationTests.cs::EvaluationTests::AssertDimensionScoreAtLeast_ApplicableNullScoreReportsOffender",
+  "EvaluationTests.cs::EvaluationTests::AssertDimensionScoreAtLeast_UnknownDimension_ThrowsWhenDimensionDataExists",
+  "EvaluationTests.cs::EvaluationTests::AssertDimensionScoreAtLeast_UsesMatchingChildEvaluator",
+  # evaluations: the status `errored` is an error too, and a long list of failures is cut after 5.
+  "EvaluationTests.cs::EvaluationTests::AssertNoFailedItems_FailedOrErrored_ThrowsWithStatuses",
+  "EvaluationTests.cs::EvaluationTests::AssertNoFailedItems_SummarizesLongFailureList",
+  # evaluations: all evaluators see the same answers, each question runs once in each round, and an answer that exists already runs no agent.
+  "EvaluationTests.cs::EvaluationTests::EvaluateAsync_WithRepetitions_SharesRunsAcrossEvaluatorsAsync",
+  "EvaluationTests.cs::EvaluationTests::EvaluateAsync_WithExistingResponse_PassesItToMeaiWithoutRunningAgentAsync",
+  # text search: state keys, returns default key, when no options provided
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::StateKeys_ReturnsDefaultKey_WhenNoOptionsProvided",
+  # text search: state keys, returns custom key, when set via options
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::StateKeys_ReturnsCustomKey_WhenSetViaOptions",
+  # text search: before the run, should inject formatted results
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_ShouldInjectFormattedResultsAsync",
+  # text search: before the run, redacts log data based on options
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_RedactsLogDataBasedOnOptionsAsync",
+  # text search: before the run, on demand, should expose search tool
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_OnDemand_ShouldExposeSearchToolAsync",
+  # text search: before the run, should not throw, when search fails
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_ShouldNotThrow_WhenSearchFailsAsync",
+  # text search: before the run, should not throw, when provider search is canceled
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_ShouldNotThrow_WhenProviderSearchIsCanceledAsync",
+  # text search: search, should return formatted results
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::SearchAsync_ShouldReturnFormattedResultsAsync",
+  # text search: before the run, should use context formatter when provided
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_ShouldUseContextFormatterWhenProvidedAsync",
+  # text search: before the run, with raw representations, context formatter can access
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithRawRepresentations_ContextFormatterCanAccessAsync",
+  # text search: before the run, with no results, should return empty context
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithNoResults_ShouldReturnEmptyContextAsync",
+  # text search: before the run, default filter, excludes non external messages from search input
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_DefaultFilter_ExcludesNonExternalMessagesFromSearchInputAsync",
+  # text search: before the run, custom search input filter, overrides default
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_CustomSearchInputFilter_OverridesDefaultAsync",
+  # text search: after the run, default filter, excludes non external messages from storage
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokedAsync_DefaultFilter_ExcludesNonExternalMessagesFromStorageAsync",
+  # text search: after the run, custom storage input filter, overrides default
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokedAsync_CustomStorageInputFilter_OverridesDefaultAsync",
+  # text search: before the run, with configured memory limit, honors saved state
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithConfiguredMemoryLimit_HonorsSavedStateAsync",
+  # text search: before the run, with recent message memory, should include stored messages in search input
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithRecentMessageMemory_ShouldIncludeStoredMessagesInSearchInputAsync",
+  # text search: before the run, with accumulated memory across invocations, should include all up to limit
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithAccumulatedMemoryAcrossInvocations_ShouldIncludeAllUpToLimitAsync",
+  # text search: before the run, with recent message roles included, should filter roles
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithRecentMessageRolesIncluded_ShouldFilterRolesAsync",
+  # text search: after the run, should persist messages to session state bag
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokedAsync_ShouldPersistMessagesToSessionStateBagAsync",
+  # text search: state bag, roundtrip restores messages
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::StateBag_RoundtripRestoresMessagesAsync",
+  # text search: before the run, with empty state bag, should have no messages
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithEmptyStateBag_ShouldHaveNoMessagesAsync",
+  # chat memory: state keys, returns default key, when no options provided
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::StateKeys_ReturnsDefaultKey_WhenNoOptionsProvided",
+  # chat memory: state keys, returns custom key, when set via options
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::StateKeys_ReturnsCustomKey_WhenSetViaOptions",
+  # chat memory: constructor, throws, for invalid vector dimensions
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForInvalidVectorDimensions",
+  # chat memory: after the run, concurrent writes share collection initialization
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_ConcurrentWritesShareCollectionInitializationAsync",
+  # chat memory: after the run, upserts messages, to collection
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_UpsertsMessages_ToCollectionAsync",
+  # chat memory: after the run, does not throw, when upsert throws
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_DoesNotThrow_WhenUpsertThrowsAsync",
+  # chat memory: after the run, when provider cancels without caller cancellation, does not throw
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_WhenProviderCancelsWithoutCallerCancellation_DoesNotThrowAsync",
+  # chat memory: after the run, redacts log data based on options
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_RedactsLogDataBasedOnOptionsAsync",
+  # chat memory: after the run, searches vector store
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_SearchesVectorStoreAsync",
+  # chat memory: after the run, creates filter, when search scope provided
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_CreatesFilter_WhenSearchScopeProvidedAsync",
+  # chat memory: after the run, combined filter can be compiled, when multiple scope filters provided
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_CombinedFilterCanBeCompiled_WhenMultipleScopeFiltersProvidedAsync",
+  # chat memory: before the run, redacts log data based on options
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_RedactsLogDataBasedOnOptionsAsync",
+  # chat memory: before the run, default filter, excludes non external messages from search
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_DefaultFilter_ExcludesNonExternalMessagesFromSearchAsync",
+  # chat memory: before the run, custom search input filter, overrides default
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_CustomSearchInputFilter_OverridesDefaultAsync",
+  # chat memory: after the run, default filter, excludes non external messages from storage
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_DefaultFilter_ExcludesNonExternalMessagesFromStorageAsync",
+  # chat memory: after the run, custom storage input filter, overrides default
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_CustomStorageInputFilter_OverridesDefaultAsync",
+  # chat memory: before the run, when provider cancels without caller cancellation, does not throw
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_WhenProviderCancelsWithoutCallerCancellation_DoesNotThrowAsync",
+  # chat memory: message invoking, before the call, no results, returns only input messages
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_BeforeAIInvoke_NoResults_ReturnsOnlyInputMessagesAsync",
 ]
 
 # The Python test with the same behavior.
@@ -1359,6 +1488,62 @@ new = [
 "Shared/UsageAggregatorTests.cs::UsageAggregatorTests::Combine_AdditionalCounts_SumsOverlappingAndUnionsDisjointKeys" = "core/tests/core/test_types.py::test_usage_details_addition"
 "Shared/UsageAggregatorTests.cs::UsageAggregatorTests::Combine_OneInputNull_ReturnsNewCopy" = "core/tests/core/test_types.py::test_usage_details_add_with_none_returns_copy"
 "Shared/UsageAggregatorTests.cs::UsageAggregatorTests::Combine_TokenCounts_SumsNullAware" = "core/tests/core/test_function_invocation_logic.py::test_function_loop_sums_usage_across_provider_turns"
+"EvaluationTests.cs::EvaluationTests::EvalItem_Constructor_SetsProperties" = "core/tests/core/test_evaluation.py::TestToEvalItem::test_string_query"
+"EvaluationTests.cs::EvaluationTests::EvalItem_OptionalProperties_CanBeSet" = "core/tests/core/test_local_eval.py::TestTier3FullContext::test_all_params"
+"EvaluationTests.cs::EvaluationTests::LocalEvaluator_WithPassingCheck_ReturnsPassedResultAsync" = "core/tests/core/test_local_eval.py::TestLocalEvaluatorIntegration::test_mixed_checks"
+"EvaluationTests.cs::EvaluationTests::LocalEvaluator_WithFailingCheck_ReturnsFailedResultAsync" = "core/tests/core/test_local_eval.py::TestLocalEvaluatorIntegration::test_evaluator_failure_counted"
+"EvaluationTests.cs::EvaluationTests::LocalEvaluator_WithMultipleChecks_AllChecksRunAsync" = "core/tests/core/test_local_eval.py::TestLocalEvaluatorIntegration::test_multiple_evaluators"
+"EvaluationTests.cs::EvaluationTests::LocalEvaluator_WithMultipleItems_EvaluatesAllAsync" = "core/tests/core/test_local_eval.py::TestPerItemResults::test_multiple_items_indexed"
+"EvaluationTests.cs::EvaluationTests::LocalEvaluator_WithZeroChecks_ItemsHaveZeroMetricsAndFailAsync" = "core/tests/core/test_local_eval.py::TestLocalEvaluatorIntegration::test_zero_checks"
+"EvaluationTests.cs::EvaluationTests::LocalEvaluator_MixedChecks_ReportsCorrectCountsAsync" = "core/tests/core/test_local_eval.py::TestLocalEvaluatorIntegration::test_evaluator_failure_counted"
+"EvaluationTests.cs::EvaluationTests::LocalEvaluator_PopulatesInputItems_ForAuditingAsync" = "core/tests/core/test_local_eval.py::TestPerItemResults::test_multiple_items_indexed"
+"EvaluationTests.cs::EvaluationTests::FunctionEvaluator_ResponseOnly_PassesResponseAsync" = "core/tests/core/test_local_eval.py::TestTier1SimpleChecks::test_response_only"
+"EvaluationTests.cs::EvaluationTests::FunctionEvaluator_WithExpected_PassesExpectedAsync" = "core/tests/core/test_local_eval.py::TestTier2GroundTruth::test_exact_match"
+"EvaluationTests.cs::EvaluationTests::FunctionEvaluator_FullItem_AccessesAllFieldsAsync" = "core/tests/core/test_local_eval.py::TestTier3FullContext::test_all_params"
+"EvaluationTests.cs::EvaluationTests::FunctionEvaluator_WithCheckResult_ReturnsCustomReasonAsync" = "core/tests/core/test_local_eval.py::TestReturnTypeCoercion::test_check_result_passthrough"
+"EvaluationTests.cs::EvaluationTests::AgentEvaluationResults_AllPassed_WhenAllMetricsGood" = "foundry/tests/test_foundry_evals.py::TestEvalResults::test_all_passed_true"
+"EvaluationTests.cs::EvaluationTests::AgentEvaluationResults_NotAllPassed_WhenMetricFailed" = "foundry/tests/test_foundry_evals.py::TestEvalResults::test_all_passed_false_on_failure"
+"EvaluationTests.cs::EvaluationTests::AssertAllPassed_ThrowsOnFailure" = "foundry/tests/test_foundry_evals.py::TestEvalResults::test_raise_for_status_raises"
+"EvaluationTests.cs::EvaluationTests::AssertAllPassed_DoesNotThrowOnSuccess" = "foundry/tests/test_foundry_evals.py::TestEvalResults::test_raise_for_status_succeeds"
+"EvaluationTests.cs::EvaluationTests::AgentEvaluationResults_SubResults_AllPassedChecksChildren" = "foundry/tests/test_foundry_evals.py::TestEvalResultsSubResults::test_all_passed_checks_sub_results"
+"EvaluationTests.cs::EvaluationTests::AllPassed_EmptyItems_NoSubResults_ReturnsFalseAsync" = "foundry/tests/test_foundry_evals.py::TestEvalResults::test_all_passed_false_on_empty"
+"EvaluationTests.cs::EvaluationTests::AllPassed_SubResultsAllPass_OverallFails_ReturnsFalseAsync" = "core/tests/core/test_local_eval.py::TestAllPassedSubResults::test_all_passed_parent_fails_when_own_counts_fail"
+"EvaluationTests.cs::EvaluationTests::AssertScoreAtLeast_AboveThreshold_DoesNotThrow" = "core/tests/core/test_local_eval.py::TestAssertScoreAtLeast::test_all_above_threshold_passes"
+"EvaluationTests.cs::EvaluationTests::AssertScoreAtLeast_BelowThreshold_ThrowsWithOffender" = "core/tests/core/test_local_eval.py::TestAssertScoreAtLeast::test_below_threshold_raises_with_offenders"
+"EvaluationTests.cs::EvaluationTests::AssertScoreAtLeast_EvaluatorFilter_OnlyChecksMatchingName" = "core/tests/core/test_local_eval.py::TestAssertScoreAtLeast::test_evaluator_filter_isolates_offenders"
+"EvaluationTests.cs::EvaluationTests::AssertScoreAtLeast_RecursesIntoSubResults" = "core/tests/core/test_local_eval.py::TestAssertScoreAtLeast::test_recursion_into_sub_results"
+"EvaluationTests.cs::EvaluationTests::AssertDimensionScoreAtLeast_AboveThreshold_DoesNotThrow" = "core/tests/core/test_local_eval.py::TestRubricAssertions::test_dimension_at_or_above_threshold_passes"
+"EvaluationTests.cs::EvaluationTests::AssertDimensionScoreAtLeast_BelowThreshold_ThrowsWithOffender" = "core/tests/core/test_local_eval.py::TestRubricAssertions::test_dimension_below_threshold_raises"
+"EvaluationTests.cs::EvaluationTests::AssertDimensionScoreAtLeast_NonApplicable_SkippedByDefault" = "core/tests/core/test_local_eval.py::TestRubricAssertions::test_non_applicable_skipped_by_default"
+"EvaluationTests.cs::EvaluationTests::AssertDimensionScoreAtLeast_RequireApplicable_ThrowsWhenMissing" = "core/tests/core/test_local_eval.py::TestRubricAssertions::test_require_applicable_raises_when_dimension_absent"
+"EvaluationTests.cs::EvaluationTests::AssertNoFailedItems_AllPassing_DoesNotThrow" = "core/tests/core/test_local_eval.py::TestAssertNoFailedItems::test_all_passing_does_not_raise"
+"EvaluationTests.cs::EvaluationTests::AssertNoFailedItems_RecursesIntoSubResults" = "core/tests/core/test_local_eval.py::TestAssertNoFailedItems::test_recursion_into_sub_results"
+"EvaluationTests.cs::EvaluationTests::Split_LastTurn_SplitsAtLastUserMessage" = "core/tests/core/test_evaluation.py::TestEvalItemSplitting::test_last_turn_is_default"
+"EvaluationTests.cs::EvaluationTests::Split_Full_SplitsAtFirstUserMessage" = "core/tests/core/test_evaluation.py::TestEvalItemSplitting::test_full_split"
+"EvaluationTests.cs::EvaluationTests::Split_Full_IncludesSystemMessagesInQuery" = "core/tests/core/test_evaluation.py::TestEvalItemSplitting::test_full_split_includes_system_message"
+"EvaluationTests.cs::EvaluationTests::Split_DefaultIsLastTurn" = "core/tests/core/test_evaluation.py::TestEvalItemSplitting::test_last_turn_is_default"
+"EvaluationTests.cs::EvaluationTests::Split_SplitterProperty_UsedWhenNoExplicitSplit" = "core/tests/core/test_evaluation.py::TestEvalItemSplitting::test_item_split_strategy_is_default"
+"EvaluationTests.cs::EvaluationTests::Split_ExplicitSplitter_OverridesSplitterProperty" = "core/tests/core/test_evaluation.py::TestEvalItemSplitting::test_explicit_split_overrides_item_strategy"
+"EvaluationTests.cs::EvaluationTests::Split_WithToolMessages_PreservesToolPairs" = "core/tests/core/test_evaluation.py::TestEvalItemSplitting::test_multiturn_preserves_interleaving"
+"EvaluationTests.cs::EvaluationTests::ConversationSplitters_LastTurn_CanBeUsedAsCustomFallback" = "core/tests/core/test_evaluation.py::TestEvalItemSplitting::test_custom_splitter_fallback"
+"EvaluationTests.cs::EvaluationTests::Split_CustomSplitter_IsUsed" = "core/tests/core/test_evaluation.py::TestEvalItemSplitting::test_custom_splitter_callable"
+"EvaluationTests.cs::EvaluationTests::PerTurnItems_SplitsMultiTurnConversation" = "core/tests/core/test_evaluation.py::TestEvalItemSplitting::test_per_turn_items"
+"EvaluationTests.cs::EvaluationTests::PerTurnItems_SingleTurn_ReturnsOneItem" = "core/tests/core/test_evaluation.py::TestEvalItemSplitting::test_per_turn_items_single_turn"
+"EvaluationTests.cs::EvaluationTests::PerTurnItems_EmptyConversation_ReturnsEmpty" = "core/tests/core/test_evaluation.py::TestEvalItemSplitting::test_per_turn_items_without_user_messages"
+"EvaluationTests.cs::EvaluationTests::PerTurnItems_NoUserMessages_ReturnsEmpty" = "core/tests/core/test_evaluation.py::TestEvalItemSplitting::test_per_turn_items_without_user_messages"
+"EvaluationTests.cs::EvaluationTests::PerTurnItems_SystemAndAssistantOnly_ReturnsEmpty" = "core/tests/core/test_evaluation.py::TestEvalItemSplitting::test_per_turn_items_without_user_messages"
+"EvaluationTests.cs::EvaluationTests::ExpectedToolCall_NameOnly" = "core/tests/core/test_local_eval.py::TestExpectedToolCallType::test_name_only"
+"EvaluationTests.cs::EvaluationTests::ExpectedToolCall_NameAndArgs" = "core/tests/core/test_local_eval.py::TestExpectedToolCallType::test_name_and_args"
+"EvaluationTests.cs::EvaluationTests::EvalItem_ExpectedToolCalls_DefaultNull" = "core/tests/core/test_local_eval.py::TestExpectedToolCallsFieldInjection::test_injection_empty_default"
+"EvaluationTests.cs::EvaluationTests::EvalItem_ExpectedToolCalls_CanBeSet" = "core/tests/core/test_local_eval.py::TestExpectedToolCallsFieldInjection::test_injection"
+"EvaluationTests.cs::EvaluationTests::BuildEvalItem_SetsPropertiesCorrectly" = "core/tests/core/test_evaluation.py::TestToEvalItem::test_string_query"
+"EvaluationTests.cs::EvaluationTests::ToolCalledCheck_AnyMode_PassesWhenAtLeastOneFound" = "core/tests/core/test_local_eval.py::TestToolCalledCheckModeAny::test_any_mode_one_tool_called"
+"EvaluationTests.cs::EvaluationTests::ToolCalledCheck_AnyMode_FailsWhenNoneFound" = "core/tests/core/test_local_eval.py::TestToolCalledCheckModeAny::test_any_mode_none_called"
+"EvaluationTests.cs::EvaluationTests::ToolCallArgsMatch_PassesWhenArgsSubsetMatch" = "core/tests/core/test_local_eval.py::TestToolCallArgsMatch::test_args_exact_match"
+"EvaluationTests.cs::EvaluationTests::ToolCallArgsMatch_FailsWhenArgsMismatch" = "core/tests/core/test_local_eval.py::TestToolCallArgsMatch::test_args_mismatch"
+"EvaluationTests.cs::EvaluationTests::ToolCallArgsMatch_PassesWhenNoExpectedToolCalls" = "core/tests/core/test_local_eval.py::TestToolCallArgsMatch::test_no_expected"
+"EvaluationTests.cs::EvaluationTests::ToolCallArgsMatch_NameOnlyMatch_PassesWhenArgsNull" = "core/tests/core/test_local_eval.py::TestToolCallArgsMatch::test_name_only_match"
+"EvaluationTests.cs::EvaluationTests::ToolCallArgsMatch_FailsWhenToolNotCalled" = "core/tests/core/test_local_eval.py::TestToolCallArgsMatch::test_tool_not_called"
 
 [[skip]]
 reason = "C# only: a check for null arguments, an exception at the call instead of at the first read, `Dispose`, or a check by reflection that a copy names all members. The Rust compiler covers these cases."
@@ -3140,4 +3325,86 @@ reason = "C# only: .NET has two functions for the same sum, and the tests compar
 tests = [
   "Shared/UsageAggregatorTests.cs::UsageAggregatorTests::Combine_MatchesUsageDetailsAddSemantics",
   "Shared/UsageAggregatorTests.cs::UsageAggregatorTests::Combine_SumsEveryTokenCountPropertyExposedByUsageDetails",
+]
+
+[[skip]]
+reason = "Only checks that a constructor sets its properties, or that a call does not change its input. The Rust compiler covers it."
+tests = [
+  "EvaluationTests.cs::EvaluationTests::RubricScore_Constructor_SetsAllProperties",
+  "EvaluationTests.cs::EvaluationTests::RubricScore_NonApplicable_AllowsNullScore",
+  "EvaluationTests.cs::EvaluationTests::EvalScoreResult_Dimensions_DefaultsToNull",
+  "EvaluationTests.cs::EvaluationTests::EvalScoreResult_Dimensions_CanBeInitialized",
+  "EvaluationTests.cs::EvaluationTests::GeneratedEvaluatorRef_Constructor_DefaultsVersionAndDisplayNameToNull",
+  "EvaluationTests.cs::EvaluationTests::GeneratedEvaluatorRef_Constructor_AcceptsVersionAndDisplayName",
+  "EvaluationTests.cs::EvaluationTests::BuildEvalItem_DoesNotMutateInputMessages",
+]
+
+[[skip]]
+reason = "In Python the query of an item has the texts of all messages of the person in the question, not only the last one. Rust does the same."
+tests = [
+  "EvaluationTests.cs::EvaluationTests::EvalItem_ConversationConstructor_LastTurnSplitter_ExtractsLastTurn",
+  "EvaluationTests.cs::EvaluationTests::EvalItem_ConversationConstructor_NullSplitter_DefaultsToLastTurn",
+]
+
+[[skip]]
+reason = "In Python the status of an item says whether it passed, not its scores. Rust does the same."
+tests = [
+  "EvaluationTests.cs::EvaluationTests::DetailedItemPassRequiresAllEvaluatorDecisions",
+]
+
+[[skip]]
+reason = "In Rust one value (`EvalCase`) holds a question, its answer and what somebody expects. So there are no lists with different lengths."
+tests = [
+  "EvaluationTests.cs::EvaluationTests::BuildItemsFromResponses_MismatchedQueryAndResponseCount_Throws",
+  "EvaluationTests.cs::EvaluationTests::BuildItemsFromResponses_MismatchedExpectedOutput_Throws",
+  "EvaluationTests.cs::EvaluationTests::BuildItemsFromResponses_MismatchedExpectedToolCalls_Throws",
+]
+
+[[skip]]
+reason = "An adapter for evaluators of the library Microsoft.Extensions.AI.Evaluation, which exists only for .NET. In Rust an own `Evaluator` or an async `Check` gets the same data."
+tests = [
+  "EvaluationTests.cs::EvaluationTests::MeaiEvaluatorAdapter_PassesQueryMessagesAndResponse_ToEvaluatorAsync",
+  "EvaluationTests.cs::EvaluationTests::MeaiEvaluatorAdapter_SyntheticResponse_WhenNoRawResponseAsync",
+  "EvaluationTests.cs::EvaluationTests::MeaiEvaluatorAdapter_MultipleItems_AggregatesResultsAsync",
+]
+
+[[skip]]
+reason = "C# only: the caller passes a token to stop the call. In Rust the caller drops the future, and no code runs after that."
+tests = [
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_ShouldPropagateCancellation_WhenSearchIsCanceledAsync",
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_WhenCallerCancels_PropagatesCancellationAsync",
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_WhenCallerCancels_PropagatesCancellationAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: a provider is not called after a failed run, so it gets no messages of one."
+tests = [
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithPreviousFailedRequest_ShouldNotIncludeFailedRequestInputInSearchInputAsync",
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_DoesNotUpsertMessages_WhenInvokeFailedAsync",
+]
+
+[[skip]]
+reason = "C# has a second kind of provider that only adds messages, and repeats its tests for it. Rust has one kind, and the tests with `InvokingAsync` prove it."
+tests = [
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::MessageInvokingAsync_BeforeAIInvoke_SearchesAndReturnsMergedMessagesAsync",
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::MessageInvokingAsync_OnDemand_ThrowsInvalidOperationExceptionAsync",
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::MessageInvokingAsync_BeforeAIInvoke_NoResults_ReturnsOnlyInputMessagesAsync",
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::MessageInvokingAsync_BeforeAIInvoke_DefaultFilter_ExcludesNonExternalMessagesAsync",
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_BeforeAIInvoke_SearchesAndReturnsMergedMessagesAsync",
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_OnDemand_ThrowsInvalidOperationExceptionAsync",
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_BeforeAIInvoke_DefaultFilter_ExcludesNonExternalMessagesAsync",
+]
+
+[[skip]]
+reason = "C# only: `Dispose` frees an object by hand. Rust frees it when its owner goes away."
+tests = [
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Dispose_ReleasesCollectionExactlyOnceWithoutInitializingIt",
+]
+
+[[skip]]
+reason = "C# only: the test passes null, or a function gives null back. A Rust value is never null."
+tests = [
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullVectorStore",
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullCollectionName",
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullStateInitializer",
 ]

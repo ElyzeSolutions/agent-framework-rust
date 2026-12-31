@@ -1,9 +1,12 @@
 //! The answer as a whole: its ids, its state, its usage and why it ended.
 
+use std::fmt;
+
 use agent_framework_core::types::{
     ChatResponseUpdate, Content, ContinuationToken, FinishReason, JsonMap, MergeMode,
     OperationState, Raw, UsageDetails,
 };
+use agent_framework_transport::HeaderNames;
 use http::HeaderMap;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -16,7 +19,7 @@ use super::repair::or_absent;
 /// Facts about an answer that have no place in the types of the framework.
 ///
 /// They are in the raw value of an answer that ended, streamed or whole: `AnswerFacts::of(&response.raw)`.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 #[non_exhaustive]
 pub struct AnswerFacts {
     /// The last state, for example `completed`, `incomplete`, `failed` or `cancelled`.
@@ -27,6 +30,18 @@ pub struct AnswerFacts {
     pub error: Option<ServiceError>,
     /// The headers of the answer.
     pub headers: HeaderMap,
+}
+
+/// A header can hold a cookie, so only the names are shown.
+impl fmt::Debug for AnswerFacts {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AnswerFacts")
+            .field("status", &self.status)
+            .field("incomplete_reason", &self.incomplete_reason)
+            .field("error", &self.error)
+            .field("headers", &HeaderNames(&self.headers))
+            .finish()
+    }
 }
 
 impl AnswerFacts {
@@ -68,6 +83,8 @@ pub(super) struct Reply<I> {
     incomplete_details: Option<Value>,
     #[serde(default, deserialize_with = "or_absent")]
     store: Option<bool>,
+    #[serde(default, deserialize_with = "or_absent")]
+    pub(super) background: Option<bool>,
 }
 
 /// An output item of which only the type matters.
@@ -136,9 +153,7 @@ impl<I: Kind> Reply<I> {
 
     /// The token that continues this answer.
     pub(super) fn token(&self) -> Option<ContinuationToken> {
-        let id = Value::from(self.id.clone()?);
-        let token = JsonMap::from_iter([("response_id".to_owned(), id)]);
-        Some(ContinuationToken(token))
+        self.id.as_deref().map(token)
     }
 
     pub(super) fn created_at(&self) -> Option<String> {
@@ -208,6 +223,12 @@ impl<I: Kind> Reply<I> {
         }
         update.response_id = self.id;
     }
+}
+
+/// The token that continues the answer with this id.
+pub(super) fn token(id: &str) -> ContinuationToken {
+    let id = ("response_id".to_owned(), id.into());
+    ContinuationToken(JsonMap::from_iter([id]))
 }
 
 /// What an event says about the answer that it carries.

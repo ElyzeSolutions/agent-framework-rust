@@ -4,13 +4,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_core::ClientInfo;
 use agent_framework_core::types::Result;
+use agent_framework_core::{ClientInfo, Environment, Secret};
 use agent_framework_transport::{Transport, TransportError};
 use http::HeaderMap;
 
 use super::credential::{Key, TokenCredential};
-use super::environment::Environment;
 use super::settings::{self, Connection};
 use super::{Inner, OpenAiChatClient, wire};
 use crate::request::{Dialect, OpenAi, ToolCache};
@@ -75,7 +74,7 @@ impl OpenAiChatClientBuilder {
 
     /// The key as a text.
     #[must_use]
-    pub fn api_key(mut self, key: impl Into<String>) -> Self {
+    pub fn api_key(mut self, key: impl Into<Secret>) -> Self {
         self.key = Some(key.into())
             .filter(|key| !key.is_empty())
             .map(Key::Text);

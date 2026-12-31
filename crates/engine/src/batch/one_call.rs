@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use agent_framework_core::types::{Content, Error, FunctionCall, JsonMap};
 use agent_framework_core::{
-    Endpoint, MiddlewareFuture, Next, RunEvent, Tool, ToolCall, ToolContext, ToolError, ToolStatus,
+    Endpoint, MiddlewareFuture, Next, ResultProperties, RunEvent, Tool, ToolCall, ToolContext,
+    ToolError, ToolStatus,
 };
 
 use futures_util::FutureExt as _;
@@ -74,27 +75,38 @@ pub(super) async fn one_call(
 ) -> Option<Error> {
     let setup = &*scope.setup;
     let started = setup.config.clock.now();
+    let call = ids_of(&executable.call);
+    if let Err(error) = setup.keep_start(&call) {
+        return Some(error);
+    }
     let event = started_event(&executable.call);
     // The tool waits for the observer. Without a saved start, nobody knows after a crash that the tool ran.
     if let Err(error) = setup.observe(event).await {
         return Some(error);
     }
     track.is_open.store(true, Ordering::Release);
-    let id = executable
-        .call
-        .as_function_call()
-        .and_then(|call| call.id.clone());
+    let id = crate::contents::id_of(&call).map(str::to_owned);
     let (ended, status) = run_call(&scope, executable).await;
     let abort = match &ended.after {
         After::Abort(error) => Some(error.clone()),
         _ => None,
     };
-    setup.keep_result(&ended);
+    let kept = setup.keep_result(&call, &ended);
     track.end(ended);
     let duration = setup.config.clock.now().saturating_duration_since(started);
     let end = RunEvent::tool_ended(id.unwrap_or_default(), status, duration);
     let verdict = setup.observe(end).await;
-    abort.or(verdict.err())
+    abort.or(kept.err()).or(verdict.err())
+}
+
+/// The ids of a call. The tool gets the call itself.
+fn ids_of(call: &Content) -> Content {
+    let mut ids = Content::function_call("", "", "");
+    if let (Some(ids), Some(call)) = (ids.as_function_call_mut(), call.as_function_call()) {
+        ids.call_id.clone_from(&call.call_id);
+        ids.id.clone_from(&call.id);
+    }
+    ids
 }
 
 pub(super) fn started_event(call: &Content) -> RunEvent {
@@ -127,12 +139,19 @@ async fn run_call(scope: &Scope, executable: Executable) -> (Ended, ToolStatus) 
         checked: state.checked,
     };
     let next = Next::new(&scope.setup.tool_middleware, &body);
+    let properties = state.call.context.result_properties.clone();
     // A tool that panics is a tool that failed. The other calls and the run go on.
     let end = AssertUnwindSafe(next.run(&mut state.call));
     let end = end.catch_unwind().await;
     let end = end.unwrap_or_else(|panic| Err(ToolError::message(panic_text(&*panic))));
     let (mut ended, status) = finish(&scope.setup, &call, state.call.output, end);
     ended.counts &= is_counted;
+    if status == ToolStatus::Completed {
+        let mut contents = ended.contents.iter_mut();
+        if let Some(result) = contents.find(|content| content.as_function_result().is_some()) {
+            result.additional_properties.extend(properties.take());
+        }
+    }
     (ended, status)
 }
 
@@ -153,6 +172,7 @@ fn prepare(scope: &Scope, call: &Content, tool: Tool, is_approved: bool) -> Prep
     let raw = body.map_or_default(FunctionCall::arguments_map);
     let checked = tool.check_arguments(raw.clone()).ok();
     let mut context = scope.context.clone();
+    context.result_properties = ResultProperties::default();
     if let Some(body) = body {
         context.id = body.id.clone().unwrap_or_default();
         context.call_id.clone_from(&body.call_id);

@@ -1360,6 +1360,33 @@ framework, so a .NET program cannot read it.
 - A token goes only to an address with `https`.
 - There is no login with a shared access signature. A program can give its own transport to `BlobSessionStore::over`.
 
+## Telegram
+
+- Python has only functions for the JSON of Telegram. Here there is also a bot client and a server for the webhook.
+- A session of the server belongs to one person in one chat, and to one topic. `telegram_session_id` is as in Python: a group has one
+  session for all, so two people would read the conversation of each other.
+- The server starts only with a secret for the webhook and with a rule for the chats. Updates of bots, of channels and of admins without
+  a name are ignored, because nobody knows which person is behind them.
+- The media type of a file comes from the sender. A text that is no media type counts as `application/octet-stream`.
+- When a file has no address, the error does not name the id of the file.
+- A message changes at most once in an interval. Python changes it with each update, and Telegram then refuses the changes.
+- When Telegram refuses the marks of a complete answer, the answer stays as plain text. When a photo does not arrive, the person reads
+  that something failed.
+- After a text was cut at the longest length, no later letter is added to it.
+
+## ChatKit
+
+- There is no package of OpenAI for Rust. The crate has the JSON of threads, items and events from `openai-chatkit` 1.6.6, and its tests
+  read examples that the package wrote. A widget is JSON without a check. A type that the crate does not know stays as it is.
+- The items of one conversion must be of one thread. A file that belongs to another thread is left out. Python converts both.
+- The function that loads files gets the complete attachment, not only the id.
+- The media type of a file comes from the browser. A text that is no media type counts as `application/octet-stream`.
+- An answer that comes in one body, without updates, is shown too. In Python it gives no event.
+- The time of an item has its zone. Python writes the local time of the server without a zone, and a browser in another zone shows a wrong
+  time.
+- The id of a message has 32 random letters, in Python 8. With 8, two messages of a large program can get the same id.
+- `for_browser` removes hidden items and the metadata of files from an event. In Python the server of the ChatKit package does it.
+
 ## Microsoft Foundry
 
 **Connection**

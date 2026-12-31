@@ -219,7 +219,7 @@ JSON
 mongodb() {
   build mongodb || return
   MONGODB_INITDB_ROOT_PASSWORD=$PASSWORD start mongodb/mongodb-atlas-local:8.0 4g -p 127.0.0.1::27017 -e MONGODB_INITDB_ROOT_USERNAME=af \
-    -e MONGODB_INITDB_ROOT_PASSWORD -e DO_NOT_TRACK=1 --health-interval 3s -- || return
+    -e MONGODB_INITDB_ROOT_PASSWORD -e DO_NOT_TRACK=1 -e MONGOT_LOG_FILE=/dev/stderr --health-interval 3s -- || return
   export MONGODB_TEST_URI="mongodb://af:$PASSWORD@127.0.0.1:$(port 27017)/?directConnection=true"
   ready healthy && ready mongodb_index && check mongodb -- --ignored
 }
@@ -310,6 +310,10 @@ for name in ${@:-$ALL}; do
   VERSION=
   "${name//-/_}"
   status=$?
+  # What the servers wrote, before they go away.
+  [ $status -eq 0 ] || for server in ${CONTAINERS[@]+"${CONTAINERS[@]}"}; do
+    docker logs "$server" 2>&1
+  done | hide_password >"$CACHE/$name-server.txt"
   stop_all
   if [ $status -eq 3 ] && [ ! -s "$LOG" ]; then
     echo "skipped"
@@ -320,6 +324,7 @@ for name in ${@:-$ALL}; do
   if [ $status -ne 0 ] || [ "$passed" -eq 0 ]; then
     failed+=("$name")
     grep -E '^test .* FAILED$|^FAILED|panicked|^error' -A 12 "$CACHE/$name.txt" | cut -c1-400 | head -80
+    echo "the servers wrote into $CACHE/$name-server.txt"
   fi
   [ ! -s "$LOG" ] || save "$name"
   echo "$passed passed, $(grep -cE '^test .* \.\.\. FAILED$' "$LOG") failed; the whole output is in $CACHE/$name.txt"

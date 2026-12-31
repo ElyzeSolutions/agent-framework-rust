@@ -1,0 +1,14 @@
+[[exclude]]
+reason = "In Python a program can put any object into an answer, and its own code can run when the answer is written. Here an answer holds only JSON."
+tests = [
+  "durabletask/tests/test_response_snapshot_preflight.py::test_preflight_and_strict_codec_reject_core_serializable_extras_before_hooks",
+  "durabletask/tests/test_response_snapshot_preflight.py::test_preflight_leaves_raw_objects_and_lazy_value_resolution_to_their_owners",
+  "durabletask/tests/test_response_snapshot_preflight.py::test_preflight_does_not_dump_or_validate_the_explicit_model_value",
+  "durabletask/tests/test_response_snapshot_preflight.py::test_inline_serializable_extras_keep_their_own_base_named_fields",
+]
+
+[[exclude]]
+reason = "The test counts how often Python calls one of its own methods."
+tests = [
+  "durabletask/tests/test_response_snapshot_preflight.py::test_terminal_snapshot_serializes_each_content_once",
+]

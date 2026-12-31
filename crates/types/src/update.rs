@@ -141,6 +141,31 @@ impl From<ChatResponseUpdate> for AgentResponseUpdate {
     }
 }
 
+impl From<AgentResponseUpdate> for ChatResponseUpdate {
+    /// For a program that wants the stream of an agent in the form of a model. The id of the agent has no place there.
+    fn from(update: AgentResponseUpdate) -> Self {
+        Self {
+            contents: update.contents,
+            role: update.role,
+            author_name: update.author_name,
+            response_id: update.response_id,
+            message_id: update.message_id,
+            phase: update.phase,
+            place: update.place,
+            progress: update.progress,
+            merge_mode: update.merge_mode,
+            conversation_id: None,
+            model: update.model,
+            created_at: update.created_at,
+            finish_reason: update.finish_reason,
+            continuation_token: update.continuation_token,
+            operation_state: update.operation_state,
+            additional_properties: update.additional_properties,
+            raw: update.raw,
+        }
+    }
+}
+
 impl AgentResponseUpdate {
     /// An update of a model as an update of the agent with this name. An author that the update names already stays.
     #[must_use]

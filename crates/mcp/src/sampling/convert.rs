@@ -74,7 +74,7 @@ fn tool(tool: &Value) -> Option<Tool> {
 /// The answer for the server. Calls of tools win over text.
 pub(super) fn answer(answer: &ChatResponse) -> Result<JsonMap, &'static str> {
     if answer.messages.is_empty() {
-        return Err("Failed to get chat message content.");
+        return Err(super::NO_CONTENT);
     }
     let contents = answer.messages.iter().flat_map(|message| &message.contents);
     let blocks: Vec<Value> = contents.filter_map(block).collect();

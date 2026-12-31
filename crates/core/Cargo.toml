@@ -20,6 +20,8 @@ testkit = []
 
 [dependencies]
 agent-framework-rust-transcript.workspace = true
+# A log line tells the status and the code of a `ServiceError`. The core sends nothing, so it does not need the ready transport.
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
 agent-framework-rust-types.workspace = true
 base64.workspace = true
 futures-core.workspace = true

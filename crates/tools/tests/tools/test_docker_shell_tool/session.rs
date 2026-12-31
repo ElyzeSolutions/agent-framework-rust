@@ -1,3 +1,4 @@
+use agent_framework_testkit::in_another_process;
 use agent_framework_tools::shell::{
     CommandHook, OutputLimits, ShellDecision, ShellError, ShellPolicy, ShellRequest,
 };
@@ -124,6 +125,12 @@ async fn test_stop_container_returns_after_first_success() {
 
 #[tokio::test]
 async fn test_stop_container_retries_when_first_attempt_fails() {
+    // The log has the words of Docker only when the process allows private data.
+    let test =
+        "test_docker_shell_tool::session::test_stop_container_retries_when_first_attempt_fails";
+    if !in_another_process(test, &[("ENABLE_SENSITIVE_DATA", "true")]) {
+        return;
+    }
     let records = Records::start();
     let docker = Docker::new();
     let tool = tool(docker.persistent());

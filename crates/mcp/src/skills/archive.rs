@@ -6,6 +6,8 @@ use std::io::Read;
 use flate2::bufread::DeflateDecoder;
 use rawzip::{CompressionMethod, ZipArchive};
 
+use super::reason::Reason;
+
 /// The files by their path, with `/` between the names.
 pub(super) type Files = BTreeMap<String, Vec<u8>>;
 
@@ -29,8 +31,8 @@ pub(super) fn is_zip(data: &[u8], media_type: Option<&str>, url: &str) -> bool {
 ///
 /// Two files with the same path, a path that leads out, and a file that breaks a limit refuse the whole archive: nobody could say which
 /// part of it is honest.
-pub(super) fn unpack(data: &[u8], max_files: usize, max_bytes: usize) -> Result<Files, String> {
-    let failed = |error: rawzip::Error| error.to_string();
+pub(super) fn unpack(data: &[u8], max_files: usize, max_bytes: usize) -> Result<Files, Reason> {
+    let failed = |error: rawzip::Error| Reason::new("the ZIP file is broken").with(error);
     let archive = ZipArchive::from_slice(data).map_err(failed)?;
     let mut entries = archive.entries();
     let mut files = Files::new();
@@ -42,9 +44,9 @@ pub(super) fn unpack(data: &[u8], max_files: usize, max_bytes: usize) -> Result<
         }
         count += 1;
         if count > max_files {
-            return Err(format!(
+            return Err(Reason::new(format!(
                 "Skill archive exceeds the maximum allowed file count ({max_files})."
-            ));
+            )));
         }
         let path = entry.file_path();
         let path = String::from_utf8_lossy(path.as_bytes());
@@ -52,9 +54,8 @@ pub(super) fn unpack(data: &[u8], max_files: usize, max_bytes: usize) -> Result<
             continue;
         };
         if files.contains_key(&name) {
-            return Err(format!(
-                "Duplicate archive member '{path}': normalized path '{name}'."
-            ));
+            let names = format!("'{path}', normalized path '{name}'");
+            return Err(Reason::new("Duplicate archive member").with(names));
         }
         let method = entry.compression_method();
         let entry = archive.get_entry(entry.wayfinder()).map_err(failed)?;
@@ -64,7 +65,8 @@ pub(super) fn unpack(data: &[u8], max_files: usize, max_bytes: usize) -> Result<
             let reader = DeflateDecoder::new(entry.data());
             read(entry.verifying_reader(reader), bytes_left)?
         } else {
-            return Err(format!("Skill archive uses the compression {method}."));
+            let text = format!("Skill archive uses the compression {method}.");
+            return Err(Reason::new(text));
         };
         bytes_left -= content.len();
         files.insert(name, content);
@@ -73,12 +75,12 @@ pub(super) fn unpack(data: &[u8], max_files: usize, max_bytes: usize) -> Result<
 }
 
 /// Reads one file, and stops one byte after the limit.
-fn read(reader: impl Read, limit: usize) -> Result<Vec<u8>, String> {
+fn read(reader: impl Read, limit: usize) -> Result<Vec<u8>, Reason> {
     let mut content = Vec::new();
     let limit_and_one = u64::try_from(limit).unwrap_or(u64::MAX).saturating_add(1);
     let mut reader = reader.take(limit_and_one);
     let result = reader.read_to_end(&mut content);
-    result.map_err(|error| error.to_string())?;
+    result.map_err(|error| Reason::new("a file of the archive is broken").with(error))?;
     if content.len() > limit {
         return Err("Skill archive exceeds the maximum allowed uncompressed size.".into());
     }
@@ -86,15 +88,14 @@ fn read(reader: impl Read, limit: usize) -> Result<Vec<u8>, String> {
 }
 
 /// The path without empty parts, `.` and a `/` at its start. `None`: no name is left. A path with `..` is an attack.
-fn usual_path(path: &str) -> Result<Option<String>, String> {
+fn usual_path(path: &str) -> Result<Option<String>, Reason> {
     if path.trim().is_empty() {
         return Ok(None);
     }
     let slashes = path.replace('\\', "/");
     if slashes.split('/').any(|part| part == "..") {
-        return Err(format!(
-            "Skill archive member '{path}' attempts to escape the skill namespace."
-        ));
+        let text = "Skill archive member attempts to escape the skill namespace";
+        return Err(Reason::new(text).with(path));
     }
     let parts = slashes.split('/').filter(|part| !matches!(*part, "" | "."));
     let path = parts.collect::<Vec<_>>().join("/");

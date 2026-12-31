@@ -1,0 +1,12 @@
+[[exclude]]
+reason = "The Python test gives a value of a wrong type or a mode that does not exist. In Rust the type of the argument allows neither."
+tests = [
+  "durabletask/tests/test_retention.py::test_invalid_truncation_increment_does_not_create_a_record",
+  "durabletask/tests/test_retention.py::TestRetentionModes::test_auto_is_rejected",
+]
+
+[[exclude]]
+reason = "The Python test checks a limit in tokens that Python calculates from the bytes. The Rust version selects groups by their exact size in bytes."
+tests = [
+  "durabletask/tests/test_retention.py::TestTheBudgetDoesNotAssumeProse::test_the_budget_scales_with_bytes_not_text",
+]

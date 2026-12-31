@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::telemetry::{Telemetry, features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Result, Role};
 use agent_framework_core::{BoxFuture, ContextProvider, FinishedTurn, Session, Turn};
 use serde_json::Value;
@@ -175,7 +175,7 @@ impl CosmosMemory {
         })
     }
 
-    async fn sections(&self, user_id: &str, query: &str) -> Vec<String> {
+    async fn sections(&self, user_id: &str, query: &str, telemetry: &Telemetry) -> Vec<String> {
         let mut sections = Vec::new();
         let kinds = self.memory_kinds.iter().copied();
         let kinds: Vec<_> = kinds
@@ -192,20 +192,25 @@ impl CosmosMemory {
             match self.client.search(&search).await {
                 Ok(found) if found.is_empty() => {}
                 Ok(found) => sections.push(format_memories(&found)),
-                Err(error) => tracing::warn!(%error, "Failed to retrieve memories"),
+                Err(error) => {
+                    tracing::warn!(error = %telemetry.log_text(&error), "Failed to retrieve memories");
+                }
             }
         }
         if self.memory_kinds.contains(&MemoryKind::Procedural) {
             match self.client.procedural_context(user_id, query).await {
                 Ok(text) if text.trim().is_empty() => {}
                 Ok(text) => sections.push(text.trim().to_owned()),
-                Err(error) => tracing::warn!(%error, "Failed to retrieve procedural context"),
+                Err(error) => {
+                    tracing::warn!(error = %telemetry.log_text(&error), "Failed to retrieve procedural context");
+                }
             }
         }
         sections
     }
 
     async fn recall(&self, turn: &mut Turn) {
+        let telemetry = Telemetry::of(&turn.values).clone();
         let texts = turn.input.iter().map(Message::text);
         let texts: Vec<_> = texts.filter(|text| !text.trim().is_empty()).collect();
         if texts.is_empty() {
@@ -214,11 +219,11 @@ impl CosmosMemory {
         let user_id = match self.id_in(&turn.session, "user_id") {
             Ok(user_id) => user_id,
             Err(error) => {
-                tracing::warn!(%error, "Failed to retrieve memories");
+                tracing::warn!(error = %telemetry.log_text(&error), "Failed to retrieve memories");
                 return;
             }
         };
-        let sections = self.sections(&user_id, &texts.join("\n")).await;
+        let sections = self.sections(&user_id, &texts.join("\n"), &telemetry).await;
         if !sections.is_empty() {
             let text = format!("{}\n{}", self.context_prompt, sections.join("\n"));
             turn.add_messages(&self.source_id, [Message::user(text)]);
@@ -229,7 +234,9 @@ impl CosmosMemory {
                 turn.add_messages(&self.source_id, [Message::user(text)]);
             }
             Ok(_) => {}
-            Err(error) => tracing::warn!(%error, "Failed to retrieve user summary"),
+            Err(error) => {
+                tracing::warn!(error = %telemetry.log_text(&error), "Failed to retrieve user summary");
+            }
         }
     }
 
@@ -280,7 +287,8 @@ impl ContextProvider for CosmosMemory {
         mark_feature_used(features::AZURE_COSMOS_MEMORY);
         Box::pin(async move {
             if let Err(error) = self.remember(turn).await {
-                tracing::warn!(%error, "Failed to store conversation turns");
+                let telemetry = Telemetry::of(&turn.values);
+                tracing::warn!(error = %telemetry.log_text(&error), "Failed to store conversation turns");
             }
             Ok(())
         })

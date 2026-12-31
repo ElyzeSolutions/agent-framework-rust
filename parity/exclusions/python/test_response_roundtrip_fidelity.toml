@@ -1,0 +1,37 @@
+[[exclude]]
+reason = "Python turns the structured value of an answer into an object of a Pydantic class. Here the value stays the JSON that the agent gave."
+tests = [
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_serialization_only_alias_cannot_hide_a_json_type_change",
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_field_name_fallback_also_rejects_json_type_changes",
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_symmetric_alias_still_uses_alias_json_when_lossless",
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_typed_shared_symmetric_model_reencodes_the_original_field_policy",
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_typed_by_name_shared_reencoding_still_rejects_value_or_presence_changes",
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_shared_typed_root_null_reencoding_does_not_change_value_presence",
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_valid_normalizing_model_still_requires_lossless_json_transport",
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_response_format_class_is_not_traversed_but_still_parses_the_value",
+]
+
+[[exclude]]
+reason = "The test changes a Python object after it was read, and writes it again over the old JSON. Here the state keeps the JSON itself, and an answer that a program changes is a new one."
+tests = [
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_current_content_fields_override_the_retained_envelope",
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_null_presence_tracks_content_occurrences_after_reordering_and_replacement",
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_cleared_message_fields_do_not_restore_original_values_or_constructor_defaults",
+]
+
+[[exclude]]
+reason = "The test has a Python class that writes something else than its fields say. The types of the framework have one way to write themselves."
+tests = [
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_current_base_fields_win_over_subclass_serializers",
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_direct_hidden_fields_survive_reader_codecs",
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_hidden_base_fields_keep_attached_presence_without_overriding_live_edits",
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_content_base_snapshot_does_not_normalize_cleared_fields_or_invent_null_presence",
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_bare_core_null_does_not_invent_explicit_presence",
+]
+
+[[exclude]]
+reason = "The object of a provider behind an answer has no form in JSON here, so nothing can write it."
+tests = [
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_message_raw_is_excluded_before_any_core_traversal",
+  "durabletask/tests/test_response_roundtrip_fidelity.py::test_response_raw_is_excluded_before_any_core_traversal",
+]

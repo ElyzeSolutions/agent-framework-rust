@@ -4,6 +4,7 @@ use std::str::FromStr;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::{BoxFuture, Secret};
 use agent_framework_sql::{Connector, driver_error};
 use agent_framework_types::{Error, ErrorKind, Result};
@@ -61,7 +62,7 @@ impl Connector for Server {
             // It ends when the client is dropped.
             tokio::spawn(async move {
                 if let Err(error) = connection.await {
-                    tracing::warn!(error = %failed(error), "A connection to PostgreSQL broke.");
+                    tracing::warn!(error = %log_text(&failed(error)), "A connection to PostgreSQL broke.");
                 }
             });
             Ok(client)

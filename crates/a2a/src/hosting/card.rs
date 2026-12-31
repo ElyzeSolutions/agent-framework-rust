@@ -1,4 +1,4 @@
-//! Makes a card of an agent.
+//! Makes a card of an agent or a workflow.
 
 use std::collections::HashSet;
 
@@ -37,8 +37,9 @@ pub struct CardBuilder {
     capabilities: AgentCapabilities,
     skills: Vec<Listed>,
     sources: Vec<Box<dyn SkillsSource>>,
-    input_modes: Vec<String>,
-    output_modes: Vec<String>,
+    /// The types that the program named. Without them, what the agent or the workflow says, or why nobody knows them.
+    input_modes: Result<Vec<String>>,
+    output_modes: Result<Vec<String>>,
 }
 
 enum Listed {
@@ -51,9 +52,37 @@ enum Listed {
 impl CardBuilder {
     /// Starts a card for this agent. The version is the one of the program.
     pub fn new(agent: &(impl Agent + ?Sized), version: impl Into<String>) -> Self {
-        let text = || vec![TEXT.to_owned()];
+        let text = || Ok(vec![TEXT.to_owned()]);
+        Self::start(agent.info().clone(), version, text(), text())
+    }
+
+    /// Starts a card for this workflow, with its name and its description.
+    ///
+    /// The modes come from the type that the first executor takes and from the types of the outputs. When the form of a type is not
+    /// known, name the modes with [`CardBuilder::input_modes`] and [`CardBuilder::output_modes`], or [`CardBuilder::build`] fails.
+    #[cfg(feature = "workflows")]
+    pub fn of_workflow(
+        workflow: &agent_framework_workflows::Workflow,
+        version: impl Into<String>,
+    ) -> Self {
+        let info = AgentInfo {
+            id: workflow.id().into(),
+            name: Some(workflow.name().into()),
+            description: workflow.description().map(Into::into),
+        };
+        let input_modes = super::workflow::input_modes(workflow);
+        let output_modes = super::workflow::output_modes(workflow);
+        Self::start(info, version, input_modes, output_modes)
+    }
+
+    fn start(
+        agent: AgentInfo,
+        version: impl Into<String>,
+        input_modes: Result<Vec<String>>,
+        output_modes: Result<Vec<String>>,
+    ) -> Self {
         Self {
-            agent: agent.info().clone(),
+            agent,
             name: None,
             description: None,
             version: version.into(),
@@ -61,8 +90,8 @@ impl CardBuilder {
             capabilities: AgentCapabilities::default(),
             skills: Vec::new(),
             sources: Vec::new(),
-            input_modes: text(),
-            output_modes: text(),
+            input_modes,
+            output_modes,
         }
     }
 
@@ -110,15 +139,15 @@ impl CardBuilder {
         self
     }
 
-    /// The types of parts that the agent takes. Without this setting it is only `text`.
+    /// The types of parts that the agent takes. Without this setting it is only `text`, and for a workflow what its input says.
     pub fn input_modes<M: Into<String>>(mut self, modes: impl IntoIterator<Item = M>) -> Self {
-        self.input_modes = modes.into_iter().map(Into::into).collect();
+        self.input_modes = Ok(modes.into_iter().map(Into::into).collect());
         self
     }
 
-    /// The types of parts that the agent gives. Without this setting it is only `text`.
+    /// The types of parts that the agent gives. Without this setting it is only `text`, and for a workflow what its outputs say.
     pub fn output_modes<M: Into<String>>(mut self, modes: impl IntoIterator<Item = M>) -> Self {
-        self.output_modes = modes.into_iter().map(Into::into).collect();
+        self.output_modes = Ok(modes.into_iter().map(Into::into).collect());
         self
     }
 
@@ -126,7 +155,8 @@ impl CardBuilder {
     ///
     /// # Errors
     ///
-    /// The name, the description, the version, the address or a mode is missing, or a source of skills failed.
+    /// The name, the description, the version, the address or a mode is missing, a source of skills failed, or nobody knows the modes of
+    /// a workflow.
     pub async fn build(self) -> Result<AgentCard> {
         let requires = |what: &str| invalid(format!("An A2A agent card requires {what}."));
         if self.version.is_empty() {
@@ -135,11 +165,12 @@ impl CardBuilder {
         if self.interfaces.is_empty() {
             return Err(requires("at least one supported interface"));
         }
-        if self.input_modes.is_empty() || self.output_modes.is_empty() {
+        let (input_modes, output_modes) = (self.input_modes?, self.output_modes?);
+        if input_modes.is_empty() || output_modes.is_empty() {
             return Err(requires("at least one input and output mode"));
         }
-        let input_modes = Modes::new(self.input_modes)?;
-        let output_modes = Modes::new(self.output_modes)?;
+        let input_modes = Modes::new(input_modes)?;
+        let output_modes = Modes::new(output_modes)?;
         let of_agent = |text: &Option<_>| text.as_deref().map(str::to_owned);
         let name = self.name.or_else(|| of_agent(&self.agent.name));
         let name = name.filter(|name| !name.is_empty());

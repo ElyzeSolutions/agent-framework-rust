@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use agent_framework_agent::{HistoryMode, RunEnd};
+use agent_framework_agent::{HistoryMode, finish_run};
 use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Error, ErrorKind, FinishReason, Result, Role,
 };
@@ -196,12 +196,7 @@ impl Run<'_> {
         // The next run of this conversation waits until the providers have saved this one.
         let _locks = line.open.close().await;
         let turn = turn.finish(work.answer.finish()?);
-        let nothing = || Ok(());
-        let providers = &self.agent.providers;
-        providers
-            .after_run(&turn, HistoryMode::AtEnd, RunEnd::Run, &nothing)
-            .await?;
-        Ok(turn.answer)
+        finish_run(&self.agent.providers, turn).await
     }
 
     /// Runs the providers.

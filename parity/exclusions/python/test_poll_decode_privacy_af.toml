@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "An answer of this framework can always be written as JSON, so there is no such error."
+tests = [
+  "azurefunctions/tests/test_poll_decode_privacy_af.py::test_delivery_serialization_failure_is_a_private_terminal_processing_error",
+]

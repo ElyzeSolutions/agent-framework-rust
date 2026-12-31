@@ -1,0 +1,12 @@
+[[exclude]]
+reason = "The test calls an inner reader of the Python app. The client of `durable` reads here, and the other tests of this file read through it."
+tests = [
+  "azurefunctions/tests/test_shared_state_consumers.py::test_read_cached_state_uses_shared_view_with_canonical_writer_and_explicit_legacy_reader",
+  "azurefunctions/tests/test_shared_state_consumers.py::test_read_cached_legacy_state_uses_compatibility_reader_without_migration",
+]
+
+[[exclude]]
+reason = "Python checks the value again with a Python class and refuses one that it would change. Here the value is JSON, nobody changes it, and the program reads it into its own type."
+tests = [
+  "azurefunctions/tests/test_shared_state_consumers.py::test_http_shared_value_policy_survives_loading_and_typed_task_delivery",
+]

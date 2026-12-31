@@ -9,6 +9,7 @@ mod list;
 mod parts;
 mod rules;
 mod skill;
+mod store;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -24,6 +25,8 @@ use self::list::List;
 pub use self::parts::CatalogParts;
 use self::parts::Parts;
 use self::skill::CatalogSkill;
+pub use self::store::CatalogCache;
+use self::store::Store;
 use crate::McpServer;
 use crate::error::wrong_setting;
 
@@ -41,7 +44,7 @@ pub struct CatalogLimits {
     pub skills: usize,
     /// The most files of one skill, with its `SKILL.md`. The default is 512.
     pub resources: usize,
-    /// The most bytes of all files of one skill. The default is 16 MiB.
+    /// The most bytes of all files of one skill in the cache. The default is 16 MiB.
     pub bytes: usize,
 }
 
@@ -62,6 +65,8 @@ type Limits = CatalogLimits;
 struct Setup {
     server: McpServer,
     limits: Limits,
+    /// All that the parts keep.
+    store: Arc<Store>,
     ttl: Option<Arc<ChooseTtl>>,
     clock: Arc<dyn Clock>,
 }
@@ -77,6 +82,7 @@ impl Setup {
     /// Who may see an answer. An answer for one person must not go into a cache for all.
     fn scope_of(&self, scope: Option<Scope>, has_key: bool, method: &str) -> Result<Scope> {
         let scope = scope.unwrap_or_else(|| {
+            // Safe in a log: `method` is the name of a request.
             debug!("The {method} answer of an MCP server does not say who may see it");
             // When each person has a sign-in, the answer can depend on it.
             let has_persons = !has_key && self.server.core().settings.credentials.is_some();
@@ -109,6 +115,8 @@ impl Setup {
 /// asked for each time. So do not put another cache around it. When a file is not the one of the list, the catalog asks for this skill
 /// again before the next run; a run that has the skill already keeps the text that it knows.
 ///
+/// The cache has a limit for all skills and all keys together, see [`CatalogCache`].
+///
 /// All callers share the cache, but each skill uses the sign-in of the run that found it. When the answers depend on the person, set
 /// [`cache_key`](Self::cache_key).
 ///
@@ -130,6 +138,7 @@ impl McpSkillCatalog {
         let setup = Setup {
             server,
             limits: Limits::default(),
+            store: Arc::default(),
             ttl: None,
             clock: Arc::new(SystemClock),
         };
@@ -159,6 +168,7 @@ impl McpSkillCatalog {
         let mut setup = Setup {
             server: old.server.clone(),
             limits: old.limits.clone(),
+            store: Arc::clone(&old.store),
             ttl: old.ttl.clone(),
             clock: Arc::clone(&old.clock),
         };
@@ -208,6 +218,15 @@ impl McpSkillCatalog {
         parts.check()?;
         self.parts.limits = parts;
         Ok(self)
+    }
+
+    /// Sets how much the cache holds in total, for all skills and all keys.
+    ///
+    /// A run that has a skill can go on when its list or its files leave the cache: a file is then read again. Only when the server
+    /// changed the file since then, the run gets an error in place of the text that it knew.
+    #[must_use]
+    pub fn cache(self, limits: CatalogCache) -> Self {
+        self.change(|setup| setup.store = Arc::new(Store::new(limits)))
     }
 
     /// Chooses how long an answer is fresh. The function gets the time of the server, or `None` when the server says none. With zero the

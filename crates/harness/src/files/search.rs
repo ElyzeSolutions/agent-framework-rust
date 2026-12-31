@@ -1,5 +1,6 @@
 //! Finds lines in files.
 
+use agent_framework_core::telemetry::{log_private, log_text};
 use std::io;
 use std::time::{Duration, Instant};
 
@@ -254,7 +255,11 @@ async fn scan_files<S: FileStore + ?Sized>(
             Ok(None) => continue,
             // One bad file must not stop the search. It can be a link too, that came after the walk.
             Err(error) => {
-                tracing::warn!("Skipping unreadable file during search: {name}: {error}");
+                tracing::warn!(
+                    "Skipping unreadable file during search: {}: {}",
+                    log_private(&name),
+                    log_text(&error)
+                );
                 skipped += 1;
                 continue;
             }
@@ -271,6 +276,7 @@ async fn scan_files<S: FileStore + ?Sized>(
     }
     if skipped > 0 {
         let matched = results.len();
+        // Safe in a log: `skipped` and `matched` are numbers.
         tracing::info!("Search skipped {skipped} unreadable file(s) (matched {matched}).");
     }
     Ok(results)

@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "The test checks how Python copies the objects of a provider. Here such an object is shared and never copied, and `test_callback_raw_isolation` checks what a listener gets."
+tests = [
+  "durabletask/tests/test_service_raw_copy.py::test_poison_raw_really_raises_when_deepcopied",
+  "durabletask/tests/test_service_raw_copy.py::test_native_message_and_content_deepcopy_do_not_traverse_raw_payloads",
+  "durabletask/tests/test_service_raw_copy.py::test_observation_snapshots_skip_native_raw_payloads_and_detach_mutable_fields",
+]

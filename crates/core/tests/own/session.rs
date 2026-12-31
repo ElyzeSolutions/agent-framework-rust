@@ -1,7 +1,7 @@
 //! The state of a session, and its JSON form.
 
 use agent_framework_core::types::{ErrorKind, JsonMap, Message};
-use agent_framework_core::{Session, keys};
+use agent_framework_core::{RunLease, RunRequest, Session, keys};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -121,6 +121,42 @@ fn two_runs_never_share_a_session_at_the_same_time() {
     assert!(session.begin_run().is_ok());
 }
 
+/// An agent that wraps another one holds the session, and the inner one works under the same right.
+#[test]
+fn an_inner_run_shares_the_session_with_the_run_around_it() {
+    let session = Session::new();
+    let request = |lease: &RunLease, session: &Session| {
+        let mut request = RunRequest::new("Hi");
+        request.session = Some(session.clone());
+        request.values.typed_mut().insert(lease.for_inner());
+        request
+    };
+    let outer = session.begin_run().unwrap();
+    let mut inner_request = request(&outer, &session);
+    let inner = inner_request.take_session().unwrap();
+    assert!(inner.is_some());
+    // The right was for one run. A tool with the same values is another one.
+    assert!(inner_request.take_session().is_err());
+    let late = request(&outer, &session);
+    drop(outer);
+    assert!(session.begin_run().is_err(), "the inner run still works");
+    drop(inner);
+    // Nobody holds the session any more, so an old right gives a new one.
+    let mut late = late;
+    let new = late.take_session().unwrap().unwrap();
+    assert!(session.begin_run().is_err());
+    drop(new);
+
+    // The right for one session is none for another one.
+    let other = Session::new();
+    let outer = session.begin_run().unwrap();
+    let busy = other.begin_run().unwrap();
+    assert!(request(&outer, &other).take_session().is_err());
+    drop(busy);
+    assert!(request(&outer, &other).take_session().unwrap().is_some());
+    assert!(RunRequest::new("Hi").take_session().unwrap().is_none());
+}
+
 #[test]
 fn a_number_that_json_cannot_hold_is_an_error_with_its_place() {
     #[derive(Default, Serialize, Deserialize)]
@@ -163,4 +199,38 @@ fn no_value_of_the_framework_is_one_of_the_program() {
     assert_eq!(open.collect::<Vec<_>>(), [""; 0]);
     assert!(keys::is_of_program("customer"));
     assert!(!keys::is_of_program("_of_a_later_version"));
+}
+
+#[test]
+fn a_value_goes_away_only_when_it_is_the_wanted_one() {
+    let session = Session::new();
+    session.set("owner", "ben".to_owned());
+    let is_anna = |owner: &String| owner == "anna";
+    assert!(!session.remove_if("owner", is_anna).unwrap());
+    assert!(!session.remove_if("nothing", is_anna).unwrap());
+    // A value with another form stays.
+    session.remove_if("owner", |_: &u64| true).unwrap_err();
+    assert!(session.contains("owner"));
+    let revision = session.revision();
+    let is_ben = |owner: &String| owner == "ben";
+    assert!(session.remove_if("owner", is_ben).unwrap());
+    assert!(!session.contains("owner"));
+    assert!(session.revision() > revision);
+}
+
+#[test]
+fn a_note_of_a_store_stays_in_the_process_and_is_no_change() {
+    let session = Session::new();
+    let before = session.revision();
+    session.set_store_note("blob/1", "v1".to_owned());
+    // A copy is the same session.
+    let copy = session.clone();
+    assert_eq!(copy.store_note::<String>("blob/1").as_deref(), Some("v1"));
+    assert_eq!(copy.store_note::<String>("blob/2"), None);
+    assert_eq!(copy.store_note::<u8>("blob/1"), None);
+    assert_eq!(session.revision(), before);
+    let json = serde_json::to_value(&session).unwrap();
+    assert_eq!(json["state"], json!({}));
+    let loaded: Session = serde_json::from_value(json).unwrap();
+    assert_eq!(loaded.store_note::<String>("blob/1"), None);
 }

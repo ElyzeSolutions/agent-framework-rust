@@ -199,6 +199,7 @@ fn about(name: &str, error: Error) -> Error {
 fn warn_about_open_calls(agent: &str, history: &[Message]) {
     let open = output::calls_without_results(history).len();
     if open > 0 {
+        // Safe in a log: `open` is a number.
         tracing::warn!(
             agent,
             open,
@@ -271,6 +272,7 @@ impl Asking<AgentExternalInputRequest, AgentExternalInputResponse> for CallAgent
         }
         if rounds.iteration >= self.max_rounds {
             let max = self.max_rounds;
+            // Safe in a log: `max` is a number.
             tracing::warn!(
                 max,
                 "The loop with the outside is over after its most rounds"

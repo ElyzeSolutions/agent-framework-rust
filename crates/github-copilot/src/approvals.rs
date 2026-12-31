@@ -102,6 +102,7 @@ pub(crate) fn take_answers(
     let refused = responses.iter().filter(|one| !used.contains(&one.id));
     let refused = refused.count();
     if refused > 0 {
+        // Safe in a log: `refused` is a number.
         tracing::warn!(
             "Ignored {refused} approval responses that match no request that waits in the session."
         );

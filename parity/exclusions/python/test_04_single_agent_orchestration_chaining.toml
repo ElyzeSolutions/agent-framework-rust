@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test starts a Python sample in a Functions host with a key for a real model."
+tests = [
+  "azurefunctions/tests/integration_tests/test_04_single_agent_orchestration_chaining.py::TestSampleOrchestrationChaining::test_orchestration_chaining",
+]

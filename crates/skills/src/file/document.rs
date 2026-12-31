@@ -147,22 +147,26 @@ impl Fields {
 /// The entries of `metadata`. They are extra facts, so a wrong one does not cost the skill.
 fn read_metadata(tree: &Tree, node: &Node, place: &str) -> Option<BTreeMap<String, String>> {
     let Some(entries) = tree.entries_of(node) else {
+        // Safe in a log: `place` is a file of the program.
         warn!("SKILL.md at '{place}' has invalid metadata; expected a mapping");
         return None;
     };
     let mut metadata = BTreeMap::new();
     for (key, value) in entries {
         let Node::Text(key) = key else {
+            // Safe in a log: `place` is a file of the program.
             warn!("SKILL.md at '{place}' has an invalid metadata key; skipping entry");
             continue;
         };
         if metadata.contains_key(key) {
+            // Safe in a log: `place` is a file of the program, and `key` is a name in it.
             warn!(
                 "SKILL.md at '{place}' contains duplicate metadata key '{key}'; keeping the first value"
             );
             continue;
         }
         let Node::Text(value) = value else {
+            // Safe in a log: `place` is a file of the program, and `key` is a name in it.
             warn!(
                 "SKILL.md at '{place}' has an invalid metadata value for '{key}'; expected a text scalar; skipping entry"
             );

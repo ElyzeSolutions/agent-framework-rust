@@ -125,6 +125,7 @@ impl Delegate {
             if others.is_empty() {
                 return Err(ToolError::message(text));
             }
+            // Safe in a log: `text` has only the names of tools.
             tracing::warn!("{text}");
         }
         Err(ToolError::NeedsInput(others))

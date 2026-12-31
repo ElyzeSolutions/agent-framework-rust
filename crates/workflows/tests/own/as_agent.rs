@@ -2,15 +2,16 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::{Content, ErrorKind, FunctionResult, Message, Result};
+use agent_framework_core::types::{Content, Error, ErrorKind, FunctionResult, Message, Result};
 use agent_framework_core::{
     Agent, AgentExt as _, AgentInfo, AgentStream, BoxFuture, MiddlewareSet, RunRequest, Session,
 };
 use agent_framework_testkit::{in_time, saved_history};
 use agent_framework_workflows::{
-    CheckpointStorage as _, Context, Executor, InMemoryCheckpointStorage, RunCheckpoints,
-    RunValues, Workflow, WorkflowAgent, WorkflowBuilder,
+    AgentExecutor, CheckpointStorage as _, Context, Executor, InMemoryCheckpointStorage,
+    RunCheckpoints, RunValues, ShowSteps, Workflow, WorkflowAgent, WorkflowBuilder, WorkflowEvent,
 };
+use futures_util::StreamExt as _;
 use serde_json::json;
 
 /// Asks whether to go on, and tells the decision.
@@ -257,4 +258,60 @@ async fn another_session_cannot_answer_from_my_checkpoint() {
     assert_eq!(foreign.kind(), ErrorKind::AgentInvalidRequest, "{foreign}");
     let answer = go_on(&Session::with_id(owner.id())).await.unwrap();
     assert_eq!(answer.text(), "1 messages, true");
+}
+
+/// The reader learns about each step of this workflow, also about the one that fails, and the answer stays the same.
+#[tokio::test]
+async fn a_reader_can_ask_for_the_steps() {
+    let echo = |name: &str| {
+        let work = |messages: Vec<Message>, ctx: Context<Vec<Message>, String>| async move {
+            if messages.iter().any(|message| message.text() == "fail") {
+                return Err(Error::new(ErrorKind::Agent, "it failed").into());
+            }
+            ctx.output("done".to_owned());
+            Ok(())
+        };
+        Executor::function(name, work).unwrap()
+    };
+    let inner = WorkflowBuilder::new(echo("inside")).name("inner").build();
+    let inner = inner.unwrap().as_agent().build().unwrap();
+    let start = AgentExecutor::new(Arc::new(inner)).id("outside");
+    let start = start.build().unwrap();
+    let flow = WorkflowBuilder::new(&start).name("outer").build().unwrap();
+    let agent = flow.as_agent().build().unwrap();
+
+    for (input, asks, expected) in [
+        ("go", false, vec![]),
+        (
+            "go",
+            true,
+            vec!["executor_invoked outside", "executor_completed outside"],
+        ),
+        (
+            "fail",
+            true,
+            vec!["executor_invoked outside", "executor_failed outside"],
+        ),
+    ] {
+        let mut run = agent.run(input);
+        if asks {
+            run = run.value(ShowSteps);
+        }
+        let mut stream = run.stream();
+        let mut seen = Vec::new();
+        while let Some(update) = in_time(stream.next()).await {
+            let Ok(update) = update else { break };
+            if let Some(event) = update.raw.get::<WorkflowEvent>() {
+                assert_eq!(update.contents, []);
+                seen.push(format!("{} {}", event.name(), event.executor_id().unwrap()));
+            }
+        }
+        assert_eq!(seen, expected);
+        if input == "go" {
+            let answer = in_time(stream.finish()).await.unwrap();
+            assert_eq!(answer.text(), "done");
+            assert_eq!(answer.messages.len(), 1);
+            assert!(answer.raw.get::<WorkflowEvent>().is_none());
+        }
+    }
 }

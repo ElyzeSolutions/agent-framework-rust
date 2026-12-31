@@ -1,11 +1,13 @@
 //! The rounds of one run.
 
-use agent_framework_agent::{HistoryMode, OwnKeys, Providers, RunEnd};
+use agent_framework_agent::{OwnKeys, Providers, RunEnd};
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Content, Error, ErrorKind, Message, Result,
     merge_properties,
 };
 use agent_framework_core::{AgentStream, Delivery, FinishedTurn, StopToken};
+use agent_framework_engine::SaveGate;
 use futures_util::StreamExt as _;
 use tokio::time::{Instant, sleep_until};
 
@@ -413,8 +415,9 @@ impl Run {
             return Ok(());
         }
         let mut values = self.rounds.request.values.clone();
-        // A provider can start an agent with these values, and that run has an end of its own.
+        // A provider can start an agent with these values, and that run has an end and saves of its own.
         values.typed_mut().remove::<RunEnd>();
+        let gate = values.typed_mut().remove::<SaveGate>();
         let turn = FinishedTurn {
             agent: self.round.agent.clone(),
             session: self.round.session.clone().unwrap_or_default(),
@@ -423,8 +426,7 @@ impl Run {
             input: self.round.original_input.clone(),
             answer: answer.clone(),
         };
-        let input_saved = || Ok(());
-        let work = providers.after_run(&turn, HistoryMode::AtEnd, RunEnd::Turn, &input_saved);
+        let work = providers.finish(turn, RunEnd::Turn, gate.as_ref());
         self.rounds.until_stopped(work).await?
     }
 
@@ -460,7 +462,7 @@ fn stop_late(stop: &StopToken, meter: Option<&Meter>) -> Error {
 
 async fn close(reply: &mut AgentStream) {
     if let Err(error) = reply.close().await {
-        tracing::warn!(%error, "a round did not end well after the time of the loop was over");
+        tracing::warn!(error = %log_text(&error), "a round did not end well after the time of the loop was over");
     }
 }
 

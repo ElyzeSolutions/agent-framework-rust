@@ -15,11 +15,14 @@ name = "agent_framework_foundry_local"
 default = ["reqwest"]
 # Open the connection to the service with the ready transport.
 reqwest = ["agent-framework-rust-openai/reqwest"]
+# Start the service with the SDK of Microsoft. At run time it needs the native library of Foundry Local.
+sdk = ["dep:foundry-local-sdk"]
 
 [dependencies]
 agent-framework-rust-core.workspace = true
 agent-framework-rust-openai = { path = "../openai", version = "0.1.0", default-features = false }
 agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
+foundry-local-sdk = { version = "2.5", optional = true }
 serde_json.workspace = true
 tokio = { workspace = true, features = ["rt", "sync"] }
 tracing.workspace = true

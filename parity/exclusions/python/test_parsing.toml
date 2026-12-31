@@ -1,0 +1,3 @@
+[[exclude]]
+reason = "The list of allowed options has its own type in Rust, so the compiler refuses a plain text in its place."
+tests = ["hosting-responses/tests/hosting_responses/test_parsing.py::TestResponsesRunHelpers::test_responses_to_run_rejects_string_allow_list"]

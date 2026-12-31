@@ -181,6 +181,7 @@ impl ContextWindowCompactionStrategy {
         changed |= view.finish();
         scope.close();
         if left > self.limits.input {
+            // Safe in a log: `left` and `input` are numbers of tokens.
             tracing::warn!(
                 compaction_strategy = self.name(),
                 compaction_included_tokens_after = left,

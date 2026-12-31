@@ -91,7 +91,10 @@ async fn test_internal_keys_do_not_leak_to_create_session() {
     in_time(fake.agent().run("hello").value(options))
         .await
         .unwrap();
-    let sent = fake.created().to_string();
+    let mut sent = fake.created();
+    // By chance, a new id can have the same digits.
+    sent["sessionId"] = Value::Null;
+    let sent = sent.to_string();
     for leaked in ["31", "imeout", "/fake/copilot", "reToolUse"] {
         assert!(!sent.contains(leaked), "{leaked}: {sent}");
     }

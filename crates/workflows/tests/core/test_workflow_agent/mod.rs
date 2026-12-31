@@ -18,7 +18,6 @@ use agent_framework_core::{Agent, AgentExt as _, IntoMessages, Session};
 use agent_framework_workflows::{
     Context, Executor, Memory, Workflow, WorkflowAgent, WorkflowBuilder, WorkflowData,
 };
-use futures_util::StreamExt as _;
 use serde_json::Value;
 
 use crate::helpers::soon;

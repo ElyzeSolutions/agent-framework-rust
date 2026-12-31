@@ -1,5 +1,6 @@
 //! A worker dies in the middle of a turn of an agent, and another one gets the same request.
 
+mod batch;
 mod sweep;
 
 use std::sync::Arc;
@@ -142,8 +143,12 @@ impl JournalStore for Small {
         self.0.remove(key)
     }
 
-    fn remove_session<'a>(&'a self, session: &'a str) -> BoxFuture<'a, Result<()>> {
-        self.0.remove_session(session)
+    fn remove_session<'a>(
+        &'a self,
+        session: &'a str,
+        expires: SystemTime,
+    ) -> BoxFuture<'a, Result<()>> {
+        self.0.remove_session(session, expires)
     }
 
     fn purge(&self, now: SystemTime) -> BoxFuture<'_, Result<()>> {

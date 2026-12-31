@@ -6,7 +6,6 @@ use std::time::Duration;
 use agent_framework_core::Emitter;
 use agent_framework_core::types::Result;
 use agent_framework_hosting::Turns;
-use futures_util::StreamExt as _;
 use tokio::time::timeout;
 
 use super::{BUSY, EventSource};

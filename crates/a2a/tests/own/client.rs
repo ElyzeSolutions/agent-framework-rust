@@ -9,7 +9,6 @@ use agent_framework_core::{
     Agent as _, AgentContext, AgentExt as _, AgentStream, BoxFuture, ContextProvider, RunRequest,
     Session, StopToken, ToolCall, Turn, Values, from_fn,
 };
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 use crate::http::{Reply, Server};

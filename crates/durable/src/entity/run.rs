@@ -10,7 +10,6 @@ use agent_framework_core::{
     SkipHistories, ToolChoice, Values,
 };
 use agent_framework_transport::ServiceError;
-use futures_util::StreamExt;
 use serde_json::Value;
 
 use super::Settings;

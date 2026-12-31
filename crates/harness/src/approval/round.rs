@@ -6,7 +6,6 @@ use agent_framework_core::Delivery;
 use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Content, Error, ErrorKind, Message, Result, Role,
 };
-use futures_util::StreamExt as _;
 
 use super::answer::without_scope;
 use super::state::{OneBudget, State, request_id};

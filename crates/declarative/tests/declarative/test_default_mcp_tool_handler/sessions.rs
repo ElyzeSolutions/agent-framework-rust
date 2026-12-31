@@ -7,7 +7,6 @@ use agent_framework_declarative::{
 };
 use agent_framework_testkit::in_time;
 use agent_framework_workflows::Workflow;
-use futures_util::StreamExt as _;
 use futures_util::future::join;
 use serde_json::json;
 

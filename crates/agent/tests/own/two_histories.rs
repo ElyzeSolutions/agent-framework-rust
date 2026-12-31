@@ -10,7 +10,6 @@ use agent_framework_core::{AgentExt as _, BoxFuture, History, HistoryStore, Sess
 use agent_framework_testkit::{
     FakeClient, Reply, answer, broken_pair, describe, in_time, reloaded, say, tool, update,
 };
-use futures_util::StreamExt as _;
 
 /// A store outside of the session.
 #[derive(Clone)]

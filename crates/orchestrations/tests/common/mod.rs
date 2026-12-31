@@ -5,7 +5,6 @@ use std::sync::Arc;
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate};
 use agent_framework_testkit::{ScriptedAgent, in_time};
 use agent_framework_workflows::{DataValue, WorkflowEvent, WorkflowResult, WorkflowRun};
-use futures_util::StreamExt as _;
 
 /// An agent that says its name.
 pub fn echo(name: &str) -> Arc<ScriptedAgent> {

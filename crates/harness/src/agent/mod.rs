@@ -163,14 +163,14 @@ impl HarnessBuilder {
     }
 
     /// Makes each request to the model smaller with this strategy. What is stored stays as it is.
-    pub fn compact_requests(mut self, strategy: Arc<dyn CompactionStrategy>) -> Self {
-        self.compaction.before = Some(strategy);
+    pub fn compact_requests(mut self, strategy: impl CompactionStrategy + 'static) -> Self {
+        self.compaction.before = Some(share(strategy, |it| it));
         self
     }
 
     /// Makes the stored history smaller with this strategy, after each run.
-    pub fn compact_history(mut self, strategy: Arc<dyn CompactionStrategy>) -> Self {
-        self.compaction.after = Some(strategy);
+    pub fn compact_history(mut self, strategy: impl CompactionStrategy + 'static) -> Self {
+        self.compaction.after = Some(share(strategy, |it| it));
         self
     }
 

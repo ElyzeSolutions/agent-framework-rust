@@ -6,7 +6,6 @@ is a small trait, so a program can replace each part.
 ```rust,no_run
 use agent_framework_core::types::Result;
 use agent_framework_core::{Agent, AgentExt, Tool};
-use futures_util::StreamExt as _;
 use schemars::JsonSchema;
 use serde::Deserialize;
 

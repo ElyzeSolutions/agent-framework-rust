@@ -9,7 +9,6 @@ use agent_framework_declarative::{
 };
 use agent_framework_testkit::{Logs, in_time};
 use agent_framework_workflows::WorkflowEvent;
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 use crate::support::flow::{Flow, Ran, refused, refused_yaml};

@@ -22,6 +22,11 @@ async fn ask() -> Result<String> {
 - `hosting`: the conversions for a server of your own. On by default.
 - `workflows`: the same for a workflow.
 
+## Logs
+
+The library `a2a-client-lf` writes whole messages at the level `debug`, with the address of the agent and its query. Keep its targets
+at `info` in production, for example with `RUST_LOG=debug,a2a_client=info`.
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

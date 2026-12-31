@@ -5,7 +5,6 @@ use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_workflows::{Context, Executor, RunState};
-use futures_util::StreamExt as _;
 use tokio::sync::Notify;
 
 use super::{Number, increment, number, only, simple_loop};

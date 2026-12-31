@@ -8,7 +8,6 @@ use agent_framework_core::{Delivery, Session, StopReason, StopToken, Tool, ToolE
 use agent_framework_testkit::{
     FakeClient, Play, Reply, answer, in_time, options, partial, results, say, update,
 };
-use futures_util::StreamExt as _;
 use serde_json::json;
 use tokio::sync::Notify;
 

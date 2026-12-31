@@ -23,7 +23,6 @@ use agent_framework_core::{
     ChatClient, ChatOptions, ChatRequest, ChatStream, ClientInfo, Delivery,
 };
 use agent_framework_transport::CallInfo;
-use futures_util::StreamExt as _;
 use serde_json::Value;
 
 pub use builder::AgUiChatClientBuilder;

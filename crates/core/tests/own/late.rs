@@ -6,7 +6,7 @@ use agent_framework_core::types::{
     ChatResponse, ChatResponseUpdate, Error, ErrorKind, Message, Result,
 };
 use agent_framework_core::{BoxFuture, ChatStream, MessageSource, PartialRun, ResponseStream};
-use futures_util::{FutureExt as _, StreamExt as _};
+use futures_util::FutureExt as _;
 use tokio::sync::Notify;
 
 /// Tells about a message only when somebody asks.

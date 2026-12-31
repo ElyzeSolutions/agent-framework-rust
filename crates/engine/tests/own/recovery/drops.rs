@@ -184,7 +184,6 @@ async fn a_drop_in_the_middle_of_a_text_keeps_the_results_before_it() {
 /// Each result that a reader sees is in the session already.
 #[tokio::test]
 async fn the_session_has_a_result_before_the_reader_sees_it() {
-    use futures_util::StreamExt as _;
     for conversation in [None, Some("resp_1")] {
         let calls = vec![call("1", "lookup")];
         let client = FakeClient::new([calls_on(conversation, calls), say("done")]);

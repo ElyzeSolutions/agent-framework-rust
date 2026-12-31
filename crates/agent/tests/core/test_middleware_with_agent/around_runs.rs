@@ -6,7 +6,6 @@ use agent_framework_core::{
     AgentContext, AgentExt, AgentStream, Delivery, Halt, MiddlewareSet, from_fn,
 };
 use agent_framework_testkit::{FakeClient, Logs, in_time, say, update};
-use futures_util::StreamExt;
 
 use super::{Log, nested, trace};
 

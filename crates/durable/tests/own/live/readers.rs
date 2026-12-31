@@ -1,7 +1,7 @@
 //! Who reads the live text, and what goes wrong on the way.
 
 use agent_framework_core::AgentExt;
-use agent_framework_core::types::{AgentResponseUpdate, Error, ErrorKind};
+use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_durable::durabletask::EntityId;
 use agent_framework_durable::worker::{EntityCall, EntityHandler};
 
@@ -51,16 +51,9 @@ async fn the_stream_of_a_remote_agent_is_live() {
 /// A turn that starts again writes its text again. Nobody may see the two texts as one.
 #[tokio::test]
 async fn an_event_of_an_older_run_does_not_reach_the_reader() {
-    let model = FakeClient::new([parts(&["unused"])]);
-    let live = Arc::new(MemoryLive::new());
-    let room = Room::open(Arc::clone(&live) as _, &model, Vec::new());
-    let address = room.agent().create_session().address().unwrap().unwrap();
-    let handle = room.agent().handle(address, "t").unwrap();
-    let key = TurnKey::new(handle.address().entity().unwrap().to_string(), "t");
-    let text = |run: &str, text: &str| {
-        let update = AgentResponseUpdate::text_part(text);
-        LiveEvent::new(run, LiveKind::Update(Box::new(update)))
-    };
+    let desk = Desk::open(100);
+    desk.finish().await;
+    let text = |run: &str, one: &str| LiveEvent::new(run, text(one));
     let events = vec![
         LiveEvent::new("1", LiveKind::Started),
         text("1", "old "),
@@ -70,34 +63,25 @@ async fn an_event_of_an_older_run_does_not_reach_the_reader() {
         LiveEvent::new("1", LiveKind::Ended),
         LiveEvent::new("2", LiveKind::Ended),
     ];
-    live.push(&key, events).await.unwrap();
+    desk.push(events).await;
     let all = ["<start>", "old ", "<start>", "new", "<end>"];
-    assert_eq!(seen(&handle, None).await, all);
+    assert_eq!(seen(&desk.handle, None).await, all);
 }
 
 /// The reader comes back, and the first new event is one of a worker that lost the turn.
 #[tokio::test]
 async fn a_reader_that_comes_back_stays_with_its_run() {
-    let model = FakeClient::new([parts(&["unused"])]);
-    let live = Arc::new(MemoryLive::new());
-    let room = Room::open(Arc::clone(&live) as _, &model, Vec::new());
-    let address = room.agent().create_session().address().unwrap().unwrap();
-    let handle = room.agent().handle(address, "t").unwrap();
-    let key = TurnKey::new(handle.address().entity().unwrap().to_string(), "t");
+    let desk = Desk::open(100);
+    desk.finish().await;
     let start = |run: &str| LiveEvent::new(run, LiveKind::Started);
-    live.push(&key, vec![start("1"), start("2")]).await.unwrap();
-    let cursor = {
-        let mut updates = Box::pin(handle.updates(None));
-        in_time(updates.next()).await.unwrap().unwrap();
-        in_time(updates.next()).await.unwrap().unwrap().cursor
-    };
-    let update = AgentResponseUpdate::text_part("late");
+    desk.push(vec![start("1"), start("2")]).await;
+    let (_, cursor) = desk.read(None, 2).await;
     let events = vec![
-        LiveEvent::new("1", LiveKind::Update(Box::new(update))),
+        LiveEvent::new("1", text("late")),
         LiveEvent::new("2", LiveKind::Ended),
     ];
-    live.push(&key, events).await.unwrap();
-    assert_eq!(seen(&handle, Some(cursor)).await, ["<end>"]);
+    desk.push(events).await;
+    assert_eq!(seen(&desk.handle, Some(cursor)).await, ["<end>"]);
 }
 
 /// How a channel is broken.

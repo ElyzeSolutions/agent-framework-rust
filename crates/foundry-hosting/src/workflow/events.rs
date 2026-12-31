@@ -5,7 +5,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use agent_framework_core::types::Result;
 use agent_framework_workflows::{RunState, Workflow, WorkflowEvent, WorkflowStream};
-use futures_util::StreamExt as _;
 
 use super::unfinished::{Unfinished, is_empty_end};
 use super::writes::{Writes, check_live_sessions, misuse};

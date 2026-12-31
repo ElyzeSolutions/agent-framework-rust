@@ -7,10 +7,12 @@ use serde_json::{Value, json};
 use super::{Instant, check_state};
 use crate::invalid;
 use crate::state::SCHEMA;
+use crate::state::proofs::{check_mark, is_forgotten};
 
 /// Checks that a new state keeps each finished turn of the old one, byte for byte.
 ///
-/// Only an answer whose time is over can go. A receipt never goes: without it the turn would run again.
+/// Only an answer whose time is over can go. A receipt can go when the state says until when it forgot them: without that the turn
+/// would run again.
 pub(crate) fn check_transition(old: &JsonMap, new: &JsonMap, now: DateTime<Utc>) -> Result<()> {
     check_state(old)?;
     check_state(new)?;
@@ -22,6 +24,7 @@ pub(crate) fn check_transition(old: &JsonMap, new: &JsonMap, now: DateTime<Utc>)
             "Committed shared completion state cannot be downgraded.",
         ));
     }
+    check_mark(old, new)?;
     let part = |state: &JsonMap, name: &str| -> JsonMap {
         let part = state.get("data").and_then(|data| data.get(name));
         part.and_then(Value::as_object).cloned().unwrap_or_default()
@@ -32,9 +35,12 @@ pub(crate) fn check_transition(old: &JsonMap, new: &JsonMap, now: DateTime<Utc>)
     );
     let old_results = part(old, "terminalResults");
     for (key, before) in &part(old, "completionReceipts") {
-        let after = receipts
-            .get(key)
-            .ok_or_else(|| invalid("A committed completion receipt cannot be removed."))?;
+        let Some(after) = receipts.get(key) else {
+            if is_forgotten(before, new, now)? {
+                continue;
+            }
+            return Err(invalid("A committed completion receipt cannot be removed."));
+        };
         let state = |receipt: &Value| receipt["resultState"] == "available";
         let expected = if state(before) && !state(after) {
             expired(before, after, now)?

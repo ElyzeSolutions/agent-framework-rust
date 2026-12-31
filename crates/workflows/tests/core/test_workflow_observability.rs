@@ -11,7 +11,6 @@ use agent_framework_workflows::{
     InMemoryCheckpointStorage, RunContext, RunnerContext, WorkflowBuilder, WorkflowEvent,
     WorkflowMessage,
 };
-use futures_util::StreamExt as _;
 use tracing::Instrument as _;
 
 use crate::helpers::{execute, read, shared, soon, text_aggregator};

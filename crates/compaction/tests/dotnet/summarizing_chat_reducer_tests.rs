@@ -8,7 +8,7 @@ use crate::client::FakeClient;
 use crate::talk::{compact, result, texts};
 
 fn reducer(client: &Arc<FakeClient>, target: usize, threshold: usize) -> SummarizationStrategy {
-    SummarizationStrategy::new(Arc::clone(client) as _)
+    SummarizationStrategy::new(Arc::clone(client))
         .with_target_count(target)
         .unwrap()
         .with_threshold(threshold)

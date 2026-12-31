@@ -6,7 +6,6 @@ mod place;
 use agent_framework_core::Run;
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Result};
 use agent_framework_github_copilot::GitHubCopilotAgent;
-use futures_util::StreamExt;
 use serde_json::{Value, json};
 
 pub use fake::{FakeCopilot, Step, program};

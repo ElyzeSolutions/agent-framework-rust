@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
+use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{Content, Message};
 use agent_framework_orchestrations::{AgentRequestInfoResponse, SequentialBuilder};
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::{FakeClient, ScriptedAgent, say};
 use agent_framework_workflows::{CheckpointStorage as _, InMemoryCheckpointStorage};
 
 use crate::common::{done, echo, outputs, pairs, streamed};
@@ -73,4 +74,23 @@ fn two_participants_cannot_be_the_same() {
     let error = SequentialBuilder::new([echo("one"), echo("one")]).build();
     let error = error.unwrap_err();
     assert!(error.message().contains("one"), "{error}");
+}
+
+/// A team takes the agents as the program has them, without an `Arc` around each one.
+#[tokio::test]
+async fn a_team_takes_chat_agents() {
+    let agent = |name: &str| {
+        let client = FakeClient::new([say(format!("{name} reply"))]);
+        ChatAgent::builder(client).name(name).build().unwrap()
+    };
+    let (one, two) = (agent("one"), agent("two"));
+    let expected = [("one", "one reply"), ("two", "two reply")];
+    for builder in [
+        SequentialBuilder::new([&one, &two]),
+        SequentialBuilder::new([agent("one"), agent("two")]),
+    ] {
+        let workflow = builder.output_from([&one, &two]).build().unwrap();
+        let events = streamed(workflow.run("hello".to_owned())).await;
+        assert_eq!(outputs(&events), pairs(&expected));
+    }
 }

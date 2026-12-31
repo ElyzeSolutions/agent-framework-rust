@@ -23,6 +23,9 @@
 //! # Ok(())
 //! # }
 //! ```
+//!
+//! A check of a content asks the credential for a token of the tenant of the person. So the credential must know tenants. For one that
+//! signs in to only one tenant, name it with [`OneTenant`](agent_framework_transport::OneTenant).
 
 mod cache;
 mod client;

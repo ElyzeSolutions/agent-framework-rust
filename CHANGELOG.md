@@ -23,8 +23,12 @@
 - A client of the Chat Completions API, at OpenAI, at Azure and at other services with the same API. A dialect holds what such a service does in its own way.
 - A client of the Embeddings API, at OpenAI, at Azure and at other services with the same API.
 - Chat and embedding clients for Gemini (with a key, and at Vertex AI), Ollama and Mistral AI.
+- TypeSafe AI: a client for typed questions, structured answers and the choice of a tool.
+- Foundry Local: a client for models on this computer. The program brings the way to the service.
+- `execute_code` in Monty, an interpreter for a part of Python without access to the computer, and in Hyperlight, a small virtual machine. Files, network, tools, time, memory and output have rules and limits. The program brings the interpreter or the machine, and without one the code does not run.
 - Tools, prompts, skills and sampling of MCP servers over HTTP and child processes, with a sign-in for each person, limits, long tasks and tools that the model loads when it needs them.
 - A local shell for an agent, with one session or a new shell for each command, a policy, limits of the output, an approval and a hook. A stopped or dropped run ends everything that the command started.
+- A local shell can get only the variables of the program that you name (`LocalShellOptions::inherit`). A command does not run when its working directory is gone.
 - The same shell in a container, without network and without rights by default.
 - A context provider that tells the model which shell, system and programs it has.
 - `execute_code`: the model writes Python code that calls the tools of the agent. The code is checked first, and it runs in its own process with limits. This is no sandbox.

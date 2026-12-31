@@ -67,6 +67,8 @@ pub struct ClientInfo {
     /// The keys of a session in which the client keeps handles of its service. They belong to one agent: an agent inside of a tool
     /// never sees them.
     pub session_keys: &'static [&'static str],
+    /// The service only gives whole answers. A run that asks for a stream ends with an error before it starts a tool.
+    pub has_no_streams: bool,
 }
 
 /// Talks to a model.

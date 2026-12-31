@@ -233,3 +233,48 @@ async fn a_request_names_the_framework() {
         assert!(head.contains(&line), "{head}");
     }
 }
+
+#[tokio::test]
+#[ignore = "F6: a failed task with artifacts loses the reason also present in history"]
+async fn review_failure_reason_survives_partial_artifacts() {
+    let remote = Remote::default();
+    let agent = remote.agent().await;
+    let mut failed = task("job", "ctx", TaskState::Failed);
+    let reason = says("reason", "quota exceeded");
+    failed.status.message = Some(reason.clone());
+    failed.history = Some(vec![reason]);
+    failed.artifacts = Some(vec![artifact("a", vec![Part::text("partial")])]);
+    remote.add(failed);
+    let answer = in_time(whole(&agent, RunRequest::new("go"))).await;
+    assert!(answer.text().contains("partial"));
+    assert_eq!(answer.text().matches("quota exceeded").count(), 1);
+}
+
+#[tokio::test]
+#[ignore = "F9: an older stream overwrites another run's pending input in the same session"]
+async fn review_late_completion_keeps_the_new_question() {
+    let remote = Remote::default();
+    let agent = remote.agent().await;
+    let session = Session::new();
+    remote.add(chunk("old", "a", Part::text("first"), false));
+    remote.add(changed("old", TaskState::Completed, None));
+    let mut first = agent.respond(within(&session, "first"));
+    in_time(first.next()).await.unwrap().unwrap();
+
+    let mut new = task("new", "ctx", TaskState::InputRequired);
+    new.status.message = Some(says("q", "Which date?"));
+    remote.add(new);
+    let second = in_time(try_whole(&agent, within(&session, "second"))).await;
+    if let Ok(answer) = second {
+        assert_eq!(answer.user_input_requests().count(), 1);
+        assert_eq!(A2ASession::of(&session).task_id.as_deref(), Some("new"));
+        in_time(first.finish()).await.unwrap();
+        assert_eq!(A2ASession::of(&session).task_id.as_deref(), Some("new"));
+    } else {
+        assert_eq!(
+            remote.calls().len(),
+            1,
+            "reject a busy session before sending"
+        );
+    }
+}

@@ -1,0 +1,84 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  # definitions of agents: the YAML samples of .NET give the same fields and tools. Python reads other samples.
+  "AgentBotElementYamlTests.cs::AgentBotElementYamlTests::FromYaml_DoesNotThrow",
+  "AgentBotElementYamlTests.cs::AgentBotElementYamlTests::FromYaml_RejectsEmptyInput",
+  "AgentBotElementYamlTests.cs::AgentBotElementYamlTests::WrapPromptAgentWithBot_OnlyBindsReferencedAllowedConfigurationWithValues",
+  "AgentBotElementYamlTests.cs::AgentBotElementYamlTests::CreateFromYamlAsync_PreservesMetadataAndOptionsAfterYamlRoundTripAsync",
+  "AgentBotElementYamlTests.cs::AgentBotElementYamlTests::FromYaml_Properties",
+  "AgentBotElementYamlTests.cs::AgentBotElementYamlTests::FromYaml_CurrentModels",
+  "AgentBotElementYamlTests.cs::AgentBotElementYamlTests::FromYaml_OutputSchema",
+  "AgentBotElementYamlTests.cs::AgentBotElementYamlTests::FromYaml_CodeInterpreter",
+  "AgentBotElementYamlTests.cs::AgentBotElementYamlTests::FromYaml_FunctionTool",
+  "AgentBotElementYamlTests.cs::AgentBotElementYamlTests::FromYaml_MCP",
+  "AgentBotElementYamlTests.cs::AgentBotElementYamlTests::FromYaml_WebSearchTool",
+  "AgentBotElementYamlTests.cs::AgentBotElementYamlTests::FromYaml_FileSearchTool",
+  "AgentBotElementYamlTests.cs::AgentBotElementYamlTests::FromYaml_ApiKeyConnection",
+  "AgentBotElementYamlTests.cs::AgentBotElementYamlTests::FromYaml_RemoteConnection",
+  "AgentBotElementYamlTests.cs::AgentBotElementYamlTests::FromYaml_WithVariableReferences",
+  # agents from definitions: the options and the tools reach the client, and only the allowed names of the environment are read.
+  "AggregatorPromptAgentFactoryTests.cs::AggregatorPromptAgentFactoryTests::CreateFromYamlAsync_ReportsUnsupportedAgentWhenNoFactoryAcceptsItAsync",
+  "ChatClient/ChatClientAgentFactoryTests.cs::ChatClientAgentFactoryTests::TryCreateAsync_WithChatClientInConstructor_CreatesAgentAsync",
+  "ChatClient/ChatClientAgentFactoryTests.cs::ChatClientAgentFactoryTests::TryCreateAsync_Creates_ChatOptionsAsync",
+  "ChatClient/ChatClientAgentFactoryTests.cs::ChatClientAgentFactoryTests::GetChatOptionsAsync_MapsToolModeWithoutLeakingItIntoAdditionalPropertiesAsync",
+  "ChatClient/ChatClientAgentFactoryTests.cs::ChatClientAgentFactoryTests::TryCreateAsync_Creates_ToolsAsync",
+  "ChatClient/ChatClientAgentFactoryTests.cs::ChatClientAgentFactoryTests::TryCreateAsync_WithOptions_LoadsAllowedConfigurationAsync",
+  "ChatClient/ChatClientAgentFactoryTests.cs::ChatClientAgentFactoryTests::TryCreateAsync_WithLegacyConfiguration_ThrowsAsync",
+  "ChatClient/ChatClientAgentFactoryTests.cs::ChatClientAgentFactoryTests::TryCreateAsync_OnlyLoadsAllowedReferencedConfigurationAsync",
+  "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::ChatClientPromptAgentFactory_MarksFeatureUsageAsync",
+  # output schemas with nested values.
+  "RecordConversionTests.cs::RecordConversionTests::ToObject_PreservesNestedValuesAndTableOrderThroughJson",
+  "RecordConversionTests.cs::RecordConversionTests::GetSchema_ProducesClosedNestedObjectsAndTypedTableItems",
+  "RecordConversionTests.cs::RecordConversionTests::AsChatResponseFormat_EmptySchemaDoesNotForceJsonOutput",
+  # tools of a definition: the approval of each tool, and nothing in the request that the definition does not say.
+  "ToolConversionTests.cs::ToolConversionTests::AsHostedMcpServerToolApprovalMode_PreservesGlobalPolicy",
+  "ToolConversionTests.cs::ToolConversionTests::CreateHostedMcpTool_PreservesPerToolPolicyAndAllowedTools",
+  "ToolConversionTests.cs::ToolConversionTests::CreateHostedMcpTool_LeavesOmittedMetadataUnset",
+  "ToolConversionTests.cs::ToolConversionTests::AsHostedMcpServerToolApprovalMode_OmittedListsDoNotAddTools",
+  "ToolConversionTests.cs::ToolConversionTests::CreateHostedMcpTool_RejectsInvalidConnection",
+  "ToolConversionTests.cs::ToolConversionTests::CreateOrGetAITool_ReusesMatchingFunctionOtherwiseCreatesDeclaration",
+  "ToolConversionTests.cs::ToolConversionTests::CreateOrGetAITool_PreservesDeclaredInputSchema",
+  "ToolConversionTests.cs::ToolConversionTests::CreateFileSearchTool_OmittedOptionsDoNotSetProviderConstraints",
+  "ToolConversionTests.cs::ToolConversionTests::CreateFileSearchTool_ForwardsLimitAndVectorStoreOrder",
+]
+
+# Behavior that a Python test covers, too. That test is written in Rust.
+[same]
+"AgentBotElementYamlTests.cs::AgentBotElementYamlTests::FromYaml_NotPromptAgent_Throws" = "declarative/tests/test_declarative_loader.py::TestAgentFactoryCreateFromDict::test_create_agent_from_dict_invalid_kind_raises"
+
+[[skip]]
+reason = "Python behaves differently: a definition names its provider and the program registers providers by name. There is no chain of factories to try one after the other."
+tests = [
+  "AggregatorPromptAgentFactoryTests.cs::AggregatorPromptAgentFactoryTests::AggregatorAgentFactory_ThrowsForEmptyArray",
+  "AggregatorPromptAgentFactoryTests.cs::AggregatorPromptAgentFactoryTests::AggregatorAgentFactory_ReturnsNull",
+  "AggregatorPromptAgentFactoryTests.cs::AggregatorPromptAgentFactoryTests::AggregatorAgentFactory_ReturnsAgent",
+]
+
+[[skip]]
+reason = "The same statement as another .NET test: the factory makes an agent with the client that it got."
+tests = [
+  "ChatClient/ChatClientAgentFactoryTests.cs::ChatClientAgentFactoryTests::TryCreateAsync_Creates_ChatClientAgentAsync",
+]
+
+[[skip]]
+reason = "C# only: a constructor argument that is null. A Rust factory without tools is the usual one."
+tests = [
+  "ChatClient/ChatClientAgentFactoryTests.cs::ChatClientAgentFactoryTests::Constructor_WithNullFunctions_CreatesAgentAsync",
+]
+
+[[skip]]
+reason = "C# only: old constructors with a configuration object, which .NET keeps for old programs. The Rust factory has only the list of allowed names."
+tests = [
+  "ChatClient/ChatClientAgentFactoryTests.cs::ChatClientAgentFactoryTests::ProtectedConstructor_WithLegacyConfiguration_ThrowsAsync",
+  "ChatClient/ChatClientAgentFactoryTests.cs::ChatClientAgentFactoryTests::CreateAsync_WithLegacyConfiguration_ThrowsCreateAsync",
+]
+
+[[skip]]
+reason = "Internal class of .NET: helpers that turn records of its object model into .NET dictionaries. The definitions of Rust have typed fields."
+tests = [
+  "RecordConversionTests.cs::RecordConversionTests::ScalarGetters_FindNestedValuesAndReturnNullForMissingPaths",
+  "RecordConversionTests.cs::RecordConversionTests::ToDictionary_ConvertsValuesToStrings",
+  "RecordConversionTests.cs::RecordConversionTests::ToObject_RejectsUnsupportedValueWithTypeInMessage",
+  "RecordConversionTests.cs::RecordConversionTests::GetSchema_AcceptsBothJsonTextAndStructuredRecords",
+  "RecordConversionTests.cs::RecordConversionTests::GetSchema_DistinguishesMissingSchemaFromInvalidJson",
+]

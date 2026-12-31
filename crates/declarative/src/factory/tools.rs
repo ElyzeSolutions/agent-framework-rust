@@ -165,6 +165,10 @@ fn add_mcp(json: &mut JsonMap, tool: &ToolDefinition, server: &McpServer) -> Res
         _ => None,
     };
     let url = filled(server.url.as_deref()).or(url).unwrap_or_default();
+    if url.is_empty() && matches!(connection, Some(ConnectionKind::Anonymous { .. })) {
+        let text = "The anonymous connection of an MCP server needs an endpoint";
+        return Err(Error::new(ErrorKind::InvalidValue, text));
+    }
     add("type", "mcp".into());
     let label = label.unwrap_or_default().replace(' ', "_");
     add("server_label", label.into());

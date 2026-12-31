@@ -16,6 +16,10 @@ name = "declarative"
 required-features = ["mcp"]
 
 [[test]]
+name = "dotnet"
+required-features = ["mcp"]
+
+[[test]]
 name = "own"
 required-features = ["mcp"]
 

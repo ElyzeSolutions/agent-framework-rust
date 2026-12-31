@@ -70,6 +70,13 @@ fn a_wrapper_with_all_functions_is_right() {
     assert_right(&agent("struct Outer(Arc<dyn Agent>);", &all));
 }
 
+/// Its tools and providers have this function too.
+#[test]
+fn an_agent_that_asks_its_parts_for_their_memories_is_no_wrapper() {
+    let functions = format!("{OWN}\nfn state_ids(&self) -> u8 {{ self.tools.state_ids() }}");
+    assert_right(&agent("struct Outer { tools: Tools }", &functions));
+}
+
 #[test]
 fn an_agent_of_its_own_keeps_the_defaults() {
     assert_right(&agent("struct Outer { client: Client }", OWN));

@@ -6,6 +6,7 @@ use std::time::Instant;
 use agent_framework_core::types::JsonMap;
 
 use super::Limits;
+use super::kept::has_answer;
 use super::model::{Approval, ApprovalError, ApprovalId, ApprovalStatus, ApprovalThread};
 
 #[derive(Default)]
@@ -66,6 +67,8 @@ struct Thread {
     over: HashMap<String, ApprovalId>,
     /// The approvals in the session of the agent, and when they are forgotten.
     session: Option<(Instant, JsonMap)>,
+    /// The calls with a kept yes that nobody used in time. The agent can still have the yes in its session.
+    outdated: BTreeSet<String>,
 }
 
 impl Thread {
@@ -85,6 +88,7 @@ impl Book {
                 continue;
             };
             if entry.approval.status == ApprovalStatus::Pending {
+                self.outdate(id);
                 self.end(id, ApprovalStatus::Expired, at, limits);
                 self.log("expiration", id);
             } else {
@@ -97,6 +101,28 @@ impl Book {
                 self.remove_session(&thread);
             }
         }
+    }
+
+    /// Remembers a kept yes that is not good any more.
+    fn outdate(&mut self, id: ApprovalId) {
+        let Some(entry) = self.approvals.get(&id).filter(|it| it.approval.is_kept()) else {
+            return;
+        };
+        for key in &entry.approval.question.threads {
+            if let Some(thread) = self.threads.get_mut(key) {
+                let call = entry.approval.occurrence_id().to_owned();
+                thread.outdated.insert(call);
+            }
+        }
+    }
+
+    /// Does the session of the agent have a yes that is not good any more?
+    pub(super) fn is_outdated(&self, thread: &ApprovalThread) -> bool {
+        let Some(thread) = self.threads.get(thread) else {
+            return false;
+        };
+        let session = thread.session.as_ref();
+        session.is_some_and(|(_, state)| thread.outdated.iter().any(|call| has_answer(state, call)))
     }
 
     pub(super) fn get(&self, id: ApprovalId) -> Result<&Approval, ApprovalError> {
@@ -293,17 +319,22 @@ impl Book {
     }
 
     pub(super) fn set_session(&mut self, thread: &ApprovalThread, state: JsonMap, until: Instant) {
+        let known = self.threads.get_mut(thread);
+        let mut outdated = known.map_or_else(BTreeSet::new, |it| std::mem::take(&mut it.outdated));
+        outdated.retain(|call| has_answer(&state, call));
         self.remove_session(thread);
         self.sessions_due.insert((until, thread.clone()));
         self.sessions_in_scope.add(thread.scope());
         let known = self.threads.entry(thread.clone()).or_default();
         known.session = Some((until, state));
+        known.outdated = outdated;
     }
 
     pub(super) fn remove_session(&mut self, thread: &ApprovalThread) {
         let Some(known) = self.threads.get_mut(thread) else {
             return;
         };
+        known.outdated.clear();
         if let Some((due, _)) = known.session.take() {
             self.sessions_due.remove(&(due, thread.clone()));
             self.sessions_in_scope.remove(thread.scope());

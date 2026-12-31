@@ -14,6 +14,7 @@ mod follow;
 mod history;
 mod input;
 mod legacy;
+mod notes;
 mod options;
 pub(crate) mod payload;
 mod permits;

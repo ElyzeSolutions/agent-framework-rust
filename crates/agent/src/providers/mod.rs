@@ -8,8 +8,8 @@ use std::sync::Arc;
 use agent_framework_core::transcript::{MessageList, Origin, Transcript};
 use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Message, Result};
 use agent_framework_core::{
-    ChatOptions, ContextProvider, FinishedTurn, History, MessageFilter, Session, StateId, Turn,
-    keys,
+    ChatOptions, ContextProvider, FinishedTurn, History, HostNote, MessageFilter, Session, StateId,
+    Turn, keys,
 };
 use agent_framework_engine::{HeldAnswer, HeldTurn, SaveGate};
 
@@ -115,6 +115,30 @@ impl Providers {
             .iter()
             .flat_map(ContextProvider::state_ids)
             .collect()
+    }
+
+    /// The keys of a session in which the providers keep their state. An agent gives them as its
+    /// [`provider_keys`](agent_framework_core::Agent::provider_keys).
+    #[must_use]
+    pub fn keys(&self) -> Vec<String> {
+        self.iter().map(|one| one.id().to_owned()).collect()
+    }
+
+    /// The keys of a session with the messages of the histories. An agent gives them as its
+    /// [`history_keys`](agent_framework_core::Agent::history_keys).
+    #[must_use]
+    pub fn history_keys(&self) -> Vec<String> {
+        let ids = self.histories().map(|one| one.store.id().to_owned());
+        ids.collect()
+    }
+
+    /// Tells each provider what a host did with the conversation. An agent calls it in its [`note`](agent_framework_core::Agent::note).
+    ///
+    /// # Errors
+    ///
+    /// A provider refuses it.
+    pub fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        self.iter().try_for_each(|one| one.note(session, note))
     }
 
     /// True without any provider.

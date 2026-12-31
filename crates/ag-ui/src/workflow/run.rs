@@ -311,7 +311,7 @@ impl Request<'_> {
         };
         let shown = raw.iter().map(|read| read.message.clone()).collect();
         let messages = read_messages(&mut raw)?;
-        let messages = remove_duplicates(without_decisions(messages, &BTreeSet::new()));
+        let messages = remove_duplicates(without_decisions(messages, &BTreeSet::new()).messages);
         Ok(Read {
             messages: messages.into_iter().map(|read| read.message).collect(),
             shown,

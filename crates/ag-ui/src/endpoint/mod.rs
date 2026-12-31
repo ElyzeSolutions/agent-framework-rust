@@ -4,6 +4,7 @@
 //! - `request` reads the body and asks who the caller is.
 //! - `frames` writes the events as server-sent events, and sends a sign of life while nothing happens.
 //! - `detached` lets a run go on when its reader is gone.
+//! - `turns` gives each conversation one run at a time.
 //! - `route` is the way into `axum`.
 
 mod builder;
@@ -12,6 +13,7 @@ mod frames;
 mod request;
 #[cfg(feature = "axum")]
 mod route;
+mod turns;
 
 use std::fmt;
 use std::sync::Arc;
@@ -30,6 +32,7 @@ pub use builder::EndpointBuilder;
 use detached::DetachedRuns;
 pub use frames::Frames;
 pub use request::{Caller, Refusal};
+use turns::DirectRuns;
 
 /// What an endpoint runs: an agent, or a workflow.
 pub trait EventSource: Send + Sync {
@@ -102,6 +105,10 @@ enum Access {
 /// # }
 /// ```
 ///
+/// A conversation has one run at a time. The next request of the same scope and thread waits up to one minute for the run before it,
+/// and then it gets a `RUN_ERROR` with the code `THREAD_BUSY`. A [detached](EndpointBuilder::detached) run does not let the next one
+/// wait: it gets the status 409.
+///
 /// A clone is the same endpoint.
 #[derive(Clone)]
 pub struct Endpoint(Arc<Shared>);
@@ -112,6 +119,7 @@ struct Shared {
     default_state: JsonMap,
     keepalive: Option<Duration>,
     detached: Option<DetachedRuns>,
+    direct: DirectRuns,
     max_body: usize,
 }
 
@@ -174,6 +182,7 @@ impl Endpoint {
                 let slot = runs.admit(context.scope.clone(), input.thread_id.clone())?;
                 runs.start(slot, source.run(input, context))
             }
+            None if !is_look => Frames::direct(self.0.direct.run(source, input, context)),
             _ => Frames::direct(source.run(input, context)),
         };
         Ok(frames.keepalive(self.0.keepalive))
@@ -207,6 +216,8 @@ impl Endpoint {
     }
 }
 
+/// A thread has one run at a time.
+const BUSY: &str = "An AG-UI run is already active for this scoped thread.";
 /// A text for the caller when something in the server failed. The reason is only in the log.
 const INTERNAL: &str = "An internal error has occurred.";
 

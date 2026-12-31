@@ -5,6 +5,9 @@ use agent_framework_core::Tool;
 use agent_framework_testkit::{FakeClient, tool};
 use axum::Router;
 use axum::body::{Body, to_bytes};
+use axum::extract::Request as Asked;
+use axum::middleware::{Next, from_fn};
+use axum::response::IntoResponse as _;
 use http::Request;
 
 use crate::support::*;
@@ -185,6 +188,45 @@ async fn test_endpoint_default_path() {
     let app = Router::new().route("/", route(&endpoint(simple("Hi"))));
     assert_eq!(send_to(&app, "/").await.0, 200);
     assert_eq!(send_to(&app, "/other").await.0, 404);
+}
+
+/// Two layers of the program stand before the agent. Each one can see the request, and the second one can refuse it.
+#[tokio::test]
+async fn test_endpoint_with_multiple_dependencies() {
+    for is_member in [true, false] {
+        let ran = Ran::new();
+        let (first, second) = (ran.clone(), ran.clone());
+        let agent = Acting::new({
+            let ran = ran.clone();
+            move |_, _| {
+                ran.log("agent");
+                async { Ok(()) }
+            }
+        });
+        let app = Router::new()
+            .route("/multi-deps", route(&endpoint(AgUiAgent::new(agent))))
+            .layer(from_fn(move |request: Asked, next: Next| {
+                second.log("second");
+                async move {
+                    if is_member {
+                        return next.run(request).await;
+                    }
+                    http::StatusCode::FORBIDDEN.into_response()
+                }
+            }))
+            .layer(from_fn(move |request: Asked, next: Next| {
+                first.log("first");
+                next.run(request)
+            }));
+        let (status, _) = send_to(&app, "/multi-deps").await;
+        if is_member {
+            assert_eq!(status, 200);
+            assert_eq!(ran.all(), ["first", "second", "agent"]);
+        } else {
+            assert_eq!(status, 403);
+            assert_eq!(ran.all(), ["first", "second"]);
+        }
+    }
 }
 
 #[tokio::test]

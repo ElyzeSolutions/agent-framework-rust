@@ -20,8 +20,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
-    Agent, AgentInfo, AgentSetup, AgentStream, ChatClient, ChatOptions, HistorySetup, RunRequest,
-    SaveContext, StateId, Tool, ToolSource, share,
+    Agent, AgentInfo, AgentSetup, AgentStream, ChatClient, ChatOptions, HistorySetup, HostNote,
+    RunRequest, SaveContext, Session, StateId, Tool, ToolSource, share,
 };
 use agent_framework_engine::ToolLoop;
 
@@ -206,15 +206,20 @@ impl Agent for ChatAgent {
     }
 
     fn provider_keys(&self) -> Vec<String> {
-        let providers = self.0.providers.iter();
-        providers.map(|provider| provider.id().to_owned()).collect()
+        self.0.providers.keys()
     }
 
     fn history_keys(&self) -> Vec<String> {
-        let histories = self.0.providers.histories();
-        histories
-            .map(|history| history.store.id().to_owned())
-            .collect()
+        self.0.providers.history_keys()
+    }
+
+    fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        if let HostNote::Closed(ids) = note {
+            for one in &self.0.settings.middleware.tool {
+                one.on_rejected(session, ids);
+            }
+        }
+        self.0.providers.note(session, note)
     }
 
     fn setup(&self) -> Option<AgentSetup> {

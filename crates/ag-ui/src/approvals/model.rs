@@ -235,6 +235,12 @@ impl Approval {
         }
     }
 
+    /// Is it a yes that the agent keeps until the other questions of its batch have an answer?
+    pub(super) fn is_kept(&self) -> bool {
+        let is_yes = self.decision.as_ref().is_some_and(|it| it.is_yes);
+        self.status == ApprovalStatus::Pending && !self.question.asks_client && is_yes
+    }
+
     pub(super) fn permit(&self) -> Permit {
         Permit {
             approval: self.id,

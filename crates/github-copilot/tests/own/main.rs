@@ -8,6 +8,7 @@ mod checks;
 mod common;
 mod decisions;
 mod identity;
+mod notes;
 #[cfg(unix)]
 mod processes;
 mod programs;

@@ -1,12 +1,12 @@
 //! Commands in a shell.
 
 mod buffer;
-mod capture;
+pub(crate) mod capture;
 mod docker;
 mod environment;
 mod error;
 mod executor;
-mod host;
+pub(crate) mod host;
 mod local;
 mod policy;
 mod quote;

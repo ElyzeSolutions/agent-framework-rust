@@ -1,0 +1,100 @@
+# There is no Python package with these tests. So each test here gets a Rust test in the target `dotnet`.
+new = [
+  # The code calls its tools without a question. So the question for `execute_code` comes when one of them needs it, or always.
+  "ApprovalPropagationTests.cs::ApprovalPropagationTests::ComputeApprovalRequired_AlwaysRequire_NoTools_ReturnsTrue",
+  "ApprovalPropagationTests.cs::ApprovalPropagationTests::ComputeApprovalRequired_AlwaysRequire_WithoutGatedTool_ReturnsTrue",
+  "ApprovalPropagationTests.cs::ApprovalPropagationTests::ComputeApprovalRequired_NeverRequire_NoTools_ReturnsFalse",
+  "ApprovalPropagationTests.cs::ApprovalPropagationTests::ComputeApprovalRequired_NeverRequire_WithoutGatedTool_ReturnsFalse",
+  "ApprovalPropagationTests.cs::ApprovalPropagationTests::ComputeApprovalRequired_NeverRequire_WithGatedTool_ReturnsTrue",
+  "ApprovalPropagationTests.cs::ApprovalPropagationTests::ProvideAIContextAsync_WithGatedTool_WrapsExecuteCodeInApprovalRequiredAsync",
+  "ApprovalPropagationTests.cs::ApprovalPropagationTests::ProvideAIContextAsync_ToolAddedAfterConstruction_WrapsExecuteCodeInApprovalRequiredAsync",
+  "ApprovalPropagationTests.cs::ApprovalPropagationTests::ProvideAIContextAsync_AlwaysRequire_WrapsExecuteCodeInApprovalRequiredAsync",
+  "ApprovalPropagationTests.cs::ApprovalPropagationTests::ProvideAIContextAsync_WithoutGatedTool_DoesNotRequireApprovalAsync",
+  "ApprovalPropagationTests.cs::ApprovalPropagationTests::LocalExecuteCodeFunction_WithGatedTool_ExposesApprovalRequiredService",
+  "ApprovalPropagationTests.cs::ApprovalPropagationTests::LocalExecuteCodeFunction_AlwaysRequire_ExposesApprovalRequiredService",
+  "ApprovalPropagationTests.cs::ApprovalPropagationTests::LocalExecuteCodeFunction_WithoutGatedTool_DoesNotExposeApprovalRequiredService",
+  # tracing: a run with local code marks its bit in the feature mask. It is open until the framework has this mask.
+  "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::InvokingAsync_MarksFeatureUsageAsync",
+  # New and changed files of a writable mount come back with their type and path, within three limits.
+  "FileMountHelperTests.cs::FileMountHelperTests::Normalize_RetainsFileMountSettings",
+  "FileMountHelperTests.cs::FileMountHelperTests::Normalize_RejectsMissingHostAndNegativeBudget",
+  "FileMountHelperTests.cs::FileMountHelperTests::CaptureWrittenFiles_IncludesSameLengthUpdate",
+  "FileMountHelperTests.cs::FileMountHelperTests::CaptureWrittenFiles_LabelsNestedArtifacts",
+  "FileMountHelperTests.cs::FileMountHelperTests::CaptureWrittenFiles_CapturesNewWritableMountButNotReadOnlyMount",
+  "FileMountHelperTests.cs::FileMountHelperTests::CaptureWrittenFiles_PerFileLimit_ReturnsTextPlaceholder",
+  "FileMountHelperTests.cs::FileMountHelperTests::CaptureWrittenFiles_PerMountLimit_OmitsSecondFile",
+  "FileMountHelperTests.cs::FileMountHelperTests::CaptureWrittenFiles_TotalLimit_OmitsAcrossMounts",
+  # A mount has two paths, a mode and a limit.
+  "FileMountTests.cs::FileMountTests::Constructor_AssignsProperties",
+  "FileMountTests.cs::FileMountTests::Constructor_DefaultsAreReadWriteWithNoLimit",
+  "FileMountTests.cs::FileMountTests::Constructor_RequiresPaths",
+  # The model reads which tools and which folders the code can use.
+  "InstructionBuilderTests.cs::InstructionBuilderTests::BuildContextInstructions_ContainsExecuteCodeName",
+  "InstructionBuilderTests.cs::InstructionBuilderTests::BuildExecuteCodeDescription_MentionsToolsWhenProvided",
+  "InstructionBuilderTests.cs::InstructionBuilderTests::BuildExecuteCodeDescription_MentionsMountsWhenProvided",
+  # Only a full path of a file that exists names the Python program. The rules of Windows are tested with a fake computer.
+  "InterpreterResolutionTests.cs::InterpreterResolutionTests::Constructors_RejectNonFullyQualifiedPaths",
+  "InterpreterResolutionTests.cs::InterpreterResolutionTests::Constructors_RejectRootRelativePathsOnWindows",
+  "InterpreterResolutionTests.cs::InterpreterResolutionTests::Constructors_RejectPathsWithoutExtensionOnWindows",
+  "InterpreterResolutionTests.cs::InterpreterResolutionTests::Constructors_RejectMissingAbsolutePaths",
+  "InterpreterResolutionTests.cs::InterpreterResolutionTests::Constructors_RejectDirectoryPaths",
+  "InterpreterResolutionTests.cs::InterpreterResolutionTests::Constructors_AcceptExistingAbsolutePathsWithSpaces",
+  # A run keeps the tools of its start. A closed provider refuses changes and new runs.
+  "LocalCodeActLifecycleTests.cs::LocalCodeActLifecycleTests::InvokingAsync_UsesCurrentRegistryWithoutChangingEarlierSnapshotAsync",
+  "LocalCodeActLifecycleTests.cs::LocalCodeActLifecycleTests::StandaloneFunction_KeepsConstructionTimeToolDescription",
+  "LocalCodeActLifecycleTests.cs::LocalCodeActLifecycleTests::DisposedProvider_RejectsRegistryChangesAndNewContextsAsync",
+  # The program must choose Python, and the check is on.
+  "LocalCodeActProviderOptionsTests.cs::LocalCodeActProviderOptionsTests::ProviderConstructor_RequiresPythonExecutablePath",
+  "LocalCodeActProviderOptionsTests.cs::LocalCodeActProviderOptionsTests::ExecuteCodeFunctionConstructor_RequiresPythonExecutablePath",
+  "LocalCodeActProviderOptionsTests.cs::LocalCodeActProviderOptionsTests::ValidationDisabled_DefaultsToFalse",
+  # The provider adds one tool and its instructions, and it keeps a list of tools and one of mounts.
+  "LocalCodeActProviderTests.cs::LocalCodeActProviderTests::ProvideAIContextAsync_ReturnsExecuteCodeToolAndInstructionsAsync",
+  "LocalCodeActProviderTests.cs::LocalCodeActProviderTests::AddAndRemoveTools_RoundTrips",
+  "LocalCodeActProviderTests.cs::LocalCodeActProviderTests::AddAndRemoveFileMounts_RoundTrips",
+  "LocalCodeActProviderTests.cs::LocalCodeActProviderTests::Constructor_RegistersConfiguredMountsByNormalizedPath",
+  "LocalCodeActProviderTests.cs::LocalCodeActProviderTests::ClearMethods_EmptyState",
+  # The outputs, the value and the files have a fixed order, and each output says when its end is missing.
+  "LocalCodeActResultReportingTests.cs::LocalCodeActResultReportingTests::BuildContents_KeepsChannelOrderAndIndependentTruncation",
+  "LocalCodeActResultReportingTests.cs::LocalCodeActResultReportingTests::BuildContents_DistinguishesAbsentResultFromJsonNull",
+  "LocalCodeActResultReportingTests.cs::LocalCodeActResultReportingTests::ReadCappedAsync_CancellationRetainsOnlyAlreadyReadOutputAsync",
+  # Real Python code: the check before it, its tools, its variables and its files.
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_PrintsAndReturnsResultAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_HostErrorsRespectDetailedPolicyAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_UncaughtHostErrorsPreserveFailureAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::Provider_HostErrorPolicyIsCapturedAtConstructionAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_AllowsAstValidatedFormattingAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_ValidationBlocksDisallowedImportAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_ValidationBlocksLoaderAccessBeforeRunnerStartsAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_ValidationBlocksStringFormatTraversalBeforeRunnerStartsAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_ValidationBlocksRuntimeEvaluationBeforeRunnerStartsAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_ValidationBlocksFrameAccessBeforeRunnerStartsAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_ValidationBlocksPrivateProcessCapabilitiesBeforeRunnerStartsAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_ValidationCapabilityRestrictionsSurviveCustomListsAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_ValidationBlocksExplicitYieldBeforeRunnerStartsAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_AllowsNonEvaluatingTypingAndHelpersAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_ValidationListsReplaceDefaultsAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_CustomBlockedBuiltinsCanAllowLoaderAccessAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_ValidationBlocksDisallowedOsAccessBeforeRunnerStartsAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_ValidationBlocksLateBoundOsAccessBeforeRunnerStartsAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_ValidationBlocksLongLoopCarriedAliasesBeforeRunnerStartsAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::Validator_ProvenanceVisitsScaleWithAliasChainLengthAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::Validator_ProvenanceCyclesConvergeAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::Validator_ResetsProvenanceAndPreservesOsPolicyOverridesAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_AllowsPermittedOsAccessAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_DefaultEnvironmentDoesNotInheritParentVariablesAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_ExplicitEnvironmentDoesNotInheritOtherParentVariablesAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_CapturesFilesInWritableMountAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_UnknownToolNameReturnsErrorToGeneratedCodeAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::ExecuteCode_ToolThrowingExceptionPropagatesToGeneratedCodeAsync",
+  "LocalExecuteCodeFunctionIntegrationTests.cs::LocalExecuteCodeFunctionIntegrationTests::Validator_TimeoutKillsProcessAndThrowsAsync",
+  # The usual limits.
+  "ProcessExecutionLimitsTests.cs::ProcessExecutionLimitsTests::Defaults_AreReasonable",
+]
+
+[[skip]]
+reason = "Trivial for the compiler: a tool has one field `needs_approval`, and there is no search for services by type and key"
+tests = ["ApprovalPropagationTests.cs::ApprovalPropagationTests::LocalExecuteCodeFunction_WithServiceKey_DoesNotExposeApprovalRequiredService"]
+
+[[skip]]
+reason = "Trivial for the compiler: the limits are a struct with public fields"
+tests = ["ProcessExecutionLimitsTests.cs::ProcessExecutionLimitsTests::Properties_AreMutable"]

@@ -17,3 +17,7 @@
 - A client of the Chat Completions API, at OpenAI, at Azure and at other services with the same API. A dialect holds what such a service does in its own way.
 - A client of the Embeddings API, at OpenAI, at Azure and at other services with the same API.
 - Tools, prompts, skills and sampling of MCP servers over HTTP and child processes, with a sign-in for each person, limits, long tasks and tools that the model loads when it needs them.
+- A local shell for an agent, with one session or a new shell for each command, a policy, limits of the output, an approval and a hook. A stopped or dropped run ends everything that the command started.
+- The same shell in a container, without network and without rights by default.
+- A context provider that tells the model which shell, system and programs it has.
+- `execute_code`: the model writes Python code that calls the tools of the agent. The code is checked first, and it runs in its own process with limits. This is no sandbox.

@@ -17,7 +17,7 @@ base64.workspace = true
 # The patterns of a policy are written for Python: they can look ahead and back. It also stops a pattern that takes too long.
 fancy-regex = "0.17"
 regex.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 # The list of processes with their parents. The standard library has none, and macOS has no `/proc`.
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 thiserror.workspace = true

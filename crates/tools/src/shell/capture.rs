@@ -121,14 +121,18 @@ async fn wait(
 }
 
 /// The value, or `None` after this time.
-pub(super) async fn within<T>(time: Option<Duration>, work: impl Future<Output = T>) -> Option<T> {
+pub(crate) async fn within<T>(time: Option<Duration>, work: impl Future<Output = T>) -> Option<T> {
     match time {
         Some(time) => timeout(time, work).await.ok(),
         None => Some(work.await),
     }
 }
 
-async fn read(stream: Option<impl AsyncRead>, buffer: &mut OutputBuffer) -> io::Result<()> {
+/// Reads everything into the buffer.
+pub(crate) async fn read(
+    stream: Option<impl AsyncRead>,
+    buffer: &mut OutputBuffer,
+) -> io::Result<()> {
     let Some(stream) = stream else {
         return Ok(());
     };

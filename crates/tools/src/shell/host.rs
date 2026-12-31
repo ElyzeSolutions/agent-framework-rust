@@ -9,7 +9,7 @@ use std::path::Path;
 pub type Variables = BTreeMap<OsString, OsString>;
 
 /// Shows only the names of variables. The values can be secrets.
-pub(super) struct Names<'a>(pub(super) Option<&'a Variables>);
+pub(crate) struct Names<'a>(pub(crate) Option<&'a Variables>);
 
 impl Debug for Names<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

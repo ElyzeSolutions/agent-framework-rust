@@ -18,6 +18,8 @@ This file lists what this version does in another way on purpose.
 - A tool whose schema is not a JSON object is an error when a run takes the tool. In Python it is an error when the tool is made.
 - `ChatOptions::to_json` and `from_json` save the options, as in .NET. The tools are not in the JSON. A name that is not known is an
   error, so that a mistake in a file is seen. In Python the options are a plain dictionary.
+- After a required call, the model decides again, and the list of the tools that it may use stays. Python forgets the whole choice, so
+  the next answer can call a tool that the program did not allow. Without a list, no choice goes to the service, as in Python and .NET.
 
 ## Calls at the end of an answer
 
@@ -559,6 +561,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - A call that was hidden from the caller and needs an approval asks again.
 - An id that the caller wrote is short and without line ends in the log.
 - A call that waits for the caller a second time, because its tool changed, is once in the request. Python sends it two times.
+- A call to one of the `host_tools` meets its gates and its approval also when the request has no tools, as in .NET. Python gives such a call
+  back without a question, and with one other tool in the request it asks. Only a call that no list knows goes back as it is.
 
 ## Calls, results and the observer
 

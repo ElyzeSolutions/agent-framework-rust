@@ -14,15 +14,29 @@ use super::source::Sources;
 use super::{ChatAgent, Parts};
 use crate::Providers;
 
+/// An option with JSON for the tools. It is for the framework, so the service never gets it.
+const TOOL_VALUES: &str = "additional_function_arguments";
+
+/// Takes the JSON for the tools out of the options.
+pub(super) fn take_tool_values(options: &mut ChatOptions) -> JsonMap {
+    match options.extra.remove(TOOL_VALUES) {
+        Some(serde_json::Value::Object(values)) => values,
+        _ => JsonMap::new(),
+    }
+}
+
 /// What a program says about an agent.
 #[derive(Clone, Default)]
 pub(super) struct Settings {
     pub(super) options: ChatOptions,
+    /// JSON for the tools of each run.
+    pub(super) tool_values: JsonMap,
     pub(super) context_providers: Vec<Arc<dyn ContextProvider>>,
     pub(super) sources: Sources,
     pub(super) middleware: MiddlewareSet,
     pub(super) compaction: Compaction,
     pub(super) saves_each_call: bool,
+    pub(super) saves_stopped_runs: bool,
     pub(super) records_tools: bool,
     pub(super) telemetry_provider: Option<Arc<str>>,
     pub(super) session_keys: Vec<String>,
@@ -169,6 +183,26 @@ impl ChatAgentBuilder {
         self
     }
 
+    /// Keeps the question and the half answer when a person stops a run, or when the reader drops its stream. Without it, only the
+    /// results of tools stay, and a run that had none leaves nothing. One run can choose it with
+    /// [`SaveStoppedRuns`](crate::SaveStoppedRuns).
+    ///
+    /// - After a stop, the history has them when the run ends with its error `Cancelled`. After a drop the session has them, and the
+    ///   next run gives them to the model and to the history.
+    /// - Each message of the half answer has the property [`STOPPED_ANSWER`](crate::STOPPED_ANSWER).
+    /// - Each call gets a result, so the next request is valid. A call whose arguments are not complete goes away, and so does a
+    ///   reasoning without its signature.
+    /// - The same question again is a new question.
+    /// - When a middleware closed the [`SaveGate`](agent_framework_engine::SaveGate) of the run, only the question stays: nobody allowed
+    ///   the answer yet.
+    ///
+    /// It does nothing for a run without a session, for a conversation that the service keeps, and for an answer that the caller can
+    /// continue with a token. A run that fails with an error also stays as it is: the caller can send the same input again.
+    pub fn save_stopped_runs(mut self, is_on: bool) -> Self {
+        self.settings.saves_stopped_runs = is_on;
+        self
+    }
+
     /// Writes the definitions of all tools that the model saw into each answer, for a later evaluation. An evaluation that runs the
     /// agent itself asks for them with [`RecordTools`](agent_framework_core::RecordTools).
     ///
@@ -205,6 +239,8 @@ impl ChatAgentBuilder {
     /// The settings do not fit together: two different tools have one name, two providers have one id, a limit or an option has a
     /// value that makes no sense.
     pub fn build(mut self) -> Result<ChatAgent> {
+        let more = take_tool_values(&mut self.settings.options);
+        self.settings.tool_values.extend(more);
         let options = &mut self.settings.options;
         options.validate()?;
         if let Some(choice) = &options.tool_choice {

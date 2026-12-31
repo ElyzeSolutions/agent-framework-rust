@@ -1,0 +1,392 @@
+//! A call that waits for a person until the next run.
+
+use std::sync::{Arc, Mutex};
+
+use agent_framework_claude::{ClaudeAgent, ClaudeOptions};
+use agent_framework_core::types::{AgentResponse, Content, ErrorKind, JsonMap, Message, Role};
+use agent_framework_core::{AgentExt, Session, Tool, keys};
+use agent_framework_testkit::{in_time, tool};
+use serde_json::{Value, json};
+
+use crate::fake::{FakeClaude, Script, asks, calls, options, result, result_text, turn};
+
+const DELETE: &str = "mcp___agent_framework_tools__delete";
+
+/// The hook before a call.
+fn before(id: &str, tool: &str, input: &Value) -> Value {
+    let input = json!({ "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": input, "tool_use_id": "call-1" });
+    asks(
+        id,
+        &json!({ "subtype": "hook_callback", "callback_id": "hook_0", "input": input }),
+    )
+}
+
+/// Claude Code asks for one of its own tools.
+fn may(id: &str, tool: &str, input: &Value) -> Value {
+    asks(
+        id,
+        &json!({ "subtype": "can_use_tool", "tool_name": tool, "input": input, "tool_use_id": "call-1" }),
+    )
+}
+
+/// The end of a program that laid a call aside.
+fn waits(tool: &str, input: &Value) -> Value {
+    let call = json!({ "id": "call-1", "name": tool, "input": input });
+    result(
+        "s-1",
+        &json!({ "stop_reason": "tool_deferred", "deferred_tool_use": call }),
+    )
+}
+
+/// What the hook said.
+fn verdict(answer: &Value) -> &str {
+    let output = &answer["response"]["hookSpecificOutput"];
+    output["permissionDecision"].as_str().unwrap_or("nothing")
+}
+
+fn file(name: &str) -> Value {
+    json!({ "file": name })
+}
+
+struct Scene {
+    fake: FakeClaude,
+    agent: ClaudeAgent,
+    session: Session,
+    runs: Arc<Mutex<Vec<JsonMap>>>,
+}
+
+impl Scene {
+    /// An agent with a tool `delete` that needs a person.
+    fn new(scripts: impl IntoIterator<Item = Script>) -> Self {
+        let fake = scripts
+            .into_iter()
+            .fold(FakeClaude::default(), FakeClaude::then);
+        let runs: Arc<Mutex<Vec<JsonMap>>> = Arc::default();
+        let agent = fake.builder().tools(delete(&runs)).build().unwrap();
+        let session = Session::new();
+        Self {
+            fake,
+            agent,
+            session,
+            runs,
+        }
+    }
+
+    /// The first run ends with a question about `a.txt`.
+    async fn asked(next: impl IntoIterator<Item = Script>) -> (Self, Content) {
+        let first = Script::new([vec![
+            before("q-1", DELETE, &file("a.txt")),
+            waits(DELETE, &file("a.txt")),
+        ]]);
+        let scene = Self::new([first].into_iter().chain(next));
+        let answer = scene.run("Delete a.txt").await;
+        assert_eq!(verdict(&scene.fake.answers()[0]), "defer");
+        let question = answer.user_input_requests().next().unwrap().clone();
+        (scene, question)
+    }
+
+    async fn run(&self, input: impl agent_framework_core::IntoMessages) -> AgentResponse {
+        in_time(self.agent.run(input).session(&self.session))
+            .await
+            .unwrap()
+    }
+
+    fn runs(&self) -> usize {
+        self.runs.lock().unwrap().len()
+    }
+}
+
+fn delete(runs: &Arc<Mutex<Vec<JsonMap>>>) -> Tool {
+    let runs = Arc::clone(runs);
+    let run = move |arguments: &JsonMap| {
+        runs.lock().unwrap().push(arguments.clone());
+        "deleted".to_owned()
+    };
+    tool("delete", &["file"], run).needs_approval()
+}
+
+fn answered(question: &Content, approved: bool) -> Vec<Message> {
+    vec![Message::new(
+        Role::USER,
+        vec![question.to_approval_response(approved).unwrap()],
+    )]
+}
+
+/// The call comes again, runs and ends.
+fn comes_again(input: &Value) -> Script {
+    let mut messages = vec![before("q-2", DELETE, input), calls("q-3", "delete", input)];
+    messages.extend(turn("Done.", "s-1"));
+    Script::new([messages]).reruns()
+}
+
+#[tokio::test]
+async fn a_call_waits_in_the_session_and_runs_after_a_yes() {
+    let (scene, question) = Scene::asked([comes_again(&file("a.txt"))]).await;
+    let request = question.as_approval_request().unwrap();
+    let call = request.function_call.as_function_call().unwrap();
+    assert_eq!((call.name.as_str(), call.hosted), ("delete", false));
+    assert_eq!(
+        Value::from(call.arguments.as_ref().unwrap().to_map()),
+        file("a.txt")
+    );
+    assert_eq!(scene.runs(), 0);
+    // The caller can keep the session as JSON in between.
+    assert_eq!(
+        scene.session.state().unwrap()[keys::APPROVALS]["pending_approval_requests"][0]["id"],
+        "call-1"
+    );
+
+    let answer = scene.run(answered(&question, true)).await;
+    assert_eq!(answer.text(), "Done.");
+    assert_eq!(scene.runs(), 1);
+    assert!(
+        scene.fake.commands()[1]
+            .arguments
+            .contains(&"--resume=s-1".to_owned())
+    );
+    // The answer is no new message for Claude.
+    assert_eq!(scene.fake.prompts(), ["Delete a.txt"]);
+    let answers = scene.fake.answers();
+    assert_eq!(verdict(&answers[1]), "allow");
+    assert_eq!(result_text(&answers[2]), "deleted");
+    assert!(!scene.session.contains(keys::APPROVALS));
+}
+
+#[tokio::test]
+async fn a_no_reaches_claude_and_nothing_runs() {
+    let (scene, question) = Scene::asked([comes_again(&file("a.txt"))]).await;
+    scene.run(answered(&question, false)).await;
+    let answers = scene.fake.answers();
+    assert_eq!(verdict(&answers[1]), "deny");
+    // Also when the program calls anyway.
+    assert!(result_text(&answers[2]).contains("must allow"));
+    assert_eq!(scene.runs(), 0);
+}
+
+#[tokio::test]
+async fn a_yes_is_only_for_the_call_that_waited() {
+    let (scene, question) = Scene::asked([comes_again(&file("b.txt"))]).await;
+    scene.run(answered(&question, true)).await;
+    assert_eq!(verdict(&scene.fake.answers()[1]), "defer");
+    assert_eq!(scene.runs(), 0);
+}
+
+#[tokio::test]
+async fn a_yes_counts_one_time() {
+    let input = file("a.txt");
+    let mut messages = vec![
+        before("q-2", DELETE, &input),
+        calls("q-3", "delete", &input),
+    ];
+    messages.extend([
+        before("q-4", DELETE, &input),
+        calls("q-5", "delete", &input),
+        result("s-1", &json!({})),
+    ]);
+    let (scene, question) = Scene::asked([Script::new([messages]).reruns()]).await;
+    scene.run(answered(&question, true)).await;
+    assert_eq!(scene.runs(), 1);
+    assert_eq!(verdict(&scene.fake.answers()[3]), "defer");
+
+    let error = in_time(
+        scene
+            .agent
+            .run(answered(&question, true))
+            .session(&scene.session),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::AgentInvalidRequest);
+    assert_eq!(scene.fake.commands().len(), 2);
+}
+
+#[tokio::test]
+async fn an_answer_to_another_question_changes_nothing() {
+    let (scene, question) = Scene::asked([comes_again(&file("a.txt"))]).await;
+    let forged = Content::approval_response("call-2", true, None);
+    let forged = vec![Message::new(Role::USER, vec![forged])];
+    let error = in_time(scene.agent.run(forged.clone()).session(&scene.session))
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::AgentInvalidRequest);
+    // Without the session nothing counts, also not the right id.
+    let error = in_time(scene.agent.run(answered(&question, true)))
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::AgentInvalidRequest);
+    assert_eq!(scene.fake.commands().len(), 1);
+
+    scene.run(answered(&question, true)).await;
+    assert_eq!(scene.runs(), 1);
+}
+
+#[tokio::test]
+async fn a_new_message_ends_the_call_that_waited() {
+    let input = file("a.txt");
+    // The call comes again. Then Claude tries another one, which cannot wait while the message waits.
+    let first = vec![
+        before("q-2", DELETE, &input),
+        before("q-3", DELETE, &file("b.txt")),
+        result("s-1", &json!({})),
+    ];
+    let script = Script::new([first, turn("Fine.", "s-1")]).reruns();
+    let (scene, _) = Scene::asked([script]).await;
+    let answer = scene.run("Leave it.").await;
+    assert_eq!(answer.text(), "Fine.");
+    assert_eq!(scene.fake.prompts(), ["Delete a.txt", "Leave it."]);
+    let answers = scene.fake.answers();
+    assert_eq!(verdict(&answers[1]), "deny");
+    assert_eq!(verdict(&answers[2]), "nothing");
+    assert!(!scene.session.contains(keys::APPROVALS));
+}
+
+#[tokio::test]
+async fn calls_side_by_side_are_asked_one_after_the_other() {
+    // Claude Code does not lay a call aside that stands beside others, so it calls the tool.
+    let input = file("a.txt");
+    let messages = vec![
+        before("q-1", DELETE, &input),
+        calls("q-2", "delete", &input),
+        before("q-3", DELETE, &input),
+        waits(DELETE, &input),
+    ];
+    let scene = Scene::new([Script::new([messages])]);
+    let answer = scene.run("Delete a.txt").await;
+    let answers = scene.fake.answers();
+    assert!(
+        result_text(&answers[1]).contains("as the only call"),
+        "{answers:?}"
+    );
+    assert_eq!(verdict(&answers[2]), "defer");
+    assert_eq!(answer.user_input_requests().count(), 1);
+    assert_eq!(scene.runs(), 0);
+}
+
+#[tokio::test]
+async fn a_question_of_claude_code_becomes_an_approval() {
+    let input = json!({ "command": "rm a.txt" });
+    let first = vec![
+        before("q-1", "Bash", &input),
+        may("q-2", "Bash", &input),
+        before("q-3", "Bash", &input),
+        waits("Bash", &input),
+    ];
+    let mut second = vec![
+        before("q-4", "Bash", &input),
+        before("q-5", "Bash", &input),
+        may("q-6", "Bash", &input),
+    ];
+    second.extend(turn("Done.", "s-1"));
+    let scene = Scene::new([Script::new([first]), Script::new([second]).reruns()]);
+
+    let answer = scene.run("Delete a.txt").await;
+    let answers = scene.fake.answers();
+    assert_eq!(verdict(&answers[0]), "nothing");
+    assert_eq!(answers[1]["response"]["behavior"], "deny");
+    assert_eq!(verdict(&answers[2]), "defer");
+    let question = answer.user_input_requests().next().unwrap();
+    let request = question.as_approval_request().unwrap();
+    let call = request.function_call.as_function_call().unwrap();
+    assert_eq!((call.name.as_str(), call.hosted), ("Bash", true));
+
+    scene.run(answered(question, true)).await;
+    let answers = scene.fake.answers();
+    assert_eq!(verdict(&answers[3]), "allow");
+    // The same command a second time is a new question.
+    assert_eq!(verdict(&answers[4]), "nothing");
+    assert_eq!(answers[5]["response"]["behavior"], "deny");
+}
+
+#[tokio::test]
+async fn a_call_that_comes_before_the_hooks_has_its_answer_too() {
+    let input = json!({ "command": "rm a.txt" });
+    let first = vec![
+        may("q-1", "Bash", &input),
+        before("q-2", "Bash", &input),
+        waits("Bash", &input),
+    ];
+    let mut second = vec![may("q-3", "Bash", &input), may("q-4", "Bash", &input)];
+    second.extend(turn("Done.", "s-1"));
+    let scene = Scene::new([Script::new([first]), Script::new([second]).reruns()]);
+    let answer = scene.run("Delete a.txt").await;
+    scene
+        .run(answered(answer.user_input_requests().next().unwrap(), true))
+        .await;
+    let answers = scene.fake.answers();
+    assert_eq!(
+        answers[2]["response"],
+        json!({ "behavior": "allow", "updatedInput": input })
+    );
+    assert_eq!(answers[3]["response"]["behavior"], "deny");
+}
+
+#[tokio::test]
+async fn a_program_that_does_not_tell_about_the_call_gets_a_word_to_go_on() {
+    let input = file("a.txt");
+    let mut messages = vec![
+        before("q-2", DELETE, &input),
+        calls("q-3", "delete", &input),
+    ];
+    messages.extend(turn("Done.", "s-1"));
+    let (scene, question) = Scene::asked([Script::new([messages])]).await;
+    let answer = scene.run(answered(&question, true)).await;
+    assert_eq!(answer.text(), "Done.");
+    assert_eq!(scene.fake.prompts().len(), 2);
+    assert_eq!(scene.runs(), 1);
+}
+
+#[tokio::test]
+async fn without_a_session_nobody_is_asked() {
+    let scene = Scene::new([Script::new([vec![
+        calls("q-1", "delete", &file("a.txt")),
+        result("s-1", &json!({})),
+    ]])]);
+    let answer = in_time(scene.agent.run("Delete a.txt")).await.unwrap();
+    assert_eq!(answer.user_input_requests().count(), 0);
+    assert_eq!(scene.runs(), 0);
+    assert_eq!(scene.fake.requests("initialize")[0]["hooks"], Value::Null);
+    let arguments = &scene.fake.commands()[0].arguments;
+    assert!(
+        !arguments
+            .iter()
+            .any(|argument| argument.starts_with("--permission-prompt-tool"))
+    );
+}
+
+#[tokio::test]
+async fn the_question_of_another_agent_stays_in_the_session() {
+    let scene = Scene::new([Script::new([turn("Hello!", "s-1")])]);
+    let call = Content::function_call("other", "pay", "{}");
+    let other = serde_json::to_value(Content::approval_request("other", call)).unwrap();
+    let record = json!({ "pending_approval_requests": [other], "rules": [] });
+    scene.session.set(keys::APPROVALS, record.clone());
+    scene.run("Hello").await;
+    assert_eq!(scene.session.state().unwrap()[keys::APPROVALS], record);
+}
+
+#[tokio::test]
+async fn a_program_with_a_callback_does_not_wait() {
+    let messages = vec![
+        before("q-1", DELETE, &file("a.txt")),
+        calls("q-2", "delete", &file("a.txt")),
+        result("s-1", &json!({})),
+    ];
+    let fake = FakeClaude::saying(messages);
+    let runs = Arc::default();
+    let agent = fake
+        .builder()
+        .options(ClaudeOptions {
+            model: None,
+            ..options()
+        })
+        .tools(delete(&runs));
+    let agent = agent
+        .on_function_approval(async |_| Ok(true))
+        .build()
+        .unwrap();
+    in_time(agent.run("Delete a.txt").session(&Session::new()))
+        .await
+        .unwrap();
+    assert_eq!(verdict(&fake.answers()[0]), "nothing");
+    assert_eq!(runs.lock().unwrap().len(), 1);
+}

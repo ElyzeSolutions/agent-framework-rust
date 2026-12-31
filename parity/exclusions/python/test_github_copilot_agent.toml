@@ -1,0 +1,50 @@
+[[exclude]]
+reason = "The builder takes only tools of the framework. A connection to an MCP server has another type, so the compiler refuses it."
+tests = [
+  "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentOptionsPassthrough::test_mcp_tool_is_rejected_with_the_native_configuration",
+  "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentOptionsPassthrough::test_mcp_tool_in_a_tuple_is_rejected",
+  "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentOptionsPassthrough::test_mcp_tool_from_default_options_is_rejected",
+  "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentOptionsPassthrough::test_mcp_tool_inside_a_tool_collection_from_options_is_rejected",
+]
+
+[[exclude]]
+reason = "Python only: the test changes one mapping type into another. In Rust a schema is always plain JSON."
+tests = [
+  "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentStructuredOutput::test_run_converts_mapping_schema_to_plain_dict",
+]
+
+[[exclude]]
+reason = "Python only: a caller gives the handler of a tool a plain dictionary. In Rust the handler takes only the type of the SDK."
+tests = [
+  "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentToolConversion::test_tool_handler_rejects_raw_dict_invocation",
+]
+
+[[exclude]]
+reason = "The approval function has no older form in this crate, so there is nothing to warn about."
+tests = [
+  "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentDeprecatedFunctionApproval::test_setting_callback_emits_deprecation_warning",
+]
+
+[[exclude]]
+reason = "Python only: the test calls a private function on an agent without a client. In Rust a run cannot reach this place without one."
+tests = [
+  "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentErrorHandling::test_get_or_create_session_raises_when_client_not_initialized",
+]
+
+[[exclude]]
+reason = "Version 2 of the SDK has no answer for the session of this kind any more. Own tests check the two kinds that took its place."
+tests = [
+  "github_copilot/tests/test_github_copilot_agent.py::TestNormalizeApproveForSession::test_extension_permission_access_request_preserves_extension_name",
+]
+
+[[exclude]]
+reason = "It needs the real GitHub Copilot program and an account."
+tests = [
+  "github_copilot/tests/test_github_copilot_agent.py::test_copilot_integration_configured",
+  "github_copilot/tests/test_github_copilot_agent.py::test_integration_run_with_simple_prompt_returns_response",
+  "github_copilot/tests/test_github_copilot_agent.py::test_integration_run_streaming_returns_updates",
+  "github_copilot/tests/test_github_copilot_agent.py::test_integration_run_with_function_tool_invokes_tool",
+  "github_copilot/tests/test_github_copilot_agent.py::test_integration_run_with_session_maintains_context",
+  "github_copilot/tests/test_github_copilot_agent.py::test_integration_run_with_session_resume_continues_conversation",
+  "github_copilot/tests/test_github_copilot_agent.py::test_integration_run_with_shell_permissions_executes_command",
+]

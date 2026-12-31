@@ -1,0 +1,218 @@
+//! What the session keeps about the questions that wait. The record is the only authority: an answer of the caller is a claim about it.
+
+use std::collections::HashSet;
+
+use agent_framework_core::types::{
+    ApprovalResponse, Arguments, Content, ContentKind, Error, ErrorKind, FunctionCall, JsonMap,
+    Message, Result,
+};
+use agent_framework_core::{Session, keys};
+use agent_framework_engine::pending_approvals;
+use serde_json::Value;
+
+use crate::events::text;
+
+const PENDING: &str = "pending_approval_requests";
+/// The server of what Copilot does itself. It is also the mark of our requests, with the id of the conversation: another agent can use
+/// the same session.
+const COPILOT: &str = "github_copilot";
+
+/// A question that waited, and what the person said.
+#[derive(Debug, Clone)]
+pub(crate) struct Decision {
+    /// The id of the question.
+    pub(crate) id: String,
+    pub(crate) call: FunctionCall,
+    /// `None`: the person said nothing about it and sent a new message.
+    pub(crate) approved: Option<bool>,
+}
+
+/// The input of a run after its answers were taken out.
+#[derive(Debug, Default)]
+pub(crate) struct Answers {
+    pub(crate) messages: Vec<Message>,
+    pub(crate) decisions: Vec<Decision>,
+    /// The questions that still wait.
+    pub(crate) left: Vec<Content>,
+}
+
+/// Takes the answers of the person out of the input, and finds the questions that they belong to.
+///
+/// A new message is also an answer: Copilot can go on only when no question waits.
+///
+/// # Errors
+///
+/// The input has only answers, and none of them belongs to a question that waits.
+pub(crate) fn take_answers(
+    input: Vec<Message>,
+    session: Option<&Session>,
+    conversation: Option<&str>,
+) -> Result<Answers> {
+    let mut answers = Answers::default();
+    let mut responses: Vec<ApprovalResponse> = Vec::new();
+    for mut message in input {
+        let count = message.contents.len();
+        message.contents.retain(|content| match &content.kind {
+            ContentKind::ApprovalResponse(response) => {
+                responses.push(response.clone());
+                false
+            }
+            // An old question is no news for Copilot.
+            ContentKind::ApprovalRequest(_) => false,
+            _ => true,
+        });
+        if count == 0 || !message.contents.is_empty() {
+            answers.messages.push(message);
+        }
+    }
+    let waiting = match session.zip(conversation) {
+        // The caller has no session, so nothing can wait for this answer.
+        None => Vec::new(),
+        Some((session, conversation)) => {
+            let all = pending_approvals(session)?.into_values();
+            all.filter(|request| belongs(request, conversation))
+                .collect()
+        }
+    };
+    let is_over = !answers.messages.is_empty();
+    let mut used = HashSet::new();
+    for request in waiting {
+        let Some((id, call)) = waiting_call(&request) else {
+            continue;
+        };
+        // The first answer counts.
+        let approved = responses.iter().find(|response| response.id == id);
+        let approved = approved.map(|response| response.approved);
+        if approved.is_some() {
+            used.insert(id.clone());
+        } else if !is_over {
+            answers.left.push(request);
+            continue;
+        }
+        answers.decisions.push(Decision { id, call, approved });
+    }
+    let refused = responses.len() - used.len();
+    if refused > 0 {
+        tracing::warn!(
+            "Ignored {refused} approval responses that match no request that waits in the session."
+        );
+    }
+    if !is_over && used.is_empty() && !responses.is_empty() {
+        let text = "The approval response matches no approval request that waits in the session.";
+        return Err(Error::new(ErrorKind::AgentInvalidRequest, text));
+    }
+    Ok(answers)
+}
+
+fn belongs(request: &Content, conversation: &str) -> bool {
+    let mark = request.additional_properties.get(COPILOT);
+    mark.and_then(Value::as_str) == Some(conversation)
+}
+
+fn waiting_call(request: &Content) -> Option<(String, FunctionCall)> {
+    let request = request.as_approval_request()?;
+    let call = request.function_call.as_function_call()?;
+    Some((request.id.clone(), call.clone()))
+}
+
+/// What Copilot wants to do, as a call of a tool. `is_own` says whether a name is the one of a tool of the framework.
+pub(crate) fn call_of(
+    id: &str,
+    question: &Value,
+    is_own: impl FnOnce(&str) -> bool,
+) -> FunctionCall {
+    let call_id = text(question, "toolCallId").unwrap_or(id);
+    let kind = text(question, "kind").unwrap_or("unknown");
+    let mut call = match tool_of(question) {
+        Some((name, arguments)) if is_own(name) => FunctionCall::new(call_id, name, arguments),
+        _ => {
+            let name = text(question, "toolName").filter(|_| kind == "mcp");
+            // The person must see everything that Copilot says about it.
+            let all = question.as_object().cloned().unwrap_or_default();
+            let mut call = FunctionCall::new(call_id, name.unwrap_or(kind), all);
+            call.hosted = true;
+            let server = text(question, "serverName").unwrap_or(COPILOT);
+            call.server_name = Some(server.to_owned());
+            call
+        }
+    };
+    call.id = Some(id.to_owned());
+    call
+}
+
+/// The tool that a question is about, when Copilot does not run it itself.
+pub(crate) fn tool_of(question: &Value) -> Option<(&str, JsonMap)> {
+    let arguments = match text(question, "kind")? {
+        "custom-tool" => question.get("args"),
+        // This question comes from a hook before the tool.
+        "hook" => question.get("toolArgs"),
+        _ => return None,
+    };
+    let arguments = arguments.and_then(Value::as_object).cloned();
+    Some((text(question, "toolName")?, arguments.unwrap_or_default()))
+}
+
+/// The question for the person.
+pub(crate) fn request(call: FunctionCall, conversation: &str) -> Content {
+    let id = call.id.clone().unwrap_or_default();
+    let mut request = Content::approval_request(id, call);
+    let mark = (COPILOT.to_owned(), conversation.into());
+    request.additional_properties.extend([mark]);
+    request
+}
+
+/// Whether both are the same call of the same tool.
+pub(crate) fn is_same_call(one: &FunctionCall, name: &str, id: &str, arguments: &JsonMap) -> bool {
+    let known = one.arguments.as_ref().map_or_default(Arguments::to_map);
+    // A question can have no id of a call. Then it has the one of the question.
+    let is_same_id = one.call_id == id || one.id.as_ref() == Some(&one.call_id);
+    !one.hosted
+        && one.name == name
+        && is_same_id
+        && agent_framework_core::same_arguments(&known, arguments)
+}
+
+/// Keeps the questions until the answer.
+pub(crate) fn keep(session: &Session, requests: &[Content]) -> Result<()> {
+    let requests = requests.iter().map(serde_json::to_value);
+    let requests = requests
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .map_err(Error::other)?;
+    change(session, |pending| {
+        for request in requests {
+            pending.retain(|known| known.get("id") != request.get("id"));
+            pending.push(request);
+        }
+    })
+}
+
+/// Forgets a question, so that no second run can use the same answer.
+pub(crate) fn forget(session: &Session, id: &str) -> Result<()> {
+    change(session, |pending| {
+        let is_ours = |request: &Value| {
+            let properties = request.get("additional_properties");
+            text(request, "id") == Some(id)
+                && properties.is_some_and(|all| text(all, COPILOT).is_some())
+        };
+        pending.retain(|request| !is_ours(request));
+    })
+}
+
+/// Changes the list of requests. An empty list, and then an empty record, is not there.
+fn change(session: &Session, change: impl FnOnce(&mut Vec<Value>)) -> Result<()> {
+    let is_empty = session.update(keys::APPROVALS, |record: &mut JsonMap| {
+        let mut pending = match record.remove(PENDING) {
+            Some(Value::Array(pending)) => pending,
+            _ => Vec::new(),
+        };
+        change(&mut pending);
+        if !pending.is_empty() {
+            record.insert(PENDING.to_owned(), pending.into());
+        }
+        record.is_empty()
+    })?;
+    if is_empty {
+        session.remove(keys::APPROVALS);
+    }
+    Ok(())
+}

@@ -37,7 +37,7 @@ async fn test_lifecycle_and_alias_safety() {
     assert_eq!(service.find("POST", "indexes").len(), 2);
     table.ensure_deleted().await.unwrap();
     let error = table.exists().await.unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::Integration);
+    assert_eq!(error.kind(), ErrorKind::IntegrationInvalidAuth);
 
     let alias = store(&service).with_index_options(IndexOptions::new().alias());
     let alias = open(&alias, definition()).unwrap();

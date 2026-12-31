@@ -99,6 +99,19 @@ async fn each_failure_has_its_kind() {
             ErrorKind::Integration,
         ),
         (
+            Answer::Broken(TransportErrorKind::Credential),
+            ErrorKind::IntegrationInvalidAuth,
+        ),
+        (
+            Answer::Text(401, "no".to_owned()),
+            ErrorKind::IntegrationInvalidAuth,
+        ),
+        (
+            Answer::Text(403, "no".to_owned()),
+            ErrorKind::IntegrationInvalidAuth,
+        ),
+        (Answer::Text(500, "no".to_owned()), ErrorKind::Integration),
+        (
             Answer::Text(200, "<html>".to_owned()),
             ErrorKind::IntegrationInvalidResponse,
         ),

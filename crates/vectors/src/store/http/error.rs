@@ -50,6 +50,9 @@ impl CallError {
             None => "answered with an error".to_owned(),
         };
         let mut error = Self::new(service, &what);
+        if matches!(answer.status.map(|status| status.as_u16()), Some(401 | 403)) {
+            error.0.kind = ErrorKind::IntegrationInvalidAuth;
+        }
         error.0.answer = Some(answer);
         error
     }
@@ -60,12 +63,18 @@ impl CallError {
         error
     }
 
+    fn no_credential(service: &str) -> Self {
+        let mut error = Self::new(service, "got no credential");
+        error.0.kind = ErrorKind::IntegrationInvalidAuth;
+        error
+    }
+
     pub(super) fn of_transport(service: &str, error: TransportError) -> Self {
         match error.kind() {
             TransportErrorKind::TimedOut => Self::timed_out(service),
             TransportErrorKind::Connect => Self::new(service, "is not reachable"),
             TransportErrorKind::Busy => Self::new(service, "has no free place for the request"),
-            TransportErrorKind::Credential => Self::new(service, "got no credential"),
+            TransportErrorKind::Credential => Self::no_credential(service),
             TransportErrorKind::TooLong => Self::invalid(service, "is too long"),
             _ => Self::new(service, "gave no complete answer"),
         }

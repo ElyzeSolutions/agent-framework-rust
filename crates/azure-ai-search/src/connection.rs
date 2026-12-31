@@ -180,7 +180,7 @@ impl SearchConnection {
         self.version.require(Preview::QueryIdentity)?;
         let token = identity.token().await.map_err(|error| {
             Error::new(
-                ErrorKind::Integration,
+                ErrorKind::IntegrationInvalidAuth,
                 "There is no token for the person who reads.",
             )
             .with_source(error)

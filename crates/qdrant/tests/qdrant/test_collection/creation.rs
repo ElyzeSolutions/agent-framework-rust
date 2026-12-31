@@ -94,7 +94,11 @@ async fn test_create_errors_are_not_reconciled() {
     ] {
         let (service, table) = prepared(vec![exists(false), answer]);
         let error = table.ensure_exists().await.unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::Integration);
+        let kind = match expected {
+            Some(403) => ErrorKind::IntegrationInvalidAuth,
+            _ => ErrorKind::Integration,
+        };
+        assert_eq!(error.kind(), kind);
         assert_eq!(status(&error), expected);
         assert!(service.find("GET", "collections/test").is_empty());
     }

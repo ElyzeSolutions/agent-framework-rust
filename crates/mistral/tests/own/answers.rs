@@ -228,3 +228,13 @@ fn a_wrong_answer_with_vectors_is_an_error() {
     let error = embed(with(say(""), "data", json!([])), vec![image]).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
 }
+
+#[test]
+#[ignore = "finding 14"]
+fn eof_does_not_publish_an_unconfirmed_call() {
+    let call = crate::service::call("send", json!("{}"), Some("aaaaaaaa1"), Some(0));
+    let delta = event(json!({"tool_calls":[call]}), None);
+    let server = Server::new([Answer::Parts(vec![format!("data: {delta}\n\n")], None)]);
+    let (_, end) = updates(&client_of(&server), hello(ChatOptions::default()));
+    assert!(end.is_err(), "{end:?}");
+}

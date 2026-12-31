@@ -98,3 +98,16 @@ fn many_calls_and_many_pieces_take_linear_time() {
     assert_eq!(calls(&answer).len(), 5_001);
     assert!(start.elapsed() < Duration::from_secs(15));
 }
+
+#[test]
+#[ignore = "finding 15"]
+fn late_id_identifies_following_argument_fragments() {
+    let result = answer(vec![
+        call("send", json!("{"), None, Some(0)),
+        call("", json!(r#""n":"#), Some("aaaaaaaa1"), Some(0)),
+        call("", json!("1}"), Some("aaaaaaaa1"), None),
+    ]);
+    let calls = calls(&result);
+    assert_eq!(calls.len(), 1);
+    assert_eq!(text(calls[0]), ("send", r#"{"n":1}"#.to_owned()));
+}

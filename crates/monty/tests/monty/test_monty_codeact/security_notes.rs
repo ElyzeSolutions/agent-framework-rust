@@ -62,7 +62,7 @@ fn test_codeact_does_not_warn_for_unannotated_tools() {
     ] {
         let logs = Logs::start();
         let provider = idle(with_tools(vec![tool.clone()]));
-        assert!(warnings(&logs).is_empty());
+        assert_eq!(warnings(&logs), [""; 0]);
         assert!(provider.tools()[0].is_same(&tool));
     }
 }
@@ -76,7 +76,7 @@ fn test_codeact_does_not_repeat_fides_warning_for_unrelated_registration() {
     provider.add_tools([plain.clone()]);
     // The same tool again says nothing new.
     provider.add_tools([labelled.clone()]);
-    assert!(warnings(&logs).is_empty());
+    assert_eq!(warnings(&logs), [""; 0]);
     let tools = provider.tools();
     assert!(tools[0].is_same(&plain) && tools[1].is_same(&labelled));
 }
@@ -100,7 +100,7 @@ fn test_run_snapshot_does_not_repeat_unchanged_fides_warning() {
     let provider = idle(with_tools(vec![tool]));
     let logs = Logs::start();
     let _ = (provider.tool(), provider.tool());
-    assert!(warnings(&logs).is_empty());
+    assert_eq!(warnings(&logs), [""; 0]);
 }
 
 #[tokio::test]

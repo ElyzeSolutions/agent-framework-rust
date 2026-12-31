@@ -6,7 +6,8 @@ use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::FunctionCall;
 use agent_framework_core::{BoxFuture, StopToken, ToolContext};
 use agent_framework_monty::{
-    FileMount, MontyError, MontyOptions, MontyRuntime, MountMode, Program, Started, Step,
+    FileMount, HostFailure, MontyError, MontyOptions, MontyRuntime, MountMode, Program, Started,
+    Step,
 };
 use agent_framework_testkit::{FakeClient, answer, in_time, say};
 use serde_json::{Value, json};
@@ -50,10 +51,32 @@ async fn questions_that_nobody_can_answer_end_the_run() {
         (Step::Wait(vec![7]), None),
     ] {
         let script = Script::new([Play::Step(step), Play::Print("not here")]);
-        let tool = provider(Arc::new(script), MontyOptions::default()).tool();
+        let tool = provider(Arc::new(script.clone()), MontyOptions::default()).tool();
         let contents = execute(&tool, "x").await;
         assert_eq!(contents.len(), 1);
         assert_eq!(errors(&contents)[0].error_details.as_deref(), text);
+        assert_eq!(script.answers(), []);
+    }
+}
+
+#[tokio::test]
+async fn a_failure_in_the_middle_gives_no_output_and_no_files() {
+    let folder = tempfile::tempdir().unwrap();
+    let written = guest(|mut guest| async move {
+        guest.print("half done");
+        std::fs::write(guest.file("/input/half.txt").await?, "half").unwrap();
+        Err(HostFailure::new("ValueError", "a secret of the program"))
+    });
+    let error = MontyError::Runtime("a secret of the program".to_owned());
+    let broken = Script::new([Play::Print("half done"), Play::Fail(error)]);
+    for runtime in [written, Arc::new(broken)] {
+        let options = MontyOptions {
+            workspace_root: Some(folder.path().to_owned()),
+            ..MontyOptions::default()
+        };
+        let contents = execute(&provider(runtime, options).tool(), "x").await;
+        assert_eq!(contents.len(), 1);
+        assert_eq!(errors(&contents)[0].error_details, None);
     }
 }
 
@@ -106,7 +129,7 @@ async fn an_agent_inside_of_the_code_uses_the_same_turn() {
         if guest.program.code.ends_with("inner") {
             return Ok(json!("from the inner code"));
         }
-        guest.call("helper", json!({"task": "go"})).await
+        guest.call_tool("helper", json!({"task": "go"})).await
     });
     let options = MontyOptions {
         file_mounts: vec![mount.with_mode(MountMode::ReadWrite)],

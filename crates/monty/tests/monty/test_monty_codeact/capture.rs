@@ -183,7 +183,7 @@ fn test_capture_written_files_bounds_omission_output() {
     let notes = texts(&contents);
     assert_eq!((contents.len(), notes.len()), (1, 1));
     assert!(notes[0].contains("omitted") && notes[0].len() < 200);
-    assert!(reads.is_empty());
+    assert_eq!(reads, [0_u64; 0]);
 }
 
 #[test]
@@ -212,7 +212,7 @@ fn test_iter_real_files_fails_closed_when_reparse_probe_raises() {
     let secret = before
         .iter()
         .find(|file| file.name() == "blocked/secret.txt");
-    fs::set_permissions(&blocked, fs::Permissions::from_mode(0)).unwrap();
+    fs::set_permissions(&blocked, fs::Permissions::from_mode(0o000)).unwrap();
     // A test as root can read everything.
     if blocked.read_dir().is_err() {
         let found = walk(root.path(), limits);

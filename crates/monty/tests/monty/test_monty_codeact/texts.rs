@@ -8,7 +8,8 @@ use agent_framework_monty::parts::{describe, instructions};
 use agent_framework_monty::{FileMount, MontyCodeActProvider, MontyOptions, MountMode};
 use serde_json::{Value, json};
 
-use crate::common::{add_tool, idle, mul_tool, no_arguments, with_tools};
+use crate::common::{idle, no_arguments, with_tools};
+use crate::helpers::{add_tool, mul_tool};
 
 const COMPACT: DescriptionFormat = DescriptionFormat::All(ParameterFormat::Compact);
 const JSON: DescriptionFormat = DescriptionFormat::All(ParameterFormat::Json);
@@ -179,7 +180,7 @@ fn test_rich_parameter_schema_is_preserved() {
             provider.instructions(false),
             provider.instructions(true),
         ] {
-            assert_eq!(schemas(&text), [schema.clone()]);
+            assert_eq!(schemas(&text), std::slice::from_ref(&schema));
             let note = "Using JSON Schema because the parameter schema cannot be represented faithfully in compact form.";
             assert_eq!(text.contains(note), is_compact);
         }

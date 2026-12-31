@@ -23,7 +23,7 @@ async fn write(root: &Path, file: Option<(&'static str, &'static str)>) -> Vec<C
         ..MontyOptions::default()
     };
     let contents = execute(&provider(runtime, options).tool(), "code").await;
-    assert!(errors(&contents).is_empty());
+    assert_eq!(errors(&contents).len(), 0);
     assert_eq!(texts(&contents), ["ran\n"]);
     contents
 }
@@ -83,7 +83,7 @@ mod links {
     async fn test_post_capture_skips_symlinks_pointing_outside_workspace() {
         let folder = tempfile::tempdir().unwrap();
         let contents = write(&with_links(folder.path()), None).await;
-        assert!(files(&contents).is_empty());
+        assert_eq!(files(&contents), []);
     }
 
     #[tokio::test]

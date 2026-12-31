@@ -10,7 +10,8 @@ use agent_framework_testkit::{FakeClient, Reply, answer, in_time, results, say};
 use serde_json::{Value, json};
 
 use super::add;
-use crate::common::{execute, guest, idle, provider, texts, turn_of, with_tools};
+use crate::common::{execute, guest, idle, provider, texts, with_tools};
+use crate::helpers::turn_of;
 
 /// `print(await add(a=…, b=…))`
 fn adding(a: i64, b: i64) -> Arc<dyn MontyRuntime> {

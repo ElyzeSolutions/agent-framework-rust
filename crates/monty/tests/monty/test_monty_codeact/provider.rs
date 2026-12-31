@@ -5,7 +5,8 @@ use agent_framework_monty::{FileMount, MontyOptions};
 use serde_json::{Value, json};
 
 use super::texts::{by_tool, description, formatted, schemas};
-use crate::common::{add_tool, idle, mul_tool, turn_of, with_tools};
+use crate::common::{idle, with_tools};
+use crate::helpers::{add_tool, mul_tool, turn_of};
 
 fn text_of(turn: &Turn) -> String {
     let texts = turn.instructions.iter().map(|part| match part {
@@ -94,8 +95,8 @@ async fn test_provider_delegates_file_mount_management_to_internal_tool() {
     let text = &turn_of(&provider).await.tools[0].spec().description.clone();
     assert!(text.contains("- `/work` (overlay)"));
     assert!(provider.remove_file_mount("work"));
-    assert!(provider.file_mounts().is_empty());
+    assert_eq!(provider.file_mounts(), []);
     provider.add_file_mounts([mount("/again")]);
     provider.clear_file_mounts();
-    assert!(provider.file_mounts().is_empty());
+    assert_eq!(provider.file_mounts(), []);
 }

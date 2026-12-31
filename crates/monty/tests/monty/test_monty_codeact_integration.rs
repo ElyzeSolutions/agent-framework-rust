@@ -6,15 +6,16 @@ mod files;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use agent_framework_core::types::{Error, JsonMap};
+use agent_framework_core::types::{Content, Error, JsonMap};
 use agent_framework_core::{Json, Tool, ToolContext, ToolError};
 use agent_framework_monty::{MontyOptions, MontyRuntime};
 use agent_framework_testkit::{failing_tool, in_time};
 use serde_json::{Value, json};
 
 use crate::common::{
-    errors, execute, guest, no_arguments, numbers, provider, texts, try_execute, with_tools,
+    errors, execute, guest, no_arguments, provider, texts, try_execute, with_tools,
 };
+use crate::helpers::numbers;
 
 pub fn add() -> Tool {
     let texts = ["First addend", "Second addend"];
@@ -25,7 +26,7 @@ pub fn add() -> Tool {
 async fn run(runtime: Arc<dyn MontyRuntime>, tools: Vec<Tool>) -> Vec<String> {
     let tool = provider(runtime, with_tools(tools)).tool();
     let contents = in_time(execute(&tool, "code")).await;
-    assert!(errors(&contents).is_empty());
+    assert_eq!(errors(&contents).len(), 0);
     texts(&contents).into_iter().map(str::to_owned).collect()
 }
 
@@ -111,7 +112,7 @@ async fn test_host_error_details_require_trusted_opt_in() {
                 };
                 let runtime = failing_program(uses_call_tool, handling);
                 let contents = execute(&provider(runtime, options).tool(), "code").await;
-                let json: Vec<_> = contents.iter().map(|part| part.to_json()).collect();
+                let json: Vec<_> = contents.iter().map(Content::to_json).collect();
                 let json = serde_json::to_string(&json).unwrap();
                 assert_eq!(json.contains(SECRET), detailed_errors, "{json}");
                 if handling == "uncaught" {

@@ -5,6 +5,7 @@ use agent_framework_core::types::JsonMap;
 use agent_framework_monty::parts::type_stubs;
 use serde_json::{Value, json};
 
+#[expect(clippy::needless_pass_by_value, reason = "the calls are shorter")]
 fn stub(name: &str, properties: Value, required: Value) -> Tool {
     let schema = json!({"type": "object", "properties": properties, "required": required});
     Tool::with_schema(name, "", schema, |_: JsonMap, _| async { "" })

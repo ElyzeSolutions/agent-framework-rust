@@ -67,7 +67,7 @@ mod links {
             fs::remove_file(&artifact).unwrap();
             symlink(&secret, &artifact).unwrap();
         });
-        assert!(files(&contents).is_empty());
+        assert_eq!(files(&contents), []);
     }
 
     #[test]
@@ -83,7 +83,7 @@ mod links {
             fs::rename(&parent, root.join("original-sub")).unwrap();
             symlink(&outside, &parent).unwrap();
         });
-        assert!(files(&contents).is_empty());
+        assert_eq!(files(&contents), []);
     }
 
     #[test]
@@ -103,7 +103,7 @@ mod links {
             if !is_before {
                 symlink(&outside, root.join("linked")).unwrap();
             }
-            assert!(before.files("/input").unwrap().is_empty());
+            assert_eq!(before.files("/input").unwrap(), [""; 0]);
             fs::write(outside.join("existing.txt"), "modified").unwrap();
             fs::write(outside.join("created.txt"), "created").unwrap();
             fs::write(root.join("report.txt"), "legitimate").unwrap();
@@ -135,7 +135,7 @@ fn test_capture_written_files_skips_file_replaced_after_validation() {
                 fs::rename(&other, &artifact).unwrap();
             }
         });
-        assert!(contents.is_empty());
+        assert_eq!(contents, []);
     }
 }
 
@@ -147,7 +147,7 @@ fn test_capture_written_files_skips_file_removed_after_validation() {
     let contents = changed(folder.path(), &CaptureLimits::default(), || {
         fs::remove_file(&artifact).unwrap();
     });
-    assert!(contents.is_empty());
+    assert_eq!(contents, []);
 }
 
 #[test]
@@ -167,7 +167,8 @@ fn test_capture_written_files_rejects_growth_before_opening() {
 
 #[test]
 fn test_capture_written_files_bounds_reads_and_charges_actual_bytes() {
-    let cases: [(usize, usize, usize, u64, &[usize], bool); 5] = [
+    type Case = (usize, usize, usize, u64, &'static [usize], bool);
+    let cases: [Case; 5] = [
         (4, 0, 8, 8, &[0, 8], false),
         (4, 5, 4, 8, &[5], true),
         (4, 8, 1, 8, &[8], true),

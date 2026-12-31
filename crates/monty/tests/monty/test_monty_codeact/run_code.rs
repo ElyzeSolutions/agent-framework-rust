@@ -9,9 +9,8 @@ use agent_framework_monty::{Answer, HostFailure, MontyError, MontyOptions, Step}
 use agent_framework_testkit::{in_time, tool};
 use serde_json::{Value, json};
 
-use crate::common::{
-    Play, Script, add_tool, errors, execute, provider, texts, turn_of, with_tools,
-};
+use crate::common::{Play, Script, errors, execute, provider, texts, with_tools};
+use crate::helpers::{add_tool, turn_of};
 
 pub fn call(id: u32, name: &str, args: &[&str], kwargs: Value) -> Step {
     let Value::Object(kwargs) = kwargs else {

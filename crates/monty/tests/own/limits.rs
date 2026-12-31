@@ -121,7 +121,7 @@ fn an_old_file_is_no_result_when_the_first_look_was_incomplete() {
     fs::write(folder.path().join("d"), "d").unwrap();
     let written = before.written(&mounts, &CaptureLimits::default());
     // Nobody can say which file is new.
-    assert!(files(&written).is_empty());
+    assert_eq!(files(&written), []);
     assert_eq!(texts(&written).len(), 1);
 }
 

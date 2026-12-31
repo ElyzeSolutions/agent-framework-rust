@@ -278,7 +278,7 @@ async fn test_call_that_waits_too_long_for_its_turn_returns_an_error() {
     let details = errors(&waiting)[0].error_details.clone().unwrap();
     assert!(details.contains("waiting for another execute_code call"));
     release.notify_one();
-    assert!(errors(&in_time(holder).await.unwrap()).is_empty());
+    assert_eq!(errors(&in_time(holder).await.unwrap()).len(), 0);
     assert_eq!(texts(&in_time(execute(&tool, "1 + 1")).await), ["2"]);
 }
 
@@ -377,7 +377,7 @@ async fn test_typed_call_does_not_require_parameters_that_guest_code_cannot_supp
     });
     let provider: MontyCodeActProvider = provider(runtime, with_tools(vec![lookup]));
     let contents = execute(&provider.tool(), "code").await;
-    assert!(errors(&contents).is_empty());
+    assert_eq!(errors(&contents).len(), 0);
     // The tool gets its context, and the code knows nothing of it.
     assert_eq!(*calls.lock().unwrap(), [("x".to_owned(), "/1".to_owned())]);
 }

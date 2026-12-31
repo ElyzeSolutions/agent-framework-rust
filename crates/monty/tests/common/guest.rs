@@ -25,6 +25,7 @@ pub struct Guest {
 }
 
 impl Guest {
+    #[expect(clippy::needless_pass_by_value, reason = "the calls are shorter")]
     pub fn print(&self, text: impl ToString) {
         self.program.output.write(&(text.to_string() + "\n"));
     }

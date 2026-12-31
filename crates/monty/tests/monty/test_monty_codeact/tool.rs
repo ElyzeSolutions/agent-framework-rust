@@ -13,7 +13,8 @@ use agent_framework_testkit::tool;
 use serde_json::{Value, json};
 use std::sync::Arc;
 
-use crate::common::{Script, add_tool, execute, idle, mul_tool, provider, turn_of, with_tools};
+use crate::common::{Script, execute, idle, provider, with_tools};
+use crate::helpers::{add_tool, mul_tool, turn_of};
 
 fn dangerous_tool() -> Tool {
     tool("dangerous_tool", &["payload"], |values| {

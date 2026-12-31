@@ -32,6 +32,7 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+tempfile = "3"
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-testkit.workspace = true
 schemars.workspace = true

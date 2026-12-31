@@ -1,8 +1,12 @@
 //! What a caller sends to a durable agent.
 
+mod compose;
 mod format;
+mod options;
 
+pub(crate) use compose::check_can_travel;
 pub(crate) use format::write as write_format;
+pub(crate) use options::{read as read_options, write as write_options};
 
 use std::fmt;
 

@@ -1,21 +1,23 @@
 //! Writing the conversation, and the notes about messages that the agent took already.
 
 use std::collections::HashSet;
-use std::fmt::{self, Write as _};
+use std::fmt;
 
 use agent_framework_core::types::{AgentResponse, Error, JsonMap, Message, Result};
 use chrono::{DateTime, Utc};
 use serde::Deserialize as _;
 use serde_json::{Value, json};
-use sha2::{Digest as _, Sha256};
 
+use super::canonical::is_digest;
+use super::check::Instant;
+use super::identity::{raw_identity, without_raw};
 use super::json::{array, object};
 use super::shared::{has_profile, message_to_shared, usage_to_shared};
 use super::{SessionState, data};
 use crate::{RunRequest, invalid, time};
 
-const INGESTION: &str = "pythonIngestion";
-const INGESTION_PROFILE: &str = "agent-framework-python.ingestion";
+pub(super) const INGESTION: &str = "pythonIngestion";
+pub(super) const INGESTION_PROFILE: &str = "agent-framework-python.ingestion";
 
 /// The fields of the saved form. A message of the framework with one of them could change what the state says.
 const RESERVED: [&str; 7] = [
@@ -27,51 +29,6 @@ const RESERVED: [&str; 7] = [
     "pythonHistoryId",
     "pythonHistoryIdentity",
 ];
-
-/// Names a message by its content: the same message has the same name after a restart and in Python.
-///
-/// # Errors
-///
-/// The message has no JSON form.
-pub fn message_identity(message: &Message) -> Result<String> {
-    let Value::Object(message) = serde_json::to_value(message).map_err(Error::other)? else {
-        return Err(invalid("A message must be a JSON object."));
-    };
-    Ok(raw_identity(&message))
-}
-
-/// [`message_identity`] for a message in its JSON form.
-fn raw_identity(message: &JsonMap) -> String {
-    let text = canonical(&Value::Object(message.clone()));
-    hex(&Sha256::digest(text))
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(String::new(), |mut text, byte| {
-        // Writing into a text cannot fail.
-        let _ = write!(text, "{byte:02x}");
-        text
-    })
-}
-
-/// JSON without spaces and with sorted keys, for a digest.
-fn canonical(value: &Value) -> String {
-    match value {
-        Value::Object(map) => {
-            let mut fields: Vec<_> = map.iter().collect();
-            fields.sort_by_key(|(key, _)| *key);
-            let fields = fields
-                .into_iter()
-                .map(|(key, value)| format!("{}:{}", Value::from(key.as_str()), canonical(value)));
-            format!("{{{}}}", fields.collect::<Vec<_>>().join(","))
-        }
-        Value::Array(items) => {
-            let items: Vec<_> = items.iter().map(canonical).collect();
-            format!("[{}]", items.join(","))
-        }
-        other => other.to_string(),
-    }
-}
 
 /// The entry of a request. `now` is its time when the caller gave none.
 fn request_entry(
@@ -100,7 +57,7 @@ fn request_messages(request: &RunRequest) -> Result<Vec<JsonMap>> {
         for message in context {
             check_core_message(message)?;
         }
-        return Ok(context.clone());
+        return Ok(context.iter().map(without_raw).collect());
     }
     let mut message = Message::user(request.message.as_str());
     message.role = request.role.clone();
@@ -128,7 +85,8 @@ fn check_core_message(message: &JsonMap) -> Result<()> {
     ))
 }
 
-fn core_message(message: &Message) -> Result<JsonMap> {
+/// The JSON of the framework for a message.
+pub(crate) fn core_message(message: &Message) -> Result<JsonMap> {
     match serde_json::to_value(message).map_err(Error::other)? {
         Value::Object(message) => Ok(message),
         _ => Err(invalid("A message must be a JSON object.")),
@@ -137,11 +95,28 @@ fn core_message(message: &Message) -> Result<JsonMap> {
 
 /// The entry of an answer.
 fn response_entry(id: &str, response: &AgentResponse, now: DateTime<Utc>) -> Result<JsonMap> {
-    // A time of the provider that nobody can read must not lose the answer.
-    let own = response.created_at.as_deref().and_then(time::read);
-    let at = time::write(own.unwrap_or(now));
     let messages = response.messages.iter().map(core_message);
-    let mut entry = entry("response", id, &at, messages.collect::<Result<_>>()?)?;
+    let messages = messages.collect::<Result<_>>()?;
+    let at = time_of(response).unwrap_or_else(|| time::write(now));
+    let mut entry = entry("response", id, &at, messages)?;
+    add_answer(&mut entry, response)?;
+    Ok(entry)
+}
+
+/// The time that the provider gave, with all its digits. One that nobody can read is no reason to lose the answer.
+fn time_of(response: &AgentResponse) -> Option<String> {
+    let at = response.created_at.as_deref()?;
+    if Instant::read(&at.into(), "createdAt").is_ok() {
+        return Some(at.to_owned());
+    }
+    time::read(at).map(time::write)
+}
+
+/// Adds what an answer has beside its messages: its time, its token counts and its properties.
+pub(crate) fn add_answer(entry: &mut JsonMap, response: &AgentResponse) -> Result<()> {
+    if let Some(at) = time_of(response) {
+        entry.insert("createdAt".to_owned(), at.into());
+    }
     if let Some(usage) = &response.usage_details {
         let usage = serde_json::to_value(usage).map_err(Error::other)?;
         entry.insert("usage".to_owned(), usage_to_shared(&usage)?);
@@ -150,7 +125,7 @@ fn response_entry(id: &str, response: &AgentResponse, now: DateTime<Utc>) -> Res
         let properties = response.additional_properties.clone();
         entry.insert("extensionData".to_owned(), properties.into());
     }
-    Ok(entry)
+    Ok(())
 }
 
 fn entry(kind: &str, id: &str, at: &str, messages: Vec<JsonMap>) -> Result<JsonMap> {
@@ -171,8 +146,8 @@ fn entry(kind: &str, id: &str, at: &str, messages: Vec<JsonMap>) -> Result<JsonM
 #[derive(Clone, PartialEq)]
 pub struct NewMessages {
     messages: Vec<JsonMap>,
-    /// The id and the [`message_identity`] of each message with an id.
-    notes: Vec<(String, String)>,
+    /// For each message with an id: the id and the [`message_identity`].
+    notes: Vec<Option<(String, String)>>,
 }
 
 impl NewMessages {
@@ -238,6 +213,7 @@ impl SessionState {
         };
         if request.context_messages.is_none() {
             new.messages = request_messages(request)?;
+            new.notes = vec![None];
             return Ok(new);
         }
         let known = self.taken_messages()?;
@@ -248,23 +224,25 @@ impl SessionState {
                 Some(ids) => ids.get(index).map(String::as_str),
                 None => message.get("message_id").and_then(Value::as_str),
             };
+            let mut note = None;
             if let Some(id) = id.filter(|id| !id.trim().is_empty()) {
-                let note = (id.to_owned(), raw_identity(&message));
+                let own = (id.to_owned(), raw_identity(&message));
                 let is_known =
                     known
                         .and_then(|known| known.get(id))
                         .is_some_and(|known| match known {
                             Value::Array(identities) => {
-                                identities.iter().any(|known| *known == note.1)
+                                identities.iter().any(|known| *known == own.1)
                             }
                             // An older program noted only the id.
                             _ => true,
                         });
-                if is_known || !batch.insert(note.clone()) {
+                if is_known || !batch.insert(own.clone()) {
                     continue;
                 }
-                new.notes.push(note);
+                note = Some(own);
             }
+            new.notes.push(note);
             new.messages.push(message);
         }
         Ok(new)
@@ -284,7 +262,7 @@ impl SessionState {
         let entry = request_entry(request, new.messages.clone(), now)?;
         let mut state = self.clone();
         state.push(entry)?;
-        state.note(&new.notes)?;
+        state.note(new, |_| true)?;
         *self = state;
         Ok(())
     }
@@ -326,7 +304,15 @@ impl SessionState {
         ))
     }
 
-    fn note(&mut self, messages: &[(String, String)]) -> Result<()> {
+    /// Notes the messages that the agent took, so that a second delivery has no effect. `is_taken` gets the number of a message.
+    ///
+    /// # Errors
+    ///
+    /// This program cannot read the notes about the older messages.
+    pub fn note(&mut self, new: &NewMessages, is_taken: impl Fn(usize) -> bool) -> Result<()> {
+        let taken = new.notes.iter().enumerate();
+        let taken = taken.filter(|(number, _)| is_taken(*number));
+        let messages: Vec<_> = taken.filter_map(|(_, note)| note.as_ref()).collect();
         if messages.is_empty() {
             return Ok(());
         }
@@ -353,10 +339,6 @@ impl SessionState {
 fn is_identities(value: &Value) -> bool {
     let Value::Array(identities) = value else {
         return value.is_null();
-    };
-    let is_digest = |value: &Value| {
-        let hex = |byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f');
-        (value.as_str()).is_some_and(|text| text.len() == 64 && text.bytes().all(hex))
     };
     let different: HashSet<_> = identities.iter().filter_map(Value::as_str).collect();
     !identities.is_empty()

@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "Python exchanges the history provider of an agent for its own one and copies its settings. This version puts the conversation into the session, so no provider changes."
+tests = [
+  "durabletask/tests/test_history_provider_hooks.py::test_substitution_preserves_once_per_turn_metadata",
+  "durabletask/tests/test_history_provider_hooks.py::test_preserved_metadata_controls_real_core_loop_iteration_hooks",
+  "durabletask/tests/test_history_provider_hooks.py::test_custom_memory_uses_existing_inactive_primary_service_adapter",
+]

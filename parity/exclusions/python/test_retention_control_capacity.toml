@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The scheduler writes the state after the operation, so the entity never sees a write that failed. The scheduler gives the operation out again."
+tests = [
+  "durabletask/tests/test_retention_control_capacity.py::test_expiry_backend_failure_rolls_back_without_pruning",
+]

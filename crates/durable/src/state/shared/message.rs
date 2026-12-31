@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::super::json::{array, object};
-use super::{Names, content_to_core, content_to_shared, pack, unpack};
+use super::{Names, Owner, content_to_core, content_to_shared, pack, unpack};
 use crate::invalid;
 
 const NAMES: &Names = &[
@@ -31,14 +31,16 @@ pub(crate) fn message_to_shared(message: JsonMap) -> Result<JsonMap> {
 }
 
 /// The message for the framework. Its time and its unknown fields stay in the saved JSON, because a message has no place for them.
-pub(crate) fn message_to_core(message: &JsonMap) -> Result<Message> {
+pub(crate) fn message_to_core(message: &JsonMap, owner: Owner) -> Result<Message> {
     let mut target = unpack(message, NAMES)?;
     target.remove("created_at");
     let contents = match message.get("contents") {
         Some(contents) => array(contents, "contents")?,
         None => &[],
     };
-    let contents = contents.iter().map(content_to_core);
+    let contents = contents
+        .iter()
+        .map(|content| content_to_core(content, owner));
     target.insert("contents".to_owned(), contents.collect::<Result<_>>()?);
     Message::deserialize(Value::Object(target)).map_err(|error: serde_json::Error| {
         // The text of the error can have a part of the message.
@@ -48,12 +50,12 @@ pub(crate) fn message_to_core(message: &JsonMap) -> Result<Message> {
 }
 
 /// The messages of an entry or an answer.
-pub(crate) fn messages_to_core(owner: &JsonMap) -> Result<Vec<Message>> {
-    let messages = match owner.get("messages") {
+pub(crate) fn messages_to_core(parent: &JsonMap, owner: Owner) -> Result<Vec<Message>> {
+    let messages = match parent.get("messages") {
         Some(messages) => array(messages, "messages")?,
         None => &[],
     };
     (messages.iter())
-        .map(|message| message_to_core(object(message, "message")?))
+        .map(|message| message_to_core(object(message, "message")?, owner))
         .collect()
 }

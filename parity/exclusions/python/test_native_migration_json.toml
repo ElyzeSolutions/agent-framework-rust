@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test is about the Python object that turns JSON into Python classes. The framework in Rust gives and takes JSON values, and no name in them has a meaning."
+tests = [
+  "durabletask/tests/test_native_migration_json.py::test_migration_shaped_business_input_keeps_normal_decoding",
+]

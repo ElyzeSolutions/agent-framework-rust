@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::super::check::check_response;
 use super::message::{message_to_shared, messages_to_core};
-use super::{Names, has_profile, pack, unpack, usage_to_core, usage_to_shared};
+use super::{Names, Owner, has_profile, pack, unpack, usage_to_core, usage_to_shared};
 use crate::invalid;
 
 const TOKEN_ENCODING: &str = "pythonContinuationEncoding";
@@ -165,7 +165,7 @@ impl StoredResponse {
         let mut response = AgentResponse::deserialize(Value::Object(core)).map_err(|error| {
             invalid("A stored answer has no form that this program can read.").with_source(error)
         })?;
-        response.messages = messages_to_core(&self.0)?;
+        response.messages = messages_to_core(&self.0, Owner::Answer)?;
         if let Token::Ours(token) = self.token()? {
             response.continuation_token = Some(ContinuationToken(token));
         }

@@ -15,6 +15,8 @@ pub struct JournalObserver {
     session: Session,
     /// The model gave an answer without calls.
     is_answered: AtomicBool,
+    /// A note was not saved.
+    is_broken: AtomicBool,
     /// The observer of the program. It sees an event after the note about it.
     next: Option<Arc<dyn RunObserver>>,
 }
@@ -31,8 +33,15 @@ impl JournalObserver {
             journal,
             session,
             is_answered: AtomicBool::new(false),
+            is_broken: AtomicBool::new(false),
             next,
         }
+    }
+
+    /// True when the run stopped because a note was not saved. Such a run did not fail: another worker can go on with it.
+    #[must_use]
+    pub fn is_broken(&self) -> bool {
+        self.is_broken.load(Ordering::Acquire)
     }
 
     async fn note(&self, event: &RunEvent) -> Verdict {
@@ -58,7 +67,10 @@ impl JournalObserver {
         }
         match self.journal.save(&self.session).await {
             Ok(()) => Verdict::Continue,
-            Err(error) => Verdict::Stop(error),
+            Err(error) => {
+                self.is_broken.store(true, Ordering::Release);
+                Verdict::Stop(error)
+            }
         }
     }
 }

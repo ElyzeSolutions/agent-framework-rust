@@ -20,6 +20,9 @@ use std::fmt;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use chrono::{DateTime, Utc};
+use serde_json::Value;
+
+pub(crate) use groups::calls;
 
 use crate::invalid;
 use crate::state::SessionState;
@@ -200,6 +203,22 @@ pub struct StateCapacityError {
 }
 
 impl StateCapacityError {
+    /// Refuses a state above the budget when nothing in it may go.
+    pub(crate) fn check(state: &SessionState, budget: u64) -> Result<()> {
+        let text = Value::Object(state.json().clone()).to_string();
+        let size = u64::try_from(text.len()).unwrap_or(u64::MAX);
+        if size <= budget {
+            return Ok(());
+        }
+        Err(Self {
+            size,
+            budget,
+            floor: size,
+            target: budget,
+        }
+        .into())
+    }
+
     /// Finds it behind an error of the framework.
     #[must_use]
     pub fn of(error: &Error) -> Option<&Self> {

@@ -1,6 +1,7 @@
 //! An answer in the form that all languages share.
 
 mod contents;
+mod instances;
 mod tokens;
 
 use agent_framework_core::types::{AgentResponse, Content, Message, Role};

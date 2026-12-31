@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test checks the count of warnings when a listener fails. The test `test_callback_warnings_sanitize_only_pydantic_failures` checks the same here, and the text of the error is not in the log."
+tests = [
+  "durabletask/tests/test_callback_raw_isolation.py::test_callback_exceptions_are_logged_once_per_notification_without_escaping",
+]

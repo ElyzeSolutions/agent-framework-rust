@@ -1,0 +1,27 @@
+[[exclude]]
+reason = "This version reads the older schema and has no writer for it."
+tests = [
+  "durabletask/tests/test_state_reader.py::test_legacy_state_writer_rejects_invalid_usage",
+]
+
+[[exclude]]
+reason = "No function sets these counters. The tests about reading check the same limits."
+tests = [
+  "durabletask/tests/test_state_reader.py::test_canonical_counter_writers_reject_invalid_values",
+]
+
+[[exclude]]
+reason = "The JSON library reads a number with a point or an exponent as a 64-bit float, so the digits that Python checks are gone. The list of differences names it."
+tests = [
+  "durabletask/tests/test_state_reader.py::test_json_counter_lexemes_are_checked_before_float_rounding",
+]
+
+[[exclude]]
+reason = "The types of the interface make this impossible: a time has a zone, a value is JSON, and a caller always gives the time."
+tests = [
+  "durabletask/tests/test_state_reader.py::test_default_clock_is_current_utc",
+  "durabletask/tests/test_state_reader.py::test_naive_expiry_clock_is_rejected",
+  "durabletask/tests/test_state_reader.py::test_view_has_no_public_mutable_state",
+  "durabletask/tests/test_state_reader.py::test_non_json_opaque_values_are_rejected",
+  "durabletask/tests/test_state_reader.py::test_cyclic_opaque_values_are_rejected_before_deepcopy",
+]

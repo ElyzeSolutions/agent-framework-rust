@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "Python wraps the compaction of an agent. This version puts the conversation into the session, so nothing needs a wrapper."
+tests = [
+  "durabletask/tests/test_compaction_ownership.py::test_service_owned_external_primary_suppresses_only_matching_after_compaction",
+  "durabletask/tests/test_compaction_ownership.py::test_ensure_durable_history_wraps_compaction_hooks_with_unique_internal_ids",
+  "durabletask/tests/test_compaction_ownership.py::test_ensure_durable_history_is_idempotent_without_mutating_the_original_agent",
+]

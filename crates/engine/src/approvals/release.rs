@@ -9,6 +9,7 @@ use super::rewrite::Rewrite;
 use super::store::{Held, store_more_requests};
 use crate::RunEnd;
 use crate::batch::classify::{Sorted, approval_request, classify, find, pause};
+use crate::batch::gates::ask_released;
 use crate::batch::result::NoResult;
 use crate::batch::{Done, Executable, Slot, Step, result};
 use crate::contents::{give_id, name_of};
@@ -252,7 +253,7 @@ impl Run {
             .as_ref()
             .is_some_and(|tool| matches!(tool.runner(), ToolRunner::Host));
         if host_tool.is_some() || is_for_host {
-            return Step::Show(pause(call));
+            return ask_released(&call, self, approval).unwrap_or_else(|| Step::Show(pause(call)));
         }
         Step::Run(Executable {
             call,

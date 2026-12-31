@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod continues;
+mod host_tools;
 mod inner_agents;
 mod labeler;
 mod lost_labels;

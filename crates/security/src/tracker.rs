@@ -139,7 +139,7 @@ impl LabelTracker {
     }
 
     /// Looks at the call, and publishes what the policy and the tool need. The answer is the label of a result without a claim.
-    fn prepare(&self, call: &mut ToolCall) -> Result<(Arc<Preflight>, Label), Error> {
+    pub(crate) fn prepare(&self, call: &mut ToolCall) -> Result<(Arc<Preflight>, Label), Error> {
         let scope = self.scope_of(call);
         let tool = call.tool().clone();
         let policy = ToolPolicy::of(&tool, self.confidentiality);

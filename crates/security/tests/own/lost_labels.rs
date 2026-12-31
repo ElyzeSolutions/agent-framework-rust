@@ -342,7 +342,6 @@ async fn the_span_of_a_tool_does_not_show_an_error_about_a_hidden_argument() {
 
 /// The model gives data of a stranger to a tool that the caller runs. The tool has the same policy as one of the program.
 #[tokio::test]
-#[ignore = "L9: the policy does not see a call for the caller"]
 async fn the_policy_of_a_tool_of_the_caller_counts() {
     let sink = Tool::declaration("send", "", json!({"type": "object"}));
     let policy = json!({"max_allowed_confidentiality": "public", "accepts_untrusted": false});

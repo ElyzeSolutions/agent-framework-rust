@@ -33,6 +33,7 @@ impl fmt::Debug for dyn HiddenArguments {
 pub struct ToolCall {
     tool: Tool,
     is_approved: bool,
+    is_for_host: bool,
     request_id: Option<String>,
     /// The arguments. The check of the schema comes after all middleware, so a middleware can repair them. When a person approved
     /// the call, a change of the arguments needs a new approval.
@@ -58,6 +59,7 @@ impl ToolCall {
         Self {
             tool,
             is_approved: false,
+            is_for_host: false,
             request_id: None,
             arguments,
             output: None,
@@ -81,6 +83,13 @@ impl ToolCall {
         self
     }
 
+    /// Says that the caller runs this call, and not the loop. Only a gate sees such a call.
+    #[must_use]
+    pub fn for_host(mut self) -> Self {
+        self.is_for_host = true;
+        self
+    }
+
     /// The tool.
     #[must_use]
     pub fn tool(&self) -> &Tool {
@@ -91,6 +100,12 @@ impl ToolCall {
     #[must_use]
     pub fn is_approved(&self) -> bool {
         self.is_approved
+    }
+
+    /// True when the caller runs this call. No middleware is around it.
+    #[must_use]
+    pub fn is_for_host(&self) -> bool {
+        self.is_for_host
     }
 
     /// The id of the request that a person answered with yes. It comes from the record of the session and not from the answer, so

@@ -12,14 +12,14 @@ use super::history::{Kind, Turn, approval_questions};
 use super::input::{other_answers, read_turn};
 use super::permits::Permits;
 use super::session::RunSession;
-use super::work::{Work, open_thread, result_event, result_message};
+use super::work::{Work, join_questions, open_thread, result_event, result_message};
 use super::{AgUiAgent, RunContext, cleaning, confirm, follow, legacy, record, shared_state};
 use crate::approvals::ApprovalThread;
 use crate::ids::new_id;
 use crate::json::{is_filled, result_text};
 use crate::protocol::{Event, EventKind, RunInput};
 use crate::resume::{ResumeProblem, read_answers};
-use crate::snapshots::{ThreadSession, place_results, session_id};
+use crate::snapshots::{ThreadSession, place_results, question_id, session_id};
 use crate::tools::{run_tools, tools_from_json};
 
 fn given(id: Option<&String>) -> Option<&str> {
@@ -63,7 +63,7 @@ pub(super) async fn run(
         }
     };
     // From here on, each way out gives the permissions back.
-    let (permits, responses) = hold(&work, &answered);
+    let (permits, mut responses) = hold(&work, &answered);
     let others = other_answers(answers.as_ref(), &answered.handled);
     if !answered.results.is_empty() && responses.is_empty() && others.is_empty() {
         // The same answer came a second time. The call has run, so only its result goes out again.
@@ -114,10 +114,10 @@ pub(super) async fn run(
         return Ok(());
     }
     if work.has_safe_points() && (!answered.results.is_empty() || !gone.is_empty()) {
-        work.save(&session, before.clone(), &state, questions.clone())
-            .await;
+        let questions = join_questions(&questions, &unused_questions(&work, &permits));
+        work.save(&session, before.clone(), &state, questions).await;
     }
-    record::write_questions(&session.session, &answered.verdicts)?;
+    responses.extend(write_answers(&work, &session, &answered, &permits)?);
     messages.extend(record::answer_message(responses));
     let task = Task {
         messages: shared_state::add_state(messages, &state, &options.state_schema),
@@ -270,6 +270,34 @@ fn open_questions(work: &Work, gone: &BTreeSet<String>) -> Vec<JsonMap> {
         return Vec::new();
     }
     work.snapshots.interrupts_without(gone)
+}
+
+/// The stored questions that got a yes. The calls have not run yet. When the run fails before that, the questions are still there.
+fn unused_questions(work: &Work, permits: &Permits) -> Vec<JsonMap> {
+    let mut stored = work.snapshots.interrupts_without(&BTreeSet::new());
+    stored.retain(|question| question_id(question).is_some_and(|id| permits.has_question(&id)));
+    stored
+}
+
+/// Writes the answered questions into the session. Gives the answers that the agent still misses from earlier tries.
+fn write_answers(
+    work: &Work,
+    session: &RunSession,
+    answered: &Answered,
+    permits: &Permits,
+) -> Result<Vec<Content>> {
+    let (session, verdicts) = (&session.session, &answered.verdicts);
+    if verdicts.is_empty() {
+        return Ok(Vec::new());
+    }
+    record::write_questions(session, verdicts)?;
+    let store = &work.agent.0.approvals;
+    let missed = record::leftovers(session, store, &work.thread, verdicts)?;
+    let missed = missed.iter().map(|verdict| {
+        permits.refuse(verdict.approval.occurrence_id());
+        record::response(verdict)
+    });
+    Ok(missed.collect())
 }
 
 /// Does this program have the code of the tool?

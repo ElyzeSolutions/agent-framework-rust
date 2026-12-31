@@ -12,6 +12,7 @@ mod run;
 mod site;
 mod snapshots;
 mod stream;
+mod talk;
 mod values;
 
 pub use agent_framework_ag_ui::{
@@ -32,4 +33,5 @@ pub use serde_json::{Value, json};
 pub use site::*;
 pub use snapshots::*;
 pub use stream::*;
+pub use talk::*;
 pub use values::*;

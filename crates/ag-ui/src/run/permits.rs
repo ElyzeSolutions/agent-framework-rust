@@ -13,6 +13,7 @@ use crate::approvals::{Approval, ApprovalOwner, ApprovalStatus, ApprovalStore, P
 /// One permission, and the ids under which the agent knows its call.
 struct Held {
     permit: Permit,
+    question: String,
     occurrence: String,
     call_id: String,
     /// The decision, as the agent got it.
@@ -89,6 +90,7 @@ impl Permits {
             .is_some_and(|it| it.approved);
         lock(&self.0.open).push(Held {
             permit,
+            question: approval.active_id.clone(),
             occurrence: approval.occurrence_id().to_owned(),
             call_id: approval.question.call_id.clone(),
             response,
@@ -96,6 +98,11 @@ impl Permits {
             is_kept,
             is_paused: false,
         });
+    }
+
+    /// Is there a permission from the answer to this question?
+    pub(super) fn has_question(&self, id: &str) -> bool {
+        lock(&self.0.open).iter().any(|held| held.question == id)
     }
 
     /// Remembers a call that a person refused. Its result is for the model, not for the screen.
@@ -289,29 +296,29 @@ impl Shared {
                 (held.permit.clone(), id.unwrap_or_default(), must_have_run)
             })
             .collect();
-        for (permit, response_id, must_have_run) in open {
+        let is_claimed = |permit: &Permit| {
             let status = self.store.get(permit.approval).map(|it| it.status);
-            if status != Some(ApprovalStatus::Claimed) {
+            status == Some(ApprovalStatus::Claimed)
+        };
+        // First all calls of this server: when one did not run, no other decision may be used up.
+        let open = open.into_iter().filter(|(permit, ..)| is_claimed(permit));
+        let open: Vec<_> = open.collect();
+        if open.iter().any(|(permit, _, must_have_run)| {
+            *must_have_run && permit.owner == ApprovalOwner::Local
+        }) {
+            lock(&self.seen).is_disabled = true;
+            let text = "Function invocation is disabled; the approved tool did not run.";
+            return Err(Error::new(ErrorKind::AgentInvalidRequest, text));
+        }
+        for (permit, response_id, _) in open {
+            if permit.owner != ApprovalOwner::Hosted {
                 continue;
             }
-            match permit.owner {
-                ApprovalOwner::Hosted => {
-                    let contents = context
-                        .request
-                        .messages
-                        .visible()
-                        .flat_map(|it| &it.contents);
-                    let mut sent = contents.filter_map(Content::as_approval_response);
-                    if sent.any(|response| response.id == response_id) {
-                        self.store.begin(&permit, ApprovalOwner::Hosted)?;
-                    }
-                }
-                ApprovalOwner::Local if must_have_run => {
-                    lock(&self.seen).is_disabled = true;
-                    let text = "Function invocation is disabled; the approved tool did not run.";
-                    return Err(Error::new(ErrorKind::AgentInvalidRequest, text));
-                }
-                _ => {}
+            let messages = context.request.messages.visible();
+            let contents = messages.flat_map(|it| &it.contents);
+            let mut sent = contents.filter_map(Content::as_approval_response);
+            if sent.any(|response| response.id == response_id) {
+                self.store.begin(&permit, ApprovalOwner::Hosted)?;
             }
         }
         Ok(())

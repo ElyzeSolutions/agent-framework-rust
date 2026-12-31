@@ -2,6 +2,7 @@ use std::net::IpAddr;
 
 use agent_framework_core::Environment;
 use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_durable::names::public_request_id;
 use agent_framework_durable::workflow::WorkflowPlace;
 
 use crate::routes::{RoutePrefix, WorkflowRoutes};
@@ -105,7 +106,7 @@ impl WorkflowLinks {
     ///
     /// As [`Self::base_url`].
     pub fn respond(&self, request: &str) -> Result<String> {
-        let request = format!("{}{request}", self.path);
+        let request = format!("{}{}", self.path, public_request_id(request));
         Ok(self.routes()?.respond(&self.instance, &request))
     }
 

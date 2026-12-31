@@ -16,8 +16,12 @@ fn max_supersteps_can_be_configured() {
     assert_eq!(build.build().unwrap().max_iterations(), 3);
 }
 
-fn add(tasks: &mut Tasks, make: fn() -> Workflow) {
-    let workflow = DurableWorkflow::new(move || Ok(make())).unwrap();
+fn add(tasks: &mut Tasks, make: fn() -> Workflow, names: &[&str]) {
+    let mut workflow = DurableWorkflow::new(move || Ok(make())).unwrap();
+    // .NET sees that it is the same object. Here each call makes a new one, so the author says it.
+    for name in names {
+        workflow = workflow.sharing(*name);
+    }
     workflow.register(tasks).unwrap();
 }
 
@@ -35,20 +39,20 @@ fn outer() -> Workflow {
 #[test]
 fn add_workflow_is_idempotent_for_same_instance() {
     let mut tasks = Tasks::new();
-    add(&mut tasks, inner);
-    add(&mut tasks, inner);
+    add(&mut tasks, inner, &[]);
+    add(&mut tasks, inner, &["SharedSub"]);
 }
 
 #[test]
 fn add_workflow_allows_sub_workflow_that_is_also_registered_explicitly() {
     let mut tasks = Tasks::new();
-    add(&mut tasks, inner);
-    add(&mut tasks, outer);
-    add(&mut tasks, outer);
+    add(&mut tasks, inner, &[]);
+    add(&mut tasks, outer, &["SharedSub"]);
+    add(&mut tasks, outer, &["SharedSub", "Parent"]);
     // The other order is right, too.
     let mut tasks = Tasks::new();
-    add(&mut tasks, outer);
-    add(&mut tasks, inner);
+    add(&mut tasks, outer, &[]);
+    add(&mut tasks, inner, &["SharedSub"]);
 }
 
 #[test]

@@ -2300,14 +2300,22 @@ framework, so a .NET program cannot read it.
   replay, so they must always give the same result and must not wait.
 - The program gives a function that builds the workflow, and each step gets a new one. A step refuses a workflow that another step had,
   because an executor can keep values of another person. Python shares one workflow between all runs of a worker.
-- All names of a workflow are checked before the first one goes to the worker. Two workflows can share an inner workflow or two names of
-  one agent only when the settings of the agents are the same.
+- All names of a workflow are checked before the first one goes to the worker. One inner workflow can stand at several places. Two
+  different ones with the same name are an error, also when their graphs are equal, as in Python: the scheduler finds the code by the
+  name. A function that builds a workflow makes a different one each time. So when two outer workflows on one worker have the same one
+  inside, the second one says it with `DurableWorkflow::sharing`. In Python both have the same object.
 - `WorkflowClient` always has the name of its workflow, and refuses a wrong name when it is made. In Python the name can be missing, or
   each call can give another one. An unknown run is an error for `outputs` and `stream`.
 - The rules for the id of a run count for each scheduler. Python checks them only for the Durable Task Scheduler.
 - The scheduler takes only events with a short and plain name. The answer to a request with another id, for example with a `/`, a space
   or more than 100 characters, goes under a name made from the hash of the id. Python sends the id itself, and the scheduler refuses it.
-- Two requests with the same id in one run get different ids: the second one ends with `#2`.
+- Two requests with the same id in one run get different ids: the second one ends with `#2`. The events, the status and `requests` all show
+  the id that `answer` needs.
+- The id `sub~0~approve` always means the request `approve` of the first run inside of the executor `sub`. A client sees an own request
+  whose id has a `~` with a double one, `sub~~0~~approve`. An id that begins with `dafxrq_v1_`, or that has more than 512 bytes, becomes a
+  hash. `WorkflowPlace::request_id` and `names::public_request_id` give this form. In Python the own request and the one of the child have
+  the same id. No published version had other ids. A run of an older development version that waits for a request with such an id cannot
+  take the answer any more: end it and start it again. All other runs go on.
 - The status has the open requests as a list, and events without the data of an executor. It has at most 512 KiB; older events go away, and
   a reader that missed some gets a warning with their number. The outputs of the run are always complete.
 - The status is `running` as long as a step works, also when a question is open, and `waiting_for_human_input` after that.
@@ -2330,7 +2338,10 @@ framework, so a .NET program cannot read it.
   inner workflows, and at last the outputs or the error. Python has only the events.
 - The result of a run has its outputs and not all its events, as in Python. The status keeps the last events. When a reader comes too late,
   it gets a warning with the number of lost events. .NET keeps all events in the result.
-- Open requests count in the 512 KiB of the status, so events make room for them. In Python they come on top.
+- Open requests count in the 512 KiB of the status, so events make room for them. In Python they come on top. When the requests alone are
+  too large, the largest ones have `CutData` in the place of their question: its type, its size and the first 200 characters of a text.
+  The run still has the whole question and takes the answer. The status shows how many requests or inner runs have no room at all, and
+  they come back when others are done. `DurableWorkflow::with_status_limit` sets another limit.
 - An unknown instance is an error of the stream. .NET gives an empty stream, and Python waits.
 - `Context::halt` ends a durable run after its round, as in .NET, also from an inner workflow. The outputs of the round count, and an open
   request closes. An inner run that still works goes on alone, because an orchestration cannot stop another one.
@@ -2492,8 +2503,9 @@ framework, so a .NET program cannot read it.
 - An answer to a question that the run did not ask yet waits for the question, as in Python. .NET refuses it. An answer after the end
   has the status 409, as in Python. .NET has 400.
 - The status and the answer to a question are always JSON. Only the start gives a text to a caller that wants one.
-- A status shows no events, because the host refuses more than 16 KB. An approval in it says which arguments the program sets, and does
-  not show what the model wrote there.
+- A status shows no events, because the host ends a run whose status has more than 16 KiB in UTF-16. When the open questions are larger,
+  the status keeps their ids and cuts their data (`CutData`), so a caller can still answer. In Python the run fails. An approval in the
+  status says which arguments the program sets, and does not show what the model wrote there.
 - The agents of a workflow have no route and no tool, and `health` does not name them. `AppSettings::workflow_agents` and
   `WorkflowOptions::configure` have their durable settings.
 - A workflow is a tool of the MCP server only with `WorkflowOptions::mcp_tool`. When the time is over, for example because a person must

@@ -207,14 +207,15 @@ mod test_subworkflow_registration {
     #[test]
     fn test_cross_registration_nested_collision_is_atomic() {
         let mut tasks = Tasks::new();
-        let first = outer("first", &[("sub", workflow("shared", "agent_node"))]);
+        let shared = workflow("shared", "agent_node");
+        let first = outer("first", &[("sub", shared.clone())]);
         configure(&mut tasks, &first).unwrap();
         let before = tasks.names();
         let second = outer("second", &[("sub", workflow("shared", "other_node"))]);
         let error = configure(&mut tasks, &second).unwrap_err();
         assert!(error.contains("dafx-shared"), "{error}");
         assert_eq!(tasks.names(), before);
-        let second = outer("second", &[("sub", workflow("shared", "agent_node"))]);
+        let second = outer("second", &[("sub", shared)]);
         configure(&mut tasks, &second).unwrap();
         assert_eq!(runs(&tasks), ["dafx-first", "dafx-second", "dafx-shared"]);
     }

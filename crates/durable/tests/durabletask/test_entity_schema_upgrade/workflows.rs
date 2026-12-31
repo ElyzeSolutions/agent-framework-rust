@@ -10,12 +10,12 @@ use crate::registered::{outer, runs, steps};
 use agent_framework_testkit::{FakeClient, say};
 
 /// A worker that goes on with the old runs, and gives new runs a name of the second generation.
-fn both(make: impl Fn() -> Workflow + Clone + Send + Sync + 'static) -> Tasks {
+fn both(make: impl Fn() -> Workflow + Send + Sync + 'static) -> Tasks {
     let mut tasks = Tasks::new();
+    let workflow = DurableWorkflow::new(move || Ok(make())).unwrap();
     for address in [AddressVersion::V1, AddressVersion::V2] {
-        let make = make.clone();
-        let workflow = DurableWorkflow::new(move || Ok(make())).unwrap();
-        workflow.with_address(address).register(&mut tasks).unwrap();
+        let workflow = workflow.clone().with_address(address);
+        workflow.register(&mut tasks).unwrap();
     }
     tasks
 }

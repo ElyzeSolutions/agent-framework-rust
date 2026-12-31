@@ -17,6 +17,17 @@ pub(super) struct Part {
     pub(super) version: String,
     pub(super) steps: Vec<(String, ExecutorStep)>,
     pub(super) agents: Vec<DurableAgent>,
+    /// The author says that the worker can have it from another workflow.
+    pub(super) is_shared: bool,
+}
+
+impl Part {
+    /// True when the worker has this workflow. An equal graph is no proof, because the executors can have other code.
+    fn is_of(&self, known: &Workflow) -> bool {
+        let is_equal = || known.signature_hash() == self.workflow.signature_hash();
+        known.is_same(&self.workflow)
+            || (self.is_shared && known.name() == self.workflow.name() && is_equal())
+    }
 }
 
 /// The names that have an owner. The scheduler does not look at their case.
@@ -52,13 +63,23 @@ impl Taken {
             }
         }
         part.agents = new;
-        let signature = part.workflow.signature_hash();
-        if tasks.has_same(&part.orchestration, &part.version, signature)? {
-            return Ok(None);
+        if let Some(known) = tasks.workflow(&part.orchestration, &part.version) {
+            if part.is_of(known) {
+                return Ok(None);
+            }
+            return Err(invalid(format!(
+                "The worker has another workflow with the name '{}' ('{}'). The scheduler finds a workflow by its name, so give one of them another name. When both come from the same code, say so with `DurableWorkflow::sharing`.",
+                part.workflow.name(),
+                part.orchestration
+            )));
         }
         // The name of a step has no generation, so both generations of a workflow use the same ones.
-        let is_new = |name: &str| !tasks.has_step(name, &part.version, signature);
-        part.steps.retain(|(name, _)| is_new(name));
+        let mut steps = std::mem::take(&mut part.steps);
+        steps.retain(|(name, _)| {
+            let known = tasks.owner_of_step(name, &part.version);
+            !known.is_some_and(|known| part.is_of(known))
+        });
+        part.steps = steps;
         for (name, _) in &part.steps {
             let key = (name.to_lowercase(), part.version.clone());
             if !self.activities.insert(key) {

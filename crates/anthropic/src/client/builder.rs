@@ -189,8 +189,7 @@ impl Common {
             provider: found.provider.into(),
             model: self.model.clone(),
             server_address: transport.server_address().map(str::to_owned),
-            stores_by_default: false,
-            continuation_options: &[],
+            ..ClientInfo::default()
         };
         let service = Service {
             provider: found.provider,

@@ -1,0 +1,168 @@
+//! What the client sends, and to which address.
+
+use std::time::{Duration, Instant};
+
+use agent_framework_core::types::{Content, ErrorKind, Message};
+use agent_framework_core::{ChatOptions, ChatRequest, Environment, ResponseFormat, ToolChoice};
+use agent_framework_mistral::MistralChatClientBuilder;
+use http::StatusCode;
+use http::header::{AUTHORIZATION, HeaderMap, HeaderValue};
+use serde_json::{Value, json};
+
+use crate::logs::logs_of;
+use crate::service::{
+    Answer, Server, assistant, body, builder, client_of, get_weather, hello, messages, open, say,
+    send, stream_answer, with_tools,
+};
+
+#[test]
+fn a_wrong_address_is_refused_without_repeating_it() {
+    for url in [
+        "api.mistral.ai",
+        "https://user:se-cret@api.mistral.ai",
+        "https://api.mistral.ai/?key=se-cret",
+    ] {
+        let error = builder().api_key("k").server_url(url).build().unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        assert!(!error.message().contains("se-cret"));
+    }
+    let client = builder()
+        .api_key("k")
+        .server_url("https://eu.example/mistral/");
+    let client = client
+        .connect_with(|_| Ok(Server::default()))
+        .build()
+        .unwrap();
+    assert_eq!(client.service_url(), "https://eu.example/mistral");
+}
+
+/// The value of the header with the login.
+fn login(builder: MistralChatClientBuilder) -> HeaderValue {
+    let server = Server::new([stream_answer([])]);
+    let transport = server.clone();
+    let client = builder
+        .connect_with(move |_| Ok(transport))
+        .build()
+        .unwrap();
+    send(&client, hello(ChatOptions::default())).unwrap();
+    server.request().headers[AUTHORIZATION].clone()
+}
+
+#[test]
+fn a_key_is_a_header_and_never_a_text_for_people() {
+    let environment = Environment::empty().with("MISTRAL_API_KEY", "se-cret");
+    let from_environment = || builder().environment(environment.clone());
+    let key = login(from_environment());
+    assert_eq!(key, "Bearer se-cret");
+    assert!(key.is_sensitive());
+    assert_eq!(login(from_environment().api_key("other")), "Bearer other");
+    let own = HeaderMap::from_iter([(AUTHORIZATION, HeaderValue::from_static("Basic x"))]);
+    assert_eq!(login(builder().headers(own)), "Basic x");
+
+    let ((), logs) = logs_of(|| {
+        let server = Server::new([Answer::Body(StatusCode::UNAUTHORIZED, "no".into())]);
+        let client = from_environment()
+            .connect_with(move |_| Ok(server))
+            .build()
+            .unwrap();
+        let error = send(&client, hello(ChatOptions::default())).unwrap_err();
+        assert!(!format!("{client:?} {error:?} {error}").contains("se-cret"));
+    });
+    assert!(!logs.concat().contains("se-cret"));
+}
+
+#[test]
+fn an_option_that_would_do_nothing_is_refused() {
+    let user = ChatOptions {
+        user: Some("u".into()),
+        ..ChatOptions::default()
+    };
+    for (name, options) in [
+        ("user", user),
+        ("safe_promt", open(json!({"safe_promt": true}))),
+    ] {
+        let error = body(options).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::ChatClientInvalidRequest);
+        assert!(error.message().contains(name));
+    }
+    let nothing = body(open(json!({"top_k": null}))).unwrap();
+    assert_eq!(nothing.get("top_k"), None);
+}
+
+#[test]
+fn only_allowed_tools_go_to_the_service() {
+    let options = |names: &[&str]| ChatOptions {
+        tool_choice: Some(ToolChoice::REQUIRED.only(names.iter().copied())),
+        ..with_tools(vec![get_weather()])
+    };
+    let one = body(options(&["get_weather"])).unwrap();
+    assert_eq!(one["tools"].as_array().unwrap().len(), 1);
+    assert_eq!(one["tool_choice"], "required");
+    assert_eq!(body(options(&["other"])).unwrap().get("tools"), None);
+}
+
+/// Mistral refuses a message without a text and a call.
+#[test]
+fn a_message_with_only_a_thought_is_left_out() {
+    let sent = messages(vec![
+        Message::user("one"),
+        assistant(vec![Content::reasoning("Hm.")]),
+        Message::user("two"),
+    ]);
+    let user = |text: &str| json!({"role": "user", "content": text});
+    assert_eq!(sent, [user("one"), user("two")]);
+}
+
+/// Python makes the same ids, so a conversation can go on in the other language.
+#[test]
+fn an_id_of_another_provider_becomes_the_same_as_in_python() {
+    for (id, expected) in [("call_abc-123-too-long", "826e107d2"), ("", "e3b0c4429")] {
+        let sent = messages(vec![assistant(vec![Content::function_call(id, "f", "{}")])]);
+        assert_eq!(sent[0]["tool_calls"][0]["id"], expected);
+    }
+}
+
+#[test]
+fn a_schema_can_stand_beside_its_type() {
+    let format = json!({"type": "json_schema", "name": "x", "schema": {"type": "object"}});
+    let Value::Object(format) = format else {
+        panic!("a map");
+    };
+    let options = ChatOptions {
+        response_format: Some(ResponseFormat::Other(format)),
+        ..ChatOptions::default()
+    };
+    let expected = json!({"name": "x", "schema": {"type": "object"}});
+    let sent = &body(options).unwrap()["response_format"];
+    assert_eq!(
+        *sent,
+        json!({"type": "json_schema", "json_schema": expected})
+    );
+}
+
+#[test]
+fn a_file_that_mistral_does_not_get_is_in_the_log_without_its_address() {
+    let sound = Content::uri("https://example.com/a.mp3?sig=1", Some("audio/mpeg")).unwrap();
+    let message = Message::new("user".into(), vec![Content::text("Listen"), sound]);
+    let (sent, logs) = logs_of(|| messages(vec![message]));
+    assert_eq!(sent, [json!({"role": "user", "content": "Listen"})]);
+    assert!(logs.concat().contains("WARN") && !logs.concat().contains("sig="));
+}
+
+#[test]
+fn a_very_long_conversation_takes_linear_time() {
+    let start = Instant::now();
+    let mut all = Vec::new();
+    for turn in 0..10_000 {
+        let id = format!("call-{turn}");
+        all.push(Message::user("Go on"));
+        all.push(assistant(vec![Content::function_call(&id, "f", "{}")]));
+        all.push(Message::tool(vec![Content::function_result(&id, "done")]));
+    }
+    let request = ChatRequest::new(all, ChatOptions::default());
+    let body = client_of(&Server::whole(say("x")))
+        .prepare(&request)
+        .unwrap();
+    assert_eq!(body["messages"].as_array().unwrap().len(), 30_000);
+    assert!(start.elapsed() < Duration::from_secs(15));
+}

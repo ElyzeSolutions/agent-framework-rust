@@ -18,6 +18,7 @@ agent-framework-rust-engine = { path = "crates/engine", version = "0.1.0" }
 agent-framework-rust-evaluation = { path = "crates/evaluation", version = "0.1.0" }
 agent-framework-rust-gemini = { path = "crates/gemini", version = "0.1.0" }
 agent-framework-rust-harness = { path = "crates/harness", version = "0.1.0" }
+agent-framework-rust-mistral = { path = "crates/mistral", version = "0.1.0" }
 agent-framework-rust-ollama = { path = "crates/ollama", version = "0.1.0" }
 agent-framework-rust-openai = { path = "crates/openai", version = "0.1.0" }
 agent-framework-rust-testkit = { path = "crates/testkit" }

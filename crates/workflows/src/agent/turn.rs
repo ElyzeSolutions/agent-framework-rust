@@ -56,7 +56,7 @@ impl AgentHost {
         }
         let session = shared.memory().session.clone();
         let mut request = RunRequest::new(input);
-        request.options = ctx.agent_options(&*self.agent);
+        request.options = ctx.agent_options(&*shared.agent);
         request.options.tools.extend(ctx.tools().iter().cloned());
         request.values = ctx.values()?;
         request.delivery = if ctx.is_streaming() {

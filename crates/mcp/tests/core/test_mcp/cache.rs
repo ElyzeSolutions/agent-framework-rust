@@ -215,3 +215,31 @@ fn stream(id: &Value) -> crate::support::http::Response {
     }
     response
 }
+
+#[tokio::test]
+async fn test_tool_catalog_cache_reuses_only_first_page() {
+    let remote = speak(false, json!({"tools": {}}), |request| {
+        match request.body["params"]["cursor"].as_str() {
+            None => {
+                let mut page = page("tools", &["first"], 60_000);
+                page["nextCursor"] = "second".into();
+                page
+            }
+            Some(_) => page("tools", &["second"], 60_000),
+        }
+    })
+    .await;
+    let (server, values) = (server(&remote), Values::new());
+    server.connect(&values).await.unwrap();
+    server.reload(&values).await.unwrap();
+    let calls = remote.calls("tools/list");
+    let cursors = calls
+        .iter()
+        .map(|call| call.body["params"]["cursor"].as_str());
+    assert_eq!(
+        cursors.collect::<Vec<_>>(),
+        [None, Some("second"), Some("second")]
+    );
+    let tools = server.tools(&values, None).await.unwrap();
+    assert_eq!(names(&tools), ["first", "second"]);
+}

@@ -111,3 +111,22 @@ async fn test_cancelled_redundant_connect_keeps_existing_session() {
     assert_eq!(answer.unwrap(), "token-a");
     assert_eq!(tokens(&remote, "initialize"), ["token-a"]);
 }
+
+#[tokio::test]
+async fn test_closing_another_tool_does_not_skip_inflight_request_hooks() {
+    in_time(async {
+        let settings = Settings::default();
+        let remote = settings.start().await;
+        let first = server(&remote);
+        first.connect(&Values::new()).await.unwrap();
+        let second = server(&remote);
+        let gate = settings.stop(&["tools/call"]);
+        let call = record_later(&second, person("token-b"), "x");
+        gate.arrival().await;
+        first.close().await;
+        gate.open();
+        assert_eq!(call.await.unwrap().unwrap(), "token-b");
+        assert_eq!(tokens(&remote, "tools/call"), ["token-b"]);
+    })
+    .await;
+}

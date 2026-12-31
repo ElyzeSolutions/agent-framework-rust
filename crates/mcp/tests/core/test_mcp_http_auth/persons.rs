@@ -1,14 +1,17 @@
 //! One server object, many persons.
 
+use std::sync::Arc;
+
 use agent_framework_core::Values;
 use agent_framework_mcp::McpServer;
 use http::HeaderMap;
 use serde_json::json;
 
 use super::support::{
-    Settings, builder, check_sessions, ends, header, in_time, person, record, record_later, server,
-    strict_server, tokens, writes,
+    FromValues, Settings, builder, check_sessions, ends, header, in_time, person, record,
+    record_later, server, strict_server, tokens, writes,
 };
+use crate::support::fake::FakeServer;
 use crate::support::names;
 
 #[tokio::test]
@@ -219,4 +222,31 @@ async fn test_a_second_run_cannot_replace_an_unconnected_claim() {
         check_sessions(&remote);
     })
     .await;
+}
+
+#[tokio::test]
+async fn test_connected_run_defers_missing_per_call_header_until_invocation() {
+    let remote = Settings::default().start().await;
+    let server = strict_server(&remote);
+    server.connect(&person("token-a")).await.unwrap();
+    // A run without the token has no tools. Python shows it the tools of the person before.
+    let other = Values::new().with_json("unrelated", json!("value"));
+    server.tools(&other, None).await.unwrap_err();
+    assert!(server.is_connected(&person("token-a")).await.unwrap());
+    let answer = record(&server, &person("token-b"), "x").await;
+    assert_eq!(answer.unwrap(), "token-b");
+    assert_eq!(tokens(&remote, "initialize"), ["token-a", "token-b"]);
+    let call = remote.calls("tools/call").remove(0);
+    assert_eq!(call.header("mcp-session-id"), Some("session-token-b"));
+}
+
+#[tokio::test]
+async fn test_caller_supplied_session_rejects_header_identity_changes() {
+    // A connection of the program has the headers of one person. So the mistake shows when the program builds the server.
+    let fake = FakeServer::new();
+    let credentials = Arc::new(FromValues::default());
+    let borrowed = fake.over_given_link().credentials(credentials);
+    let error = borrowed.build().unwrap_err();
+    let text = "Headers and credentials need";
+    assert!(error.message().contains(text), "{error}");
 }

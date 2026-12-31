@@ -7,6 +7,7 @@ mod calls;
 mod connect;
 mod contents;
 mod given;
+mod headers;
 mod host;
 mod http;
 mod lists;

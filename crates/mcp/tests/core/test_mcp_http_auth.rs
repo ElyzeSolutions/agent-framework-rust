@@ -8,4 +8,4 @@ mod failures;
 mod lifetime;
 mod persons;
 mod recovery;
-mod support;
+pub mod support;

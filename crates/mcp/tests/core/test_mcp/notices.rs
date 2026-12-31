@@ -266,3 +266,17 @@ async fn test_mcp_tool_message_handler_cancel_and_replace() {
         .unwrap();
     assert_eq!(names(&list), ["new"]);
 }
+
+#[tokio::test(start_paused = true)]
+async fn test_mcp_tool_cleans_up_when_catalog_subscription_setup_fails() {
+    // Python gives the connection up. Here it is good for calls, and the stream opens later.
+    let fake = modern();
+    fake.fail_watch(McpError::Other("subscription failed".into()));
+    let server = connect(&fake).await;
+    assert_eq!(names(&tools(&server).await), ["one"]);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(fake.log(), ["connect 1", "watch failed", "watch 1"]);
+    server.close().await;
+    settle().await;
+    assert_eq!(fake.log()[3..], ["close 1", "watch ended"]);
+}

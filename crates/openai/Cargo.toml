@@ -1,6 +1,6 @@
 [package]
 name = "agent-framework-rust-openai"
-description = "The clients of the OpenAI APIs for Agent Framework for Rust: Responses and Chat Completions"
+description = "The clients of the OpenAI APIs for Agent Framework for Rust: Responses, Chat Completions and Embeddings"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

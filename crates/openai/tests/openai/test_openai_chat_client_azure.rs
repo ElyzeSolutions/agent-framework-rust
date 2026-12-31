@@ -20,6 +20,7 @@ pub(crate) fn environment(without: &[&str]) -> Environment {
         ("AZURE_OPENAI_ENDPOINT", ENDPOINT),
         ("AZURE_OPENAI_CHAT_MODEL", "test_responses_deployment"),
         ("AZURE_OPENAI_CHAT_COMPLETION_MODEL", "test_chat_deployment"),
+        ("AZURE_OPENAI_EMBEDDING_MODEL", "test_embedding_deployment"),
         ("AZURE_OPENAI_MODEL", "test_deployment"),
         ("AZURE_OPENAI_API_KEY", "test_api_key"),
         ("AZURE_OPENAI_API_VERSION", "2024-12-01-preview"),

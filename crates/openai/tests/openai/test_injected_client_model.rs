@@ -2,10 +2,13 @@
 //!
 //! Python gets a ready client of the OpenAI package. Here the program gives a transport.
 
+use agent_framework_core::embedding::EmbeddingOptions;
 use agent_framework_openai::client::{ClientBuilder, Environment, Responses};
 use agent_framework_openai::completions::Completions;
+use agent_framework_openai::embeddings::EmbeddingsApi;
 
 use crate::completions;
+use crate::embeddings;
 use crate::requests::{self, Service, hello};
 use crate::test_openai_chat_client_azure::environment;
 
@@ -40,6 +43,17 @@ impl Client for Completions {
     }
 }
 
+impl Client for EmbeddingsApi {
+    const OPENAI_VARIABLE: &str = "OPENAI_EMBEDDING_MODEL";
+    const AZURE_MODEL: &str = "test_embedding_deployment";
+
+    fn use_once(builder: ClientBuilder<Self>) -> Option<String> {
+        let client = builder.build().unwrap();
+        let _ = embeddings::embed(&client, &["Hello"], &EmbeddingOptions::new());
+        client.model().map(str::to_owned)
+    }
+}
+
 fn azure<C: Client>() -> ClientBuilder<C> {
     ClientBuilder::default().environment(environment(&[]))
 }
@@ -51,6 +65,7 @@ fn openai<C: Client>() -> ClientBuilder<C> {
         .with(C::OPENAI_VARIABLE, "openai-specific")
         .with("AZURE_OPENAI_CHAT_MODEL", "azure-chat")
         .with("AZURE_OPENAI_CHAT_COMPLETION_MODEL", "azure-completion")
+        .with("AZURE_OPENAI_EMBEDDING_MODEL", "azure-embedding")
         .with("AZURE_OPENAI_MODEL", "azure-generic");
     ClientBuilder::default().environment(environment)
 }
@@ -75,6 +90,7 @@ fn deployment_wins<C: Client>() {
 fn test_injected_azure_deployment_wins_over_environment() {
     deployment_wins::<Responses>();
     deployment_wins::<Completions>();
+    deployment_wins::<EmbeddingsApi>();
 }
 
 fn model_wins_over_deployment<C: Client>() {
@@ -88,6 +104,7 @@ fn model_wins_over_deployment<C: Client>() {
 fn test_explicit_model_wins_over_injected_deployment_and_environment() {
     model_wins_over_deployment::<Responses>();
     model_wins_over_deployment::<Completions>();
+    model_wins_over_deployment::<EmbeddingsApi>();
 }
 
 fn environment_counts<C: Client>() {
@@ -100,6 +117,7 @@ fn environment_counts<C: Client>() {
 fn test_injected_azure_client_without_deployment_keeps_environment_fallback() {
     environment_counts::<Responses>();
     environment_counts::<Completions>();
+    environment_counts::<EmbeddingsApi>();
 }
 
 fn openai_environment_counts<C: Client>() {
@@ -112,6 +130,7 @@ fn openai_environment_counts<C: Client>() {
 fn test_injected_openai_client_uses_openai_environment() {
     openai_environment_counts::<Responses>();
     openai_environment_counts::<Completions>();
+    openai_environment_counts::<EmbeddingsApi>();
 }
 
 fn model_wins<C: Client>() {
@@ -124,4 +143,5 @@ fn model_wins<C: Client>() {
 fn test_explicit_model_wins_for_injected_openai_client() {
     model_wins::<Responses>();
     model_wins::<Completions>();
+    model_wins::<EmbeddingsApi>();
 }

@@ -17,10 +17,14 @@ mod client_headers_extensions_tests;
 #[path = "../common/completions.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod completions;
+#[path = "../common/embeddings.rs"]
+#[expect(dead_code, reason = "the tests of Python use more of it")]
+mod embeddings;
 mod foundry_hosted_request_tests;
 mod hosted_mcp_server_tool_approval_mode_tests;
 mod open_ai_chat_client_tests;
 mod open_ai_conversion_tests;
+mod open_ai_embedding_generator_tests;
 mod open_ai_request_policies_tests;
 mod open_ai_response_client_extensions_tests;
 mod open_ai_response_client_tests;

@@ -22,6 +22,9 @@ mod completion_streams;
 #[path = "../common/completions.rs"]
 mod completions;
 mod credentials;
+#[path = "../common/embeddings.rs"]
+mod embeddings;
+mod embeddings_api;
 mod input;
 mod other_service;
 mod prompt_cache;

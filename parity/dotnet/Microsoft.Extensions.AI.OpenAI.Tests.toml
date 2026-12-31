@@ -118,6 +118,11 @@ new = [
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatTool_ProducesValidInstance",
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatTool_ExplicitSchema_PreservesObjectAdditionalProperties",
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatResponseFormat_HandlesVariousFormats",
+  # openai: two texts give two vectors of 1536 numbers from the form `base64`, which the client asks for when nobody chose a form. The Python test mocks the package of OpenAI, so it never sees the real body.
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::GetEmbeddingsAsync_ExpectedRequestResponse",
+  # openai: an answer with vectors and without token counts has no usage. Many services with the same API send none.
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::EmbeddingGenerationOptions_MissingUsage_Ignored",
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::EmbeddingGenerationOptions_NullUsage_Ignored",
 ]
 
 # The Python test with the same behavior.
@@ -196,6 +201,7 @@ reason = "A trivial property test: the client returns the address and the model 
 tests = [
   "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::AsIChatClient_ProducesExpectedMetadata",
   "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsIChatClient_OpenAIClient_ProducesExpectedMetadata",
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::AsIEmbeddingGenerator_OpenAIClient_ProducesExpectedMetadata",
 ]
 
 [[skip]]
@@ -209,6 +215,7 @@ tests = [
   "OpenAIChatClientTests.cs::OpenAIChatClientTests::ChatOptions_DoNotOverwrite_NotNullPropertiesInRawRepresentation_Streaming",
   "OpenAIChatClientTests.cs::OpenAIChatClientTests::ChatOptions_Overwrite_NullPropertiesInRawRepresentation_NonStreaming",
   "OpenAIChatClientTests.cs::OpenAIChatClientTests::ChatOptions_Overwrite_NullPropertiesInRawRepresentation_Streaming",
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::EmbeddingGenerationOptions_DoNotOverwrite_NotNullPropertiesInRawRepresentation",
 ]
 
 [[skip]]
@@ -347,6 +354,7 @@ tests = [
 reason = "The same statement as `NoPolicyRegistered_MeaiUserAgentStillEmitted`, which is in the list `new`."
 tests = [
   "OpenAIChatClientTests.cs::OpenAIChatClientTests::RequestHeaders_UserAgent_ContainsMEAI",
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::RequestHeaders_UserAgent_ContainsMEAI",
 ]
 
 [[skip]]
@@ -371,6 +379,7 @@ tests = [
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithNullArgument_ThrowsArgumentNullException",
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithNullArgument_ThrowsArgumentNullException",
   "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::AddPolicy_NullPolicy_Throws",
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::AsIEmbeddingGenerator_InvalidArgs_Throws",
 ]
 
 [[skip]]
@@ -387,6 +396,9 @@ tests = [
   "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_OpenAIChatClient_ReturnsStableInstance",
   "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_OpenAIResponseClient_ReturnsInstance",
   "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_ReachableThroughDecoratorChain",
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::GetService_EmbeddingClient_SuccessfullyReturnsUnderlyingClient",
+  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::GetService_OpenAIClient_SuccessfullyReturnsUnderlyingClient",
+  "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_OpenAIEmbeddingGenerator_ReturnsInstance",
 ]
 
 [[skip]]

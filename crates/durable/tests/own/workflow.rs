@@ -176,6 +176,20 @@ async fn a_failed_step_fails_the_run_and_says_why() {
     shop.close().await;
 }
 
+/// An executor keeps values between its runs. So two runs never share one, also when the program gives a clone.
+#[tokio::test]
+async fn a_workflow_that_the_steps_share_is_refused() {
+    let shared = single("shared", &sink("end"));
+    let shop = Shop::new("shared", move || shared.clone());
+    let run = shop.client.start("private").await.unwrap();
+    assert_eq!(shop.texts(&run).await, ["private"]);
+    let run = shop.client.start("another person").await.unwrap();
+    let error = in_time(shop.client.outputs(&run)).await.unwrap_err();
+    let text = error.to_string();
+    assert!(text.contains("must be new each time"), "{text}");
+    shop.close().await;
+}
+
 /// The same workflow on a real scheduler. The variable `DTS_EMULATOR_PORT` has the port of an emulator on this machine.
 #[tokio::test]
 #[ignore = "needs an emulator of the Durable Task Scheduler; set DTS_EMULATOR_PORT"]

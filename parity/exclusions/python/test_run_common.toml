@@ -1,0 +1,23 @@
+[[exclude]]
+reason = "The test gives a value of a wrong type. In Rust the compiler refuses it."
+tests = [
+    "ag-ui/tests/ag_ui/test_run_common.py::TestStateUpdateHelper::test_non_mapping_state_raises",
+]
+
+[[exclude]]
+reason = "The test counts the calls of a Python function that makes JSON. In Rust the content already is JSON."
+tests = [
+    "ag-ui/tests/ag_ui/test_run_common.py::TestEmitToolResultWithState::test_plain_tool_result_bypasses_replay_serialization",
+]
+
+[[exclude]]
+reason = "The test makes a value that contains itself. In Rust a JSON value cannot do that."
+tests = [
+    "ag-ui/tests/ag_ui/test_run_common.py::TestEmitToolResultWithState::test_mcp_replay_serialization_falls_back_on_cyclic_provider_metadata",
+]
+
+[[exclude]]
+reason = "The test loads the package with an older core. In Rust both have one version when they are built."
+tests = [
+    "ag-ui/tests/ag_ui/test_run_common.py::TestEmitToolResultWithState::test_older_core_marker_name_falls_back_to_literal",
+]

@@ -74,6 +74,8 @@ features! {
     MEM0 = 69, "mem0";
     /// The client of Microsoft Purview was used.
     PURVIEW = 70, "purview";
+    /// An agent answered a screen through AG-UI.
+    AG_UI = 72, "ag_ui";
     /// An agent was made from a definition.
     DECLARATIVE_AGENT = 75, "declarative.agent";
     /// A workflow was made from a definition.

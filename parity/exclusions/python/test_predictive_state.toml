@@ -1,0 +1,8 @@
+[[exclude]]
+reason = "The test reads and writes private fields of the Python object. The other tests of the file check the events and the state that come out."
+tests = [
+    "ag-ui/tests/ag_ui/test_predictive_state.py::TestPredictiveStateHandlerInit::test_default_init",
+    "ag-ui/tests/ag_ui/test_predictive_state.py::TestPredictiveStateHandlerInit::test_init_with_config",
+    "ag-ui/tests/ag_ui/test_predictive_state.py::TestResetStreaming::test_resets_streaming_state",
+    "ag-ui/tests/ag_ui/test_predictive_state.py::TestCreateDeltaEvent::test_increments_count",
+]

@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use super::super::environment::Sources;
+use agent_framework_core::{Secret, Settings};
+
 use super::keys::AwsKeys;
 
 type Fields = BTreeMap<String, String>;
@@ -19,11 +20,11 @@ pub(super) struct Profile {
 
 impl Profile {
     /// A file that is not there counts as empty, because most computers have none.
-    pub(super) fn find(name: Option<&str>, sources: &Sources) -> Self {
+    pub(super) fn find(name: Option<&str>, sources: &Settings) -> Self {
         let name = name.unwrap_or("default");
         let home = sources.first(&["HOME", "USERPROFILE"]);
         let read = |variable: &str, file: &str| {
-            let own = sources.get(variable).map(PathBuf::from);
+            let own = sources.text(variable).map(PathBuf::from);
             let usual = || Some(PathBuf::from(home.as_ref()?).join(".aws").join(file));
             let text = own.or_else(usual).map(std::fs::read_to_string);
             text.and_then(Result::ok).unwrap_or_default()
@@ -47,7 +48,7 @@ impl Profile {
         let keys = take("aws_access_key_id").zip(take("aws_secret_access_key"));
         let keys = keys.map(|(access, secret)| {
             let mut keys = AwsKeys::new(access, secret);
-            keys.session_token = take("aws_session_token");
+            keys.session_token = take("aws_session_token").map(Secret::from);
             keys
         });
         let others = [
@@ -106,7 +107,7 @@ mod tests {
         let profile = Profile::read("default", CREDENTIALS, CONFIG);
         let keys = profile.keys.unwrap();
         assert_eq!(
-            (keys.access_key.as_str(), keys.secret_key.as_str()),
+            (keys.access_key.as_str(), keys.secret_key.expose()),
             ("A", "B/=")
         );
         assert_eq!(profile.region.as_deref(), Some("eu-west-1"));

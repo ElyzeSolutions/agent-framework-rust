@@ -25,7 +25,8 @@ futures-util.workspace = true
 http.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-# The signature of a request to Amazon Bedrock.
+# With `sha2`, the signature of a request to Amazon Bedrock.
+hmac.workspace = true
 sha2.workspace = true
 tracing.workspace = true
 # The ids of reasoning parts. The service gives them none.
@@ -34,9 +35,11 @@ uuid.workspace = true
 [dev-dependencies]
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-engine.workspace = true
+agent-framework-rust-skills = { path = "../skills" }
 agent-framework-rust-testkit.workspace = true
 schemars.workspace = true
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
 
 [lints]
 workspace = true

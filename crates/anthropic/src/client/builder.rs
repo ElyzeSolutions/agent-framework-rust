@@ -4,13 +4,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_core::ClientInfo;
 use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::{ClientInfo, Environment, Secret, Settings};
 use agent_framework_transport::{Transport, TransportError};
 use http::HeaderMap;
 
 use super::credential::{Key, TokenCredential};
-use super::environment::{Environment, Sources};
 use super::route::Route;
 use super::wire::{Login, Wire, add_product};
 use super::{AnthropicClient, Inner, Service};
@@ -142,6 +141,10 @@ pub(super) fn filled(text: impl Into<String>) -> Option<String> {
     Some(text.into()).filter(|text| !text.is_empty())
 }
 
+pub(super) fn filled_secret(text: impl Into<Secret>) -> Option<Secret> {
+    Some(text.into()).filter(|text| !text.is_empty())
+}
+
 /// What a platform found.
 pub(super) struct Found {
     pub(super) provider: &'static str,
@@ -153,16 +156,19 @@ pub(super) struct Found {
 
 impl Common {
     /// Reads the file of settings and the settings that each platform has.
-    pub(super) fn open(&mut self) -> Result<Sources> {
-        let file = self.env_file.take();
-        let sources = Sources::open(file.as_deref(), std::mem::take(&mut self.environment))?;
+    pub(super) fn open(&mut self) -> Result<Settings> {
+        let environment = std::mem::take(&mut self.environment);
+        let mut sources = Settings::new("").with_environment(environment);
+        if let Some(file) = self.env_file.take() {
+            sources = sources.with_env_file(file)?;
+        }
         let model = self.model.take();
-        self.model = model.or_else(|| sources.get("ANTHROPIC_CHAT_MODEL"));
+        self.model = model.or_else(|| sources.text("ANTHROPIC_CHAT_MODEL"));
         Ok(sources)
     }
 
     /// Makes the client. No request is sent.
-    pub(super) fn connect(mut self, found: Found, sources: &Sources) -> Result<AnthropicClient> {
+    pub(super) fn connect(mut self, found: Found, sources: &Settings) -> Result<AnthropicClient> {
         let names = self
             .headers
             .keys()

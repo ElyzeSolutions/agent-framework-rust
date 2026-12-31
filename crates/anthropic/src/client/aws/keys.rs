@@ -4,6 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use agent_framework_core::Secret;
 use agent_framework_transport::{BoxFuture, TransportError, TransportErrorKind, TransportRequest};
 use http::Uri;
 
@@ -14,13 +15,13 @@ use super::sign::{Target, sign};
 #[derive(Clone)]
 pub struct AwsKeys {
     pub(super) access_key: String,
-    pub(super) secret_key: String,
-    pub(super) session_token: Option<String>,
+    pub(super) secret_key: Secret,
+    pub(super) session_token: Option<Secret>,
 }
 
 impl AwsKeys {
     /// The id of the key and its secret.
-    pub fn new(access_key: impl Into<String>, secret_key: impl Into<String>) -> Self {
+    pub fn new(access_key: impl Into<String>, secret_key: impl Into<Secret>) -> Self {
         Self {
             access_key: access_key.into(),
             secret_key: secret_key.into(),
@@ -30,7 +31,7 @@ impl AwsKeys {
 
     /// The token of keys that live for a short time.
     #[must_use]
-    pub fn with_session_token(mut self, token: impl Into<String>) -> Self {
+    pub fn with_session_token(mut self, token: impl Into<Secret>) -> Self {
         self.session_token = Some(token.into()).filter(|token| !token.is_empty());
         self
     }
@@ -73,7 +74,7 @@ where
 pub(in crate::client) enum AwsLogin {
     Keys(AwsKeys),
     Provider(Arc<dyn AwsCredentials>),
-    Bearer(String),
+    Bearer(Secret),
     /// There are no keys, and this is why.
     Missing(String),
 }

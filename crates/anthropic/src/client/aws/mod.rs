@@ -7,14 +7,14 @@ mod sign;
 use std::sync::Arc;
 
 use agent_framework_core::types::Result;
+use agent_framework_core::{Secret, Settings};
 
 pub use keys::{AwsCredentials, AwsKeys, aws_keys_from};
 pub(super) use keys::{AwsLogin, Signer};
 
 use super::AnthropicClient;
-use super::builder::{AnthropicClientBuilder, Found, filled, missing, with_slash};
+use super::builder::{AnthropicClientBuilder, Found, filled, filled_secret, missing, with_slash};
 use super::credential::Key;
-use super::environment::Sources;
 use super::route::Route;
 use super::wire::{Login, encoded};
 use profile::Profile;
@@ -32,8 +32,8 @@ const DEFAULT_REGION: &str = "us-east-1";
 #[derive(Debug, Default)]
 pub struct Bedrock {
     access_key: Option<String>,
-    secret_key: Option<String>,
-    session_token: Option<String>,
+    secret_key: Option<Secret>,
+    session_token: Option<Secret>,
     region: Option<String>,
     profile: Option<String>,
     login: Option<AwsLogin>,
@@ -49,15 +49,15 @@ impl AnthropicClientBuilder<Bedrock> {
 
     /// The secret of the access key.
     #[must_use]
-    pub fn aws_secret_key(mut self, key: impl Into<String>) -> Self {
-        self.platform.secret_key = filled(key);
+    pub fn aws_secret_key(mut self, key: impl Into<Secret>) -> Self {
+        self.platform.secret_key = filled_secret(key);
         self
     }
 
     /// The token of keys that live for a short time.
     #[must_use]
-    pub fn aws_session_token(mut self, token: impl Into<String>) -> Self {
-        self.platform.session_token = filled(token);
+    pub fn aws_session_token(mut self, token: impl Into<Secret>) -> Self {
+        self.platform.session_token = filled_secret(token);
         self
     }
 
@@ -77,8 +77,8 @@ impl AnthropicClientBuilder<Bedrock> {
 
     /// A key for Bedrock alone, without a signature.
     #[must_use]
-    pub fn api_key(mut self, key: impl Into<String>) -> Self {
-        self.platform.login = filled(key).map(AwsLogin::Bearer);
+    pub fn api_key(mut self, key: impl Into<Secret>) -> Self {
+        self.platform.login = filled_secret(key).map(AwsLogin::Bearer);
         self
     }
 
@@ -102,7 +102,7 @@ impl AnthropicClientBuilder<Bedrock> {
         let name = platform
             .profile
             .take()
-            .or_else(|| sources.get("AWS_PROFILE"));
+            .or_else(|| sources.text("AWS_PROFILE"));
         let profile = Profile::find(name.as_deref(), &sources);
         let region = platform.region.take();
         let region = region
@@ -113,7 +113,7 @@ impl AnthropicClientBuilder<Bedrock> {
                 DEFAULT_REGION.to_owned()
             });
         let address = common.base_url.take();
-        let address = address.or_else(|| sources.get("ANTHROPIC_BEDROCK_BASE_URL"));
+        let address = address.or_else(|| sources.text("ANTHROPIC_BEDROCK_BASE_URL"));
         let address = address.unwrap_or_else(|| {
             format!("https://bedrock-runtime.{}.amazonaws.com", encoded(&region))
         });
@@ -135,7 +135,7 @@ impl AnthropicClientBuilder<Bedrock> {
 
 fn login(
     given: Bedrock,
-    sources: &Sources,
+    sources: &Settings,
     has_named_profile: bool,
     profile: Profile,
 ) -> Result<AwsLogin> {
@@ -144,15 +144,15 @@ fn login(
     }
     let access = given
         .access_key
-        .or_else(|| sources.get("AWS_ACCESS_KEY_ID"));
+        .or_else(|| sources.text("AWS_ACCESS_KEY_ID"));
     let secret = given
         .secret_key
-        .or_else(|| sources.get("AWS_SECRET_ACCESS_KEY"));
+        .or_else(|| sources.text("AWS_SECRET_ACCESS_KEY").map(Secret::from));
     match (access, secret) {
         (Some(access), Some(secret)) => {
             let token = given
                 .session_token
-                .or_else(|| sources.get("AWS_SESSION_TOKEN"));
+                .or_else(|| sources.text("AWS_SESSION_TOKEN").map(Secret::from));
             let mut keys = AwsKeys::new(access, secret);
             keys.session_token = token;
             return Ok(AwsLogin::Keys(keys));
@@ -165,9 +165,9 @@ fn login(
             ));
         }
     }
-    let bearer = sources.get("AWS_BEARER_TOKEN_BEDROCK");
+    let bearer = sources.text("AWS_BEARER_TOKEN_BEDROCK");
     if let Some(key) = bearer.filter(|_| !has_named_profile) {
-        return Ok(AwsLogin::Bearer(key));
+        return Ok(AwsLogin::Bearer(key.into()));
     }
     Ok(profile
         .keys

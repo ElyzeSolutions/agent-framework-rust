@@ -3,13 +3,13 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::Result;
+use agent_framework_core::{Secret, Settings};
 
 use super::AnthropicClient;
 use super::builder::{
-    AnthropicClientBuilder, Common, Found, excluded, filled, missing, with_slash,
+    AnthropicClientBuilder, Common, Found, excluded, filled, filled_secret, missing, with_slash,
 };
 use super::credential::{Key, TokenCredential};
-use super::environment::Sources;
 use super::route::Route;
 use super::wire::{Login, encoded};
 
@@ -42,8 +42,8 @@ macro_rules! keys {
         $(impl AnthropicClientBuilder<$platform> {
             /// The key as a text.
             #[must_use]
-            pub fn api_key(mut self, key: impl Into<String>) -> Self {
-                self.common.key = filled(key).map(Key::Text);
+            pub fn api_key(mut self, key: impl Into<Secret>) -> Self {
+                self.common.key = filled_secret(key).map(Key::Text);
                 self
             }
 
@@ -69,7 +69,7 @@ keys!(ClaudeApi, Foundry);
 /// A token wins over a key. `None`: there is neither.
 fn login(
     common: &mut Common,
-    sources: &Sources,
+    sources: &Settings,
     variable: &str,
     headers: &'static [&'static str],
     scope: &'static str,
@@ -78,7 +78,7 @@ fn login(
         return Some(Login::Bearer(Key::Provider(credential), scope));
     }
     let key = common.key.take();
-    let key = key.or_else(|| sources.get(variable).map(Key::Text));
+    let key = key.or_else(|| sources.text(variable).map(|key| Key::Text(key.into())));
     if let Some(key) = key {
         return Some(Login::Key(key, headers));
     }
@@ -107,7 +107,7 @@ impl AnthropicClientBuilder<ClaudeApi> {
             )
         })?;
         let address = common.base_url.take();
-        let address = address.or_else(|| sources.get("ANTHROPIC_BASE_URL"));
+        let address = address.or_else(|| sources.text("ANTHROPIC_BASE_URL"));
         let found = Found {
             provider: "anthropic",
             address: with_slash(address.as_deref().unwrap_or(CLAUDE_URL)),
@@ -144,9 +144,9 @@ impl AnthropicClientBuilder<Foundry> {
         }
         // What the program says wins over the other setting in the environment.
         if address.is_none() && resource.is_none() {
-            resource = sources.get("ANTHROPIC_FOUNDRY_RESOURCE");
+            resource = sources.text("ANTHROPIC_FOUNDRY_RESOURCE");
             address = sources
-                .get("ANTHROPIC_FOUNDRY_BASE_URL")
+                .text("ANTHROPIC_FOUNDRY_BASE_URL")
                 .filter(|_| resource.is_none());
         }
         let address = match (address, resource) {
@@ -205,8 +205,8 @@ impl AnthropicClientBuilder<Vertex> {
 
     /// A token for one hour or less. For a program that runs longer, use [`credential`](Self::credential).
     #[must_use]
-    pub fn access_token(mut self, token: impl Into<String>) -> Self {
-        self.common.key = filled(token).map(Key::Text);
+    pub fn access_token(mut self, token: impl Into<Secret>) -> Self {
+        self.common.key = filled_secret(token).map(Key::Text);
         self
     }
 
@@ -225,7 +225,7 @@ impl AnthropicClientBuilder<Vertex> {
     pub fn build(self) -> Result<AnthropicClient> {
         let (mut common, platform) = (self.common, self.platform);
         let sources = common.open()?;
-        let region = platform.region.or_else(|| sources.get("CLOUD_ML_REGION"));
+        let region = platform.region.or_else(|| sources.text("CLOUD_ML_REGION"));
         let region = region.ok_or_else(|| {
             missing(
                 "No region was given. The client should be instantiated with the `region` argument or the `CLOUD_ML_REGION` \
@@ -233,7 +233,7 @@ impl AnthropicClientBuilder<Vertex> {
             )
         })?;
         let project = platform.project;
-        let project = project.or_else(|| sources.get("ANTHROPIC_VERTEX_PROJECT_ID"));
+        let project = project.or_else(|| sources.text("ANTHROPIC_VERTEX_PROJECT_ID"));
         let project = project.ok_or_else(|| {
             missing(
                 "No project_id was given. The client should be instantiated with the `project_id` argument or the \
@@ -241,7 +241,7 @@ impl AnthropicClientBuilder<Vertex> {
             )
         })?;
         let address = common.base_url.take();
-        let address = address.or_else(|| sources.get("ANTHROPIC_VERTEX_BASE_URL"));
+        let address = address.or_else(|| sources.text("ANTHROPIC_VERTEX_BASE_URL"));
         let host = match region.as_str() {
             "global" => "aiplatform.googleapis.com".to_owned(),
             "us" | "eu" => format!("aiplatform.{region}.rep.googleapis.com"),

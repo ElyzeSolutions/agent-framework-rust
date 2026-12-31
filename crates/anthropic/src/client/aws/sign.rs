@@ -4,6 +4,7 @@ use std::fmt::Write as _;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use agent_framework_transport::TransportRequest;
+use hmac::{Hmac, KeyInit as _, Mac as _};
 use http::header::{AUTHORIZATION, CONTENT_TYPE, HOST, InvalidHeaderValue};
 use http::{HeaderValue, Uri};
 use sha2::{Digest as _, Sha256};
@@ -12,7 +13,6 @@ use super::keys::AwsKeys;
 
 const DATE: &str = "x-amz-date";
 const TOKEN: &str = "x-amz-security-token";
-const BLOCK: usize = 64;
 
 /// Where the request goes.
 pub(super) struct Target<'a> {
@@ -32,7 +32,7 @@ pub(super) fn sign(
     let day = time.get(..8).unwrap_or_default();
     request.headers.insert(DATE, HeaderValue::from_str(&time)?);
     if let Some(token) = &keys.session_token {
-        let mut token = HeaderValue::from_str(token)?;
+        let mut token = HeaderValue::from_str(token.expose())?;
         token.set_sensitive(true);
         request.headers.insert(TOKEN, token);
     }
@@ -72,7 +72,7 @@ pub(super) fn sign(
         "AWS4-HMAC-SHA256\n{time}\n{scope}\n{}",
         hex(&Sha256::digest(&canonical))
     );
-    let first = format!("AWS4{}", keys.secret_key);
+    let first = format!("AWS4{}", keys.secret_key.expose());
     let parts = [day, target.region, target.service, "aws4_request", &text];
     let signature = parts
         .iter()
@@ -100,20 +100,11 @@ fn sorted(query: &str) -> String {
 }
 
 fn hmac(key: &[u8], text: &[u8]) -> Vec<u8> {
-    let short;
-    let key = if key.len() > BLOCK {
-        short = Sha256::digest(key);
-        short.as_slice()
-    } else {
-        key
-    };
-    let pad = |fill: u8| {
-        let key = key.iter().copied().chain(std::iter::repeat(0));
-        key.take(BLOCK).map(|byte| byte ^ fill).collect::<Vec<_>>()
-    };
-    let inner = Sha256::new().chain_update(pad(0x36)).chain_update(text);
-    let outer = Sha256::new().chain_update(pad(0x5c));
-    outer.chain_update(inner.finalize()).finalize().to_vec()
+    // A key can have each length, so this never fails.
+    Hmac::<Sha256>::new_from_slice(key).map_or_default(|mac| {
+        let mac = mac.chain_update(text);
+        mac.finalize().into_bytes().to_vec()
+    })
 }
 
 fn hex(bytes: &[u8]) -> String {

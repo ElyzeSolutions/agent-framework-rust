@@ -4,7 +4,6 @@ mod aws;
 mod builder;
 mod call;
 mod credential;
-mod environment;
 mod platform;
 mod route;
 mod wire;
@@ -18,11 +17,11 @@ use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo};
 use agent_framework_transport::Transport;
 use serde::Serialize;
 
+pub use agent_framework_core::{Environment, Secret};
 pub use aws::{AwsCredentials, AwsKeys, Bedrock, aws_keys_from};
 pub use builder::AnthropicClientBuilder;
 pub use call::ExtraHeaders;
 pub use credential::{CredentialError, TokenCredential, token_from};
-pub use environment::Environment;
 pub use platform::{ClaudeApi, Foundry, Vertex};
 
 use crate::request::{RequestBody, Writer};

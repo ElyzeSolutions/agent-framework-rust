@@ -4,6 +4,7 @@
 
 - First version, in development.
 - A call of a tool runs only when the provider confirmed the end of the answer: not after a filter, a guardrail, a limit, a failure or a cut stream. `confirm_answer` and `confirm_end` give the same rule to your own chat client.
+- Azure Functions: durable agents as an app with a custom handler, with routes for requests over HTTP, tools for MCP, and the files for the Functions host.
 - Skills in code and in folders, with resources, scripts and a cache.
 - Embeddings, vector stores, filters and search as a tool, with a store in memory and conformance tests for the author of a store.
 - Evaluations: checks of answers in the program, a trait for services that score, gates for a build, and runs of an agent with test questions.

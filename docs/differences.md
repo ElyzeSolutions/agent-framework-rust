@@ -448,6 +448,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - When a model call for a server fails (sampling), the server gets only the fixed text "Failed to get chat message content." Python adds the
   text of the error, which can have an address or an account. The program gets the cause with `Sampling::on_failure`, and in the error of
   its own call when the server asked in place of a result.
+- The arguments of a command that starts a server are in no error, log line, `Debug` text or target, because one of them can be a key. The
+  texts have the program and the number of its arguments. Python shows the whole command line in the error of a failed start.
 - `ServerCommand::inherit_environment` gives a child process all variables of the program. Without it, the process gets only the usual
   ones, as in Python.
 - The token of the person is taken out of the text of an error when a server repeats it there. Python gives the text to the model as it is.

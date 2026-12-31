@@ -15,6 +15,7 @@ mod parts;
 mod problem;
 mod saved;
 mod schema;
+mod source;
 mod spec;
 
 use std::fmt;
@@ -34,6 +35,7 @@ pub use output::{IntoToolOutput, Json};
 pub use schema::canonical_schema;
 #[cfg(feature = "schema")]
 pub use schema::schema_of;
+pub use source::ToolSource;
 pub use spec::{ToolEffect, ToolGroup, ToolVisibility};
 
 use crate::{Agent, BoxFuture};

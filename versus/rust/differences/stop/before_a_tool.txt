@@ -1,0 +1,23 @@
+stream.turns[0].session.state.in_memory: expected {"messages":[{"additional_properties":{},"contents":[{"additional_properties":{},"text":"Weather in Bern?","type":"text"}],"role":"user","type":"message"},{"add... (508 characters), got nothing #a56311a4e4414230
+stream.turns[1].requests[0].body.input[0].content[0].text: expected "Weather in Bern?", got "Never mind."
+stream.turns[1].requests[0].body.input[1]: expected {"arguments":"{\"city\":\"Bern\"}","call_id":"call_1_0","id":"fc_call_1_0","name":"get_weather","type":"function_call"}, got nothing
+stream.turns[1].requests[0].body.input[2]: expected {"content":[{"text":"Never mind.","type":"input_text"}],"role":"user","type":"message"}, got nothing
+stream.turns[1].session.state.in_memory.messages[0].contents[0].text: expected "Weather in Bern?", got "Never mind."
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.core: expected nothing, got {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"}
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.fc_id: expected "fc_1_0", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.logprobs: expected nothing, got []
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.openai.content_index: expected nothing, got 0
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.openai.item_id: expected "fc_1_0", got "msg_2_0"
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.openai.logprobs: expected nothing, got []
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.openai.output_index: expected 0, got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.output_index: expected 0, got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].arguments: expected "{\"city\":\"Bern\"}", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].call_id: expected "call_1_0", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].hosted: expected false, got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].id: expected "af-call-<id-1>", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].name: expected "get_weather", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].text: expected nothing, got "Fine."
+stream.turns[1].session.state.in_memory.messages[1].contents[0].type: expected "function_call", got "text"
+stream.turns[1].session.state.in_memory.messages[1].message_id: expected nothing, got "msg_2_0"
+stream.turns[1].session.state.in_memory.messages[2]: expected {"additional_properties":{},"contents":[{"additional_properties":{},"text":"Never mind.","type":"text"}],"role":"user","type":"message"}, got nothing
+stream.turns[1].session.state.in_memory.messages[3]: expected {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"core":{"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index... (336 characters), got nothing #ce665f3c2ca4a93c

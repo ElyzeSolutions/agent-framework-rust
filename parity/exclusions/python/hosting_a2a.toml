@@ -1,0 +1,3 @@
+[[exclude]]
+reason = "In Rust the types of the A2A SDK have no part without a content. A message with one is refused when it is read."
+tests = ["hosting-a2a/tests/hosting_a2a/test_conversion.py::test_a2a_to_run_omits_unsupported_parts"]

@@ -28,7 +28,10 @@ pub use normalize::normalize;
 pub use outcome::{Outcome, RequestRecord, RunError, TurnOutcome};
 pub use play::{play, sent_events};
 pub use runner::{Program, Runner};
-pub use scenario::{Agent, History, Mode, Scenario, Turn};
+pub use scenario::{
+    Agent, Approval, Compaction, Context, Decision, History, HostResult, Middleware, Mode,
+    Scenario, StandingApprovals, Stop, StoredHistoryCompaction, Tool, ToolResult, Turn,
+};
 pub use store::{LoadedScenario, Store};
 
 /// The result of a function in this crate.

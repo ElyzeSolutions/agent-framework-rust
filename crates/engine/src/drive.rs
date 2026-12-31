@@ -61,14 +61,16 @@ async fn rounds(run: &mut Run, out: &Out) -> Result<RunEnd> {
         run.take_late_messages().await?;
         let purpose = run.next_purpose();
         let response = run.ask(purpose, out).await?;
-        run.announce_session().await?;
         let calls = open_calls(&response.messages);
         if calls.is_empty() || run.tools.snapshot().is_empty() {
+            run.announce_session().await?;
             match last_answer(run, purpose, response, !calls.is_empty()).await? {
                 Some(end) => return Ok(end),
                 None => continue,
             }
         }
+        // The history or the service can have the calls now. A program that saves the session here would save calls without a result, so
+        // the batch announces it, together with its open calls.
         if let Some(end) = run_calls(run, response, calls, out).await? {
             return Ok(end);
         }

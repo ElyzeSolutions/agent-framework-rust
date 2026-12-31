@@ -157,6 +157,7 @@ impl AgentState {
             let text = "This agent keeps the state of its conversation itself, so all requests would share it. Make a new one for each \
                         request, or host a workflow with `WorkflowState`.";
             // The caller learns nothing about it, so the author reads it here.
+            // Safe in a log: `text` is written above.
             tracing::error!("{text}");
             return Err(Error::new(ErrorKind::InvalidValue, text));
         }

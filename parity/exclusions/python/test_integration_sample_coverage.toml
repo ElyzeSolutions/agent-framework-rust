@@ -1,0 +1,17 @@
+[[exclude]]
+reason = "The test is about the Python samples, their pipelines and their documents."
+tests = [
+  "azurefunctions/tests/test_integration_sample_coverage.py::test_integration_prerequisites_do_not_require_dts",
+  "azurefunctions/tests/test_integration_sample_coverage.py::test_integration_collection_preserves_required_service_skips",
+  "azurefunctions/tests/test_integration_sample_coverage.py::test_integration_environment_does_not_require_scheduler_configuration",
+  "azurefunctions/tests/test_integration_sample_coverage.py::test_every_sample_has_integration_coverage",
+  "azurefunctions/tests/test_integration_sample_coverage.py::test_integration_pipelines_run_azure_functions_suite",
+  "azurefunctions/tests/test_integration_sample_coverage.py::test_sample_hosts_use_the_compatible_ga_bundle_and_azure_storage",
+  "azurefunctions/tests/test_integration_sample_coverage.py::test_integration_setup_uses_current_azurite_without_api_validation_bypass",
+  "azurefunctions/tests/test_integration_sample_coverage.py::test_sample_guidance_keeps_azurite_api_validation_enabled",
+  "azurefunctions/tests/test_integration_sample_coverage.py::test_azure_storage_integration_guidance_has_no_obsolete_dts_prerequisites",
+  "azurefunctions/tests/test_integration_sample_coverage.py::test_dts_prerequisite_guard_detects_stale_module_guidance",
+  "azurefunctions/tests/test_integration_sample_coverage.py::test_dts_prerequisite_guard_ignores_runtime_configuration",
+  "azurefunctions/tests/test_integration_sample_coverage.py::test_skip_guard_detects_decorators_and_module_markers",
+  "azurefunctions/tests/test_integration_sample_coverage.py::test_skip_guard_ignores_conditional_runtime_skips",
+]

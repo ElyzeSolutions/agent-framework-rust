@@ -35,9 +35,19 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A call in an answer of the Responses API that still runs in the background is only there for information. The complete answer brings
   it again.
 - An AG-UI server confirms a call with the end of the run (`RUN_FINISHED`). When an answer has several runs, the run of the call
-  counts, and each later run must end too. Python refuses a call only after `RUN_ERROR`, and runs it when the stream was cut.
+  counts, and each later run must end too. An end with the `runId` of another run is no end. Python refuses a call only after `RUN_ERROR`, and runs it when the stream was cut.
 - When an answer of an AG-UI server has several runs, their messages and calls stay apart also when the server uses an id again. The open
   questions, the result and the finish reason are those of the last run. Python keeps the old ones.
+
+## AG-UI
+
+- Messages of a client with the role `system` or `developer` are left out, with a warning in the log. A person who writes to the agent
+  must not give it instructions. `AgUiOptions::trust_client_instructions(true)` keeps them. Python always gives them to the model.
+- When an approved call did not start and its question opens again, the changes of the person are gone. The next yes is for the arguments
+  that the screen shows. Python keeps the changed arguments.
+- A state of the client reaches the session only under a name that belongs to the program. Python protects fewer names.
+- With `Conversation::Service` the client never gets the id of the conversation at the service. It gets an id of the server.
+- An answer that is longer than 256 MiB ends in the client with an error. `max_answer` changes the limit. Python has none.
 
 ## OpenAI client
 
@@ -305,6 +315,11 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - An ended sign-in is `McpError::SignInNeeded` in the causes of the error. A run without a sign-in sends nothing.
 - A JSON value of the program goes to a tool only when the program allows its name with `McpServerBuilder::forward_values` or
   `extra_arguments`. In Python a server gets each value whose name it writes into its schema, for example a token for another server.
+- `McpServerBuilder::force_values` is for values that decide rights, for example a tenant. The value of the program replaces the one of the
+  model, and without one the call is an error. With `forward_values` the model wins, as in Python.
+- When a model call for a server fails (sampling), the server gets only the fixed text "Failed to get chat message content." Python adds the
+  text of the error, which can have an address or an account. The program gets the cause with `Sampling::on_failure`, and in the error of
+  its own call when the server asked in place of a result.
 - `ServerCommand::inherit_environment` gives a child process all variables of the program. Without it, the process gets only the usual
   ones, as in Python.
 - The values of the headers are taken out of the log lines of a server. A line has a limit, and a server can write 600 lines in a minute.
@@ -312,6 +327,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 **Lists and results**
 
 - An answer of a server has a limit of 16 MiB, and all pages of a list together have the same one.
+- All pages of a list together have two minutes (`McpServerBuilder::discovery_timeout`), then the error is `McpError::DiscoveryTimedOut` and
+  the old list stays. Python has a limit only for each request. The time for the connection does not count.
 - `max_result_chars` limits the text for the model of a result, a prompt and an error.
 - The complete result for the program is a property of the function result, not a mark on its contents. After a pause for an approval, its
   limit for the run starts new. In Python the used part is stored in the session.
@@ -329,6 +346,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - The cache of a catalog is shared, but each file is read with the sign-in of the run that found the skill.
 - An answer that does not say who may see it counts as private when persons sign in. In .NET it is public.
 - All pages of `skills/list` together have the limit of one answer. A file keeps at most 64 KiB of `_meta`.
+- The cache of a catalog has a limit for all skills and all keys together: 128 MiB and 10,000 entries (`CatalogCache`). What nobody used for
+  the longest time goes first. .NET has limits only for each skill and for the number of keys. When a file left the cache and the server
+  changed it, a run that has the old list gets an error in place of the old text.
 - A ZIP file can use only the methods "stored" and "deflated".
 - Numbers in the metadata of a skill have 64 bits. .NET keeps each digit.
 - The settings of a server for the skills extension must be a JSON object. .NET also takes other values.
@@ -895,6 +915,36 @@ Python has no live sessions. The contract follows .NET; these parts are differen
 - An error of a context provider after the answer ends a stream with this error. Python writes it into the log.
 - The span of a run has the instructions of the system message when sensitive data is on.
 
+## Agent hooks
+
+The crate `agent-hooks` uses the library of the contract, version `0.1.0-beta.3`, and gives a program exactly this version. The contract
+is not finished, and a new version can change it.
+
+- The hooks must be the first middleware of an agent, and an agent has one set of them. A middleware before them can change what they
+  allowed. Python keeps the last word for the hooks in some of these cases.
+- A stop of the run does not wait for the hook that thinks at this moment. `agent_shutdown` says `cancelled`, and only the hooks of
+  this last event still have their time. A run that its caller drops
+  says it too, from a task of its own.
+- The time limit counts for the resolver of an approval too. When a person does not answer in time, it is a no,
+  and the run ends.
+- A change can add at most 1 MiB to a value, and a reason or a message of a hook goes to the model and into an error with at most 1024
+  bytes. Python has no limit. A larger change ends the run.
+- The error of a run that the hooks stopped has the token counts and nothing of the answer. Python gives the exception of the contract
+  itself. Here `blocked` finds it in the error of the run.
+- A tool that failed gives its hooks the name of the error, for example `ToolExecution`, `InvalidArguments` or `Panic`. Python gives the
+  name of the class.
+- The result of a tool is what the model reads: a text, or the parts of the result. Python shows the object of the program.
+- A tool that waits for a person has no events until the answer is there. Then the hooks see the call, also after a restart, and they
+  can still say no.
+- When the model uses the id of a call two times in one answer and a hook changes the calls, only one of them stays.
+- A document can name only what the program registered. As in Python, it never loads code.
+- When a hook changes the answer of a loop with several rounds, the last round saves all allowed messages, and the rounds before it save
+  only their questions. So no history has a text that the hook took away.
+- An agent whose work happens in another program or on another machine has only the events of the run, as in Python. Here its run writes
+  a warning, because the hooks for models and tools never see its calls.
+- What the hooks refused is in no history and in no context provider of the framework, also for these agents. A conversation that a
+  service or another program keeps can still have it.
+
 ## Agent, session and stream
 
 `versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.
@@ -967,7 +1017,7 @@ Python has no live sessions. The contract follows .NET; these parts are differen
 
 **An agent as a tool that shares the session**
 
-- The inner agent gets the user of a hosted agent (`keys::USER_IDENTITY`) to read, but not the handle of the machine. What it writes there
+- The inner agent gets the user of a hosted agent (`keys::HOSTED_USER`) to read, but not the handle of the machine. What it writes there
   does not go back.
 - The inner agent gets the values of the program, and nothing that the framework or the outer agent keeps in the session. A key that
   starts with `_` belongs to the framework. Python shares each key that is not in its list, for example late messages.
@@ -1026,7 +1076,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The agent gets the whole message with its files. Python passes on only the text.
 - The program can keep callers apart. Then each one sees only its own tasks and conversations. The idea comes from the .NET version.
   The pages of a list are made of the tasks of the caller alone. In .NET an empty page with a mark for the next one tells that others
-  have tasks. For a list without a conversation, all pages of the store are read.
+  have tasks. The ready store and each `OwnedTaskStore` read only the tasks of the caller for a list, so its costs do not depend on the
+  tasks of the others. For another store and a list without a conversation, all pages of the store are read.
 - Runs in one conversation with a session store wait for each other, so no run deletes the messages of the other one.
 - A run that the caller cancels, or that nobody reads any more in the mode without tasks, stops the agent. Its session is still saved.
 - A slow reader gets the whole answer, and so does a caller who waits for an answer with many messages. The SDK alone gives an error
@@ -1036,6 +1087,13 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - The skills of a card are only the ones that the program names. Python takes them from the providers of the agent.
 - A schema with references is followed to find the types of an input.
+- The types of a workflow have names and no JSON schema. A text has the mode `text`, a list of numbers has `application/octet-stream`
+  and `application/json`, and each other type has `application/json`.
+- A workflow that ends with the answer of an agent has the output mode `text`. Python finds no mode for it.
+- A workflow that starts with messages of the framework gets no input mode, and a part never becomes such a message. A caller from
+  outside could else write a message of the system or the result of a tool.
+- The modes for the conversion come from the card, so there is no conversion with modes that nobody knows yet. In Python this is an error
+  at run time.
 
 ## Vector stores
 
@@ -1147,6 +1205,10 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 **What a program does**
 
+- A log line has the text of an error only when the switch for private data is on. Without it, the line has the kind of the error, and
+  the status, the code and the request id of a service, for example `ChatClient (status 429, code rate_limit_exceeded)`. Python writes
+  the text in most places, and the text can repeat a message of a person or a result of a tool. `LoopConfig::logs_private_data` and
+  `McpServerBuilder::traces_sensitive_data` allow it for one loop and one server.
 - A wrong value of a switch in the environment of the process counts as off, with a warning. It does not stop the program.
 - An embedding client tells nothing by itself. The program puts an `ObservedEmbeddingClient` around it.
 - `observes_requests` in the settings of the tool loop switches off the spans of the requests, for a client with spans of its own.
@@ -1174,11 +1236,12 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - `OTEL_EXPORTER_OTLP_TIMEOUT` counts milliseconds, as the specification says. Python counts seconds.
 - The values in `OTEL_EXPORTER_OTLP_HEADERS` and `OTEL_RESOURCE_ATTRIBUTES` can have escaped letters such as `%20`, as the specification
   says. Python sends `%20` as it is.
-- A wrong protocol, compression, time or address is an error at the start. The compression `deflate` is not there.
+- A wrong protocol, compression, time, address or certificate is an error at the start.
 - The extension of VS Code gets no headers. Python sends it the ones of the environment.
 - No request follows a redirect, so a header with a key stays with its service.
-- The crate `opentelemetry-otlp` has no variables for own certificates (`OTEL_EXPORTER_OTLP_CERTIFICATE`). Give the set-up an own
-  exporter for them.
+- The program can also give own certificates as texts (`otlp_certificate`, `otlp_identity`). The files of `OTEL_EXPORTER_OTLP_CERTIFICATE`,
+  `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` and `OTEL_EXPORTER_OTLP_CLIENT_KEY` are read one time, at the start.
+- What the program says about headers and compression wins over the variables of the process, also when it says "none".
 
 ## Workflows
 
@@ -1379,7 +1442,12 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - An input that the workflow cannot take is an error. .NET goes on without it and writes a warning.
 - `WorkflowMcpTool` gets the type of the input from the program and compares it with the workflow. Python reads it from the workflow.
 - Messages in a list are texts in the result of the tool. Python writes their JSON.
-- The answers of the server have no item for a step of a workflow. .NET adds `executor_action`, which official clients do not know.
+- .NET puts an item `executor_action` for each step of a workflow into the answer. Official clients do not know it, so here the program
+  asks for it with `ResponsesSettings::steps` (feature `workflows`). The results of the steps are a choice of their own, because the
+  workflow does not show them in its answer. Python has no such item.
+- The text of a failed step is a general one. .NET has a setting that shows the text of the error. Here an agent or a middleware around the
+  workflow can add an error content to the update of the failed step, and the caller reads its text.
+- A step in the input of a request is left out, as in .NET, so a caller can send a whole answer back.
 
 ## Orchestrations
 
@@ -1465,6 +1533,34 @@ framework, so a .NET program cannot read it.
 - A token goes only to an address with `https`.
 - There is no login with a shared access signature. A program can give its own transport to `BlobSessionStore::over`.
 
+## Telegram
+
+- Python has only functions for the JSON of Telegram. Here there is also a bot client and a server for the webhook.
+- A session of the server belongs to one person in one chat, and to one topic. `telegram_session_id` is as in Python: a group has one
+  session for all, so two people would read the conversation of each other.
+- The server starts only with a secret for the webhook and with a rule for the chats. Updates of bots, of channels and of admins without
+  a name are ignored, because nobody knows which person is behind them.
+- The media type of a file comes from the sender. A text that is no media type counts as `application/octet-stream`.
+- When a file has no address, the error does not name the id of the file.
+- A message changes at most once in an interval. Python changes it with each update, and Telegram then refuses the changes.
+- When Telegram refuses the marks of a complete answer, the answer stays as plain text. When a photo does not arrive, the person reads
+  that something failed.
+- After a text was cut at the longest length, no later letter is added to it.
+- A conversation that starts from new gets a new session id, so a history outside of the agent does not bring the old messages back.
+
+## ChatKit
+
+- There is no package of OpenAI for Rust. The crate has the JSON of threads, items and events from `openai-chatkit` 1.6.6, and its tests
+  read examples that the package wrote. A widget is JSON without a check. A type that the crate does not know stays as it is.
+- The items of one conversion must be of one thread. A file that belongs to another thread is left out. Python converts both.
+- The function that loads files gets the complete attachment, not only the id.
+- The media type of a file comes from the browser. A text that is no media type counts as `application/octet-stream`.
+- An answer that comes in one body, without updates, is shown too. In Python it gives no event.
+- The time of an item has its zone. Python writes the local time of the server without a zone, and a browser in another zone shows a wrong
+  time.
+- The id of a message has 32 random letters, in Python 8. With 8, two messages of a large program can get the same id.
+- `for_browser` removes hidden items and the metadata of files from an event. In Python the server of the ChatKit package does it.
+
 ## Microsoft Foundry
 
 **Connection**
@@ -1497,6 +1593,8 @@ framework, so a .NET program cannot read it.
 - `extra_body` of the agent and of the run are put together. In Python the one of the run replaces the other one.
 - The name of an agent is checked before a request.
 - The handle of a hosted agent comes from the options of the run, then from the program, then from the session.
+- A session has one run at a time, and the agent holds it itself. A second run is refused before the middleware of the agent runs and
+  before something is sent. In Python both runs go on, and the last one that ends writes its handle.
 - When the client knows the definition of the agent and the program gives some of its functions but not all, the missing ones are an error
   with their names.
 - `agent_endpoint`, `published` and the identity of a user (`HostedSession`) come from .NET. `Debug` says only that there is an identity.
@@ -1563,6 +1661,103 @@ framework, so a .NET program cannot read it.
 - `extra_parameters` cannot contain `input`.
 - Headers are not saved with the settings, because they can hold a secret. Python saves them.
 - Pictures go to `CohereEmbeddingClient::foundry()`.
+
+## Durable agents
+
+**The end of a conversation**
+
+- A durable conversation has no time to live, as in Python. In .NET it ends 14 days after its last turn. So a program that wants the same
+  sets `with_time_to_live(Duration::from_hours(14 * 24))`; without it each conversation stays in the scheduler for ever, until somebody
+  calls `reset` or `delete`.
+
+**A turn after a restart**
+
+- With a `Journal` a finished step of a turn never runs again. A tool that started and did not finish is not started again: the model
+  gets the answer that its result is unknown. Python and .NET start the whole turn again, with all its tools. A tool that can run two
+  times without harm says so with its kind.
+- The entity does not compare the prepared request of a second delivery with the one of the first delivery. The id of the turn decides.
+- A turn that is running keeps one thread for its item, because the SDK calls the code of an entity directly. A worker runs 100 items at
+  the same time by default.
+
+**The saved state**
+
+- A number that does not fit into 64 bits is a float, and a counter with a decimal point has the precision of a float: Python counts its
+  digits. A state with such a counter above 2^53 has another digest here, so its migration is refused.
+- The size of a state is the length of its compact JSON in UTF-8.
+- Retention removes the oldest groups and counts the bytes of each. A call with an open question to a person protects its group.
+- There is no setting for the retention of one provider and no common setting for all agents of a worker. Each agent has its own rules.
+- `Retention::default()` has no limit. `DurableAgent::new` sets the limit of the scheduler, because a larger state cannot be saved.
+- An empty object as the saved state is a new conversation.
+- Fields of a message that this version does not know stay in the state, and the details of an error that are not a text are kept as JSON.
+- The time of the last eviction never goes back, also when the clock of the worker does.
+- Structured details of an error are JSON text for the model.
+- A saved list with one content that has no list around it is read as one content. A content with the name `unknown` that another
+  program wrote stays closed: its data is there, and nobody reads it as a call or a text.
+- A counter below the smallest float, such as `1e-9999`, reads as 0.
+- There is one format of a state. Python has a register for formats of other programs, with their own checks and conversions.
+
+**Conversations of an older version**
+
+- `OldTurns` says what is known about the old turns: nothing, a proof, or that a late retry may run again. Python has two options, and
+  refuses the mixtures.
+- The caller of `Migration::apply` gives the time.
+- `requireKnownOutcomes` in the request of the operation `migrate` is only checked to be true or false. It is not possible to go on
+  without a proof there.
+- An entry of a kind that this version does not know stays in the state, and its content is not checked. An unreadable time of an old
+  entry is no time. A client gets `state_read_error` for a state with such an entry, as in Python.
+- Old conversations go on at their own address only with `AddressVersion::V2`, so that new ones never get an old address.
+
+**The history**
+
+- During a turn the session of the framework holds the messages, and the state is written at the end. Python replaces the provider of the
+  agent by its own one. A program that keeps the messages itself says so with `HistoryMode`, and nothing is exchanged behind its back.
+- For a compaction before a run, the program registers its history before the compaction.
+- A history of the program under the usual key `in_memory` goes into the conversation of the state.
+- The history of the conversation is the first provider, as in version 1.29 of Python. So a compaction after a run sees the turn before
+  it, and the turn that just ended comes with the next one.
+- When the model fails after a tool ran, the result of the tool is in the session and not yet in the conversation. The next turn sends it
+  one time and saves it then. Python writes it when the turn fails.
+- An agent that does not know who keeps its conversation, such as a remote one, keeps the id of its service. Python hides the id.
+- One turn is one entry for the request and one for the answer, also when the agent called tools in between.
+- The reasoning of the model stays as long as a call that belongs to it is open.
+- A message with an id that another message has goes to the end of the conversation.
+- When the service keeps the conversation, its id is only replaced, never removed. A provider that changes the id does so for good.
+- A write-only copy of the conversation in the state also has the turns that the service keeps.
+
+**Messages that a sender gives again**
+
+- A message counts as taken only after a model call that had it ended. After a turn that failed, the ones that no model call had can come
+  again. A store of the program cannot say that it took only a part of the messages, so with such a store none of a failed turn counts.
+- After a turn that failed, the messages in the conversation of the service count as taken. When middleware failed so early that the next
+  turn goes on from an older answer, the ones after that answer can come again. Python counts them all, and the model never sees them.
+- The name of a message does not count `hosted: false` of a call, because older senders do not write the field. A newer version of Python
+  writes it, so it gives such a message another name.
+
+**The caller**
+
+- An agent of `DurableClient` can stream: the answer comes in one part at the end. Python refuses it.
+- A plain `Session` gets the address of its durable conversation, so the next run goes on with it. Python takes a new conversation for each
+  run without a durable session. A session of another agent is an error, as in .NET.
+- A picture, a file or a decision about a call travels to the agent with the request. Python takes only the text.
+- Tools, middleware, limits, a compaction and late messages belong to the worker. A caller that gives one of them gets an error, because it
+  would have no effect. When tools are switched off, the choice for the model is `none`, and a call of the model is refused.
+- The caller looks after 50 ms, then less often up to every 3 s, for at most 30 s. .NET has the same steps, and Python the same limit.
+- The format of an answer travels as a JSON schema. A name of a Python class there is an error. The entity reads the value from the text
+  of the model, and the caller gets the JSON value and reads it into its own type.
+- An answer with an open question to a person is never a wrong form.
+- An unreadable time of an answer gives no time.
+- `EnableToolNames` of .NET is not there.
+- The names of entities have small letters, because the scheduler makes them small. An agent `Writer` is the entity `dafx-writer`.
+
+**Decisions of a person in an orchestration**
+
+- The id of an open request has the id of its turn, `turn/content`. So a late decision cannot answer the question of another turn.
+
+**Private data**
+
+- An error of an address, a state or an answer does not show its value. The log has the kind of an error and the id of the turn, never the
+  text.
+- The code of a failed turn is the kind of the error in Rust, for example `ChatClient`, not the name of a Python class.
 
 ## Agents and workflows from YAML
 
@@ -1643,3 +1838,46 @@ framework, so a .NET program cannot read it.
 - One limit counts for a body and for an event of an MCP server, 16 MiB without a setting. .NET has 4 MiB for an event.
 - A dropped call ends its MCP session in the background.
 - The error of a tool of the program has no name of a class in front. The log has only the names of the action and of the tool.
+
+## Azure Functions
+
+**The app**
+
+- The program is a custom handler: the Functions host starts it and sends it each trigger. `write_functions` writes the `function.json`
+  files before a deployment, and `host_json` makes a `host.json`. This one lets the scheduler send only the work that the app can do.
+- A body of an unknown length does not arrive, because the host does not give it to a custom handler. The answer is
+  "Message is required".
+- When the host sends work of the scheduler without its history or state, the app asks for all of it. It never starts a conversation
+  again from nothing.
+- A program that stops gives its unfinished work back to the scheduler.
+- There is no mode for the deployment. `address_version` says which addresses new conversations get. The app goes on with the
+  conversations of an older program when its agents have `with_old_sessions` or `with_old_proofs`.
+- A name of an agent with a sign that has a meaning in a route or an address is an error. So are two functions that differ only in
+  their case or in signs that the host does not know.
+
+**A request to an agent**
+
+- When the time of the caller is over, the status is 202 and not 500. The agent is still at work, and a caller that sends the request
+  again would make it work twice.
+- A caller can give a `correlationId`. With the same one in the same conversation it gets the first answer, and the agent does not
+  run again.
+- The only role of a caller is `user`. Another one is an error with the status 400.
+- An id of a conversation has at most 256 characters and no control characters. A body is at most 1 MiB, else the status is 413. The
+  program can change this limit.
+- An error about two different ids names the places and not the ids.
+- When the scheduler cannot be reached the status is 503, without the text of the error.
+- A blank message in JSON is refused, as a blank text is.
+- `agentResponse` is also there for answers of older states.
+- An entity without a saved text has no answer yet. In Python this is an error.
+
+**Addresses and logs**
+
+- Names and ids have an escape for each sign that has another meaning in an address.
+- `host.json` can start with the mark that some editors write.
+- The key of the function and the admin key are never in a log, an error or a `Debug` text.
+
+**MCP**
+
+- When the time is over, the error says that the agent is still at work.
+
+Workflows are not in the app yet.

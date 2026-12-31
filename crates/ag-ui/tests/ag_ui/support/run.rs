@@ -334,3 +334,12 @@ pub fn text_of(messages: &Value, call_id: &str) -> Value {
     let message = items(messages).find(|message| message["toolCallId"] == call_id);
     message.expect("a message about the call")["content"].clone()
 }
+
+/// `[(message.role, message.text) for message in messages]` of the last request to the model.
+pub fn roles_and_texts(client: &FakeClient) -> Value {
+    let requests = client.requests();
+    let messages = requests.last().expect("a request").messages.visible();
+    messages
+        .map(|message| json!([message.role.as_str(), message.text()]))
+        .collect()
+}

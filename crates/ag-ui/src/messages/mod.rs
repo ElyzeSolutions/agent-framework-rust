@@ -28,6 +28,7 @@ pub use media::read_medium;
 pub use outbound::{
     clean_messages, host_history, messages_to_host_history, messages_to_json, text_of_contents,
 };
+pub(crate) use role::leave_out_instructions;
 pub use role::protocol_role;
 pub use snapshot_form::messages_to_snapshot;
 pub use sourced::Sourced;

@@ -78,8 +78,14 @@ pub enum Notice {
 
 /// This program, for a server that asks or tells something.
 pub trait McpHost: Send + Sync {
-    /// Answers a request for a message of a model. Both sides are JSON of the protocol.
+    /// Answers a request for a message of a model. Both sides are JSON of the protocol. The error is for the server.
     fn sample(&self, request: JsonMap) -> BoxFuture<'_, Result<JsonMap, McpError>>;
+
+    /// The same when the server asks in place of the result of a call. Then the call of the program ends with the error, and the server
+    /// does not get it. So the error can have the cause.
+    fn sample_for_call(&self, request: JsonMap) -> BoxFuture<'_, Result<JsonMap, McpError>> {
+        self.sample(request)
+    }
 
     /// Takes a notice. It must not wait.
     fn notice(&self, notice: Notice);

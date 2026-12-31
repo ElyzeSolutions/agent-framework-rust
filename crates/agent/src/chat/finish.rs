@@ -5,7 +5,7 @@ use std::sync::{Arc, OnceLock};
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Message, Raw, Result, Role};
 use agent_framework_core::{AgentInfo, AgentStream, BoxFuture, StopToken, StreamWatch, Turn};
 use agent_framework_engine::{
-    LoopAnswer, LoopStream, SaveGate, StoppedRun, is_stopped_by_person, run_saved,
+    HeldAnswer, LoopAnswer, LoopStream, SaveGate, StoppedRun, is_stopped_by_person, run_saved,
 };
 
 use super::each_call::Histories;
@@ -173,8 +173,14 @@ impl Save {
             stop: _,
         } = self;
         let shown = compacted.map(|messages| std::mem::replace(&mut answer.messages, messages));
+        // A check sees the answer of the caller, so it knows the save by these messages.
+        let held = gate.as_ref().map(|_| {
+            let messages = shown.as_ref().unwrap_or(&answer.messages);
+            HeldAnswer::new(messages.clone())
+        });
+        let allowed = held.clone();
         let turn = Arc::new(turn.finish(answer));
-        let saved = Arc::clone(&turn);
+        let mut saved = Arc::clone(&turn);
         // A run that still waits for other answers of a person did not call the model, so nobody saved its input.
         let is_paused = run_end(&turn.answer) == Some(agent_framework_engine::RunEnd::Paused);
         let is_unsaved = calls.is_some_and(|calls| !calls.has_saved());
@@ -186,6 +192,9 @@ impl Save {
         let is_open = gate.is_none() && mode == HistoryMode::AtEnd;
         let unsaved = Unsaved::new(stopped.filter(|_| is_open), &turn);
         let work = async move {
+            if let Some(messages) = allowed.and_then(|answer| answer.changed()) {
+                Arc::make_mut(&mut saved).answer.messages = messages;
+            }
             // A history has these messages now, so the session need not keep their results for a next try.
             let input_saved = || {
                 let context = saved.context.iter().flat_map(|(_, messages)| messages);
@@ -195,9 +204,9 @@ impl Save {
             providers.after_run(&saved, mode, end, &input_saved).await?;
             run_saved(&saved.session, [])
         };
-        let done = match gate {
-            Some(gate) => gate.save(work).await,
-            None => work.await,
+        let done = match (gate, held) {
+            (Some(gate), Some(held)) => gate.save_answer(held, work).await,
+            _ => work.await,
         };
         unsaved.end();
         done?;

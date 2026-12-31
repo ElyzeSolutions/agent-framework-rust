@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::Error;
 use agent_framework_transport::iso_time;
 use tokio::time::{Instant, timeout};
@@ -9,7 +10,7 @@ use tokio::time::{Instant, timeout};
 use super::ContentUnderstandingProvider;
 use crate::document::Pending;
 use crate::files::NewFile;
-use crate::{AnalysisResult, DocumentEntry, DocumentStatus, ServiceFailure, Source};
+use crate::{AnalysisResult, DocumentEntry, DocumentStatus, Source};
 
 /// A later run waits at least so long, because it asks only for a result that is probably ready.
 const SHORTEST_LATER_WAIT: Duration = Duration::from_secs(10);
@@ -110,13 +111,9 @@ impl ContentUnderstandingProvider {
                 entry.error = None;
             }
             Waited::Failed(error) => {
-                // The log has neither the name of the file nor the words of the service: both are private.
-                let failure = error.detail::<ServiceFailure>();
                 tracing::warn!(
                     analyzer = entry.analyzer_id,
-                    status = failure.and_then(|failure| failure.status).map(|status| status.as_u16()),
-                    code = failure.and_then(|failure| failure.code.as_deref()),
-                    kind = ?error.kind(),
+                    error = %log_text(&error),
                     "the analysis of a file failed"
                 );
                 entry.status = DocumentStatus::Failed;

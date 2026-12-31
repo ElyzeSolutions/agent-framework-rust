@@ -179,6 +179,7 @@ impl ClaudeOptions {
     /// Tells in the log what a message can do when it is not verbatim.
     pub(crate) fn warn_when_not_verbatim(&self, source: &str) {
         if !self.verbatim_prompts {
+            // Safe in a log: `source` is a text of this crate.
             tracing::warn!(
                 "{source}. Claude Code will expand @path file mentions and run slash commands found in prompt text, bypassing tool permissions. Only use this when every prompt comes from a trusted source."
             );

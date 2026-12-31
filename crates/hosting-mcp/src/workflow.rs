@@ -178,6 +178,7 @@ impl WorkflowMcpTool {
         let text =
             "The first executor of the workflow does not take the input type of its MCP tool.";
         // The caller learns nothing about it, so the author reads it here.
+        // Safe in a log: `text` is written above.
         tracing::error!("{text}");
         Err(Error::new(ErrorKind::InvalidValue, text))
     }

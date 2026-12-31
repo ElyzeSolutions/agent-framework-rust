@@ -6,8 +6,12 @@ mod calls;
 mod hosted;
 mod message;
 mod parts;
+#[cfg(feature = "workflows")]
+mod steps;
 mod writer;
 
+#[cfg(feature = "workflows")]
+pub use steps::StepRule;
 pub(super) use writer::Writer;
 
 /// What to do with a picture or a file that stands alone in an answer. The API has no output item for it.

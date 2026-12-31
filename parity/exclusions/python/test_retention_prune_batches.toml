@@ -1,0 +1,10 @@
+[[exclude]]
+reason = "The Python test counts accesses to Python lists, or shares one list object between two entries. In Rust each entry owns its messages, and they are removed in one pass."
+tests = [
+  "durabletask/tests/test_retention_prune_batches.py::test_pruning_work_is_bounded_by_messages_not_the_number_of_individual_deletions",
+  "durabletask/tests/test_retention_prune_batches.py::test_pruning_preserves_identity_multiplicity_stale_selections_and_unknown_envelopes",
+  "durabletask/tests/test_retention_prune_batches.py::test_no_actual_removal_does_not_write_any_list",
+  "durabletask/tests/test_retention_prune_batches.py::test_shared_message_list_attributes_removal_to_the_first_selected_owner",
+  "durabletask/tests/test_retention_prune_batches.py::test_shared_list_interleaving_counts_repeated_occurrences_before_dropping_owners",
+  "durabletask/tests/test_retention_prune_batches.py::test_failure_after_actual_batch_pruning_restores_the_flush_aliases_and_control_state",
+]

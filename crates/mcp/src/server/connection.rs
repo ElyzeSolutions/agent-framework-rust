@@ -242,7 +242,13 @@ impl LineLimit {
 
 impl McpHost for Host {
     fn sample(&self, request: JsonMap) -> BoxFuture<'_, Result<JsonMap, McpError>> {
-        Box::pin(self.sampler.answer(request))
+        let answer = self.sampler.answer(request);
+        Box::pin(async { answer.await.map_err(|failure| failure.for_server()) })
+    }
+
+    fn sample_for_call(&self, request: JsonMap) -> BoxFuture<'_, Result<JsonMap, McpError>> {
+        let answer = self.sampler.answer(request);
+        Box::pin(async { answer.await.map_err(|failure| failure.for_program()) })
     }
 
     fn notice(&self, notice: Notice) {
@@ -281,16 +287,20 @@ impl Host {
         let text = data
             .as_str()
             .map_or_else(|| data.to_string(), str::to_owned);
+        let Some(core) = self.core.upgrade() else {
+            return;
+        };
+        let trace = &core.trace;
         let headers = self.connection.upgrade();
         let headers = headers.map(|connection| connection.headers.get());
         let text = headers.map_or_else(|| text.clone(), |headers| without_values(&text, &headers));
         let text: String = text.chars().take(MAX_LINE).collect();
         let server = self.server.as_str();
         match level {
-            "debug" => tracing::debug!(server, "{text}"),
-            "info" | "notice" => tracing::info!(server, "{text}"),
-            "warning" => tracing::warn!(server, "{text}"),
-            _ => tracing::error!(server, "{text}"),
+            "debug" => tracing::debug!(server, "{}", trace.log_private(&text)),
+            "info" | "notice" => tracing::info!(server, "{}", trace.log_private(&text)),
+            "warning" => tracing::warn!(server, "{}", trace.log_private(&text)),
+            _ => tracing::error!(server, "{}", trace.log_private(&text)),
         }
     }
 }

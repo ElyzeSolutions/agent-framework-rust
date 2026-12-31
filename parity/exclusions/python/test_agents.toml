@@ -4,3 +4,17 @@ tests = [
   "core/tests/core/test_agents.py::test_agent_init_docstring_surfaces_raw_agent_constructor_docs",
   "core/tests/core/test_agents.py::test_agent_run_docstring_surfaces_raw_agent_runtime_docs",
 ]
+
+[[exclude]]
+reason = "The test looks at a Python method or at an unknown named argument. The Rust compiler checks both."
+tests = [
+  "core/tests/core/test_agents.py::test_agent_run_is_defined_on_agent_class",
+  "core/tests/core/test_agents.py::test_agent_init_rejects_direct_additional_properties",
+]
+
+[[exclude]]
+reason = "The test asks for the name of an object that is no tool. In Rust the type is always `Tool`, and a tool of a service without a name is another test."
+tests = [
+  "core/tests/core/test_agents.py::test_get_tool_name_object_no_name_attr",
+  "core/tests/core/test_agents.py::test_get_tool_name_non_dict_non_object",
+]

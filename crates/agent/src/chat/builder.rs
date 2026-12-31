@@ -193,8 +193,9 @@ impl ChatAgentBuilder {
     /// - Each call gets a result, so the next request is valid. A call whose arguments are not complete goes away, and so does a
     ///   reasoning without its signature.
     /// - The same question again is a new question.
-    /// - When a middleware closed the [`SaveGate`](agent_framework_engine::SaveGate) of the run, only the question stays: nobody allowed
-    ///   the answer yet.
+    /// - **A program that filters answers needs a gate.** The saved text comes from the model. It can have parts that a middleware
+    ///   would remove, or that it had not looked at yet. When the middleware closes the
+    ///   [`SaveGate`](agent_framework_engine::SaveGate) of the run, only the question stays, because nobody allowed the answer yet.
     ///
     /// It does nothing for a run without a session, for a conversation that the service keeps, and for an answer that the caller can
     /// continue with a token. A run that fails with an error also stays as it is: the caller can send the same input again.

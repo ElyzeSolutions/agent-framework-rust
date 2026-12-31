@@ -25,6 +25,7 @@ use agent_framework_engine::ToolLoop;
 pub use builder::ChatAgentBuilder;
 pub use finish::run_end;
 pub use setup::OwnKeys;
+pub use source::RunToolSources;
 pub use stopped::SaveStoppedRuns;
 
 use crate::{AgentTool, Providers};

@@ -499,7 +499,8 @@ This file lists what this version does in another way on purpose.
   starts with `_` belongs to the framework. Python shares each key that is not in its list, for example late messages.
 - The conversation of the outer agent is private too. With Python, both agents use the key `in_memory`: the inner agent reads the outer
   conversation, and writes its own one into it. With one save for each model call, its messages come between a call and its result, and
-  the service refuses the next request. An inner agent with a history under its own id still remembers its earlier calls.
+  the service refuses the next request. To let an inner agent remember its earlier calls, give it a history with its own id, for example
+  `SessionHistory::with_id("expert")`.
 
 **Compaction**
 

@@ -21,7 +21,7 @@ use super::each_call::Histories;
 use super::finish::{Finish, Save, author_of};
 use super::input;
 use super::record::ToolRecord;
-use super::source::Sources;
+use super::source::{self, Sources};
 use super::stopped::{LastTry, Lease, Question, SaveStoppedRuns};
 use crate::{ForRun, HistoryMode, Providers, RunEnd};
 
@@ -111,6 +111,7 @@ pub(super) async fn prepare(
     let end = request.values.typed_mut().remove::<RunEnd>();
     let gate = request.values.typed_mut().remove::<SaveGate>();
     let saves_stopped = request.values.typed_mut().remove::<SaveStoppedRuns>();
+    let sources = source::for_run(&settings.sources, &mut request.values);
     let is_asked = request.values.typed_mut().remove::<RecordTools>().is_some();
     add_tool_values(agent, &mut request);
     let mut merged = settings.options.merge(&request.options);
@@ -143,13 +144,7 @@ pub(super) async fn prepare(
     let mut options = with_providers(&settings.options, &mut turn).merge(&request.options);
     options.conversation_id = merged.conversation_id;
     options.extra = merged.extra;
-    options.tools = all_tools(
-        &options.tools,
-        &settings.sources,
-        &turn.values,
-        session.get(),
-    )
-    .await?;
+    options.tools = all_tools(&options.tools, &sources, &turn.values, session.get()).await?;
 
     let mut middleware = settings.middleware.clone();
     middleware.extend(std::mem::take(&mut request.middleware));

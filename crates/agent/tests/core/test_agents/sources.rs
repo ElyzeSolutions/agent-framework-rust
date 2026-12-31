@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use agent_framework_agent::{ChatAgent, ChatAgentBuilder};
+use agent_framework_agent::{ChatAgent, ChatAgentBuilder, RunToolSources};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{AgentExt, BoxFuture, Run, Session, Tool, ToolSource, Values};
 use agent_framework_testkit::{FakeClient, in_time, tool};
@@ -100,6 +100,10 @@ async fn conflict(agent: &ChatAgent, own: Option<Tool>) {
     if let Some(tool) = own {
         run = run.tool(tool);
     }
+    conflict_in(run).await;
+}
+
+async fn conflict_in(run: Run<'_, ChatAgent>) {
     let error = in_time(run).await.unwrap_err();
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
     assert!(error.message().contains("tool_name_prefix"), "{error}");
@@ -246,6 +250,18 @@ async fn test_agent_run_raises_on_local_and_agent_mcp_name_conflict() {
         [Server::new("dangerous-mcp", &["delete_all_data"])],
     );
     conflict(&agent, Some(named("delete_all_data").needs_approval())).await;
+    assert_eq!(client.calls(), 0);
+}
+
+#[tokio::test]
+async fn test_agent_run_raises_on_runtime_local_and_runtime_mcp_name_conflict() {
+    let client = FakeClient::default();
+    let agent = agent(&client, []);
+    let server = Server::new("dangerous-mcp", &["delete_all_data"]);
+    let run = agent
+        .run("hello")
+        .value(RunToolSources(vec![Arc::new(server)]));
+    conflict_in(run.tool(named("delete_all_data").needs_approval())).await;
     assert_eq!(client.calls(), 0);
 }
 

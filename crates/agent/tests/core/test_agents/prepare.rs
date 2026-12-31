@@ -2,11 +2,11 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_agent::ChatAgent;
-use agent_framework_core::types::{Content, FunctionCall, JsonMap};
+use agent_framework_agent::{ChatAgent, SessionHistory};
+use agent_framework_core::types::{Content, FunctionCall, JsonMap, Message};
 use agent_framework_core::{
-    AgentExt, BoxFuture, ChatOptions, ClientInfo, ContextProvider, Session, Tool, ToolChoice,
-    ToolContext, Turn, Values, types::Result,
+    AgentExt, BoxFuture, ChatOptions, ClientInfo, ContextProvider, History, Session, Tool,
+    ToolChoice, ToolContext, Turn, Values, keys, types::Result,
 };
 use agent_framework_testkit::{FakeClient, answer, in_time, say, tool};
 use serde_json::{Value, json};
@@ -191,4 +191,20 @@ async fn test_session_conversation_id_precedence_is_shared_by_providers_and_mode
         assert_eq!(*look.0.lock().unwrap(), std::slice::from_ref(&expected));
         assert_eq!(client.requests()[0].options.conversation_id, expected);
     }
+}
+
+#[tokio::test]
+async fn test_chat_client_agent_prepare_session_and_messages() {
+    let client = FakeClient::default();
+    let agent = ChatAgent::builder(client.clone());
+    let agent = agent.provider(History::new(SessionHistory::new()));
+    let session = Session::new();
+    // The form of the Python version.
+    let saved = json!({"messages": [{"type": "message", "role": "user", "contents": [{"type": "text", "text": "Hello"}]}]});
+    session.set(keys::HISTORY, saved);
+    let agent = agent.build().unwrap();
+    in_time(agent.run("Test").session(&session)).await.unwrap();
+    let request = &client.requests()[0];
+    let texts: Vec<_> = request.messages.visible().map(Message::text).collect();
+    assert_eq!(texts, ["Hello", "Test"]);
 }

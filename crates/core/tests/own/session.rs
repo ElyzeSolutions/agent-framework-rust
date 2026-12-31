@@ -103,3 +103,15 @@ fn a_number_that_json_cannot_hold_is_an_error_with_its_place() {
     session.set("deep", Some(f64::MAX));
     assert_eq!(session.state().unwrap()["deep"], json!(f64::MAX));
 }
+
+#[test]
+#[ignore = "finding 1"]
+fn review_numeric_read_preserves_stored_integer() {
+    let session = Session::new();
+    session.set("sequence", 9_007_199_254_740_993_u64);
+    let before = session.state().unwrap();
+    let revision = session.revision();
+    let _approximation = session.get::<f64>("sequence").unwrap();
+    assert_eq!(session.revision(), revision);
+    assert_eq!(session.state().unwrap(), before);
+}

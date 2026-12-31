@@ -318,3 +318,33 @@ async fn a_look_at_the_first_part_shows_a_refused_request() {
         assert_eq!(stream.finish().await.unwrap(), expected);
     }
 }
+
+#[tokio::test]
+#[ignore = "finding 2"]
+async fn review_sender_task_wakes_reader() {
+    let stream = ResponseStream::generate(|out| async move {
+        tokio::spawn(async move { out.send(42).await })
+            .await
+            .unwrap();
+        Ok(())
+    });
+    // A separate reader task makes sure the timer cannot poll the stream again.
+    let mut reader = tokio::spawn(stream.finish());
+    let end = tokio::time::timeout(Duration::from_secs(1), &mut reader).await;
+    reader.abort();
+    end.unwrap().unwrap().unwrap();
+}
+
+#[tokio::test]
+#[ignore = "finding 5"]
+async fn review_stop_during_buffered_replay() {
+    let mut stream = ResponseStream::generate(|out| async move {
+        out.send(1).await;
+        out.send(2).await;
+        Ok(())
+    })
+    .hold_and_change(|()| async { Ok(None) }, |()| vec![]);
+    assert_eq!(stream.next().await.unwrap().unwrap(), 1);
+    stream.stop_token().stop("stop");
+    assert!(stream.finish().await.is_err());
+}

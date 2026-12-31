@@ -1,6 +1,6 @@
 //! The names of the authors in both worlds.
 
-use agent_framework_core::types::Role;
+use agent_framework_core::types::{JsonMap, Role};
 use serde_json::Value;
 
 /// The role of a message of the client: `user`, `assistant`, `system`, `tool` or `reasoning`.
@@ -33,5 +33,18 @@ pub(super) fn role_of(role: &Role) -> &'static str {
         "assistant" => "assistant",
         "system" => "system",
         _ => "user",
+    }
+}
+
+/// Leaves out the messages of a client that would give instructions to the model.
+pub(crate) fn leave_out_instructions(messages: &mut Vec<JsonMap>) {
+    let before = messages.len();
+    messages.retain(|message| protocol_role(message.get("role")) != "system");
+    let count = before - messages.len();
+    if count > 0 {
+        tracing::warn!(
+            count,
+            "instructions in the messages of a client were left out; the program can trust them with `trust_client_instructions`"
+        );
     }
 }

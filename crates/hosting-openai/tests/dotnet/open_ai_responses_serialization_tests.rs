@@ -1,12 +1,16 @@
 //! .NET reads and writes the JSON with classes of its own, and tests them. Here the same JSON goes through the server.
 
-use agent_framework_core::types::{AgentResponse, Content, JsonMap, Message, Role, UsageDetails};
+use agent_framework_core::types::{
+    AgentResponse, Content, JsonMap, Message, Raw, Role, UsageDetails,
+};
 use agent_framework_core::{ResponseFormat, ToolChoice};
 use agent_framework_hosting_openai::AllowedOptions;
 use agent_framework_hosting_openai::responses::{
-    ResponseEvents, ResponseHead, ResponsesRun, messages_from_responses_input, responses_to_run,
+    ResponseEvents, ResponseHead, ResponsesRun, StepRule, messages_from_responses_input,
+    responses_to_run,
 };
 use agent_framework_testkit::{Act, ActingAgent, agent_update};
+use agent_framework_workflows::{DataValue, WorkflowEvent};
 use serde_json::{Value, json};
 
 use crate::server::{hosting, id, saying, with_conversations};
@@ -456,4 +460,37 @@ async fn to_function_tool_call_item_resource_html_sensitive_arguments_escapes_ch
         .await;
     assert_eq!(answer.headers["content-type"], "application/json");
     assert_eq!(answer.json()["output"][0]["arguments"], arguments);
+}
+
+/// The item keeps the result of the step, and it is no message for the agent when a caller sends it back.
+#[test]
+fn executor_action_round_trip_preserves_workflow_result() {
+    let event = WorkflowEvent::ExecutorCompleted {
+        executor_id: "summarize".into(),
+        data: vec![DataValue::json(json!({"summary": "Sunny"}))],
+    };
+    let mut head = ResponseHead::new("resp_weather", None);
+    head.created_at = 1_700_000_000;
+    let mut events = ResponseEvents::new(head).with_steps(StepRule::ShowResults);
+    let mut update = agent_update(None, Vec::new());
+    update.raw = Raw::new(event);
+    events.update(&update).unwrap();
+    events.finish(Ok(&AgentResponse::default()));
+    let item = &events.answer()["output"][0];
+    let expected = json!({
+        "type": "executor_action",
+        "id": item["id"],
+        "executor_id": "summarize",
+        "status": "completed",
+        "result": {"summary": "Sunny"},
+        "created_at": item["created_at"],
+    });
+    assert_eq!(*item, expected);
+    assert!(item["id"].is_string() && item["created_at"].is_i64());
+
+    let question = json!({"role": "user", "content": "And tomorrow?"});
+    let messages = messages_from_responses_input(&json!([item, question])).unwrap();
+    let texts: Vec<_> = messages.iter().map(Message::text).collect();
+    assert_eq!(texts, ["And tomorrow?"]);
+    messages_from_responses_input(&json!([item])).unwrap_err();
 }

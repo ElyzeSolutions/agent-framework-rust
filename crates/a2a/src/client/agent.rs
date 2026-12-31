@@ -4,12 +4,9 @@ use std::sync::Arc;
 
 use a2a::AgentCard;
 use a2a_client::{A2AClient, Transport};
-use agent_framework_agent::Providers;
+use agent_framework_agent::{Providers, with_middleware};
 use agent_framework_core::types::{AgentResponse, ContinuationToken, Raw, Result};
-use agent_framework_core::{
-    Agent, AgentContext, AgentInfo, AgentStream, Endpoint, Halt, MiddlewareFuture, Next,
-    RunRequest, Session,
-};
+use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest, Session};
 
 use super::A2AAgentBuilder;
 use super::forward::Forwarded;
@@ -102,16 +99,6 @@ impl A2AAgent {
         }
         AgentResponse::from_updates(updates)
     }
-
-    fn start(&self, request: RunRequest) -> AgentStream {
-        let agent = self.clone();
-        let stop = request.stop.clone();
-        let mut stream = AgentStream::generate(move |out| async move {
-            super::run::run(&agent.0, request, out).await
-        });
-        stream.follow(&stop);
-        stream
-    }
 }
 
 impl Agent for A2AAgent {
@@ -120,24 +107,13 @@ impl Agent for A2AAgent {
     }
 
     fn respond(&self, request: RunRequest) -> AgentStream {
-        if request.middleware.agent.is_empty() {
-            return self.start(request);
-        }
         let agent = self.clone();
-        let stop = request.stop.clone();
-        let mut stream = AgentStream::from_future(async move {
-            let chain = request.middleware.agent.clone();
-            let mut context = AgentContext::new(agent.info().clone(), request);
-            match Next::new(&chain, &agent).run(&mut context).await {
-                Ok(()) | Err(Halt::Stop) => {}
-                Err(Halt::Fail(error)) => return Err(error),
-            }
-            // A middleware may end the run without an answer.
-            let empty = || AgentStream::from_response(AgentResponse::default());
-            Ok(context.reply.unwrap_or_else(empty))
-        });
-        stream.follow(&stop);
-        stream
+        with_middleware(self, request, move |request| {
+            let agent = agent.clone();
+            AgentStream::generate(move |out| async move {
+                super::run::run(&agent.0, request, out).await
+            })
+        })
     }
 
     // The conversation is in the service id of the session, and the agent has no middleware of its own. So there are no other keys.
@@ -152,15 +128,6 @@ impl Agent for A2AAgent {
         histories
             .map(|history| history.store.id().to_owned())
             .collect()
-    }
-}
-
-impl Endpoint<AgentContext> for A2AAgent {
-    fn call<'a>(&'a self, context: &'a mut AgentContext) -> MiddlewareFuture<'a, AgentContext> {
-        Box::pin(async move {
-            context.reply = Some(self.start(context.request.clone()));
-            Ok(())
-        })
     }
 }
 

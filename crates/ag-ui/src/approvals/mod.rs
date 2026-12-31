@@ -88,7 +88,7 @@ impl ApprovalStore {
         }
     }
 
-    /// How many approvals each scope can have.
+    /// How many approvals each scope can have, and how many sessions with approvals.
     ///
     /// # Errors
     ///
@@ -184,6 +184,7 @@ impl ApprovalStore {
             return Self::ask_known(&mut book, id, question);
         }
         if book.count(first.scope()) >= self.limits.max {
+            // Safe in a log: `Full` has a fixed text.
             tracing::warn!(
                 approval_event = "capacity_failure",
                 "{}",
@@ -288,14 +289,14 @@ impl ApprovalStore {
     ///
     /// # Errors
     ///
-    /// The store is full.
+    /// The scope has too many sessions already.
     pub fn save_session(
         &self,
         thread: &ApprovalThread,
         state: JsonMap,
     ) -> Result<(), ApprovalError> {
         let mut book = self.open();
-        if book.session(thread).is_none() && book.sessions() >= self.limits.max {
+        if book.session(thread).is_none() && book.sessions(thread.scope()) >= self.limits.max {
             return Err(ApprovalError::Full);
         }
         let now = self.clock.now();

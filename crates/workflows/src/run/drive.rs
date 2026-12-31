@@ -196,6 +196,7 @@ impl Drive {
             } else {
                 "a checkpoint restore"
             };
+            // Safe in a log: `what` is a text of this function, and `open` is a number.
             warn!(
                 "Workflow {} received {what} while {open} request_info event(s) are still pending from an unfinished \
                  request/response cycle. Deliver responses to complete the pending cycle before starting new input.",

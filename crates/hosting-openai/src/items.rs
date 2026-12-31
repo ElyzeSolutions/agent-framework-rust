@@ -34,6 +34,7 @@ pub(crate) fn input_items(input: &Value) -> Vec<Value> {
                 flush(&mut loose, &mut items);
                 items.push(own_item(kind, fields));
             }
+            Some("executor_action") => {}
             Some(_) => loose.push(item.clone()),
         }
     }

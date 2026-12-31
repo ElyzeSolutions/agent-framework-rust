@@ -176,6 +176,7 @@ fn put_aside(path: &Path, bytes: &[u8], mover: &dyn MoveFile) -> io::Result<Opti
     // The name does not grow with the id: Windows can refuse long paths.
     let new = path.with_file_name(format!(".{}.corrupt", uuid::Uuid::new_v4().simple()));
     mover.move_file(path, &new)?;
+    // Safe in a log: `path` and `new` are files of the program, and their names come from the id of the session.
     tracing::warn!(
         "Session snapshot {} was corrupt; moved it aside to {} so the session can be created again.",
         path.display(),

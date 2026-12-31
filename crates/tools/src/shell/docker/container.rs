@@ -1,5 +1,6 @@
 //! Ends containers. The end of the local program alone does not end its container.
 
+use agent_framework_core::telemetry::{log_private, log_text};
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -108,6 +109,7 @@ impl Container {
         let result = self.remove_once(self.time).await;
         if !is_ok(&result) {
             let problem = problem(&result);
+            // Safe in a log: `problem` asks the switch for private data.
             tracing::error!("docker rm -f {name} failed ({problem}); container may be leaked");
         }
         self.is_gone = true;
@@ -119,12 +121,14 @@ impl Container {
         let name = &self.name;
         if !is_ok(&result) {
             let problem = problem(&result);
+            // Safe in a log: `problem` asks the switch for private data.
             tracing::warn!(
                 "docker rm -f {name} did not succeed on first attempt ({problem}); retrying"
             );
             let result = self.remove_once(self.time).await;
             if !is_ok(&result) {
                 let problem = self::problem(&result);
+                // Safe in a log: `problem` asks the switch for private data.
                 tracing::error!(
                     "docker rm -f {name} failed after retry ({problem}); container may be running and require manual cleanup"
                 );
@@ -142,11 +146,15 @@ fn is_ok(result: &Result<ShellResult, ShellError>) -> bool {
     matches!(result, Ok(result) if result.exit_code == 0 && !result.timed_out)
 }
 
+/// Why it did not work, for a log line. The text of Docker is there only when the program allows it.
 fn problem(result: &Result<ShellResult, ShellError>) -> String {
     match result {
         Ok(result) if result.timed_out => "timed out".to_owned(),
-        Ok(result) => format!("rc={}, err={}", result.exit_code, result.stderr.trim()),
-        Err(error) => error.to_string(),
+        Ok(result) => {
+            let text = log_private(result.stderr.trim());
+            format!("rc={}, err={text}", result.exit_code)
+        }
+        Err(error) => log_text(error).to_string(),
     }
 }
 

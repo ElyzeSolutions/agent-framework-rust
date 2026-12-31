@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::Message;
 use agent_framework_core::{AgentExt as _, ContextProvider as _, Session, Turn};
-use agent_framework_foundry::FoundryProject;
+use agent_framework_foundry::{FoundryMemory, FoundryProject};
 use agent_framework_testkit::{FakeClient, Logs, say};
 use agent_framework_transport::{
     BoxFuture, Transport, TransportError, TransportRequest, TransportResponse,
@@ -253,4 +253,120 @@ fn two_programs_can_make_the_same_store() {
     assert_eq!(body.get("description"), None);
     let broken = Store::broken().memory();
     run(broken.ensure_store("chat", "embedding", None)).unwrap_err();
+}
+
+#[test]
+fn review_delete_preserves_the_new_scope() {
+    let gate = Arc::new(Notify::new());
+    let held = Held {
+        store: Store::new([json!({}), found("b1", &["Likes coffee."]), found("b2", &[])]),
+        is_first: AtomicBool::new(true),
+        gate: Arc::clone(&gate),
+    };
+    let memory = Store::default()
+        .builder()
+        .project(FoundryProject::from_transport(held))
+        .scope_of(|session| session.get::<String>("user").unwrap().unwrap())
+        .build()
+        .unwrap();
+    let session = Session::new();
+    session.set("user", "anna".to_owned());
+    let mut turn = Turn::default();
+    turn.session = session.clone();
+    turn.input = hello();
+    run(async {
+        let switch = async {
+            session.set("user", "ben".to_owned());
+            memory.before_run(&mut turn).await.unwrap();
+            assert_eq!(state(&session)["scope"], "ben");
+            gate.notify_one();
+        };
+        let (deleted, ()) = tokio::join!(biased; memory.delete_memories(&session), switch);
+        deleted.unwrap();
+    });
+    assert_eq!(state(&session)["scope"], "ben");
+}
+
+/// The store holds the first answer. This is a memory for one person with it.
+fn held(answers: impl IntoIterator<Item = Value>) -> (Arc<Notify>, FoundryMemory) {
+    let gate = Arc::new(Notify::new());
+    let held = Held {
+        store: Store::new(answers),
+        is_first: AtomicBool::new(true),
+        gate: Arc::clone(&gate),
+    };
+    let project = FoundryProject::from_transport(held);
+    let memory = Store::default().builder().project(project);
+    (gate, memory.scope("anna").build().unwrap())
+}
+
+fn turn_of(session: &Session, input: Vec<Message>) -> Turn {
+    let mut turn = Turn::default();
+    turn.session = session.clone();
+    turn.input = input;
+    turn
+}
+
+#[test]
+fn a_late_search_does_not_bring_deleted_memories_back() {
+    // The first search ends after the deletion and after the next run, which starts a new record for the same person.
+    let (gate, memory) = held([found("old", &["Likes tea."]), json!({}), found("new", &[])]);
+    let session = Session::new();
+    let mut late = turn_of(&session, Vec::new());
+    let mut next = turn_of(&session, Vec::new());
+    run(async {
+        let others = async {
+            memory.delete_memories(&session).await.unwrap();
+            assert_eq!(state(&session), Value::Null);
+            memory.before_run(&mut next).await.unwrap();
+            gate.notify_one();
+        };
+        let (first, ()) = tokio::join!(biased; memory.before_run(&mut late), others);
+        first.unwrap();
+    });
+    let state = state(&session);
+    assert_eq!(state["scope"], "anna");
+    assert_eq!(state["static_memories"], json!([]));
+}
+
+#[test]
+fn a_late_search_after_a_deletion_leaves_no_record() {
+    let (gate, memory) = held([found("old", &["Likes tea."]), json!({})]);
+    let session = Session::new();
+    let mut late = turn_of(&session, Vec::new());
+    run(async {
+        let delete = async {
+            memory.delete_memories(&session).await.unwrap();
+            gate.notify_one();
+        };
+        let (first, ()) = tokio::join!(biased; memory.before_run(&mut late), delete);
+        first.unwrap();
+    });
+    assert_eq!(state(&session), Value::Null);
+}
+
+#[test]
+fn a_deletion_that_nobody_waits_for_leaves_no_memory_in_the_session() {
+    let store = Store::new([found("s1", &["Likes tea."])]);
+    let session = Session::new();
+    let memory = store.builder().scope("anna").build().unwrap();
+    before(&memory, &session, Vec::new());
+    assert!(state(&session).to_string().contains("tea"));
+    let (_gate, held) = held([json!({})]);
+    run(async {
+        let work = held.delete_memories(&session);
+        let short = std::time::Duration::from_millis(5);
+        tokio::time::timeout(short, work).await.unwrap_err();
+    });
+    assert!(!state(&session).to_string().contains("tea"));
+}
+
+#[test]
+fn a_state_that_nobody_can_read_does_not_stop_a_deletion() {
+    let store = Store::new([json!({})]);
+    let session = Session::new();
+    session.set(FoundryMemory::DEFAULT_ID, json!("Likes tea."));
+    run(store.memory().delete_memories(&session)).unwrap();
+    assert_eq!(store.bodies("delete_scope").len(), 1);
+    assert_eq!(state(&session), Value::Null);
 }

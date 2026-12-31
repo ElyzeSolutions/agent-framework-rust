@@ -19,6 +19,12 @@ const KNOWN_SCHEMES: [&str; 9] = [
     "http", "https", "ftp", "ftps", "file", "s3", "gs", "azure", "blob",
 ];
 
+/// One short word with the letters that a scheme can have. Else a text that is no address could go into the log.
+fn is_scheme(text: &str) -> bool {
+    let is_known = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'-' | b'.');
+    !text.is_empty() && text.len() <= 32 && text.bytes().all(is_known)
+}
+
 impl Content {
     /// A file inside the message. [`detect_media_type`](crate::detect_media_type) finds the type of many files.
     pub fn data(bytes: impl AsRef<[u8]>, media_type: impl Into<String>) -> Self {
@@ -65,6 +71,8 @@ impl Content {
             .iter()
             .any(|known| known.eq_ignore_ascii_case(scheme))
         {
+            let scheme = Some(scheme).filter(|scheme| is_scheme(scheme));
+            // Safe in a log: `scheme` is one short word.
             tracing::info!(scheme, "unknown URI scheme");
         }
         Ok(Self::new(ContentKind::Uri(MediaContent {

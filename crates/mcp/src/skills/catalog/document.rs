@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use super::wrong;
 use crate::McpServer;
-use crate::result::label_of;
+use crate::result::{label_of, size_within};
 use crate::skills::guarded;
 
 /// A file that was checked. A copy is cheap.
@@ -48,6 +48,17 @@ impl Document {
             Body::Text(text) => text.as_bytes(),
             Body::Bytes(blob) => &blob.bytes,
         }
+    }
+
+    /// All bytes that a copy in the cache needs, also what the server sent beside the file.
+    pub(super) fn weight(&self) -> usize {
+        let meta = match &self.body {
+            Body::Text(_) => None,
+            Body::Bytes(blob) => blob.meta.as_ref(),
+        };
+        let beside = [meta, self.label.as_ref()].into_iter().flatten();
+        let beside = beside.filter_map(|json| size_within(json, usize::MAX));
+        beside.fold(self.as_bytes().len(), usize::saturating_add)
     }
 
     pub(super) fn text(&self) -> Option<&Arc<str>> {
@@ -105,9 +116,8 @@ impl Body {
         check_size(bytes.len())?;
         let media_type = part.get("mimeType").and_then(Value::as_str);
         let media_type = media_type.filter(|name| name.len() <= MAX_MEDIA_TYPE);
-        let is_small = |meta: &&Value| {
-            meta.is_object() && crate::result::size_within(meta, MAX_META_BYTES).is_some()
-        };
+        let is_small =
+            |meta: &&Value| meta.is_object() && size_within(meta, MAX_META_BYTES).is_some();
         Ok(Self::Bytes(Arc::new(Blob {
             bytes,
             media_type: media_type.map(str::to_owned),

@@ -1,0 +1,50 @@
+[package]
+name = "agent-framework-rust-hosting-telegram"
+description = "Offer agents of Agent Framework for Rust as a bot of Telegram"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_hosting_telegram"
+
+[features]
+default = ["axum"]
+# The route of the webhook for `axum`.
+axum = ["agent-framework-rust-hosting/axum", "dep:axum"]
+
+[dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-core.workspace = true
+agent-framework-rust-hosting.workspace = true
+agent-framework-rust-transport.workspace = true
+axum = { version = "0.8", default-features = false, optional = true }
+bytes.workspace = true
+futures-core.workspace = true
+futures-util.workspace = true
+http.workspace = true
+percent-encoding.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tracing.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-testkit.workspace = true
+axum = { version = "0.8", default-features = false }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "test-util", "time"] }
+tower-service = "0.3"
+
+[package.metadata.docs.rs]
+all-features = true
+
+[[test]]
+name = "own"
+required-features = ["axum"]
+
+[lints]
+workspace = true

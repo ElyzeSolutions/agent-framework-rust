@@ -119,6 +119,7 @@ fn warn_about_others(options: &ChatOptions) {
         (top_k, false),
     ]);
     if !sampling.is_empty() {
+        // Safe in a log: `sampling` has the names of options.
         tracing::warn!("Ignoring unsupported Anthropic sampling options: {sampling}");
     }
     let others = used(&[
@@ -128,6 +129,7 @@ fn warn_about_others(options: &ChatOptions) {
         ("seed", options.seed.is_some()),
     ]);
     if !others.is_empty() {
+        // Safe in a log: `others` has the names of options.
         tracing::warn!("Ignoring options that Anthropic does not have: {others}");
     }
 }

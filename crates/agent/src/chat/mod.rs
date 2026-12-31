@@ -16,6 +16,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
     Agent, AgentInfo, AgentSetup, AgentStream, ChatClient, ChatOptions, HistorySetup, RunRequest,
@@ -96,6 +97,12 @@ impl ChatAgent {
         &self.0.settings.options
     }
 
+    /// True when it saves its history after each model call, see [`ChatAgentBuilder::save_each_call`].
+    #[must_use]
+    pub fn saves_each_call(&self) -> bool {
+        self.0.settings.saves_each_call
+    }
+
     /// JSON of the program that nobody else reads.
     #[must_use]
     pub fn additional_properties(&self) -> &JsonMap {
@@ -129,7 +136,7 @@ impl ChatAgent {
         if opened.is_err()
             && let Err(second) = self.close_client().await
         {
-            tracing::warn!(error = %second, "the client did not close after a tool source failed");
+            tracing::warn!(error = %log_text(&second), "the client did not close after a tool source failed");
         }
         opened
     }

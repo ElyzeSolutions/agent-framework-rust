@@ -15,4 +15,5 @@ mod kind;
 mod remote;
 mod test_a2a_agent;
 mod test_a2a_executor;
+mod test_a2a_group_chat;
 mod test_utils;

@@ -4,5 +4,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 mod limits;
+#[cfg(feature = "pool")]
+mod real;
 mod runtime;
 mod stubs;

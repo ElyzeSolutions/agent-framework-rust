@@ -1,5 +1,7 @@
 //! The strategies.
 
+mod bounds;
+mod conditional;
 mod context_window;
 mod custom;
 mod sliding_window;
@@ -17,6 +19,7 @@ use std::sync::Arc;
 use agent_framework_core::transcript::{GroupKind, MessageList, Tokenizer};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 
+pub use conditional::{ConditionalStrategy, run_when};
 pub use context_window::ContextWindowCompactionStrategy;
 pub use custom::{GroupStrategy, from_groups};
 pub use sliding_window::SlidingWindowStrategy;
@@ -30,6 +33,8 @@ pub use truncation::TruncationStrategy;
 pub use unload_skills::{
     SKILL_CONTEXT_NAME_KEY, SKILL_UNLOAD_SELECTION_KEY, UnloadSkillsCompactionStrategy,
 };
+
+use bounds::{Bounds, bounded};
 
 use crate::groups::{GroupRef, Groups};
 use crate::scope::Scope;
@@ -67,7 +72,7 @@ fn run(
     changed
 }
 
-/// Makes a strategy of a type that decides about groups with `decide` and has `pins` and a `tokenizer`.
+/// Makes a strategy of a type that decides about groups with `decide` and has `pins` and a `counter`.
 macro_rules! group_strategy {
     ($strategy:ident $(, { $($more:item)* })?) => {
         impl $strategy {
@@ -83,7 +88,7 @@ macro_rules! group_strategy {
 
             /// Runs the strategy at once. It only computes, so a program without async code can use it.
             pub fn compact_now(&self, messages: &mut agent_framework_core::transcript::MessageList) -> bool {
-                $crate::strategy::run(messages, self.tokenizer.as_deref(), |groups| self.decide(groups))
+                $crate::strategy::run(messages, self.counter().as_deref(), |groups| self.decide(groups))
             }
         }
 
@@ -100,7 +105,7 @@ macro_rules! group_strategy {
             }
 
             fn tokenizer(&self) -> Option<std::sync::Arc<dyn agent_framework_core::transcript::Tokenizer>> {
-                self.tokenizer.clone()
+                self.counter()
             }
 
             $($($more)*)?

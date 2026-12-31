@@ -11,6 +11,7 @@ use a2a::{
 };
 use a2a_server::{RequestHandler, ServiceParams};
 use agent_framework_core::StopToken;
+use agent_framework_core::telemetry::log_text;
 use futures_util::StreamExt as _;
 use futures_util::stream::{self, BoxStream};
 use tracing::Instrument as _;
@@ -152,7 +153,7 @@ impl A2AServer {
         let run = async move { answer(&executor.0.settings, order, stop).await };
         let ended = tokio::spawn(run.in_current_span()).await;
         ended.unwrap_or_else(|error| {
-            tracing::error!(%error, "the agent stopped in the middle of its work");
+            tracing::error!(error = %log_text(&error), "the agent stopped in the middle of its work");
             Err(A2AError::internal("the agent failed"))
         })
     }

@@ -336,6 +336,31 @@ These layers come from Microsoft.Extensions.AI for .NET. Python does not have th
   conversation again for each request.
 - The tools that the program names, and the ones that run at the service, stay in the request.
 
+## Images, speech, files and vector stores
+
+These clients come from Microsoft.Extensions.AI for .NET. Python has only the image generation as a hosted tool of the service.
+
+**All clients**
+
+- The options of one service are open JSON (`extra`), and they win over the other options. .NET takes an options object of the service's
+  own library.
+- A file has a name and a media type. When the program gives no media type, the first bytes say it.
+
+**Speech**
+
+- The parts of a text or a sound have the kind `updating`, and only a whole one has the kind `updated`. .NET also calls the parts of a text
+  `TextUpdated`.
+- A stream that the service cut is an error, as for a chat model.
+- The models `tts-1` and `tts-1-hd` give only a whole sound. A reader of a stream gets it as one update, as in .NET.
+
+**Files**
+
+- One client works with the Files API and with the containers of the code interpreter. .NET has one client for each and one for both.
+- The purpose of a file has the name of the service, for example `user_data`. .NET shows the name of a C# constant.
+- An answer that says that a file was not deleted gives `false`.
+- The name of a downloaded file comes from the service, so only its last part counts, and a download never replaces a file.
+- A download into memory has a limit that the program names.
+
 ## Agent, session and stream
 
 `versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.

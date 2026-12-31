@@ -1,7 +1,7 @@
 //! Reads the events of a body while they come.
 
-use agent_framework_core::ChatStream;
-use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Error, Result};
+use agent_framework_core::ResponseStream;
+use agent_framework_core::types::{Error, Result};
 use agent_framework_transport::Body;
 use futures_util::{FutureExt as _, StreamExt as _};
 use serde::de::IgnoredAny;
@@ -23,12 +23,15 @@ pub(crate) enum End {
 
 /// Turns the events of one answer into updates, and the updates into the final answer.
 pub(crate) trait ReadEvents: Send + 'static {
+    type Update: Send + 'static;
+    type Answer: Send + 'static;
+
     /// Reads one event. `name` is its name outside of the JSON. An event can say nothing.
     ///
     /// # Errors
     ///
     /// The event is an error of the service, or it is not readable.
-    fn read(&mut self, json: &RawJson, name: &str) -> Result<Option<ChatResponseUpdate>>;
+    fn read(&mut self, json: &RawJson, name: &str) -> Result<Option<Self::Update>>;
 
     /// The mark after the last event came.
     fn done(&mut self) {}
@@ -39,7 +42,7 @@ pub(crate) trait ReadEvents: Send + 'static {
     fn interrupted(&self) -> Interrupted;
 
     /// Gives the final answer.
-    fn finish(self) -> Result<ChatResponse>;
+    fn finish(self) -> Result<Self::Answer>;
 
     /// Changes an error for the caller.
     fn explain(&self, error: Error) -> Error {
@@ -47,8 +50,11 @@ pub(crate) trait ReadEvents: Send + 'static {
     }
 }
 
-pub(crate) fn read(mut body: Body, mut parser: impl ReadEvents) -> ChatStream {
-    ChatStream::generate(|out| async move {
+pub(crate) fn read<P: ReadEvents>(
+    mut body: Body,
+    mut parser: P,
+) -> ResponseStream<P::Update, P::Answer> {
+    ResponseStream::generate(|out| async move {
         let mut reader = EventReader::default();
         let mut events = Vec::new();
         while parser.end() != End::Reached {

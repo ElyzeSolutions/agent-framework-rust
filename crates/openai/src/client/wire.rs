@@ -112,7 +112,7 @@ pub(super) fn add_product(headers: &mut HeaderMap, settings: &Settings) {
 }
 
 /// Writes a text so that it can be a part of a path or of a query.
-pub(super) fn encoded(text: &str) -> String {
+pub(crate) fn encoded(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for byte in text.bytes() {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {

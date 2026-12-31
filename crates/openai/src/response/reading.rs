@@ -24,6 +24,9 @@ impl Reading {
 }
 
 impl ReadEvents for Reading {
+    type Update = ChatResponseUpdate;
+    type Answer = ChatResponse;
+
     fn read(&mut self, json: &RawJson, name: &str) -> Result<Option<ChatResponseUpdate>> {
         let update = self.parser.read(json, name)?;
         self.collector.add(&update)?;

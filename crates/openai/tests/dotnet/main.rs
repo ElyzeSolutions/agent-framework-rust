@@ -22,12 +22,19 @@ mod completions;
 mod embeddings;
 mod foundry_hosted_request_tests;
 mod hosted_mcp_server_tool_approval_mode_tests;
+#[path = "../common/media.rs"]
+#[expect(dead_code, reason = "the own tests use more of it")]
+mod media;
 mod open_ai_chat_client_tests;
 mod open_ai_conversion_tests;
 mod open_ai_embedding_generator_tests;
+mod open_ai_hosted_file_client_tests;
+mod open_ai_image_generator_tests;
 mod open_ai_request_policies_tests;
 mod open_ai_response_client_extensions_tests;
 mod open_ai_response_client_tests;
+mod open_ai_speech_to_text_client_tests;
+mod open_ai_text_to_speech_client_tests;
 #[path = "../common/requests.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod requests;

@@ -164,6 +164,9 @@ impl Chunks {
 }
 
 impl ReadEvents for Chunks {
+    type Update = ChatResponseUpdate;
+    type Answer = ChatResponse;
+
     fn read(&mut self, json: &RawJson, name: &str) -> Result<Option<ChatResponseUpdate>> {
         if name == "error" {
             let body = body_value(json.as_bytes());

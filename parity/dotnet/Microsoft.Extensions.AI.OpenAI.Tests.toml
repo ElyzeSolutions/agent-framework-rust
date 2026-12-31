@@ -123,6 +123,55 @@ new = [
   # openai: an answer with vectors and without token counts has no usage. Many services with the same API send none.
   "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::EmbeddingGenerationOptions_MissingUsage_Ignored",
   "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::EmbeddingGenerationOptions_NullUsage_Ignored",
+  # Images: what the client knows about its service.
+  "OpenAIImageGeneratorTests.cs::OpenAIImageGeneratorTests::AsIImageGenerator_OpenAIClient_ProducesExpectedMetadata",
+  # Speech to text: the form of a request, whole texts, events with times, the format of a sound from its first bytes.
+  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::AsISpeechToTextClient_AudioClient_ProducesExpectedMetadata",
+  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetTextAsync_BasicRequestResponse",
+  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetTextAsync_Cancelled_Throws",
+  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetStreamingTextAsync_Cancelled_Throws",
+  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetStreamingTextAsync_BasicRequestResponse",
+  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetStreamingTextAsync_BasicTranslateRequestResponse",
+  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetTextAsync_Transcription_StronglyTypedOptions_AllSent",
+  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetTextAsync_Translation_StronglyTypedOptions_AllSent",
+  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetStreamingTextAsync_SegmentUpdates_SurfaceTimingMetadata",
+  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetTextAsync_DetectsAudioFormatFromMagicBytes",
+  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetStreamingTextAsync_DetectsAudioFormatFromMagicBytes",
+  # Text to speech: voices, formats, speed, whole sounds and sounds in parts.
+  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::AsITextToSpeechClient_AudioClient_ProducesExpectedMetadata",
+  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetAudioAsync_DefaultVoice_BasicRequestResponse",
+  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetAudioAsync_CustomVoice_SetsVoice",
+  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetAudioAsync_SpeedMapping_SetsSpeedRatio",
+  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetAudioAsync_AudioFormat_SetsFormatAndMediaType",
+  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetAudioAsync_StronglyTypedOptions_AllSent",
+  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetAudioAsync_Cancelled_Throws",
+  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetStreamingAudioAsync_Cancelled_Throws",
+  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetStreamingAudioAsync_FallsBackToNonStreaming",
+  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetStreamingAudioAsync_StreamingModel_YieldsMultipleChunksAndUsage",
+  # Files of the project and of a container: upload, facts, list, download, delete.
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::AsIHostedFileClient_OpenAIClient_ProducesExpectedMetadata",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::AsIHostedFileClient_ContainerClient_ProducesExpectedMetadata",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Upload_DefaultPurpose_SendsUserData",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Upload_ExplicitPurposeFineTune_SendsFineTune",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Download_WhitespaceFileId_Throws",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetFileInfo_ReturnsCorrectHostedFile",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetFileInfo_NotFound_ReturnsNull",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetFileInfo_WhitespaceFileId_Throws",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::ListFiles_ReturnsAllFiles",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::ListFiles_WithLimit_ReturnsLimitedCount",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::ListFiles_WithPurposeFilter",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_Success_ReturnsTrue",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_NotFound_ReturnsFalse",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_WhitespaceFileId_Throws",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Download_ReturnsStreamWithMediaTypeAndFileName",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Upload_WithScope_UsesContainerApi",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Download_WithScope_UsesContainerApi",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetFileInfo_WithScope_ReturnsContainerFileInfo",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetFileInfo_WithScope_NotFound_ReturnsNull",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::ListFiles_WithScope_ReturnsContainerFiles",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_WithScope_Success_ReturnsTrue",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_WithScope_NotFound_ReturnsFalse",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::DefaultScope_IsUsedWhenNoScopeInOptions",
 ]
 
 # The Python test with the same behavior.
@@ -564,4 +613,79 @@ tests = [
   "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsChatMessages_PreservesRole_DeveloperMessage",
   "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsChatMessages_PreservesRole_ToolMessage",
   "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsChatMessages_PreservesRole_MultipleMessages",
+]
+
+[[skip]]
+reason = "C# only: null checks of arguments, and finding an inner object through the service locator `GetService`."
+tests = [
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::AsIHostedFileClient_OpenAIClient_NullThrows",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::AsIHostedFileClient_OpenAIFileClient_NullThrows",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::AsIHostedFileClient_ContainerClient_NullThrows",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Upload_NullContent_ThrowsArgumentNullException",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Download_NullFileId_Throws",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetFileInfo_NullFileId_Throws",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_NullFileId_Throws",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_ReturnsMetadata",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_ReturnsSelfForIHostedFileClient",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_ReturnsOpenAIFileClient",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_ReturnsContainerClient",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_ReturnsNullForUnknownType",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_WithNonNullKey_ReturnsNull",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_FileOnlyClient_ReturnsNullForContainerClient",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_ContainerOnlyClient_ReturnsNullForOpenAIFileClient",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_NullServiceType_Throws",
+  "OpenAIImageGeneratorTests.cs::OpenAIImageGeneratorTests::AsIImageGenerator_InvalidArgs_Throws",
+  "OpenAIImageGeneratorTests.cs::OpenAIImageGeneratorTests::GetService_ReturnsExpectedServices",
+  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::AsISpeechToTextClient_InvalidArgs_Throws",
+  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetService_AudioClient_SuccessfullyReturnsUnderlyingClient",
+  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::AsITextToSpeechClient_InvalidArgs_Throws",
+  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetService_AudioClient_SuccessfullyReturnsUnderlyingClient",
+]
+
+[[skip]]
+reason = "In .NET there is a client for each API, and one for both. In Rust one client does both: a request with a scope goes to that container. So no client refuses a scope or its absence."
+tests = [
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::AsIHostedFileClient_OpenAIFileClient_ProducesExpectedMetadata",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Upload_WithScope_OnFileOnlyClient_ThrowsInvalidOperation",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Download_WithScope_OnFileOnlyClient_ThrowsInvalidOperation",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetFileInfo_WithScope_OnFileOnlyClient_ThrowsInvalidOperation",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::ListFiles_WithScope_OnFileOnlyClient_ThrowsInvalidOperation",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_WithScope_OnFileOnlyClient_ThrowsInvalidOperation",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Upload_WithoutScope_OnContainerOnlyClient_ThrowsInvalidOperation",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Download_WithoutScope_OnContainerOnlyClient_ThrowsInvalidOperation",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetFileInfo_WithoutScope_OnContainerOnlyClient_ThrowsInvalidOperation",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::ListFiles_WithoutScope_OnContainerOnlyClient_ThrowsInvalidOperation",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_WithoutScope_OnContainerOnlyClient_ThrowsInvalidOperation",
+]
+
+[[skip]]
+reason = "C# only: a stream of the caller that must stay open, be read from another position, or refuse to be written. In Rust an upload takes bytes and a download gives a stream of bytes."
+tests = [
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Download_StreamWriteThrowsNotSupportedException",
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Upload_WithScope_DoesNotDisposeCallerStream",
+  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetTextAsync_StreamPositionNotAtZero_SkipsDetectionAndDefaultsToMp3",
+  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetStreamingTextAsync_StreamPositionNotAtZero_SkipsDetectionAndDefaultsToMp3",
+]
+
+[[skip]]
+reason = "C# only: a function that makes the options object of the OpenAI library. In Rust the open options (`extra`) go into the request as they are, which has its own test."
+tests = [
+  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Upload_WithScope_RawRepresentationFactory_IsInvoked",
+]
+
+[[skip]]
+reason = "The test asks the live OpenAI service. The requests and the answers have offline tests in the list `new`."
+tests = [
+  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::Upload_Download_Delete_Roundtrip",
+  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::Upload_ListFiles_VerifyPresent",
+  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::GetFileInfo_ReturnsMetadata",
+  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::Delete_NonExistent_ReturnsFalse",
+  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::GetFileInfo_NonExistent_ReturnsNull",
+  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::Upload_DataContent_Extension",
+  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::Download_AsDataContent_Extension",
+  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::Upload_DownloadTo_Extension",
+  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::Container_Upload_Download_Delete_Roundtrip",
+  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::CodeInterpreter_ProducesDownloadableOutputs",
+  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::CodeInterpreter_Upload_ProcessedByCodeInterpreter",
+  "OpenAITextToSpeechClientIntegrationTests.cs::OpenAITextToSpeechClientIntegrationTests::GetStreamingAudioAsync_StreamingModel_ReturnsMultipleUpdatesWithUsage",
 ]

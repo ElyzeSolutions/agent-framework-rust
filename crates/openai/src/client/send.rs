@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_core::{ChatRequest, ClientInfo, Delivery};
+use agent_framework_core::{ChatRequest, ClientInfo, Delivery, ModelCallInfo};
 use agent_framework_transport::{HeaderNames, Transport, TransportRequest, TransportResponse};
 use bytes::Bytes;
 use http::Method;
@@ -141,17 +141,25 @@ impl Sender {
     }
 }
 
-/// Adds what the request to the model says about its call: the headers, the run and the deadline.
+/// Adds what the request to the model says about its call.
 pub(crate) fn describe(out: &mut TransportRequest, request: &ChatRequest) {
     let streamed = request.delivery == Delivery::Streamed;
-    let accept = if streamed {
-        "text/event-stream"
-    } else {
-        "application/json"
-    };
+    let accept = if streamed { EVENTS } else { JSON };
+    describe_call(out, &request.call, streamed, accept);
+}
+
+pub(crate) const EVENTS: &str = "text/event-stream";
+pub(crate) const JSON: &str = "application/json";
+
+/// Adds the headers, the run and the deadline of a call. `accept` is the media type of the answer.
+pub(crate) fn describe_call(
+    out: &mut TransportRequest,
+    call: &ModelCallInfo,
+    streamed: bool,
+    accept: &'static str,
+) {
     let accept = HeaderValue::from_static(accept);
     out.headers.entry(ACCEPT).or_insert(accept);
-    let call = &request.call;
     if let Some(ExtraHeaders(extra)) = call.values.get() {
         out.headers.extend(extra.clone());
     }

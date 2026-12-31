@@ -26,6 +26,9 @@ mod credentials;
 mod embeddings;
 mod embeddings_api;
 mod input;
+#[path = "../common/media.rs"]
+mod media;
+mod media_clients;
 mod other_service;
 mod prompt_cache;
 mod python_completions;
@@ -36,3 +39,4 @@ mod requests;
 mod response;
 mod tools;
 mod typed_answers;
+mod vector_stores;

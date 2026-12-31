@@ -63,7 +63,7 @@ async fn the_id_of_a_deleted_answer_is_not_free_again() {
         }
         assert_eq!(store.get(&owner, "resp_1").await.unwrap(), None);
         assert_eq!(items(&*store, "conv_a").await, ["msg_a2"]);
-        assert!(items(&*store, "conv_b").await.is_empty());
+        assert_eq!(items(&*store, "conv_b").await, Vec::<String>::new());
         create("resp_3", "conv_b", "msg_b").await.unwrap();
         assert_eq!(items(&*store, "conv_b").await, ["msg_b"]);
         assert_eq!(items(&*store, "conv_a").await, ["msg_a2"]);

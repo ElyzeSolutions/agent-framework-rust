@@ -160,7 +160,7 @@ async fn stream(
 }
 
 /// Tells the model server which answers come next. The server closes the connection after its answer.
-fn tell_server(url: &str, turn: usize) -> std::io::Result<()> {
+pub(crate) fn tell_server(url: &str, turn: usize) -> std::io::Result<()> {
     let mut connection = TcpStream::connect(url.trim_start_matches("http://"))?;
     write!(
         connection,

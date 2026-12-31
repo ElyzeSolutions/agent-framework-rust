@@ -2,9 +2,10 @@
 
 use std::process::Command;
 
-use versus::{Program, Runner, Store};
+use versus::{Mode, Program, Runner, Store};
 use versus_rust::RustRunner;
 use versus_rust::judge::outcome;
+use versus_rust::speed::{long_conversation, measure};
 
 use crate::versus;
 
@@ -36,4 +37,16 @@ fn a_question_that_nobody_can_answer_gets_a_reason() {
     let mode = scenario.scenario.modes[0];
     let error = program.run(&scenario, mode, "http://127.0.0.1:1");
     assert!(error.unwrap_err().to_string().contains("invalid type"));
+}
+
+#[test]
+fn a_long_conversation_ends_in_both_modes() {
+    let scenario = long_conversation(3);
+    for mode in [Mode::Whole, Mode::Stream] {
+        let mut program = Command::new(env!("CARGO_BIN_EXE_versus-rust"));
+        let used = measure(program.arg("talk"), &scenario, mode).unwrap();
+        assert!(used.seconds > 0.0);
+    }
+    let mut broken = Command::new(env!("CARGO_BIN_EXE_versus-rust"));
+    assert!(measure(broken.arg("nothing"), &scenario, Mode::Whole).is_err());
 }

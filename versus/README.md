@@ -41,7 +41,7 @@ cargo run -p versus-rust -- check approvals/        # the same for some scenario
 cargo run -p versus-rust -- accept approvals/       # save the differences of today as the known ones
 ```
 
-The filter is a part of the name `<area>/<name>`. Without it all scenarios run. The exit code is 0 when all is good, 1 when a
+The filter is a part of the name `<area>/<name>`. Without it all scenarios run. The exit code of `versus` is 0 when all is good, 1 when a
 result is different and 2 when the tool itself cannot work or when no scenario has the filter in its name.
 
 `record` plays each scenario in two Python processes and does not save a result that changes from run to run. It does not save a
@@ -82,7 +82,15 @@ When the test fails after a change:
 In `rules.toml` a `*` in `paths` stands for one name or one number, and in `scenarios` for any letters. `python` and `rust` are JSON, a
 JSON text with `*`, or one of `nothing`, `a number`, `an object`, `an object with {...}`, `names` and `sorted names`.
 
-An equal scenario in the table has no difference after the rules. The number of rules is small, and each has its reason in the file.
+## Time and memory
+
+```bash
+cargo run --release -p versus-rust -- speed 200     # needs uv
+```
+
+Python and this framework have the same conversation with 200 turns. In each turn the model calls a tool and then writes some
+sentences, and the history is in the session. Each framework has a process of its own. The seconds include the model server, the CPU
+seconds include the start of the program. Only Linux gives the CPU seconds and the memory.
 
 ## The scenario format
 

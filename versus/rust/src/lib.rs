@@ -11,6 +11,7 @@ mod input;
 pub mod judge;
 mod middleware;
 mod options;
+pub mod speed;
 mod tools;
 
 use std::time::Duration;

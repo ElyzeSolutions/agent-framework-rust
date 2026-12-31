@@ -59,3 +59,41 @@ async fn an_approval_is_only_for_the_persons_that_it_showed() {
         );
     }
 }
+
+/// A host records one new answer at a time after setting the conversation label.
+#[test]
+fn remembering_answers_scales_linearly_with_readers_and_answers() {
+    use agent_framework_core::Session;
+    use agent_framework_core::types::Message;
+    use std::time::{Duration, Instant};
+
+    fn sample(size: usize) -> Duration {
+        let secure = SecureAgent::default();
+        let session = Session::new();
+        let people: Vec<_> = (0..size)
+            .map(|i| only_for(&format!("reader-{i}")))
+            .collect();
+        let label = agent_framework_security::combine(&people);
+        secure.scope(&session).set_context_label(&label).unwrap();
+        let answers: Vec<_> = (0..size)
+            .map(|i| Message::assistant(format!("answer {i}")))
+            .collect();
+        let start = Instant::now();
+        for answer in &answers {
+            secure
+                .remember(&session, std::slice::from_ref(answer))
+                .unwrap();
+        }
+        let elapsed = start.elapsed();
+        assert_eq!(secure.scope(&session).context_label().unwrap(), label);
+        elapsed
+    }
+
+    let fastest = |size| (0..5).map(|_| sample(size)).min().unwrap();
+    let small = fastest(48);
+    let large = fastest(192);
+    assert!(
+        large <= small * 8,
+        "4x readers and answers took {large:?} versus {small:?}"
+    );
+}

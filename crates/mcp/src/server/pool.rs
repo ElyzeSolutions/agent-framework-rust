@@ -37,13 +37,13 @@ impl Pool {
         places.map(|place| Arc::clone(&place.connection)).collect()
     }
 
-    /// Finds or makes the connection of a person. The second value is a connection that must give its place.
+    /// Finds or makes the connection of a person. The second value has the connections that must give their place.
     fn get(
         &self,
         identity: Identity,
         headers: http::HeaderMap,
         limit: usize,
-    ) -> (Arc<Connection>, Option<Arc<Connection>>) {
+    ) -> (Arc<Connection>, Vec<Arc<Connection>>) {
         let mut places = self.lock();
         places.clock += 1;
         let now = places.clock;
@@ -51,25 +51,33 @@ impl Pool {
             place.last_use = now;
             // The same person can have a new token.
             place.connection.set_headers(headers);
-            return (Arc::clone(&place.connection), None);
+            return (Arc::clone(&place.connection), Vec::new());
         }
-        let longest = if places.connections.len() < limit {
-            None
-        } else {
-            // A connection that somebody uses now stays, also when there is one too many then.
-            let places = places.connections.iter();
-            let unused = places.filter(|(_, place)| Arc::strong_count(&place.connection) == 1);
-            let longest = unused.min_by_key(|(_, place)| place.last_use);
-            longest.map(|(identity, _)| identity.clone())
-        };
-        let old = longest.and_then(|identity| places.connections.remove(&identity));
+        let mut old = Vec::new();
+        while places.connections.len() >= limit {
+            let Some(place) = places.take_longest_unused() else {
+                break;
+            };
+            old.push(place.connection);
+        }
         let connection = Arc::new(Connection::new(SharedHeaders::new(headers)));
         let place = Place {
             connection: Arc::clone(&connection),
             last_use: now,
         };
         places.connections.insert(identity, place);
-        (connection, old.map(|place| place.connection))
+        (connection, old)
+    }
+}
+
+impl Places {
+    /// Takes out the connection that waits longest. One that somebody uses now stays, also when there are too many then.
+    fn take_longest_unused(&mut self) -> Option<Place> {
+        let places = self.connections.iter();
+        let unused = places.filter(|(_, place)| Arc::strong_count(&place.connection) == 1);
+        let (identity, _) = unused.min_by_key(|(_, place)| place.last_use)?;
+        let identity = identity.clone();
+        self.connections.remove(&identity)
     }
 }
 
@@ -88,7 +96,7 @@ impl Core {
         headers.extend(call.headers);
         let limit = self.settings.max_people.get();
         let (connection, old) = self.pool.get(identity, headers, limit);
-        if let Some(old) = old {
+        for old in old {
             tokio::spawn(async move { old.close().await });
         }
         Ok(connection)

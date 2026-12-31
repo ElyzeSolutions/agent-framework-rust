@@ -183,7 +183,7 @@ impl McpHost for Host {
         let kind = match notice {
             Notice::ToolsChanged => RemoteKind::Tool,
             Notice::PromptsChanged => RemoteKind::Prompt,
-            Notice::Log { level, data } => return log(&self.server, &level, &data),
+            Notice::Log { level, data } => return self.log(&level, &data),
         };
         if let (Some(core), Some(connection)) = (self.core.upgrade(), self.connection.upgrade()) {
             core.reload_later(&connection, kind);
@@ -191,15 +191,35 @@ impl McpHost for Host {
     }
 }
 
-/// Writes a line of the server into the log of this program.
-fn log(server: &str, level: &str, data: &serde_json::Value) {
-    let text = data
-        .as_str()
-        .map_or_else(|| data.to_string(), str::to_owned);
-    match level {
-        "debug" => tracing::debug!(server, "{text}"),
-        "info" | "notice" => tracing::info!(server, "{text}"),
-        "warning" => tracing::warn!(server, "{text}"),
-        _ => tracing::error!(server, "{text}"),
+/// The most characters of one line of a server in the log of this program.
+const MAX_LINE: usize = 2000;
+
+impl Host {
+    /// Writes a line of the server into the log of this program. The server can repeat what it got, so the values of the headers are
+    /// taken out.
+    fn log(&self, level: &str, data: &serde_json::Value) {
+        let text = data
+            .as_str()
+            .map_or_else(|| data.to_string(), str::to_owned);
+        let headers = self.connection.upgrade();
+        let headers = headers.map(|connection| connection.headers.get());
+        let text = headers.map_or_else(|| text.clone(), |headers| without_values(&text, &headers));
+        let text: String = text.chars().take(MAX_LINE).collect();
+        let server = self.server.as_str();
+        match level {
+            "debug" => tracing::debug!(server, "{text}"),
+            "info" | "notice" => tracing::info!(server, "{text}"),
+            "warning" => tracing::warn!(server, "{text}"),
+            _ => tracing::error!(server, "{text}"),
+        }
     }
+}
+
+/// The text with a mark in place of each value of a header, and of the token after `Bearer`.
+fn without_values(text: &str, headers: &http::HeaderMap) -> String {
+    let values = headers.values().filter_map(|value| value.to_str().ok());
+    let parts = values.map(|value| value.rsplit(' ').next().unwrap_or(value));
+    // A short value, for example `1`, is no secret, and to take it out would spoil the text.
+    let secrets = parts.filter(|part| part.len() >= 6);
+    secrets.fold(text.to_owned(), |text, secret| text.replace(secret, "***"))
 }

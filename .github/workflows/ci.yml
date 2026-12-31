@@ -28,9 +28,7 @@ jobs:
       - name: Set up Rust
         run: rustup show active-toolchain || rustup toolchain install
       - run: cargo fmt --check
-      # The feature `wasm` of Hyperlight needs more than this machine has: docs/hyperlight.md
-      - run: cargo clippy --locked --workspace --exclude agent-framework-rust-hyperlight --all-targets --all-features -- -D warnings
-      - run: cargo clippy --locked -p agent-framework-rust-hyperlight --all-targets -- -D warnings
+      - run: cargo clippy --locked --workspace --all-targets --features "$(.github/all-features.sh)" -- -D warnings
       - name: Check the documentation
         env:
           RUSTDOCFLAGS: "-D warnings"
@@ -63,7 +61,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+      - name: Check all crates without the virtual machines of Hyperlight
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+      - name: Check Hyperlight with its virtual machines
+        if: ${{ !cancelled() }}
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          manifest-path: ./crates/hyperlight/Cargo.toml
 
   # Each crate alone, as a user gets it. It runs only after a merge. The release builds the packages themselves.
   packages:

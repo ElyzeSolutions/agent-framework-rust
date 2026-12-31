@@ -4,8 +4,7 @@
 
 ```bash
 cargo fmt --check
-cargo clippy --locked --workspace --exclude agent-framework-rust-hyperlight --all-targets --all-features -- -D warnings
-cargo clippy --locked -p agent-framework-rust-hyperlight --all-targets -- -D warnings
+cargo clippy --locked --workspace --all-targets --features "$(.github/all-features.sh)" -- -D warnings
 cargo test --locked
 ```
 
@@ -15,7 +14,11 @@ The feature `wasm` of Hyperlight is not in them, because it needs a build of its
 ```bash
 .github/features.sh agent-framework-rust-openai    # one crate alone, without and with its default features; without a name: each crate
 cargo deny check                                   # licences and known problems of the crates of others
+cargo deny --manifest-path crates/hyperlight/Cargo.toml check    # the same for the virtual machines of Hyperlight
 ```
+
+The two checks of the crates of others have two lists, `deny.toml` and `crates/hyperlight/deny.toml`. An exception for Hyperlight belongs only
+into its own list, so that the same problem is an error in every other crate.
 
 [releasing.md](releasing.md) explains a release and the parts of a new crate.
 

@@ -1,0 +1,106 @@
+# cargo deny --manifest-path crates/hyperlight/Cargo.toml check: this crate with its optional feature `wasm`.
+# The rest of the workspace has the rules in deny.toml of the repository, without these exceptions. A new known problem is an error here too.
+# docs/hyperlight.md says what the known problems mean for a program, and which versions end them.
+
+[graph]
+all-features = true
+
+[advisories]
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+# An entry that is no longer needed must go.
+unused-ignored-advisory = "deny"
+# All of them are in `wasmtime` 44.0.3 and its parts, and version 44 gets no corrections. `hyperlight-sandbox` 0.10.0 brings them, and calls only
+# one function: `default_send_request_handler` of `wasmtime-wasi-http`, which sends a request of the code over HTTP/1.1. No WebAssembly runs in
+# this `wasmtime`. The one inside of the virtual machine has a version and a lock file of its own, which this check does not see.
+#
+# Each reason says what the problem is, and what an attacker needs to reach it.
+ignore = [
+  # The function that sends has no part in these problems, but Hyperlight does not check these headers either. So the same attack is possible.
+  { id = "RUSTSEC-2026-0376", reason = "two different `Content-Length` headers. Needs: code in the sandbox, and an allowed server that reads such a request in a wrong way." },
+  { id = "RUSTSEC-2026-0421", reason = "a `Content-Length` that does not fit to the body. Needs: code in the sandbox, and an allowed server that reads such a request in a wrong way." },
+  { id = "RUSTSEC-2026-0629", reason = "a body that is longer than its `Content-Length`. Needs: code in the sandbox, and an allowed server that reads such a request in a wrong way." },
+  # The code with these problems is in the program and does not run.
+  { id = "RUSTSEC-2026-0188", reason = "hard links and renames without a right for files. Needs: the file system of `wasmtime-wasi`; Hyperlight has its own, without links and renames." },
+  { id = "RUSTSEC-2026-0222", reason = "objects of two engines in one store. Needs: a program that runs WebAssembly with two engines; this computer starts none." },
+  { id = "RUSTSEC-2026-0269", reason = "a way out of the folder with a link and a slash at the end. Needs: the file system of `wasmtime-wasi`; the one of Hyperlight opens only names without a slash." },
+  { id = "RUSTSEC-2026-0313", reason = "a body without a limit of memory. Needs: the body type of `wasmtime-wasi-http`; the one of Hyperlight stops at 16 MiB." },
+  { id = "RUSTSEC-2026-0314", reason = "a panic with a wrong time of a file. Needs: the file system of `wasmtime-wasi`; the one of Hyperlight sets no times." },
+  { id = "RUSTSEC-2026-0316", reason = "too much memory for values without a static type. Needs: WebAssembly that runs in this `wasmtime`." },
+  { id = "RUSTSEC-2026-0321", reason = "work without a limit in `poll_oneoff`. Needs: WebAssembly that runs in this `wasmtime` with WASI preview 0." },
+  { id = "RUSTSEC-2026-0322", reason = "too much memory for an output that nobody reads. Needs: the streams of `wasmtime-wasi`; Hyperlight has its own." },
+  { id = "RUSTSEC-2026-0323", reason = "three bytes of memory in the list of a folder. Needs: the file system of `wasmtime-wasi`, WASI preview 1." },
+  { id = "RUSTSEC-2026-0327", reason = "a write behind the end of the stack from an async component. Needs: an async component that runs in this `wasmtime`." },
+  { id = "RUSTSEC-2026-0350", reason = "a full address in the place of the path. Needs: a request with the path of the code; Hyperlight makes the path from the address that it checked." },
+  { id = "RUSTSEC-2026-0352", reason = "a way out of the folder with a rename. Needs: the file system of `wasmtime-wasi`; the one of Hyperlight has no renames." },
+  { id = "RUSTSEC-2026-0359", reason = "a crash with a long chain of types. Needs: WebAssembly that this `wasmtime` loads." },
+  { id = "RUSTSEC-2026-0362", reason = "a missing check for async calls. Needs: a program that runs WebAssembly in this `wasmtime` with async calls." },
+  { id = "RUSTSEC-2026-0363", reason = "handles without a limit. Needs: a component that runs in this `wasmtime`." },
+  { id = "RUSTSEC-2026-0379", reason = "a jump to a wrong place on arm64. Needs: WebAssembly that this `wasmtime` compiles." },
+  { id = "RUSTSEC-2026-0424", reason = "borrowed resources without a limit of memory. Needs: a component that runs in this `wasmtime`." },
+  { id = "RUSTSEC-2026-0566", reason = "empty writes without a limit of memory. Needs: the type `AsyncWriteStream` of `wasmtime-wasi`; Hyperlight has its own streams." },
+  { id = "RUSTSEC-2026-0567", reason = "an abort without the feature `threads`. Needs: WebAssembly that runs in this `wasmtime`." },
+  { id = "RUSTSEC-2026-0569", reason = "a panic in `Caller::get_module_export`. Needs: WebAssembly that runs in this `wasmtime`." },
+  { id = "RUSTSEC-2026-0571", reason = "empty writes over HTTP/2 without a limit of memory. Needs: a request over HTTP/2; this one uses only HTTP/1.1." },
+  { id = "RUSTSEC-2026-0587", reason = "a way out of the folder on Windows. Needs: the file system of `wasmtime-wasi`; the one of Hyperlight takes no name with a colon on Windows." },
+  { id = "RUSTSEC-2026-0631", reason = "a panic with thousands of headers. Needs: a request with more than 6000 headers; Hyperlight stops the code far below that." },
+  { id = "RUSTSEC-2026-0633", reason = "wrong memory with a module that a component does not export. Needs: a program that runs WebAssembly in this `wasmtime` and starts such a module." },
+  { id = "RUSTSEC-2026-0634", reason = "wrong places in very large functions. Needs: WebAssembly that this `wasmtime` compiles." },
+  { id = "RUSTSEC-2026-0637", reason = "wrong jumps in very large functions. Needs: WebAssembly that this `wasmtime` compiles." },
+  { id = "RUSTSEC-2026-0638", reason = "more work than the fuel pays for. Needs: WebAssembly that runs in this `wasmtime` with a limit of fuel." },
+  { id = "RUSTSEC-2026-0639", reason = "memory of others through Spectre. Needs: WebAssembly that runs in this `wasmtime`." },
+  { id = "RUSTSEC-2026-0640", reason = "wrong roots after a cast. Needs: a program that uses the garbage collector of this `wasmtime`." },
+  { id = "RUSTSEC-2026-0642", reason = "a wrong limit of the stack on another thread. Needs: WebAssembly that runs in this `wasmtime`." },
+  { id = "RUSTSEC-2026-0646", reason = "a panic with a component that starts itself. Needs: a component that runs in this `wasmtime`." },
+  { id = "RUSTSEC-2026-0648", reason = "lists of nothing without a limit of work. Needs: a component that runs in this `wasmtime`." },
+  { id = "RUSTSEC-2026-0691", reason = "a new limit of the stack for calls inside of calls. Needs: a component that runs in this `wasmtime` with async calls." },
+  { id = "RUSTSEC-2026-0693", reason = "a garbage collector on another thread. Needs: WebAssembly that runs in this `wasmtime`." },
+  # Only the build script of `hyperlight-wasm` uses these two, to write the version and the time of the build. They are not in the program.
+  { id = "RUSTSEC-2026-0543", reason = "chrono has no maintainer, and no known fault. Needs: nothing to reach, it only writes a time during the build." },
+  { id = "RUSTSEC-2026-0706", reason = "git2 reads wrong memory for the changes of a binary file. Needs: a build that asks git for such changes; this one does not." },
+]
+
+[licenses]
+allow = ["Apache-2.0", "BSD-3-Clause", "CDLA-Permissive-2.0", "ISC", "MIT", "Unicode-3.0", "Zlib"]
+confidence-threshold = 0.93
+# Only the feature `wasm` brings all of these.
+exceptions = [
+  # The exception of LLVM takes nothing away from Apache-2.0.
+  { crate = "cranelift-bforest", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "cranelift-bitset", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "cranelift-entity", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "pulley-interpreter", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "pulley-macros", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "target-lexicon", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-environ", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-asm-macros", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-component-macro", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-component-util", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-core", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-fiber", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-jit-icache-coherence", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-math", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-slab", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-unwinder", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-versioned-export-macros", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-internal-wit-bindgen", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-wasi", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-wasi-http", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "wasmtime-wasi-io", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { crate = "winx", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  # MPL-2.0 asks for the source of this crate when it is changed, and it is not changed.
+  { crate = "option-ext", allow = ["MPL-2.0"] },
+]
+private = { ignore = true }
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

@@ -10,9 +10,8 @@ use agent_framework_core::{ClientInfo, Environment, Secret, Settings};
 use agent_framework_transport::{TokenCredential, Transport, TransportError};
 use http::HeaderMap;
 
-use super::credential::Key;
 use super::route::Route;
-use super::wire::{Login, Wire};
+use super::wire::{Key, Login, Wire};
 use super::{AnthropicClient, Inner, Service};
 
 /// Opens the connection to an address.

@@ -338,3 +338,32 @@ fn a_finished_answer_does_not_change_again() {
         response
     );
 }
+
+#[test]
+#[ignore = "finding 12"]
+fn review_interleaved_reasoning_signatures_follow_their_parts() {
+    let contents = joined(vec![
+        reasoning("a", None, Some("signature-a")),
+        reasoning("b", None, Some("signature-b")),
+        in_part(reasoning("a", Some("first"), None), "a:0"),
+        in_part(reasoning("b", Some("second"), None), "b:0"),
+    ]);
+    assert_eq!(contents.len(), 2);
+    assert_eq!(
+        serde_json::to_value(&contents[0]).unwrap()["protected_data"],
+        "signature-a"
+    );
+    assert_eq!(
+        serde_json::to_value(&contents[1]).unwrap()["protected_data"],
+        "signature-b"
+    );
+}
+
+#[test]
+#[ignore = "finding 8"]
+fn review_debug_hides_tool_exception() {
+    let mut call = FunctionCall::new("c", "lookup", "{}");
+    call.exception = Some("private-connection-string".into());
+    let content = Content::from(call);
+    assert!(!format!("{content:?}").contains("private-connection-string"));
+}

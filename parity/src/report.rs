@@ -18,7 +18,7 @@ pub struct Counts {
     /// .NET tests with the behavior of a Python test.
     pub same: usize,
     pub written: usize,
-    /// Rust tests with `#[ignore]` that somebody ran and that passed. They are not a part of each check.
+    /// Rust tests with `#[ignore]`, or with a condition, that somebody ran and that passed. They are not a part of each check.
     pub by_hand: usize,
     /// A condition can stop the Rust test, and no saved result shows that it ran.
     pub conditional: usize,
@@ -121,14 +121,19 @@ impl FileReport {
     fn new(cases: &[Case], evidence: &Evidence) -> Self {
         let results = evidence.results.as_ref();
         let outcome = |case: &Case| results?.get(&case.test.rust).copied();
-        // When an ignored test passed. A failure of this run counts more than an old success.
-        let by_hand = |case: &Case| match (outcome(case), evidence.saved.get(&case.test.rust)) {
-            (Some(Outcome::Passed), _) => Some(THIS_RUN),
-            (None, Some((date, Outcome::Passed))) => Some(date.as_str()),
-            _ => None,
+        // When a test passed that is not a part of each check. A failure of this run counts more than an old success.
+        let by_hand = |case: &Case| {
+            let saved = evidence.saved.get(&case.test.rust);
+            match (case.state, outcome(case), saved) {
+                (State::Ignored, Some(Outcome::Passed), _) => Some(THIS_RUN),
+                (State::Ignored | State::Conditional, None, Some((date, Outcome::Passed))) => {
+                    Some(date.as_str())
+                }
+                _ => None,
+            }
         };
         let state = |case: &Case| match case.state {
-            State::Ignored if by_hand(case).is_some() => State::ByHand,
+            _ if by_hand(case).is_some() => State::ByHand,
             // A result proves that the condition was true, or that somebody ran the ignored test and it failed.
             State::Conditional | State::Ignored if outcome(case).is_some() => State::Written,
             state => state,

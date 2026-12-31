@@ -28,7 +28,7 @@ pub enum State {
     Conditional,
     /// A Rust test exists, but `#[ignore]` stops it. It proves nothing, so it counts as open.
     Ignored,
-    /// Only in the report: `#[ignore]` stops the test, but saved results show that somebody ran it and it passed.
+    /// Only in the report: `#[ignore]` or a condition stops the test, but saved results show that somebody ran it and it passed.
     ByHand,
     /// There is no Rust test yet.
     Open,

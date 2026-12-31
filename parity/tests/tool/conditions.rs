@@ -130,6 +130,29 @@ fn a_test_that_somebody_ran_has_its_own_number() {
 }
 
 #[test]
+fn saved_results_prove_that_a_condition_was_true() {
+    let ours = complete();
+    let test = "#[cfg_attr(not(feature = \"driver\"), ignore = \"needs a library\")] #[test] fn test_first() {} mod test_mcp_loop;";
+    ours.write("crates/a/tests/sample_kit/test_loop.rs", test);
+    let saved = "Running tests/sample_kit/main.rs\ntest test_loop::test_first ... ok\n";
+    ours.write("parity/results/2026-02-01.txt", saved);
+    let line = "test test_loop::test_first - should panic ... ok\n";
+    let skipped = "test test_loop::test_first ... ignored, needs a library\n";
+    let json = report(&ours, &RESULTS.replace(line, skipped), "--json");
+    let counts: Value = serde_json::from_str(&json.1).expect("JSON");
+    let counts = &counts["python"]["counts"];
+    assert_eq!((json.0, &counts["by_hand"]), (0, &1.into()));
+    // This run had the library, so the test was a part of it.
+    let json = report(&ours, RESULTS, "--json").1;
+    let counts: Value = serde_json::from_str(&json).expect("JSON");
+    let counts = &counts["python"]["counts"];
+    assert_eq!(
+        (&counts["by_hand"], &counts["passed"]),
+        (&0.into(), &2.into())
+    );
+}
+
+#[test]
 fn saved_results_prove_nothing_about_other_tests() {
     let ours = complete();
     let saved = "Running tests/sample_kit/main.rs\ntest test_loop::test_first ... ok\n";

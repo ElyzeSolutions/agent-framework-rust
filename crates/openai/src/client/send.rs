@@ -1,11 +1,12 @@
 //! Sends one request and turns a refusal into an error. All clients of this crate use it.
 
+use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{ChatRequest, ClientInfo, Delivery};
-use agent_framework_transport::{Transport, TransportRequest, TransportResponse};
+use agent_framework_transport::{HeaderNames, Transport, TransportRequest, TransportResponse};
 use bytes::Bytes;
 use http::Method;
 use http::header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
@@ -20,8 +21,16 @@ const LONGEST_BODY: usize = 256 * 1024 * 1024;
 const LONGEST_ERROR: usize = 1024 * 1024;
 
 /// Headers for one call. Put them into the values of the run: `Values::new().with(ExtraHeaders(headers))`.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct ExtraHeaders(pub HeaderMap);
+
+/// A value can be a credential, so only the names are shown.
+impl fmt::Debug for ExtraHeaders {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let names = HeaderNames(&self.0);
+        f.debug_tuple("ExtraHeaders").field(&names).finish()
+    }
+}
 
 /// The way to the service.
 pub(crate) struct Sender {

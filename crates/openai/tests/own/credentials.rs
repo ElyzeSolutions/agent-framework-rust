@@ -142,3 +142,34 @@ fn a_client_names_itself_and_the_program() {
         Some("my-program/1")
     );
 }
+
+/// A program writes `Debug` into its log.
+#[test]
+fn debug_shows_no_credential_of_a_server_or_an_address() {
+    let secret = "private-value";
+    let address = format!("https://user:{secret}@mcp.example/api?key={secret}");
+    let server = agent_framework_openai::request::McpServer {
+        name: "crm".into(),
+        url: address.clone(),
+        ..Default::default()
+    };
+    let tool = serde_json::json!({"type": "mcp", "authorization": secret});
+    let options = crate::requests::open(serde_json::json!({"tools": [tool]}));
+    let client = builder()
+        .model("m")
+        .api_key("k")
+        .base_url(address.as_str())
+        .build()
+        .unwrap();
+    let request = hello(options);
+    let body = client.prepare(&request).unwrap();
+    assert!(body.to_json().unwrap().to_string().contains(secret));
+    for text in [
+        format!("{server:?}"),
+        format!("{client:?}"),
+        format!("{request:?}"),
+        format!("{body:?}"),
+    ] {
+        assert!(!text.contains(secret), "{text}");
+    }
+}

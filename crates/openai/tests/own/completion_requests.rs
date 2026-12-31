@@ -181,3 +181,15 @@ fn a_file_that_is_not_sent_gives_a_warning() {
     assert!(warning.contains("video/mp4"), "{warning}");
     assert!(!warning.contains("x.test"), "{warning}");
 }
+
+/// A log must not hold what a person wrote.
+#[test]
+fn a_body_shows_only_names_and_sizes() {
+    let body = client().prepare(&hello(open(json!({"seed": 7})))).unwrap();
+    let text = format!("{body:?}");
+    assert!(
+        text.contains("seed") && text.contains("messages: 1"),
+        "{text}"
+    );
+    assert!(!text.contains("Hello") && !text.contains('7'), "{text}");
+}

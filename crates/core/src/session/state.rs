@@ -28,39 +28,83 @@ impl<T: StateValue> Stored for T {
     }
 }
 
-/// A value as it was loaded, or as the Rust type that somebody asked for. So a long history is read one time, and it is written
-/// only for a save.
-enum Slot {
+/// A value as it was loaded, or as the Rust type that somebody set.
+enum Form {
     Json(Value),
     Typed(Box<dyn Stored>),
 }
 
+/// A value, and the last other type that somebody read it as. So a long history is read one time, and it is written only for a save.
+///
+/// A type can lose something when it reads a value: a field that it does not know, or the last digits of a number. So a read never
+/// takes the place of the value.
+struct Slot {
+    form: Form,
+    view: Option<Box<dyn Any + Send + Sync>>,
+}
+
+impl From<Form> for Slot {
+    fn from(form: Form) -> Self {
+        Self { form, view: None }
+    }
+}
+
 impl Slot {
     fn to_json(&self, key: &str) -> serde_json::Result<Value> {
-        match self {
-            Self::Json(value) => Ok(value.clone()),
-            Self::Typed(value) => value.as_ref().to_json(key),
+        match &self.form {
+            Form::Json(value) => Ok(value.clone()),
+            Form::Typed(value) => value.as_ref().to_json(key),
         }
     }
 
-    fn typed<T: StateValue>(&mut self, key: &str) -> serde_json::Result<&mut T> {
-        let is_ready = match self {
-            Self::Typed(value) => (value.as_ref() as &dyn Any).is::<T>(),
-            Self::Json(_) => false,
-        };
-        if !is_ready {
-            let value: T = match &*self {
-                Self::Json(value) => T::deserialize(value)?,
-                Self::Typed(value) => T::deserialize(value.as_ref().to_json(key)?)?,
-            };
-            *self = Self::Typed(Box::new(value));
+    fn read_as<T: StateValue>(&self, key: &str) -> serde_json::Result<T> {
+        match &self.form {
+            Form::Json(value) => T::deserialize(value),
+            Form::Typed(value) => T::deserialize(value.as_ref().to_json(key)?),
         }
-        match self {
-            Self::Typed(value) => (value.as_mut() as &mut dyn Any).downcast_mut(),
-            Self::Json(_) => None,
-        }
-        .ok_or_else(|| serde::de::Error::custom("the value has another type"))
     }
+
+    fn is_typed<T: StateValue>(&self) -> bool {
+        match &self.form {
+            Form::Typed(value) => (value.as_ref() as &dyn Any).is::<T>(),
+            Form::Json(_) => false,
+        }
+    }
+
+    /// The value as this type, only to look at it.
+    fn view<T: StateValue>(&mut self, key: &str) -> serde_json::Result<&T> {
+        if !self.is_typed::<T>() && !self.view.as_ref().is_some_and(|view| view.is::<T>()) {
+            self.view = Some(Box::new(self.read_as::<T>(key)?));
+        }
+        match &self.form {
+            Form::Typed(value) if self.is_typed::<T>() => {
+                (value.as_ref() as &dyn Any).downcast_ref()
+            }
+            _ => self.view.as_ref().and_then(|view| view.downcast_ref()),
+        }
+        .ok_or_else(wrong_type)
+    }
+
+    /// The value as this type, to change it.
+    fn typed<T: StateValue>(&mut self, key: &str) -> serde_json::Result<&mut T> {
+        let view = self.view.take();
+        if !self.is_typed::<T>() {
+            let value = match view.and_then(|view| view.downcast::<T>().ok()) {
+                Some(view) => view,
+                None => Box::new(self.read_as::<T>(key)?),
+            };
+            self.form = Form::Typed(value);
+        }
+        match &mut self.form {
+            Form::Typed(value) => (value.as_mut() as &mut dyn Any).downcast_mut(),
+            Form::Json(_) => None,
+        }
+        .ok_or_else(wrong_type)
+    }
+}
+
+fn wrong_type() -> serde_json::Error {
+    serde::de::Error::custom("the value has another type")
 }
 
 #[derive(Default)]
@@ -73,7 +117,7 @@ impl State {
     pub(super) fn from_json(state: JsonMap) -> Self {
         let slots = state
             .into_iter()
-            .map(|(key, value)| (key, Slot::Json(value)));
+            .map(|(key, value)| (key, Form::Json(value).into()));
         Self {
             slots: slots.collect(),
             revision: 0,
@@ -92,7 +136,7 @@ impl State {
         let Some(slot) = self.slots.get_mut(key) else {
             return Ok(None);
         };
-        let value: &mut T = slot.typed(key).map_err(|error| damaged(key, error))?;
+        let value = slot.view(key).map_err(|error| damaged(key, error))?;
         Ok(Some(value))
     }
 
@@ -103,7 +147,7 @@ impl State {
     ) -> Result<O> {
         let slot = match self.slots.entry(key.to_owned()) {
             Entry::Occupied(entry) => entry.into_mut(),
-            Entry::Vacant(entry) => entry.insert(Slot::Typed(Box::new(T::default()))),
+            Entry::Vacant(entry) => entry.insert(Form::Typed(Box::new(T::default())).into()),
         };
         let value = slot.typed(key).map_err(|error| damaged(key, error))?;
         self.revision += 1;
@@ -112,7 +156,7 @@ impl State {
 
     pub(super) fn set<T: StateValue>(&mut self, key: &str, value: T) {
         self.slots
-            .insert(key.to_owned(), Slot::Typed(Box::new(value)));
+            .insert(key.to_owned(), Form::Typed(Box::new(value)).into());
         self.revision += 1;
     }
 

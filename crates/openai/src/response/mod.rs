@@ -30,11 +30,12 @@ pub(crate) mod text;
 mod texts;
 mod whole;
 
+use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::ChatStream;
 use agent_framework_core::types::{ChatResponse, Content, Message, Result};
-use agent_framework_transport::Body;
+use agent_framework_transport::{Body, HeaderNames};
 use bytes::Bytes;
 use http::HeaderMap;
 
@@ -47,7 +48,7 @@ pub use json::RawJson;
 pub use lifecycle::AnswerFacts;
 
 /// What the parser must know about the request and the head of its answer.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 #[non_exhaustive]
 pub struct AnswerContext {
     /// The headers of the answer.
@@ -62,6 +63,20 @@ pub struct AnswerContext {
     pub continues: Option<String>,
     /// What another provider changes.
     pub hook: Option<Arc<dyn AnswerHook>>,
+}
+
+/// A header can hold a cookie, so only the names are shown.
+impl fmt::Debug for AnswerContext {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AnswerContext")
+            .field("headers", &HeaderNames(&self.headers))
+            .field("model", &self.model)
+            .field("store", &self.store)
+            .field("local_shell", &self.local_shell)
+            .field("continues", &self.continues)
+            .field("hook", &self.hook)
+            .finish()
+    }
 }
 
 impl AnswerContext {

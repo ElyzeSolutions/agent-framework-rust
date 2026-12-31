@@ -1,5 +1,7 @@
 //! The body of a request.
 
+use std::fmt;
+
 use agent_framework_core::transcript::Entry;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Result, Role};
 use agent_framework_core::{ChatOptions, ChatRequest, Delivery, Instructions};
@@ -13,7 +15,7 @@ use crate::request::{JsonText, has_model, tool_list, write_body, wrong};
 /// The body of a request before it is written.
 ///
 /// It is written as one JSON object with `fields`, `tools` and `messages`.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 #[non_exhaustive]
 pub struct CompletionBody {
     /// All fields besides the two lists.
@@ -22,6 +24,18 @@ pub struct CompletionBody {
     pub tools: Vec<JsonText>,
     /// The messages.
     pub messages: Vec<Value>,
+}
+
+/// The body can hold data of people, so only names and sizes are shown.
+impl fmt::Debug for CompletionBody {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let fields: Vec<_> = self.fields.keys().collect();
+        f.debug_struct("CompletionBody")
+            .field("fields", &fields)
+            .field("tools", &self.tools)
+            .field("messages", &self.messages.len())
+            .finish()
+    }
 }
 
 impl CompletionBody {

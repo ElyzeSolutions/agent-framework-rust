@@ -44,7 +44,7 @@ fn cases() -> Cases {
     serde_json::from_str(include_str!("python_completions.json")).unwrap()
 }
 
-/// Requests with other messages here, and these messages.
+/// Requests that are different here: the messages, or an object with the fields.
 fn differences() -> Vec<(&'static str, Value)> {
     let call =
         json!({"id": "call_1", "type": "function", "function": {"name": "f", "arguments": "{}"}});
@@ -81,6 +81,29 @@ fn differences() -> Vec<(&'static str, Value)> {
         (
             "details after a result",
             json!([{"role": "assistant", "content": "a", "reasoning_details": [1]}, result]),
+        ),
+        // The service refuses the strict mode for an object that is open on purpose, and nobody asked for that mode.
+        (
+            "a schema with other fields",
+            json!({"response_format": {"type": "json_schema", "json_schema": {
+                "name": "A b!",
+                "schema": {"type": "object", "additionalProperties": true},
+                "strict": false,
+            }}}),
+        ),
+        // The strict mode needs this for the inner objects too.
+        (
+            "a schema with a description",
+            json!({"response_format": {"type": "json_schema", "json_schema": {
+                "name": "response",
+                "schema": {
+                    "description": "d",
+                    "properties": {
+                        "a": {"type": "object", "properties": {}, "additionalProperties": false},
+                    },
+                },
+                "strict": true,
+            }}}),
         ),
     ]
 }
@@ -164,7 +187,10 @@ fn makes_the_same_request_as_python() {
         let mut expected = case.body.unwrap_or_else(|| case.error.unwrap().into());
         let place = differences.iter().position(|(why, _)| *why == case.why);
         if let Some(place) = place {
-            expected["messages"] = differences.remove(place).1;
+            match differences.remove(place).1 {
+                Value::Object(fields) => expected.as_object_mut().unwrap().extend(fields),
+                messages => expected["messages"] = messages,
+            }
         }
         wrong.compare(&case.why, &own, &expected);
     }

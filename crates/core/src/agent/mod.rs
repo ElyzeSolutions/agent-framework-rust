@@ -13,7 +13,7 @@ pub use run::{AgentExt, Run};
 
 use crate::{
     ChatOptions, CompactionStrategy, Delivery, MessageSource, MiddlewareSet, ResponseStream,
-    RunLimits, RunObserver, Session, StopToken, Values,
+    RunLimits, RunObserver, Session, StopToken, Tool, Values,
 };
 
 /// The answer of an agent: updates, and one final answer.
@@ -37,8 +37,25 @@ pub trait Agent: Send + Sync {
     /// Who it is.
     fn info(&self) -> &AgentInfo;
 
+    /// The tools that it has in each run, with the ones of its open connections. An agent that does not know them, for example one on
+    /// another machine, gives none. An evaluation reads them for an answer that does not say which tools the model saw.
+    fn tools(&self) -> Vec<Tool> {
+        Vec::new()
+    }
+
     /// Runs one time. Nothing starts before the first read of the stream, and a dropped stream stops the run.
     fn respond(&self, request: RunRequest) -> AgentStream;
+
+    /// The keys of a session that belong to this agent alone: handles of its service. When the agent is a tool and shares the session
+    /// of its caller, these values stay apart.
+    fn session_keys(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// The keys of a session in which this agent keeps its approvals. Two agents that share a session need different ones.
+    fn approval_keys(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 /// What one run gets.

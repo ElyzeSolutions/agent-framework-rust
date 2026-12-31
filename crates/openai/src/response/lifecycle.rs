@@ -1,9 +1,12 @@
 //! The answer as a whole: its ids, its state, its usage and why it ended.
 
+use std::fmt;
+
 use agent_framework_core::types::{
     ChatResponseUpdate, Content, ContinuationToken, FinishReason, JsonMap, MergeMode,
     OperationState, Raw, UsageDetails,
 };
+use agent_framework_transport::HeaderNames;
 use http::HeaderMap;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -16,7 +19,7 @@ use super::repair::or_absent;
 /// Facts about an answer that have no place in the types of the framework.
 ///
 /// They are in the raw value of an answer that ended, streamed or whole: `AnswerFacts::of(&response.raw)`.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 #[non_exhaustive]
 pub struct AnswerFacts {
     /// The last state, for example `completed`, `incomplete`, `failed` or `cancelled`.
@@ -27,6 +30,18 @@ pub struct AnswerFacts {
     pub error: Option<ServiceError>,
     /// The headers of the answer.
     pub headers: HeaderMap,
+}
+
+/// A header can hold a cookie, so only the names are shown.
+impl fmt::Debug for AnswerFacts {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AnswerFacts")
+            .field("status", &self.status)
+            .field("incomplete_reason", &self.incomplete_reason)
+            .field("error", &self.error)
+            .field("headers", &HeaderNames(&self.headers))
+            .finish()
+    }
 }
 
 impl AnswerFacts {

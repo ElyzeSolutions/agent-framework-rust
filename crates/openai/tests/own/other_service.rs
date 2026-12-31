@@ -38,9 +38,11 @@ fn a_service_can_take_only_text_from_a_tool() {
     assert_eq!(output(with(json!("text"))), "text");
     assert_eq!(output(with(json!([{"é": 1}]))), "[{\"\\u00e9\": 1}]");
     let parts = json!([{"type": "input_text", "text": "a"}]);
+    let text = output(with(parts.clone()));
+    // The order of the keys is open.
     assert_eq!(
-        output(with(parts)),
-        "[{\"text\": \"a\", \"type\": \"input_text\"}]"
+        serde_json::from_str::<Value>(text.as_str().unwrap()).unwrap(),
+        parts
     );
     let logs = Logs::start();
     let image = Content::uri("https://x.test/a.png", Some("image/png")).unwrap();

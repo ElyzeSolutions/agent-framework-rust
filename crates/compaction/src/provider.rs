@@ -9,7 +9,7 @@ use agent_framework_core::transcript::{
 };
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Result};
 use agent_framework_core::{
-    BoxFuture, Compaction, CompactionStrategy, ContextProvider, FinishedTurn, Session, Turn, keys,
+    BoxFuture, Compaction, CompactionStrategy, ContextProvider, FinishedTurn, Turn, keys,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -152,7 +152,8 @@ impl CompactionProvider {
         Ok(())
     }
 
-    async fn compact_history(&self, session: &Session) -> Result<()> {
+    async fn compact_history(&self, turn: &FinishedTurn) -> Result<()> {
+        let session = &turn.session;
         let Some(strategy) = &self.after else {
             return Ok(());
         };
@@ -165,6 +166,8 @@ impl CompactionProvider {
             return Ok(());
         };
         let mut transcript = Transcript::new();
+        let mut sources: Sources = HashMap::new();
+        let history_id: Arc<str> = self.history_id.as_str().into();
         for message in &stored {
             let message = Message::deserialize(message).map_err(|error| {
                 let text = format!(
@@ -173,15 +176,30 @@ impl CompactionProvider {
                 );
                 Error::new(ErrorKind::Storage, text).with_source(error)
             })?;
-            transcript.push(message, Origin::History(self.history_id.as_str().into()));
+            let message = Arc::new(message);
+            let origin = Origin::History(Arc::clone(&history_id));
+            let key = transcript.push(Arc::clone(&message), origin);
+            sources.insert(key, (Arc::clone(&history_id), message));
         }
         let mut list = self.run(&transcript, strategy, Phase::AfterRun).await?;
+        let mut summaries = originals(list.entries(), &sources);
         transcript.apply(list.take_changes());
         drop(list);
+        let mut new = Vec::new();
         let entries = std::mem::take(transcript.entries_mut());
-        let compacted: Vec<Value> = entries
-            .into_iter()
-            .map(|entry| serde_json::to_value(with_marks(entry)))
+        let messages = entries.into_iter().map(|entry| {
+            // An old summary of the store can say anything about itself.
+            let is_new = entry.key().is_none_or(|key| !sources.contains_key(&key));
+            let message = with_marks(entry);
+            let id = message.message_id.as_deref().filter(|_| is_new);
+            if let Some(originals) = id.and_then(|id| summaries.remove(id)) {
+                let originals: Vec<_> = originals.into_iter().map(|(_, one)| one).collect();
+                new.push((message.clone(), originals));
+            }
+            message
+        });
+        let compacted: Vec<Value> = messages
+            .map(serde_json::to_value)
             .collect::<Result<_, _>>()
             .map_err(|error| {
                 Error::new(ErrorKind::Storage, error.to_string()).with_source(error)
@@ -202,8 +220,10 @@ impl CompactionProvider {
             tracing::warn!(
                 "The stored history changed during its compaction, so it stays as it is."
             );
+            return Ok(());
         }
-        Ok(())
+        let mut new = new.iter();
+        new.try_for_each(|(summary, originals)| turn.stored_summary(summary, originals))
     }
 }
 
@@ -218,7 +238,7 @@ impl ContextProvider for CompactionProvider {
     }
 
     fn after_run<'a>(&'a self, turn: &'a FinishedTurn) -> BoxFuture<'a, Result<()>> {
-        Box::pin(self.compact_history(&turn.session))
+        Box::pin(self.compact_history(turn))
     }
 
     /// A loop still works with the history, so it changes only at the end.

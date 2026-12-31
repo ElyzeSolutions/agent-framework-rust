@@ -45,6 +45,7 @@ reqwest = [
   "agent-framework-rust-foundry-hosting-a2a?/reqwest",
   "agent-framework-rust-foundry-hosting-invocations?/reqwest",
   "agent-framework-rust-foundry-hosting-responses?/reqwest",
+  "agent-framework-rust-gemini?/google-auth",
   "agent-framework-rust-gemini?/reqwest",
   "agent-framework-rust-hosting-telegram?/reqwest",
   "agent-framework-rust-mem0?/reqwest",
@@ -250,11 +251,15 @@ vectors = ["dep:agent-framework-rust-vectors"]
 workflows = [
   "dep:agent-framework-rust-workflows",
   "agent-framework-rust-a2a?/workflows",
+  "agent-framework-rust-ag-ui?/workflows",
   "agent-framework-rust-hosting?/workflows",
   "agent-framework-rust-hosting-mcp?/workflows",
   "agent-framework-rust-hosting-openai?/workflows",
   "agent-framework-rust-cosmos?/checkpoints",
 ]
+
+# Live sessions with speech at OpenAI and Azure OpenAI, over a WebSocket.
+openai-realtime = ["openai", "agent-framework-rust-openai/realtime"]
 
 # The driver of DuckDB. It compiles DuckDB itself, so the first build takes long.
 duckdb-driver = ["duckdb", "agent-framework-rust-duckdb/driver"]
@@ -391,6 +396,7 @@ features = [
   "nvidia",
   "ollama",
   "openai",
+  "openai-realtime",
   "opentelemetry",
   "oracle",
   "orchestrations",

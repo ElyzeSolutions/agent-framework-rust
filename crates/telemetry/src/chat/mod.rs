@@ -7,7 +7,7 @@ use std::sync::Arc;
 use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::Result;
 use agent_framework_core::{
-    BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo, StopToken, Tool,
+    BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo, StopToken, Tool, share,
 };
 use futures_util::StreamExt as _;
 
@@ -32,12 +32,7 @@ struct Observed;
 impl ObservedClient {
     /// Tells about this client.
     pub fn new(next: impl ChatClient + 'static) -> Self {
-        Self::from_shared(Arc::new(next))
-    }
-
-    /// The same for a client that others use too.
-    #[must_use]
-    pub fn from_shared(next: Arc<dyn ChatClient>) -> Self {
+        let next: Arc<dyn ChatClient> = share(next, |it| it);
         Self { next }
     }
 }

@@ -1,5 +1,7 @@
 //! Only a question that the session recorded can be answered.
 
+mod settled;
+
 use agent_framework_agent::{ChatAgent, remove_finished_approvals};
 use agent_framework_core::types::{Content, Message, Role};
 use agent_framework_core::{AgentExt as _, Session, Tool};

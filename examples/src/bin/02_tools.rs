@@ -27,7 +27,7 @@ async fn ask(client: Arc<dyn ChatClient>) -> Result<String> {
         "Get the weather for a given location.",
         async |place: Place| format!("The weather in {} is sunny.", place.location),
     );
-    let agent = ChatAgent::builder_with(client)
+    let agent = ChatAgent::builder(client)
         .instructions("Use the weather tool to answer questions.")
         .tools(weather)
         .build()?;

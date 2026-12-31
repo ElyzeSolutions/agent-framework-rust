@@ -64,11 +64,12 @@ fn an_ignored_test_counts_when_it_ran() {
     let skipped = "test test_loop::test_first ... ignored, needs a database\n";
     let (code, list, _) = report(&ours, &RESULTS.replace(line, skipped), "--list");
     assert_eq!((code, list), (1, format!("open {FIRST}\n")));
-    assert_eq!(report(&ours, RESULTS, "--list").0, 0);
+    let (code, list, _) = report(&ours, RESULTS, "--list");
+    assert_eq!((code, list.as_str()), (0, ""));
     // It counts as a failure when it failed.
     let failed = line.replace("ok", "FAILED");
-    let (code, _, errors) = report(&ours, &RESULTS.replace(line, &failed), "--list");
-    assert_eq!(code, 1, "{errors}");
+    let (code, list, _) = report(&ours, &RESULTS.replace(line, &failed), "--list");
+    assert_eq!((code, list), (1, format!("failed {FIRST}\n")));
 }
 
 #[test]

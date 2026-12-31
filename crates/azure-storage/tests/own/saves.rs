@@ -1,10 +1,13 @@
 //! Which version a save may replace.
 
+use std::sync::Arc;
+
 use agent_framework_agent::SessionStore;
 use agent_framework_azure_storage::SessionChanged;
-use agent_framework_core::Session;
 use agent_framework_core::types::{Error, ErrorKind};
-use agent_framework_testkit::{HttpReply, in_time};
+use agent_framework_core::{AgentStream, RunRequest, Session, StopToken};
+use agent_framework_hosting::{AgentState, Owner};
+use agent_framework_testkit::{ActingAgent, HttpReply, in_time};
 use agent_framework_transport::TransportErrorKind;
 use http::Method;
 
@@ -164,4 +167,24 @@ async fn saves_of_one_session_at_the_same_time_all_succeed() {
         save.await.unwrap().unwrap();
     }
     assert_eq!(text(&stored(&service).await), "start");
+}
+
+/// A person asks for a new conversation, for example with a command of Telegram. The store refuses a session that nobody loaded.
+#[tokio::test]
+async fn a_new_conversation_takes_the_place_of_the_old_one() {
+    let service = Service::new();
+    let state = AgentState::new(ActingAgent::saying("ok")).sessions(Arc::new(service.store()));
+    let key = state.key(&Owner::new("ana").unwrap(), "chat").unwrap();
+    let stop = StopToken::new();
+    // Without an old one, with an old one, and one more time.
+    for _ in 0..3 {
+        in_time(state.start_again(&key, &stop)).await.unwrap();
+        let old = state.open(&key, &stop).await.unwrap();
+        assert!(!old.session().contains("runs"));
+        assert_ne!(old.session().id(), key.session_id());
+        let agent = state.agent().await.unwrap();
+        let run = old.run(&*agent, RunRequest::new("hi"), &stop, AgentStream::finish);
+        in_time(run).await.unwrap();
+    }
+    assert_eq!(service.names().len(), 1);
 }

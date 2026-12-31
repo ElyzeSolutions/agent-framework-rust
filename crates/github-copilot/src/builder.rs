@@ -9,7 +9,7 @@ use agent_framework_agent::Providers;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{
     AgentContext, AgentInfo, ApprovalQuestion, ContextProvider, Environment, IntoTools, Middleware,
-    Settings, Tool, join_tools,
+    Settings, Tool, join_tools, share,
 };
 use agent_framework_program::Launcher;
 use copilot_sdk::{Client, SystemMessageConfig};
@@ -76,7 +76,7 @@ impl GitHubCopilotAgentBuilder {
 
     /// Adds a context provider. Its messages and instructions go before the input.
     pub fn context_provider(mut self, provider: impl ContextProvider + 'static) -> Self {
-        self.providers.push(Arc::new(provider));
+        self.providers.push(share(provider, |it| it));
         self
     }
 

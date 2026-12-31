@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Content, ErrorContent, JsonMap, Letters, spaced_json};
 use agent_framework_core::{
-    ArgumentError, BoxFuture, DescriptionFormat, Tool, ToolBody, ToolContext, ToolEffect, ToolError,
+    ArgumentError, BoxFuture, DescriptionFormat, StateId, Tool, ToolBody, ToolContext, ToolEffect,
+    ToolError,
 };
 use agent_framework_tools::code_act::parts::needs_approval;
 use agent_framework_tools::code_act::{CodeActApproval, EXECUTE_CODE};
@@ -160,6 +161,11 @@ impl Body {
 }
 
 impl ToolBody for Body {
+    /// The code can call each of its tools.
+    fn state_ids(&self) -> Vec<StateId> {
+        self.tools.iter().flat_map(Tool::state_ids).collect()
+    }
+
     fn call(
         &self,
         arguments: JsonMap,

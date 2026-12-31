@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use agent_framework_agent::with_middleware;
 use agent_framework_core::telemetry::{features, mark_feature_used};
-use agent_framework_core::{Agent, AgentInfo, AgentStream, ChatOptions, RunRequest, Session, Tool};
+use agent_framework_core::{
+    Agent, AgentInfo, AgentStream, ChatOptions, RunRequest, Session, StateId, Tool,
+};
 use agent_framework_telemetry::{RunFacts, RunSpan};
 
 use crate::client::Setup;
@@ -85,6 +87,16 @@ impl Agent for ClaudeAgent {
         let client = self.0.client.as_ref();
         let setup = client.map_or(&self.0.setup, |client| &client.0.setup);
         setup.tools.clone()
+    }
+
+    /// A client of the program has one conversation.
+    fn state_ids(&self) -> Vec<StateId> {
+        let client = self.0.client.iter();
+        let client = client.map(|client| client.0.conversation.clone());
+        let tools = self.tools();
+        client
+            .chain(tools.iter().flat_map(Tool::state_ids))
+            .collect()
     }
 
     fn respond(&self, request: RunRequest) -> AgentStream {

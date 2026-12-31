@@ -9,6 +9,7 @@ use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Content, Error, ErrorKind};
 use agent_framework_core::{ChatContext, Halt, MiddlewareSet, ToolCall, ToolError, from_fn};
 
+use super::watch::Watch;
 use crate::approvals::{
     Approval, ApprovalId, ApprovalOwner, ApprovalStatus, ApprovalStore, Permit,
 };
@@ -151,14 +152,14 @@ impl Permits {
     pub(super) fn middleware(&self) -> MiddlewareSet {
         let (chat, tool) = (Arc::clone(&self.0), Arc::clone(&self.0));
         MiddlewareSet::new()
-            .with_chat(from_fn(move |context: &mut ChatContext, next| {
+            .with_chat(Watch(from_fn(move |context: &mut ChatContext, next| {
                 let started = chat.before_model(context);
                 Box::pin(async move {
                     started.map_err(Halt::Fail)?;
                     next.run(context).await
                 })
-            }))
-            .with_tool(from_fn(move |call: &mut ToolCall, next| {
+            })))
+            .with_tool(Watch(from_fn(move |call: &mut ToolCall, next| {
                 let shared = Arc::clone(&tool);
                 Box::pin(async move {
                     lock(&shared.seen).is_framework = true;
@@ -169,7 +170,7 @@ impl Permits {
                     }
                     end
                 })
-            }))
+            })))
     }
 
     /// Settles the approval of the call that has this result.

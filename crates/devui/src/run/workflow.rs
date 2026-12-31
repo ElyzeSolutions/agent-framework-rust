@@ -125,8 +125,7 @@ impl Job {
                 }
                 _ => None,
             };
-            let events = self.mapper.workflow(&event, schema);
-            self.send(events).await;
+            self.send(|mapper| mapper.workflow(&event, schema)).await;
         }
         Ok(())
     }

@@ -9,9 +9,10 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{
     BoxFuture, ChatRequest, ClientInfo, ContextProvider, FinishedTurn, HistoryStore, Run, Session,
-    Turn,
+    Turn, keys,
 };
 use agent_framework_testkit::{FakeClient, in_time, kinds, say};
+use serde_json::Value;
 
 /// Runs whole or as a stream, and gives the answer.
 pub async fn play(run: Run<'_, ChatAgent>, is_streamed: bool) -> Result<AgentResponse> {
@@ -114,6 +115,14 @@ impl ContextProvider for Probe {
             .add(format!("{} after {input} -> {answer}", self.id));
         Box::pin(std::future::ready(Ok(())))
     }
+
+    fn run_failed<'a>(&'a self, turn: &'a FinishedTurn, error: &'a Error) -> BoxFuture<'a, ()> {
+        let input = texts(&turn.input).join("|");
+        let error = error.message();
+        self.seen
+            .add(format!("{} failed {input}: {error}", self.id));
+        Box::pin(std::future::ready(()))
+    }
 }
 
 /// A store of the program. It gives these messages, and writes down each call.
@@ -173,4 +182,17 @@ pub fn decide(asked: &AgentResponse, approved: bool) -> Message {
 /// True when a decision of a person is in these messages.
 pub fn has_decision<'a>(messages: impl IntoIterator<Item = &'a Message>) -> bool {
     kinds(messages).contains(&"function_approval_response")
+}
+
+/// What the session has besides the conversation. After a complete run it is nothing.
+pub fn left_in(session: &Session) -> Vec<String> {
+    let state = session.state().unwrap().into_iter();
+    let names = state.map(|(name, _)| name);
+    names.filter(|name| name != keys::HISTORY).collect()
+}
+
+/// What the session knows about its questions, as text.
+pub fn waiting(session: &Session) -> String {
+    let record: Option<Value> = session.get(keys::APPROVALS).unwrap();
+    record.map_or_else(String::new, |record| record.to_string())
 }

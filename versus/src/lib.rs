@@ -23,7 +23,7 @@ pub use answer::{
 };
 pub use compare::{Difference, differences};
 pub use error::Error;
-pub use model::{ModelServer, Script};
+pub use model::{Answers, EndlessServer, ModelServer, Script, Served};
 pub use normalize::normalize;
 pub use outcome::{Outcome, RequestRecord, RunError, TurnOutcome};
 pub use play::{play, sent_events};

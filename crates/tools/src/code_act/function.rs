@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Content, JsonMap};
 use agent_framework_core::{
-    ArgumentError, BoxFuture, Tool, ToolBody, ToolContext, ToolEffect, ToolError, join_tools,
+    ArgumentError, BoxFuture, StateId, Tool, ToolBody, ToolContext, ToolEffect, ToolError,
+    join_tools,
 };
 use serde_json::json;
 use tokio::task::spawn_blocking;
@@ -113,6 +114,11 @@ impl Body {
 }
 
 impl ToolBody for Body {
+    /// The code can call each of its tools.
+    fn state_ids(&self) -> Vec<StateId> {
+        self.tools.iter().flat_map(Tool::state_ids).collect()
+    }
+
     fn call(
         &self,
         arguments: JsonMap,

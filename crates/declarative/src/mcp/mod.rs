@@ -120,3 +120,9 @@ pub trait McpToolHandler: Send + Sync {
         Box::pin(async { Ok(None) })
     }
 }
+
+impl<H: McpToolHandler + ?Sized> McpToolHandler for std::sync::Arc<H> {
+    fn invoke_tool(&self, invocation: McpToolInvocation) -> BoxFuture<'_, Result<McpToolResult>> {
+        (**self).invoke_tool(invocation)
+    }
+}

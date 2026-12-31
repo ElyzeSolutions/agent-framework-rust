@@ -23,7 +23,7 @@ mod test_agent_external_loop_coverage {
         let mut action = json!({"kind": "InvokeAzureAgent", "agent": "TestAgent"});
         let own = action.as_object_mut().unwrap();
         own.extend(fields.as_object().unwrap().clone());
-        let factory = WorkflowFactory::new().shared_agent("TestAgent", agent.shared());
+        let factory = WorkflowFactory::new().agent("TestAgent", agent.shared());
         let actions = after(variables, json!([action]));
         Flow::with(factory, json!({"actions": actions}))
     }
@@ -114,7 +114,7 @@ mod test_agent_external_loop_coverage {
             });
             let agent = Scripted::saying("hello");
             let factory = WorkflowFactory::new()
-                .shared_agent("TestAgent", agent.shared())
+                .agent("TestAgent", agent.shared())
                 .tool("echo", echo);
             let action = |shown: &str| {
                 let output = json!({"autoSend": shown});
@@ -201,7 +201,7 @@ mod test_agent_executor_external_loop {
     /// Waits in the loop, and goes on in a new process with this factory after a change of the saved state.
     async fn restart(factory: WorkflowFactory, forget: bool) -> Result<WorkflowResult> {
         let agent = Scripted::saying("Hello");
-        let first = WorkflowFactory::new().shared_agent("TestAgent", agent.shared());
+        let first = WorkflowFactory::new().agent("TestAgent", agent.shared());
         let flow = Flow::with(first, definition());
         let id = question(&flow.run(json!({})).await).request_id;
         let mut saved = flow.storage.latest("loop").await?.unwrap();
@@ -225,7 +225,7 @@ mod test_agent_executor_external_loop {
         let (mut actions, mut agents) = (Vec::new(), Vec::new());
         for name in order {
             let agent = Scripted::saying(&format!("{name}-out"));
-            factory = factory.shared_agent(name, agent.shared());
+            factory = factory.agent(name, agent.shared());
             agents.push(agent);
             actions.push(json!({
                 "kind": "InvokeAzureAgent",
@@ -248,7 +248,7 @@ mod test_agent_executor_external_loop {
     #[tokio::test]
     async fn test_handle_external_input_response_no_state() {
         let agent = Scripted::saying("again");
-        let factory = WorkflowFactory::new().shared_agent("TestAgent", agent.shared());
+        let factory = WorkflowFactory::new().agent("TestAgent", agent.shared());
         let result = restart(factory, true).await.unwrap();
         assert_eq!(result.outputs::<String>(), ["after"]);
         assert!(agent.requests().is_empty());

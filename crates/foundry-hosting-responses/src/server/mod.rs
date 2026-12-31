@@ -16,7 +16,7 @@ use std::time::Duration;
 use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::JsonMap;
 use agent_framework_core::{BoxFuture, StopToken};
-use agent_framework_foundry::toolbox::ConsentOrigins;
+use agent_framework_foundry::toolbox::{ConsentOrigins, ToolboxSet};
 use agent_framework_foundry_hosting::{
     ErrorSource, HostConfig, LiveConfig, OpenTurns, RequestContext, RequestScope, headers,
 };
@@ -59,6 +59,7 @@ pub(crate) struct Settings {
     pub(crate) limits: WebLimits,
     pub(crate) telemetry: Telemetry,
     pub(crate) consents: ConsentOrigins,
+    pub(crate) toolboxes: ToolboxSet,
     /// How many items before the input the model sees.
     pub(crate) history: usize,
     /// How long answers can finish when the server ends.

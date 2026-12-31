@@ -51,7 +51,9 @@ uuid.workspace = true
 
 [dev-dependencies]
 agent-framework-rust-ag-ui = { path = "../ag-ui", default-features = false }
+agent-framework-rust-compaction = { path = "../compaction" }
 agent-framework-rust-core = { path = "../core", features = ["testkit"] }
+agent-framework-rust-foundry = { path = "../foundry", default-features = false, features = ["reqwest", "toolbox"] }
 agent-framework-rust-foundry-hosting-responses = { path = ".", features = ["testkit"] }
 agent-framework-rust-openai = { path = "../openai" }
 agent-framework-rust-testkit = { path = "../testkit" }

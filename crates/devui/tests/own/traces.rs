@@ -38,6 +38,12 @@ async fn each_run_gets_its_own_spans() {
         site.run_in("agent", json!("two"), Some(&second)),
     );
     for (events, words, id) in [(&one, "one", &first), (&two, "two", &second)] {
+        // The screen does not show an event with a lower number than the one before.
+        let numbers: Vec<_> = events
+            .iter()
+            .map(|event| event["sequence_number"].as_u64())
+            .collect();
+        assert!(numbers.is_sorted_by(|one, next| one < next), "{numbers:?}");
         let spans = spans(events);
         assert_eq!(spans.len(), 2, "{spans:?}");
         // The inner span ends first. The span between the two is too small for the screen.

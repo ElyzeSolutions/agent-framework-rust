@@ -148,7 +148,7 @@ fn long(release: &Signal, done: &Signal) -> Acting {
 
 fn keeping(agent: Acting, store: &Arc<MemorySnapshots>) -> AgUiAgent {
     let store: Arc<dyn SnapshotStore> = Arc::<MemorySnapshots>::clone(store);
-    AgUiAgent::with_options(agent, AgUiOptions::new().shared_snapshots(store))
+    AgUiAgent::with_options(agent, AgUiOptions::new().snapshots(store))
 }
 
 #[tokio::test]

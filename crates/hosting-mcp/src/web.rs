@@ -52,6 +52,9 @@ impl AgentMcpServer {
     /// The rule finds the owner of each request, and takes the place of the one of the server. A request without an owner gets the status
     /// 401 before the server reads it. The server keeps no session of the protocol, so each process can answer each request. The
     /// conversations of the tools are in the store of their [`AgentState`](agent_framework_hosting::AgentState).
+    ///
+    /// A caller stops a call when it closes the request. The message `notifications/cancelled` of older clients does nothing here: without
+    /// a session nobody knows which call it means.
     pub fn router(&self, owner: OwnerRule, hosts: McpHosts, limits: WebLimits) -> Router {
         let mut server = self.clone();
         let rule = owner.clone();

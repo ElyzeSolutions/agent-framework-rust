@@ -6,13 +6,14 @@ use std::time::Duration;
 
 use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_foundry::toolbox::ConsentOrigins;
+use agent_framework_foundry::toolbox::{ConsentOrigins, FoundryToolbox, ToolboxSet};
 use agent_framework_foundry_hosting::{
     FoundryServer, FoundrySessions, LiveConfig, LocalStateStores, OpenTurns, SessionStores,
     StateStores,
 };
 use agent_framework_hosting::Turns;
 use agent_framework_hosting::web::WebLimits;
+use futures_util::future::join_all;
 
 use crate::server::{Handler, Server, Settings, routes};
 use crate::store::{FileResponses, ResponseStore};
@@ -26,6 +27,7 @@ pub(crate) struct Common {
     pub(crate) responses: Option<Arc<dyn ResponseStore>>,
     pub(crate) state: Option<Arc<dyn StateStores>>,
     pub(crate) consents: ConsentOrigins,
+    pub(crate) toolboxes: ToolboxSet,
     pub(crate) limits: WebLimits,
     pub(crate) telemetry: Telemetry,
     pub(crate) history: Option<usize>,
@@ -48,6 +50,7 @@ impl Default for Common {
             responses: None,
             state: None,
             consents: ConsentOrigins::default(),
+            toolboxes: ToolboxSet::default(),
             limits: WebLimits::default(),
             telemetry: Telemetry::process().clone(),
             history: None,
@@ -110,6 +113,7 @@ impl Common {
             limits: self.limits,
             telemetry: self.telemetry,
             consents: self.consents,
+            toolboxes: self.toolboxes.clone(),
             history,
             grace: self.grace,
             silence: self.silence.or(now.silence),
@@ -127,8 +131,11 @@ impl Common {
         });
         let open = Arc::clone(&all);
         let server = server.with_routes(routes(all, &self.prefix));
+        let toolboxes = self.toolboxes;
         Ok(server.on_drain(move || async move {
             open.open.finish(grace).await;
+            let closes = toolboxes.toolboxes().iter().map(FoundryToolbox::close);
+            join_all(closes).await;
             Ok(())
         }))
     }
@@ -163,6 +170,16 @@ macro_rules! settings {
                 origins: agent_framework_foundry::toolbox::ConsentOrigins,
             ) -> Self {
                 self.common.consents = origins;
+                self
+            }
+
+            /// The toolboxes that the agents use. The host ends their connections for a request after its answer, and all of them when the
+            /// server ends. Give the same toolboxes to the agents.
+            pub fn toolboxes(
+                mut self,
+                toolboxes: agent_framework_foundry::toolbox::ToolboxSet,
+            ) -> Self {
+                self.common.toolboxes = toolboxes;
                 self
             }
 

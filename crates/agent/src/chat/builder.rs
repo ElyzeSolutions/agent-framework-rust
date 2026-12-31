@@ -14,10 +14,23 @@ use super::source::Sources;
 use super::{ChatAgent, Parts};
 use crate::Providers;
 
+/// An option with JSON for the tools. It is for the framework, so the service never gets it.
+const TOOL_VALUES: &str = "additional_function_arguments";
+
+/// Takes the JSON for the tools out of the options.
+pub(super) fn take_tool_values(options: &mut ChatOptions) -> JsonMap {
+    match options.extra.remove(TOOL_VALUES) {
+        Some(serde_json::Value::Object(values)) => values,
+        _ => JsonMap::new(),
+    }
+}
+
 /// What a program says about an agent.
 #[derive(Clone, Default)]
 pub(super) struct Settings {
     pub(super) options: ChatOptions,
+    /// JSON for the tools of each run.
+    pub(super) tool_values: JsonMap,
     pub(super) context_providers: Vec<Arc<dyn ContextProvider>>,
     pub(super) sources: Sources,
     pub(super) middleware: MiddlewareSet,
@@ -198,6 +211,8 @@ impl ChatAgentBuilder {
     /// The settings do not fit together: two different tools have one name, two providers have one id, a limit or an option has a
     /// value that makes no sense.
     pub fn build(mut self) -> Result<ChatAgent> {
+        let more = take_tool_values(&mut self.settings.options);
+        self.settings.tool_values.extend(more);
         let options = &mut self.settings.options;
         options.validate()?;
         if let Some(choice) = &options.tool_choice {

@@ -13,6 +13,7 @@ use agent_framework_engine::{
 };
 
 use super::ChatAgent;
+use super::builder::take_tool_values;
 use super::conversation::Conversation;
 use super::each_call::Histories;
 use super::finish::{Finish, Save};
@@ -73,6 +74,7 @@ pub(super) async fn prepare(
     let end = request.values.typed_mut().remove::<RunEnd>();
     let gate = request.values.typed_mut().remove::<SaveGate>();
     let is_asked = request.values.typed_mut().remove::<RecordTools>().is_some();
+    add_tool_values(agent, &mut request);
     let mut merged = settings.options.merge(&request.options);
     let client = agent.client().info();
     let conversation = Conversation::settle(&mut merged, request.session.as_ref(), client)?;
@@ -90,15 +92,11 @@ pub(super) async fn prepare(
     let mode = history_mode(saves_each_call, conversation)?;
     let mut start = input::read(session.get(), std::mem::take(&mut request.input))?;
 
-    let mut turn = Turn::default();
-    turn.agent = agent.info().clone();
-    turn.session = session.get().cloned().unwrap_or_default();
-    turn.options.clone_from(&request.options);
+    let mut turn = new_turn(agent, &session, &request);
     turn.options
         .conversation_id
         .clone_from(&merged.conversation_id);
     turn.input.clone_from(&start.new);
-    turn.values = request.values.clone();
     providers.before_run(&mut turn, mode).await?;
     let messages = input::conversation(&providers, &mut turn, &mut start);
 
@@ -228,6 +226,24 @@ async fn all_tools(
         })?;
     }
     Ok(tools)
+}
+
+/// What the providers see before the run, still without the input.
+fn new_turn(agent: &ChatAgent, session: &RunSession, request: &RunRequest) -> Turn {
+    let mut turn = Turn::default();
+    turn.agent = agent.info().clone();
+    turn.session = session.get().cloned().unwrap_or_default();
+    turn.options.clone_from(&request.options);
+    turn.values = request.values.clone();
+    turn
+}
+
+/// Adds the JSON for tools from the options of the agent and of the run. The run wins.
+fn add_tool_values(agent: &ChatAgent, request: &mut RunRequest) {
+    let of_run = take_tool_values(&mut request.options);
+    let values = request.values.all_json_mut();
+    values.extend(agent.0.settings.tool_values.clone());
+    values.extend(of_run);
 }
 
 /// The values for tools, middleware and the transport: the ones of the caller, and who runs.

@@ -8,6 +8,7 @@ mod hiding;
 mod items;
 mod labels;
 mod mcp_labels;
+mod mcp_later_tools;
 mod messages;
 mod provider_config;
 mod provider_history;

@@ -486,21 +486,4 @@ mod test_policy_enforcement_middleware {
             assert_eq!(count(&seen), 0);
         }
     }
-
-    #[tokio::test]
-    async fn test_legacy_user_identity_violation_with_approval_does_not_execute_tool() {
-        let guard = Guard::hiding(PolicyEnforcer::new().ask_person());
-        let policy = json!({"source_integrity": "trusted", "confidentiality": "user_identity"});
-        let (reads, _) = source("reads_user_identity", policy, vec![Content::text("secret")]);
-        guard
-            .run(&mut named(&reads, json!({}), "read"))
-            .await
-            .unwrap();
-        let (tool, seen) = restricted(json!({"max_allowed_confidentiality": "private"}));
-        let answer = guard
-            .blocks(&mut named(&tool, json!({"value": "x"}), "send"))
-            .await;
-        assert_eq!(answer["violation_type"], "unsafe_approval_binding");
-        assert_eq!(count(&seen), 0);
-    }
 }

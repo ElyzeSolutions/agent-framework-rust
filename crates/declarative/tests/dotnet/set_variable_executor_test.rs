@@ -8,11 +8,10 @@ use crate::variables::{acted, set};
 #[test]
 fn invalid_model() {
     let error = refused(&json!({"actions": [{"kind": "SetVariable", "id": "set"}]}));
-    assert_eq!(
-        error.to_string(),
-        "Failed to build graph-based workflow: Action 'SetVariable' is missing required field 'variable'. \
-         Action: set (id, kind)"
-    );
+    let error = error.to_string();
+    let start = "Failed to build graph-based workflow: Action 'SetVariable' is missing required field 'variable'. Action: set (";
+    let names = error.strip_prefix(start);
+    assert!(matches!(names, Some("id, kind)" | "kind, id)")), "{error}");
 }
 
 #[tokio::test]

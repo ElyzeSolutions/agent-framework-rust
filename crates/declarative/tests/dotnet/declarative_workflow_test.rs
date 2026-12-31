@@ -338,7 +338,8 @@ async fn declarative_workflow_execution_uses_invariant_culture_for_formulas_and_
         {"kind": "SendActivity", "activity": "Max is {Local.Max}"},
     ]));
     let ran = flow.run("start".to_owned()).await;
-    assert_eq!(ran.get("Local").to_string(), r#"{"Max":2,"Price":3.14}"#);
+    assert_eq!(ran.get("Local")["Max"].to_string(), "2");
+    assert_eq!(ran.get("Local")["Price"].to_string(), "3.14");
     assert_eq!(ran.outputs(), ["Max is 2"]);
 }
 

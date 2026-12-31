@@ -11,9 +11,17 @@ mod test_workflow_factory_input_schema {
         definition.input_schema().unwrap().into()
     }
 
+    /// The required names in the order of the alphabet: a JSON map keeps the order of the author only with a feature of its crate.
+    fn required(schema: &Value) -> Vec<&str> {
+        let names = schema["required"].as_array().unwrap().iter();
+        let mut names: Vec<_> = names.filter_map(Value::as_str).collect();
+        names.sort_unstable();
+        names
+    }
+
     #[test]
     fn test_inputs_to_json_schema_basic() {
-        let schema = schema(json!({
+        let mut schema = schema(json!({
             "name": {"type": "string", "description": "The user's name"},
             "age": {"type": "integer", "description": "The user's age"},
         }));
@@ -23,8 +31,9 @@ mod test_workflow_factory_input_schema {
                 "name": {"type": "string", "description": "The user's name"},
                 "age": {"type": "integer", "description": "The user's age"},
             },
-            "required": ["age", "name"],
         });
+        assert_eq!(required(&schema), ["age", "name"]);
+        schema.as_object_mut().unwrap().remove("required");
         assert_eq!(schema, expected);
     }
 
@@ -71,6 +80,6 @@ mod test_workflow_factory_input_schema {
         let schema = schema(json!({"name": "string", "count": "integer"}));
         assert_eq!(schema["properties"]["name"]["type"], "string");
         assert_eq!(schema["properties"]["count"]["type"], "integer");
-        assert_eq!(schema["required"], json!(["count", "name"]));
+        assert_eq!(required(&schema), ["count", "name"]);
     }
 }

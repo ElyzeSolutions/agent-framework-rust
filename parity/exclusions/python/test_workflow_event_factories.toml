@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "The test is about old functions of Python that are deprecated or already removed. Rust never had them."
+tests = [
+    "core/tests/workflow/test_workflow_event_factories.py::test_workflow_event_output_selection_factories_are_not_public",
+    "core/tests/workflow/test_workflow_event_factories.py::test_workflow_event_emit_emits_deprecation_warning",
+]

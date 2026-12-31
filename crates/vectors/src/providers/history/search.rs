@@ -1,5 +1,6 @@
 //! A tool with which the model searches in the whole conversation.
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::{
     ArgumentError, BoxFuture, ContextProvider, HistoryStore, Session, Tool, ToolContext, ToolError,
     Turn,
@@ -101,6 +102,7 @@ impl ContextProvider for HistorySearch {
     }
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::VECTOR_STORE_HISTORY_PROVIDER);
         Box::pin(async move {
             turn.add_instructions(format!(
                 "Use {NAME} when relevant information is not present in the loaded history."

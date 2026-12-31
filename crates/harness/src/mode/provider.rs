@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Message, Result};
 use agent_framework_core::{BoxFuture, ContextProvider, Json, Session, Tool, ToolError, Turn};
 use serde::{Deserialize, Serialize};
@@ -164,6 +165,7 @@ impl ContextProvider for ModeProvider {
     }
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::AGENT_MODE_PROVIDER);
         Box::pin(async move {
             let (mode, previous) = self.modes.begin_run(&turn.session)?;
             turn.add_instructions(self.instructions(&mode));

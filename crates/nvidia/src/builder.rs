@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_core::telemetry::features;
 use agent_framework_core::types::{Error, ErrorKind, Result, ShownUri};
 use agent_framework_core::{Environment, Secret, Settings};
 use agent_framework_openai::embeddings::{OpenAiEmbeddingClient, OpenAiEmbeddingClientBuilder};
@@ -158,6 +159,7 @@ impl Builder {
         };
         let base_url = found.unwrap_or_else(|| NVIDIA_URL.to_owned());
         let inner = inner.other_service("nvidia", &base_url).model(&model);
+        let inner = inner.feature(features::NVIDIA);
         let client: OpenAiEmbeddingClient = inner.dialect(Nvidia).build()?;
         let settings = NvidiaSettings { model, base_url };
         Ok(NvidiaEmbeddingClient::from_parts(client, settings))

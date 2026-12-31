@@ -1,0 +1,31 @@
+[package]
+name = "agent-framework-rust-workflows"
+description = "Graph workflows of Agent Framework for Rust: executors, edges, rounds, checkpoints, requests to a person"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_workflows"
+
+[dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-core.workspace = true
+futures-util.workspace = true
+serde = { workspace = true, features = ["rc"] }
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-testkit.workspace = true
+regex.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

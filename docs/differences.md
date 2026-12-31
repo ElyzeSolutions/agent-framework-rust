@@ -127,6 +127,12 @@ This file lists what this version does in another way on purpose.
   `test_streaming_completed_text_without_annotations_emits_no_content`. Here they send the text first and then its end, and still prove that
   nothing is shown twice.
 
+## Names and marks for the services
+
+- The framework calls itself `agent-framework-rust` with its version. The list of features and their numbers are the ones of Python.
+- A name of a host that is not a normal part of a header is refused with a warning. Python writes it.
+- The mark of the memory in files is missing, because the list of Python has no number for it.
+
 ## Amazon Bedrock
 
 **Connection**
@@ -191,6 +197,8 @@ This file lists what this version does in another way on purpose.
 - A file of the service goes out by its id. Python leaves it out.
 - A continuation token and a conversation without any message for the model are errors before something is sent.
 - The option `instruction_role` does not exist. Python keeps it and never uses it in this client.
+- A strict schema with an object that is open on purpose is an error before something is sent, as in the Responses client. The service
+  refuses such a schema.
 
 **Answers**
 
@@ -202,6 +210,9 @@ This file lists what this version does in another way on purpose.
 - An error in a body with a status of success is an error.
 - A whole answer with one choice has the id of the answer as the id of its message. Python has it only in a stream.
 - `logprobs` and `system_fingerprint` are absent when the service sends none. In Python they are there as null.
+- A call of a tool that is no function (for example `custom`) is a content of an unknown type, with the call in `openai.tool_call`. In a
+  stream it comes one time, when it is complete. The next request sends it back, so the program can answer it with a result. Python drops
+  the call, and the answer looks empty.
 
 **Only in this version**
 
@@ -310,3 +321,147 @@ This file lists what this version does in another way on purpose.
 - When a tool is hidden until the model searches for it, the client adds the search of the service.
 - Options that the service does not have give a warning.
 - Without credentials for Amazon or Google, the first request fails. The client does not start the login of another program.
+
+## Agent, session and stream
+
+`versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.
+
+**Answers and updates**
+
+- An answer and its updates always name their agent, as in .NET. Python names it only in a few cases.
+- A run always has an answer. When middleware ends the run without one, the answer is empty. Python gives `None`.
+- Each update says which part of the answer it belongs to, and names the model that wrote it. A token to continue a stream also has the
+  number of the last event, so a reader can go on after a broken connection.
+- The last update with the record of the tools has the schema that the program wrote. In Python the client changes that schema.
+- When the loop writes the text at its limit, the finish reason is `tool_calls` in both modes. In Python a stream says `stop`.
+- An update without properties, an answer without token counts and a session entry without data write no empty object.
+- The list of the tools of a remote server stays in the answer, in the history and in the next request. Python leaves it out.
+
+**Tools**
+
+- When a tool has reached its limit of calls or of failures, the model reads this reason. In Python it reads only "Function failed", and
+  can call the tool again.
+- An argument that the schema does not name is refused only when the schema of the program says so. In Python the first request to the
+  service changes the schema, and the same call is refused from then on.
+- When middleware stops the run while a tool works, the result says that nobody knows whether the tool had an effect. Python says that
+  the tool was stopped before it had a result.
+- The keys of a schema are sorted at all levels. Python puts `additionalProperties` behind them.
+
+**A caller that goes away, and failed runs**
+
+- A run that its caller left saves no history: no half text, and no call without a result, which the service would refuse in each later
+  turn. Finished results, and a note for each tool that was stopped, wait in the session. The next run sends them, and the same
+  question again is not doubled. In Python the history has the half text or nothing, depending on the moment.
+- When no tool had started, the session has nothing of this run, also not the question. A program that wants to keep the half text has to
+  save it itself.
+- What a failed run left goes to the service as history does: without the item ids of the older answer.
+
+**History**
+
+- The history has each message as it was when it was saved. Python keeps the same object in memory, so a later change also changes the
+  history: the text of agent middleware, the name of the author, or an approval request. With a store outside of the process, Python
+  does not have these changes either.
+- A message that the person writes during a run is in the answer and in the history, at the place where the model got it. Python shows the
+  answer to a question that is not in the history.
+- The counters of a run wait in the session also when a batch has an approval and a call of the host. Python loses them.
+
+**Compaction**
+
+- The answer and the history have only what the model and the tools said. The marks, the ids and the short texts of compaction stay inside
+  of the framework. In Python they are visible without a stream, but not with one.
+- A summary replaces its messages for good. In Python they come back when the summary also has the message of the person, and the next
+  summary costs one more request.
+- `ContextWindowCompactionStrategy` also counts the instructions and the tools of a request. Python counts only the messages, so the request
+  can be larger than the window.
+
+## A2A protocol
+
+The types and the connections are the ones of the Rust SDK of the A2A project, for version 1.0 of the protocol.
+
+**Agent on another machine**
+
+- An answer always has the role of the assistant. Python takes the role that the other agent wrote, so its text can look like words of
+  the user in the next run.
+- When a task ends without a result, the last message of its history is the answer only when the agent wrote it. Python can give the
+  caller its own question back.
+- A task that failed, was canceled or was rejected gives the reason that the other agent wrote. Python loses it when
+  the answer is a whole task.
+- A task that waits for a login shows the text of the other agent. Python shows it only when the whole task comes in a stream.
+- An address in a card must use `https`, unless the program allows `http`. The program can also name the allowed hosts. This rule comes
+  from the .NET version.
+- The ready HTTP client follows no redirects and keeps no cookies, so no key reaches another host.
+- An error shows no user and no query of an address.
+- A run that is not a stream uses the call for a whole answer. When an agent refuses a stream, it gets the message one more time as a
+  whole call.
+- The session has the ids of the task before the reader sees the item. A reader that stops can go on later.
+
+**Agent for others**
+
+- Each message of the agent is an artifact of the task, also when the agent does not stream. Python writes status messages, and a server
+  that does not keep the history of states loses them.
+- When the agent fails, the caller gets a general text, and the log has the reason. Python sends the text of the error. The program can
+  switch this on.
+- The agent gets the whole message with its files. Python passes on only the text.
+- The program can keep callers apart. Then each one sees only its own tasks and conversations. The idea comes from the .NET version.
+- Runs in one conversation with a session store wait for each other, so no run deletes the messages of the other one.
+- A run that the caller cancels, or that nobody reads any more in the mode without tasks, stops the agent. Its session is still saved.
+- A slow reader gets the whole answer, and so does a caller who waits for an answer with many messages. The SDK alone gives an error
+  after 32 events that nobody took.
+
+**Conversions for a server of your own**
+
+- The skills of a card are only the ones that the program names. Python takes them from the providers of the agent.
+- A schema with references is followed to find the types of an input.
+
+## Workflows
+
+**Checkpoints and state**
+
+- A checkpoint is JSON without code and without names of classes. It names the types of messages in words that the program chose. Python
+  stores other values as pickle with a list of allowed classes. A checkpoint of Python that has pickle in it is refused.
+- A value that the program stores under a name of the runner cannot damage a checkpoint.
+- A checkpoint that cannot be read is always the same kind of error, and it has the reason.
+- When a file is deleted, the deletion waits for the writes to the same file that came before.
+
+**Requests and answers**
+
+- When one answer of several is wrong, none of them is used. A wrong answer of a sub-workflow is refused before anything runs.
+- The error of a sub-workflow that fails keeps its kind in the outer workflow. Python makes a new general error with the text.
+
+**Graph**
+
+- A condition for one type is false for a value of another type. In Python the function gets the value and can fail.
+- `Condition::takes`, `Condition::refuses`, `Selection::all_when` and `Executor::aggregate` come from .NET. So do the texts at edges.
+
+**Agents in a workflow**
+
+- There is one set of values for the agents of a run. The part that is JSON is in the checkpoints. Values of the program
+  (`WorkflowRun::value`) never are. Python has separate values for tools and for clients.
+- A new message without values clears the values of the run before.
+- The mark that holds back results of tools next to a call for a computer goes away with the run, also when the run is dropped.
+
+**A workflow as an agent**
+
+- Only the new input answers open requests. Python also reads old messages of the session.
+- The outputs of a restored run reach the caller. A restore without input shows the open requests again.
+- A whole answer has the id of the agent, the finish reason, the token to continue and the properties, as a stream has.
+- When the first executor does not take text, a text that is JSON is read as its type.
+- An output `null` gives no message.
+- Middleware for one run is refused, because no single agent gets it.
+
+**Workflow functions**
+
+- A step has a name and a version that the program gives. Python finds a step by its code, so a small change of the code loses the
+  progress. Two different steps with the same name are an error.
+- A function can ask several questions at the same time. Answers of earlier runs stay known.
+- Events reach the reader while the function works.
+- Work outside of a step stops at a pause. What must happen one time belongs into a step.
+- A checkpoint that cannot be saved is an error, because a step with an effect could run again.
+- The function as an agent uses its context providers. Python only stores them.
+
+**Drawing**
+
+- Names and texts are escaped, so they cannot change the drawing. Python writes them as they are.
+- Nested workflows with the same names stay apart.
+- Words of Mermaid, for example `end`, get another name inside of the drawing.
+- A picture needs a path and the program `dot`. There is no library for it.

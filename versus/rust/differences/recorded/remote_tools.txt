@@ -1,0 +1,226 @@
+whole.turns[0].response.messages[0].contents[0].additional_properties.openai: expected nothing, got {"item":{"id":"mcpl_68be44fd8f68819eba7a74a2f6d27a5a03a2537be0e84a54","server_label":"deepwiki","tools":[{"annotations":{"read_only":false},"description":"Get a... (1372 characters) #093735f4aa77e16a
+whole.turns[0].response.messages[0].contents[0].arguments: expected "{\"repoName\":\"dotnet/extensions\"}", got nothing
+whole.turns[0].response.messages[0].contents[0].call_id: expected "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54", got nothing
+whole.turns[0].response.messages[0].contents[0].server_name: expected "deepwiki", got nothing
+whole.turns[0].response.messages[0].contents[0].tool_name: expected "read_wiki_structure", got nothing
+whole.turns[0].response.messages[0].contents[0].type: expected "mcp_server_tool_call", got "mcp_list_tools"
+whole.turns[0].response.messages[0].contents[1].arguments: expected nothing, got "{\"repoName\":\"dotnet/extensions\"}"
+whole.turns[0].response.messages[0].contents[1].output: expected [{"additional_properties":{},"text":"Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Co... (526 characters), got nothing #f9cc5c4b50f32956
+whole.turns[0].response.messages[0].contents[1].server_name: expected nothing, got "deepwiki"
+whole.turns[0].response.messages[0].contents[1].tool_name: expected nothing, got "read_wiki_structure"
+whole.turns[0].response.messages[0].contents[1].type: expected "mcp_server_tool_result", got "mcp_server_tool_call"
+whole.turns[0].response.messages[0].contents[2].arguments: expected "{\"repoName\":\"dotnet/extensions\",\"question\":\"What is the path to the README.md file for Microsoft.Extensions.AI.Abstractions?\"}", got nothing
+whole.turns[0].response.messages[0].contents[2].call_id: expected "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54", got "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54"
+whole.turns[0].response.messages[0].contents[2].output: expected nothing, got [{"additional_properties":{},"text":"Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Co... (526 characters) #dd1ae29cbae92b80
+whole.turns[0].response.messages[0].contents[2].server_name: expected "deepwiki", got nothing
+whole.turns[0].response.messages[0].contents[2].tool_name: expected "ask_question", got nothing
+whole.turns[0].response.messages[0].contents[2].type: expected "mcp_server_tool_call", got "mcp_server_tool_result"
+whole.turns[0].response.messages[0].contents[3].arguments: expected nothing, got "{\"repoName\":\"dotnet/extensions\",\"question\":\"What is the path to the README.md file for Microsoft.Extensions.AI.Abstractions?\"}"
+whole.turns[0].response.messages[0].contents[3].output: expected [{"additional_properties":{},"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstr... (2060 characters), got nothing #b4de69e7a5cac21f
+whole.turns[0].response.messages[0].contents[3].server_name: expected nothing, got "deepwiki"
+whole.turns[0].response.messages[0].contents[3].tool_name: expected nothing, got "ask_question"
+whole.turns[0].response.messages[0].contents[3].type: expected "mcp_server_tool_result", got "mcp_server_tool_call"
+whole.turns[0].response.messages[0].contents[4].additional_properties.logprobs: expected [], got nothing
+whole.turns[0].response.messages[0].contents[4].additional_properties.openai: expected {"logprobs":[]}, got nothing
+whole.turns[0].response.messages[0].contents[4].call_id: expected nothing, got "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54"
+whole.turns[0].response.messages[0].contents[4].output: expected nothing, got [{"additional_properties":{},"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstr... (2060 characters) #ed0a6640b479cb37
+whole.turns[0].response.messages[0].contents[4].text: expected "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `dotnet/extensions` repository is:\n\n```\nsrc/Libraries/Microsoft.Extension... (373 characters), got nothing #b5238532cf3d7a67
+whole.turns[0].response.messages[0].contents[4].type: expected "text", got "mcp_server_tool_result"
+whole.turns[0].response.messages[0].contents[5]: expected nothing, got {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `do... (461 characters) #042a817584ce567e
+whole.turns[0].session.state.in_memory.messages[1].contents[0].additional_properties.openai: expected nothing, got {"item":{"id":"mcpl_68be44fd8f68819eba7a74a2f6d27a5a03a2537be0e84a54","server_label":"deepwiki","tools":[{"annotations":{"read_only":false},"description":"Get a... (1372 characters) #093735f4aa77e16a
+whole.turns[0].session.state.in_memory.messages[1].contents[0].arguments: expected "{\"repoName\":\"dotnet/extensions\"}", got nothing
+whole.turns[0].session.state.in_memory.messages[1].contents[0].call_id: expected "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54", got nothing
+whole.turns[0].session.state.in_memory.messages[1].contents[0].server_name: expected "deepwiki", got nothing
+whole.turns[0].session.state.in_memory.messages[1].contents[0].tool_name: expected "read_wiki_structure", got nothing
+whole.turns[0].session.state.in_memory.messages[1].contents[0].type: expected "mcp_server_tool_call", got "mcp_list_tools"
+whole.turns[0].session.state.in_memory.messages[1].contents[1].arguments: expected nothing, got "{\"repoName\":\"dotnet/extensions\"}"
+whole.turns[0].session.state.in_memory.messages[1].contents[1].output: expected [{"additional_properties":{},"text":"Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Co... (526 characters), got nothing #f9cc5c4b50f32956
+whole.turns[0].session.state.in_memory.messages[1].contents[1].server_name: expected nothing, got "deepwiki"
+whole.turns[0].session.state.in_memory.messages[1].contents[1].tool_name: expected nothing, got "read_wiki_structure"
+whole.turns[0].session.state.in_memory.messages[1].contents[1].type: expected "mcp_server_tool_result", got "mcp_server_tool_call"
+whole.turns[0].session.state.in_memory.messages[1].contents[2].arguments: expected "{\"repoName\":\"dotnet/extensions\",\"question\":\"What is the path to the README.md file for Microsoft.Extensions.AI.Abstractions?\"}", got nothing
+whole.turns[0].session.state.in_memory.messages[1].contents[2].call_id: expected "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54", got "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54"
+whole.turns[0].session.state.in_memory.messages[1].contents[2].output: expected nothing, got [{"additional_properties":{},"text":"Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Co... (526 characters) #dd1ae29cbae92b80
+whole.turns[0].session.state.in_memory.messages[1].contents[2].server_name: expected "deepwiki", got nothing
+whole.turns[0].session.state.in_memory.messages[1].contents[2].tool_name: expected "ask_question", got nothing
+whole.turns[0].session.state.in_memory.messages[1].contents[2].type: expected "mcp_server_tool_call", got "mcp_server_tool_result"
+whole.turns[0].session.state.in_memory.messages[1].contents[3].arguments: expected nothing, got "{\"repoName\":\"dotnet/extensions\",\"question\":\"What is the path to the README.md file for Microsoft.Extensions.AI.Abstractions?\"}"
+whole.turns[0].session.state.in_memory.messages[1].contents[3].output: expected [{"additional_properties":{},"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstr... (2060 characters), got nothing #b4de69e7a5cac21f
+whole.turns[0].session.state.in_memory.messages[1].contents[3].server_name: expected nothing, got "deepwiki"
+whole.turns[0].session.state.in_memory.messages[1].contents[3].tool_name: expected nothing, got "ask_question"
+whole.turns[0].session.state.in_memory.messages[1].contents[3].type: expected "mcp_server_tool_result", got "mcp_server_tool_call"
+whole.turns[0].session.state.in_memory.messages[1].contents[4].additional_properties.logprobs: expected [], got nothing
+whole.turns[0].session.state.in_memory.messages[1].contents[4].additional_properties.openai: expected {"logprobs":[]}, got nothing
+whole.turns[0].session.state.in_memory.messages[1].contents[4].call_id: expected nothing, got "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54"
+whole.turns[0].session.state.in_memory.messages[1].contents[4].output: expected nothing, got [{"additional_properties":{},"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstr... (2060 characters) #ed0a6640b479cb37
+whole.turns[0].session.state.in_memory.messages[1].contents[4].text: expected "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `dotnet/extensions` repository is:\n\n```\nsrc/Libraries/Microsoft.Extension... (373 characters), got nothing #b5238532cf3d7a67
+whole.turns[0].session.state.in_memory.messages[1].contents[4].type: expected "text", got "mcp_server_tool_result"
+whole.turns[0].session.state.in_memory.messages[1].contents[5]: expected nothing, got {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `do... (461 characters) #042a817584ce567e
+whole.turns[1].requests[0].body.input[1].arguments: expected "{\"repoName\":\"dotnet/extensions\"}", got nothing
+whole.turns[1].requests[0].body.input[1].id: expected "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54", got "mcpl_68be44fd8f68819eba7a74a2f6d27a5a03a2537be0e84a54"
+whole.turns[1].requests[0].body.input[1].name: expected "read_wiki_structure", got nothing
+whole.turns[1].requests[0].body.input[1].output: expected "Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Core Abstractions\n  - 3.2 AI Function... (474 characters), got nothing #d72aa6808c2eb797
+whole.turns[1].requests[0].body.input[1].tools: expected nothing, got [{"annotations":{"read_only":false},"description":"Get a list of documentation topics for a GitHub repository","input_schema":{"$schema":"http://json-schema.org... (1242 characters) #46a6308bf1eb3d09
+whole.turns[1].requests[0].body.input[1].type: expected "mcp_call", got "mcp_list_tools"
+whole.turns[1].requests[0].body.input[2].arguments: expected "{\"repoName\":\"dotnet/extensions\",\"question\":\"What is the path to the README.md file for Microsoft.Extensions.AI.Abstractions?\"}", got "{\"repoName\":\"dotnet/extensions\"}"
+whole.turns[1].requests[0].body.input[2].id: expected "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54", got "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54"
+whole.turns[1].requests[0].body.input[2].name: expected "ask_question", got "read_wiki_structure"
+whole.turns[1].requests[0].body.input[2].output: expected "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstractions/README.md` . This file provi... (2008 characters), got "Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Core Abstractions\n  - 3.2 AI Function... (474 characters) #564cc3bb983a1000
+whole.turns[1].requests[0].body.input[3].arguments: expected nothing, got "{\"repoName\":\"dotnet/extensions\",\"question\":\"What is the path to the README.md file for Microsoft.Extensions.AI.Abstractions?\"}"
+whole.turns[1].requests[0].body.input[3].content: expected [{"annotations":[],"logprobs":[],"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `dotnet/extensions` repository is:\n... (436 characters), got nothing #ac7e41b71e5c2761
+whole.turns[1].requests[0].body.input[3].id: expected nothing, got "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54"
+whole.turns[1].requests[0].body.input[3].name: expected nothing, got "ask_question"
+whole.turns[1].requests[0].body.input[3].output: expected nothing, got "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstractions/README.md` . This file provi... (2008 characters) #ddd957009b0ffa68
+whole.turns[1].requests[0].body.input[3].role: expected "assistant", got nothing
+whole.turns[1].requests[0].body.input[3].server_label: expected nothing, got "deepwiki"
+whole.turns[1].requests[0].body.input[3].type: expected "message", got "mcp_call"
+whole.turns[1].requests[0].body.input[4].content[0].annotations: expected nothing, got []
+whole.turns[1].requests[0].body.input[4].content[0].logprobs: expected nothing, got []
+whole.turns[1].requests[0].body.input[4].content[0].text: expected "Thanks.", got "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `dotnet/extensions` repository is:\n\n```\nsrc/Libraries/Microsoft.Extension... (373 characters) #f0eb1fce352a3c72
+whole.turns[1].requests[0].body.input[4].content[0].type: expected "input_text", got "output_text"
+whole.turns[1].requests[0].body.input[4].role: expected "user", got "assistant"
+whole.turns[1].requests[0].body.input[5]: expected nothing, got {"content":[{"text":"Thanks.","type":"input_text"}],"role":"user","type":"message"}
+whole.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.openai: expected nothing, got {"item":{"id":"mcpl_68be44fd8f68819eba7a74a2f6d27a5a03a2537be0e84a54","server_label":"deepwiki","tools":[{"annotations":{"read_only":false},"description":"Get a... (1372 characters) #093735f4aa77e16a
+whole.turns[1].session.state.in_memory.messages[1].contents[0].arguments: expected "{\"repoName\":\"dotnet/extensions\"}", got nothing
+whole.turns[1].session.state.in_memory.messages[1].contents[0].call_id: expected "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54", got nothing
+whole.turns[1].session.state.in_memory.messages[1].contents[0].server_name: expected "deepwiki", got nothing
+whole.turns[1].session.state.in_memory.messages[1].contents[0].tool_name: expected "read_wiki_structure", got nothing
+whole.turns[1].session.state.in_memory.messages[1].contents[0].type: expected "mcp_server_tool_call", got "mcp_list_tools"
+whole.turns[1].session.state.in_memory.messages[1].contents[1].arguments: expected nothing, got "{\"repoName\":\"dotnet/extensions\"}"
+whole.turns[1].session.state.in_memory.messages[1].contents[1].output: expected [{"additional_properties":{},"text":"Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Co... (526 characters), got nothing #f9cc5c4b50f32956
+whole.turns[1].session.state.in_memory.messages[1].contents[1].server_name: expected nothing, got "deepwiki"
+whole.turns[1].session.state.in_memory.messages[1].contents[1].tool_name: expected nothing, got "read_wiki_structure"
+whole.turns[1].session.state.in_memory.messages[1].contents[1].type: expected "mcp_server_tool_result", got "mcp_server_tool_call"
+whole.turns[1].session.state.in_memory.messages[1].contents[2].arguments: expected "{\"repoName\":\"dotnet/extensions\",\"question\":\"What is the path to the README.md file for Microsoft.Extensions.AI.Abstractions?\"}", got nothing
+whole.turns[1].session.state.in_memory.messages[1].contents[2].call_id: expected "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54", got "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54"
+whole.turns[1].session.state.in_memory.messages[1].contents[2].output: expected nothing, got [{"additional_properties":{},"text":"Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Co... (526 characters) #dd1ae29cbae92b80
+whole.turns[1].session.state.in_memory.messages[1].contents[2].server_name: expected "deepwiki", got nothing
+whole.turns[1].session.state.in_memory.messages[1].contents[2].tool_name: expected "ask_question", got nothing
+whole.turns[1].session.state.in_memory.messages[1].contents[2].type: expected "mcp_server_tool_call", got "mcp_server_tool_result"
+whole.turns[1].session.state.in_memory.messages[1].contents[3].arguments: expected nothing, got "{\"repoName\":\"dotnet/extensions\",\"question\":\"What is the path to the README.md file for Microsoft.Extensions.AI.Abstractions?\"}"
+whole.turns[1].session.state.in_memory.messages[1].contents[3].output: expected [{"additional_properties":{},"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstr... (2060 characters), got nothing #b4de69e7a5cac21f
+whole.turns[1].session.state.in_memory.messages[1].contents[3].server_name: expected nothing, got "deepwiki"
+whole.turns[1].session.state.in_memory.messages[1].contents[3].tool_name: expected nothing, got "ask_question"
+whole.turns[1].session.state.in_memory.messages[1].contents[3].type: expected "mcp_server_tool_result", got "mcp_server_tool_call"
+whole.turns[1].session.state.in_memory.messages[1].contents[4].additional_properties.logprobs: expected [], got nothing
+whole.turns[1].session.state.in_memory.messages[1].contents[4].additional_properties.openai: expected {"logprobs":[]}, got nothing
+whole.turns[1].session.state.in_memory.messages[1].contents[4].call_id: expected nothing, got "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54"
+whole.turns[1].session.state.in_memory.messages[1].contents[4].output: expected nothing, got [{"additional_properties":{},"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstr... (2060 characters) #ed0a6640b479cb37
+whole.turns[1].session.state.in_memory.messages[1].contents[4].text: expected "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `dotnet/extensions` repository is:\n\n```\nsrc/Libraries/Microsoft.Extension... (373 characters), got nothing #b5238532cf3d7a67
+whole.turns[1].session.state.in_memory.messages[1].contents[4].type: expected "text", got "mcp_server_tool_result"
+whole.turns[1].session.state.in_memory.messages[1].contents[5]: expected nothing, got {"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `do... (461 characters) #042a817584ce567e
+stream.turns[0].response.messages[0].contents[0].additional_properties.openai: expected nothing, got {"item":{"id":"mcpl_68be44fd8f68819eba7a74a2f6d27a5a03a2537be0e84a54","server_label":"deepwiki","tools":[{"annotations":{"read_only":false},"description":"Get a... (1372 characters) #093735f4aa77e16a
+stream.turns[0].response.messages[0].contents[0].arguments: expected "", got nothing
+stream.turns[0].response.messages[0].contents[0].call_id: expected "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54", got nothing
+stream.turns[0].response.messages[0].contents[0].server_name: expected "deepwiki", got nothing
+stream.turns[0].response.messages[0].contents[0].tool_name: expected "read_wiki_structure", got nothing
+stream.turns[0].response.messages[0].contents[0].type: expected "mcp_server_tool_call", got "mcp_list_tools"
+stream.turns[0].response.messages[0].contents[1].arguments: expected nothing, got "{\"repoName\":\"dotnet/extensions\"}"
+stream.turns[0].response.messages[0].contents[1].output: expected [{"additional_properties":{},"text":"Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Co... (526 characters), got nothing #f9cc5c4b50f32956
+stream.turns[0].response.messages[0].contents[1].server_name: expected nothing, got "deepwiki"
+stream.turns[0].response.messages[0].contents[1].tool_name: expected nothing, got "read_wiki_structure"
+stream.turns[0].response.messages[0].contents[1].type: expected "mcp_server_tool_result", got "mcp_server_tool_call"
+stream.turns[0].response.messages[0].contents[2].arguments: expected "", got nothing
+stream.turns[0].response.messages[0].contents[2].call_id: expected "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54", got "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54"
+stream.turns[0].response.messages[0].contents[2].output: expected nothing, got [{"additional_properties":{},"text":"Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Co... (526 characters) #dd1ae29cbae92b80
+stream.turns[0].response.messages[0].contents[2].server_name: expected "deepwiki", got nothing
+stream.turns[0].response.messages[0].contents[2].tool_name: expected "ask_question", got nothing
+stream.turns[0].response.messages[0].contents[2].type: expected "mcp_server_tool_call", got "mcp_server_tool_result"
+stream.turns[0].response.messages[0].contents[3].arguments: expected nothing, got "{\"repoName\":\"dotnet/extensions\",\"question\":\"What is the path to the README.md file for Microsoft.Extensions.AI.Abstractions?\"}"
+stream.turns[0].response.messages[0].contents[3].output: expected [{"additional_properties":{},"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstr... (2060 characters), got nothing #b4de69e7a5cac21f
+stream.turns[0].response.messages[0].contents[3].server_name: expected nothing, got "deepwiki"
+stream.turns[0].response.messages[0].contents[3].tool_name: expected nothing, got "ask_question"
+stream.turns[0].response.messages[0].contents[3].type: expected "mcp_server_tool_result", got "mcp_server_tool_call"
+stream.turns[0].response.messages[0].contents[4].additional_properties.core: expected {"stream_part_id":"[\"openai\",\"msg_68be450c39e8819eb9bf6fcb9fd16ecb03a2537be0e84a54\",\"content_index\",0]"}, got nothing
+stream.turns[0].response.messages[0].contents[4].additional_properties.logprobs: expected [], got nothing
+stream.turns[0].response.messages[0].contents[4].additional_properties.openai: expected {"content_index":0,"item_id":"msg_68be450c39e8819eb9bf6fcb9fd16ecb03a2537be0e84a54","logprobs":[]}, got nothing
+stream.turns[0].response.messages[0].contents[4].call_id: expected nothing, got "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54"
+stream.turns[0].response.messages[0].contents[4].output: expected nothing, got [{"additional_properties":{},"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstr... (2060 characters) #ed0a6640b479cb37
+stream.turns[0].response.messages[0].contents[4].text: expected "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `dotnet/extensions` repository is:\n\n```\nsrc/Libraries/Microsoft.Extension... (373 characters), got nothing #b5238532cf3d7a67
+stream.turns[0].response.messages[0].contents[4].type: expected "text", got "mcp_server_tool_result"
+stream.turns[0].response.messages[0].contents[5]: expected nothing, got {"additional_properties":{"core":{"stream_part_id":"[\"openai\",\"msg_68be450c39e8819eb9bf6fcb9fd16ecb03a2537be0e84a54\",\"content_index\",0]"},"logprobs":[],"o... (662 characters) #c09951222b326500
+stream.turns[0].session.state.in_memory.messages[1].contents[0].additional_properties.openai: expected nothing, got {"item":{"id":"mcpl_68be44fd8f68819eba7a74a2f6d27a5a03a2537be0e84a54","server_label":"deepwiki","tools":[{"annotations":{"read_only":false},"description":"Get a... (1372 characters) #093735f4aa77e16a
+stream.turns[0].session.state.in_memory.messages[1].contents[0].arguments: expected "", got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[0].call_id: expected "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54", got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[0].server_name: expected "deepwiki", got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[0].tool_name: expected "read_wiki_structure", got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[0].type: expected "mcp_server_tool_call", got "mcp_list_tools"
+stream.turns[0].session.state.in_memory.messages[1].contents[1].arguments: expected nothing, got "{\"repoName\":\"dotnet/extensions\"}"
+stream.turns[0].session.state.in_memory.messages[1].contents[1].output: expected [{"additional_properties":{},"text":"Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Co... (526 characters), got nothing #f9cc5c4b50f32956
+stream.turns[0].session.state.in_memory.messages[1].contents[1].server_name: expected nothing, got "deepwiki"
+stream.turns[0].session.state.in_memory.messages[1].contents[1].tool_name: expected nothing, got "read_wiki_structure"
+stream.turns[0].session.state.in_memory.messages[1].contents[1].type: expected "mcp_server_tool_result", got "mcp_server_tool_call"
+stream.turns[0].session.state.in_memory.messages[1].contents[2].arguments: expected "", got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[2].call_id: expected "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54", got "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54"
+stream.turns[0].session.state.in_memory.messages[1].contents[2].output: expected nothing, got [{"additional_properties":{},"text":"Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Co... (526 characters) #dd1ae29cbae92b80
+stream.turns[0].session.state.in_memory.messages[1].contents[2].server_name: expected "deepwiki", got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[2].tool_name: expected "ask_question", got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[2].type: expected "mcp_server_tool_call", got "mcp_server_tool_result"
+stream.turns[0].session.state.in_memory.messages[1].contents[3].arguments: expected nothing, got "{\"repoName\":\"dotnet/extensions\",\"question\":\"What is the path to the README.md file for Microsoft.Extensions.AI.Abstractions?\"}"
+stream.turns[0].session.state.in_memory.messages[1].contents[3].output: expected [{"additional_properties":{},"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstr... (2060 characters), got nothing #b4de69e7a5cac21f
+stream.turns[0].session.state.in_memory.messages[1].contents[3].server_name: expected nothing, got "deepwiki"
+stream.turns[0].session.state.in_memory.messages[1].contents[3].tool_name: expected nothing, got "ask_question"
+stream.turns[0].session.state.in_memory.messages[1].contents[3].type: expected "mcp_server_tool_result", got "mcp_server_tool_call"
+stream.turns[0].session.state.in_memory.messages[1].contents[4].additional_properties.core: expected {"stream_part_id":"[\"openai\",\"msg_68be450c39e8819eb9bf6fcb9fd16ecb03a2537be0e84a54\",\"content_index\",0]"}, got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[4].additional_properties.logprobs: expected [], got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[4].additional_properties.openai: expected {"content_index":0,"item_id":"msg_68be450c39e8819eb9bf6fcb9fd16ecb03a2537be0e84a54","logprobs":[]}, got nothing
+stream.turns[0].session.state.in_memory.messages[1].contents[4].call_id: expected nothing, got "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54"
+stream.turns[0].session.state.in_memory.messages[1].contents[4].output: expected nothing, got [{"additional_properties":{},"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstr... (2060 characters) #ed0a6640b479cb37
+stream.turns[0].session.state.in_memory.messages[1].contents[4].text: expected "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `dotnet/extensions` repository is:\n\n```\nsrc/Libraries/Microsoft.Extension... (373 characters), got nothing #b5238532cf3d7a67
+stream.turns[0].session.state.in_memory.messages[1].contents[4].type: expected "text", got "mcp_server_tool_result"
+stream.turns[0].session.state.in_memory.messages[1].contents[5]: expected nothing, got {"additional_properties":{"core":{"stream_part_id":"[\"openai\",\"msg_68be450c39e8819eb9bf6fcb9fd16ecb03a2537be0e84a54\",\"content_index\",0]"},"logprobs":[],"o... (662 characters) #c09951222b326500
+stream.turns[0].updates[5].contents[0]: expected nothing, got {"additional_properties":{"openai":{"item":{"id":"mcpl_68be44fd8f68819eba7a74a2f6d27a5a03a2537be0e84a54","server_label":"deepwiki","tools":[{"annotations":{"rea... (1433 characters) #d2ae90a1fe9b10da
+stream.turns[1].requests[0].body.input[1].arguments: expected "", got nothing
+stream.turns[1].requests[0].body.input[1].id: expected "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54", got "mcpl_68be44fd8f68819eba7a74a2f6d27a5a03a2537be0e84a54"
+stream.turns[1].requests[0].body.input[1].name: expected "read_wiki_structure", got nothing
+stream.turns[1].requests[0].body.input[1].output: expected "Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Core Abstractions\n  - 3.2 AI Function... (474 characters), got nothing #d72aa6808c2eb797
+stream.turns[1].requests[0].body.input[1].tools: expected nothing, got [{"annotations":{"read_only":false},"description":"Get a list of documentation topics for a GitHub repository","input_schema":{"$schema":"http://json-schema.org... (1242 characters) #46a6308bf1eb3d09
+stream.turns[1].requests[0].body.input[1].type: expected "mcp_call", got "mcp_list_tools"
+stream.turns[1].requests[0].body.input[2].arguments: expected "", got "{\"repoName\":\"dotnet/extensions\"}"
+stream.turns[1].requests[0].body.input[2].id: expected "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54", got "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54"
+stream.turns[1].requests[0].body.input[2].name: expected "ask_question", got "read_wiki_structure"
+stream.turns[1].requests[0].body.input[2].output: expected "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstractions/README.md` . This file provi... (2008 characters), got "Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Core Abstractions\n  - 3.2 AI Function... (474 characters) #564cc3bb983a1000
+stream.turns[1].requests[0].body.input[3].arguments: expected nothing, got "{\"repoName\":\"dotnet/extensions\",\"question\":\"What is the path to the README.md file for Microsoft.Extensions.AI.Abstractions?\"}"
+stream.turns[1].requests[0].body.input[3].content: expected [{"annotations":[],"logprobs":[],"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `dotnet/extensions` repository is:\n... (436 characters), got nothing #ac7e41b71e5c2761
+stream.turns[1].requests[0].body.input[3].id: expected nothing, got "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54"
+stream.turns[1].requests[0].body.input[3].name: expected nothing, got "ask_question"
+stream.turns[1].requests[0].body.input[3].output: expected nothing, got "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstractions/README.md` . This file provi... (2008 characters) #ddd957009b0ffa68
+stream.turns[1].requests[0].body.input[3].role: expected "assistant", got nothing
+stream.turns[1].requests[0].body.input[3].server_label: expected nothing, got "deepwiki"
+stream.turns[1].requests[0].body.input[3].type: expected "message", got "mcp_call"
+stream.turns[1].requests[0].body.input[4].content[0].annotations: expected nothing, got []
+stream.turns[1].requests[0].body.input[4].content[0].logprobs: expected nothing, got []
+stream.turns[1].requests[0].body.input[4].content[0].text: expected "Thanks.", got "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `dotnet/extensions` repository is:\n\n```\nsrc/Libraries/Microsoft.Extension... (373 characters) #f0eb1fce352a3c72
+stream.turns[1].requests[0].body.input[4].content[0].type: expected "input_text", got "output_text"
+stream.turns[1].requests[0].body.input[4].role: expected "user", got "assistant"
+stream.turns[1].requests[0].body.input[5]: expected nothing, got {"content":[{"text":"Thanks.","type":"input_text"}],"role":"user","type":"message"}
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.openai: expected nothing, got {"item":{"id":"mcpl_68be44fd8f68819eba7a74a2f6d27a5a03a2537be0e84a54","server_label":"deepwiki","tools":[{"annotations":{"read_only":false},"description":"Get a... (1372 characters) #093735f4aa77e16a
+stream.turns[1].session.state.in_memory.messages[1].contents[0].arguments: expected "", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].call_id: expected "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].server_name: expected "deepwiki", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].tool_name: expected "read_wiki_structure", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].type: expected "mcp_server_tool_call", got "mcp_list_tools"
+stream.turns[1].session.state.in_memory.messages[1].contents[1].arguments: expected nothing, got "{\"repoName\":\"dotnet/extensions\"}"
+stream.turns[1].session.state.in_memory.messages[1].contents[1].output: expected [{"additional_properties":{},"text":"Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Co... (526 characters), got nothing #f9cc5c4b50f32956
+stream.turns[1].session.state.in_memory.messages[1].contents[1].server_name: expected nothing, got "deepwiki"
+stream.turns[1].session.state.in_memory.messages[1].contents[1].tool_name: expected nothing, got "read_wiki_structure"
+stream.turns[1].session.state.in_memory.messages[1].contents[1].type: expected "mcp_server_tool_result", got "mcp_server_tool_call"
+stream.turns[1].session.state.in_memory.messages[1].contents[2].arguments: expected "", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[2].call_id: expected "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54", got "mcp_68be4503d45c819e89cb574361c8eba003a2537be0e84a54"
+stream.turns[1].session.state.in_memory.messages[1].contents[2].output: expected nothing, got [{"additional_properties":{},"text":"Available pages for dotnet/extensions:\n\n- 1 Overview\n- 2 Build System and CI/CD\n- 3 AI Extensions Framework\n  - 3.1 Co... (526 characters) #dd1ae29cbae92b80
+stream.turns[1].session.state.in_memory.messages[1].contents[2].server_name: expected "deepwiki", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[2].tool_name: expected "ask_question", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[2].type: expected "mcp_server_tool_call", got "mcp_server_tool_result"
+stream.turns[1].session.state.in_memory.messages[1].contents[3].arguments: expected nothing, got "{\"repoName\":\"dotnet/extensions\",\"question\":\"What is the path to the README.md file for Microsoft.Extensions.AI.Abstractions?\"}"
+stream.turns[1].session.state.in_memory.messages[1].contents[3].output: expected [{"additional_properties":{},"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstr... (2060 characters), got nothing #b4de69e7a5cac21f
+stream.turns[1].session.state.in_memory.messages[1].contents[3].server_name: expected nothing, got "deepwiki"
+stream.turns[1].session.state.in_memory.messages[1].contents[3].tool_name: expected nothing, got "ask_question"
+stream.turns[1].session.state.in_memory.messages[1].contents[3].type: expected "mcp_server_tool_result", got "mcp_server_tool_call"
+stream.turns[1].session.state.in_memory.messages[1].contents[4].additional_properties.core: expected {"stream_part_id":"[\"openai\",\"msg_68be450c39e8819eb9bf6fcb9fd16ecb03a2537be0e84a54\",\"content_index\",0]"}, got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[4].additional_properties.logprobs: expected [], got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[4].additional_properties.openai: expected {"content_index":0,"item_id":"msg_68be450c39e8819eb9bf6fcb9fd16ecb03a2537be0e84a54","logprobs":[]}, got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[4].call_id: expected nothing, got "mcp_68be4505f134819e806c002f27cce0c303a2537be0e84a54"
+stream.turns[1].session.state.in_memory.messages[1].contents[4].output: expected nothing, got [{"additional_properties":{},"text":"The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` is `src/Libraries/Microsoft.Extensions.AI.Abstr... (2060 characters) #ed0a6640b479cb37
+stream.turns[1].session.state.in_memory.messages[1].contents[4].text: expected "The path to the `README.md` file for `Microsoft.Extensions.AI.Abstractions` in the `dotnet/extensions` repository is:\n\n```\nsrc/Libraries/Microsoft.Extension... (373 characters), got nothing #b5238532cf3d7a67
+stream.turns[1].session.state.in_memory.messages[1].contents[4].type: expected "text", got "mcp_server_tool_result"
+stream.turns[1].session.state.in_memory.messages[1].contents[5]: expected nothing, got {"additional_properties":{"core":{"stream_part_id":"[\"openai\",\"msg_68be450c39e8819eb9bf6fcb9fd16ecb03a2537be0e84a54\",\"content_index\",0]"},"logprobs":[],"o... (662 characters) #c09951222b326500

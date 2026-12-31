@@ -1,10 +1,13 @@
 //! The messages of a conversation: where they are kept, and which ones.
 
 mod approvals;
+mod deferred;
 mod file;
 mod in_session;
 mod lines;
 mod overlap;
+
+pub(crate) use deferred::without_deferred_results;
 
 pub use approvals::remove_finished_approvals;
 pub use file::FileHistory;

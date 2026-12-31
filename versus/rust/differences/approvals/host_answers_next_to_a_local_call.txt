@@ -1,0 +1,2 @@
+whole.turns[0].session.state.tool_approval.pending_mixed_pause_batch.deferred_budget_state._function_result_payload_budget: expected {"limit_bytes":0,"retained_bytes":0}, got nothing
+stream.turns[0].session.state.tool_approval.pending_mixed_pause_batch.deferred_budget_state._function_result_payload_budget: expected {"limit_bytes":0,"retained_bytes":0}, got nothing

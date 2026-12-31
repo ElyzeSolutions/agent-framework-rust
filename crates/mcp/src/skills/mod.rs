@@ -16,6 +16,7 @@ pub use skill::McpSkill;
 
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, Values};
 use agent_framework_skills::{
@@ -115,6 +116,7 @@ impl McpSkillsSource {
     }
 
     async fn find(&self, values: &Values) -> Result<Vec<Arc<dyn Skill>>> {
+        mark_feature_used(features::MCP_SKILLS_SOURCE);
         let index = self.index(values).await?;
         let mut skills: Vec<Arc<dyn Skill>> = Vec::new();
         for entry in index.of_type("skill-md") {

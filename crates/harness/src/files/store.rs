@@ -62,7 +62,8 @@ impl FileEntry {
 /// Keeps text files.
 ///
 /// Paths are relative and have `/` between the parts. A store checks each path with [`normal_file`](super::normal_file) or
-/// [`normal_directory`](super::normal_directory), and never lets one leave its root.
+/// [`normal_directory`](super::normal_directory), and never lets one leave its root. A name that a list or a search gives must lead to
+/// the same file when a caller reads, writes or deletes it.
 ///
 /// The methods without a body are enough: a search works then too. A store with an index implements
 /// [`find_candidates`](Self::find_candidates), so that a search reads fewer files.

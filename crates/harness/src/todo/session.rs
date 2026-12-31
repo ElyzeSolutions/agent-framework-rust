@@ -36,7 +36,7 @@ impl TodoSessionStore {
     }
 
     fn write(session: &Session, source_id: &str, list: &TodoList) -> Result<()> {
-        let (items, next_id) = list.to_json();
+        let (items, next_id) = list.to_json()?;
         session.update(source_id, |state: &mut Value| {
             if state.is_null() {
                 *state = Value::Object(JsonMap::new());

@@ -52,6 +52,25 @@ This file lists what this version does in another way on purpose.
 - `LoadedSkillsLimit` hides the oldest texts of skills above a number of tokens.
 - `SkillsProvider::without_scripts` leaves out the tool that runs scripts.
 
+## Histories
+
+- A history refuses a message that nobody could read again, for example one with more than 120 lists inside each other. Then it saves no
+  message of this save. Python saves it, and later the complete conversation is unreadable.
+- A history that hides the messages of a compaction also knows its visible part when a caller sends it back. Python saves it again.
+- In a vector history, an empty id of a message counts as no id. In Python all messages with an empty id are one record, so only the last
+  one stays.
+- Several messages of one save with the same id are all kept in a vector history. Python keeps the last one.
+- A save puts its messages behind all others of a vector history, also when a clock does not go or is behind. In Python two saves in one
+  tick of the clock can change places.
+- After an unclear answer, the history in Azure Cosmos DB compares all messages of the batch and not only the first one.
+
+## Todo lists and files of the harness
+
+- A todo list with a blank title is an error before the old list is replaced. Python saves it and cannot load it again.
+- Spaces at the ends of a file name stay, as in .NET. Python takes them away, so ` report.txt` in a list leads to `report.txt`.
+- A name on the disk that a path cannot reach, for example one with a `\` on Unix, is not in a list and not in a search. In Python its path
+  leads to another file.
+
 ## Mem0
 
 - `Mem0Client` writes the requests itself, so the library of Mem0 is not necessary. It does not send the usage data that the library
@@ -138,7 +157,11 @@ This file lists what this version does in another way on purpose.
 **Connection**
 
 - Requests are signed by the crate `agent-framework-rust-aws` and not by an SDK. Keys come from the program, from a `Session`, from the
-  environment, or from your own `CredentialSource`. Profile files, single sign-on and the identity of a machine are not read.
+  environment, from the files of a profile, or from your own `CredentialSource`. The client starts no single sign-on, takes no role and does
+  not ask for the identity of a machine. The error for such a profile says so.
+- Half a key in the usual variables is an error, and the profile is not used then. So a mistake does not change who sends the request.
+- When the clock of the machine is wrong by some minutes, the service refuses the signature. The client then takes the time of the service
+  and sends the request one more time.
 - An API key in `AWS_BEARER_TOKEN_BEDROCK` or from the program goes out as a bearer token.
 - The chat client also reads `AWS_REGION` and `AWS_DEFAULT_REGION`, as the embedding client does. A region with other letters than a region
   can have is an error, because it is a part of the name of the host.
@@ -258,6 +281,7 @@ This file lists what this version does in another way on purpose.
 - A ZIP file can use only the methods "stored" and "deflated".
 - Numbers in the metadata of a skill have 64 bits. .NET keeps each digit.
 - The settings of a server for the skills extension must be a JSON object. .NET also takes other values.
+- A connection that the program closes also ends when nobody waits for `close` any more.
 - `ChatAgent::open` does not connect a server with credentials. Only a run says who asks, so the first run of each person connects.
   `ChatAgent::tools` does not show the tools of such a server.
 
@@ -372,6 +396,48 @@ This file lists what this version does in another way on purpose.
 - When a tool is hidden until the model searches for it, the client adds the search of the service.
 - Options that the service does not have give a warning.
 - Without credentials for Amazon or Google, the first request fails. The client does not start the login of another program.
+- At Bedrock, the signature, the files of a profile and the correction of a wrong clock are the ones of the Bedrock client.
+- An empty token of a credential is an error before the request. The clients of OpenAI and Azure do the same.
+
+## Gemini client
+
+- An option that Gemini does not have is an error of the client with the name of the option, for example `user` or `logit_bias`. In Python
+  the error comes from the library of Google.
+- An answer that Google cuts and that the client continues is joined without a space. Python can put a space into a word.
+- Images and files in an answer become contents of the framework. Python drops them.
+- The result of a tool that a program sends again goes as an object, as Google asks for it. Python sends a JSON text.
+- Calls and results without a name or an id belong together in their order.
+- A schema in `response_schema` that repeats itself without end, or that has more than 10,000 parts, is an error.
+- The sign-in at Google Cloud is a part of the crate. It knows a service account, the login of a person and the metadata server. For
+  each other kind it says so, and a program gives its own `BearerToken`.
+- `{"type": "text"}` as a response format asks for a text. Python asks for JSON.
+- `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
+- The same continuation token twice, without anything new, is an error, because the client would ask without end. A stream without an event
+  is an error too: it is the page of a gateway and no answer.
+
+## Ollama client
+
+- An option that Ollama does not have is an error of the client with the name of the option. An option of the model that the client does not
+  know goes into the map `options`.
+- A server that is silent for ten minutes ends the request. Python waits without an end. `timeout` changes it.
+- An address with a name and a password is an error. A program gives them as a header, so they are in no log.
+- A developer message goes as a system message. Python refuses it.
+- The log says which content of a user message Ollama does not get, for example the address of an image.
+- An embedding answer with another number of vectors than inputs is an error, because nobody knows which vector belongs to which text.
+
+## Mistral client
+
+- An option that Mistral does not have is an error with the name of the option.
+- Mistral cannot choose between some of the tools. When a program allows only some, the service gets only these. Python writes a line into the
+  log, and the model can call all tools.
+- With the option `n`, only the first answer is read, also when each event of the stream has another answer. Python mixes them.
+- A call without an id gets one. In Python two such calls have the same empty id, and also the same result.
+- An answer of the model with only a thought does not go back, because Mistral refuses a message without a text and without a call.
+- An error for a wrong field names the field, and not the value, because it can be a word of a person.
+- An error inside of a stream ends the call with this error. Python says that the answer has a wrong form.
+- `{"type": "text"}` as a response format asks for a text. Python sends it as a schema.
+- `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
+- A gateway can answer a streamed request with one JSON body. The client reads it. A stream without an event is an error, not an empty answer.
 
 ## Agent, session and stream
 
@@ -516,3 +582,77 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - Nested workflows with the same names stay apart.
 - Words of Mermaid, for example `end`, get another name inside of the drawing.
 - A picture needs a path and the program `dot`. There is no library for it.
+
+## Microsoft Foundry
+
+**Connection**
+
+- No request follows a redirect, so a token never goes to another host. Python follows it and takes away the mark of the features.
+- A token that still works stays in use when a new one cannot be fetched, with a warning.
+- An address with a name or a password in it is refused. An error about an address never repeats it.
+- A project can come with its own transport. A header of one call wins over one of the client, and that one over one of the project.
+
+**Requests for a consent**
+
+- A link needs `https` and a host that a person can see. A link with a name before the host, a space, a control character or a backslash
+  is left out, because it can hide the real host. Python looks only at `https` and at the host.
+- The same request comes one time in a stream, also when the service sends it in two events. One that comes only with the end of its
+  item is shown too.
+- The log has the id of the request and never its link, because the link can hold a code for one sign-in.
+
+**Tools of the service**
+
+- The code interpreter keeps all fields of its container.
+- The headers of an MCP server are not sent together with a connection of the project, as in Python. Here a warning says it.
+- `browser_automation` is the current tool. Python has only the preview, which is `browser_automation_preview` here.
+- `OpenApi` and `StructuredOutput` come from .NET.
+
+**Agents of the project**
+
+- A system or developer message of the program is not sent, because the instructions belong to the agent in the project. A warning says it.
+- `extra_body` of the agent and of the run are put together. In Python the one of the run replaces the other one.
+- The name of an agent is checked before a request.
+- The handle of a hosted agent comes from the options of the run, then from the program, then from the session.
+- When the client knows the definition of the agent and the program gives some of its functions but not all, the missing ones are an error
+  with their names.
+- `agent_endpoint`, `published` and the identity of a user (`HostedSession`) come from .NET. `Debug` says only that there is an identity.
+
+**Files and vector stores**
+
+- Python has none. As in .NET, a project can keep files and make a vector store with them.
+- When a file or the store is refused, or when nobody waits for the call any more, the files that it uploaded are deleted. .NET leaves
+  them there when the store is refused. A store that exists already stays, and the error has its id.
+- A short problem of the service during the wait is no error. The request goes out again, up to 3 times.
+
+**Memory**
+
+- The general memories stay in the prompt when the search with the input fails.
+- A memory without a text adds no message.
+- The state in the session starts again when the scope changes, so memories of one person never reach another one.
+- The text of an error of the service is not in the log, because it can repeat what a person wrote.
+
+**Definition of an agent (`to_prompt_agent`)**
+
+- A function is `strict` only when the service can follow its schema exactly.
+- A tool that the model finds only by a search, and a tool in a group, stay in the definition.
+- A local MCP server is an error, because the service cannot reach it.
+- Unknown fields of a definition from the service are kept. A definition can be published and read again, as in .NET.
+
+**Evaluations**
+
+- An unknown short name of an evaluator is an error when the evaluators are built. An unknown `builtin.` name is a warning.
+- An empty list of evaluators means the default ones.
+- A run that failed, was cancelled or took too long gives results with this status, and no error.
+- A score that is missing is `NaN`, and a check without a name is `unknown`. Neither looks like a good result.
+- When a page of the results cannot be read, the results have the items so far and an error text.
+- An evaluation without items, without questions or with a pause of zero is an error before something is sent.
+- A list of evaluators that the program gives is never extended. .NET adds one for tools.
+- The scores of a workflow are not ready yet.
+
+**Embeddings**
+
+- The models of a project are at the address of its resource and need the login of the project. A program can still use a key with the
+  address of the models.
+- `extra_parameters` cannot contain `input`.
+- Headers are not saved with the settings, because they can hold a secret. Python saves them.
+- Pictures go to `CohereEmbeddingClient::foundry()`.

@@ -290,7 +290,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - `McpServerBuilder::force_values` is for values that decide rights, for example a tenant. The value of the program replaces the one of the
   model, and without one the call is an error. With `forward_values` the model wins, as in Python.
 - When a model call for a server fails (sampling), the server gets only the fixed text "Failed to get chat message content." Python adds the
-  text of the error, which can have an address or an account. The program gets the cause with `Sampling::on_failure`.
+  text of the error, which can have an address or an account. The program gets the cause with `Sampling::on_failure`, and in the error of
+  its own call when the server asked in place of a result.
 - `ServerCommand::inherit_environment` gives a child process all variables of the program. Without it, the process gets only the usual
   ones, as in Python.
 - The values of the headers are taken out of the log lines of a server. A line has a limit, and a server can write 600 lines in a minute.

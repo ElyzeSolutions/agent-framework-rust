@@ -20,3 +20,4 @@
 - A client of the Embeddings API, at OpenAI, at Azure and at other services with the same API.
 - Tools, prompts, skills and sampling of MCP servers over HTTP and child processes, with a sign-in for each person, limits, long tasks and tools that the model loads when it needs them.
 - Agents on other machines over the A2A protocol, and a server that offers an agent to others: with tasks, streams, conversations, separate callers, and a card with the skills of the agent.
+- Graph workflows: typed executors and edges that are checked before the run, rounds with checkpoints as JSON, questions to a person, workflows in workflows, agents as executors, a workflow as an agent, workflows as one async function, and drawings with Graphviz and Mermaid.

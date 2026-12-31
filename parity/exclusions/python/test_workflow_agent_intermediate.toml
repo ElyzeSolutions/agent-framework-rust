@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test is about a deprecated way to make an event by hand. The Rust version has only the current way, and the other tests of this file cover it."
+tests = [
+    "core/tests/workflow/test_workflow_agent_intermediate.py::test_workflow_agent_data_event_emit_factory_still_forwarded",
+]

@@ -1,0 +1,32 @@
+[package]
+name = "agent-framework-rust-nvidia"
+description = "The embedding client of NVIDIA NIM for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_nvidia"
+
+[features]
+default = ["reqwest"]
+# Make a client with the ready transport, from keys or from settings.
+reqwest = ["agent-framework-rust-transport/reqwest"]
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
+base64.workspace = true
+http.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-vectors.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

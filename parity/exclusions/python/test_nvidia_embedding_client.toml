@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "The test looks at the order of the base classes of a Python class. In Rust the program puts the layer for traces around the client itself."
+tests = ["nvidia/tests/nvidia/test_nvidia_embedding_client.py::test_telemetry_layer_wraps_the_raw_client"]
+
+[[exclude]]
+reason = "The test loads the Python module with an older version of the OpenAI package. Cargo chooses the versions in Rust, and this crate does not use the OpenAI client."
+tests = ["nvidia/tests/nvidia/test_nvidia_embedding_client.py::test_refuses_to_load_without_the_openai_hook"]
+
+[[exclude]]
+reason = "The test calls the real service and needs a key. Our tests never do that. Other tests check the same requests without the service."
+tests = ["nvidia/tests/nvidia/test_nvidia_embedding_client.py::test_nvidia_embedding_integration"]

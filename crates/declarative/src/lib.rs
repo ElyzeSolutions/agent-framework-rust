@@ -8,6 +8,7 @@ mod definition;
 mod factory;
 mod formula;
 mod http;
+mod mcp;
 mod message;
 mod state;
 mod value;
@@ -16,7 +17,7 @@ mod yaml;
 
 pub use action::{
     AgentExternalInputRequest, AgentExternalInputResponse, ExternalInputRequest,
-    ExternalInputResponse, ToolApprovalRequest, ToolApprovalResponse,
+    ExternalInputResponse, McpToolApprovalRequest, ToolApprovalRequest, ToolApprovalResponse,
 };
 pub use definition::{
     AgentDefinition, AgentManifest, AllowedValues, ApprovalMode, Binding, ConnectionDefinition,
@@ -29,6 +30,9 @@ pub use formula::{Formula, FormulaError, FormulaErrorKind};
 pub use http::{
     DefaultHttpRequestHandler, HttpClient, HttpRequestHandler, HttpRequestInfo, HttpRequestResult,
 };
+#[cfg(feature = "mcp")]
+pub use mcp::DefaultMcpToolHandler;
+pub use mcp::{McpToolHandler, McpToolInvocation, McpToolResult};
 pub use state::{StateLimits, WorkflowState};
 pub use value::{Number, Record, Value};
 pub use workflow::{WorkflowDefinition, WorkflowFactory};

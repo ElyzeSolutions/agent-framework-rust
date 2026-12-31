@@ -1,6 +1,5 @@
 //! The ready handler for the requests of a workflow.
 
-use std::collections::BTreeSet;
 use std::fmt;
 use std::num::NonZeroUsize;
 use std::sync::Arc;
@@ -17,7 +16,7 @@ use reqwest::redirect::Policy;
 use tokio::sync::OnceCell;
 
 use super::client::HttpClient;
-use super::{HttpRequestHandler, HttpRequestInfo, HttpRequestResult, address, decode};
+use super::{Allowed, HttpRequestHandler, HttpRequestInfo, HttpRequestResult, address, decode};
 
 /// The longest body of an answer when nobody chose one: 10 MiB.
 const BODY: usize = 10 * 1024 * 1024;
@@ -53,8 +52,7 @@ type Choose = dyn Fn(HttpRequestInfo) -> BoxFuture<'static, Result<Option<Arc<dy
 /// # }
 /// ```
 pub struct DefaultHttpRequestHandler {
-    /// Scheme, host and port. `None` allows each server.
-    allowed: Option<BTreeSet<String>>,
+    allowed: Allowed,
     client: Option<Arc<dyn HttpClient>>,
     choose: Option<Box<Choose>>,
     own: OnceCell<OwnClients>,
@@ -69,30 +67,17 @@ impl DefaultHttpRequestHandler {
     ///
     /// An address is no absolute HTTP or HTTPS URL, or it has more than a server in it.
     pub fn to<S: AsRef<str>>(servers: impl IntoIterator<Item = S>) -> Result<Self> {
-        let allowed = servers.into_iter().map(|server| {
-            let url = address::parse(server.as_ref())?;
-            let is_server = url.path() == "/"
-                && url.query().is_none()
-                && url.fragment().is_none()
-                && url.username().is_empty()
-                && url.password().is_none();
-            if !is_server {
-                let text = "An allowed server has only a scheme, a host and a port";
-                return Err(Error::new(ErrorKind::InvalidValue, text));
-            }
-            Ok(origin(&url))
-        });
-        Ok(Self::with(Some(allowed.collect::<Result<_>>()?)))
+        Ok(Self::with(Allowed::only(servers)?))
     }
 
     /// Sends to each server that a definition names, also in the own network of the program. Use it only when you wrote the
     /// definitions, and when no formula puts data from outside into an address.
     #[must_use]
     pub fn to_any_server() -> Self {
-        Self::with(None)
+        Self::with(Allowed::any())
     }
 
-    fn with(allowed: Option<BTreeSet<String>>) -> Self {
+    fn with(allowed: Allowed) -> Self {
         Self {
             allowed,
             client: None,
@@ -136,16 +121,7 @@ impl DefaultHttpRequestHandler {
             let text = "The method of a request must not be empty";
             return Err(Error::new(ErrorKind::InvalidValue, text));
         }
-        let url = address::parse(&info.url)?;
-        let origin = origin(&url);
-        if self
-            .allowed
-            .as_ref()
-            .is_some_and(|all| !all.contains(&origin))
-        {
-            let text = format!("The program does not allow requests to {origin}");
-            return Err(Error::new(ErrorKind::InvalidValue, text));
-        }
+        let url = self.allowed.check(&info.url)?;
         let url = address::with_query(url, &info.query_parameters);
         info.query_parameters.clear();
         info.url = url.to_string();
@@ -218,10 +194,6 @@ impl fmt::Debug for DefaultHttpRequestHandler {
             .field("max_response_body_bytes", &self.limit)
             .finish_non_exhaustive()
     }
-}
-
-fn origin(url: &Url) -> String {
-    url.origin().ascii_serialization()
 }
 
 /// A client that keeps nothing between two requests: two workflows can share it.

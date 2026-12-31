@@ -18,6 +18,7 @@ use super::services::Services;
 use crate::definition::AllowedValues;
 use crate::factory::{AgentFactory, read_yaml};
 use crate::http::HttpRequestHandler;
+use crate::mcp::McpToolHandler;
 use crate::state::StateLimits;
 use crate::value::Value;
 
@@ -51,6 +52,7 @@ pub struct WorkflowFactory {
     agent_files: BTreeMap<String, String>,
     agent_folder: Option<PathBuf>,
     http: Option<Arc<dyn HttpRequestHandler>>,
+    mcp: Option<Arc<dyn McpToolHandler>>,
     checkpoints: Option<Arc<dyn CheckpointStorage>>,
     max_iterations: Option<usize>,
     allowed: AllowedValues,
@@ -116,6 +118,13 @@ impl WorkflowFactory {
     #[must_use]
     pub fn shared_http_request_handler(mut self, handler: Arc<dyn HttpRequestHandler>) -> Self {
         self.http = Some(handler);
+        self
+    }
+
+    /// Sets what runs the calls of `InvokeMcpTool`. Without it no definition can have this action.
+    #[must_use]
+    pub fn mcp_tool_handler(mut self, handler: impl McpToolHandler + 'static) -> Self {
+        self.mcp = Some(Arc::new(handler));
         self
     }
 
@@ -220,6 +229,7 @@ impl WorkflowFactory {
             agents: Arc::new(agents),
             tools: Arc::new(self.tools.clone()),
             http: self.http.clone(),
+            mcp: self.mcp.clone(),
         };
         let workflow = self.build(definition, &services).map_err(|error| {
             let text = format!("Failed to build graph-based workflow: {error}");

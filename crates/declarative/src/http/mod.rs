@@ -14,7 +14,7 @@ use agent_framework_core::types::Result;
 pub use client::HttpClient;
 pub use handler::DefaultHttpRequestHandler;
 
-pub(crate) use address::without_secrets;
+pub(crate) use address::{Allowed, without_secrets};
 
 /// One request of a workflow.
 ///

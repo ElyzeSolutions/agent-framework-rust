@@ -333,6 +333,7 @@ version = "0.1.0"
 dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
+ "agent-framework-rust-mcp",
  "agent-framework-rust-openai",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
@@ -340,6 +341,7 @@ dependencies = [
  "bytes",
  "flate2",
  "futures-util",
+ "hmac",
  "http",
  "indexmap",
  "percent-encoding",
@@ -348,6 +350,7 @@ dependencies = [
  "saphyr-parser",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "thiserror",
  "tokio",

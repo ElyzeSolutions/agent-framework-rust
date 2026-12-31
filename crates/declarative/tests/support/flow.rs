@@ -89,6 +89,29 @@ impl Flow {
         Ok(self.ran(result).await)
     }
 
+    /// Goes on in a new process: the saved run, after a change of its JSON, and a workflow that is built again. `next` gets the runs
+    /// after it.
+    pub async fn restored(
+        &self,
+        next: Workflow,
+        change: impl FnOnce(&mut Value),
+        id: &str,
+        answer: impl WorkflowData,
+    ) -> (Self, Ran) {
+        let saved = self.storage.latest(self.workflow.name()).await.unwrap();
+        let mut saved = serde_json::to_value(saved.unwrap()).unwrap();
+        change(&mut saved);
+        saved["checkpoint_id"] = "changed".into();
+        let saved = serde_json::from_value(saved).unwrap();
+        let next = Self::from(next);
+        next.storage.save(&saved).await.unwrap();
+        let run = next.workflow.resume().checkpoint("changed");
+        let run = run.storage(Arc::<InMemoryCheckpointStorage>::clone(&next.storage));
+        let result = in_time(run.answer(id, answer).into_future()).await.unwrap();
+        let ran = next.ran(result).await;
+        (next, ran)
+    }
+
     async fn ran(&self, result: WorkflowResult) -> Ran {
         let last = self.storage.latest(self.workflow.name()).await.unwrap();
         let all = last.map_or_default(|last| last.state);

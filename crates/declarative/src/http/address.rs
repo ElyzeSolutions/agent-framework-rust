@@ -1,5 +1,7 @@
 //! Checks and composes an address.
 
+use std::collections::BTreeSet;
+
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use reqwest::Url;
@@ -16,7 +18,7 @@ fn invalid(text: &str) -> Error {
 }
 
 /// Reads an absolute address of HTTP or HTTPS. The result is in its normal form, so a check and the request see the same path.
-pub(super) fn parse(address: &str) -> Result<Url> {
+fn parse(address: &str) -> Result<Url> {
     let absolute = || invalid("The URL of a request must be an absolute HTTP or HTTPS URL");
     // The parser repairs these, but a repaired address is not what a person read and allowed.
     if address.chars().any(|one| one.is_control() || one == '\\') || address.trim() != address {
@@ -34,6 +36,52 @@ pub(super) fn parse(address: &str) -> Result<Url> {
         let text = format!("The URL of a request is not valid: {error}");
         Error::new(ErrorKind::InvalidValue, text).with_source(error)
     })
+}
+
+/// The servers that a definition can reach.
+#[derive(Debug)]
+pub(crate) struct Allowed {
+    /// Scheme, host and port. `None` allows each server.
+    origins: Option<BTreeSet<String>>,
+}
+
+impl Allowed {
+    pub(crate) const fn any() -> Self {
+        Self { origins: None }
+    }
+
+    pub(crate) fn only<S: AsRef<str>>(servers: impl IntoIterator<Item = S>) -> Result<Self> {
+        let origins = servers.into_iter().map(|server| {
+            let url = parse(server.as_ref())?;
+            let is_server = url.path() == "/"
+                && url.query().is_none()
+                && url.fragment().is_none()
+                && url.username().is_empty()
+                && url.password().is_none();
+            if !is_server {
+                let text = "An allowed server has only a scheme, a host and a port";
+                return Err(invalid(text));
+            }
+            Ok(url.origin().ascii_serialization())
+        });
+        let origins = Some(origins.collect::<Result<_>>()?);
+        Ok(Self { origins })
+    }
+
+    /// Reads an address and refuses each other server.
+    pub(crate) fn check(&self, address: &str) -> Result<Url> {
+        let url = parse(address)?;
+        let origin = url.origin().ascii_serialization();
+        if self
+            .origins
+            .as_ref()
+            .is_some_and(|all| !all.contains(&origin))
+        {
+            let text = format!("The program does not allow requests to {origin}");
+            return Err(invalid(&text));
+        }
+        Ok(url)
+    }
 }
 
 /// Adds parameters after the query of the address. What is there stays as it is, because it can be signed.

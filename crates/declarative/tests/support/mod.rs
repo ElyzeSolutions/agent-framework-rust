@@ -3,6 +3,8 @@
 pub mod agents;
 pub mod flow;
 pub mod http;
+pub mod link;
+pub mod mcp;
 pub mod site;
 pub mod tools;
 

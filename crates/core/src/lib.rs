@@ -28,6 +28,7 @@ mod provider;
 mod run;
 mod session;
 mod settings;
+mod shared;
 mod stop;
 mod stream;
 pub mod telemetry;
@@ -66,6 +67,7 @@ pub use run::{
 };
 pub use session::{InnerLease, RunLease, Session, StateValue, keys};
 pub use settings::{Environment, Secret, SettingValue, Settings, exactly_one};
+pub use shared::share;
 pub use stop::{StopReason, StopToken};
 pub use stream::{Emitter, ResponseStream, StreamWatch};
 #[cfg(feature = "schema")]

@@ -42,7 +42,7 @@ impl Talk {
         let secure = Arc::new(secure);
         let agent = ChatAgent::builder(client.clone());
         Self {
-            agent: agent.shared_provider(Arc::clone(&secure) as _),
+            agent: agent.provider(Arc::clone(&secure)),
             client,
             secure,
             session: Session::new(),

@@ -1,5 +1,6 @@
 //! The settings of a memory.
 
+use agent_framework_core::share;
 use std::sync::Arc;
 
 use agent_framework_core::embedding::{Element, EmbeddingClient};
@@ -119,7 +120,7 @@ impl RedisContextBuilder {
         self.embedder = Some(Embedder {
             field: field.into(),
             dimensions,
-            client: Arc::new(client),
+            client: share(client, |it| it),
         });
         self
     }

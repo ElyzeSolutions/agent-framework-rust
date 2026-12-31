@@ -25,8 +25,8 @@ async fn a_run_in_a_deleted_conversation_leaves_no_session() {
     let act = Act::Gate(Vec::new(), Arc::clone(&gate), Box::new(Act::say("Late")));
     let agent = ActingAgent::new(act);
     let sessions = Arc::new(RecentSessions::default());
-    let state = AgentState::from_shared(Arc::new(agent.clone()))
-        .sessions(Arc::<RecentSessions>::clone(&sessions));
+    let state =
+        AgentState::new(Arc::new(agent.clone())).sessions(Arc::<RecentSessions>::clone(&sessions));
     let store = Arc::new(MemoryConversations::default());
     let answers = ResponsesServer::new(state.clone())
         .conversations(Arc::<MemoryConversations>::clone(&store));

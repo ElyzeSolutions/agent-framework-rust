@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_core::transcript::MessageList;
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
-use agent_framework_core::{BoxFuture, ContextProvider, FinishedTurn, Turn};
+use agent_framework_core::{BoxFuture, ContextProvider, FinishedTurn, Turn, share};
 
 type Before = Box<dyn Fn(&Turn) -> Vec<Message> + Send + Sync>;
 type After = Box<dyn Fn(&FinishedTurn) -> Vec<Message> + Send + Sync>;
@@ -49,7 +49,7 @@ impl FilteredProvider {
             return Err(Error::new(ErrorKind::InvalidValue, text));
         }
         Ok(Self {
-            next: Arc::new(provider),
+            next: share(provider, |it| it),
             input: None,
             saved_input: None,
             saved_answer: None,

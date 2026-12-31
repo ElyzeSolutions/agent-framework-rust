@@ -28,7 +28,7 @@ async fn drafting(next: Option<Reply>) -> (Talk, FakeClient, Arc<MemorySnapshots
             json!({"type": "array", "items": {"type": "object"}}),
         )
         .predict(PredictState::new("steps", "draft_steps", "steps"))
-        .shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+        .snapshots(Arc::<MemorySnapshots>::clone(&store));
     let talk = Talk::scoped(screen_with(&client, NO_TOOLS, options), "agent-thread");
     let input = joined(&[user("Draft the plan"), json!({"state": {"steps": []}})]);
     let id = interrupts_in(&talk.send(&input).await)[0]["id"].clone();
@@ -207,7 +207,7 @@ async fn test_endpoint_preserves_valid_snapshot_scope() {
     for scope in ["tenant-a", " tenant-a ", " ", "租户/α"] {
         let store = Arc::new(MemorySnapshots::new());
         let shared = Arc::<MemorySnapshots>::clone(&store);
-        let options = AgUiOptions::new().shared_snapshots(shared);
+        let options = AgUiOptions::new().snapshots(shared);
         let agent = screen_with(&FakeClient::new([says("Reply")]), NO_TOOLS, options);
         let endpoint = Endpoint::builder(agent).scope(move |_| async move {
             tokio::task::yield_now().await;

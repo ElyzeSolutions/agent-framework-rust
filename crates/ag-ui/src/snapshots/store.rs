@@ -57,6 +57,29 @@ pub trait SnapshotStore: Send + Sync {
     fn clear<'a>(&'a self, scope: Option<&'a str>) -> BoxFuture<'a, Result<()>>;
 }
 
+#[deny(clippy::missing_trait_methods)]
+impl<S: SnapshotStore + ?Sized> SnapshotStore for std::sync::Arc<S> {
+    fn save<'a>(
+        &'a self,
+        key: &'a ThreadKey,
+        snapshot: ThreadSnapshot,
+    ) -> BoxFuture<'a, Result<()>> {
+        (**self).save(key, snapshot)
+    }
+
+    fn load<'a>(&'a self, key: &'a ThreadKey) -> BoxFuture<'a, Result<Option<ThreadSnapshot>>> {
+        (**self).load(key)
+    }
+
+    fn delete<'a>(&'a self, key: &'a ThreadKey) -> BoxFuture<'a, Result<bool>> {
+        (**self).delete(key)
+    }
+
+    fn clear<'a>(&'a self, scope: Option<&'a str>) -> BoxFuture<'a, Result<()>> {
+        (**self).clear(scope)
+    }
+}
+
 /// Keeps snapshots in the memory of this process. It is for a test and for one machine: a restart loses all.
 pub struct MemorySnapshots {
     max: usize,

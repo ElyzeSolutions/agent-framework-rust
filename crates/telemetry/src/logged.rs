@@ -9,7 +9,7 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{
     Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatClient, ChatOptions, ChatRequest,
-    ChatStream, ClientInfo, OwnState, ResponseStream, RunRequest, StreamWatch, Tool,
+    ChatStream, ClientInfo, OwnState, ResponseStream, RunRequest, StreamWatch, Tool, share,
 };
 use serde_json::Value;
 use tracing::{Level, debug, error, trace};
@@ -28,12 +28,7 @@ pub struct LoggedClient(Arc<dyn ChatClient>);
 impl LoggedClient {
     /// Writes about this client.
     pub fn new(next: impl ChatClient + 'static) -> Self {
-        Self::from_shared(Arc::new(next))
-    }
-
-    /// The same for a client that others use too.
-    #[must_use]
-    pub fn from_shared(next: Arc<dyn ChatClient>) -> Self {
+        let next: Arc<dyn ChatClient> = share(next, |it| it);
         Self(next)
     }
 }
@@ -71,12 +66,7 @@ pub struct LoggedAgent(Arc<dyn Agent>);
 impl LoggedAgent {
     /// Writes about this agent.
     pub fn new(next: impl Agent + 'static) -> Self {
-        Self::from_shared(Arc::new(next))
-    }
-
-    /// The same for an agent that others use too.
-    #[must_use]
-    pub fn from_shared(next: Arc<dyn Agent>) -> Self {
+        let next: Arc<dyn Agent> = share(next, |it| it);
         Self(next)
     }
 }

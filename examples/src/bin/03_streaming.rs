@@ -21,7 +21,7 @@ async fn main() -> Result<()> {
 }
 
 async fn tell(client: Arc<dyn ChatClient>, mut show: impl FnMut(&str)) -> Result<String> {
-    let agent = ChatAgent::builder_with(client)
+    let agent = ChatAgent::builder(client)
         .instructions("You tell short stories.")
         .build()?;
     let mut stream = agent.run("Tell me a story about a lighthouse.").stream();

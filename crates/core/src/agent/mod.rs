@@ -180,7 +180,7 @@ impl Compaction {
     /// A strategy with its own counter.
     pub fn new(strategy: impl CompactionStrategy + 'static) -> Self {
         Self {
-            strategy: Some(Arc::new(strategy)),
+            strategy: Some(crate::share(strategy, |it| it)),
             tokenizer: None,
         }
     }

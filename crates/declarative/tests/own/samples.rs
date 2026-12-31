@@ -16,7 +16,7 @@ use crate::support::tools::gives_value;
 /// Agents by their name.
 fn with<const N: usize>(agents: [(&str, &Arc<Scripted>); N]) -> WorkflowFactory {
     let add = |factory: WorkflowFactory, (name, agent): (&str, &Arc<Scripted>)| {
-        factory.shared_agent(name, agent.shared())
+        factory.agent(name, agent.shared())
     };
     agents.into_iter().fold(WorkflowFactory::new(), add)
 }

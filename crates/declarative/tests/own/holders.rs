@@ -7,7 +7,7 @@ use agent_framework_testkit::ActingAgent;
 use agent_framework_workflows::Workflow;
 use serde_json::{Value, json};
 
-fn workflow(agent: &ActingAgent, action: Value) -> Workflow {
+fn workflow(agent: &ActingAgent, action: &Value) -> Workflow {
     let tool = AgentTool::new(agent.clone()).name("ask").build().unwrap();
     let factory = WorkflowFactory::new()
         .agent("Brain", agent.clone())
@@ -32,7 +32,7 @@ fn a_workflow_names_the_memory_of_the_agents_and_tools_that_it_calls() {
         (tool("=Local.Name"), true),
         (json!({"kind": "EndWorkflow"}), false),
     ] {
-        let workflow = workflow(&agent, action.clone());
+        let workflow = workflow(&agent, &action);
         assert_eq!(workflow.state_ids().contains(&memory), is_held, "{action}");
     }
 }

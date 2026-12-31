@@ -64,6 +64,10 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 
 - `SkillsProvider::from_source` has no hidden cache, as in Python. A shared list could show the skills of one person to another one. .NET
   always adds a cache.
+- `CachingSkillsSource` has a limit for all keys together: 128 MiB and 10,000 entries (a list or a skill), see `SkillsCacheLimits`. The
+  longest unused list goes first. Python and .NET have no limit.
+- `CachingSkillsSource` without a key keeps nothing for a source whose skills belong to the person who asks (`SkillsSource::is_personal`),
+  for example the skills of an MCP server with `Credentials`. In Python and .NET all persons then share the list of the first one.
 - The model gets the text of a failed script when the tool loop allows it for all tools (`shows_errors_to_model`). .NET has one more setting
   for skills.
 - The template of the prompt is checked when the provider is built, not in the first run.

@@ -239,6 +239,11 @@ impl Skill for CatalogSkill {
     ) -> BoxFuture<'a, Result<Option<Arc<dyn SkillResource>>>> {
         Box::pin(self.find(name))
     }
+
+    /// Without the files: the cache of the catalog has its own limit for them.
+    fn held_bytes(&self) -> usize {
+        self.shared.bytes
+    }
 }
 
 /// It does not show the address and the values: they can have private data.

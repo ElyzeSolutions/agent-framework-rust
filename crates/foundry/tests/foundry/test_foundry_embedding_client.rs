@@ -110,11 +110,10 @@ mod test_raw_foundry_embedding_client {
             let count = self.1.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let (token, seconds) = [("first", self.0), ("second", 3600)][count];
             Box::pin(async move {
-                Ok(AccessToken {
-                    token: token.to_owned(),
-                    expires_on: SystemTime::now() + Duration::from_secs(seconds),
-                    refresh_on: None,
-                })
+                Ok(AccessToken::new(
+                    token,
+                    SystemTime::now() + Duration::from_secs(seconds),
+                ))
             })
         }
     }

@@ -169,7 +169,7 @@ async fn a_step_needs_only_one_of_title_and_content() {
             content: content.map(str::to_owned),
             ..CustomTask::default()
         };
-        item(TaskItem { task: task.into() })
+        item(TaskItem::new(task.into()))
     };
     for step in [task(Some("only"), None), task(None, Some("only"))] {
         let contents = contents(&loads(), step).await;

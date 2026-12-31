@@ -109,12 +109,11 @@ async fn test_post_run_serializes_typed_interrupts_and_resume_with_protocol_alia
         response_schema: Some(object(&json!({"type": "object"}))),
         ..Interrupt::default()
     }]);
-    call.resume = Some(vec![ResumeEntry {
-        interrupt_id: "approval_1".to_owned(),
-        status: ResumeStatus::Resolved,
-        payload: Some(json!({"approved": true})),
-        metadata: None,
-    }]);
+    call.resume = Some(vec![ResumeEntry::new(
+        "approval_1",
+        ResumeStatus::Resolved,
+        Some(json!({"approved": true})),
+    )]);
 
     let body = sent(&call).await;
 

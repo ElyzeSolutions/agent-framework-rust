@@ -12,6 +12,7 @@ pub struct MessageKey(pub(crate) u64);
 
 /// Where a message comes from.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum Origin {
     /// The caller gave it to this run.
     #[default]

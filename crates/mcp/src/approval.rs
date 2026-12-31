@@ -12,6 +12,7 @@ type Decide = Arc<dyn Fn(&RemoteTool) -> Result<bool> + Send + Sync>;
 
 /// Which tools and prompts of a server need the yes of a person before each call.
 #[derive(Clone, Default)]
+#[non_exhaustive]
 pub enum Approval {
     /// None.
     #[default]

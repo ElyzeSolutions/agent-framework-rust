@@ -12,6 +12,7 @@ const DEFINITIONS: [&str; 2] = ["$defs", "definitions"];
 
 /// The form of the answer.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum ResponseFormat {
     /// Normal text.
     Text,

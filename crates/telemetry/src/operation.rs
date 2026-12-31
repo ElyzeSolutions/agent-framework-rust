@@ -308,8 +308,8 @@ pub(crate) fn seconds_since(start: Instant) -> f64 {
 /// The attribute with the provider. Each version of the conventions has its own name, and a span has only one of them.
 pub(crate) fn provider_key(telemetry: &Telemetry) -> &'static str {
     match telemetry.conventions() {
-        Conventions::Latest => names::PROVIDER_NAME,
         Conventions::Baseline => names::SYSTEM,
+        _ => names::PROVIDER_NAME,
     }
 }
 

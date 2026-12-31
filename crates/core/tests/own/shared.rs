@@ -31,14 +31,14 @@ impl ContextProvider for Listener {
 }
 
 async fn fail(provider: impl ContextProvider) {
-    let turn = FinishedTurn {
-        agent: AgentInfo::default(),
-        session: Session::new(),
-        values: Values::new(),
-        context: Vec::new(),
-        input: Vec::new(),
-        answer: AgentResponse::default(),
-    };
+    let turn = FinishedTurn::new(
+        AgentInfo::default(),
+        Session::new(),
+        Values::new(),
+        Vec::new(),
+        Vec::new(),
+        AgentResponse::default(),
+    );
     let error = Error::new(ErrorKind::Agent, "no");
     in_time(provider.run_failed(&turn, &error)).await;
 }

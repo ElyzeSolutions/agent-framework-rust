@@ -27,7 +27,7 @@ fn call(method: &'static str) -> TelegramOperation {
     let Value::Object(payload) = json!({"chat_id": 1, "text": "hi"}) else {
         unreachable!();
     };
-    TelegramOperation { method, payload }
+    TelegramOperation::new(method, payload)
 }
 
 #[test]
@@ -171,10 +171,7 @@ async fn a_large_file_does_not_load() {
     assert_eq!(load(FakeTransport::new().otherwise(refused)).await, None);
     let bot = bot(&file("a", None), &files).with_longest_file(5);
     assert_eq!(bot.load("f").await.unwrap().unwrap(), "12345");
-    let large = TelegramFile {
-        file_id: "f".to_owned(),
-        media_type: "a/b".to_owned(),
-    };
+    let large = TelegramFile::new("f", "a/b");
     let bot = small(&file("a", None));
     assert_eq!(bot.resolve(large).await.unwrap(), None);
 }

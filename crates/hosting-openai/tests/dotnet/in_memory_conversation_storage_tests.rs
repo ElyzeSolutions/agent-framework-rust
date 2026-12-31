@@ -18,11 +18,7 @@ const ID: &str = "conv_test123";
 fn conversation(id: &str, agent: &str) -> Conversation {
     let mut metadata = JsonMap::new();
     metadata.insert("agent_id".to_owned(), json!(agent));
-    Conversation {
-        id: id.to_owned(),
-        created_at: 1_700_000_000,
-        metadata,
-    }
+    Conversation::new(id, 1_700_000_000, metadata)
 }
 
 impl Storage {

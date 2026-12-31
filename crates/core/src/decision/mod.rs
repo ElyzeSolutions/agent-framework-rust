@@ -26,6 +26,7 @@ use crate::values::Names;
 
 /// What a question asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum DecisionKind {
     /// Yes or no.
     #[serde(alias = "binary")]

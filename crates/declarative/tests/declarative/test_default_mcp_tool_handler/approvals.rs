@@ -33,9 +33,10 @@ async fn approve(site: &McpSite, approved: bool, before: impl FnOnce()) {
     let question = ran.requests::<McpToolApprovalRequest>().remove(0);
     assert_eq!(Value::Object(question.arguments), reviewed());
     before();
-    let answer = ToolApprovalResponse {
-        approved,
-        reason: None,
+    let answer = if approved {
+        ToolApprovalResponse::approve()
+    } else {
+        ToolApprovalResponse::reject()
     };
     let next = publish(site, true).workflow;
     first

@@ -42,10 +42,5 @@ async fn store(fake: &Fake) -> MemoryStore {
 }
 
 fn turn(user: &str, thread: &str, text: &str) -> MemoryTurn {
-    MemoryTurn {
-        user_id: user.into(),
-        thread_id: thread.into(),
-        role: "user".into(),
-        content: text.into(),
-    }
+    MemoryTurn::new(user, thread, "user", text)
 }

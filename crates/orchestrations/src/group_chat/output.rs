@@ -10,6 +10,7 @@ use crate::fences::fence_bodies;
 /// What an agent decides that leads a group chat.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct AgentOrchestrationOutput {
     /// True when the conversation ends.
     #[serde(deserialize_with = "yes_or_no")]

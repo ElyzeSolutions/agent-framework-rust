@@ -20,7 +20,7 @@ new = [
   "Functions/ApprovalRequiredAIFunctionTests.cs::ApprovalRequiredAIFunctionTests::InvokeAsync_DelegatesToInnerFunction",
   # tools: a tool schema that is a number or a list is an error when the tool is built (`_resolve_input_model` in `_tools.py`). Three of the five .NET cases stay out: null means "no schema" in Python, and Python does not check inner schemas.
   "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::TransformJsonSchema_InvalidInput_ThrowsArgumentException",
-  # openai: the client changes only its own copy of a tool schema. Two requests send the same schema, and the schema of the tool stays as it was. (Python changes the shared map by accident, see 2.4 in contracts/tools.md.)
+  # openai: the client changes only its own copy of a tool schema. Two requests send the same schema, and the schema of the tool stays as it was. (Python changes the shared map by accident.)
   "Utilities/AIJsonSchemaTransformCacheTests.cs::AIJsonSchemaTransformCacheTests::FunctionSchema_ReturnsExpectedResults",
   # openai: a typed answer format is sent as a strict schema. Each object at each depth, also in `$defs`, gets `additionalProperties: false`. An object that has the key already keeps its value. In Python the OpenAI library does this, and no Python test looks at it.
   "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::TransformJsonSchema_DisallowAdditionalProperties",
@@ -525,7 +525,7 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python differs: it writes characters outside of ASCII as `\\u` codes when it turns a tool result into JSON (`parse_result` in `_tools.py` calls `json.dumps` with its defaults). .NET keeps most of them as they are. What Rust does is an open question in contracts/tools.md."
+reason = "Python differs: it writes characters outside of ASCII as `\\u` codes when it turns a tool result into JSON (`parse_result` in `_tools.py` calls `json.dumps` with its defaults). .NET keeps most of them as they are. Rust does the same as Python."
 tests = [
   "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::DefaultOptions_UsesExpectedEscaping",
 ]

@@ -229,10 +229,7 @@ mod test_await_workflow_output {
             (RunPhase::Terminated, "Terminated"),
         ] {
             let mut state = state("instance-1", phase, json!({}));
-            state.failure = Some(RunFailure {
-                kind: "Error".into(),
-                message: "boom".into(),
-            });
+            state.failure = Some(RunFailure::new("Error", "boom"));
             let error = orders(&Board::showing([state])).outputs("instance-1").await;
             let error = error.unwrap_err().to_string();
             assert!(error.contains(&format!("status {name}: boom")), "{error}");

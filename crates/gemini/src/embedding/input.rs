@@ -12,6 +12,7 @@ const TOGETHER: &str = "gemini_content";
 
 /// What the vector of a text is for. Give it as the option `task_type`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum TaskType {
     /// A document that a search can find. It can have the option `title`.
     RetrievalDocument,

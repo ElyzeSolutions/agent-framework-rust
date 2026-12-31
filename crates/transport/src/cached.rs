@@ -15,6 +15,7 @@ const MOST_TOKENS: usize = 1000;
 
 /// A token and the time that it is good for.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct AccessToken {
     /// The token without the word `Bearer`.
     pub token: String,
@@ -25,6 +26,16 @@ pub struct AccessToken {
 }
 
 impl AccessToken {
+    /// A token that is good until then. Set `refresh_on` when the service names a time for a new one.
+    #[must_use]
+    pub fn new(token: impl Into<String>, expires_on: SystemTime) -> Self {
+        Self {
+            token: token.into(),
+            expires_on,
+            refresh_on: None,
+        }
+    }
+
     fn is_old(&self, now: SystemTime) -> bool {
         let early = || {
             now.checked_add(EARLY)

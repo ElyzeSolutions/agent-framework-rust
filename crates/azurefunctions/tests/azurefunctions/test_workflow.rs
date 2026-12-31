@@ -240,11 +240,7 @@ mod test_extract_message_content {
     }
 
     fn response(messages: Vec<Message>) -> AgentExecutorResponse {
-        AgentExecutorResponse {
-            executor_id: "exec".to_owned(),
-            agent_response: AgentResponse::new(messages.clone()),
-            full_conversation: messages,
-        }
+        AgentExecutorResponse::new("exec", AgentResponse::new(messages.clone()), messages)
     }
 
     #[tokio::test]

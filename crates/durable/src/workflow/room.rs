@@ -168,10 +168,8 @@ impl<'a> Entry<'a> {
             size: limit.size(&json),
             start: text.chars().take(start).collect(),
         };
-        let request = RequestInfo {
-            data: DataValue::new(cut),
-            ..self.request.clone()
-        };
+        let mut request = self.request.clone();
+        request.data = DataValue::new(cut);
         let cut = serde_json::to_value(request).unwrap_or_default();
         let size = limit.item(&cut);
         if size < self.size {

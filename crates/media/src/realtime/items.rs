@@ -4,6 +4,7 @@ use agent_framework_core::types::{Content, Raw, Role};
 
 /// How sound becomes bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioFormat {
     /// The media type, for example `audio/pcm`.
     pub media_type: String,

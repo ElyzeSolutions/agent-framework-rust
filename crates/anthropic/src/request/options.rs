@@ -160,7 +160,6 @@ pub(super) fn add_format(options: &ChatOptions, fields: &mut JsonMap) -> Result<
         options.extra.get("response_format"),
     ) {
         (Some(ResponseFormat::Text), _) | (None, None | Some(Value::Null)) => return Ok(()),
-        (Some(ResponseFormat::JsonObject), _) => return Err(no_schema()),
         (Some(ResponseFormat::JsonSchema(format)), _) => Value::clone(&format.schema),
         (Some(ResponseFormat::Other(format)), _) | (None, Some(Value::Object(format))) => {
             match open_schema(format)? {
@@ -168,6 +167,7 @@ pub(super) fn add_format(options: &ChatOptions, fields: &mut JsonMap) -> Result<
                 None => return Ok(()),
             }
         }
+        (Some(_), _) => return Err(no_schema()),
         (None, Some(_)) => return Err(wrong("response_format must be a mapping.")),
     };
     let config = fields.entry("output_config").or_insert(Value::Null);

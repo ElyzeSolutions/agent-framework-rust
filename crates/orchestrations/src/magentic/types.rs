@@ -64,6 +64,7 @@ pub const MAGENTIC_ORCHESTRATOR_EVENT: &str = "magentic_orchestrator";
 /// The data of the event `magentic_orchestrator`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "event_type", content = "content", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum MagenticOrchestratorEvent {
     /// The first plan.
     PlanCreated(Message),
@@ -75,6 +76,7 @@ pub enum MagenticOrchestratorEvent {
 
 /// Asks a person about a plan. The answer is a [`MagenticPlanReviewResponse`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct MagenticPlanReviewRequest {
     /// The plan.
     pub plan: Message,
@@ -87,6 +89,20 @@ pub struct MagenticPlanReviewRequest {
 }
 
 impl MagenticPlanReviewRequest {
+    /// A plan for a person.
+    #[must_use]
+    pub fn new(
+        plan: Message,
+        current_progress: Option<MagenticProgressLedger>,
+        is_stalled: bool,
+    ) -> Self {
+        Self {
+            plan,
+            current_progress,
+            is_stalled,
+        }
+    }
+
     /// The plan is good.
     #[must_use]
     pub const fn approve(&self) -> MagenticPlanReviewResponse {

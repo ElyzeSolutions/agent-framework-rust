@@ -118,10 +118,7 @@ struct Loader(Closed);
 
 impl EntityLoader for Loader {
     fn look(&self, _: &Path) -> Option<Look> {
-        Some(Look {
-            kind: EntityKind::Agent,
-            variables: Vec::new(),
-        })
+        Some(Look::new(EntityKind::Agent, Vec::new()))
     }
 
     fn load<'a>(&'a self, _: &'a Path) -> BoxFuture<'a, Result<Entity>> {

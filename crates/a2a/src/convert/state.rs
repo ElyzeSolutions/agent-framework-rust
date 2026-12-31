@@ -99,11 +99,23 @@ fn read_state(value: &Value) -> Option<TaskState> {
 
 /// Names a task that still works, so that a later run can go on with it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TaskToken {
     /// The task.
     pub task_id: String,
     /// The conversation of the task.
     pub context_id: String,
+}
+
+impl TaskToken {
+    /// The name of a task.
+    #[must_use]
+    pub fn new(task_id: impl Into<String>, context_id: impl Into<String>) -> Self {
+        Self {
+            task_id: task_id.into(),
+            context_id: context_id.into(),
+        }
+    }
 }
 
 impl From<TaskToken> for ContinuationToken {

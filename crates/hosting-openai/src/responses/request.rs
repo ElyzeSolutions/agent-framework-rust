@@ -11,6 +11,7 @@ use crate::AllowedOptions;
 
 /// What a request asks the agent to do.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct ResponsesRun {
     /// The input.
     pub messages: Vec<Message>,

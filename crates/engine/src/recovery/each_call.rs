@@ -54,6 +54,7 @@ pub trait CallHistory: Send + Sync {
 
 /// One model call for a history.
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct SavedCall {
     /// The messages of context providers, each list with the id of its provider.
     pub context: Vec<NamedMessages>,

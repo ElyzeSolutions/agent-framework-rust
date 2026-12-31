@@ -7,6 +7,7 @@ use serde_json::Value;
 
 /// The result of one command.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ShellResult {
     /// The normal output. Its middle is missing when it was too long.
     pub stdout: String,
@@ -23,6 +24,19 @@ pub struct ShellResult {
 }
 
 impl ShellResult {
+    /// A command that ended. It took no time, and nothing is cut: set the other fields when you know more.
+    #[must_use]
+    pub fn new(stdout: impl Into<String>, stderr: impl Into<String>, exit_code: i32) -> Self {
+        Self {
+            stdout: stdout.into(),
+            stderr: stderr.into(),
+            exit_code,
+            duration: Duration::ZERO,
+            truncated: false,
+            timed_out: false,
+        }
+    }
+
     /// The result as one text for the model.
     #[must_use]
     pub fn format_for_model(&self) -> String {

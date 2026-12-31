@@ -36,10 +36,7 @@ where
 }
 
 fn task() -> MagenticContext {
-    let alice = TeamMember {
-        name: "alice".to_owned(),
-        description: "desc".to_owned(),
-    };
+    let alice = TeamMember::new("alice", "desc");
     MagenticContext::new("task", [alice])
 }
 

@@ -39,6 +39,7 @@ pub struct Runner {
 
 /// A run that began.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Running {
     /// The id of the response.
     pub response_id: String,

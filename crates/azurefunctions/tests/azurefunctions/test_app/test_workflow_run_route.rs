@@ -134,10 +134,7 @@ async fn test_wait_timeout_returns_same_async_workflow_handle() {
 async fn test_wait_failure_returns_domain_result() {
     let host = host();
     let mut failed = state("instance-1", "dafx-test_workflow", RunPhase::Failed);
-    failed.failure = Some(RunFailure {
-        kind: "a private type".into(),
-        message: "Something went wrong".into(),
-    });
+    failed.failure = Some(RunFailure::new("a private type", "Something went wrong"));
     host.show([failed]);
 
     let (code, body) = json_of(&run(&host, &waiting()).await);

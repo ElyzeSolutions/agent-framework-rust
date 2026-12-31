@@ -262,10 +262,7 @@ fn bind(session: &Session, mut messages: Vec<Message>) -> Result<(Vec<Message>, 
     }
     let replies = contents().filter_map(Content::as_approval_response);
     let replies: Vec<ApprovalReply> = replies
-        .map(|reply| ApprovalReply {
-            id: reply.id.clone(),
-            approved: Some(reply.approved),
-        })
+        .map(|reply| ApprovalReply::new(reply.id.clone(), Some(reply.approved)))
         .collect();
     if replies.is_empty() {
         return Ok((messages, false));

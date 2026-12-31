@@ -24,6 +24,7 @@ impl ToolGroup {
 
 /// When the model sees a tool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum ToolVisibility {
     /// In each request.
     #[default]
@@ -34,6 +35,7 @@ pub enum ToolVisibility {
 
 /// What a tool does to the world.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum ToolEffect {
     /// Nobody said it. Treat the tool as one that changes something.
     #[default]

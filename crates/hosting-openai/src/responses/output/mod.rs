@@ -16,6 +16,7 @@ pub(super) use writer::Writer;
 
 /// What to do with a picture or a file that stands alone in an answer. The API has no output item for it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MediaRule {
     /// The answer fails.
     #[default]

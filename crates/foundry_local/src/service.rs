@@ -84,6 +84,7 @@ impl fmt::Debug for Download {
 
 /// Where the client looks for its model.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Catalog {
     /// The models that everybody can download.
     #[default]
@@ -106,6 +107,7 @@ impl FromStr for Catalog {
 
 /// The processor that a variant of a model is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Device {
     /// The usual processor.
     Cpu,

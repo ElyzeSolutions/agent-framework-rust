@@ -12,6 +12,7 @@ pub struct ToolboxSet(Vec<FoundryToolbox>);
 
 /// What the toolboxes have for one request.
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct ToolboxAnswer {
     /// The tools of all toolboxes. It is empty when a consent is needed.
     pub tools: Vec<Tool>,

@@ -195,17 +195,17 @@ fn turns(detection: VoiceDetection, is_transcription: bool) -> Value {
 }
 
 fn tools(tools: &[Tool]) -> Vec<Value> {
-    let write = |tool: &Tool| match tool.runner() {
-        ToolRunner::Service(json) => Value::Object(JsonMap::clone(json)),
-        ToolRunner::Local(_) | ToolRunner::Host => {
-            let spec = tool.spec();
-            let parameters = sorted(&spec.parameters).into_iter();
-            Item::new("function")
-                .with("name", spec.name.as_str())
-                .with("description", spec.description.as_str())
-                .with("parameters", parameters.collect::<JsonMap>())
-                .into()
+    let write = |tool: &Tool| {
+        if let ToolRunner::Service(json) = tool.runner() {
+            return Value::Object(JsonMap::clone(json));
         }
+        let spec = tool.spec();
+        let parameters = sorted(&spec.parameters).into_iter();
+        Item::new("function")
+            .with("name", spec.name.as_str())
+            .with("description", spec.description.as_str())
+            .with("parameters", parameters.collect::<JsonMap>())
+            .into()
     };
     tools.iter().map(write).collect()
 }

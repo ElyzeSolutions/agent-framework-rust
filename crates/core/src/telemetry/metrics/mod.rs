@@ -32,6 +32,7 @@ pub struct Metric {
 
 /// One measured value.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub enum Amount {
     /// A time.
     Seconds(f64),
@@ -43,6 +44,7 @@ pub enum Amount {
 
 /// The value of an attribute of a measurement.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum AttributeValue {
     /// A text.
     Text(String),

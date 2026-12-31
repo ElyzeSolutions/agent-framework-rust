@@ -53,11 +53,7 @@ impl FileClient for OneFile {
             }
             End::Silent => start.chain(stream::pending()).boxed(),
         };
-        let file = FileDownload {
-            media_type: None,
-            name: Some(self.name.to_owned()),
-            body,
-        };
+        let file = FileDownload::new(None, Some(self.name.to_owned()), body);
         Box::pin(std::future::ready(Ok(file)))
     }
 

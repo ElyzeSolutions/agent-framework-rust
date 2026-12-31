@@ -59,7 +59,7 @@ impl Reply {
     pub(super) async fn answer(self, update: Value) {
         if let Some(id) = telegram_callback_query_id(&update) {
             let fields = [("callback_query_id", id.into())];
-            let seen = TelegramOperation::new("answerCallbackQuery", fields);
+            let seen = TelegramOperation::of("answerCallbackQuery", fields);
             log(self.site.bot.call_once(&seen).await, "answer a button");
         }
         match self.command(&update).await {

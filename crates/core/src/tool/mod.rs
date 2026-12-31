@@ -94,6 +94,7 @@ pub trait ToolBody: Send + Sync {
 
 /// Whether a tool can run beside other tools of the same answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum Execution {
     /// At the same time as others.
     #[default]
@@ -144,6 +145,7 @@ pub struct ToolSpec {
 
 /// Who runs a tool.
 #[derive(Clone)]
+#[non_exhaustive]
 pub enum ToolRunner {
     /// This program.
     Local(Arc<dyn ToolBody>),

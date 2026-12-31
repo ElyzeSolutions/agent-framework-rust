@@ -20,6 +20,7 @@ const PROPERTIES: &str = "extensionData";
 
 /// The turn that ended.
 #[derive(Clone, Copy)]
+#[non_exhaustive]
 pub struct TurnEnd<'a> {
     /// The id of the turn.
     pub correlation_id: &'a str,
@@ -27,6 +28,22 @@ pub struct TurnEnd<'a> {
     pub answer: Option<&'a AgentResponse>,
     /// The time of the new entries.
     pub now: DateTime<Utc>,
+}
+
+impl<'a> TurnEnd<'a> {
+    /// The end of the turn with this id.
+    #[must_use]
+    pub fn new(
+        correlation_id: &'a str,
+        answer: Option<&'a AgentResponse>,
+        now: DateTime<Utc>,
+    ) -> Self {
+        Self {
+            correlation_id,
+            answer,
+            now,
+        }
+    }
 }
 
 impl fmt::Debug for TurnEnd<'_> {

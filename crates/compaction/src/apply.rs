@@ -10,6 +10,7 @@ use crate::whole::annotate_whole;
 
 /// When compaction runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Phase {
     /// Before a model call.
     InRun,
@@ -33,6 +34,7 @@ impl Phase {
 
 /// What a strategy did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Outcome {
     /// The strategy changed something.
     pub changed: bool,

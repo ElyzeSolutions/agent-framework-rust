@@ -15,6 +15,7 @@ const PREVIOUS: &str = "previous_mode_for_notification";
 
 /// Whether the model gets a message about a change of the mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Notice {
     /// The next run starts with a message about the change. A model that chose its mode in an earlier answer else goes on as before.
     NextRun,

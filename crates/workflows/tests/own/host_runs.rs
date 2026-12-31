@@ -114,11 +114,11 @@ fn a_view_reads_all_that_an_agent_takes() {
                 .collect::<Vec<_>>(),
         )
     };
-    let prior = AgentExecutorResponse {
-        executor_id: "writer".to_owned(),
-        agent_response: AgentResponse::new(vec![Message::assistant("b")]),
-        full_conversation: vec![Message::user("a"), Message::assistant("b")],
-    };
+    let prior = AgentExecutorResponse::new(
+        "writer",
+        AgentResponse::new(vec![Message::assistant("b")]),
+        vec![Message::user("a"), Message::assistant("b")],
+    );
     let expected = Some(vec!["a".to_owned(), "b".to_owned()]);
     assert_eq!(texts(DataValue::new(prior)), expected);
     let list = vec!["a".to_owned(), "b".to_owned()];

@@ -6,6 +6,7 @@ use super::{Halt, Stage};
 use crate::{AgentInfo, AgentStream, RunRequest, Tool, Values};
 
 /// One run, as agent middleware sees it.
+#[non_exhaustive]
 pub struct AgentContext {
     /// Who runs.
     pub agent: AgentInfo,

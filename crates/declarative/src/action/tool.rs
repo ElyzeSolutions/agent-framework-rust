@@ -23,6 +23,7 @@ use crate::workflow::{Action, Asking, Call, Services, Step};
 
 /// The question whether a tool can run. Answer it with a [`ToolApprovalResponse`]. After a yes the tool gets exactly these arguments.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ToolApprovalRequest {
     /// The id of the question. The run of the workflow uses the same one.
     pub request_id: String,

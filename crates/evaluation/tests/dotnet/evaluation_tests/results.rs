@@ -10,13 +10,7 @@ fn one(score: EvalScoreResult) -> EvalResults {
 }
 
 fn part(id: &str, score: Option<i32>) -> RubricScore {
-    RubricScore {
-        id: id.to_owned(),
-        score,
-        applicable: true,
-        weight: 1,
-        reason: String::new(),
-    }
+    RubricScore::new(id, score, true, 1, String::new())
 }
 
 fn rubric(evaluator: &str, part: RubricScore) -> EvalScoreResult {

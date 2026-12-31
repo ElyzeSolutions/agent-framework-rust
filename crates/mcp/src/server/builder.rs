@@ -17,7 +17,9 @@ use crate::credentials::Credentials;
 use crate::elicitation::Elicitation;
 use crate::error::wrong_setting;
 use crate::link::{McpConnector, McpLink};
-use crate::sdk::{ConfigureHttp, HttpConnector, ProcessConnector};
+use crate::sdk::ProcessConnector;
+#[cfg(feature = "http")]
+use crate::sdk::{ConfigureHttp, HttpConnector};
 use crate::trace::Trace;
 use crate::{
     Approval, ExtraArguments, McpError, RemoteTool, ResultContent, Sampling, ServerCommand,
@@ -25,10 +27,13 @@ use crate::{
 };
 
 enum Source {
+    #[cfg(feature = "http")]
     Http {
         url: String,
         configure: Option<ConfigureHttp>,
     },
+    #[cfg(not(feature = "http"))]
+    Http,
     Process(ServerCommand),
     Connector(Arc<dyn McpConnector>),
     Link(Arc<dyn McpLink>),
@@ -49,9 +54,15 @@ impl McpServerBuilder {
         }
     }
 
+    #[cfg(feature = "http")]
     pub(super) fn http(name: String, url: String) -> Self {
         let configure = None;
         Self::new(name, Source::Http { url, configure })
+    }
+
+    #[cfg(not(feature = "http"))]
+    pub(super) fn http(name: String, _url: String) -> Self {
+        Self::new(name, Source::Http)
     }
 
     pub(super) fn stdio(name: String, command: ServerCommand) -> Self {
@@ -262,7 +273,9 @@ impl McpServerBuilder {
         self
     }
 
-    /// Changes the HTTP client, for example its proxy. The rules for redirects of this crate stay.
+    /// Changes the HTTP client, for example its proxy. The rules for redirects of this crate stay. It needs the feature
+    /// `http`, which is on by default.
+    #[cfg(feature = "http")]
     pub fn configure_http(
         mut self,
         configure: impl Fn(reqwest::ClientBuilder) -> reqwest::ClientBuilder + Send + Sync + 'static,
@@ -380,8 +393,14 @@ impl McpServerBuilder {
             );
         }
         let connector: Arc<dyn McpConnector> = match self.source {
+            #[cfg(feature = "http")]
             Source::Http { url, configure } => {
                 Arc::new(HttpConnector::new(&url, configure.as_ref())?)
+            }
+            #[cfg(not(feature = "http"))]
+            Source::Http => {
+                let text = "The feature `http` is off, so the server needs a connector.";
+                return Err(wrong_setting(text));
             }
             Source::Process(command) => Arc::new(ProcessConnector::new(command)),
             Source::Connector(connector) => connector,

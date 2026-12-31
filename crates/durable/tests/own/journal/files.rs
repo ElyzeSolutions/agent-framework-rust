@@ -128,10 +128,7 @@ async fn a_purge_does_not_remove_a_turn_that_somebody_took_in_between() {
     let folder = tempfile::tempdir().unwrap();
     let store = FileJournal::new(folder.path()).unwrap();
     let now = SystemTime::now();
-    let note = |text: &str, expires| JournalNote {
-        text: text.to_owned(),
-        expires,
-    };
+    let note = |text: &str, expires| JournalNote::new(text, expires);
     let old = note("old", now - Duration::from_secs(1));
     let old = store.write(&key(), None, old).await.unwrap().unwrap();
     let [file] = files(folder.path()).try_into().unwrap();

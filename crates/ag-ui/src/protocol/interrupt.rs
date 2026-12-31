@@ -45,6 +45,7 @@ pub struct Interrupt {
 /// The answer to one [`Interrupt`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ResumeEntry {
     /// The id of the question.
     #[serde(alias = "interrupt_id")]
@@ -58,6 +59,23 @@ pub struct ResumeEntry {
     /// More about the answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metadata: Option<JsonMap>,
+}
+
+impl ResumeEntry {
+    /// The answer to the question with this id.
+    #[must_use]
+    pub fn new(
+        interrupt_id: impl Into<String>,
+        status: ResumeStatus,
+        payload: Option<Value>,
+    ) -> Self {
+        Self {
+            interrupt_id: interrupt_id.into(),
+            status,
+            payload,
+            metadata: None,
+        }
+    }
 }
 
 /// What a person did with a question.

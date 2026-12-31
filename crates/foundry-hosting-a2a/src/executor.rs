@@ -46,10 +46,7 @@ impl AgentExecutor for Executor {
         // From here on a request that cancels the task finds the run.
         let guard = shared.runs.enter(&caller.owner, &context.task_id, &run);
         let open = shared.open.start();
-        let place = TaskPlace {
-            task_id: context.task_id.clone(),
-            context_id: context.context_id.clone(),
-        };
+        let place = TaskPlace::new(context.task_id.clone(), context.context_id.clone());
         let request = HostedA2ARequest {
             context: caller.context.clone(),
             message,

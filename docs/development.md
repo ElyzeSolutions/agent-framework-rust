@@ -27,6 +27,9 @@ into its own list, so that the same problem is an error in every other crate.
 
 - One job for each module. No source file above 500 lines.
 - Public items have a short description in simple English.
+- A struct that a program fills in has `Default` and open fields, and each example ends with `..Default::default()`, so that a new field
+  breaks nobody. Every other public struct is `#[non_exhaustive]` with a constructor, and so is every enum that can grow. A thing that
+  is complete by its meaning, for example a range or a size, stays open.
 - Library code does not panic. `Cargo.toml` has the lints that check this.
 - A new dependency needs a reason in the pull request.
 - A client gets its TLS library only with the feature `reqwest`. A driver, a server or an exporter has a feature or a crate of its own.

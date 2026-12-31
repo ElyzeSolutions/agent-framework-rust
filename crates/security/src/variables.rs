@@ -28,6 +28,7 @@ pub struct VariableStore(Scope);
 
 /// A hidden content. It has no `Debug`, because nothing may write it into a log.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Variable {
     /// The content.
     pub content: Value,

@@ -107,9 +107,9 @@ impl Providers {
     fn saves_context(&self, history: &History, id: &str) -> bool {
         id != history.store.id()
             && match &history.save_context {
-                SaveContext::No => false,
                 SaveContext::All => !self.histories().any(|other| other.store.id() == id),
                 SaveContext::Of(ids) => ids.iter().any(|known| known == id),
+                _ => false,
             }
     }
 }

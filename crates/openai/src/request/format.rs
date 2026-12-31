@@ -32,6 +32,7 @@ pub(crate) fn typed(format: &ResponseFormat) -> Result<Value> {
         ResponseFormat::JsonObject => Item::new("json_object").into(),
         ResponseFormat::JsonSchema(format) => schema(format)?,
         ResponseFormat::Other(map) => open(map)?,
+        _ => return Err(wrong("The client does not know this response format.")),
     })
 }
 

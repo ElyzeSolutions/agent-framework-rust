@@ -77,11 +77,11 @@ async fn the_list_of_an_agent_follows_the_limit_of_the_store() {
     });
     let (ana, ben) = (Owner::new("ana").unwrap(), Owner::new("ben").unwrap());
     for count in 0..10 {
-        let new = Conversation {
-            id: format!("conv_{count}"),
-            created_at: 7,
-            metadata: fields(json!({"agent_id": "helper"})),
-        };
+        let new = Conversation::new(
+            format!("conv_{count}"),
+            7,
+            fields(json!({"agent_id": "helper"})),
+        );
         assert!(store.create(&ana, &new).await.unwrap());
     }
 

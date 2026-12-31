@@ -15,12 +15,7 @@ use crate::support::workflow::{
 use crate::support::*;
 
 fn request(question: DataValue, answer: DataType) -> RequestInfo {
-    RequestInfo {
-        request_id: "a1".to_owned(),
-        source_executor_id: "somebody".to_owned(),
-        data: question,
-        response_type: answer,
-    }
+    RequestInfo::new("a1", "somebody", question, answer)
 }
 
 /// Reads an answer when nobody but the type decides.

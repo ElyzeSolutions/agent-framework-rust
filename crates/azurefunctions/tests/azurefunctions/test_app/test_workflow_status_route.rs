@@ -20,10 +20,7 @@ async fn read(host: &Stage) -> Value {
 async fn test_failed_workflow_reports_the_failure_message_without_the_stack() {
     let host = host();
     let mut failed = state(RUN, "dafx-test_workflow", RunPhase::Failed);
-    failed.failure = Some(RunFailure {
-        kind: "a private type".into(),
-        message: "Something went wrong".into(),
-    });
+    failed.failure = Some(RunFailure::new("a private type", "Something went wrong"));
     host.show([failed]);
 
     let body = read(&host).await;

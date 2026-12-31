@@ -19,6 +19,7 @@ use crate::sign::{NotSigned, Parts, Signer};
 
 /// How a request shows who sends it.
 #[derive(Clone)]
+#[non_exhaustive]
 pub enum Login {
     /// A signature with keys.
     Keys(Arc<dyn CredentialSource>),

@@ -58,10 +58,7 @@ fn wait(clock: &ManualClock) {
 }
 
 fn note(clock: &ManualClock, text: &str, rest: Duration) -> JournalNote {
-    JournalNote {
-        text: text.to_owned(),
-        expires: clock.wall() + rest,
-    }
+    JournalNote::new(text, clock.wall() + rest)
 }
 
 const HOUR: Duration = Duration::from_hours(1);

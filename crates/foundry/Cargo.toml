@@ -35,15 +35,15 @@ required-features = ["toolbox"]
 [features]
 default = ["reqwest", "toolbox"]
 # Make a project with the ready transport, from its address and a credential.
-reqwest = ["agent-framework-rust-transport/reqwest", "agent-framework-rust-openai/reqwest"]
+reqwest = ["agent-framework-rust-mcp?/http", "agent-framework-rust-openai/reqwest", "agent-framework-rust-transport/reqwest"]
 # Tools and skills of a project behind one MCP address.
-toolbox = ["dep:agent-framework-rust-mcp", "dep:agent-framework-rust-skills", "dep:futures-util"]
+toolbox = ["dep:agent-framework-rust-mcp", "agent-framework-rust-mcp/skills", "dep:agent-framework-rust-skills", "dep:futures-util"]
 
 [dependencies]
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
 agent-framework-rust-evaluation.workspace = true
-agent-framework-rust-mcp = { workspace = true, optional = true }
+agent-framework-rust-mcp = { path = "../mcp", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-openai = { path = "../openai", version = "0.1.0", default-features = false }
 agent-framework-rust-skills = { workspace = true, optional = true }
 agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }

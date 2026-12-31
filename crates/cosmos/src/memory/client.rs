@@ -12,6 +12,7 @@ use crate::{Environment, TokenCredential};
 
 /// A kind of memory that a search can return.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MemoryKind {
     /// Something that is true about the person.
     Fact,
@@ -100,6 +101,7 @@ pub struct MemorySearch {
 
 /// One message of a conversation, from which the service can learn.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MemoryTurn {
     /// Who the conversation is with.
     pub user_id: String,
@@ -109,6 +111,24 @@ pub struct MemoryTurn {
     pub role: String,
     /// The text.
     pub content: String,
+}
+
+impl MemoryTurn {
+    /// One message of a conversation.
+    #[must_use]
+    pub fn new(
+        user_id: impl Into<String>,
+        thread_id: impl Into<String>,
+        role: impl Into<String>,
+        content: impl Into<String>,
+    ) -> Self {
+        Self {
+            user_id: user_id.into(),
+            thread_id: thread_id.into(),
+            role: role.into(),
+            content: content.into(),
+        }
+    }
 }
 
 /// A memory service.

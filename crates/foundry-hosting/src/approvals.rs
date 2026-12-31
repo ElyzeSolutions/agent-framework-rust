@@ -32,11 +32,23 @@ type Aliases = BTreeMap<String, Alias>;
 
 /// One answer of the caller. A protocol fills it from its own form.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ApprovalReply {
     /// The id that the caller got.
     pub id: String,
     /// Yes or no. `None` when the caller wrote something else.
     pub approved: Option<bool>,
+}
+
+impl ApprovalReply {
+    /// The answer to the question with this id. `None`: the caller did not say yes or no.
+    #[must_use]
+    pub fn new(id: impl Into<String>, approved: Option<bool>) -> Self {
+        Self {
+            id: id.into(),
+            approved,
+        }
+    }
 }
 
 /// The questions of a session, read one time.
@@ -169,6 +181,7 @@ impl OpenApprovals {
 
 /// A question that got a new id for the caller.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct IssuedApproval {
     /// The id for the caller.
     pub id: String,

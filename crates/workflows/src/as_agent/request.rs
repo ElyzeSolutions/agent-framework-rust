@@ -12,6 +12,7 @@ use crate::RequestInfo;
 /// The arguments of the function call for a request that has no content of its own.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(into = "JsonMap", try_from = "JsonMap")]
+#[non_exhaustive]
 pub struct RequestInfoArguments {
     /// The id for the answer. The call has the same id.
     pub request_id: String,

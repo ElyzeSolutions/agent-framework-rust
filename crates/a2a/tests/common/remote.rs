@@ -351,11 +351,7 @@ pub fn follow(task_id: &str) -> RunRequest {
 /// The token of a task.
 pub fn token(task_id: &str) -> ContinuationToken {
     let (task_id, context_id) = (task_id.to_owned(), "ctx".to_owned());
-    TaskToken {
-        task_id,
-        context_id,
-    }
-    .into()
+    TaskToken::new(task_id, context_id).into()
 }
 
 /// The JSON of a token.

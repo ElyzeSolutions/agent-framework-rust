@@ -44,7 +44,7 @@ type WeightOf<V> = Box<dyn Fn(&V) -> usize + Send + Sync>;
 /// use agent_framework_hosting::{Owner, Shelf, ShelfLimits};
 ///
 /// # fn main() -> agent_framework_core::types::Result<()> {
-/// let limits = ShelfLimits { entries: 3, idle: None };
+/// let limits = ShelfLimits { entries: 3, idle: None, ..Default::default() };
 /// let shelf = Shelf::new(limits).shared_by(|(owner, _): &(Owner, u32)| Some(owner.clone()));
 /// let (ana, ben) = (Owner::new("ana")?, Owner::new("ben")?);
 /// shelf.put((ben.clone(), 0), "note of ben");

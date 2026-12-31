@@ -34,16 +34,16 @@ const MAPS: [&str; 5] = [
 pub(super) fn output_config(format: Option<&ResponseFormat>) -> Result<Option<Value>> {
     let (name, schema, description) = match format {
         None | Some(ResponseFormat::Text) => return Ok(None),
-        Some(ResponseFormat::JsonObject) => {
-            let text = "Bedrock has no form for JSON without a schema. Use a JSON schema as the response format.";
-            return Err(wrong(text));
-        }
         Some(ResponseFormat::JsonSchema(format)) => (
             Some(format.name.as_str()),
             Value::clone(&format.schema),
             format.description.as_deref(),
         ),
         Some(ResponseFormat::Other(map)) => open(map)?,
+        Some(_) => {
+            let text = "Bedrock has no form for JSON without a schema. Use a JSON schema as the response format.";
+            return Err(wrong(text));
+        }
     };
     let mut schema = match schema {
         // A schema can be JSON text already.

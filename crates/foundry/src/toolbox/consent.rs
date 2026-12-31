@@ -21,11 +21,23 @@ const LONGEST_NAME: usize = 128;
 
 /// A tool of a toolbox needs a consent of the person. `Debug` does not show the link, and it shows the source only when that is a plain name.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ConsentNeed {
     /// The tool or the server that needs it.
     pub source: String,
     /// The page for this person. It can have a code that works one time, so do not write it into a log.
     pub link: String,
+}
+
+impl ConsentNeed {
+    /// A consent that a tool of this source needs.
+    #[must_use]
+    pub fn new(source: impl Into<String>, link: impl Into<String>) -> Self {
+        Self {
+            source: source.into(),
+            link: link.into(),
+        }
+    }
 }
 
 impl fmt::Debug for ConsentNeed {

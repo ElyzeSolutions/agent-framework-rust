@@ -22,11 +22,10 @@ impl Login {
         tokio::time::sleep(Duration::from_millis(5)).await;
         let token = format!("{scope}@{tenant}");
         *self.0.lock().unwrap().entry(token.clone()).or_default() += 1;
-        Ok(AccessToken {
+        Ok(AccessToken::new(
             token,
-            expires_on: SystemTime::now() + Duration::from_hours(1),
-            refresh_on: None,
-        })
+            SystemTime::now() + Duration::from_hours(1),
+        ))
     }
 }
 
@@ -50,11 +49,10 @@ struct Simple;
 impl TokenSource for Simple {
     fn fetch<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<AccessToken, CredentialError>> {
         Box::pin(async {
-            Ok(AccessToken {
-                token: "simple".to_owned(),
-                expires_on: SystemTime::now() + Duration::from_hours(1),
-                refresh_on: None,
-            })
+            Ok(AccessToken::new(
+                "simple",
+                SystemTime::now() + Duration::from_hours(1),
+            ))
         })
     }
 }

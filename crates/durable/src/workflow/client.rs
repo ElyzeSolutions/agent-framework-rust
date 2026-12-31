@@ -215,15 +215,10 @@ impl WorkflowClient {
                 continue;
             }
             let shown = shown(&state);
-            found.extend(
-                shown
-                    .pending_requests
-                    .into_iter()
-                    .map(|request| RequestInfo {
-                        request_id: format!("{path}{}", request.request_id),
-                        ..request
-                    }),
-            );
+            found.extend(shown.pending_requests.into_iter().map(|mut request| {
+                request.request_id = format!("{path}{}", request.request_id);
+                request
+            }));
             for (executor, children) in shown.subworkflows {
                 for number in children.keys().filter_map(|number| number.parse().ok()) {
                     if let Some(child) = self.child(&state, &executor, number).await? {

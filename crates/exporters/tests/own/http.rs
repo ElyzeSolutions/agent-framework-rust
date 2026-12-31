@@ -232,6 +232,7 @@ async fn a_body_has_the_compression_of_the_program() {
                 plain.extend_from_slice(&body);
                 body.len()
             }
+            other => panic!("{other:?} is new"),
         };
         let request = ExportTraceServiceRequest::decode(&plain[..]).unwrap();
         assert_eq!(request.resource_spans.len(), 1);

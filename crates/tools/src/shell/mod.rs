@@ -30,7 +30,8 @@ pub use resolve::ShellCommand;
 pub use result::ShellResult;
 pub use session::{SessionOptions, ShellSession};
 
-/// The parts of the shells, for a program that makes its own one.
+/// The inside, for the tests and the other crates of this repository. They have no promise: each release can change or remove them.
+#[doc(hidden)]
 pub mod parts {
     pub use super::buffer::{OutputBuffer, TextBuffer, truncate_head_tail};
     pub use super::capture::{CaptureOptions, Captured, capture};

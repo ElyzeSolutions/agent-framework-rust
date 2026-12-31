@@ -20,10 +20,7 @@ fn builder(fake: &Fake) -> CosmosCheckpointStorageBuilder {
 }
 
 fn owner(user: &str) -> Owner {
-    Owner {
-        tenant_id: "t".into(),
-        user_id: user.into(),
-    }
+    Owner::new("t", user)
 }
 
 fn checkpoint(workflow: &str, id: &str) -> WorkflowCheckpoint {
@@ -72,10 +69,7 @@ async fn another_person_never_sees_a_checkpoint() {
     assert_eq!(secret_of(&ann).await, "of ann");
 
     // Another tenant with the same name of a person is another person.
-    let other = Owner {
-        tenant_id: "t2".into(),
-        user_id: "ann".into(),
-    };
+    let other = Owner::new("t2", "ann");
     let other = ann.for_owner(other).unwrap();
     other.load("cp-1").await.unwrap_err();
 

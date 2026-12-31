@@ -106,10 +106,7 @@ fn the_text_of_a_failure_is_hidden_and_the_printed_text_is_not() {
     let report = |stderr: &str| {
         let mut result = raised(stderr);
         result.stdout = "a\r\nb".to_owned();
-        Report {
-            result,
-            files: Ok(Vec::new()),
-        }
+        Report::new(result, Ok(Vec::new()))
     };
     let hidden = contents(report("secret"), false, 100);
     assert_eq!((texts(&hidden), details(&hidden)), (vec!["a\nb"], None));
@@ -125,7 +122,7 @@ fn printed_errors_of_a_good_run_come_after_the_files() {
     let mut result = said("out");
     result.stderr = "warning".to_owned();
     let files = Ok(vec!["file".into()]);
-    let answer = contents(Report { result, files }, false, 100);
+    let answer = contents(Report::new(result, files), false, 100);
     assert_eq!(texts(&answer), ["out", "file", "warning"]);
     assert_eq!(errors(&answer).len(), 0);
 }

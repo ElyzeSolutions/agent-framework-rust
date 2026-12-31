@@ -20,6 +20,7 @@ use crate::workflow::{Action, Asking, Call, Step};
 
 /// What a workflow asks the outside. Answer it with an [`ExternalInputResponse`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ExternalInputRequest {
     /// The id of the question. The run of the workflow uses the same one.
     pub request_id: String,

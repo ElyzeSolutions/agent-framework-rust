@@ -29,6 +29,7 @@ use crate::run::Runner;
 
 /// Who sits at the screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum Mode {
     /// A developer: errors come with their texts, and entities can be loaded again and deployed.
     #[default]

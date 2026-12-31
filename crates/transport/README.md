@@ -16,6 +16,15 @@ fn credential() -> impl TokenCredential {
 
 - `reqwest`: `HttpTransport`, which sends with `reqwest` and TLS. On by default.
 
+## Crates of others
+
+Types of these crates are in the interface. Use them from here, then your program needs no second version. A new major version of one of
+them comes only with a new version of this package that can break your code.
+
+- `bytes` 1: `agent_framework_transport::bytes`.
+- `http` 1: `agent_framework_transport::http`.
+- `reqwest` 0.13: `agent_framework_transport::reqwest`, with the feature `reqwest`.
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

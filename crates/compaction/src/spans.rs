@@ -7,6 +7,7 @@ use crate::links::{LinkKind, Links, call_type};
 
 /// Messages side by side that belong to one group. A group can have several spans.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Span {
     /// The id of the group.
     pub group_id: String,

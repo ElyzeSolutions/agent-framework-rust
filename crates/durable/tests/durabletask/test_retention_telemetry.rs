@@ -97,6 +97,7 @@ impl Reader {
                     AttributeValue::Text(text) => json!(text),
                     AttributeValue::Flag(flag) => json!(flag),
                     AttributeValue::Number(number) => json!(number),
+                    other => panic!("{other:?} is new"),
                 };
                 ((*name).to_owned(), value)
             });

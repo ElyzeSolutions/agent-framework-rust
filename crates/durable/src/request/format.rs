@@ -23,6 +23,8 @@ pub(crate) fn write(format: &ResponseFormat) -> Value {
             "description": schema.description,
         }),
         ResponseFormat::Other(format) => json!({KIND: "other", "format": format}),
+        // The reader refuses it.
+        _ => json!({KIND: "unknown"}),
     }
 }
 

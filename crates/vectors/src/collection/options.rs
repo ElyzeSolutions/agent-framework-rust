@@ -12,6 +12,7 @@ use crate::store::{Order, SearchMode};
 
 /// Which vectors the framework makes in an upsert.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum Generate {
     /// All. The vector field of a record holds the text for it, see [`Vector::source`].
     #[default]
@@ -24,6 +25,7 @@ pub enum Generate {
 
 /// The options for the embedding client.
 #[derive(Debug, Clone, PartialEq, Default)]
+#[non_exhaustive]
 pub enum EmbeddingChoice {
     /// The client decides.
     #[default]

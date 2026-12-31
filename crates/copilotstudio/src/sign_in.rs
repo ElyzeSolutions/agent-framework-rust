@@ -18,6 +18,7 @@ pub type SignInError = Box<dyn StdError + Send + Sync>;
 
 /// The app for which a person signs in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SignInApp<'a> {
     /// The id of the app registration.
     pub client_id: &'a str,
@@ -27,6 +28,24 @@ pub struct SignInApp<'a> {
     pub scopes: &'a [String],
     /// The person whose token it must be. Without a name, each person can sign in.
     pub username: Option<&'a str>,
+}
+
+impl<'a> SignInApp<'a> {
+    /// The app for a sign-in.
+    #[must_use]
+    pub fn new(
+        client_id: &'a str,
+        authority: &'a str,
+        scopes: &'a [String],
+        username: Option<&'a str>,
+    ) -> Self {
+        Self {
+            client_id,
+            authority,
+            scopes,
+            username,
+        }
+    }
 }
 
 /// A person who signed in before.

@@ -9,6 +9,7 @@ use crate::{PartitionKey, Query};
 /// With an owner the partition key has three levels: tenant, user, and then the session or the workflow. So an id of another person
 /// finds nothing, also when somebody guesses it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Owner {
     /// The tenant.
     pub tenant_id: String,
@@ -17,6 +18,15 @@ pub struct Owner {
 }
 
 impl Owner {
+    /// The person of a tenant.
+    #[must_use]
+    pub fn new(tenant_id: impl Into<String>, user_id: impl Into<String>) -> Self {
+        Self {
+            tenant_id: tenant_id.into(),
+            user_id: user_id.into(),
+        }
+    }
+
     /// The end of a condition that only the documents of this owner fulfil.
     pub(crate) const FILTER: &str = " AND c.tenant_id = @tenant_id AND c.user_id = @user_id";
 

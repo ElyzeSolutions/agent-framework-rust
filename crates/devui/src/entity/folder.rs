@@ -10,11 +10,20 @@ use super::{Entity, EntityKind, Variable};
 
 /// What a file says about itself, before somebody uses it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Look {
     /// Agent or workflow.
     pub kind: EntityKind,
     /// The variables of the environment that it reads.
     pub variables: Vec<Variable>,
+}
+
+impl Look {
+    /// What a file says about itself.
+    #[must_use]
+    pub fn new(kind: EntityKind, variables: Vec<Variable>) -> Self {
+        Self { kind, variables }
+    }
 }
 
 /// Turns a file of the folder into an entity.
@@ -48,6 +57,7 @@ pub(crate) fn env_file(folder: &Path) -> Option<PathBuf> {
 
 /// An entity that somebody can load.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FoundEntity {
     /// The name of its folder, or of its file without the ending.
     pub id: String,

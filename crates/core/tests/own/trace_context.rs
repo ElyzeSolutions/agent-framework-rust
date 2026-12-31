@@ -6,8 +6,7 @@ const TRACE: u128 = 0x4bf9_2f35_77b3_4da6_a3ce_929d_0e0e_4736;
 const SPAN: u64 = 0x00f0_67aa_0ba9_02b7;
 
 fn read(text: &str) -> Option<(u128, u64, bool)> {
-    let traceparent = text.to_owned();
-    TraceContext { traceparent }.ids()
+    TraceContext::from_header(text).ids()
 }
 
 #[test]

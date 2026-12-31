@@ -7,6 +7,7 @@ use crate::shell::quote::{quote_posix, quote_powershell};
 
 /// The language of a shell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Dialect {
     /// A shell such as `sh`, `bash` or `dash`.
     Posix,

@@ -62,10 +62,7 @@ async fn test_matches_glob_is_case_insensitive_and_optional() {
 fn test_file_search_match_round_trips() {
     let raw = json!({"line_number": 3, "line": "error: boom"});
     let value: FileMatch = serde_json::from_value(raw.clone()).unwrap();
-    let same = FileMatch {
-        line_number: 3,
-        line: "error: boom".to_owned(),
-    };
+    let same = FileMatch::new(3, "error: boom");
     assert_eq!(value, same);
     assert_eq!(serde_json::to_value(&value).unwrap(), raw);
     assert!(format!("{value:?}").starts_with("FileMatch"));
@@ -94,10 +91,7 @@ fn test_file_search_result_round_trips() {
     let result: FileSearchResult = serde_json::from_value(raw.clone()).unwrap();
     assert_eq!(result.file_name, "notes.md");
     assert_eq!(result.snippet, "hello error world");
-    let line = FileMatch {
-        line_number: 2,
-        line: "error one".to_owned(),
-    };
+    let line = FileMatch::new(2, "error one");
     assert_eq!(result.matching_lines, [line]);
     assert_eq!(serde_json::to_value(&result).unwrap(), raw);
 

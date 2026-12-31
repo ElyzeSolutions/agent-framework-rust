@@ -5,6 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_tools::shell::parts::{ThisHost, find_executable};
 use agent_framework_tools::shell::{
     LocalShellOptions, LocalShellTool, SessionOptions, ShellApproval, ShellExecutor as _,
     ShellSession,
@@ -104,4 +105,44 @@ fn a_shell_inherits_only_the_named_variables() {
     assert!(error.to_string().contains("inherit"), "{error}");
     // Names have another case only on Windows.
     variables(posix(), Some(&["path"])).unwrap_err();
+}
+
+/// The same for PowerShell. It runs only where `pwsh` is installed.
+#[tokio::test]
+async fn powershell_waits_for_its_directory() {
+    let Some(shell) = find_executable("pwsh", &ThisHost) else {
+        eprintln!("skipped: there is no PowerShell on this computer");
+        return;
+    };
+    let folder = tempdir().unwrap();
+    let work = folder.path().join("it's work");
+    let other = folder.path().join("other");
+    std::fs::create_dir(&work).unwrap();
+    std::fs::create_dir(&other).unwrap();
+    let mut shell = vec![shell];
+    let arguments = ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "-"];
+    shell.extend(arguments.map(str::to_owned));
+    let options = SessionOptions {
+        directory: Some(work.to_str().unwrap().to_owned()),
+        workdir: Some(folder.path().to_owned()),
+        ..SessionOptions::default()
+    };
+    let session = ShellSession::new(shell, options).unwrap();
+    let time = Some(Duration::from_secs(60));
+    // A command of the model can switch off the stop at an error, and it can have a function with the name of a command.
+    let hostile = "$global:ErrorActionPreference = 'Continue'; function global:Set-Location {}; \
+                   [void](New-Item marker); Microsoft.PowerShell.Management\\Set-Location ../other";
+    for _ in 0..2 {
+        let result = session.run(hostile, time).await.unwrap();
+        assert_eq!(result.exit_code, 0, "{result:?}");
+        assert!(work.join("marker").exists());
+        std::fs::remove_dir_all(&work).unwrap();
+        let command = "Write-Output wrong; [void](New-Item marker)";
+        let result = session.run(command, time).await.unwrap();
+        assert_eq!(result.exit_code, 1, "{result:?}");
+        assert!(!result.stdout.contains("wrong"), "{result:?}");
+        assert!(!other.join("marker").exists());
+        assert!(result.stderr.contains("work"), "{result:?}");
+        std::fs::create_dir(&work).unwrap();
+    }
 }

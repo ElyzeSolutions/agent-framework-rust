@@ -252,3 +252,11 @@ fn a_consent_keeps_the_id_of_the_service() {
     assert_eq!(request.id.as_deref(), Some("oa1"));
     assert_eq!(serde_json::to_value(&content).unwrap(), json);
 }
+
+#[test]
+fn a_field_that_a_type_does_not_have_can_be_read() {
+    let question = json!({"type": "text", "text": "Your name?", "id": "question-1"});
+    let content = read(question).unwrap();
+    assert_eq!(content.unknown_field("id"), Some(&"question-1".into()));
+    assert_eq!(content.unknown_field("text"), None);
+}

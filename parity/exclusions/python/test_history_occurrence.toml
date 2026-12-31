@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "Python looks for the place of the history in the compactions of an agent. Here the program names it, so nothing can be ambiguous."
+tests = [
+  "durabletask/tests/test_history_occurrence.py::test_ambiguous_injected_history_sources_reject_without_reconfiguring_the_agent",
+]

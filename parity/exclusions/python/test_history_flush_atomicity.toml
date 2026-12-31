@@ -1,0 +1,20 @@
+[[exclude]]
+reason = "A step inside of the Python history provider fails here. In this version one call saves all messages of a turn or changes nothing, and other tests check that."
+tests = [
+  "durabletask/tests/test_history_flush_atomicity.py::test_flush_late_annotation_failure_restores_split_entries_and_stale_buffer",
+  "durabletask/tests/test_history_flush_atomicity.py::test_failure_after_complete_reconciliation_restores_hidden_links_exclusions_and_positions",
+  "durabletask/tests/test_history_flush_atomicity.py::test_cancelled_annotation_copy_rolls_back_and_preserves_successful_earlier_input_save",
+  "durabletask/tests/test_history_flush_atomicity.py::test_integrated_prune_failure_restores_actual_removed_objects_and_truncation",
+]
+
+[[exclude]]
+reason = "The properties of a message are JSON by their type in this version, so a value that is no JSON cannot be there."
+tests = [
+  "durabletask/tests/test_history_flush_atomicity.py::test_actual_written_annotations_require_strict_json",
+]
+
+[[exclude]]
+reason = "It counts how often Python reads its own objects."
+tests = [
+  "durabletask/tests/test_history_flush_atomicity.py::test_normal_flush_keeps_linear_visits_and_avoids_canonical_or_opaque_payload_copies",
+]

@@ -974,7 +974,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The agent gets the whole message with its files. Python passes on only the text.
 - The program can keep callers apart. Then each one sees only its own tasks and conversations. The idea comes from the .NET version.
   The pages of a list are made of the tasks of the caller alone. In .NET an empty page with a mark for the next one tells that others
-  have tasks. For a list without a conversation, all pages of the store are read.
+  have tasks. The ready store and each `OwnedTaskStore` read only the tasks of the caller for a list, so its costs do not depend on the
+  tasks of the others. For another store and a list without a conversation, all pages of the store are read.
 - Runs in one conversation with a session store wait for each other, so no run deletes the messages of the other one.
 - A run that the caller cancels, or that nobody reads any more in the mode without tasks, stops the agent. Its session is still saved.
 - A slow reader gets the whole answer, and so does a caller who waits for an answer with many messages. The SDK alone gives an error
@@ -984,6 +985,13 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - The skills of a card are only the ones that the program names. Python takes them from the providers of the agent.
 - A schema with references is followed to find the types of an input.
+- The types of a workflow have names and no JSON schema. A text has the mode `text`, a list of numbers has `application/octet-stream`
+  and `application/json`, and each other type has `application/json`.
+- A workflow that ends with the answer of an agent has the output mode `text`. Python finds no mode for it.
+- A workflow that starts with messages of the framework gets no input mode, and a part never becomes such a message. A caller from
+  outside could else write a message of the system or the result of a tool.
+- The modes for the conversion come from the card, so there is no conversion with modes that nobody knows yet. In Python this is an error
+  at run time.
 
 ## Vector stores
 
@@ -1483,6 +1491,8 @@ framework, so a .NET program cannot read it.
 - `extra_body` of the agent and of the run are put together. In Python the one of the run replaces the other one.
 - The name of an agent is checked before a request.
 - The handle of a hosted agent comes from the options of the run, then from the program, then from the session.
+- A session has one run at a time, and the agent holds it itself. A second run is refused before the middleware of the agent runs and
+  before something is sent. In Python both runs go on, and the last one that ends writes its handle.
 - When the client knows the definition of the agent and the program gives some of its functions but not all, the missing ones are an error
   with their names.
 - `agent_endpoint`, `published` and the identity of a user (`HostedSession`) come from .NET. `Debug` says only that there is an identity.
@@ -1549,6 +1559,103 @@ framework, so a .NET program cannot read it.
 - `extra_parameters` cannot contain `input`.
 - Headers are not saved with the settings, because they can hold a secret. Python saves them.
 - Pictures go to `CohereEmbeddingClient::foundry()`.
+
+## Durable agents
+
+**The end of a conversation**
+
+- A durable conversation has no time to live, as in Python. In .NET it ends 14 days after its last turn. So a program that wants the same
+  sets `with_time_to_live(Duration::from_hours(14 * 24))`; without it each conversation stays in the scheduler for ever, until somebody
+  calls `reset` or `delete`.
+
+**A turn after a restart**
+
+- With a `Journal` a finished step of a turn never runs again. A tool that started and did not finish is not started again: the model
+  gets the answer that its result is unknown. Python and .NET start the whole turn again, with all its tools. A tool that can run two
+  times without harm says so with its kind.
+- The entity does not compare the prepared request of a second delivery with the one of the first delivery. The id of the turn decides.
+- A turn that is running keeps one thread for its item, because the SDK calls the code of an entity directly. A worker runs 100 items at
+  the same time by default.
+
+**The saved state**
+
+- A number that does not fit into 64 bits is a float, and a counter with a decimal point has the precision of a float: Python counts its
+  digits. A state with such a counter above 2^53 has another digest here, so its migration is refused.
+- The size of a state is the length of its compact JSON in UTF-8.
+- Retention removes the oldest groups and counts the bytes of each. A call with an open question to a person protects its group.
+- There is no setting for the retention of one provider and no common setting for all agents of a worker. Each agent has its own rules.
+- `Retention::default()` has no limit. `DurableAgent::new` sets the limit of the scheduler, because a larger state cannot be saved.
+- An empty object as the saved state is a new conversation.
+- Fields of a message that this version does not know stay in the state, and the details of an error that are not a text are kept as JSON.
+- The time of the last eviction never goes back, also when the clock of the worker does.
+- Structured details of an error are JSON text for the model.
+- A saved list with one content that has no list around it is read as one content. A content with the name `unknown` that another
+  program wrote stays closed: its data is there, and nobody reads it as a call or a text.
+- A counter below the smallest float, such as `1e-9999`, reads as 0.
+- There is one format of a state. Python has a register for formats of other programs, with their own checks and conversions.
+
+**Conversations of an older version**
+
+- `OldTurns` says what is known about the old turns: nothing, a proof, or that a late retry may run again. Python has two options, and
+  refuses the mixtures.
+- The caller of `Migration::apply` gives the time.
+- `requireKnownOutcomes` in the request of the operation `migrate` is only checked to be true or false. It is not possible to go on
+  without a proof there.
+- An entry of a kind that this version does not know stays in the state, and its content is not checked. An unreadable time of an old
+  entry is no time. A client gets `state_read_error` for a state with such an entry, as in Python.
+- Old conversations go on at their own address only with `AddressVersion::V2`, so that new ones never get an old address.
+
+**The history**
+
+- During a turn the session of the framework holds the messages, and the state is written at the end. Python replaces the provider of the
+  agent by its own one. A program that keeps the messages itself says so with `HistoryMode`, and nothing is exchanged behind its back.
+- For a compaction before a run, the program registers its history before the compaction.
+- A history of the program under the usual key `in_memory` goes into the conversation of the state.
+- The history of the conversation is the first provider, as in version 1.29 of Python. So a compaction after a run sees the turn before
+  it, and the turn that just ended comes with the next one.
+- When the model fails after a tool ran, the result of the tool is in the session and not yet in the conversation. The next turn sends it
+  one time and saves it then. Python writes it when the turn fails.
+- An agent that does not know who keeps its conversation, such as a remote one, keeps the id of its service. Python hides the id.
+- One turn is one entry for the request and one for the answer, also when the agent called tools in between.
+- The reasoning of the model stays as long as a call that belongs to it is open.
+- A message with an id that another message has goes to the end of the conversation.
+- When the service keeps the conversation, its id is only replaced, never removed. A provider that changes the id does so for good.
+- A write-only copy of the conversation in the state also has the turns that the service keeps.
+
+**Messages that a sender gives again**
+
+- A message counts as taken only after a model call that had it ended. After a turn that failed, the ones that no model call had can come
+  again. A store of the program cannot say that it took only a part of the messages, so with such a store none of a failed turn counts.
+- After a turn that failed, the messages in the conversation of the service count as taken. When middleware failed so early that the next
+  turn goes on from an older answer, the ones after that answer can come again. Python counts them all, and the model never sees them.
+- The name of a message does not count `hosted: false` of a call, because older senders do not write the field. A newer version of Python
+  writes it, so it gives such a message another name.
+
+**The caller**
+
+- An agent of `DurableClient` can stream: the answer comes in one part at the end. Python refuses it.
+- A plain `Session` gets the address of its durable conversation, so the next run goes on with it. Python takes a new conversation for each
+  run without a durable session. A session of another agent is an error, as in .NET.
+- A picture, a file or a decision about a call travels to the agent with the request. Python takes only the text.
+- Tools, middleware, limits, a compaction and late messages belong to the worker. A caller that gives one of them gets an error, because it
+  would have no effect. When tools are switched off, the choice for the model is `none`, and a call of the model is refused.
+- The caller looks after 50 ms, then less often up to every 3 s, for at most 30 s. .NET has the same steps, and Python the same limit.
+- The format of an answer travels as a JSON schema. A name of a Python class there is an error. The entity reads the value from the text
+  of the model, and the caller gets the JSON value and reads it into its own type.
+- An answer with an open question to a person is never a wrong form.
+- An unreadable time of an answer gives no time.
+- `EnableToolNames` of .NET is not there.
+- The names of entities have small letters, because the scheduler makes them small. An agent `Writer` is the entity `dafx-writer`.
+
+**Decisions of a person in an orchestration**
+
+- The id of an open request has the id of its turn, `turn/content`. So a late decision cannot answer the question of another turn.
+
+**Private data**
+
+- An error of an address, a state or an answer does not show its value. The log has the kind of an error and the id of the turn, never the
+  text.
+- The code of a failed turn is the kind of the error in Rust, for example `ChatClient`, not the name of a Python class.
 
 ## Agents and workflows from YAML
 
@@ -1629,3 +1736,46 @@ framework, so a .NET program cannot read it.
 - One limit counts for a body and for an event of an MCP server, 16 MiB without a setting. .NET has 4 MiB for an event.
 - A dropped call ends its MCP session in the background.
 - The error of a tool of the program has no name of a class in front. The log has only the names of the action and of the tool.
+
+## Azure Functions
+
+**The app**
+
+- The program is a custom handler: the Functions host starts it and sends it each trigger. `write_functions` writes the `function.json`
+  files before a deployment, and `host_json` makes a `host.json`. This one lets the scheduler send only the work that the app can do.
+- A body of an unknown length does not arrive, because the host does not give it to a custom handler. The answer is
+  "Message is required".
+- When the host sends work of the scheduler without its history or state, the app asks for all of it. It never starts a conversation
+  again from nothing.
+- A program that stops gives its unfinished work back to the scheduler.
+- There is no mode for the deployment. `address_version` says which addresses new conversations get. The app goes on with the
+  conversations of an older program when its agents have `with_old_sessions` or `with_old_proofs`.
+- A name of an agent with a sign that has a meaning in a route or an address is an error. So are two functions that differ only in
+  their case or in signs that the host does not know.
+
+**A request to an agent**
+
+- When the time of the caller is over, the status is 202 and not 500. The agent is still at work, and a caller that sends the request
+  again would make it work twice.
+- A caller can give a `correlationId`. With the same one in the same conversation it gets the first answer, and the agent does not
+  run again.
+- The only role of a caller is `user`. Another one is an error with the status 400.
+- An id of a conversation has at most 256 characters and no control characters. A body is at most 1 MiB, else the status is 413. The
+  program can change this limit.
+- An error about two different ids names the places and not the ids.
+- When the scheduler cannot be reached the status is 503, without the text of the error.
+- A blank message in JSON is refused, as a blank text is.
+- `agentResponse` is also there for answers of older states.
+- An entity without a saved text has no answer yet. In Python this is an error.
+
+**Addresses and logs**
+
+- Names and ids have an escape for each sign that has another meaning in an address.
+- `host.json` can start with the mark that some editors write.
+- The key of the function and the admin key are never in a log, an error or a `Debug` text.
+
+**MCP**
+
+- When the time is over, the error says that the agent is still at work.
+
+Workflows are not in the app yet.

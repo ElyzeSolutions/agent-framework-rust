@@ -1,0 +1,8 @@
+[[exclude]]
+reason = "Python must know if an older deployment is at the same scheduler, and asks for it with a mode. Here two settings with safe defaults say which generation of addresses the app writes and serves."
+tests = [
+  "azurefunctions/tests/test_runtime_host_boundaries_af.py::test_app_constructor_requires_explicit_deployment_strategy_when_env_missing",
+  "azurefunctions/tests/test_runtime_host_boundaries_af.py::test_app_constructor_rejects_invalid_deployment_mode_values",
+  "azurefunctions/tests/test_runtime_host_boundaries_af.py::test_app_constructor_accepts_explicit_isolated_v2_without_env",
+  "azurefunctions/tests/test_runtime_host_boundaries_af.py::test_app_constructor_rejects_invalid_deployment_environment",
+]

@@ -1,0 +1,8 @@
+[[exclude]]
+reason = "The test starts a Python sample in a Functions host with a key for a real model."
+tests = [
+  "azurefunctions/tests/integration_tests/test_14_conversation_compaction.py::TestSampleConversationCompaction::test_health_check",
+  "azurefunctions/tests/integration_tests/test_14_conversation_compaction.py::TestSampleConversationCompaction::test_recent_context_survives_compaction",
+  "azurefunctions/tests/integration_tests/test_14_conversation_compaction.py::TestSampleConversationCompaction::test_conversation_continues_across_turns",
+  "azurefunctions/tests/integration_tests/test_14_conversation_compaction.py::TestSampleConversationCompaction::test_local_transcript_count_is_separate_from_the_original_response_payload",
+]

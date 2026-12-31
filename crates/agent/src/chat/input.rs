@@ -1,5 +1,7 @@
 //! The messages of a run: the history, what a failed run left, and the input.
 
+use std::collections::HashSet;
+
 use agent_framework_core::transcript::{Entry, MessageList, Origin};
 use agent_framework_core::types::{Message, Result, Role};
 use agent_framework_core::{Session, Turn};
@@ -34,6 +36,20 @@ pub(super) fn conversation(
     Ok(list)
 }
 
+/// The messages without the ids that only they have. A store can give an id to a message that had none, and it is the same message.
+fn with_shared_ids(messages: &[Message], others: &[Message]) -> Vec<Message> {
+    let ids: HashSet<_> = others
+        .iter()
+        .filter_map(|one| one.message_id.as_deref())
+        .collect();
+    let mut messages = messages.to_vec();
+    for message in &mut messages {
+        let is_shared = |id: &mut String| ids.contains(id.as_str());
+        message.message_id.take_if(|id| !is_shared(id));
+    }
+    messages
+}
+
 /// A history can have a part of these messages, or all of them with the answer behind them: a save can work and say that it failed.
 fn add_left(
     list: &mut MessageList,
@@ -44,6 +60,7 @@ fn add_left(
     let is_history = |id: &str| providers.histories().any(|known| known.store.id() == id);
     let loaded = turn.context().iter().filter(|(id, _)| is_history(id));
     let loaded: Vec<Message> = loaded.flat_map(|(_, messages)| messages.clone()).collect();
+    let loaded = with_shared_ids(&loaded, &start.left);
     let stored = Stored::of(&loaded);
     start.forget_stored(&turn.session, |message| stored.has_results(message))?;
     let left = new_messages(&loaded, stored.behind(&start.left)).iter();

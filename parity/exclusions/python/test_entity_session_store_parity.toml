@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "A session is always the one type of the framework, and its values are always valid JSON. An agent cannot make a session of its own class."
+tests = [
+  "durabletask/tests/test_entity_session_store_parity.py::test_factory_session_and_shallow_state_merge_survive_cold_restore",
+  "durabletask/tests/test_entity_session_store_parity.py::test_json_compatible_custom_serializer_does_not_require_deepcopy_support",
+  "durabletask/tests/test_entity_session_store_parity.py::test_custom_session_payload_remains_strict_json_before_normalization",
+]

@@ -5,11 +5,11 @@
 //!
 //! This knowledge cleans the conversation. It never allows a call.
 
-use std::cmp::Reverse;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 
 use agent_framework_core::types::{Content, ContentKind, Message, Role};
 
+use super::open_calls::OpenCalls;
 use super::state::{call_in, request_id};
 use crate::contents::{id_of, is_hosted_approval, is_hosted_call};
 
@@ -17,7 +17,7 @@ use crate::contents::{id_of, is_hosted_approval, is_hosted_call};
 pub(crate) type Place = (usize, usize);
 
 /// Who answers a call.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Kind {
     /// The loop.
     Plain,
@@ -38,16 +38,16 @@ pub(crate) struct Occurrence<'a> {
     pub(crate) call_id: &'a str,
     /// The batch of pauses. A batch can have more than one message.
     pub(crate) batch: Option<usize>,
-    turn: usize,
+    pub(super) turn: usize,
     /// The service runs the call.
-    is_hosted: bool,
+    pub(super) is_hosted: bool,
     pub(crate) calls: Vec<Place>,
     pub(crate) requests: Vec<Place>,
     pub(crate) responses: Vec<Place>,
     /// The first one closes the call. The others are copies.
     pub(crate) results: Vec<Place>,
     /// The last request has a decision.
-    is_decided: bool,
+    pub(super) is_decided: bool,
     pub(crate) is_closed: bool,
 }
 
@@ -61,8 +61,8 @@ pub(crate) struct Correlation<'a> {
     by_id: HashMap<&'a str, usize>,
     /// The latest call with a request id.
     by_request: HashMap<&'a str, usize>,
-    /// The calls without a result for each `call_id`. The first one gets the next result without an id.
-    open: HashMap<&'a str, BTreeSet<Rank>>,
+    /// The calls without a result. The first one gets the next result without an id.
+    open: OpenCalls<'a>,
     last_closed: HashMap<&'a str, usize>,
     batch: Option<usize>,
     batches: usize,
@@ -70,9 +70,6 @@ pub(crate) struct Correlation<'a> {
     turn: usize,
     has_answer: bool,
 }
-
-/// The newest calls first, then the calls of the host, then the calls that may have run.
-type Rank = (Reverse<usize>, u8, usize);
 
 /// Reads a conversation from its first message to its last one.
 pub(crate) fn correlate<'a>(messages: impl IntoIterator<Item = &'a Message>) -> Correlation<'a> {
@@ -151,20 +148,22 @@ impl<'a> Correlation<'a> {
         }
         let batch = (kind == Kind::Host).then(|| self.current_batch());
         let index = self.add(kind, id, &body.call_id, batch);
-        if let Some(call) = self.occurrences.get_mut(index) {
+        self.change(index, |call| {
             call.is_hosted = is_hosted_call(content);
             call.calls.push(place);
-        }
+        });
     }
 
     /// A pause of a tool that a person had approved is the end of this approval.
     fn close_decided(&mut self, call_id: &'a str, id: Option<&str>) {
-        let decided = self.open.get(call_id).into_iter().flatten();
-        let mut decided = decided.map(|(_, _, index)| *index).filter(|index| {
-            let call = self.occurrences.get(*index);
-            call.is_some_and(|call| call.is_decided && (id.is_none() || call.id == id))
-        });
-        if let Some(index) = decided.next() {
+        let decided = match id {
+            Some(id) => self.by_id.get(id).copied().filter(|index| {
+                let call = self.occurrences.get(*index);
+                call.is_some_and(|call| call.is_decided && call.call_id == call_id)
+            }),
+            None => self.open.first(call_id, |class| class.is_decided),
+        };
+        if let Some(index) = decided {
             self.close(index);
         }
     }
@@ -204,10 +203,8 @@ impl<'a> Correlation<'a> {
     /// The newest open call without a request. A request without a framework id can only belong to it.
     /// A request of the service belongs to a call of the service.
     fn newest_plain(&self, call_id: &str, is_hosted: bool) -> Option<usize> {
-        let mut open = self.open.get(call_id)?.iter().map(|(_, _, index)| *index);
-        open.find(|index| {
-            let call = self.occurrences.get(*index);
-            call.is_some_and(|call| call.kind == Kind::Plain && call.is_hosted == is_hosted)
+        self.open.first(call_id, |class| {
+            class.kind == Kind::Plain && class.is_hosted == is_hosted
         })
     }
 
@@ -258,11 +255,9 @@ impl<'a> Correlation<'a> {
 
     /// The call that a result without a match by id answers. A result with an id is not for a call of the host with another id.
     fn next_open(&self, call_id: &str, id: Option<&str>) -> Option<usize> {
-        let mut open = self.open.get(call_id)?.iter().filter(|(_, _, index)| {
-            let call = self.occurrences.get(*index);
-            call.is_some_and(|call| id.is_none() || call.kind != Kind::Host || call.id.is_none())
-        });
-        open.next().map(|(_, _, index)| *index)
+        self.open.first(call_id, |class| {
+            id.is_none() || class.kind != Kind::Host || !class.has_id
+        })
     }
 
     fn add(
@@ -290,10 +285,7 @@ impl<'a> Correlation<'a> {
             is_decided: false,
             is_closed: false,
         };
-        self.open
-            .entry(call_id)
-            .or_default()
-            .insert(rank(&call, index));
+        self.open.insert(&call, index);
         self.occurrences.push(call);
         if let Some(id) = id {
             self.by_id.insert(id, index);
@@ -306,14 +298,10 @@ impl<'a> Correlation<'a> {
         let Some(call) = self.occurrences.get_mut(index) else {
             return;
         };
-        let before = rank(call, index);
+        let is_open = self.open.remove(call, index);
         change(call);
-        let after = rank(call, index);
-        if before != after
-            && let Some(open) = self.open.get_mut(call.call_id)
-            && open.remove(&before)
-        {
-            open.insert(after);
+        if is_open {
+            self.open.insert(call, index);
         }
     }
 
@@ -324,10 +312,7 @@ impl<'a> Correlation<'a> {
         if std::mem::replace(&mut call.is_closed, true) {
             return;
         }
-        let rank = rank(call, index);
-        if let Some(open) = self.open.get_mut(call.call_id) {
-            open.remove(&rank);
-        }
+        self.open.remove(call, index);
         self.last_closed.insert(call.call_id, index);
     }
 
@@ -346,14 +331,4 @@ impl<'a> Correlation<'a> {
             self.batch = None;
         }
     }
-}
-
-fn rank(call: &Occurrence<'_>, index: usize) -> Rank {
-    let order = match call.kind {
-        Kind::Host => 0,
-        Kind::Plain => 1,
-        Kind::Approval | Kind::Hosted if call.is_decided => 1,
-        Kind::Approval | Kind::Hosted => 2,
-    };
-    (Reverse(call.turn), order, index)
 }

@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod events;
+mod hostile_input;
 mod injection;
 mod late_messages;
 mod later_turns;

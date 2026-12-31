@@ -20,6 +20,9 @@ use crate::drive::Out;
 use crate::fold::update;
 use crate::run::Run;
 
+/// The most characters of an id of the caller in the log.
+const LOGGED_ID: usize = 100;
+
 impl Run {
     /// Before the first model call: answers of a person and results of the caller.
     ///
@@ -199,12 +202,14 @@ impl Run {
 }
 
 fn warn_refused(id: &str, has_request: bool) {
+    // The caller wrote the id. A long one must not fill the log, and a line end in it must not look like a line of the log.
+    let id: String = id.chars().take(LOGGED_ID).collect();
     let outcome = if has_request {
         "the pending request was retained for retry"
     } else {
         "no pending approval request remains for it, because it was already answered or this session never issued it"
     };
     tracing::warn!(
-        "Ignored an approval response with id '{id}' because it did not match the active approval occurrence identity; {outcome}."
+        "Ignored an approval response with id {id:?} because it did not match the active approval occurrence identity; {outcome}."
     );
 }

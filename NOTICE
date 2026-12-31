@@ -13,6 +13,12 @@ agent-framework
   Two Python programs are unchanged: runner.py and validator.py in
   crates/tools/src/code_act/python
 
+agent-framework-durable-extension
+  https://github.com/microsoft/agent-framework-durable-extension
+  Revision f390260
+  Copyright (c) Microsoft Corporation. MIT License, licenses/agent-framework.txt
+  The saved states and cases in crates/durable/tests/data are unchanged
+
 dotnet/extensions, Microsoft.Extensions.AI
   https://github.com/dotnet/extensions
   Tag v11.0.1, revision 1e8c914

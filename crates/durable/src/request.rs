@@ -2,6 +2,8 @@
 
 mod format;
 
+pub(crate) use format::write as write_format;
+
 use std::fmt;
 
 use agent_framework_core::ResponseFormat;

@@ -11,7 +11,7 @@ use crate::invalid;
 /// Python writes the kind under this key, too.
 const KIND: &str = "__response_schema_type__";
 
-pub(super) fn write(format: &ResponseFormat) -> Value {
+pub(crate) fn write(format: &ResponseFormat) -> Value {
     match format {
         ResponseFormat::Text => json!({KIND: "text"}),
         ResponseFormat::JsonObject => json!({KIND: "json_object"}),

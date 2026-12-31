@@ -138,6 +138,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-security"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-core",
+ "agent-framework-rust-engine",
+ "agent-framework-rust-testkit",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "agent-framework-rust-skills"
 version = "0.1.0"
 dependencies = [

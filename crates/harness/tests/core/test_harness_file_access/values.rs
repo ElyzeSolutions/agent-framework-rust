@@ -17,7 +17,8 @@ fn test_normalize_relative_path_collapses_and_validates() {
         ("foo/bar.txt", "foo/bar.txt"),
         ("foo\\bar.txt", "foo/bar.txt"),
         ("foo//bar.txt", "foo/bar.txt"),
-        ("  foo/bar.txt  ", "foo/bar.txt"),
+        // Python takes the spaces away, and then it reads another file than the one with this name. .NET keeps them too.
+        ("  foo/bar.txt  ", "  foo/bar.txt  "),
     ];
     for (path, normal) in good {
         assert_eq!(normal_file(path).unwrap(), normal);

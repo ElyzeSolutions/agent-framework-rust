@@ -8,7 +8,7 @@ use a2a_client::middleware::CallInterceptor;
 use a2a_client::{A2AClient, Transport, TransportFactory};
 use agent_framework_agent::Providers;
 use agent_framework_core::types::Result;
-use agent_framework_core::{AgentInfo, ContextProvider};
+use agent_framework_core::{AgentInfo, ContextProvider, Settings};
 use uuid::Uuid;
 
 use super::agent::{A2AAgent, Parts};
@@ -201,7 +201,7 @@ impl A2AAgentBuilder {
         let providers = Providers::new(self.providers)?;
         let http = |given: Option<reqwest::Client>| match given {
             Some(http) => Ok(http),
-            None => http_client(self.timeouts),
+            None => http_client(self.timeouts, &Settings::default()),
         };
         let mut http_client = self.http;
         let mut card = self.card;

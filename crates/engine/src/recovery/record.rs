@@ -14,6 +14,7 @@ use super::digest::RequestKeys;
 use super::each_call::AcceptedAnswer;
 use super::open_batch::{self, OpenBatch, OpenCall};
 use super::settlement::{self, Input};
+use super::stopped::Unfinished;
 use crate::approvals::CallRef;
 use crate::batch::result::{self, NoResult};
 use crate::batch::{Ended, Slot};
@@ -36,24 +37,37 @@ pub(crate) struct Kept {
     answer: Option<Vec<Message>>,
     /// Late messages that are nowhere else. With a history of the program they wait for the first segment of this run. Else they wait
     /// until a request that has them is accepted.
-    late: Vec<Message>,
+    pub(super) late: Vec<Message>,
     /// The input has results of the caller that no accepted request has carried. The caller can send them again, so a request without
     /// them would leave their calls open.
     pub(crate) has_caller_results: bool,
+    /// Watches for an early end, when the program keeps stopped runs.
+    pub(super) unfinished: Option<Unfinished>,
 }
 
 impl Kept {
-    pub(crate) fn new(conversation: &Transcript, keys: RequestKeys) -> Self {
+    pub(crate) fn new(
+        conversation: &Transcript,
+        keys: RequestKeys,
+        unfinished: Option<Unfinished>,
+    ) -> Self {
         let entries = conversation.entries().iter();
         let input = entries.filter(|entry| entry.origin == Origin::Input);
         let input: Vec<_> = input.map(|entry| Arc::clone(&entry.message)).collect();
         let is_result = |content: &Content| content.as_function_result().is_some();
         let has_caller_results = crate::contents::all(&input).any(is_result);
-        Self {
-            input,
-            keys,
-            has_caller_results,
-            ..Self::default()
+        let mut kept = Self::default();
+        kept.input = input;
+        kept.keys = keys;
+        kept.has_caller_results = has_caller_results;
+        kept.unfinished = unfinished;
+        kept
+    }
+
+    /// Tells the watch for an early end about something that the run did.
+    pub(crate) fn watch(&mut self, tell: impl FnOnce(&mut Unfinished)) {
+        if let Some(unfinished) = &mut self.unfinished {
+            tell(unfinished);
         }
     }
 
@@ -82,7 +96,7 @@ impl Kept {
         contents.filter(|content| is_result(content))
     }
 
-    fn messages(&self) -> impl Iterator<Item = &Message> {
+    pub(super) fn messages(&self) -> impl Iterator<Item = &Message> {
         let input = self.input.iter().map(|message| &**message);
         self.waited.iter().chain(&self.waited_results).chain(input)
     }
@@ -172,6 +186,7 @@ impl Run {
             batch.request_keys = Some(Vec::new());
         }
         open_batch::open(session, batch);
+        self.kept.watch(Unfinished::recorded);
         if is_recorded {
             self.forget_taken()?;
         }
@@ -210,6 +225,7 @@ impl Run {
         };
         settlement::add(session, input, made)?;
         open_batch::remove(session);
+        self.kept.watch(Unfinished::recorded);
         // A batch that only waits has no result, and then the record does not have the late messages.
         if settlement::has_input(session)? {
             self.forget_taken()?;
@@ -239,6 +255,7 @@ impl Run {
             for message in &response.messages {
                 self.record_late(message)?;
             }
+            self.kept.watch(Unfinished::recorded);
         }
         Ok(())
     }

@@ -95,10 +95,123 @@ new = [
   "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::InvokingAsync_RedactsScopeAndMemoryTextInSearchLogsAsync",
   # foundry: an update is `POST {project}/memory_stores/{store}:update_memories`, and the answer 202 with an update id is a success. In Python the SDK does this, and the tests replace the SDK. The SDK also sends `?api-version=v1` and the header `Foundry-Features: MemoryStores=V1Preview`, and leaves out body fields without a value. The Rust test must check this too.
   "Memory/TestableAIProjectClientTests.cs::TestableAIProjectClientTests::UpdateMemoriesAsync_MatchesSdkRequestAsync",
+  # foundry: the calls of .NET around a memory store: delete all memories of a scope (a scope without memories is no error), and make the store when the project does not have it.
+  "Memory/TestableAIProjectClientTests.cs::TestableAIProjectClientTests::DeleteScopeAsync_MatchesSdkRequestAsync",
+  "Memory/TestableAIProjectClientTests.cs::TestableAIProjectClientTests::CreateMemoryStoreAsync_MatchesSdkRequestAsync",
+  "Memory/TestableAIProjectClientTests.cs::TestableAIProjectClientTests::GetMemoryStoreAsync_MatchesSdkRequestAsync",
+  # foundry: a program can wait until the store has learned from the last run of a session. Python has no call for that.
+  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_HonorsCancellationBeforePollingAsync",
+  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_PollsUntilSuccessfulThenClearsPendingUpdateAsync",
+  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_ReportsFailureAndKeepsPendingUpdateAsync",
+  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_WithoutPendingUpdateDoesNotPollAsync",
+  # foundry: memories without a text add no message. Python gives the model the heading with an empty line.
+  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::InvokingAsync_WhenSearchReturnsNoUsableMemories_ReturnsOnlyInputMessagesAsync",
   # foundry: an agent that is bound to an existing Foundry agent cannot be published as a new one. It is an error that names the needed client. In Python the type check in `to_prompt_agent` does this; its test uses a class that has nothing to do with Foundry.
   "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_FoundryChatClientInMode3_ThrowsInvalidOperationExceptionAsync",
+  # foundry: the definition of an agent that is in the project already comes from the project: the version that the program names, or the newest one.
+  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_Mode2_AgentRecord_ReturnsLatestVersionDefinitionAsync",
+  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_Mode2_AgentVersion_ReturnsCachedDefinitionAsync",
+  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_Mode2_PromptAgentOnly_FetchesLatestVersionAsync",
+  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_Mode2_PromptAgentOnly_PinnedVersion_FetchesPinnedVersionAsync",
+  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_Mode2_PromptAgentOnly_ServerReturnsError_PropagatesExceptionAsync",
+  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_Mode2_PromptAgentOnly_UnpinnedVersionKeyword_FetchesLatestAsync",
+  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_HonorsCancellationAsync",
+  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::BothExtensions_ProduceEquivalentDefinitions_ForEquivalentInputsAsync",
   # foundry: a published agent keeps the order of its tools, also with the function first and the hosted tool second. The Python test has only the other order, so code that puts all hosted tools first passes it.
   "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_ChatClientAgent_Mode1_MultipleToolsMixed_ConvertsAllInOrderAsync",
+  # foundry: a file that is no image is left out of the data of a run, and an empty text too. Python sends each file as an image.
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_OmitsNonImageAttachmentsAndEmptyText",
+  # foundry: a message with results of tools becomes one message for each result, and a missing result is an empty text.
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_ToolResultsOverrideTextAndNormalizeEmptyResult",
+  # foundry: the row of an item has a context and an expected output only if the item has them. The Python tests check only the schema.
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertEvalItem_WithContext_IncludesContextField",
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertEvalItem_WithoutContext_OmitsContextField",
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertEvalItem_WithoutExpectedOutput_OmitsGroundTruth",
+  # foundry: an evaluator that compares with an expected output, and an item without one: a warning in the log, as in Python, which has no test for it. .NET refuses the run.
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::FindMissingGroundTruthEvaluators_NoGroundTruth_ReturnsSimilarity",
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::FindMissingGroundTruthEvaluators_HasGroundTruth_ReturnsEmpty",
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::FindMissingGroundTruthEvaluators_NoGroundTruthEvaluators_ReturnsEmpty",
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::FindMissingGroundTruthEvaluators_IgnoresRubricRefs",
+  # foundry: the results of a run can have holes: no name, no id, no status, no text. What is there stays, and nothing is invented.
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateAsync_PartialSampleFieldsPreserveAvailableDetailsAsync",
+  # foundry: the results come in pages, with and without a cursor of the service. A question without a result gets no empty result (.NET adds one).
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateAsync_PartialPagedResults_PreservesDetailsAndPadsMissingItemAsync",
+  # foundry: a run that failed or was canceled: nobody asks for its items, and the text of `ensure_passed` has the run, the status and the reason. .NET gives an error at once; Python gives the results.
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateAsync_UnsuccessfulRun_ReportsStatusAndSkipsOutputFetchAsync",
+  # foundry: ids of responses go before ids of traces, and a run for traces has all of its filters.
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateTracesAsync_WithResponseOrTraceIds_SendsMatchingDataSourceAsync",
+  # foundry: a run for a target of the project asks until the run is complete, and its rows have the order of the questions.
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateFoundryTargetAsync_PollsUntilCompletedAndSendsQueriesInOrderAsync",
+  # foundry: a target without a question is an error before the first request. Python starts an empty run.
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateFoundryTargetAsync_InvalidTargetOrQueries_FailsBeforeSendingAsync",
+  # foundry: a time of zero between two questions, or as the limit, is refused.
+  "FoundryEvalsTests.cs::FoundryEvalsTests::Constructor_NonPositivePollingOptions_Throws",
+  # foundry: the parts of a rubric: a list that has no usable part does not hide the next list, a number can be an id, and a part that does not apply needs no score.
+  "FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_UnusableNestedScores_FallsBackToTopLevelScores",
+  "FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_NonApplicableDimension_KeepsNullScoreWhenMissing",
+  # foundry: an evaluator shows its name and its version, so a log can tell two versions of a rubric apart.
+  "FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_DescribesEvaluatorKindAndVersion",
+  # foundry: files of a project: POST openai/v1/files with a form, and DELETE openai/v1/files/{id}, for the project of a chat client and of an agent. Python has no function for it.
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_Mode1_UploadsViaProjectOpenAIClientAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_Mode2_UploadsViaProjectOpenAIClientAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_FileNotFound_ThrowsFileNotFoundExceptionAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteFileAsync_Mode1_CallsDeleteOnFileClientAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteFileAsync_Mode2_CallsDeleteOnFileClientAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteFileAsync_EmptyId_ThrowsArgumentExceptionAsync",
+  # foundry: vector stores of a project: upload, create, wait until the service has read the files, and delete the uploaded files when a later step fails.
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_UploadsThenCreates_WithFileIds_ReturnsVectorStoreAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_WithExpiresAfter_SerializesLastActiveAtAnchorAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_WithNullExpiresAfter_OmitsExpirationPolicyAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_PollsUntilStoreLeavesInProgress_Async",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_PollingTimeout_ThrowsTimeoutExceptionAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_MidUploadFailure_DeletesAlreadyUploadedFilesAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_MidUploadFailure_CleanupSwallowsDeleteErrorsAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteVectorStoreAsync_Mode1_CallsDeleteAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteVectorStoreAsync_Mode2_CallsDeleteAsync",
+  # foundry: the same files and vector stores, reached from an agent through its client and its project.
+  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::UploadFileAsync_Forwards_ToInnerFoundryChatClient_Async",
+  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::DeleteFileAsync_Forwards_ToInnerFoundryChatClient_Async",
+  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::CreateVectorStoreAsync_Forwards_ToInnerFoundryChatClient_Async",
+  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::DeleteVectorStoreAsync_Forwards_ToInnerFoundryChatClient_Async",
+  # foundry: the own address of an agent, as the portal shows it, gives the project and the name. Python has only the name of the agent and the address of the project.
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_StandardShape_Parses",
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_TrailingSlash_Parses",
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_UppercaseAgentsSegment_Parses",
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_SpecialCharsInName_Parses",
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_QueryAndFragmentStripped",
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_SovereignCloudHostNoApiPrefix_Parses",
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_MissingAgentsSegment_Throws",
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_WrongSuffix_Throws",
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_EmptyAgentName_Throws",
+  "FoundryChatClientTests.cs::FoundryChatClientTests::Mode3_AgentEndpoint_ParsesAgentNameFromUrl",
+  "FoundryChatClientTests.cs::FoundryChatClientTests::Mode3_AgentEndpoint_MaterializedAIProjectClient_TargetsParsedProjectRoot",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_Mode3_UploadsViaMaterializedProjectClientAsync",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentEndpoint_PopulatesNameAndIdFromSlugAndReusesProjectClient",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentEndpoint_ForwardsToolsToInnerChatOptions",
+  # foundry: a session of a hosted agent can have a user. Each model call of the session sends it in the header `x-ms-user-identity`, and a bad value stops the call.
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::CreateFoundryHostedAgentSessionAsync_PinsHostedConversationAndUserIdentityAsync",
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::CreateFoundryHostedAgentSessionAsync_WithoutBindings_LeavesAllEmptyAsync",
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::CreateFoundryHostedAgentSessionAsync_WhitespaceHostedId_ThrowsAsync",
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::CreateFoundryHostedAgentSessionAsync_WhitespaceUserIdentity_ThrowsAsync",
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::CreateFoundryHostedAgentSessionAsync_ProhibitedUserIdentityCharacter_ThrowsAsync",
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::UserIdentity_RoundTripsWithSessionSerializationAsync",
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::UserIdentityPolicy_Process_ProhibitedUserIdentityCharacter_Throws",
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::UserIdentity_SessionValueIsUsedAcrossRunsAsync",
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::UserIdentity_OmittedAfterParent_ClearsAsyncLocalScopeAsync",
+  # foundry: the browser tool that is no preview any more. Python has only the preview.
+  "FoundryAIToolTests.cs::FoundryAIToolTests::CreateBrowserAutomationTool_SerializesAsGaBrowserAutomationTool",
+  # foundry: an agent from a version that the program has read or published: its name, its version, its model, and an error that names each missing function. Python takes only the name and the version.
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentRecord_CreatesValidAgent",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentVersion_CreatesValidAgent",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentRecordAndAdditionalTools_WhenDefinitionHasNoTools_ShouldNotThrow",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_AdditionalAITools_WhenNotInTheDefinitionAreIgnored",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::CreateAIAgentAsync_WithResponseToolsInDefinition_CreatesAgentSuccessfullyAsync",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithFunctionToolsInDefinition_AcceptsDeclarativeFunctionAsync",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithPartialToolSet_ReportsAllMissingFunctionsAsync",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::ChatClientMetadata_WithDeclarativeAgentDefinition_SetsDefaultModelIdFromModel",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithServerHostedTools_AddsToolsToAgentOptions",
+  # foundry: an evaluation counts as used when it runs, and not when it is built.
+  "FoundryFeatureUsageActivationTests.cs::FoundryFeatureUsageActivationTests::FoundryEvals_FirstEvaluationMarksFeatureAsync",
 ]
 
 # The Python test with the same behavior.
@@ -126,12 +239,52 @@ new = [
 "FoundryChatClientTests.cs::FoundryChatClientTests::Mode2_PromptAgent_PopulatesAgentNameFromAgentReference" = "foundry/tests/foundry/test_foundry_agent.py::test_raw_foundry_agent_chat_client_init_with_agent_name"
 "FoundryChatClientTests.cs::FoundryChatClientTests::Mode2_PromptAgent_ThrowsOnNullAgentReference" = "foundry/tests/foundry/test_foundry_agent.py::test_raw_foundry_agent_chat_client_init_requires_agent_name"
 "FoundryChatClientTests.cs::FoundryChatClientTests::Register_FeatureUsagePolicy_ForAgentEndpointDefaultTransport" = "foundry/tests/foundry/test_foundry_agent.py::test_raw_foundry_agent_chat_client_creates_project_client_with_feature_policy"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildItemSchema_Default_HasQueryResponseAndConversationFields" = "foundry/tests/test_foundry_evals.py::TestBuildItemSchema::test_without_context"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildItemSchema_WithContext_IncludesContextProperty" = "foundry/tests/test_foundry_evals.py::TestBuildItemSchema::test_with_context"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildItemSchema_WithGroundTruth_IncludesGroundTruthProperty" = "foundry/tests/test_foundry_evals.py::TestBuildItemSchema::test_with_ground_truth"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildItemSchema_WithTools_IncludesToolDefinitionsProperty" = "foundry/tests/test_foundry_evals.py::TestBuildItemSchema::test_with_tools"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildItemSchema_WithoutGroundTruth_OmitsGroundTruthProperty" = "foundry/tests/test_foundry_evals.py::TestBuildItemSchema::test_without_context"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_AgentEvaluator_UsesConversationArrayMapping" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_agent_evaluators_use_message_arrays"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_GroundednessEvaluator_IncludesContext" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_with_data_mapping"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_MixedSpecs_PreservesOrder" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_generated_evaluator_ref_mixed_with_builtins"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_NonGroundTruthEvaluator_OmitsGroundTruth" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_with_data_mapping"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_QualityEvaluator_UsesStringDataMapping" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_with_data_mapping"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_RubricRefWithTools_IncludesToolDefinitions" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_generated_evaluator_ref_tool_definitions_added"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_SimilarityEvaluator_IncludesGroundTruth" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_similarity_includes_ground_truth"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_ToolEvaluator_IncludesToolDefinitions" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_tool_evaluator_includes_tool_definitions"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_WithRubricRef_EmitsAzureAiEvaluatorWithVersion" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_generated_evaluator_ref_pinned_version"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_WithVersionlessRubricRef_OmitsVersionField" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_generated_evaluator_ref_unpinned_warns"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::BuildTestingCriteria_WithoutDataMapping_OmitsMappingField" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_without_data_mapping"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertEvalItem_BasicItem_HasQueryAndResponse" = "foundry/tests/test_foundry_evals.py::TestEvaluateAgentWithResponses::test_fallback_to_dataset_with_query"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertEvalItem_WithExpectedOutput_PopulatesGroundTruth" = "foundry/tests/test_foundry_evals.py::TestFoundryEvals::test_evaluate_ground_truth_in_dataset"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_DataContent_ProducesInputImage" = "foundry/tests/test_foundry_evals.py::TestConvertMessage::test_user_image_from_data"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_EmptyContent_ProducesEmptyTextFallback" = "foundry/tests/test_foundry_evals.py::TestConvertMessage::test_empty_message"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_FunctionCall_ProducesToolCallContent" = "foundry/tests/test_foundry_evals.py::TestConvertMessage::test_assistant_with_tool_call"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_FunctionResults_FanOutToSeparateMessages" = "foundry/tests/test_foundry_evals.py::TestConvertMessage::test_multiple_tool_results"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_ImageUri_ProducesInputImage" = "foundry/tests/test_foundry_evals.py::TestConvertMessage::test_user_image_from_uri"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_MixedContent_ProducesAllContentTypes" = "foundry/tests/test_foundry_evals.py::TestConvertMessage::test_mixed_text_and_image"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_PlainText_ProducesTextContent" = "foundry/tests/test_foundry_evals.py::TestConvertMessage::test_user_text_message"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ResolveEvaluator_AgentEvaluators_ResolveCorrectly" = "foundry/tests/test_foundry_evals.py::TestEvaluators::test_constants_resolve"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ResolveEvaluator_FullyQualifiedName_ReturnsSame" = "foundry/tests/test_foundry_evals.py::TestResolveEvaluator::test_already_qualified"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ResolveEvaluator_QualityShortNames_ResolvesToBuiltin" = "foundry/tests/test_foundry_evals.py::TestResolveEvaluator::test_short_name"
+"FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ResolveEvaluator_UnknownName_ThrowsArgumentException" = "foundry/tests/test_foundry_evals.py::TestResolveEvaluator::test_unknown_raises"
+"FoundryEvalsTests.cs::FoundryEvalsTests::EnsureAllSpecsValid_AllValid_DoesNotThrow" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_generated_evaluator_ref_mixed_with_builtins"
+"FoundryEvalsTests.cs::FoundryEvalsTests::FilterToolEvaluators_AllToolEvaluators_NoTools_ThrowsArgumentException" = "foundry/tests/test_foundry_evals.py::TestFilterToolEvaluators::test_raises_when_all_filtered"
+"FoundryEvalsTests.cs::FoundryEvalsTests::FilterToolEvaluators_HasTools_ReturnsAllEvaluators" = "foundry/tests/test_foundry_evals.py::TestFilterToolEvaluators::test_keeps_tool_evaluators_when_items_have_tools"
+"FoundryEvalsTests.cs::FoundryEvalsTests::FilterToolEvaluators_MixedEvaluators_NoTools_FiltersToolOnes" = "foundry/tests/test_foundry_evals.py::TestFilterToolEvaluators::test_removes_tool_evaluators_when_no_tools"
+"FoundryEvalsTests.cs::FoundryEvalsTests::FilterToolEvaluators_PreservesRubricRefs_WhenNoTools" = "foundry/tests/test_foundry_evals.py::TestFilterToolEvaluators::test_preserves_generated_ref_when_no_tools"
+"FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_EnsureValid_BuiltinPasses" = "foundry/tests/test_foundry_evals.py::TestResolveEvaluator::test_short_name"
+"FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_EnsureValid_RubricPasses" = "foundry/tests/test_foundry_evals.py::TestBuildTestingCriteria::test_generated_evaluator_ref_pinned_version"
+"FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_CanonicalDimensionScoresKey_ParsesAllFields" = "foundry/tests/test_foundry_evals.py::TestExtractRubricScores::test_canonical_dimension_scores_key_from_docs"
+"FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_LegacyRubricScoresKey_StillSupported" = "foundry/tests/test_foundry_evals.py::TestFetchOutputItems::test_extracts_rubric_scores_from_dict_sample"
+"FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_NoRubricKeys_ReturnsNull" = "foundry/tests/test_foundry_evals.py::TestExtractRubricScores::test_returns_none_when_missing"
+"FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_SkipsMalformedEntries" = "foundry/tests/test_foundry_evals.py::TestExtractRubricScores::test_skips_malformed_entries"
+"FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_TopLevelKey_FallsBack" = "foundry/tests/test_foundry_evals.py::TestExtractRubricScores::test_dimension_scores_directly_on_typed_sample_no_properties_wrapper"
 "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::Sticky_SessionHostedId_IsInjectedIntoCreateResponseOptionsAsync" = "foundry/tests/foundry/test_foundry_agent.py::test_raw_foundry_agent_prepare_run_context_injects_agent_session_id_from_state"
 "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_ChatClientAgent_Mode1_AIFunctionTool_ConvertsToFunctionToolAsync" = "foundry/tests/foundry/test_to_prompt_agent.py::test_to_prompt_agent_converts_function_tool"
 "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_ChatClientAgent_Mode1_FoundryAITool_UnwrapsUnderlyingResponseToolAsync" = "foundry/tests/foundry/test_to_prompt_agent.py::test_to_prompt_agent_passes_through_sdk_tool_instances"
 "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_ChatClientAgent_Mode1_NoTools_ReturnsDefinitionWithEmptyToolsAsync" = "foundry/tests/foundry/test_to_prompt_agent.py::test_to_prompt_agent_minimal"
 "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_ChatClientAgent_Mode1_RoundTripsModelInstructionsTemperatureTopPAsync" = "foundry/tests/foundry/test_to_prompt_agent.py::test_to_prompt_agent_lifts_temperature_top_p_from_default_options"
-"FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_ChatClientAgent_Mode1_UnsupportedAITool_ThrowsInvalidOperationExceptionNamingTypeAsync" = "foundry/tests/foundry/test_to_prompt_agent.py::test_to_prompt_agent_rejects_unknown_tool_type"
 "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_ChatClientAgent_NonFoundryChatClient_ThrowsInvalidOperationExceptionAsync" = "foundry/tests/foundry/test_to_prompt_agent.py::test_to_prompt_agent_rejects_non_foundry_client"
 "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::Constructor_Succeeds_WithValidParameters" = "foundry/tests/foundry/test_foundry_memory_provider.py::test_init_with_all_params"
 "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::Constructor_Throws_WhenMemoryStoreNameIsEmpty" = "foundry/tests/foundry/test_foundry_memory_provider.py::test_init_requires_memory_store_name"
@@ -343,6 +496,15 @@ tests = [
   "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::StateInitializer_Throws_WhenScopeIsNull",
   "ClientHeadersExtensionsTests.cs::ClientHeadersExtensionsTests::WithClientHeader_RejectsNullName",
   "ClientHeadersExtensionsTests.cs::ClientHeadersExtensionsTests::WithClientHeader_RejectsNullValue",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_NullFilePath_ThrowsArgumentNullExceptionAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteFileAsync_NullId_ThrowsArgumentExceptionAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_NullName_ThrowsArgumentExceptionAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_NullFilePaths_ThrowsArgumentNullExceptionAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteVectorStoreAsync_NullId_ThrowsArgumentExceptionAsync",
+  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::UploadFileAsync_NullAgent_ThrowsArgumentNullExceptionAsync",
+  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::DeleteFileAsync_NullAgent_ThrowsArgumentNullExceptionAsync",
+  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::CreateVectorStoreAsync_NullAgent_ThrowsArgumentNullExceptionAsync",
+  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::DeleteVectorStoreAsync_NullAgent_ThrowsArgumentNullExceptionAsync",
 ]
 
 [[skip]]
@@ -404,28 +566,9 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python cannot make a new definition from an agent that already exists in Foundry. It refuses such an agent, and it never loads a definition from the service."
-tests = [
-  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_Mode2_AgentRecord_ReturnsLatestVersionDefinitionAsync",
-  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_Mode2_AgentVersion_ReturnsCachedDefinitionAsync",
-  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_Mode2_PromptAgentOnly_FetchesLatestVersionAsync",
-  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_Mode2_PromptAgentOnly_PinnedVersion_FetchesPinnedVersionAsync",
-  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_Mode2_PromptAgentOnly_ServerReturnsError_PropagatesExceptionAsync",
-  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_Mode2_PromptAgentOnly_UnpinnedVersionKeyword_FetchesLatestAsync",
-  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_HonorsCancellationAsync",
-]
-
-[[skip]]
 reason = "Python behaves differently: without a model in the options of the agent, it takes the model of the client. .NET returns an error. Python has the tests `test_to_prompt_agent_falls_back_to_client_model` and `test_to_prompt_agent_rejects_missing_model`."
 tests = [
   "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_ChatClientAgent_Mode1_MissingModelId_ThrowsInvalidOperationExceptionAsync",
-]
-
-[[skip]]
-reason = ".NET has two agent classes for a model with instructions, and these tests compare them. Rust and Python have one, and `test_to_prompt_agent_minimal` covers it."
-tests = [
-  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_Mode1_ResultIsDeclarativeAgentDefinitionAsync",
-  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::BothExtensions_ProduceEquivalentDefinitions_ForEquivalentInputsAsync",
 ]
 
 [[skip]]
@@ -503,15 +646,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python starts the update of the memories and never waits for its end. It has no call for that."
-tests = [
-  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_HonorsCancellationBeforePollingAsync",
-  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_PollsUntilSuccessfulThenClearsPendingUpdateAsync",
-  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_ReportsFailureAndKeepsPendingUpdateAsync",
-  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::WhenUpdatesCompletedAsync_WithoutPendingUpdateDoesNotPollAsync",
-]
-
-[[skip]]
 reason = "Python behaves differently: it does not store system messages. .NET stores them. The rest of the test is covered by `test_only_stores_user_assistant_system` and `test_skips_empty_messages`."
 tests = [
   "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::InvokedAsync_SendsOnlySupportedNonBlankMessagesAsync",
@@ -524,7 +658,105 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python behaves differently: a memory that has only spaces is kept, so the model gets the heading with an empty line. .NET drops it. An empty result is covered by `test_empty_search_results_no_messages`."
+reason = "In Rust the list of tools can hold only tools of the framework, so the compiler refuses a tool of another type."
 tests = [
-  "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::InvokingAsync_WhenSearchReturnsNoUsableMemories_ReturnsOnlyInputMessagesAsync",
+  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_ChatClientAgent_Mode1_UnsupportedAITool_ThrowsInvalidOperationExceptionNamingTypeAsync",
+]
+
+[[skip]]
+reason = ".NET has two agent classes for a model with instructions, and this test uses the second one. Rust has one, and `test_to_prompt_agent_minimal` covers it."
+tests = [
+  "FoundryPromptAgentConverterTests.cs::FoundryPromptAgentConverterTests::ToPromptAgentAsync_FoundryAgent_Mode1_ResultIsDeclarativeAgentDefinitionAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: a call without arguments has an empty object in the data, because the evaluators for tools need the key. .NET leaves the key out. `TestConvertMessage::test_assistant_with_zero_argument_tool_call` covers it."
+tests = [
+  "FoundryEvalConverterTests.cs::FoundryEvalConverterTests::ConvertMessage_FunctionCallWithoutArguments_OmitsArguments",
+]
+
+[[skip]]
+reason = "Python behaves differently: a list of evaluators that the program names stays as it is, also for items with tools. .NET adds `tool_call_accuracy`. The definitions of the tools for a rubric are covered by `TestBuildTestingCriteria::test_generated_evaluator_ref_tool_definitions_added`."
+tests = [
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateAsync_SubmitsToolCriteriaAndDefinitionsAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: the run starts, and the log has a warning. .NET refuses the run. `FindMissingGroundTruthEvaluators_NoGroundTruth_ReturnsSimilarity` covers the warning."
+tests = [
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EvaluateAsync_MissingExpectedOutputForOneItem_FailsBeforeSendingAsync",
+]
+
+[[skip]]
+reason = "In Rust an evaluator is always a name or a rubric, so there is no empty one that a check must find."
+tests = [
+  "FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_Default_IsNotValid",
+  "FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_EnsureValid_DefaultThrows",
+  "FoundryEvalsTests.cs::FoundryEvalsTests::EnsureAllSpecsValid_DefaultEntry_ThrowsWithParamName",
+]
+
+[[skip]]
+reason = "C# only: these tests give a token that is cancelled already. In Rust a call stops when the program drops its future, and an own test shows that a stopped upload deletes its files again."
+tests = [
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_HonorsCancellationAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteFileAsync_HonorsCancellationAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_HonorsCancellationAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteVectorStoreAsync_HonorsCancellationAsync",
+]
+
+[[skip]]
+reason = "The same request as `CreateVectorStoreAsync_WithNullExpiresAfter_OmitsExpirationPolicyAsync`, which also makes a store without a file."
+tests = [
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_EmptyFilesList_CreatesEmptyStoreAsync",
+]
+
+[[skip]]
+reason = "The same rule as a `ParseAgentEndpoint_...` test in `FoundryAgentTests.cs`, which is in the list of new tests."
+tests = [
+  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_HappyPath_ReturnsAgentNameAndProjectRoot",
+  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_TolerantOfTrailingSlash",
+  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_TolerantOfCaseDifferencesOnAgentsSegment",
+  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_StripsQueryAndFragment",
+  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_ThrowsOnMissingAgentsSegment",
+  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_ThrowsOnWrongSuffix",
+]
+
+[[skip]]
+reason = "The same check as `UserIdentityPolicy_Process_ProhibitedUserIdentityCharacter_Throws`. .NET has a second method for asynchronous calls, and Rust has one."
+tests = [
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::UserIdentityPolicy_ProcessAsync_ProhibitedUserIdentityCharacter_ThrowsAsync",
+]
+
+[[skip]]
+reason = "C# only: the test looks for the class of the tool inside a wrapper. Its JSON is checked by `CreateBrowserAutomationTool_SerializesAsGaBrowserAutomationTool`."
+tests = [
+  "FoundryAIToolTests.cs::FoundryAIToolTests::CreateBrowserAutomationTool_ReturnsGaBrowserAutomationTool",
+]
+
+[[skip]]
+reason = "The same rule as `AsAIAgent_WithFunctionToolsInDefinition_AcceptsDeclarativeFunctionAsync`: the agent can be made although the program has no function for the definition. .NET repeats it for other ways to write the function."
+tests = [
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentVersion_WithRequireInvocableToolsFalse_AllowsDeclarativeFunctions",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithDeclarativeFunctionFromDefinition_AcceptsDeclarativeFunctionAsync",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithDeclarativeFunctionInDefinition_AcceptsDeclarativeFunctionAsync",
+]
+
+[[skip]]
+reason = "The same rule as `ChatClientMetadata_WithDeclarativeAgentDefinition_SetsDefaultModelIdFromModel`, with another C# overload."
+tests = [
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::ChatClientMetadata_WithAgentRecord_IsPopulatedCorrectly",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::ChatClientMetadata_WithAgentVersion_IsPopulatedCorrectly",
+]
+
+[[skip]]
+reason = "C# only: the list of tools can be null there. In Rust an agent without tools has an empty list, and the two `..._CreatesValidAgent` tests and `AsAIAgent_WithAgentEndpoint_PopulatesNameAndIdFromSlugAndReusesProjectClient` have one."
+tests = [
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentRecordAndNullTools_WorksCorrectly",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentEndpoint_WithNullTools_DoesNotThrow",
+]
+
+[[skip]]
+reason = "C# only: a layer around an agent looks at run time whether the client inside can send extra headers. In Rust the client itself reads the option `extra_headers`, so there is no such layer."
+tests = [
+  "ClientHeadersExtensionsTests.cs::ClientHeadersExtensionsTests::UseClientHeaders_OnNonOpenAIClient_IsSilentNoOpAsync",
 ]

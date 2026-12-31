@@ -132,7 +132,11 @@ impl Run {
         let Some(session) = self.setup.caller_session() else {
             return Ok(());
         };
-        let own = Arc::downgrade(&self.late.owner);
-        forget(session, |one| one.owner.ptr_eq(&own))
+        forget_of(session, &Arc::downgrade(&self.late.owner))
     }
+}
+
+/// Another record of the session has the messages of this run.
+pub(super) fn forget_of(session: &Session, owner: &Weak<()>) -> Result<()> {
+    forget(session, |one| one.owner.ptr_eq(owner))
 }

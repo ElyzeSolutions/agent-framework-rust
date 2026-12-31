@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test makes its own class of content. In Rust the contents are one closed enum."
+tests = [
+    "ag-ui/tests/ag_ui/test_message_adapters.py::test_extract_text_from_custom_contents",
+]

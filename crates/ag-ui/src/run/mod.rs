@@ -1,0 +1,142 @@
+//! One run of an agent for a screen.
+//!
+//! 1. `start` reads the request, compares it with what the server knows, and answers all requests that need no agent.
+//! 2. `follow` runs the agent and turns its updates into events.
+//! 3. `finish` closes what is open, keeps the conversation and ends the run.
+
+mod cleaning;
+mod confirm;
+mod context;
+mod decision;
+mod finish;
+mod follow;
+mod history;
+mod input;
+mod legacy;
+mod options;
+mod payload;
+mod permits;
+mod record;
+mod session;
+mod shared_state;
+mod start;
+mod work;
+
+use std::sync::Arc;
+
+use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::{Agent, ResponseStream, StopToken};
+
+use crate::approvals::ApprovalStore;
+use crate::protocol::{Event, RunInput};
+
+pub use context::{RunContext, RunFacts};
+pub use options::{AgUiOptions, Conversation};
+
+/// The events of one run. The stream has no other answer.
+pub type EventStream = ResponseStream<Event, ()>;
+
+/// An agent for a screen that speaks AG-UI.
+///
+/// ```no_run
+/// use agent_framework_ag_ui::{AgUiAgent, RunContext, RunInput};
+/// use agent_framework_core::{Agent, types::Result};
+/// use futures_util::StreamExt;
+///
+/// # async fn show(agent: impl Agent + 'static, input: RunInput) -> Result<()> {
+/// let agent = AgUiAgent::new(agent);
+/// let mut events = agent.run(input, RunContext::scoped("tenant-1/person-7"));
+/// while let Some(event) = events.next().await {
+///     println!("{}", event?.type_name());
+/// }
+/// # Ok(())
+/// # }
+/// ```
+///
+/// A copy is the same agent, with the same approvals.
+#[derive(Clone)]
+pub struct AgUiAgent(Arc<Parts>);
+
+struct Parts {
+    agent: Arc<dyn Agent>,
+    options: AgUiOptions,
+    approvals: Arc<ApprovalStore>,
+}
+
+impl std::fmt::Debug for AgUiAgent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AgUiAgent")
+            .field("agent", self.0.agent.info())
+            .field("options", &self.0.options)
+            .finish_non_exhaustive()
+    }
+}
+
+impl AgUiAgent {
+    /// An agent with the default options.
+    #[must_use]
+    pub fn new(agent: impl Agent + 'static) -> Self {
+        Self::with_options(agent, AgUiOptions::new())
+    }
+
+    /// An agent with these options.
+    #[must_use]
+    pub fn with_options(agent: impl Agent + 'static, options: AgUiOptions) -> Self {
+        Self::shared(Arc::new(agent), options, Arc::new(ApprovalStore::new()))
+    }
+
+    /// An agent that others use too, and a store for its approvals. Two agents of one program can use the same store only when
+    /// their threads never have the same id.
+    #[must_use]
+    pub fn shared(
+        agent: Arc<dyn Agent>,
+        options: AgUiOptions,
+        approvals: Arc<ApprovalStore>,
+    ) -> Self {
+        Self(Arc::new(Parts {
+            agent,
+            options,
+            approvals,
+        }))
+    }
+
+    /// The agent that works.
+    #[must_use]
+    pub fn agent(&self) -> &Arc<dyn Agent> {
+        &self.0.agent
+    }
+
+    /// The options.
+    #[must_use]
+    pub fn options(&self) -> &AgUiOptions {
+        &self.0.options
+    }
+
+    /// The approvals that wait.
+    #[must_use]
+    pub fn approvals(&self) -> &Arc<ApprovalStore> {
+        &self.0.approvals
+    }
+
+    /// Runs the agent for one request. Nothing starts before the first read, a dropped stream stops the run at once, and a stop
+    /// token ends it in order.
+    ///
+    /// A failure of the agent is an error of the stream. A request that does not fit, for example an answer to a question that
+    /// nobody asked, is a `RUN_ERROR` event with a code.
+    pub fn run(&self, input: RunInput, context: RunContext) -> EventStream {
+        let agent = self.clone();
+        let stop = StopToken::new();
+        let outer = context.stop.clone();
+        let inner = stop.clone();
+        let mut events = ResponseStream::generate_with(stop, move |out| async move {
+            mark_feature_used(features::AG_UI);
+            start::run(agent, input, context, out, inner).await
+        });
+        events.follow(&outer);
+        events
+    }
+
+    fn has_service(&self) -> bool {
+        self.0.options.conversation != Conversation::Client
+    }
+}

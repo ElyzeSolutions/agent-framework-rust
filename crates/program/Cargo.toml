@@ -1,0 +1,23 @@
+[package]
+name = "agent-framework-rust-program"
+description = "Child processes for the agents of Agent Framework for Rust that run in another program"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_program"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+tokio = { workspace = true, features = ["io-util", "process", "rt", "time"] }
+
+[target.'cfg(unix)'.dependencies]
+# Signals for the program and everything in its group.
+rustix = { version = "1", features = ["process"] }
+
+[lints]
+workspace = true

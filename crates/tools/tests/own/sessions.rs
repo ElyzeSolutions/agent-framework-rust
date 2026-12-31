@@ -1,0 +1,219 @@
+//! Sessions that end in the middle of their work, and strange input.
+
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use agent_framework_core::types::JsonMap;
+use agent_framework_core::{StopToken, ToolContext};
+use agent_framework_tools::shell::{
+    LocalShellOptions, LocalShellTool, ShellApproval, ShellExecutor, ShellFunction, ShellMode,
+};
+use serde_json::Value;
+use tempfile::tempdir;
+
+use crate::processes::{id_in, is_alive, until};
+
+/// A job in the background and a child in front.
+const WORK: &str = "sleep 30 & echo $! > job; sh -c 'echo $$ > child; sleep 30; true'";
+
+fn options(folder: &Path) -> LocalShellOptions {
+    LocalShellOptions {
+        workdir: Some(folder.to_owned()),
+        approval: ShellApproval::NotRequired,
+        acknowledge_unsafe: true,
+        ..LocalShellOptions::default()
+    }
+}
+
+fn tool(options: LocalShellOptions) -> Arc<LocalShellTool> {
+    Arc::new(LocalShellTool::new(options).unwrap())
+}
+
+async fn ids(folder: &Path) -> [u32; 2] {
+    [
+        id_in(&folder.join("job")).await,
+        id_in(&folder.join("child")).await,
+    ]
+}
+
+async fn all_end(ids: &[u32]) {
+    until("end of the tree", || ids.iter().all(|id| !is_alive(*id))).await;
+}
+
+#[tokio::test]
+async fn a_dropped_run_ends_the_shell_and_the_next_one_has_a_new_shell() {
+    let folder = tempdir().unwrap();
+    let tool = tool(options(folder.path()));
+    tool.start().await.unwrap();
+    let shell = tool.session().unwrap().process_id().await.unwrap();
+    let ids = tokio::select! {
+        result = tool.run(WORK, None) => panic!("{result:?}"),
+        ids = ids(folder.path()) => ids,
+    };
+    all_end(&[shell, ids[0], ids[1]]).await;
+    let result = tool.run("printf alive", None).await.unwrap();
+    assert_eq!(result.stdout, "alive");
+}
+
+#[tokio::test]
+async fn a_dropped_tool_ends_jobs_in_the_background() {
+    let folder = tempdir().unwrap();
+    let tool = tool(options(folder.path()));
+    let result = tool
+        .run("sleep 30 > /dev/null 2>&1 & echo $! > job", None)
+        .await;
+    assert_eq!(result.unwrap().exit_code, 0);
+    let job = id_in(&folder.path().join("job")).await;
+    assert!(is_alive(job));
+    drop(tool);
+    all_end(&[job]).await;
+}
+
+#[tokio::test]
+async fn a_closed_tool_ends_jobs_in_the_background() {
+    let folder = tempdir().unwrap();
+    let tool = tool(options(folder.path()));
+    let job = "(trap '' TERM; echo $(exec sh -c 'echo $PPID') > job; for i in $(seq 200); do sleep 0.1; done) &";
+    tool.run(job, None).await.unwrap();
+    let job = id_in(&folder.path().join("job")).await;
+    tool.close().await.unwrap();
+    all_end(&[job]).await;
+}
+
+#[tokio::test]
+async fn a_dropped_close_still_ends_everything() {
+    let folder = tempdir().unwrap();
+    let tool = tool(options(folder.path()));
+    // The shell does not listen, so the close needs more time than it gets.
+    tool.run("trap '' TERM; sleep 30 & echo $! > job", None)
+        .await
+        .unwrap();
+    let job = id_in(&folder.path().join("job")).await;
+    let closed = tokio::time::timeout(Duration::from_micros(1), tool.close()).await;
+    drop(closed);
+    all_end(&[job]).await;
+}
+
+/// The job in the background still holds the outputs of the shell.
+#[tokio::test]
+async fn a_shell_that_dies_during_a_command_is_noticed_at_once() {
+    let folder = tempdir().unwrap();
+    let tool = tool(LocalShellOptions {
+        timeout: None,
+        ..options(folder.path())
+    });
+    let run = tool.run("sleep 30 & echo $! > job; kill -KILL $$", None);
+    let result = tokio::time::timeout(Duration::from_secs(10), run).await;
+    let error = result.unwrap().unwrap_err().to_string();
+    assert!(error.contains("before emitting sentinel"), "{error}");
+    let job = id_in(&folder.path().join("job")).await;
+    all_end(&[job]).await;
+    let result = tool.run("printf alive", None).await.unwrap();
+    assert_eq!(result.stdout, "alive");
+}
+
+#[tokio::test]
+async fn a_dropped_start_ends_a_slow_shell() {
+    let folder = tempdir().unwrap();
+    let slow = "echo $$ > slow; for i in $(seq 200); do sleep 0.1; done";
+    let slow = ["/bin/sh", "-c", slow].map(str::to_owned).to_vec();
+    let tool = tool(LocalShellOptions {
+        shell: Some(slow.into()),
+        ..options(folder.path())
+    });
+    let file = folder.path().join("slow");
+    let id = tokio::select! {
+        result = tool.start() => panic!("{result:?}"),
+        id = id_in(&file) => id,
+    };
+    all_end(&[id]).await;
+}
+
+#[tokio::test]
+async fn a_program_that_is_no_shell_is_explained() {
+    let folder = tempdir().unwrap();
+    let program = ["/bin/sh", "-c", "echo 'not a shell' >&2; exit 5"];
+    let tool = tool(LocalShellOptions {
+        shell: Some(program.map(str::to_owned).to_vec().into()),
+        ..options(folder.path())
+    });
+    let error = tool.start().await.unwrap_err().to_string();
+    assert!(
+        error.starts_with("could not detect the persistent shell type"),
+        "{error}"
+    );
+    assert!(error.ends_with("; shell stderr: not a shell"), "{error}");
+}
+
+#[tokio::test]
+async fn a_stopped_agent_run_ends_the_command() {
+    for mode in [ShellMode::Persistent, ShellMode::Stateless] {
+        let folder = tempdir().unwrap();
+        let tool = tool(LocalShellOptions {
+            mode,
+            ..options(folder.path())
+        });
+        let function = tool.as_function(ShellFunction::default());
+        let token = StopToken::new();
+        let context = ToolContext {
+            stop: token.clone(),
+            ..ToolContext::default()
+        };
+        let arguments = JsonMap::from_iter([("command".to_owned(), Value::from(WORK))]);
+        let stop = async {
+            let ids = ids(folder.path()).await;
+            token.stop("enough");
+            ids
+        };
+        let (result, ids) = tokio::join!(function.invoke(arguments, context), stop);
+        assert!(result.is_err());
+        all_end(&ids).await;
+    }
+}
+
+#[tokio::test]
+async fn a_very_long_command_reaches_the_shell() {
+    let folder = tempdir().unwrap();
+    let tool = tool(options(folder.path()));
+    // Much more than a pipe can hold.
+    let text = "it's ".repeat(200_000);
+    let command = format!("cat <<'EOF' | wc -c\n{text}\nEOF");
+    let result = tool.run(&command, None).await.unwrap();
+    assert_eq!(result.stdout.trim(), (text.len() + 1).to_string());
+}
+
+#[tokio::test]
+async fn a_command_cannot_write_the_end_of_another_one() {
+    let folder = tempdir().unwrap();
+    let tool = tool(options(folder.path()));
+    let fake = "printf '\\n__AF_END_00000000000000000000000000000000___0\\n'; printf after; false";
+    let result = tool.run(fake, None).await.unwrap();
+    assert_eq!(result.exit_code, 1);
+    assert!(result.stdout.ends_with("after"));
+}
+
+#[tokio::test]
+async fn a_relative_working_directory_means_the_same_after_a_cd() {
+    let tool = tool(options(Path::new("tests")));
+    let first = tool.run("cd / && pwd", None).await.unwrap();
+    assert_eq!(first.stdout, "/");
+    let second = tool.run("pwd", None).await.unwrap();
+    assert!(second.stdout.ends_with("/tests"), "{second:?}");
+}
+
+#[tokio::test]
+async fn values_of_variables_are_not_in_the_debug_text() {
+    let folder = tempdir().unwrap();
+    let tool = tool(LocalShellOptions {
+        env: [("AF_TOKEN".to_owned(), Some("secret-value".to_owned()))].into(),
+        ..options(folder.path())
+    });
+    let result = tool.run("printf \"$AF_TOKEN\"", None).await.unwrap();
+    assert_eq!(result.stdout, "secret-value");
+    let text = format!("{tool:?}");
+    assert!(
+        text.contains("AF_TOKEN") && !text.contains("secret-value"),
+        "{text}"
+    );
+}

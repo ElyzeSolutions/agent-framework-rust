@@ -56,6 +56,17 @@ pub trait Agent: Send + Sync {
     fn approval_keys(&self) -> Vec<String> {
         Vec::new()
     }
+
+    /// The keys of a session in which the context providers of this agent keep their state. A host that takes state from a screen
+    /// must not let it write them.
+    fn provider_keys(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// The keys of a session in which this agent keeps the messages. A host that saves the messages itself leaves them out.
+    fn history_keys(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 /// What one run gets.

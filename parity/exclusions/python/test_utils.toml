@@ -1,0 +1,46 @@
+[[exclude]]
+reason = "The function makes JSON from any Python object. In Rust the types already say how they become JSON."
+tests = [
+    "ag-ui/tests/ag_ui/test_utils.py::test_make_json_safe_basic",
+    "ag-ui/tests/ag_ui/test_utils.py::test_make_json_safe_datetime",
+    "ag-ui/tests/ag_ui/test_utils.py::test_make_json_safe_date",
+    "ag-ui/tests/ag_ui/test_utils.py::test_make_json_safe_dataclass",
+    "ag-ui/tests/ag_ui/test_utils.py::test_make_json_safe_model_dump",
+    "ag-ui/tests/ag_ui/test_utils.py::test_make_json_safe_to_dict",
+    "ag-ui/tests/ag_ui/test_utils.py::test_make_json_safe_dict_method",
+    "ag-ui/tests/ag_ui/test_utils.py::test_make_json_safe_dict_attribute",
+    "ag-ui/tests/ag_ui/test_utils.py::test_make_json_safe_list",
+    "ag-ui/tests/ag_ui/test_utils.py::test_make_json_safe_tuple",
+    "ag-ui/tests/ag_ui/test_utils.py::test_make_json_safe_dict",
+    "ag-ui/tests/ag_ui/test_utils.py::test_make_json_safe_nested",
+    "ag-ui/tests/ag_ui/test_utils.py::test_make_json_safe_fallback",
+    "ag-ui/tests/ag_ui/test_utils.py::test_make_json_safe_dataclass_with_nested_to_dict_object",
+    "ag-ui/tests/ag_ui/test_utils.py::test_make_json_safe_unconvertible",
+]
+
+[[exclude]]
+reason = "The test makes a content without a type of the framework. In Rust the contents are one closed enum."
+tests = [
+    "ag-ui/tests/ag_ui/test_utils.py::test_function_call_hosted_legacy_fallback",
+]
+
+[[exclude]]
+reason = "In Python a role can be an enum, a text or nothing. In Rust it is one type."
+tests = [
+    "ag-ui/tests/ag_ui/test_utils.py::test_get_role_value_with_enum",
+    "ag-ui/tests/ag_ui/test_utils.py::test_get_role_value_with_string",
+    "ag-ui/tests/ag_ui/test_utils.py::test_get_role_value_with_none",
+]
+
+[[exclude]]
+reason = "The test checks that a random id is a text and not the same two times. The library for the ids does that."
+tests = [
+    "ag-ui/tests/ag_ui/test_utils.py::test_generate_event_id",
+]
+
+[[exclude]]
+reason = "In Python a tool can be a plain function or a dictionary. In Rust it is one type."
+tests = [
+    "ag-ui/tests/ag_ui/test_utils.py::test_convert_tools_to_agui_format_with_callable",
+    "ag-ui/tests/ag_ui/test_utils.py::test_convert_tools_to_agui_format_with_dict",
+]

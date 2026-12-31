@@ -243,3 +243,23 @@ async fn one_batch_can_have_a_repair_an_end_a_failure_and_a_new_result() {
         assert_eq!(counts, [1, 0, 0, 1, 1]);
     }
 }
+
+#[tokio::test]
+#[ignore = "finding 8"]
+async fn review_in_place_option_survives_next_round() {
+    let client = FakeClient::new([answer(vec![call("1", "work")]), say("done")]);
+    let change = from_fn(|context: &mut ChatContext, next| {
+        if context.request.call.index == 1 {
+            context.request.options.temperature = Some(0.5);
+        }
+        Box::pin(async move { next.run(context).await })
+    });
+    Play::new(&client, options(&[gives("work", "ok")]))
+        .middleware(MiddlewareSet::new().with_chat(change))
+        .whole()
+        .await
+        .unwrap();
+    let requests = client.requests();
+    assert_eq!(requests[0].options.temperature, Some(0.5));
+    assert_eq!(requests[1].options.temperature, Some(0.5));
+}

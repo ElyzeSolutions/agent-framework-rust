@@ -16,6 +16,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
     Agent, AgentInfo, AgentStream, ChatClient, ChatOptions, RunRequest, Tool, ToolSource,
@@ -134,7 +135,7 @@ impl ChatAgent {
         if opened.is_err()
             && let Err(second) = self.close_client().await
         {
-            tracing::warn!(error = %second, "the client did not close after a tool source failed");
+            tracing::warn!(error = %log_text(&second), "the client did not close after a tool source failed");
         }
         opened
     }
@@ -197,6 +198,11 @@ impl Agent for ChatAgent {
         histories
             .map(|history| history.store.id().to_owned())
             .collect()
+    }
+
+    fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
+        let store = options.store.or(self.0.settings.options.store);
+        Some(store.unwrap_or(self.client().info().stores_by_default))
     }
 }
 

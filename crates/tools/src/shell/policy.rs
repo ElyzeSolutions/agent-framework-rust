@@ -1,5 +1,6 @@
 //! Rules that a command must pass before it runs.
 
+use agent_framework_core::telemetry::log_text;
 use std::fmt;
 use std::sync::Arc;
 
@@ -126,7 +127,8 @@ impl Rule {
                     error,
                     Error::RuntimeError(RuntimeError::BacktrackLimitExceeded)
                 ) {
-                    tracing::warn!(pattern = regex.as_str(), %error, "a policy pattern failed");
+                    // Safe in a log: `regex` is a pattern of the program.
+                    tracing::warn!(pattern = regex.as_str(), error = %log_text(&error), "a policy pattern failed");
                 }
                 TooLong
             }),
@@ -233,6 +235,7 @@ impl ShellPolicy {
                     return ShellDecision::Deny(format!("matches denylist pattern: {pattern}"));
                 }
                 Err(TooLong) => {
+                    // Safe in a log: `pattern` comes from the program.
                     tracing::warn!(
                         pattern,
                         "a deny pattern took too long; the command is denied"
@@ -275,6 +278,7 @@ fn rules<P: Into<Pattern>>(patterns: impl IntoIterator<Item = P>) -> Result<Vec<
 fn allows(rule: &Rule, command: &str) -> bool {
     rule.matches(command).unwrap_or_else(|TooLong| {
         let pattern = rule.as_str();
+        // Safe in a log: `pattern` comes from the program.
         tracing::warn!(
             pattern,
             "an allow pattern took too long; it does not count as a match"

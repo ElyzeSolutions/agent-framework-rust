@@ -67,34 +67,85 @@ impl ExtraArguments {
     }
 }
 
-/// The arguments for the server. Values of the program fill what the model did not give.
-///
-/// A server writes its schema itself. So a value of the program goes out only when the program names it, in `forwarded` for tools that
-/// declare it, or in `extra`. `tool` is `None` for a tool that is not in the list. Then only the extra names go out.
-pub(crate) fn for_server(
-    name: &str,
-    tool: Option<&RemoteTool>,
-    extra: &ExtraArguments,
-    forwarded: &BTreeSet<String>,
-    values: &Values,
-    arguments: JsonMap,
-) -> JsonMap {
-    let is_declared = |argument: &str| tool.is_some_and(|tool| tool.declares(argument));
-    let is_extra = |argument: &str| argument != META && extra.contains(name, argument);
-    let is_forwarded =
-        |argument: &str| argument != META && forwarded.contains(argument) && is_declared(argument);
-    let is_allowed = |argument: &str| {
-        is_extra(argument) || !FRAMEWORK_NAMES.contains(&argument) && is_declared(argument)
-    };
-    let mut result = JsonMap::new();
-    for (argument, value) in values.all_json() {
-        if is_extra(argument) || is_forwarded(argument) {
-            result.insert(argument.clone(), value.clone());
+/// Which arguments go to a tool.
+#[derive(Clone, Default)]
+pub(crate) struct ArgumentRules {
+    pub(crate) extra: ExtraArguments,
+    /// Values of the program that fill what the model did not give.
+    pub(crate) forwarded: BTreeSet<String>,
+    /// Values that only the program gives.
+    pub(crate) forced: BTreeSet<String>,
+}
+
+impl ArgumentRules {
+    /// The arguments for a tool.
+    ///
+    /// A server writes its schema itself. So a value of the program goes out only when the program names it, in `forwarded` or `forced`
+    /// for tools that declare it, or in `extra`. `tool` is `None` for a tool that is not in the list. Then only the extra names go out.
+    pub(crate) fn for_tool(
+        &self,
+        name: &str,
+        tool: Option<&RemoteTool>,
+        values: &Values,
+        arguments: JsonMap,
+    ) -> Result<JsonMap> {
+        let is_declared = |argument: &str| tool.is_some_and(|tool| tool.declares(argument));
+        let is_extra = |argument: &str| argument != META && self.extra.contains(name, argument);
+        let is_forwarded = |argument: &str| {
+            argument != META && self.forwarded.contains(argument) && is_declared(argument)
+        };
+        let is_allowed = |argument: &str| {
+            !self.forced.contains(argument)
+                && (is_extra(argument)
+                    || !FRAMEWORK_NAMES.contains(&argument) && is_declared(argument))
+        };
+        let mut result = JsonMap::new();
+        for (argument, value) in values.all_json() {
+            if is_extra(argument) || is_forwarded(argument) {
+                result.insert(argument.clone(), value.clone());
+            }
         }
+        let given = arguments.into_iter();
+        result.extend(given.filter(|(argument, _)| is_allowed(argument)));
+        for argument in self.forced.iter().filter(|argument| *argument != META) {
+            if is_declared(argument) || is_extra(argument) {
+                let value = forced_value(name, argument, values)?;
+                result.insert(argument.clone(), value.clone());
+            }
+        }
+        Ok(result)
     }
-    let given = arguments.into_iter();
-    result.extend(given.filter(|(argument, _)| is_allowed(argument)));
-    result
+
+    /// The arguments for a prompt. All go out, and only the program gives the forced ones. The protocol has only texts here.
+    pub(crate) fn for_prompt(
+        &self,
+        name: &str,
+        prompt: Option<&RemoteTool>,
+        values: &Values,
+        mut arguments: JsonMap,
+    ) -> Result<JsonMap> {
+        for argument in &self.forced {
+            let is_declared = prompt.is_some_and(|prompt| prompt.declares(argument));
+            if is_declared || arguments.contains_key(argument) {
+                let value = match forced_value(name, argument, values)? {
+                    Value::String(text) => text.clone(),
+                    other => other.to_string(),
+                };
+                arguments.insert(argument.clone(), value.into());
+            }
+        }
+        Ok(arguments)
+    }
+}
+
+/// Without a value nothing is sent: the one of the model must not count, and the server could take a missing one as "all".
+fn forced_value<'a>(name: &str, argument: &str, values: &'a Values) -> Result<&'a Value> {
+    let value = values.json(argument).filter(|value| !value.is_null());
+    value.ok_or_else(|| {
+        wrong(format!(
+            "'{name}' of the MCP server needs the argument '{argument}' from the program, and this run has no value for it."
+        ))
+    })
 }
 
 /// Gives the trace context of now as keys and texts, for example `traceparent`. The program connects its tracing library here.

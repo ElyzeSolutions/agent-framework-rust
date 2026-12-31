@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "The types of the interface make this impossible: a time is in UTC, a value is JSON, a caller always gives the time, and a checked state is its own type that nobody can change from outside."
+tests = [
+  "durabletask/tests/test_delivery_lifecycle.py::test_supplied_clock_must_be_an_aware_datetime",
+  "durabletask/tests/test_delivery_lifecycle.py::test_delivery_window_is_elapsed_utc_seconds_not_dst_wall_time",
+  "durabletask/tests/test_delivery_lifecycle.py::test_none_clocks_use_aware_utc_for_staging_lookup_and_transition",
+  "durabletask/tests/test_delivery_lifecycle.py::test_validated_reader_does_not_repeat_full_snapshot_validation",
+  "durabletask/tests/test_delivery_lifecycle.py::test_raw_lookup_revalidates_mutable_input_on_every_call",
+  "durabletask/tests/test_delivery_lifecycle.py::test_new_response_serialization_failure_leaves_all_existing_json_untouched",
+  "durabletask/tests/test_delivery_lifecycle.py::test_staging_does_not_edit_unknown_siblings_that_alias_delivery_containers",
+]

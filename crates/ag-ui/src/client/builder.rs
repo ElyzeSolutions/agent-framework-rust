@@ -21,6 +21,7 @@ pub struct AgUiChatClientBuilder {
     token: Option<Arc<dyn BearerToken>>,
     transport: Option<Arc<dyn Transport>>,
     silence: Duration,
+    max_answer: Option<usize>,
 }
 
 impl AgUiChatClientBuilder {
@@ -31,6 +32,7 @@ impl AgUiChatClientBuilder {
             token: None,
             transport: None,
             silence: SILENCE,
+            max_answer: None,
         }
     }
 
@@ -65,6 +67,13 @@ impl AgUiChatClientBuilder {
         self
     }
 
+    /// The most bytes of one answer, see [`AgUiConnection::max_answer`]. The default is 256 MiB.
+    #[must_use]
+    pub fn max_answer(mut self, bytes: usize) -> Self {
+        self.max_answer = Some(bytes);
+        self
+    }
+
     /// Makes the client. No request is sent.
     ///
     /// # Errors
@@ -83,7 +92,11 @@ impl AgUiChatClientBuilder {
         if let Some(token) = self.token {
             login = login.with_token(token);
         }
-        Ok(AgUiChatClient::new(AgUiConnection::new(endpoint, login)))
+        let mut connection = AgUiConnection::new(endpoint, login);
+        if let Some(bytes) = self.max_answer {
+            connection = connection.max_answer(bytes);
+        }
+        Ok(AgUiChatClient::new(connection))
     }
 }
 

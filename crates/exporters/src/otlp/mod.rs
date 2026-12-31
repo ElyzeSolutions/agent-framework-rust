@@ -4,14 +4,18 @@ mod exporters;
 mod grpc;
 mod http;
 mod options;
+mod tls;
 
 use std::time::Duration;
 
 use ::http::HeaderMap;
 use agent_framework_core::SettingValue;
+use opentelemetry_sdk::metrics::Temporality;
 
 pub(crate) use exporters::{log_exporter, metric_exporter, span_exporter};
 pub(crate) use options::Options;
+pub(crate) use tls::Identity;
+pub use tls::Tls;
 
 /// One of the three kinds of telemetry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -75,14 +79,17 @@ pub enum Compression {
     None,
     /// With gzip.
     Gzip,
+    /// With deflate, in the form that HTTP has: a zlib stream.
+    Deflate,
 }
 
-/// `gzip` or `none`.
+/// `gzip`, `deflate` or `none`.
 impl SettingValue for Compression {
     fn read(text: &str) -> Option<Self> {
         match text.trim().to_ascii_lowercase().as_str() {
             "none" => Some(Self::None),
             "gzip" => Some(Self::Gzip),
+            "deflate" => Some(Self::Deflate),
             _ => None,
         }
     }
@@ -104,4 +111,19 @@ pub struct Target {
     pub timeout: Duration,
     /// How the bodies are made smaller.
     pub compression: Compression,
+    /// The certificates. Only a connection with `https` uses them.
+    pub tls: Tls,
+    /// If measurements are the sum since the start or since the last request. It has a meaning only for [`Signal::Metrics`].
+    pub temporality: Temporality,
+}
+
+impl Target {
+    fn is_encrypted(&self) -> bool {
+        is_encrypted(&self.endpoint)
+    }
+}
+
+fn is_encrypted(endpoint: &str) -> bool {
+    let start = endpoint.get(..8);
+    start.is_some_and(|start| start.eq_ignore_ascii_case("https://"))
 }

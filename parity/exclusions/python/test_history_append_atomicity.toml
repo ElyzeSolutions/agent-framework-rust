@@ -1,0 +1,22 @@
+[[exclude]]
+reason = "A step inside of the Python history provider fails here. In this version one call saves all messages of a turn or changes nothing, and other tests check that."
+tests = [
+  "durabletask/tests/test_history_append_atomicity.py::test_second_conversion_failure_restores_lazy_repairs_state_keys_and_ordinal",
+  "durabletask/tests/test_history_append_atomicity.py::test_response_metadata_copy_failure_preserves_state_and_retry_ids",
+  "durabletask/tests/test_history_append_atomicity.py::test_failure_after_real_entry_append_and_final_positions_restores_aliases",
+  "durabletask/tests/test_history_append_atomicity.py::test_real_after_run_response_failure_preserves_successful_input_save_and_prior_acceptance",
+  "durabletask/tests/test_history_append_atomicity.py::test_failed_append_does_not_roll_back_a_successful_flush",
+]
+
+[[exclude]]
+reason = "A function call of this version always has a name, so the compiler refuses the message of the test."
+tests = [
+  "durabletask/tests/test_history_append_atomicity.py::test_core_accepts_missing_function_name_but_real_durable_conversion_rejects_it",
+]
+
+[[exclude]]
+reason = "It looks at fields of the Python history provider. This version has functions and no provider object, and other tests check the saved conversation."
+tests = [
+  "durabletask/tests/test_history_append_atomicity.py::test_real_after_run_success_accepts_only_primary_and_keeps_response_metadata",
+  "durabletask/tests/test_history_append_atomicity.py::test_noop_save_does_not_allocate_or_lazily_initialize",
+]

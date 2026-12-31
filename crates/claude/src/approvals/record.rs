@@ -80,6 +80,7 @@ pub(crate) fn take_answers(input: Vec<Message>, session: Option<&Session>) -> Re
     let is_ours = |id: &str| call.as_ref().is_some_and(|(known, _)| known == id);
     let refused = responses.iter().filter(|one| !is_ours(&one.id)).count();
     if refused > 0 {
+        // Safe in a log: `refused` is a number.
         tracing::warn!(
             "Ignored {refused} approval responses that match no request that waits in the session."
         );

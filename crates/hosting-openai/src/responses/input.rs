@@ -37,6 +37,8 @@ pub fn messages_from_responses_input(input: &Value) -> HostResult<Vec<Message>> 
             Some("function_call") => function_call(item)?,
             Some("function_call_output") => function_result(item)?,
             Some("mcp_approval_response") => approval_response(item)?,
+            // A caller can send back a whole answer. The step of a workflow in it is a note for a person, not for the agent.
+            Some("executor_action") => continue,
             _ => {
                 loose.push(part(item)?);
                 continue;
@@ -46,6 +48,9 @@ pub fn messages_from_responses_input(input: &Value) -> HostResult<Vec<Message>> 
         messages.push(message);
     }
     flush(&mut loose, &mut messages);
+    if messages.is_empty() {
+        return Err(wrong(EMPTY));
+    }
     Ok(messages)
 }
 

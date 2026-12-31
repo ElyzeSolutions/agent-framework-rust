@@ -51,11 +51,11 @@ async fn the_id_of_the_user_never_comes_from_a_screen() {
     let input = json!({
         "thread_id": "t",
         "messages": [{"role": "user", "content": "Hello"}],
-        "state": {"color": "red", keys::USER_IDENTITY: "mallory"},
+        "state": {"color": "red", keys::HOSTED_USER: "mallory"},
     });
     let mut events = agent.run(serde_json::from_value(input).unwrap(), RunContext::new());
     in_time(async { while events.next().await.is_some() {} }).await;
     let seen = look.0.lock().unwrap();
     assert_eq!(seen[0]["color"], "red");
-    assert_eq!(seen[0].get(keys::USER_IDENTITY), None);
+    assert_eq!(seen[0].get(keys::HOSTED_USER), None);
 }

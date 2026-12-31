@@ -156,6 +156,7 @@ impl Settings {
             let skill = match self.load_skill(&folder) {
                 Ok(skill) => skill,
                 Err(error) => {
+                    // Safe in a log: `message` names a file of the program and the rule that it breaks.
                     error!("Skipping a skill: {}", error.message());
                     continue;
                 }
@@ -165,6 +166,7 @@ impl Settings {
                 .iter()
                 .any(|known| known.frontmatter().name() == name)
             {
+                // Safe in a log: `folder` is a folder of the program.
                 warn!(
                     "Duplicate skill name '{name}': skill from '{}' skipped in favor of existing skill",
                     folder.path().display()
@@ -222,6 +224,7 @@ impl Settings {
             let is_script = has_one_of(&self.script_endings);
             let is_resource = has_one_of(&self.resource_endings);
             if !is_script && !is_resource {
+                // Safe in a log: `path` and `skill` are names of files that the program chose, and `unwrap_or` gives the end of the name.
                 debug!(
                     "Skipping file '{}' in skill '{skill}': extension '{}' is not in the allowed list",
                     path.display(),

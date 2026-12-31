@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "It checks the identity of Python objects after compaction exchanged their ids for a time. In this version the loaded messages have their own ids from the start."
+tests = [
+  "durabletask/tests/test_compaction_id_restoration.py::test_compaction_scope_restores_original_objects_after_id_rename_insertion_and_removal",
+  "durabletask/tests/test_compaction_id_restoration.py::test_after_compaction_restores_detached_copies_of_existing_occurrences",
+  "durabletask/tests/test_compaction_id_restoration.py::test_compaction_scope_restores_removed_original_objects_when_strategy_raises",
+]

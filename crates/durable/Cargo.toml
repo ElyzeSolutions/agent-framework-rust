@@ -1,0 +1,43 @@
+[package]
+name = "agent-framework-rust-durable"
+description = "Durable agents and workflows on the Durable Task Scheduler for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_durable"
+
+[dependencies]
+agent-framework-rust-compaction.workspace = true
+agent-framework-rust-core.workspace = true
+# The error of a service has its code. A durable turn asks again only after one of them.
+agent-framework-rust-transport = { workspace = true, default-features = false }
+# The SDK of the scheduler uses it for the results of all handlers.
+anyhow = "1"
+base64.workspace = true
+# Times in the saved state are compared and moved. The SDK of the scheduler uses the same crate.
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+# Our SDK for the Durable Task Scheduler.
+durabletask = { package = "durabletask-rust", version = "0.1.2" }
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+# The codes of the answers of the scheduler.
+tonic = { version = "0.14", default-features = false }
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-testkit.workspace = true
+tempfile = "3"
+tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }
+
+[lints]
+workspace = true

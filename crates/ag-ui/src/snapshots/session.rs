@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{JsonMap, Result};
 use serde_json::Value;
 
@@ -42,6 +43,7 @@ impl ThreadSession {
         if let Some(stored) = &mut stored {
             let replaced = replace_old_media(&mut stored.messages);
             if replaced > 0 {
+                // Safe in a log: `replaced` is a number.
                 tracing::warn!(
                     "Replaced {replaced} unsupported media URI(s) in legacy AG-UI snapshot history."
                 );
@@ -127,7 +129,7 @@ impl ThreadSession {
             store.save(&key, snapshot).await
         };
         if let Err(error) = saved.await {
-            tracing::error!(%error, "Failed to save AG-UI Thread Snapshot; keeping previous snapshot.");
+            tracing::error!(error = %log_text(&error), "Failed to save AG-UI Thread Snapshot; keeping previous snapshot.");
         }
     }
 
@@ -154,7 +156,7 @@ impl ThreadSession {
         let cleared: Result<()> = cleared.await;
         if let Err(error) = cleared {
             tracing::error!(
-                %error,
+                error = %log_text(&error),
                 "Failed to clear AG-UI Thread Snapshot interrupt; keeping previous snapshot."
             );
         }

@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "Python exchanges the history provider of an agent for its own one and copies its settings. This version puts the conversation into the session, so no provider changes, and one rule for the size covers all messages in the state."
+tests = [
+  "durabletask/tests/test_retention_audit_policy.py::test_canonical_policy_repreparation_preserves_pins_order_and_caller_objects",
+  "durabletask/tests/test_retention_audit_policy.py::test_inherited_policy_can_change_after_the_caller_moves_the_adapter_between_roles",
+]

@@ -54,6 +54,7 @@ pub fn responses_session_id(body: &JsonMap) -> HostResult<Option<Continuation>> 
         .as_ref()
         .is_some_and(|found| !found.id().starts_with(prefix))
     {
+        // Safe in a log: `field` and `prefix` are two of the words above, and not the value of the caller.
         tracing::warn!(
             "`{field}` does not use the OpenAI Responses `{prefix}` prefix; continuing with the supplied value."
         );

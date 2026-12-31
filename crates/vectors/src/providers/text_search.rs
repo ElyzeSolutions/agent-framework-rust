@@ -3,6 +3,7 @@
 use std::fmt;
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::{
     ArgumentError, BoxFuture, ContextProvider, FinishedTurn, Tool, ToolContext, ToolError, Turn,
 };
@@ -242,6 +243,7 @@ impl TextSearch {
         let answer = self.write(&results);
         if enabled!(Level::TRACE) {
             let (input, output) = (self.log_data.show(question), self.log_data.show(&answer));
+            // Safe in a log: the setting `log_data` allows `input` and `output`.
             trace!(%input, %output, "The text search gives this text.");
         }
         Ok(answer)
@@ -335,7 +337,11 @@ impl ContextProvider for TextSearch {
             match self.search(&texts.join("\n")).await {
                 Ok(text) if text.is_empty() => {}
                 Ok(text) => turn.add_messages(&self.id, [Message::user(text)]),
-                Err(error) => error!(%error, "The text search failed."),
+                Err(error) => {
+                    let error = Telemetry::of(&turn.values).log_text(&error);
+                    // Safe in a log: `error` asks the switch for private data.
+                    error!(%error, "The text search failed.");
+                }
             }
             Ok(())
         })

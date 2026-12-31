@@ -98,6 +98,7 @@ impl TelemetrySink for Plain {
             body,
             ..
         } = event;
+        // Safe in a log: nobody sends a message with its `body` when the switch for private data is off. `provider` is a name.
         tracing::info!(event.name = name, gen_ai.system = provider, %body, "{name}");
     }
 }

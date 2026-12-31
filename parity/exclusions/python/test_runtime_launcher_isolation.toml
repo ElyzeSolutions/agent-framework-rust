@@ -1,0 +1,8 @@
+[[exclude]]
+reason = "The test is about the scripts that start the Python samples."
+tests = [
+  "azurefunctions/tests/test_runtime_launcher_isolation.py::test_launchers_set_only_child_isolation_and_unique_hubs",
+  "azurefunctions/tests/test_runtime_launcher_isolation.py::test_functions_launcher_aligns_scheduler_connection_without_mutating_parent",
+  "azurefunctions/tests/test_runtime_launcher_isolation.py::test_mcp_sample_template_overrides_host_with_the_same_task_hub",
+  "azurefunctions/tests/test_runtime_launcher_isolation.py::test_real_host_constructor_rejects_absent_acknowledgement",
+]

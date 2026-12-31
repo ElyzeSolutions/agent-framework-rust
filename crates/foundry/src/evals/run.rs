@@ -95,6 +95,7 @@ impl Inner {
         if results.status == RunStatus::COMPLETED {
             let (items, problem) = self.items(path).await?;
             if let Some(problem) = problem {
+                // Safe in a log: `problem` is a text of this crate.
                 tracing::warn!(
                     run = results.run_id,
                     problem,

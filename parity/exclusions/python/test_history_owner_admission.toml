@@ -1,0 +1,8 @@
+[[exclude]]
+reason = "An agent of Python can get several history providers for the entity. This version has no such provider: the entity keeps the conversation once."
+tests = [
+  "durabletask/tests/test_history_owner_admission.py::test_second_canonical_adapter_rejected_before_model_or_state_changes",
+  "durabletask/tests/test_history_owner_admission.py::test_two_nonwriting_durable_adapters_are_still_unsupported",
+  "durabletask/tests/test_history_owner_admission.py::test_single_zero_store_durable_adapter_remains_supported",
+  "durabletask/tests/test_history_owner_admission.py::test_one_durable_owner_and_ordinary_audit_append_once_on_each_cold_turn",
+]

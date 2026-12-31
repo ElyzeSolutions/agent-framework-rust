@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use a2a::{A2AError, Message as WireMessage, StreamResponse, TaskState};
 use a2a_server::{AgentExecutor, ExecutorContext};
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::{Agent, ChatOptions, StopToken, Values};
 use futures_util::StreamExt as _;
 use futures_util::stream::{self, BoxStream};
@@ -163,7 +164,7 @@ impl Running {
         }
         // The agent panicked. Without an end the caller would wait for ever.
         let error = self.work.take()?.await.err()?;
-        tracing::error!(%error, "the agent stopped in the middle of its work");
+        tracing::error!(error = %log_text(&error), "the agent stopped in the middle of its work");
         let message = failure_message(&self.place, None);
         Some(self.place.status(TaskState::Failed, Some(message)))
     }

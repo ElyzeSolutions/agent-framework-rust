@@ -1,7 +1,7 @@
 //! The state of a session, and its JSON form.
 
 use agent_framework_core::types::{ErrorKind, JsonMap, Message};
-use agent_framework_core::{Session, keys};
+use agent_framework_core::{RunLease, RunRequest, Session, keys};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -119,6 +119,42 @@ fn two_runs_never_share_a_session_at_the_same_time() {
     );
     drop(lease);
     assert!(session.begin_run().is_ok());
+}
+
+/// An agent that wraps another one holds the session, and the inner one works under the same right.
+#[test]
+fn an_inner_run_shares_the_session_with_the_run_around_it() {
+    let session = Session::new();
+    let request = |lease: &RunLease, session: &Session| {
+        let mut request = RunRequest::new("Hi");
+        request.session = Some(session.clone());
+        request.values.typed_mut().insert(lease.for_inner());
+        request
+    };
+    let outer = session.begin_run().unwrap();
+    let mut inner_request = request(&outer, &session);
+    let inner = inner_request.take_session().unwrap();
+    assert!(inner.is_some());
+    // The right was for one run. A tool with the same values is another one.
+    assert!(inner_request.take_session().is_err());
+    let late = request(&outer, &session);
+    drop(outer);
+    assert!(session.begin_run().is_err(), "the inner run still works");
+    drop(inner);
+    // Nobody holds the session any more, so an old right gives a new one.
+    let mut late = late;
+    let new = late.take_session().unwrap().unwrap();
+    assert!(session.begin_run().is_err());
+    drop(new);
+
+    // The right for one session is none for another one.
+    let other = Session::new();
+    let outer = session.begin_run().unwrap();
+    let busy = other.begin_run().unwrap();
+    assert!(request(&outer, &other).take_session().is_err());
+    drop(busy);
+    assert!(request(&outer, &other).take_session().unwrap().is_some());
+    assert!(RunRequest::new("Hi").take_session().unwrap().is_none());
 }
 
 #[test]

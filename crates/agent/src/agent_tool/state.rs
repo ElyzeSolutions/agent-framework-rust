@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{Session, keys};
 use serde_json::Value;
@@ -26,8 +27,8 @@ impl SharedState {
             inner.set(key, value.clone());
         }
         // The inner agent works for the same person. It is not in `start` and not shared, so nothing of it goes back.
-        if let Some(user) = outer.get::<Value>(keys::USER_IDENTITY)? {
-            inner.set(keys::USER_IDENTITY, user);
+        if let Some(user) = outer.get::<Value>(keys::HOSTED_USER)? {
+            inner.set(keys::HOSTED_USER, user);
         }
         Ok(Self {
             outer: outer.clone(),
@@ -75,7 +76,7 @@ fn is_shared(key: &str, private: &BTreeSet<String>) -> bool {
 impl Drop for SharedState {
     fn drop(&mut self) {
         if let Err(error) = self.merge() {
-            tracing::warn!(%error, "the changes of an inner agent did not go back to its session");
+            tracing::warn!(error = %log_text(&error), "the changes of an inner agent did not go back to its session");
         }
     }
 }

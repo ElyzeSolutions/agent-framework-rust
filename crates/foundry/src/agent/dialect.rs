@@ -48,6 +48,7 @@ impl Bound {
         .filter_map(|(is_set, name)| is_set.then_some(name))
         .collect();
         if !ignored.is_empty() {
+            // Safe in a log: `ignored` has the names of options.
             tracing::warn!(
                 "Foundry agent '{}' owns tool selection server-side; caller-supplied options {ignored:?} are ignored. Configure tool \
                  behavior on the remote Foundry agent, or use FoundryChatClient for per-request control.",

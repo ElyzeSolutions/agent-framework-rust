@@ -32,6 +32,9 @@ new = [
   "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_MarksDeclarativeWorkflowAfterSuccessfulBuild",
   "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_WhenDefinitionIsInvalid_DoesNotMarkDeclarativeWorkflow",
   "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_WhenExpressionExceedsLimits_Throws",
+  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_WithConfigureTelemetry_AppliesConfigurationAsync",
+  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_WithDefaultTelemetry_AppliesTelemetryAsync",
+  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_WithoutTelemetry_DoesNotCreateActivitiesAsync",
   "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::BatchAssignmentProvidesValuesToNextActionAsync",
   "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::Build_OnlyInitializesAllowedReferencedEnvironmentVariablesAsync",
   "DeclarativeWorkflowTest.cs::DeclarativeWorkflowTest::CancelActionsStopFollowingSiblingsAsync",
@@ -858,12 +861,9 @@ tests = [
 ]
 
 [[skip]]
-reason = "The spans of a workflow belong to the crate `workflows`. A definition has no option of its own for them."
+reason = "C# only: the source of the spans is an object of .NET, and an option of its class can be null. The factory has `telemetry` and `hide_span`."
 tests = [
-  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_WithConfigureTelemetry_AppliesConfigurationAsync",
-  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_WithDefaultTelemetry_AppliesTelemetryAsync",
   "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_WithTelemetryActivitySource_AppliesTelemetryAsync",
-  "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::BuildWorkflow_WithoutTelemetry_DoesNotCreateActivitiesAsync",
   "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::ConfigureTelemetry_CanBeSet",
   "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::ConfigureTelemetry_DefaultIsNull",
   "DeclarativeWorkflowOptionsTest.cs::DeclarativeWorkflowOptionsTest::TelemetryActivitySource_CanBeSet",

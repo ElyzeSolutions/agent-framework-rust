@@ -2,7 +2,8 @@
 
 use agent_framework_core::telemetry::{FreshProcess, features};
 use agent_framework_declarative::WorkflowFactory;
-use agent_framework_testkit::Logs;
+use agent_framework_testkit::{Logs, Recorder};
+use agent_framework_workflows::WorkflowSpan;
 use serde_json::json;
 
 use crate::support::flow::Flow;
@@ -39,4 +40,44 @@ async fn build_workflow_when_expression_exceeds_limits_throws() {
         error.len() < 1_000 && error.contains("more than 10000"),
         "{error}"
     );
+}
+
+/// Runs a workflow of one action and gives the names of all spans.
+async fn spans(recorder: &Recorder, factory: WorkflowFactory) -> Vec<String> {
+    let actions = json!([{"kind": "SendActivity", "id": "say", "activity": "hello"}]);
+    let flow = Flow::with(factory, json!({"name": "spans", "actions": actions}));
+    let ran = flow.run("test input".to_owned()).await;
+    assert_eq!(ran.outputs(), ["hello"]);
+    recorder.names()
+}
+
+fn has(names: &[String], start: &str) -> bool {
+    names.iter().any(|name| name.starts_with(start))
+}
+
+#[tokio::test]
+async fn build_workflow_with_default_telemetry_applies_telemetry_async() {
+    let recorder = Recorder::start();
+    let telemetry = recorder.telemetry(&[]).unwrap();
+    let names = spans(&recorder, WorkflowFactory::new().telemetry(telemetry)).await;
+    for start in ["workflow.build", "invoke_workflow", "edge_group.process"] {
+        assert!(has(&names, start), "{start}: {names:?}");
+    }
+}
+
+#[tokio::test]
+async fn build_workflow_with_configure_telemetry_applies_configuration_async() {
+    let recorder = Recorder::start();
+    let factory = WorkflowFactory::new().telemetry(recorder.telemetry(&[]).unwrap());
+    let names = spans(&recorder, factory.hide_span(WorkflowSpan::EdgeGroup)).await;
+    assert!(has(&names, "workflow.build") && has(&names, "invoke_workflow"));
+    assert!(!has(&names, "edge_group.process"), "{names:?}");
+}
+
+#[tokio::test]
+async fn build_workflow_without_telemetry_does_not_create_activities_async() {
+    let recorder = Recorder::start();
+    let off = recorder.telemetry(&[("ENABLE_INSTRUMENTATION", "false")]);
+    let names = spans(&recorder, WorkflowFactory::new().telemetry(off.unwrap())).await;
+    assert_eq!(names, [""; 0]);
 }

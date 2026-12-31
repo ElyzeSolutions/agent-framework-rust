@@ -135,6 +135,11 @@ impl<W: Runs> WorkflowRun<W> {
         W::start(self, true)
     }
 
+    /// Runs and gives the events. Without `streaming`, each agent gives its answer in one piece.
+    pub(crate) fn events(self, streaming: bool) -> WorkflowStream {
+        W::start(self, streaming)
+    }
+
     pub(crate) fn check(&self) -> Result<()> {
         let invalid = |text| Err(Error::new(ErrorKind::InvalidValue, text));
         let has_message = self.message.is_some();

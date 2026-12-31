@@ -32,6 +32,8 @@ mod test_sub_workflow;
 mod test_typing_utils;
 mod test_validation;
 mod test_workflow;
+mod test_workflow_agent;
+mod test_workflow_agent_intermediate;
 mod test_workflow_builder;
 mod test_workflow_context;
 mod test_workflow_event_factories;

@@ -4,10 +4,12 @@
 //! - [`AgentExecutor`]: an agent as a node.
 //! - [`WorkflowBuilder`]: connects executors. It checks the types at each edge before anything runs.
 //! - [`Workflow`]: the checked graph.
+//! - [`WorkflowAgent`]: a workflow that other parts use like an agent.
 //! - [`FunctionWorkflow`]: the other way to write a workflow, as one async function with [`Step`]s.
 //! - [`WorkflowData`]: what can travel. Plain JSON (`serde_json::Value`) can, too.
 
 mod agent;
+mod as_agent;
 mod board;
 mod checkpoint;
 mod data;
@@ -22,6 +24,7 @@ mod state;
 mod workflow;
 
 pub use agent::{AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, RunValues};
+pub use as_agent::{RequestInfoArguments, RunCheckpoints, WorkflowAgent, WorkflowAgentBuilder};
 pub use checkpoint::{
     CheckpointStorage, FileCheckpointStorage, InMemoryCheckpointStorage, WorkflowCheckpoint,
     latest_checkpoint,

@@ -1,0 +1,87 @@
+//! A workflow that other parts use like an agent.
+//!
+//! - `build`: makes the agent.
+//! - `run`: one run. `answers` reads the answers of the caller to open requests.
+//! - `show`: what the caller sees of the events of the workflow. `output` reads one output.
+//! - `request`: a request of the workflow as a function call.
+//! - `merge`: joins updates of several agents that ran at the same time.
+
+mod answers;
+mod build;
+mod merge;
+mod output;
+mod request;
+mod run;
+mod show;
+
+use std::fmt;
+use std::sync::Arc;
+
+use agent_framework_agent::Providers;
+use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
+
+pub use build::WorkflowAgentBuilder;
+pub use request::RequestInfoArguments;
+pub use run::RunCheckpoints;
+
+use crate::{CheckpointStorage, Workflow};
+
+/// A workflow as an agent, see [`Workflow::as_agent`].
+///
+/// - The messages of a run are the input of the workflow, with the history of the session before them.
+/// - The answer has the outputs and the progress of the workflow. The reader sees only messages of the assistant, without the calls
+///   of tools inside of the workflow.
+/// - When the workflow asks the outside, the answer has a request for the caller: the own content of an agent, for example an
+///   approval, or a call of the function [`REQUEST_FUNCTION`](Self::REQUEST_FUNCTION) with [`RequestInfoArguments`]. The next run
+///   gives the answer: an approval, or a function result with the id of the call.
+/// - The tools of a run and its values go to all agents of the workflow. Give [`RunValues`](crate::RunValues) with
+///   [`Run::value`](agent_framework_core::Run::value) for values of one executor, and [`RunCheckpoints`] to go on from a checkpoint.
+/// - Limits, compaction, the observer and the other options of a run belong to one model, so they do nothing here. Middleware of a
+///   run is refused: it could be there to protect something.
+///
+/// The workflow keeps its state and its open requests itself, so one agent is for one conversation at a time.
+#[derive(Clone)]
+pub struct WorkflowAgent(Arc<Inner>);
+
+struct Inner {
+    info: AgentInfo,
+    workflow: Workflow,
+    providers: Providers,
+    storage: Option<Arc<dyn CheckpointStorage>>,
+}
+
+impl WorkflowAgent {
+    /// The name of the function in a request that has no content of its own.
+    pub const REQUEST_FUNCTION: &'static str = "request_info";
+
+    /// The workflow.
+    #[must_use]
+    pub fn workflow(&self) -> &Workflow {
+        &self.0.workflow
+    }
+
+    /// The context providers.
+    #[must_use]
+    pub fn providers(&self) -> &Providers {
+        &self.0.providers
+    }
+}
+
+impl Agent for WorkflowAgent {
+    fn info(&self) -> &AgentInfo {
+        &self.0.info
+    }
+
+    fn respond(&self, request: RunRequest) -> AgentStream {
+        run::start(self.clone(), request)
+    }
+}
+
+impl fmt::Debug for WorkflowAgent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WorkflowAgent")
+            .field("info", &self.0.info)
+            .field("workflow", &self.0.workflow.name())
+            .finish_non_exhaustive()
+    }
+}

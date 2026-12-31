@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const DAY: i128 = 86_400;
 
 /// The time of now, for example `2026-01-02T03:04:05.678901+00:00`.
-pub(super) fn now() -> String {
+pub(crate) fn now() -> String {
     let since = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
@@ -47,7 +47,7 @@ fn days(year: i128, month: i128, day: i128) -> i128 {
 }
 
 /// Microseconds since 1970. A time without a zone is UTC. A text that is no time is older than each time.
-pub(super) fn parse(text: &str) -> Option<i128> {
+pub(crate) fn parse(text: &str) -> Option<i128> {
     let (date, time) = text.split_once(['T', ' ']).unwrap_or((text, "00:00:00"));
     let mut date = date.splitn(3, '-').map(|part| part.parse::<i128>().ok());
     let date = days(date.next()??, date.next()??, date.next()??);

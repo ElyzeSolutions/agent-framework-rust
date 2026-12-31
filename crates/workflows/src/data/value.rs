@@ -121,7 +121,12 @@ impl DataValue {
         self.downcast_ref::<T>().is_some() || self.get::<T>().is_some()
     }
 
-    pub(super) fn items(&self) -> Option<&[Self]> {
+    /// The value when it is exactly of this type. Plain JSON has no type, so it gives nothing.
+    pub(crate) fn exact<T: WorkflowData>(&self) -> Option<T> {
+        (self.kind == T::data_type()).then(|| self.get()).flatten()
+    }
+
+    pub(crate) fn items(&self) -> Option<&[Self]> {
         match &self.held {
             Held::Items(items) => Some(items),
             Held::Rust(_) | Held::Json(_) => None,

@@ -12,6 +12,7 @@ repository.workspace = true
 name = "agent_framework_workflows"
 
 [dependencies]
+agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
 futures-util.workspace = true
 serde = { workspace = true, features = ["rc"] }

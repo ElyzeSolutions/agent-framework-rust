@@ -2,7 +2,7 @@
 
 mod file;
 mod memory;
-mod time;
+pub(crate) mod time;
 
 use std::collections::{BTreeMap, HashSet};
 

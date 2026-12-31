@@ -1,6 +1,7 @@
 //! Agents in a workflow whose calls need the outside: a person, the host, or a computer.
 
 mod approvals;
+mod as_agent;
 mod computer;
 mod computer_end;
 mod host;

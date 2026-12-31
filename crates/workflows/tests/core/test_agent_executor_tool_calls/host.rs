@@ -15,7 +15,7 @@ use crate::helpers::done;
 const HOST: &str = "client_side_tool";
 const GUARDED: &str = "mock_tool_requiring_approval";
 
-fn declared() -> Tool {
+pub(super) fn declared() -> Tool {
     let schema = json!({"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]});
     let about = "A client-side tool that the framework cannot execute.";
     Tool::declaration(HOST, about, schema)

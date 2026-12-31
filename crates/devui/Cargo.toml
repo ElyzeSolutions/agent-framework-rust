@@ -1,0 +1,65 @@
+[package]
+name = "agent-framework-rust-devui"
+description = "A screen for developers of Agent Framework for Rust: run agents and workflows on your own computer and see each event"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_devui"
+
+[[bin]]
+name = "devui"
+path = "src/bin/devui.rs"
+required-features = ["cli"]
+
+[features]
+default = ["cli", "declarative", "ui"]
+# The program `devui`. It uses the models of the settings of `OpenAI` and shows the definitions of a folder.
+cli = ["declarative", "dep:agent-framework-rust-openai", "tokio/signal", "tracing-subscriber/fmt"]
+# Reads agents and workflows from YAML files.
+declarative = ["dep:agent-framework-rust-declarative"]
+# The web files of the screen, made by Microsoft (MIT licence, see `ui/LICENSE`).
+ui = []
+
+[dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-core.workspace = true
+agent-framework-rust-declarative = { workspace = true, optional = true }
+agent-framework-rust-hosting = { workspace = true, features = ["axum"] }
+agent-framework-rust-openai = { workspace = true, optional = true }
+agent-framework-rust-program.workspace = true
+agent-framework-rust-transport.workspace = true
+agent-framework-rust-workflows.workspace = true
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+base64.workspace = true
+bytes.workspace = true
+# The script of the screen is large, so a browser gets it compressed.
+flate2 = { version = "1.2", default-features = false, features = ["rust_backend"] }
+futures-util.workspace = true
+http.workspace = true
+percent-encoding.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-core = { workspace = true, features = ["testkit"] }
+agent-framework-rust-testkit.workspace = true
+tempfile = "3"
+tokio = { workspace = true, features = ["test-util"] }
+tower-service = "0.3"
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

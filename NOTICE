@@ -14,6 +14,7 @@ agent-framework
   crates/tools/src/code_act/python
   The YAML files in crates/declarative/tests/samples/agents and
   crates/declarative/tests/samples/workflows are unchanged samples and test files
+  The built web files in crates/devui/ui are unchanged
 
 dotnet/extensions, Microsoft.Extensions.AI
   https://github.com/dotnet/extensions

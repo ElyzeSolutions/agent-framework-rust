@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The compiler checks this: a call that adds a cleanup needs its function."
+tests = [
+  "devui/tests/devui/test_cleanup_hooks.py::test_register_cleanup_no_hooks_error",
+]

@@ -2,13 +2,13 @@
 
 use std::sync::Arc;
 
-use agent_framework_agent::{ChatAgent, SessionHistory};
+use agent_framework_agent::{AgentTool, ChatAgent, OwnKeys, SessionHistory};
 use agent_framework_core::types::{
-    AgentResponse, Content, Error, ErrorKind, FunctionResult, Message, Result,
+    AgentResponse, Content, Error, ErrorKind, FunctionResult, JsonMap, Message, Result,
 };
 use agent_framework_core::{
     Agent, AgentExt as _, AgentInfo, AgentStream, BoxFuture, ContextProvider, History,
-    MiddlewareSet, RunRequest, Session, ToolCall, Turn, from_fn,
+    MiddlewareSet, RunRequest, Session, ToolCall, ToolContext, Turn, Values, from_fn,
 };
 use agent_framework_testkit::{Ears, FakeClient, in_time, saved_history};
 use agent_framework_workflows::{
@@ -436,6 +436,39 @@ fn an_agent_of_a_workflow_names_the_approvals_and_handles_inside() {
     let outer = outer.build().unwrap();
     assert_eq!(outer.approval_keys(), ["approvals"]);
     assert_eq!(outer.session_keys(), ["service handle"]);
+}
+
+/// Most agents have the same key for their approvals. The agent inside has a session of its own, so the two never meet.
+#[tokio::test]
+async fn a_workflow_as_a_tool_shares_the_session_of_an_agent_with_the_same_approval_key() {
+    let holds: Arc<dyn Agent> = Arc::new(Holds::default());
+    let agent = WorkflowBuilder::new(&holds).build().unwrap().as_agent();
+    let tool = AgentTool::new(agent.build().unwrap()).name("ask");
+    let tool = tool.shares_session().build().unwrap();
+    let keys = OwnKeys::default().with_approvals(["approvals"]);
+    let context = ToolContext {
+        session: Some(Session::new()),
+        values: Values::new().with(keys),
+        ..ToolContext::default()
+    };
+    let arguments = JsonMap::from_iter([("task".to_owned(), "Hello".into())]);
+    in_time(tool.invoke(arguments, context)).await.unwrap();
+}
+
+/// The program can give the session of the caller to an executor. The workflow holds it until its end, so its approvals and handles
+/// never reach the agent inside.
+#[tokio::test]
+async fn an_agent_inside_cannot_work_in_the_session_of_the_caller() {
+    let client = FakeClient::default();
+    let writer = ChatAgent::builder(client.clone()).name("writer");
+    let session = Session::new();
+    let executor = AgentExecutor::new(Arc::new(writer.build().unwrap()));
+    let executor = executor.session(&session).build().unwrap();
+    let workflow = WorkflowBuilder::new(&executor).build().unwrap();
+    let agent = workflow.as_agent().build().unwrap();
+    let error = run(&agent, "hello", &session).await.unwrap_err();
+    assert!(error.to_string().contains("did not end"), "{error}");
+    assert_eq!(client.calls(), 0);
 }
 
 #[tokio::test]

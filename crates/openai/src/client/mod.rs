@@ -15,8 +15,9 @@ use agent_framework_core::types::Result;
 use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo};
 
 pub use agent_framework_core::Environment;
+pub use agent_framework_transport::{CredentialError, TokenCredential, token_from};
 pub use builder::ClientBuilder;
-pub use credential::{AZURE_SCOPE, CredentialError, TokenCredential, token_from};
+pub use credential::AZURE_SCOPE;
 pub use send::ExtraHeaders;
 pub use settings::Service;
 

@@ -15,6 +15,7 @@ agent-framework-rust-core = { path = "crates/core", version = "0.1.0" }
 agent-framework-rust-transcript = { path = "crates/transcript", version = "0.1.0" }
 agent-framework-rust-transport = { path = "crates/transport", version = "0.1.0" }
 agent-framework-rust-types = { path = "crates/types", version = "0.1.0" }
+agent-framework-rust-vectors = { path = "crates/vectors", version = "0.1.0" }
 base64 = "0.22"
 bytes = "1.11"
 futures-core = "0.3"
@@ -24,6 +25,7 @@ reqwest = { version = "0.13", default-features = false, features = ["http2", "ru
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.11"
 thiserror = "2"
 tokio = { version = "1", default-features = false }
 tracing = { version = "0.1", default-features = false, features = ["std"] }

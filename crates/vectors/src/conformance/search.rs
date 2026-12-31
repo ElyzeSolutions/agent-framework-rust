@@ -160,7 +160,10 @@ pub(super) async fn metrics(stage: &Stage<'_>) -> Result<(), Failure> {
         if matches!(metric, Metric::Default | Metric::Other(_)) {
             continue;
         }
-        let change = |field: Field| field.metric(metric.clone());
+        let change = |field: Field| match field.as_vector() {
+            Some(_) => field.metric(metric.clone()),
+            None => field,
+        };
         let opened = stage.open(stage.item_definition(change)?);
         let collection: Collection<Item> = match opened {
             Ok(collection) => collection,

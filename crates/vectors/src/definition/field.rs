@@ -16,6 +16,8 @@ pub struct Field {
     pub(crate) storage_name: Option<String>,
     pub(crate) kind: FieldKind,
     pub(crate) provider_options: JsonMap,
+    /// An option that this kind of field does not have. [`Definition::new`](super::Definition::new) gives it as an error.
+    pub(super) misplaced: Option<&'static str>,
 }
 
 /// What a field is for.
@@ -80,6 +82,8 @@ impl PartialEq for VectorField {
     }
 }
 
+const ONLY_DATA: &str = "Only data fields can have a data index.";
+
 impl Field {
     fn new(name: impl Into<String>, kind: FieldKind) -> Self {
         Self {
@@ -87,6 +91,7 @@ impl Field {
             storage_name: None,
             kind,
             provider_options: JsonMap::new(),
+            misplaced: None,
         }
     }
 
@@ -137,6 +142,8 @@ impl Field {
     pub fn auto_generated(mut self) -> Self {
         if let FieldKind::Key { auto_generated, .. } = &mut self.kind {
             *auto_generated = true;
+        } else {
+            self.misplaced = Some("Only key fields can be auto-generated.");
         }
         self
     }
@@ -146,6 +153,8 @@ impl Field {
     pub fn indexed(mut self) -> Self {
         if let FieldKind::Data { indexed, .. } = &mut self.kind {
             *indexed = true;
+        } else {
+            self.misplaced = Some(ONLY_DATA);
         }
         self
     }
@@ -158,6 +167,8 @@ impl Field {
         } = &mut self.kind
         {
             *full_text_indexed = true;
+        } else {
+            self.misplaced = Some(ONLY_DATA);
         }
         self
     }
@@ -189,6 +200,8 @@ impl Field {
     fn change_vector(mut self, change: impl FnOnce(&mut VectorField)) -> Self {
         if let FieldKind::Vector(vector) = &mut self.kind {
             change(vector);
+        } else {
+            self.misplaced = Some("Vector-only options can only be set on vector fields.");
         }
         self
     }

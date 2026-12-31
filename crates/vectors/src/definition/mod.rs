@@ -44,7 +44,8 @@ impl Definition {
     ///
     /// # Errors
     ///
-    /// The fields have no key or two of them, a name is empty or there twice, or a vector has no dimensions.
+    /// The fields have no key or two of them, a name is empty or there twice, a vector has no dimensions, or a
+    /// field has an option of another kind of field.
     pub fn new(fields: impl IntoIterator<Item = Field>) -> Result<Self> {
         let fields: Vec<_> = fields.into_iter().collect();
         let wrong = |text: &str| Err(Error::new(ErrorKind::InvalidValue, text));
@@ -53,6 +54,9 @@ impl Definition {
         }
         if fields.iter().any(|field| field.name.is_empty()) {
             return wrong("Vector store field names must not be empty.");
+        }
+        if let Some(text) = fields.iter().find_map(|field| field.misplaced) {
+            return wrong(text);
         }
         let names: HashSet<_> = fields.iter().map(Field::name).collect();
         if names.len() != fields.len() {

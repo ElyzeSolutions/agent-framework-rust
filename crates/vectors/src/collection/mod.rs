@@ -67,7 +67,9 @@ impl<T: Record> Collection<T> {
                 "A collection name is required when the model definition does not provide one.",
             ));
         };
-        store.collection(name, definition).map(Self::new)
+        let raw = store.collection(name, definition)?;
+        raw.capabilities().check(raw.definition())?;
+        Ok(Self::new(raw))
     }
 
     /// Uses a collection that a store has opened.

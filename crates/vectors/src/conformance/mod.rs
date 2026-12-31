@@ -113,7 +113,8 @@ impl Suite {
         self
     }
 
-    /// Changes each field of the definitions, for example to set the index that the store needs.
+    /// Changes each field of the definitions, for example to set the index that the store needs. An option for vectors is only for a field
+    /// with [`Field::as_vector`].
     pub fn adapt(mut self, change: impl Fn(Field) -> Field + Send + Sync + 'static) -> Self {
         self.adapt = Arc::new(change);
         self

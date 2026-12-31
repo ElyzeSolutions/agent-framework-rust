@@ -6,7 +6,7 @@ use agent_framework_engine::answer_to;
 use agent_framework_testkit::{FakeAgent, FakeClient, answer, restored, results, say};
 use serde_json::json;
 
-use super::{call, gives};
+use super::{call, gives, with_conversation};
 
 /// A tool that asks for a number.
 fn asks() -> Tool {
@@ -82,6 +82,38 @@ async fn a_question_beside_a_call_of_the_host_waits_for_both_answers() {
     let expected = [("c1", "guarded result")];
     assert_eq!(results(&last.response().messages), expected);
     assert_eq!(guarded.call_count(), 1);
+}
+
+/// A caller that knows only the id of the call gives one result for the call, whatever the tool asked.
+#[tokio::test]
+async fn one_answer_is_enough_for_two_questions_of_a_call() {
+    let ask = Tool::with_schema("ask", "", json!({"type": "object"}), |_: JsonMap, _| {
+        let questions = ["Which number?", "Say it as a result."].map(|text| {
+            let mut question = Content::text(text);
+            question.user_input_request = true;
+            question
+        });
+        std::future::ready(Err::<String, _>(ToolError::NeedsInput(questions.into())))
+    });
+    for is_streamed in [false, true] {
+        let calls = answer(vec![call("c1", "ready"), call("c2", "ask")]);
+        let client = FakeClient::new([
+            with_conversation(calls, "resp_1"),
+            with_conversation(say("done"), "resp_2"),
+        ]);
+        let agent = FakeAgent::new(&client, &[gives("ready", "here"), ask.clone()]);
+        let session = Session::new();
+        let first = agent.play("go", &session, is_streamed).await;
+        assert_eq!(first.requests().len(), 2);
+        let input = Message::new(Role::TOOL, vec![Content::function_result("c2", "7")]);
+        let session = restored(&session);
+        let last = agent.play(vec![input], &session, is_streamed).await;
+        assert_eq!(last.response().text(), "done");
+        let requests = client.requests();
+        let sent = requests[1].messages.visible().cloned();
+        let sent: Vec<Message> = sent.collect();
+        assert_eq!(results(&sent), [("c1", "here"), ("c2", "7")]);
+    }
 }
 
 #[test]

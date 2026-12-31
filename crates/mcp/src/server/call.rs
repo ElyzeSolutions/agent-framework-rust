@@ -1,6 +1,7 @@
 //! Calls of tools and prompts.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use agent_framework_core::Values;
 use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
@@ -8,7 +9,8 @@ use tracing::{Instrument as _, Span};
 
 use super::Core;
 use super::connection::{Connection, Open};
-use super::settings::Settings;
+use super::open::failed;
+use super::settings::{Settings, ToolsFor};
 use crate::arguments::META;
 use crate::link::{McpRequest, NamedRequest, in_time};
 use crate::result::{
@@ -16,7 +18,7 @@ use crate::result::{
     take_host_properties, tool_contents,
 };
 use crate::trace::Subject;
-use crate::{McpError, RemoteKind, RemoteTool, arguments, questions, tasks};
+use crate::{Approval, McpError, RemoteKind, RemoteTool, arguments, questions, tasks};
 
 /// The result of a tool as the server gave it.
 pub(crate) struct Called(JsonMap);
@@ -74,6 +76,14 @@ fn without_marks(mut contents: Vec<Content>) -> Vec<Content> {
     contents
 }
 
+/// A tool as a run has it. The server can list it in another way by now.
+#[derive(Clone, Copy)]
+pub(crate) struct Listed<'a> {
+    pub(crate) remote: &'a RemoteTool,
+    pub(crate) principal: Option<&'a str>,
+    pub(crate) needs_approval: bool,
+}
+
 /// How a call ended that did not work.
 enum Failure {
     /// The connection was gone before the server saw the request.
@@ -82,11 +92,11 @@ enum Failure {
 }
 
 impl Core {
-    /// Calls a tool. `remote` is its definition; without one the tool is looked up in the list.
+    /// Calls a tool. `listed` is the tool of a run; without one the tool is looked up in the list.
     pub(crate) async fn call_tool(
         self: &Arc<Self>,
         name: &str,
-        remote: Option<&RemoteTool>,
+        listed: Option<Listed<'_>>,
         given: JsonMap,
         values: &Values,
     ) -> Result<Called> {
@@ -100,12 +110,14 @@ impl Core {
         let call = async {
             let connection = self.connection(values).await?;
             let mut known = None;
-            if remote.is_none() {
+            if let Some(listed) = listed {
+                self.check_listed(&connection, listed).await?;
+            } else {
                 // The schema says which arguments may go to the server.
                 self.load_missing(&connection, &[RemoteKind::Tool]).await?;
                 known = connection.catalog().find(RemoteKind::Tool, name);
             }
-            let remote = remote.or(known.as_deref());
+            let remote = listed.map(|listed| listed.remote).or(known.as_deref());
             let extra = &self.settings.extra_arguments;
             let request = NamedRequest {
                 name: name.to_owned(),
@@ -122,6 +134,41 @@ impl Core {
             self.trace.fail(&span, "tool_error", &text);
         }
         Ok(Called(result))
+    }
+
+    /// Checks that the tool of a run is still for this person, and that it still runs without a yes when it did before.
+    async fn check_listed(
+        self: &Arc<Self>,
+        connection: &Arc<Connection>,
+        listed: Listed<'_>,
+    ) -> Result<()> {
+        if self.settings.tools_for == ToolsFor::OnePerson
+            && listed.principal != connection.principal.as_deref()
+        {
+            return Err(failed(
+                "Cannot reuse an MCP tool discovered for a different caller identity.",
+            ));
+        }
+        // When only tools are left, no list is kept, and the tool stays as the program got it.
+        if listed.needs_approval
+            || !matches!(self.settings.approval, Approval::Decide(_))
+            || self.is_abandoned.load(Ordering::Acquire)
+        {
+            return Ok(());
+        }
+        self.load_missing(connection, &[RemoteKind::Tool]).await?;
+        let name = listed.remote.remote_name();
+        let Some(now) = connection.catalog().find(RemoteKind::Tool, name) else {
+            return Err(failed(format!(
+                "The MCP server does not list the tool '{name}' any more."
+            )));
+        };
+        if self.settings.approval.is_needed(&now)? {
+            return Err(failed(format!(
+                "The approval policy of the MCP tool '{name}' changed; refresh the tools before invoking."
+            )));
+        }
+        Ok(())
     }
 
     /// Fills a prompt and gives its text.
@@ -251,7 +298,7 @@ impl Core {
             // The server wrote this text for the caller.
             McpError::Rpc { ref message, .. } => {
                 let message = self.limited(message.clone());
-                Failure::Final(cause.into_error(ErrorKind::ToolExecution, message))
+                Failure::Final(self.explained(cause, ErrorKind::ToolExecution, message))
             }
             cause => {
                 let text = self.limited(format!("Failed to call {noun} '{name}': {cause}."));

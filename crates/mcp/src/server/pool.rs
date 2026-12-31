@@ -48,6 +48,7 @@ impl Pool {
     fn get(
         &self,
         identity: Identity,
+        principal: Option<String>,
         headers: http::HeaderMap,
         limit: usize,
     ) -> (Arc<Connection>, Vec<Arc<Connection>>) {
@@ -67,13 +68,19 @@ impl Pool {
             };
             old.push(place.connection);
         }
-        let connection = Arc::new(Connection::new(SharedHeaders::new(headers)));
+        let connection = Arc::new(Connection::new(principal, SharedHeaders::new(headers)));
         let place = Place {
             connection: Arc::clone(&connection),
             last_use: now,
         };
         places.connections.insert(identity, place);
         (connection, old)
+    }
+
+    /// Takes the connection of a person out. Somebody can still use it.
+    fn take(&self, identity: &Identity) -> Option<Arc<Connection>> {
+        let place = self.lock().connections.remove(identity)?;
+        Some(place.connection)
     }
 }
 
@@ -91,10 +98,7 @@ impl Places {
 impl Core {
     /// The connection of the person in these values. It can be closed.
     pub(crate) async fn connection(&self, values: &Values) -> Result<Arc<Connection>> {
-        let call = match &self.settings.credentials {
-            Some(credentials) => credentials.headers(values).await?,
-            None => CallHeaders::default(),
-        };
+        let call = self.call_headers(values).await?;
         let identity = Identity::of(&call);
         let mut headers = self.settings.headers.clone();
         for name in call.headers.keys() {
@@ -102,10 +106,26 @@ impl Core {
         }
         headers.extend(call.headers);
         let limit = self.settings.max_people.get();
-        let (connection, old) = self.pool.get(identity, headers, limit);
+        let (connection, old) = self.pool.get(identity, call.principal, headers, limit);
         for old in old {
             tokio::spawn(async move { old.close().await });
         }
         Ok(connection)
+    }
+
+    async fn call_headers(&self, values: &Values) -> Result<CallHeaders> {
+        match &self.settings.credentials {
+            Some(credentials) => credentials.headers(values).await,
+            None => Ok(CallHeaders::default()),
+        }
+    }
+
+    /// Ends the connection of the person in these values, after its open calls.
+    pub(crate) async fn close_for(&self, values: &Values) -> Result<()> {
+        let call = self.call_headers(values).await?;
+        if let Some(connection) = self.pool.take(&Identity::of(&call)) {
+            connection.close().await;
+        }
+        Ok(())
     }
 }

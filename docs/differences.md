@@ -838,6 +838,25 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   them there when the store is refused. A store that exists already stays, and the error has its id.
 - A short problem of the service during the wait is no error. The request goes out again, up to 3 times.
 
+**Toolboxes**
+
+- The user and the id of the call come from a `HostedRequest` in the values of a run. Python reads them from a context of the platform SDK.
+- Each id of a call has a connection of its own. Python has one connection, and a request with another id waits until the others are done.
+- A tool that ran without an approval does not run any more after the toolbox changed its rule, or after its list could not be loaded.
+  Python does the same.
+- A failure of a list or of a call is a request for a consent when each source failed for that reason, whatever its type and the code of
+  the error are. Python accepts only the code `-32006` and two types. One link that is not allowed makes the whole failure an error.
+- The pages for a consent are the two domains of Foundry. .NET allows each `https` address. A program can give its own list, also with
+  `https://*.example.com`.
+- An error about a consent never has the link in its text or its causes. It names the sources that failed.
+- A tool that needs a consent during its call pauses the run with the request, as an approval does. The call has a
+  result that says it, so the model can call the tool again after the consent.
+- `ToolboxSet` opens several toolboxes for one request, as the host of .NET does. Its end gives an error when the credential fails.
+- A request is not sent again after a status such as 503. .NET sends it up to three times, but a call can have done its work.
+- The skills are kept for the last caller only, as in Python. A skill always reads with the sign-in of the run that found it. In Python it
+  reads for the caller of now, and refuses another person.
+- A prompt of a toolbox runs with the sign-in of the person who uses it. A tool of another person does not run at all.
+
 **Memory**
 
 - The general memories stay in the prompt when the search with the input fails.
@@ -861,7 +880,6 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When a page of the results cannot be read, the results have the items so far and an error text.
 - An evaluation without items, without questions or with a pause of zero is an error before something is sent.
 - A list of evaluators that the program gives is never extended. .NET adds one for tools.
-- The scores of a workflow are not ready yet.
 
 **Embeddings**
 
@@ -870,22 +888,4 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - `extra_parameters` cannot contain `input`.
 - Headers are not saved with the settings, because they can hold a secret. Python saves them.
 - Pictures go to `CohereEmbeddingClient::foundry()`.
-
-## Agents behind a server
-
-**Owner and session**
-
-- Each request has an owner, and the program gives it. There is no default that shares sessions. Python leaves this to the program.
-- The id of a new session comes from the owner and from the id that the caller sent. So a store or a service that knows only the id of
-  the session keeps two owners apart. Python uses the id of the caller.
-- `AgentState` takes an agent or a function that makes one. Python also takes an awaitable, because its types cannot tell them apart.
-- Runs in one session wait for each other, so no run deletes the messages of the other one.
-- The session is also saved after a run that failed or that nobody reads any more. Python saves it only after a good run.
-- The store without a setting keeps the 1000 sessions that were used last. In Python it grows without end.
-
-**Connections and errors**
-
-- A run stops when its caller goes away. The reader sets the pace: at most 16 events wait for a slow one.
-- The caller gets a general text for a failure of the agent, and the log has the reason.
-- A stream that is silent for 15 seconds sends a comment, so that no proxy closes it. Clients skip comments.
 

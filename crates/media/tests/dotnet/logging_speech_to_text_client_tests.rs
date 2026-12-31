@@ -4,13 +4,12 @@ use agent_framework_media::speech::{
     SpeechToTextStream, SpeechToTextUpdate,
 };
 use agent_framework_media::{FileData, Layers};
-use agent_framework_testkit::Logs;
 
-use crate::support::{fake, split};
+use crate::support::{fake, private_logs, split};
 
 /// The lines with content, and the lines without it.
 async fn lines(delivery: Delivery) -> (Vec<String>, Vec<String>) {
-    let logs = Logs::start();
+    let logs = private_logs();
     let inner = fake(|request: SpeechToTextRequest| {
         if request.delivery == Delivery::Whole {
             return SpeechToTextStream::from_response(SpeechToTextResponse::new("blue whale"));

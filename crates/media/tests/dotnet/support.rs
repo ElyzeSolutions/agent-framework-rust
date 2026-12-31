@@ -4,6 +4,7 @@ use std::fmt::Debug;
 use std::sync::{Arc, Mutex};
 
 use agent_framework_core::BoxFuture;
+use agent_framework_core::telemetry::{Enable, Telemetry};
 use agent_framework_core::types::{Content, JsonMap, Result};
 use agent_framework_media::files::{FileClient, FileDownload, FileInfo, FileList, FileOptions};
 use agent_framework_media::image::{ImageGenerator, ImageRequest, ImageResponse};
@@ -16,12 +17,19 @@ use agent_framework_media::speech::{
     TextToSpeechRequest, TextToSpeechStream,
 };
 use agent_framework_media::{FileData, ServiceInfo};
+use agent_framework_testkit::Logs;
 use futures_util::StreamExt;
 use futures_util::stream;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
 use tracing::Level;
+
+/// Reads the log of a program that allows private data in it, as .NET with the level `Trace`.
+pub fn private_logs() -> Logs {
+    Telemetry::process().enable(Enable::sensitive());
+    Logs::start()
+}
 
 /// Runs a function for each request.
 #[derive(Clone)]

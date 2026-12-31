@@ -4,9 +4,10 @@ use std::sync::Arc;
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::Result;
-use tracing::{debug, trace, warn};
+use tracing::{debug, warn};
 
 use super::{ImageGenerator, ImageOptions, ImageRequest, ImageResponse};
+use crate::private::trace_private;
 use crate::{Layers, ServiceInfo};
 
 type Next = Arc<dyn ImageGenerator>;
@@ -36,7 +37,8 @@ impl Layers<dyn ImageGenerator> {
         self.layer(move |next| Arc::new(WithFunction { next, call }))
     }
 
-    /// Writes each request to the log: `debug` without the prompt and the options, `trace` with them.
+    /// Writes each request to the log: `debug` without the prompt and the options, `trace`
+    /// with them when the program also allows private data in its [`Telemetry`](agent_framework_core::telemetry::Telemetry).
     pub fn logged(self) -> Self {
         self.layer(|next| Arc::new(Logged(next)))
     }
@@ -71,9 +73,9 @@ impl ImageGenerator for Logged {
 
     fn generate(&self, request: ImageRequest) -> BoxFuture<'_, Result<ImageResponse>> {
         Box::pin(async move {
-            let originals = request.originals.len();
-            debug!(originals, "The image request starts.");
-            trace!(prompt = request.prompt, options = ?request.options, "What the image request asks for.");
+            let count = request.originals.len();
+            debug!(count, "The image request starts.");
+            trace_private!(prompt = request.prompt, options = ?request.options, "What the image request asks for.");
             let answer = self.0.generate(request).await;
             match &answer {
                 Ok(response) => debug!(count = response.contents.len(), "The images are ready."),

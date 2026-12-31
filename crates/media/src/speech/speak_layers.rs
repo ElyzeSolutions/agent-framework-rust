@@ -11,6 +11,7 @@ use super::{
     TextToSpeechClient, TextToSpeechOptions, TextToSpeechRequest, TextToSpeechResponse,
     TextToSpeechStream, TextToSpeechUpdate,
 };
+use crate::private::trace_private;
 use crate::{Layers, ServiceInfo};
 
 type Next = Arc<dyn TextToSpeechClient>;
@@ -43,7 +44,8 @@ impl Layers<dyn TextToSpeechClient> {
         self.layer(move |next| Arc::new(WithFunction { next, call }))
     }
 
-    /// Writes each request to the log: `debug` without its content, `trace` with it.
+    /// Writes each request to the log: `debug` without its content, `trace` with it when the
+    /// program also allows private data in its [`Telemetry`](agent_framework_core::telemetry::Telemetry).
     pub fn logged(self) -> Self {
         self.layer(|next| Arc::new(Logged(next)))
     }
@@ -76,7 +78,7 @@ impl TextToSpeechClient for Logged {
 
     fn speak(&self, request: TextToSpeechRequest) -> TextToSpeechStream {
         debug!(letters = request.text.len(), "The speech request starts.");
-        trace!(text = request.text, options = ?request.options, "What the speech request asks for.");
+        trace_private!(text = request.text, options = ?request.options, "What the speech request asks for.");
         self.0.speak(request).watch(LogWatch)
     }
 }

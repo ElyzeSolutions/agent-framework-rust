@@ -3,4 +3,5 @@
 
 mod data;
 mod files;
+mod logged;
 mod stores;

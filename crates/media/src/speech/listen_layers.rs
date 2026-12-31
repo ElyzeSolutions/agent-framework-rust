@@ -5,12 +5,13 @@ use std::sync::Arc;
 use agent_framework_core::BoxFuture;
 use agent_framework_core::StreamWatch;
 use agent_framework_core::types::Result;
-use tracing::{debug, trace, warn};
+use tracing::{debug, warn};
 
 use super::{
     SpeechToTextClient, SpeechToTextOptions, SpeechToTextRequest, SpeechToTextResponse,
     SpeechToTextStream, SpeechToTextUpdate,
 };
+use crate::private::trace_private;
 use crate::{Layers, ServiceInfo};
 
 type Next = Arc<dyn SpeechToTextClient>;
@@ -43,7 +44,8 @@ impl Layers<dyn SpeechToTextClient> {
         self.layer(move |next| Arc::new(WithFunction { next, call }))
     }
 
-    /// Writes each request to the log: `debug` without its content, `trace` with it.
+    /// Writes each request to the log: `debug` without its content, `trace` with it when the
+    /// program also allows private data in its [`Telemetry`](agent_framework_core::telemetry::Telemetry).
     pub fn logged(self) -> Self {
         self.layer(|next| Arc::new(Logged(next)))
     }
@@ -79,7 +81,7 @@ impl SpeechToTextClient for Logged {
             bytes = request.audio.bytes.len(),
             "The transcription request starts."
         );
-        trace!(options = ?request.options, "The options of the transcription request.");
+        trace_private!(options = ?request.options, "The options of the transcription request.");
         self.0.listen(request).watch(LogWatch)
     }
 }
@@ -88,7 +90,7 @@ struct LogWatch;
 
 impl StreamWatch<SpeechToTextUpdate, SpeechToTextResponse> for LogWatch {
     fn update(&mut self, update: SpeechToTextUpdate) -> BoxFuture<'_, Result<SpeechToTextUpdate>> {
-        trace!(kind = %update.kind, text = update.text(), "A part of the transcription.");
+        trace_private!(kind = %update.kind, text = update.text(), "A part of the transcription.");
         Box::pin(std::future::ready(Ok(update)))
     }
 
@@ -102,7 +104,7 @@ impl StreamWatch<SpeechToTextUpdate, SpeechToTextResponse> for LogWatch {
                     parts = response.contents.len(),
                     "The transcription is ready."
                 );
-                trace!(text = response.text(), "The text of the transcription.");
+                trace_private!(text = response.text(), "The text of the transcription.");
             }
             Err(error) => warn!(kind = ?error.kind(), "The transcription request failed."),
         }

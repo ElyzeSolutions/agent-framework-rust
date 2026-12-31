@@ -4,13 +4,14 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Content, Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, StreamWatch};
-use tracing::{debug, trace, warn};
+use tracing::{debug, warn};
 
 use super::{
     ClientAction, ClientMessage, RealtimeClient, RealtimeOptions, RealtimeRequest, RealtimeSession,
     RealtimeStream, ServerBody, ServerMessage,
 };
 use crate::ServiceInfo;
+use crate::private::trace_private;
 
 pub(super) struct Logged(pub(super) Arc<dyn RealtimeClient>);
 
@@ -22,7 +23,7 @@ impl RealtimeClient for Logged {
     fn open(&self, request: RealtimeRequest) -> BoxFuture<'_, Result<Arc<dyn RealtimeSession>>> {
         Box::pin(async move {
             debug!("The live session opens.");
-            trace!(options = ?request.options, "The options of the live session.");
+            trace_private!(options = ?request.options, "The options of the live session.");
             let session = self.0.open(request).await;
             let session = session.inspect_err(|error| failed("open", error))?;
             Ok(Arc::new(LoggedSession(session)) as Arc<dyn RealtimeSession>)
@@ -39,17 +40,17 @@ impl RealtimeSession for LoggedSession {
 
     fn send(&self, message: ClientMessage) -> BoxFuture<'_, Result<()>> {
         Box::pin(async move {
-            let action = message.action.name();
-            debug!(action, "A message to the live session.");
-            trace!(
-                action,
+            let operation = message.action.name();
+            debug!(operation, "A message to the live session.");
+            trace_private!(
+                operation,
                 id = message.id,
                 text = text_to(&message.action),
                 "The message to the live session."
             );
             let sent = self.0.send(message).await;
             match &sent {
-                Ok(()) => debug!(action, "The message to the live session is sent."),
+                Ok(()) => debug!(operation, "The message to the live session is sent."),
                 Err(error) => failed("send", error),
             }
             sent
@@ -72,7 +73,7 @@ struct LogWatch;
 impl StreamWatch<ServerMessage, ()> for LogWatch {
     fn update(&mut self, message: ServerMessage) -> BoxFuture<'_, Result<ServerMessage>> {
         debug!(kind = %message.kind, "A message of the live session.");
-        trace!(
+        trace_private!(
             kind = %message.kind,
             id = message.id,
             text = text_of(&message.body),
@@ -91,12 +92,12 @@ impl StreamWatch<ServerMessage, ()> for LogWatch {
 }
 
 /// The text of an error can be private.
-fn failed(work: &str, error: &Error) {
+fn failed(operation: &str, error: &Error) {
     let kind = error.kind();
     if kind == ErrorKind::Cancelled {
-        debug!(work, "The live session was stopped.");
+        debug!(operation, "The live session was stopped.");
     } else {
-        warn!(work, ?kind, "The live session failed.");
+        warn!(operation, ?kind, "The live session failed.");
     }
 }
 

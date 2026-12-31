@@ -18,6 +18,7 @@ mod info;
 mod layers;
 mod media_types;
 mod names;
+mod private;
 pub mod realtime;
 pub mod speech;
 pub mod stores;

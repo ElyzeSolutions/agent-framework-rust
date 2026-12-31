@@ -4,13 +4,12 @@ use agent_framework_media::speech::{
     TextToSpeechClient, TextToSpeechOptions, TextToSpeechRequest, TextToSpeechResponse,
     TextToSpeechStream, TextToSpeechUpdate,
 };
-use agent_framework_testkit::Logs;
 
-use crate::support::{fake, sound, split};
+use crate::support::{fake, private_logs, sound, split};
 
 /// The lines with content.
 async fn lines(delivery: Delivery) -> Vec<String> {
-    let logs = Logs::start();
+    let logs = private_logs();
     let inner = fake(|request: TextToSpeechRequest| {
         let response = TextToSpeechResponse::new(vec![sound(1), sound(2)]);
         if request.delivery == Delivery::Whole {

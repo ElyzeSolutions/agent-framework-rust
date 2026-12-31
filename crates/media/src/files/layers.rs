@@ -6,9 +6,10 @@ use std::task::{Context, Poll};
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::Result;
 use futures_util::stream::{self, StreamExt};
-use tracing::{debug, trace, warn};
+use tracing::{debug, warn};
 
 use super::{FileClient, FileDownload, FileInfo, FileList, FileOptions};
+use crate::private::trace_private;
 use crate::{FileData, Layers, ServiceInfo};
 
 type Next = Arc<dyn FileClient>;
@@ -24,7 +25,8 @@ impl Layers<dyn FileClient> {
         self.layer(move |next| Arc::new(Configured { next, change }))
     }
 
-    /// Writes each request to the log: `debug` without the names of files and without the options, `trace` with them.
+    /// Writes each request to the log: `debug` without the names of files and without the options, `trace`
+    /// with them when the program also allows private data in its [`Telemetry`](agent_framework_core::telemetry::Telemetry).
     pub fn logged(self) -> Self {
         self.layer(|next| Arc::new(Logged(next)))
     }
@@ -80,16 +82,16 @@ struct Logged(Next);
 
 /// Writes the start and the end of one request.
 async fn logged<T>(
-    work: &'static str,
+    operation: &'static str,
     options: &FileOptions,
     run: BoxFuture<'_, Result<T>>,
 ) -> Result<T> {
-    debug!(work, "The file request starts.");
-    trace!(work, ?options, "The options of the file request.");
+    debug!(operation, "The file request starts.");
+    trace_private!(operation, ?options, "The options of the file request.");
     let answer = run.await;
     match &answer {
-        Ok(_) => debug!(work, "The file request is done."),
-        Err(error) => warn!(work, kind = ?error.kind(), "The file request failed."),
+        Ok(_) => debug!(operation, "The file request is done."),
+        Err(error) => warn!(operation, kind = ?error.kind(), "The file request failed."),
     }
     answer
 }
@@ -101,7 +103,7 @@ impl FileClient for Logged {
 
     fn upload(&self, file: FileData, options: FileOptions) -> BoxFuture<'_, Result<FileInfo>> {
         Box::pin(async move {
-            trace!(
+            trace_private!(
                 name = file.name,
                 bytes = file.bytes.len(),
                 "The file to upload."
@@ -134,22 +136,28 @@ impl FileClient for Logged {
     }
 
     fn list(&self, options: FileOptions) -> FileList {
-        debug!(work = "list", "The file request starts.");
-        trace!(work = "list", ?options, "The options of the file request.");
+        debug!(operation = "list", "The file request starts.");
+        trace_private!(
+            operation = "list",
+            ?options,
+            "The options of the file request."
+        );
         let mut files = self.0.list(options);
         let mut is_over = false;
         // A list that a reader leaves early has no line about its end.
         let read = move |context: &mut Context<'_>| {
             let next = files.poll_next_unpin(context);
             match &next {
-                Poll::Ready(Some(Ok(file))) => trace!(name = file.name, "A file of the list."),
+                Poll::Ready(Some(Ok(file))) => {
+                    trace_private!(name = file.name, "A file of the list.");
+                }
                 Poll::Ready(Some(Err(error))) => {
                     is_over = true;
-                    warn!(work = "list", kind = ?error.kind(), "The file request failed.");
+                    warn!(operation = "list", kind = ?error.kind(), "The file request failed.");
                 }
                 Poll::Ready(None) if !is_over => {
                     is_over = true;
-                    debug!(work = "list", "The file request is done.");
+                    debug!(operation = "list", "The file request is done.");
                 }
                 Poll::Ready(None) | Poll::Pending => {}
             }

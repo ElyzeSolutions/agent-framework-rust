@@ -1,12 +1,11 @@
 use agent_framework_core::types::Content;
 use agent_framework_media::Layers;
 use agent_framework_media::image::{ImageGenerator, ImageOptions, ImageRequest, ImageResponse};
-use agent_framework_testkit::Logs;
 
-use crate::support::{fake, split};
+use crate::support::{fake, private_logs, split};
 
 async fn check(request: ImageRequest) {
-    let logs = Logs::start();
+    let logs = private_logs();
     let inner = fake(|_: ImageRequest| Ok(ImageResponse::default()));
     let generator = Layers::<dyn ImageGenerator>::new(inner).logged().build();
     let prompt = request.prompt.clone();

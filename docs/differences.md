@@ -669,6 +669,7 @@ These clients come from Microsoft.Extensions.AI for .NET. Python has only the im
 - The options of one service are open JSON (`extra`), and they win over the other options. .NET takes an options object of the service's
   own library.
 - A file has a name and a media type. When the program gives no media type, the first bytes say it.
+- `logged()` writes private data only with the level `trace` and the switch for private data of the telemetry. In .NET the level is enough.
 
 **Speech**
 

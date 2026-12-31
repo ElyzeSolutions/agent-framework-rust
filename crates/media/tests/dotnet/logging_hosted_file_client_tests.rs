@@ -1,16 +1,15 @@
 use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_media::files::{FileClient, FileOptions};
 use agent_framework_media::{FileData, Layers};
-use agent_framework_testkit::Logs;
 use futures_util::StreamExt;
 
-use crate::support::{FakeFiles, split};
+use crate::support::{FakeFiles, private_logs, split};
 
 const PRIVATE: &str = "private words";
 
 /// Does one work with a client and returns its log without the lines with content.
 async fn log(work: &str, error: Option<ErrorKind>) -> Vec<String> {
-    let logs = Logs::start();
+    let logs = private_logs();
     let inner = FakeFiles {
         error: error.map(|kind| Error::new(kind, PRIVATE)),
         ..FakeFiles::default()

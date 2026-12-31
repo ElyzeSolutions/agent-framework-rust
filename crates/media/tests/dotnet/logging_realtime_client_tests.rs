@@ -6,10 +6,9 @@ use agent_framework_media::realtime::{
     ClientMessage, RealtimeClient, RealtimeOptions, RealtimeRequest, RealtimeSession, Said,
     ServerBody, ServerMessage,
 };
-use agent_framework_testkit::Logs;
 use tracing::Level;
 
-use crate::support::{FakeRealtime, FakeSession, split};
+use crate::support::{FakeRealtime, FakeSession, private_logs, split};
 
 async fn open(session: FakeSession) -> Arc<dyn RealtimeSession> {
     let client = Layers::<dyn RealtimeClient>::new(FakeRealtime::new(session))
@@ -21,7 +20,7 @@ async fn open(session: FakeSession) -> Arc<dyn RealtimeSession> {
 /// Sends one message, and gives the lines with content and the lines without it.
 async fn sent(message: ClientMessage) -> (Vec<String>, Vec<String>) {
     let session = open(FakeSession::default()).await;
-    let logs = Logs::start();
+    let logs = private_logs();
     session.send(message).await.unwrap();
     let (with_content, without) = split(logs.lines());
     assert_eq!(without.len(), 2, "{without:?}");
@@ -63,7 +62,7 @@ fn said(text: &str) -> ServerMessage {
 #[tokio::test]
 async fn get_streaming_response_async_logs_messages_received() {
     let session = open(FakeSession::saying([said("blue"), said("whale")])).await;
-    let logs = Logs::start();
+    let logs = private_logs();
     session.receive().finish().await.unwrap();
     let (with_content, without) = split(logs.lines());
     assert_eq!(without.len(), 4, "{without:?}");
@@ -78,7 +77,7 @@ async fn get_streaming_response_async_logs_messages_received() {
 async fn last_line(kind: ErrorKind, message: Option<ClientMessage>) -> (Level, String) {
     let error = Error::new(kind, "private-value");
     let session = open(FakeSession::failing(error)).await;
-    let logs = Logs::start();
+    let logs = private_logs();
     let end = match message {
         Some(message) => session.send(message).await,
         None => session.receive().finish().await,

@@ -22,7 +22,8 @@ impl Layers<dyn RealtimeClient> {
         self.layer(move |next| Arc::new(Configured { next, change }))
     }
 
-    /// Writes each session to the log: `debug` without what is said, `trace` with it.
+    /// Writes each session to the log: `debug` without what is said, `trace` with it when the program also
+    /// allows private data in its [`Telemetry`](agent_framework_core::telemetry::Telemetry).
     pub fn logged(self) -> Self {
         self.layer(|next| Arc::new(Logged(next)))
     }

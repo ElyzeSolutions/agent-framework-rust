@@ -1,5 +1,6 @@
 //! The live text of a turn, and its stop, with a real agent, the worker and the scheduler in memory.
 
+mod attempts;
 mod readers;
 mod rules;
 mod stops;

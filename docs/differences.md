@@ -2073,6 +2073,8 @@ framework, so a .NET program cannot read it.
   conversation first, and the entity then sends itself the signal `forget_notes`, which removes the notes from before the delete. It comes
   again until the store has done it. Without a journal there is no signal.
 - An item that `Runner` runs keeps its place until its code ends, also when the caller drops the request. `stop` waits for it.
+- The live events have a number for each run of a turn. So a reader that comes back after a long time changes to the new run, and a late
+  event of an older run does not count.
 - `CosmosJournal` (crate `agent-framework-rust-cosmos`, feature `journal`) is the journal for workers on more than one machine. The notes
   about one turn have at most 2 MB there. A turn with more fails with a clear error.
 - A turn that is running keeps one thread for its item, because the SDK calls the code of an entity directly. A worker runs 100 items at

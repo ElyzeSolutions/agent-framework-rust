@@ -94,6 +94,7 @@ impl MemoryLive {
             && let Some((_, next)) = turn.events.front()
         {
             let missing = LiveEvent::new(next.run.as_str(), LiveKind::Missing);
+            let missing = missing.with_order(next.order);
             page.push((gone.to_string(), missing));
         }
         let skip = usize::try_from(after.saturating_sub(gone)).unwrap_or(usize::MAX);

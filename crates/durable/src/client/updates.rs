@@ -17,6 +17,8 @@ use crate::live::{LiveChannel, LiveEvent, LiveKind};
 const CALL: Duration = Duration::from_secs(10);
 /// Between the run and the cursor of the store. A reader that comes back must not take an older run for its own.
 const BORDER: char = '/';
+/// Between the place of the run and its id.
+const ORDER: char = '.';
 /// Between two reads without a new event.
 const PAUSE: Duration = Duration::from_millis(100);
 
@@ -37,14 +39,14 @@ impl RunHandle {
     /// [`Polling`](super::Polling). So call [`answer`](Self::answer) after it in each case. Without a
     /// [channel](super::DurableClient::with_live) it has no event. Only a text that is no cursor gives an error.
     ///
-    /// After a second [`LiveKind::Started`] a reader throws away the text from before. A run that is over cannot write into the text
-    /// of a new one.
+    /// After a second [`LiveKind::Started`] a reader throws away the text from before. It also comes when the store does not have the
+    /// start of the new run any more, and then [`LiveKind::Missing`] follows. An older run cannot write into the text of a new one.
     pub fn updates(
         &self,
         after: Option<String>,
     ) -> impl Stream<Item = Result<LiveUpdate>> + Send + use<> {
         let (run, cursor) = after.map_or((None, None), |after| match after.split_once(BORDER) {
-            Some((run, cursor)) => (Some(run.to_owned()), Some(cursor.to_owned())),
+            Some((run, cursor)) => (Some(Run::read(run)), Some(cursor.to_owned())),
             None => (None, Some(after)),
         });
         let reader = self.client.live.clone().map(|channel| Reader {
@@ -53,6 +55,7 @@ impl RunHandle {
             handle: self.clone(),
             cursor,
             run,
+            ready: VecDeque::new(),
             page: VecDeque::new(),
             is_answered: false,
             last_news: Instant::now(),
@@ -96,13 +99,38 @@ impl RunHandle {
     }
 }
 
+/// One run of a turn, and its place among the others.
+struct Run {
+    order: u64,
+    id: String,
+}
+
+impl Run {
+    fn read(text: &str) -> Self {
+        let parts = text.split_once(ORDER);
+        let parts = parts.and_then(|(order, id)| Some((order.parse().ok()?, id)));
+        let (order, id) = parts.unwrap_or((0, text));
+        Self {
+            order,
+            id: id.to_owned(),
+        }
+    }
+
+    /// The place of a reader in this run.
+    fn cursor(&self, cursor: &str) -> String {
+        format!("{}{ORDER}{}{BORDER}{cursor}", self.order, self.id)
+    }
+}
+
 struct Reader {
     channel: Arc<dyn LiveChannel>,
     turn: TurnKey,
     handle: RunHandle,
     cursor: Option<String>,
     /// The run whose events count.
-    run: Option<String>,
+    run: Option<Run>,
+    /// Events that the reader gets before the next one of the page.
+    ready: VecDeque<LiveUpdate>,
     page: VecDeque<(String, LiveEvent)>,
     /// The answer is there, so an empty page is the end.
     is_answered: bool,
@@ -112,13 +140,12 @@ struct Reader {
 impl Reader {
     async fn next(&mut self) -> Option<Result<LiveUpdate>> {
         loop {
-            while let Some((cursor, event)) = self.page.pop_front() {
-                self.cursor = Some(cursor.clone());
-                if self.counts(&event) {
-                    let cursor = format!("{}{BORDER}{cursor}", event.run);
-                    let kind = event.kind;
-                    return Some(Ok(LiveUpdate { cursor, kind }));
-                }
+            if let Some(update) = self.ready.pop_front() {
+                return Some(Ok(update));
+            }
+            if let Some((cursor, event)) = self.page.pop_front() {
+                self.take(cursor, event);
+                continue;
             }
             let page = self.channel.read(&self.turn, self.cursor.as_deref());
             match timeout(CALL, page).await {
@@ -145,12 +172,43 @@ impl Reader {
         }
     }
 
-    /// A worker that lost its turn can still write. Its events are not for the reader after the next run started.
-    fn counts(&mut self, event: &LiveEvent) -> bool {
-        let is_new = self.run.is_none() || matches!(event.kind, LiveKind::Started);
-        if is_new {
-            self.run = Some(event.run.clone());
+    /// Makes one event ready for the reader. A worker that lost its turn can still write, and its events do not count.
+    fn take(&mut self, cursor: String, event: LiveEvent) {
+        let is_start = matches!(event.kind, LiveKind::Started);
+        let mut order = event.order;
+        let is_cut = match &self.run {
+            None => false,
+            Some(run) if run.id == event.run => {
+                // The store can write events of its own, and it need not know the order.
+                order = order.max(run.order);
+                false
+            }
+            Some(run) if order > run.order || (is_start && order == run.order) => !is_start,
+            Some(_) => {
+                self.cursor = Some(cursor);
+                return;
+            }
+        };
+        let id = event.run;
+        let run = self.run.insert(Run { order, id });
+        if is_cut {
+            // The start is gone. The place is the one before this event, so a reader that comes back gets the event again.
+            let place = run.cursor(self.cursor.as_deref().unwrap_or_default());
+            let is_missing = matches!(event.kind, LiveKind::Missing);
+            let kinds = [
+                Some(LiveKind::Started),
+                (!is_missing).then_some(LiveKind::Missing),
+            ];
+            let kinds = kinds.into_iter().flatten();
+            self.ready.extend(kinds.map(|kind| LiveUpdate {
+                cursor: place.clone(),
+                kind,
+            }));
         }
-        self.run.as_ref() == Some(&event.run)
+        self.ready.push_back(LiveUpdate {
+            cursor: run.cursor(&cursor),
+            kind: event.kind,
+        });
+        self.cursor = Some(cursor);
     }
 }

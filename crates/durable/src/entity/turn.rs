@@ -269,7 +269,14 @@ impl Settings {
             observer
         };
         let live = match &self.live {
-            Some(live) => Some(LiveTurn::open(Arc::clone(live), open.key()).await),
+            Some(live) => {
+                let order = match journal {
+                    Some(journal) => journal.starts().await,
+                    // Without notes only the clock knows which worker is the later one.
+                    None => u64::try_from(self.now().timestamp_millis()).unwrap_or_default(),
+                };
+                Some(LiveTurn::open(Arc::clone(live), open.key(), order).await)
+            }
             None => None,
         };
         let mut work = Work {

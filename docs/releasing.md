@@ -13,7 +13,8 @@ repository (`publish = false`).
    cargo update --workspace
    ```
 
-2. Rename `## Unreleased` in `CHANGELOG.md` to `## 0.2.0`, and add a new empty `## Unreleased` above it.
+2. Rename `## Unreleased` in `CHANGELOG.md` to `## 0.2.0`, and add a new empty `## Unreleased` above it. The heading has only the
+   version, because the workflow looks for this line. The date goes below it: `Released on 2027-01-31.`
 3. Look at [what was never proven for real](development.md#never-proven-for-real), and test what you can.
 4. Merge the change into `main` and wait for the workflow `CI`.
 5. Start the workflow `Release` by hand on `main` with the version, and without `publish`. It builds each package as a user gets it and

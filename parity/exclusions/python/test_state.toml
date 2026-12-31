@@ -1,4 +1,16 @@
 [[exclude]]
+reason = "It looks at the list of names that a Python package exports. In Rust the session store is a trait of the crate `agent`."
+tests = [
+  "hosting/tests/hosting/test_state.py::TestAgentState::test_session_store_is_owned_by_core",
+]
+
+[[exclude]]
+reason = "A Python coroutine can be awaited only once, so it does not fit a new agent for each run. In Rust both ways take a function that makes the agent, and the wrong combination does not compile."
+tests = [
+  "hosting/tests/hosting/test_state.py::TestAgentState::test_cache_target_false_rejects_bare_awaitable",
+]
+
+[[exclude]]
 reason = "The state holds JSON, so a secret must not go into it."
 tests = [
     "core/tests/workflow/test_state.py::TestStateBasicOperations::test_set_and_get_secret_string",

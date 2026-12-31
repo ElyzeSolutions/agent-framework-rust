@@ -551,6 +551,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-hosting"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "axum",
+ "futures-util",
+ "http",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "agent-framework-rust-hosting-openai"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-engine",
+ "agent-framework-rust-hosting",
+ "agent-framework-rust-testkit",
+ "axum",
+ "base64 0.22.1",
+ "futures-util",
+ "http",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower-service",
+ "tracing",
+]
+
+[[package]]
 name = "agent-framework-rust-mcp"
 version = "0.1.0"
 dependencies = [

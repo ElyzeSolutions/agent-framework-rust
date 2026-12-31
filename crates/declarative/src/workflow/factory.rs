@@ -17,6 +17,7 @@ use super::plan::plan;
 use super::services::Services;
 use crate::definition::AllowedValues;
 use crate::factory::{AgentFactory, read_yaml};
+use crate::http::HttpRequestHandler;
 use crate::state::StateLimits;
 use crate::value::Value;
 
@@ -49,6 +50,7 @@ pub struct WorkflowFactory {
     agent_factory: AgentFactory,
     agent_files: BTreeMap<String, String>,
     agent_folder: Option<PathBuf>,
+    http: Option<Arc<dyn HttpRequestHandler>>,
     checkpoints: Option<Arc<dyn CheckpointStorage>>,
     max_iterations: Option<usize>,
     allowed: AllowedValues,
@@ -101,6 +103,19 @@ impl WorkflowFactory {
     #[must_use]
     pub fn tool(mut self, name: impl Into<String>, tool: Tool) -> Self {
         self.tools.insert(name.into(), tool);
+        self
+    }
+
+    /// Sets what sends the requests of `HttpRequestAction`. Without it no definition can have this action.
+    #[must_use]
+    pub fn http_request_handler(self, handler: impl HttpRequestHandler + 'static) -> Self {
+        self.shared_http_request_handler(Arc::new(handler))
+    }
+
+    /// The same as [`Self::http_request_handler`] with a handler that others use too.
+    #[must_use]
+    pub fn shared_http_request_handler(mut self, handler: Arc<dyn HttpRequestHandler>) -> Self {
+        self.http = Some(handler);
         self
     }
 
@@ -204,6 +219,7 @@ impl WorkflowFactory {
         let services = Services {
             agents: Arc::new(agents),
             tools: Arc::new(self.tools.clone()),
+            http: self.http.clone(),
         };
         let workflow = self.build(definition, &services).map_err(|error| {
             let text = format!("Failed to build graph-based workflow: {error}");

@@ -14,9 +14,17 @@ name = "agent_framework_declarative"
 [dependencies]
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
+agent-framework-rust-transport.workspace = true
 agent-framework-rust-workflows.workspace = true
+bytes.workspace = true
+# The handler decodes the answers itself, because it counts the bytes of each step.
+flate2 = { version = "1.2", default-features = false, features = ["rust_backend"] }
+futures-util.workspace = true
+http.workspace = true
 # The order of the author is a part of a definition: tools, properties, lines of arguments.
 indexmap = "2"
+percent-encoding.workspace = true
+reqwest.workspace = true
 # The numbers of a formula: 0.1 + 0.2 is 0.3, as in PowerFx.
 rust_decimal = { version = "1.43", default-features = false, features = ["std"] }
 # YAML as a stream of events, so that a limit stops a document before it is in memory.
@@ -24,7 +32,7 @@ saphyr-parser = "0.5"
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["rt"] }
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
 tracing.workspace = true
 uuid.workspace = true
 
@@ -33,7 +41,7 @@ agent-framework-rust-openai = { path = "../openai", default-features = false }
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }
 agent-framework-rust-testkit.workspace = true
 tempfile = "3"
-tokio = { workspace = true, features = ["macros", "rt", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "time"] }
 
 [lints]
 workspace = true

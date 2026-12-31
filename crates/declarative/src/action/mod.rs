@@ -6,6 +6,7 @@ mod approval;
 mod conditions;
 mod conversation;
 mod fields;
+mod http;
 mod json_text;
 mod loops;
 mod parse;
@@ -28,6 +29,7 @@ pub use tool::ToolApprovalRequest;
 
 use crate::workflow::{Call, Names, Quick, Services, Shared, Step, asking, node};
 use agent::CallAgent;
+use http::SendRequest;
 use question::Question;
 use tool::CallTool;
 
@@ -120,6 +122,7 @@ pub(crate) fn make(fields: Fields<'_>, shared: &Shared, services: &Services) -> 
         "RetrieveConversationMessages" => conversation::get_messages(fields)?,
         "Question" => return asking(names, shared, Question::read(fields)?),
         "InvokeAzureAgent" => return asking(names, shared, CallAgent::read(fields, services)?),
+        "HttpRequestAction" => return node(names, shared, SendRequest::read(fields, services)?),
         "InvokeFunctionTool" => return asking(names, shared, CallTool::read(fields, services)?),
         "RequestExternalInput" => return asking(names, shared, Question::read_external(fields)?),
         _ => return Err(fields.error("this kind of action is not supported")),

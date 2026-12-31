@@ -7,6 +7,7 @@ mod action;
 mod definition;
 mod factory;
 mod formula;
+mod http;
 mod message;
 mod state;
 mod value;
@@ -25,6 +26,9 @@ pub use definition::{
 };
 pub use factory::{AgentFactory, ClientRequest};
 pub use formula::{Formula, FormulaError, FormulaErrorKind};
+pub use http::{
+    DefaultHttpRequestHandler, HttpClient, HttpRequestHandler, HttpRequestInfo, HttpRequestResult,
+};
 pub use state::{StateLimits, WorkflowState};
 pub use value::{Number, Record, Value};
 pub use workflow::{WorkflowDefinition, WorkflowFactory};

@@ -2,3 +2,12 @@
 #![cfg(test)]
 
 mod formula;
+mod http;
+#[expect(
+    dead_code,
+    unused_imports,
+    unused_macros,
+    reason = "these tests use only a part of it"
+)]
+#[path = "../support/mod.rs"]
+mod support;

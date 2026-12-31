@@ -253,7 +253,7 @@ async fn test_capture_messages_latest_experimental_emits_span_attribute_only_whe
     let span = probe.span(model(), test_model(), false).await;
     let input = span.json(names::INPUT_MESSAGES).unwrap();
     assert_eq!(input[0]["role"], "user");
-    assert!(probe.recording.messages().is_empty());
+    assert_eq!(probe.recording.messages(), []);
 }
 
 #[tokio::test]

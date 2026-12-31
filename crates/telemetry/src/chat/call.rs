@@ -7,10 +7,11 @@ use agent_framework_core::telemetry::{MessageEvent, Telemetry, names};
 use agent_framework_core::types::{
     ChatResponse, ChatResponseJoiner, ChatResponseUpdate, Content, Error, ErrorKind, Raw, Result,
 };
-use agent_framework_core::{ChatRequest, ClientInfo, Delivery, StopReason};
+use agent_framework_core::{ChatRequest, ClientInfo, Delivery, StopReason, StopToken};
 use serde_json::{Map, Value};
 use tracing::Span;
 
+use crate::agent::stopped;
 use crate::operation::{Operation, Start, seconds_since};
 use crate::record::{RunRecord, TelemetryConversation};
 use crate::{content, events};
@@ -23,6 +24,7 @@ pub(super) struct ChatCall {
     has_content: bool,
     is_streamed: bool,
     last_part: Option<Instant>,
+    stop: StopToken,
     /// The parts so far. `None` after the end.
     parts: Option<ChatResponseJoiner>,
 }
@@ -55,6 +57,7 @@ impl ChatCall {
             has_content,
             is_streamed: request.delivery == Delivery::Streamed,
             last_part: None,
+            stop: request.call.stop.clone(),
             parts: Some(ChatResponseJoiner::new()),
         };
         if has_content {
@@ -201,7 +204,9 @@ impl Drop for ChatCall {
             return;
         };
         self.operation.stop_clock();
-        if let Ok(response) = parts.finish() {
+        if let Some(reason) = self.stop.reason().filter(|reason| !reason.is_closed()) {
+            self.failed(&stopped(&reason));
+        } else if let Ok(response) = parts.finish() {
             self.answered(&response);
         }
     }

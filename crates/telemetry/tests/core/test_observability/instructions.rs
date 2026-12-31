@@ -9,24 +9,24 @@ use serde_json::{Value, json};
 use super::{BASELINE, Probe, SENSITIVE, model, span_of, test_model};
 
 /// The texts of the instructions on the span of a request.
-async fn recorded(instructions: Option<Instructions>) -> Option<Vec<String>> {
+async fn recorded(instructions: impl Into<Option<Instructions>>) -> Option<Vec<String>> {
     let probe = Probe::new(SENSITIVE);
     texts(&probe.span(model(), with(instructions), false).await)
 }
 
-fn with(instructions: Option<Instructions>) -> ChatOptions {
+fn with(instructions: impl Into<Option<Instructions>>) -> ChatOptions {
     ChatOptions {
-        instructions,
+        instructions: instructions.into(),
         ..test_model()
     }
 }
 
-fn text(text: &str) -> Option<Instructions> {
-    Some(Instructions::Text(text.to_owned()))
+fn text(text: &str) -> Instructions {
+    Instructions::Text(text.to_owned())
 }
 
-fn parts(parts: Value) -> Option<Instructions> {
-    Some(Instructions::Parts(parts.as_array().unwrap().clone()))
+fn parts(parts: &Value) -> Instructions {
+    Instructions::Parts(parts.as_array().unwrap().clone())
 }
 
 fn texts(span: &SpanRecord) -> Option<Vec<String>> {
@@ -102,7 +102,7 @@ async fn test_chat_client_observability_with_empty_instructions() {
 
 #[tokio::test]
 async fn test_chat_client_observability_with_list_instructions() {
-    let texts = recorded(parts(json!(["Instruction 1", "Instruction 2"]))).await;
+    let texts = recorded(parts(&json!(["Instruction 1", "Instruction 2"]))).await;
     assert_eq!(texts.unwrap(), ["Instruction 1", "Instruction 2"]);
 }
 
@@ -132,7 +132,7 @@ async fn test_get_instructions_from_options_dict_with_instructions() {
 
 #[tokio::test]
 async fn test_get_instructions_from_options_list_of_strings() {
-    let texts = recorded(parts(json!(["do stuff", "be brief"]))).await;
+    let texts = recorded(parts(&json!(["do stuff", "be brief"]))).await;
     assert_eq!(texts.unwrap(), ["do stuff", "be brief"]);
 }
 
@@ -141,9 +141,9 @@ async fn test_get_instructions_from_options_structured_blocks() {
     let cache = json!({"type": "ephemeral", "ttl": "1h"});
     let first = json!({"type": "text", "text": "Stable.", "cache_control": cache});
     let second = json!({"type": "text", "text": "Dynamic."});
-    let texts = recorded(parts(json!([first, second]))).await;
+    let texts = recorded(parts(&json!([first, second]))).await;
     assert_eq!(texts.unwrap(), ["Stable.", "Dynamic."]);
-    let texts = recorded(parts(json!([first]))).await;
+    let texts = recorded(parts(&json!([first]))).await;
     assert_eq!(texts.unwrap(), ["Stable."]);
 }
 
@@ -152,7 +152,7 @@ async fn test_get_instructions_from_options_mixed_structured_and_text() {
     let cache = json!({"type": "ephemeral"});
     let first = json!({"type": "text", "text": "Stable.", "cache_control": cache});
     let second = "Appended by a context provider";
-    let texts = recorded(parts(json!([first, second]))).await;
+    let texts = recorded(parts(&json!([first, second]))).await;
     assert_eq!(texts.unwrap(), ["Stable.", second]);
 }
 
@@ -160,6 +160,6 @@ async fn test_get_instructions_from_options_mixed_structured_and_text() {
 async fn test_get_instructions_from_options_without_extractable_text() {
     let image = json!({"type": "image", "source": {"data": "..."}});
     for useless in [json!([image]), json!([]), json!([42])] {
-        assert_eq!(recorded(parts(useless)).await, None);
+        assert_eq!(recorded(parts(&useless)).await, None);
     }
 }

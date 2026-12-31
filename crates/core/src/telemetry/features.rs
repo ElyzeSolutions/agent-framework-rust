@@ -12,6 +12,8 @@ macro_rules! features {
 }
 
 features! {
+    /// An agent of the framework ran.
+    AGENT = 0, "core.agent";
     /// A provider for skills took part in a run.
     SKILLS_PROVIDER = 6, "core.skills_provider";
     /// A provider for file access took part in a run.

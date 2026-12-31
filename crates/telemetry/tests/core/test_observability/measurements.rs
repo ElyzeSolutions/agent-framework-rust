@@ -19,11 +19,8 @@ fn test_get_duration_histogram() {
 fn test_get_token_usage_histogram() {
     assert_eq!(TOKEN_USAGE.name, "gen_ai.client.token.usage");
     assert_eq!(TOKEN_USAGE.unit, "tokens");
-    let limits = TOKEN_USAGE
-        .limits
-        .iter()
-        .zip(TOKEN_USAGE.limits.iter().skip(1));
-    assert!(limits.into_iter().all(|(low, high)| low * 4.0 == *high));
+    let limits: Vec<f64> = (0..14).map(|power| 4_f64.powi(power)).collect();
+    assert_eq!(TOKEN_USAGE.limits, limits);
 }
 
 /// The amounts and the kinds of the tokens of an answer.

@@ -177,9 +177,9 @@ async fn when_disabled(is_streamed: bool) {
     let probe = Probe::new(&[("ENABLE_INSTRUMENTATION", "false")]);
     let request = probe.request(test_model(), is_streamed);
     let answer = run(model(), request).await.unwrap();
-    assert!(!answer.text().is_empty());
+    assert_ne!(answer.text(), "");
     assert!(probe.recording.spans().is_empty());
-    assert!(probe.recording.messages().is_empty());
+    assert_eq!(probe.recording.messages(), []);
 }
 
 #[tokio::test]
@@ -220,7 +220,7 @@ async fn unseen(is_streamed: bool) {
     let probe = Probe::of(Recorder::start_without_spans(), SENSITIVE);
     let request = probe.request(test_model(), is_streamed);
     run(model(), request).await.unwrap();
-    assert!(probe.recording.messages().is_empty());
+    assert_eq!(probe.recording.messages(), []);
     let metric = &agent_framework_core::telemetry::metrics::OPERATION_DURATION;
     assert_eq!(probe.recording.measured(metric).len(), 1);
 }
@@ -239,7 +239,7 @@ async fn test_chat_streaming_capture_messages_skipped_when_span_not_recording() 
 async fn test_chat_capture_messages_called_when_span_recording() {
     let probe = Probe::new(SENSITIVE);
     let span = probe.span(model(), test_model(), false).await;
-    assert!(!probe.recording.messages().is_empty());
+    assert_ne!(probe.recording.messages(), []);
     assert!(span.get(names::INPUT_MESSAGES).is_some());
     assert!(span.get(names::OUTPUT_MESSAGES).is_some());
     let metric = &agent_framework_core::telemetry::metrics::OPERATION_DURATION;

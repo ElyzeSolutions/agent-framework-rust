@@ -1,5 +1,8 @@
-//! `test_observability.py`: the requests to models.
+//! `test_observability.py`: the requests to models, and the runs of an agent without a model.
 
+mod agents;
+mod agents_ends;
+mod agents_instructions;
 mod chat;
 mod errors;
 mod instructions;
@@ -8,6 +11,8 @@ mod messages;
 mod places;
 mod pulls;
 mod response;
+mod small_agent;
+mod tool_definitions;
 
 use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{

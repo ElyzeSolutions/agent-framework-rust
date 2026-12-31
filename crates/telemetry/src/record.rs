@@ -35,15 +35,11 @@ impl TelemetryConversation {
 
 /// Collects for one run. It travels in the values of the run, so two runs never mix, on whatever thread they work.
 #[derive(Clone)]
-pub(crate) struct RunRecord(Arc<Inner>);
+pub(crate) struct RunRecord(Arc<Mutex<Seen>>);
 
-struct Inner {
-    span: Span,
-    seen: Mutex<Seen>,
-}
-
-#[derive(Default)]
 struct Seen {
+    /// `None` after the run. A tool can keep the values of the run for longer, and a span ends only with its last holder.
+    span: Option<Span>,
     usage: Option<UsageDetails>,
     has_response_id: bool,
     /// The instructions that the span has, as one text.
@@ -53,14 +49,23 @@ struct Seen {
 impl RunRecord {
     /// A record for the run with this span.
     pub(crate) fn new(span: Span) -> Self {
-        Self(Arc::new(Inner {
-            span,
-            seen: Mutex::default(),
-        }))
+        Self(Arc::new(Mutex::new(Seen {
+            span: Some(span),
+            usage: None,
+            has_response_id: false,
+            instructions: None,
+        })))
+    }
+
+    /// Lets the span go, at the end of the run.
+    pub(crate) fn close(&self) {
+        let span = self.seen().span.take();
+        // Without the lock: a subscriber can work when a span ends.
+        drop(span);
     }
 
     fn seen(&self) -> MutexGuard<'_, Seen> {
-        self.0.seen.lock().unwrap_or_else(PoisonError::into_inner)
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Adds what a request to the model brought.
@@ -95,11 +100,14 @@ impl RunRecord {
     /// the request is directly in the one of the run, and when its instructions begin with the ones that are there: a tool can use
     /// the model for something else.
     pub(crate) fn set_instructions(&self, texts: &[String], parent: Option<&Id>) {
-        if texts.is_empty() || parent != self.0.span.id().as_ref() {
+        let mut seen = self.seen();
+        let Some(span) = seen.span.clone() else {
+            return;
+        };
+        if texts.is_empty() || parent != span.id().as_ref() {
             return;
         }
         let new = texts.join("\n");
-        let mut seen = self.seen();
         let continues = seen.instructions.as_ref().is_none_or(|old| {
             let rest = new.strip_prefix(old.as_str());
             rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('\n'))
@@ -107,7 +115,7 @@ impl RunRecord {
         if continues {
             let name = agent_framework_core::telemetry::names::SYSTEM_INSTRUCTIONS;
             let json = crate::content::instructions(texts);
-            self.0.span.record(name, json);
+            span.record(name, json);
             seen.instructions = Some(new);
         }
     }

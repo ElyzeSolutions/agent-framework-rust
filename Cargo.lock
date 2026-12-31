@@ -8,6 +8,7 @@ version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
+ "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",
  "futures-util",
  "schemars",
@@ -109,6 +110,7 @@ name = "agent-framework-rust-engine"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
+ "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",
  "futures-util",
  "schemars",

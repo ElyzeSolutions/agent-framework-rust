@@ -29,6 +29,7 @@ mod in_memory_chat_history_provider_tests;
 mod invocable_function_bypassing_chat_client_tests;
 mod message_ai_context_provider_agent_tests;
 mod message_ai_context_provider_tests;
+mod open_telemetry_agent_tests;
 mod per_service_call_chat_history_persisting_chat_client_tests;
 mod provider_session_state_tests;
 mod support;

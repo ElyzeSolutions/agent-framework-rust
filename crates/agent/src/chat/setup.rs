@@ -138,8 +138,9 @@ pub(super) async fn prepare(
     let conversation_id = merged.conversation_id.clone();
     turn.options.conversation_id = conversation_id;
     turn.input.clone_from(&start.new);
+    turn.continues = conversation.continues;
     providers.before_run(&mut turn, mode).await?;
-    let (messages, left) = input::conversation(&providers, &mut turn, &mut start);
+    let (messages, left) = input::conversation(&providers, &mut turn, &mut start)?;
 
     let mut options = with_providers(&settings.options, &mut turn).merge(&request.options);
     options.conversation_id = merged.conversation_id;
@@ -148,7 +149,6 @@ pub(super) async fn prepare(
 
     let mut middleware = settings.middleware.clone();
     middleware.extend(std::mem::take(&mut request.middleware));
-    let values = values_of_run(agent, &middleware, request.values);
     let calls = settings
         .saves_each_call
         .then(|| Arc::new(Histories::new(providers.clone())));
@@ -157,6 +157,8 @@ pub(super) async fn prepare(
         middleware = middleware.with_chat(with_gate(own, gate.as_ref()));
     }
     middleware.extend(turn.take_middleware());
+    // The middleware of the providers has keys too.
+    let values = values_of_run(agent, &middleware, request.values);
     let record = (settings.records_tools || is_asked).then(ToolRecord::default);
     if let Some(record) = &record {
         middleware = middleware.with_chat(record.clone());

@@ -61,11 +61,11 @@ pub(super) fn key_of(message: &Message, content: &Content) -> Option<String> {
 
 /// Counts equal things, so that each one serves one time.
 #[derive(Default)]
-pub(super) struct Counted(HashMap<String, usize>);
+pub(crate) struct Counted(HashMap<String, usize>);
 
 impl Counted {
     /// Takes one away. `false`: there is none left.
-    pub(super) fn take(&mut self, key: &str) -> bool {
+    pub(crate) fn take(&mut self, key: &str) -> bool {
         let Some(left) = self.0.get_mut(key).filter(|left| **left > 0) else {
             return false;
         };

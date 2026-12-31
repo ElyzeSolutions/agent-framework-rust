@@ -1,0 +1,30 @@
+[[exclude]]
+reason = "Python warns when a program uses a part that is still in trial. In Rust the parts have no such stage."
+tests = [
+  "core/tests/core/test_harness_agent.py::test_create_harness_agent_is_not_experimental",
+  "core/tests/core/test_harness_agent.py::test_create_harness_agent_graduated_features_emit_no_experimental_warning",
+  "core/tests/core/test_harness_agent.py::test_create_harness_agent_background_agents_emits_experimental_warning",
+  "core/tests/core/test_harness_agent.py::test_create_harness_agent_file_access_store_emits_experimental_warning",
+  "core/tests/core/test_harness_agent.py::test_create_harness_agent_loop_should_continue_emits_experimental_warning",
+  "core/tests/core/test_harness_agent.py::test_create_harness_agent_shell_executor_emits_experimental_warning",
+  "core/tests/core/test_harness_agent.py::test_create_harness_agent_shell_dedup_does_not_suppress_harness_warning",
+]
+
+[[exclude]]
+reason = "The types say it: `build` gives a `ChatAgent`, a middleware set is no generator, a number of tokens is not negative, a shell comes as a tool, and the settings of a loop belong to a loop with a condition."
+tests = [
+  "core/tests/core/test_harness_agent.py::test_create_harness_agent_returns_full_agent",
+  "core/tests/core/test_harness_agent.py::test_create_harness_agent_satisfies_protocol",
+  "core/tests/core/test_harness_agent.py::test_create_harness_agent_rejects_generator_middleware",
+  "core/tests/core/test_harness_agent.py::test_create_harness_agent_rejects_negative_output_tokens",
+  "core/tests/core/test_harness_agent.py::test_create_harness_agent_shell_executor_without_as_function_raises",
+  "core/tests/core/test_harness_agent.py::test_create_harness_agent_shell_executor_validated_before_client_check",
+  "core/tests/core/test_harness_agent.py::test_create_harness_agent_loop_options_ignored_without_should_continue",
+]
+
+[[exclude]]
+reason = "Python takes one folder also without a list. In Rust it is a list of one, and test_create_harness_agent_skills_paths_adds_provider has one."
+tests = [
+  "core/tests/core/test_harness_agent.py::test_create_harness_agent_skills_paths_single_str",
+  "core/tests/core/test_harness_agent.py::test_create_harness_agent_skills_paths_single_path",
+]

@@ -38,9 +38,13 @@ impl Endpoint<ChatContext> for ModelEnd<'_> {
                 .messages
                 .entries_mut()
                 .retain(|entry| !entry.is_excluded());
-            // Compaction is done, so the telemetry shows what the service really gets.
-            let mut reply =
-                ObservedClient::from_shared(Arc::clone(&self.setup.client)).respond(request);
+            let client = Arc::clone(&self.setup.client);
+            let mut reply = if self.setup.config.observes_requests {
+                // Compaction is done, so the telemetry shows what the service really gets.
+                ObservedClient::from_shared(client).respond(request)
+            } else {
+                client.respond(request)
+            };
             if self.setup.config.is_enabled {
                 reply = with_identity(reply);
             }
@@ -83,8 +87,15 @@ impl ModelEnd<'_> {
             has_observer.then(|| tokens(messages, tokenizer))
         };
         let started = RunEvent::compaction_started(strategy.name());
-        self.setup.observe(started).await?;
+        let verdict = self.setup.observe(started).await;
         let before = count(messages);
+        if let Err(error) = verdict {
+            let tokens = before.unwrap_or_default();
+            let ended = RunEvent::compaction_ended(tokens, tokens);
+            // The first error wins.
+            let _ = self.setup.observe(ended).await;
+            return Err(error.into());
+        }
         let result = strategy.compact_with(messages, &about).await;
         self.decisions.take_from(messages);
         let verdict = match (before, count(messages)) {

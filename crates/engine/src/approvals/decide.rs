@@ -52,10 +52,10 @@ pub(crate) struct Unit {
 /// One call of a [`Unit`].
 #[derive(Debug, Clone)]
 pub(crate) enum Part {
-    /// A person said yes to exactly this call.
-    Approved(Content),
+    /// A person said yes to exactly this call. The text is the id of the request.
+    Approved(Content, String),
     /// A person said no.
-    Rejected(Content),
+    Rejected(Content, String),
     /// The call needed no approval and waited for the others.
     Hidden(Content),
     /// The call waited for the host.
@@ -73,8 +73,8 @@ impl Part {
     /// The ids of the call.
     pub(super) fn call(&self) -> CallRef {
         match self {
-            Self::Approved(call)
-            | Self::Rejected(call)
+            Self::Approved(call, _)
+            | Self::Rejected(call, _)
             | Self::Hidden(call)
             | Self::Deferred(call) => CallRef::of(call),
             Self::Known { call, .. } => call.clone(),
@@ -119,7 +119,7 @@ fn decide_on(record: &mut Approvals, answers: &[Answer<'_>]) -> Result<Decision>
         });
     }
     let mut parts = decision.units.iter().flat_map(|unit| &unit.parts);
-    if parts.any(|part| matches!(part, Part::Approved(_) | Part::Rejected(_))) {
+    if parts.any(|part| matches!(part, Part::Approved(..) | Part::Rejected(..))) {
         decision.rest.clone_from(&record.pending);
     }
     decision.units.sort_by_key(|unit| unit.place);
@@ -349,9 +349,9 @@ fn part_of(response: &Content) -> Option<Part> {
     let bound = Bound::from_saved(response)?;
     let call = bound.call()?.clone();
     Some(if bound.is_yes() {
-        Part::Approved(call)
+        Part::Approved(call, bound.request_id)
     } else {
-        Part::Rejected(call)
+        Part::Rejected(call, bound.request_id)
     })
 }
 

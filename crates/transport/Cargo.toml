@@ -26,6 +26,10 @@ reqwest = { workspace = true, optional = true }
 serde_json.workspace = true
 # A credential of a function that blocks runs on another thread, one call after the other.
 tokio = { workspace = true, features = ["rt", "sync"] }
+# A line when an old token stays in use.
+tracing.workspace = true
+# The line between two parts of a form.
+uuid.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "time"] }

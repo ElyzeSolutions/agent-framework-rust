@@ -1,7 +1,6 @@
 //! The messages of conversations in Azure Cosmos DB.
 
 mod builder;
-mod connect;
 mod document;
 mod read;
 mod save;
@@ -16,22 +15,13 @@ use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{BoxFuture, Clock, HistoryStore, Session};
 use serde_json::Value;
 
-pub use builder::{CosmosHistoryBuilder, Owner};
+pub use builder::CosmosHistoryBuilder;
 
-use crate::{Container, CosmosErrorKind, Operation, Query, Scope};
+use crate::connect::Connected;
+use crate::limits::pause;
+use crate::{Container, CosmosErrorKind, Operation, Owner, Query, Scope};
 use builder::OwnerOf;
-use connect::Connected;
 use document::Target;
-
-/// The limits of the service.
-mod limits {
-    /// Operations in one batch.
-    pub(super) const OPERATIONS: usize = 100;
-    /// Bytes of one document, with some space for what the service adds.
-    pub(super) const DOCUMENT_BYTES: usize = 2 * 1024 * 1024 - 4 * 1024;
-    /// Bytes of one batch. The service takes 2 MB; the rest is for what is around the documents.
-    pub(super) const BATCH_BYTES: usize = 1_900_000;
-}
 
 /// So often an operation starts again because somebody else changed the conversation, or because an answer was not clear.
 const MOST_TRIES: u32 = 10;
@@ -91,7 +81,7 @@ impl CosmosHistory {
             .map(|owner| owner(session))
             .transpose()?;
         if let Some(owner) = &owner {
-            check_owner(owner)?;
+            owner.check()?;
         }
         Ok(Target {
             source_id: self.source_id.clone(),
@@ -157,7 +147,7 @@ impl CosmosHistory {
                 if !is_repeatable || tries >= MOST_TRIES {
                     return Err(error.into());
                 }
-                save::pause(tries).await;
+                pause(tries).await;
                 continue 'all;
             }
             session.remove(&self.pending_key());
@@ -181,11 +171,9 @@ impl CosmosHistory {
     ///
     /// The owner is not possible, or the service did not answer the query.
     pub async fn sessions_of(&self, owner: &Owner) -> Result<Vec<String>> {
-        check_owner(owner)?;
-        self.sessions_where(document::OWNER_FILTER, |query| {
-            document::with_owner(query, owner)
-        })
-        .await
+        owner.check()?;
+        self.sessions_where(Owner::FILTER, |query| owner.add_to(query))
+            .await
     }
 
     async fn sessions_where(
@@ -212,14 +200,6 @@ impl CosmosHistory {
             client.close().await;
         }
     }
-}
-
-fn check_owner(owner: &Owner) -> Result<()> {
-    if owner.tenant_id.trim().is_empty() || owner.user_id.trim().is_empty() {
-        let text = "The owner of a session needs a tenant_id and a user_id.";
-        return Err(Error::new(ErrorKind::InvalidValue, text));
-    }
-    Ok(())
 }
 
 impl HistoryStore for CosmosHistory {

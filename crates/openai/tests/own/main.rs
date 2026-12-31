@@ -21,11 +21,13 @@ mod completion_streams;
 )]
 #[path = "../common/completions.rs"]
 mod completions;
+mod confirmed_calls;
 mod credentials;
 #[path = "../common/embeddings.rs"]
 mod embeddings;
 mod embeddings_api;
 mod input;
+mod offers;
 mod other_service;
 mod prompt_cache;
 mod python_completions;

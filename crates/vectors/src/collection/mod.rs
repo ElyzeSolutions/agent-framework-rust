@@ -336,6 +336,7 @@ pub(crate) fn wrap(error: Error, context: &str) -> Error {
         | ErrorKind::InvalidArguments
         | ErrorKind::Unsupported
         | ErrorKind::Integration
+        | ErrorKind::IntegrationInvalidAuth
         | ErrorKind::IntegrationInvalidResponse
         | ErrorKind::Cancelled
         | ErrorKind::TimedOut => error,

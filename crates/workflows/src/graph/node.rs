@@ -6,7 +6,6 @@ use std::sync::Arc;
 use agent_framework_core::Agent;
 use agent_framework_core::types::Result;
 
-use crate::agent::executor_id;
 use crate::{AgentExecutor, Executor};
 
 /// Something that can be a node of a graph. An [`Executor`] and an [`Agent`] become one by themselves.
@@ -25,7 +24,7 @@ impl fmt::Debug for Node {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.0 {
             Part::Executor(executor) => executor.fmt(f),
-            Part::Agent(agent) => write!(f, "Agent({})", executor_id(&**agent)),
+            Part::Agent(agent) => write!(f, "Agent({})", AgentExecutor::id_of(&**agent)),
         }
     }
 }
@@ -73,7 +72,7 @@ impl Node {
             Part::Executor(executor) => executor.id().to_owned(),
             Part::Agent(agent) => match find(known, agent) {
                 Some(known) => known.id().to_owned(),
-                None => executor_id(&**agent).as_ref().to_owned(),
+                None => AgentExecutor::id_of(&**agent).as_ref().to_owned(),
             },
         }
     }

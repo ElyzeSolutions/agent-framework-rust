@@ -254,6 +254,8 @@ enum Made {
     },
     /// A history has the complete answer already. These are its calls.
     Saved(Vec<Content>),
+    /// A history has the complete answer, and the session has its calls.
+    Kept,
 }
 
 /// The last answer of a run that ends too early.
@@ -269,7 +271,7 @@ struct LastAnswer {
 impl Made {
     fn into_answer(self) -> LastAnswer {
         match self {
-            Self::Nothing => LastAnswer::default(),
+            Self::Nothing | Self::Kept => LastAnswer::default(),
             Self::Part(updates) => {
                 let messages = cut::usable(updates);
                 LastAnswer {
@@ -378,6 +380,11 @@ impl Unfinished {
             messages,
             is_waiting: true,
         };
+    }
+
+    /// The session has the calls now, and a history has the answer.
+    pub(super) fn kept_calls(&mut self) {
+        self.made = Made::Kept;
     }
 
     /// The session has the answer now.

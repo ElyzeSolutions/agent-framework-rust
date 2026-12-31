@@ -18,3 +18,9 @@ tests = [
   "core/tests/core/test_agents.py::test_get_tool_name_object_no_name_attr",
   "core/tests/core/test_agents.py::test_get_tool_name_non_dict_non_object",
 ]
+
+[[exclude]]
+reason = "Python can make a lost label again from a local history. In Rust a conversation of the service whose label is lost is always refused: the history can miss what the service did itself."
+tests = [
+  "core/tests/core/test_agents.py::test_fides_complete_local_history_can_reconstruct_bound_service_state",
+]

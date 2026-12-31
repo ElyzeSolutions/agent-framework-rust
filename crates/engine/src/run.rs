@@ -65,6 +65,19 @@ impl Setup {
             .map_or(Ok(()), |reason| Err(stopped(&reason)))
     }
 
+    /// Fails when the service has no streams and the run wants one.
+    pub(crate) fn check_delivery(&self) -> Result<()> {
+        let info = self.client.info();
+        if !info.has_no_streams || !self.has_updates() {
+            return Ok(());
+        }
+        let text = format!(
+            "The service '{}' does not support streaming responses.",
+            info.provider
+        );
+        Err(Error::new(ErrorKind::ChatClientInvalidRequest, text))
+    }
+
     /// The reader gets updates only when the service sends its answers in parts.
     pub(crate) fn has_updates(&self) -> bool {
         self.delivery == Delivery::Streamed

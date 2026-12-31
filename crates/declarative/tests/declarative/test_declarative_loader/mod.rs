@@ -1,0 +1,9 @@
+mod dispatch;
+mod test_agent_factory_chat_options;
+mod test_agent_factory_connection_handling;
+mod test_agent_factory_create_from_dict;
+mod test_agent_factory_files;
+mod test_agent_factory_mcp_tool_connection;
+mod test_agent_factory_provider_lookup;
+mod test_agent_factory_safe_mode;
+mod test_agent_factory_tool_parsing;

@@ -114,6 +114,17 @@ impl ChatAgentBuilder {
         self
     }
 
+    /// Puts a text before the instructions that are there, with an empty line between them. It is for rules that hold for each agent
+    /// of a program.
+    pub fn instructions_first(mut self, text: &str) -> Self {
+        let known = self.settings.options.instructions.take();
+        self.settings.options.instructions = match known.filter(|known| !known.is_empty()) {
+            Some(known) => Some(Instructions::from(format!("{text}\n")).join(known)),
+            None => Some(text.trim().into()),
+        };
+        self
+    }
+
     /// Adds a tool, or several.
     pub fn tools(mut self, tools: impl IntoTools) -> Self {
         self.settings.options.tools.extend(tools.into_tools());

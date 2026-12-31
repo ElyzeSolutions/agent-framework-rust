@@ -11,36 +11,55 @@ repository.workspace = true
 [lib]
 name = "agent_framework_foundry"
 
+[[test]]
+name = "dotnet"
+required-features = ["toolbox"]
+
+[[test]]
+name = "foundry"
+required-features = ["toolbox"]
+
+[[test]]
+name = "foundry_hosting_responses"
+required-features = ["toolbox"]
+
+[[test]]
+name = "own"
+required-features = ["toolbox"]
+
 [features]
-default = ["reqwest"]
+default = ["reqwest", "toolbox"]
 # Make a project with the ready transport, from its address and a credential.
 reqwest = ["agent-framework-rust-transport/reqwest", "agent-framework-rust-openai/reqwest"]
+# Tools and skills of a project behind one MCP address.
+toolbox = ["dep:agent-framework-rust-mcp", "dep:agent-framework-rust-skills", "dep:futures-util"]
 
 [dependencies]
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
 agent-framework-rust-evaluation.workspace = true
+agent-framework-rust-mcp = { workspace = true, optional = true }
 agent-framework-rust-openai = { path = "../openai", version = "0.1.0", default-features = false }
+agent-framework-rust-skills = { workspace = true, optional = true }
 agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
+futures-util = { workspace = true, optional = true }
 http.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # Requests at the same time wait for one new token, and a program can wait for an update of memories or for an evaluation. The upload
 # reads a file, and deletes the files of a stopped call.
-tokio = { workspace = true, features = ["fs", "macros", "rt", "sync", "time"] }
+tokio = { workspace = true, features = ["fs", "macros", "rt", "time"] }
 tracing.workspace = true
-# Separates the parts of an upload.
-uuid.workspace = true
 
 [dev-dependencies]
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }
 agent-framework-rust-testkit.workspace = true
-agent-framework-rust-workflows.workspace = true
+agent-framework-rust-workflows = { workspace = true, features = ["evaluation"] }
 bytes.workspace = true
 futures-util.workspace = true
 schemars.workspace = true
 tempfile = "3"
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
 
 [lints]
 workspace = true

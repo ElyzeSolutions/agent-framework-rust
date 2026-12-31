@@ -55,7 +55,7 @@ async fn a_screen_cannot_name_a_file_of_the_service_in_a_result() {
         let store = Arc::new(MemorySnapshots::new());
         for options in [
             AgUiOptions::new(),
-            AgUiOptions::new().shared_snapshots(Arc::<MemorySnapshots>::clone(&store)),
+            AgUiOptions::new().snapshots(Arc::<MemorySnapshots>::clone(&store)),
             AgUiOptions::new()
                 .snapshots(MemorySnapshots::new())
                 .conversation(Conversation::Service),
@@ -81,7 +81,7 @@ async fn the_store_of_a_workflow_keeps_no_made_up_part() {
     let workflow = workflow::yields(vec![DataValue::new("Done".to_owned())]);
     let parts = json!([{"type": "hosted_file", "file_id": "of-ben"}]);
     let talk = Talk::scoped(
-        workflow.shared_snapshots(Arc::<MemorySnapshots>::clone(&store)),
+        workflow.snapshots(Arc::<MemorySnapshots>::clone(&store)),
         "thread",
     );
     talk.send(&json!({"messages": with_parts(&parts)})).await;

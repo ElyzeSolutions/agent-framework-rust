@@ -129,7 +129,10 @@ pub struct FileSearchResult {
 /// A pattern of a model, with a time limit.
 ///
 /// The time grows with the length of the text only, whatever the pattern is. So the pattern cannot look ahead, look back or name an
-/// earlier group.
+/// earlier group. A pattern that would need too much memory is an error.
+///
+/// The scan looks at the clock between two lines. A line of many megabytes can so hold its thread some seconds longer than the limit,
+/// but the caller gets the error in time.
 #[derive(Debug, Clone)]
 pub struct SearchPattern {
     regex: Regex,

@@ -370,8 +370,7 @@ async fn a_text_beside_a_partial_answer_is_not_lost() {
 }
 
 #[test]
-#[ignore = "finding 6"]
-fn review_recovery_keeps_a_different_occurrence() {
+fn a_result_of_another_call_under_a_known_provider_id_is_new() {
     let result = |id: &str| {
         let mut content = Content::function_result("shared", id);
         content.as_function_result_mut().unwrap().id = Some(id.into());
@@ -394,8 +393,7 @@ fn review_recovery_keeps_a_different_occurrence() {
 }
 
 #[tokio::test]
-#[ignore = "finding 7"]
-async fn review_partial_decision_preserves_repeated_messages() {
+async fn two_equal_messages_beside_a_partial_answer_stay_two() {
     let calls = vec![call("1", "one"), call("2", "two")];
     let client = FakeClient::new([
         calls_on(Some("first"), calls),

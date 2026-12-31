@@ -2258,6 +2258,8 @@ framework, so a .NET program cannot read it.
   Python program wrote are not read. A number that JSON cannot hold (`NaN`, infinity) is refused before it is saved.
 - An executor can run twice for one message, when a worker stops in the middle. The conditions and selections of edges run again at each
   replay, so they must always give the same result and must not wait.
+- The program gives a function that builds the workflow, and each step gets a new one. A step refuses a workflow that another step had,
+  because an executor can keep values of another person. Python shares one workflow between all runs of a worker.
 - All names of a workflow are checked before the first one goes to the worker. Two workflows can share an inner workflow or two names of
   one agent only when the settings of the agents are the same.
 - `WorkflowClient` always has the name of its workflow, and refuses a wrong name when it is made. In Python the name can be missing, or

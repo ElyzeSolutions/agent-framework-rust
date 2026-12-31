@@ -36,7 +36,8 @@ pub struct DurableWorkflow {
 
 impl DurableWorkflow {
     /// A workflow that `make` builds. It runs here one time, and again before each step: so an executor keeps nothing of one run for
-    /// another one. Make only the workflow there, and take large things like a client from outside.
+    /// another one. Make only the workflow there, and take large things like a client from outside. A step refuses a
+    /// clone of a workflow that another step had: its executors would show the values of one person to the next one.
     ///
     /// # Errors
     ///

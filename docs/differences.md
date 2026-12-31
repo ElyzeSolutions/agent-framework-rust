@@ -1605,6 +1605,10 @@ framework, so a .NET program cannot read it.
 - A durable conversation has no time to live, as in Python. In .NET it ends 14 days after its last turn. So a program that wants the same
   sets `with_time_to_live(Duration::from_hours(14 * 24))`; without it each conversation stays in the scheduler for ever, until somebody
   calls `reset` or `delete`.
+- The saved answer of a turn has an end, 60 seconds after the turn by default. As in Python the next turn removes it then, so in a
+  conversation without a next turn it stays in the state. `with_result_cleanup(true)` removes it at its end, as .NET always does, with the
+  same notes in the state. A chain of checks that .NET started goes on without the option.
+- A time that an answer stays is never too long: it ends with the year 9999, as in .NET. Python loses the turn then, after the model ran.
 
 **A turn after a restart**
 
@@ -1621,6 +1625,9 @@ framework, so a .NET program cannot read it.
   digits. A state with such a counter above 2^53 has another digest here, so its migration is refused.
 - The size of a state is the length of its compact JSON in UTF-8.
 - Retention removes the oldest groups and counts the bytes of each. A call with an open question to a person protects its group.
+- The numbers about retention have the names, the units and the meter of Python, and no other switch than the one of the telemetry. An
+  operation with an answer always says `returned` and `unknown`: the scheduler saves the state after the answer, and the entity never
+  sees that this failed. The hidden messages go at the end of the turn, so the sizes contain the new turn. Python removes them before it.
 - There is no setting for the retention of one provider and no common setting for all agents of a worker. Each agent has its own rules.
 - `Retention::default()` has no limit. `DurableAgent::new` sets the limit of the scheduler, because a larger state cannot be saved.
 - An empty object as the saved state is a new conversation.

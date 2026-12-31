@@ -1,12 +1,12 @@
 //! Measurements and messages.
 
-use agent_framework_core::telemetry::metrics::METRICS;
+use agent_framework_core::telemetry::metrics::{METRICS, retention};
 use agent_framework_core::telemetry::{
-    Amount, AttributeValue, MessageEvent, Metric, MetricAttributes, TelemetrySink, TraceContext,
-    names,
+    Amount, AttributeValue, MessageEvent, Metric, MetricAttributes, MetricKind, TelemetrySink,
+    TraceContext, names,
 };
 use opentelemetry::logs::{LogRecord as _, Logger, LoggerProvider};
-use opentelemetry::metrics::{Histogram, Meter, MeterProvider};
+use opentelemetry::metrics::{Counter, Histogram, Meter, MeterProvider};
 use opentelemetry::trace::{
     SpanContext, SpanId, TraceContextExt as _, TraceFlags, TraceId, TraceState,
 };
@@ -14,7 +14,7 @@ use opentelemetry::{KeyValue, Value};
 use tracing::Span;
 use tracing_opentelemetry::OpenTelemetrySpanExt as _;
 
-use crate::{body, scope};
+use crate::{body, scope, scope_of};
 
 /// Takes the measurements and the messages of the framework. Without a provider for one of them, that one goes nowhere.
 #[derive(Default)]
@@ -33,10 +33,14 @@ impl OpenTelemetrySink {
     /// Measures with this provider.
     #[must_use]
     pub fn with_metrics(mut self, provider: &(impl MeterProvider + ?Sized)) -> Self {
-        let meter = provider.meter_with_scope(scope());
-        let instruments = METRICS.iter();
+        let own = provider.meter_with_scope(scope());
+        let durable = provider.meter_with_scope(scope_of(retention::METER));
+        let instruments = METRICS.iter().chain(&retention::ALL);
         self.metrics = instruments
-            .map(|metric| (metric.name, Instrument::new(&meter, metric)))
+            .map(|metric| {
+                let meter = metric.meter.map_or(&own, |_| &durable);
+                (metric.name, Instrument::new(meter, metric))
+            })
             .collect();
         self
     }
@@ -76,9 +80,10 @@ impl TelemetrySink for OpenTelemetrySink {
             (Instrument::Seconds(histogram), Amount::Seconds(seconds)) => {
                 histogram.record(seconds, &attributes);
             }
-            (Instrument::Tokens(histogram), Amount::Tokens(tokens)) => {
-                histogram.record(tokens, &attributes);
+            (Instrument::Numbers(histogram), Amount::Tokens(number) | Amount::Count(number)) => {
+                histogram.record(number, &attributes);
             }
+            (Instrument::Sum(counter), Amount::Count(number)) => counter.add(number, &attributes),
             _ => {}
         }
     }
@@ -134,29 +139,32 @@ impl TelemetrySink for OpenTelemetrySink {
 
 enum Instrument {
     Seconds(Histogram<f64>),
-    Tokens(Histogram<u64>),
+    Numbers(Histogram<u64>),
+    Sum(Counter<u64>),
 }
 
 impl Instrument {
     fn new(meter: &Meter, metric: &Metric) -> Self {
-        if metric.unit == "tokens" {
-            let histogram = meter.u64_histogram(metric.name);
-            Self::Tokens(
-                histogram
+        // Without limits the SDK takes its usual ones. An empty list would be one large bucket.
+        let limits = (!metric.limits.is_empty()).then(|| metric.limits.to_vec());
+        macro_rules! histogram {
+            ($builder:expr) => {{
+                let builder = $builder
                     .with_unit(metric.unit)
-                    .with_description(metric.description)
-                    .with_boundaries(metric.limits.to_vec())
-                    .build(),
-            )
-        } else {
-            let histogram = meter.f64_histogram(metric.name);
-            Self::Seconds(
-                histogram
-                    .with_unit(metric.unit)
-                    .with_description(metric.description)
-                    .with_boundaries(metric.limits.to_vec())
-                    .build(),
-            )
+                    .with_description(metric.description);
+                match limits {
+                    Some(limits) => builder.with_boundaries(limits).build(),
+                    None => builder.build(),
+                }
+            }};
+        }
+        match (metric.kind, metric.unit) {
+            (MetricKind::Counter, _) => {
+                let counter = meter.u64_counter(metric.name).with_unit(metric.unit);
+                Self::Sum(counter.with_description(metric.description).build())
+            }
+            (_, "s") => Self::Seconds(histogram!(meter.f64_histogram(metric.name))),
+            _ => Self::Numbers(histogram!(meter.u64_histogram(metric.name))),
         }
     }
 }
@@ -165,5 +173,6 @@ fn attribute(value: &AttributeValue) -> Value {
     match value {
         AttributeValue::Text(text) => Value::from(text.clone()),
         AttributeValue::Number(number) => Value::I64(*number),
+        AttributeValue::Flag(flag) => Value::Bool(*flag),
     }
 }

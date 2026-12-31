@@ -14,6 +14,8 @@ use a2a_server::{
 use agent_framework_core::BoxFuture;
 use futures_util::stream::BoxStream;
 
+use super::handler::{keeping, reader_of};
+use super::pace::Paces;
 use super::{A2AExecutor, IsolatedTaskStore};
 
 /// How many tasks that ended the ready store keeps.
@@ -113,6 +115,7 @@ pub(super) struct Shared {
     input_modes: Vec<String>,
     /// The tasks of the callers that are here now.
     callers: Mutex<HashMap<Option<String>, Arc<Tasks>>>,
+    pub paces: Paces,
 }
 
 /// The tasks of one caller.
@@ -219,6 +222,7 @@ impl A2AServer {
             executor: shared.executor.clone(),
             caller: caller.clone(),
             runs: Arc::clone(&runs),
+            paces: shared.paces.clone(),
         };
         let store = IsolatedTaskStore::for_caller(Arc::clone(&shared.store), caller.clone());
         let handler = DefaultRequestHandler::new(executor, store)
@@ -239,6 +243,7 @@ struct ForCaller {
     executor: A2AExecutor,
     caller: Option<String>,
     runs: Arc<()>,
+    paces: Paces,
 }
 
 #[async_trait::async_trait]
@@ -247,8 +252,10 @@ impl AgentExecutor for ForCaller {
         &self,
         context: ExecutorContext,
     ) -> BoxStream<'static, Result<StreamResponse, A2AError>> {
+        let reader = reader_of(&context.service_params).map(str::to_owned);
         let events = self.executor.start(context, self.caller.clone());
-        super::handler::keeping(events, Arc::clone(&self.runs))
+        let events = self.paces.hold(events, reader.as_deref());
+        keeping(events, Arc::clone(&self.runs))
     }
 
     fn cancel(
@@ -332,6 +339,7 @@ impl A2AServerBuilder {
             capabilities,
             input_modes: self.input_modes,
             callers: Mutex::default(),
+            paces: Paces::default(),
         }))
     }
 }

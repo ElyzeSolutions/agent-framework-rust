@@ -5,6 +5,7 @@ mod events;
 mod executor;
 mod handler;
 mod isolation;
+mod pace;
 mod request;
 mod run;
 mod server;

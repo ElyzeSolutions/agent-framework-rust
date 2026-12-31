@@ -17,6 +17,7 @@ use tracing::Instrument as _;
 
 use super::events::{TaskPlace, new_id};
 use super::executor::StopAtDrop;
+use super::pace::read_ahead;
 use super::run::{Order, answer};
 use super::server::{A2AServer, Answers, Tasks};
 
@@ -29,6 +30,12 @@ pub(super) struct Hints {
 
 const STREAMED: &str = "agent framework: streamed";
 const CONFIGURATION: &str = "agent framework: configuration";
+const READER: &str = "agent framework: reader";
+
+/// The name of the stream that reads this run.
+pub(super) fn reader_of(params: &ServiceParams) -> Option<&str> {
+    params.get(READER)?.first().map(String::as_str)
+}
 
 impl Hints {
     pub(super) fn read(params: &ServiceParams) -> Self {
@@ -53,7 +60,7 @@ impl Hints {
     }
 }
 
-type Events = BoxStream<'static, Result<StreamResponse, A2AError>>;
+pub(super) type Events = BoxStream<'static, Result<StreamResponse, A2AError>>;
 
 /// The rest of the answer, with something that lives as long.
 pub(super) fn keeping<T: Send + 'static>(events: Events, kept: T) -> Events {
@@ -167,12 +174,14 @@ impl RequestHandler for A2AServer {
             return Ok(stream::iter([Ok(StreamResponse::Message(message))]).boxed());
         }
         let tasks = self.tasks(caller);
-        let params = Hints::add(params, &request, true);
+        let mut params = Hints::add(params, &request, true);
+        let reader = self.0.paces.begin();
+        params.insert(READER.to_owned(), vec![reader.name.clone()]);
         let events = tasks
             .handler
             .send_streaming_message(&params, request)
             .await?;
-        Ok(keeping(events, tasks))
+        Ok(read_ahead(events, Some(reader), tasks))
     }
 
     async fn get_task(
@@ -209,7 +218,7 @@ impl RequestHandler for A2AServer {
     ) -> Result<Events, A2AError> {
         let tasks = self.of_caller(params)?;
         let events = tasks.handler.subscribe_to_task(params, request).await?;
-        Ok(keeping(events, tasks))
+        Ok(read_ahead(events, None, tasks))
     }
 
     async fn create_push_config(

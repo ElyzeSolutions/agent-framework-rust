@@ -24,5 +24,6 @@ mod callers;
 mod client;
 mod hostile;
 mod sessions;
+mod slow;
 mod stops;
 mod tasks;

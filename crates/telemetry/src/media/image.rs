@@ -52,8 +52,8 @@ fn begin(telemetry: &Telemetry, info: &ServiceInfo, request: &ImageRequest) -> O
     let span = operation.span();
     span.record(OUTPUT_TYPE, "image");
     if let Some(size) = options.size {
-        span.record(IMAGE_WIDTH, size.width);
-        span.record(IMAGE_HEIGHT, size.height);
+        span.record(IMAGE_WIDTH, i64::from(size.width));
+        span.record(IMAGE_HEIGHT, i64::from(size.height));
     }
     if operation.shows_content() {
         let prompt = Some(&request.prompt).filter(|prompt| !prompt.is_empty());

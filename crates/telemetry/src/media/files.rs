@@ -37,7 +37,7 @@ impl FileClient for ObservedMedia<dyn FileClient> {
             if let Some(media_type) = &file.media_type {
                 span.record(FILES_MEDIA_TYPE, media_type);
             }
-            span.record(FILE_SIZE, file.bytes.len());
+            span.record(FILE_SIZE, i64::try_from(file.bytes.len()).ok());
             call.name(file.name.as_deref());
             let work = span.in_scope(|| self.0.upload(file, options));
             let answer = work.instrument(span.clone()).await;
@@ -152,7 +152,9 @@ struct Listing {
 
 impl Drop for Listing {
     fn drop(&mut self) {
-        self.call.span.record(FILES_COUNT, self.count);
+        self.call
+            .span
+            .record(FILES_COUNT, i64::try_from(self.count).ok());
     }
 }
 
@@ -191,7 +193,7 @@ impl FileCall {
             file.size = Empty,
             agent_framework.request.additional_properties = Empty,
             server.address = host,
-            server.port = port,
+            server.port = port.map(i64::from),
             error.type = Empty,
         );
         if telemetry.shows_content()
@@ -220,7 +222,7 @@ impl FileCall {
 
     fn found(&self, info: &FileInfo) {
         if let Some(size) = info.size {
-            self.span.record(FILE_SIZE, size);
+            self.span.record(FILE_SIZE, i64::try_from(size).ok());
         }
         if let Some(media_type) = &info.media_type {
             self.span.record(FILES_MEDIA_TYPE, media_type);

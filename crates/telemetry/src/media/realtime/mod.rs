@@ -100,7 +100,7 @@ fn show(operation: &Operation, options: &RealtimeOptions) {
     let span = operation.span();
     span.record(SESSION_KIND, options.kind.as_str());
     if let Some(most) = options.max_output_tokens {
-        span.record(names::MAX_TOKENS, most);
+        span.record(names::MAX_TOKENS, i64::from(most));
     }
     if let Some(voice) = &options.voice {
         span.record(VOICE, voice);

@@ -80,7 +80,7 @@ impl Start<'_> {
             gen_ai.provider.name = Empty,
             gen_ai.system = Empty,
             gen_ai.request.model = model,
-            gen_ai.request.choice.count = self.choices,
+            gen_ai.request.choice.count = self.choices.map(i64::from),
             gen_ai.request.stream = Empty,
             gen_ai.request.seed = Empty,
             gen_ai.request.temperature = Empty,

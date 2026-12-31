@@ -56,7 +56,9 @@ impl ObservedEmbeddingClient {
         );
         let dimensions = options.dimensions.or(info.default_dimensions);
         if let Some(dimensions) = dimensions {
-            operation.span().record(names::DIMENSION_COUNT, dimensions);
+            operation
+                .span()
+                .record(names::DIMENSION_COUNT, i64::try_from(dimensions).ok());
         }
         show(
             &operation,

@@ -31,6 +31,10 @@ const ID: &str = "secure_agent";
 /// The policy also decides about the tools that the caller runs, before the caller gets the call. It does not see a call with an unknown
 /// name, and it sees nothing when the loop is off: then the caller has to check each call itself.
 ///
+/// A tool that runs another tool itself, with [`Tool::invoke`] or [`Tool::invoke_raw`], is outside of the policy: nobody checks the inner
+/// call, and only the result of the outer tool gets a label. So give the outer tool the strictest policy of all tools that it can run, or
+/// let the model call these tools. A program that calls tools without an agent puts [`middleware`](Self::middleware) around each call.
+///
 /// Its place in the list of the providers does not matter for this. The state is in the session, under the id of the provider.
 #[derive(Clone)]
 pub struct SecureAgent {

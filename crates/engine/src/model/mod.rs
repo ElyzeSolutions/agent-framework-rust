@@ -1,25 +1,29 @@
 //! One model call: from the state of the run to one complete answer, with live updates on the way.
 
 mod clean;
+mod decisions;
 mod end;
 mod identity;
 mod progress;
 mod read;
 
+use std::pin::pin;
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Poll;
 
 use agent_framework_core::transcript::MessageList;
 use agent_framework_core::types::{ChatResponse, ErrorKind, Result};
 use agent_framework_core::{
-    CallPurpose, ChatContext, ChatOptions, ChatRequest, ChatStream, Delivery, Halt, ModelCallInfo,
-    Next, RunEvent, RunObserver, Session, ToolChoice,
+    CallPurpose, ChatContext, ChatOptions, ChatRequest, ChatStream, Delivery, ModelCallInfo,
+    RunEvent, RunObserver, ToolChoice,
 };
 
+use crate::chain::run_middleware;
 use crate::contents::{id_of, open_calls};
 use crate::drive::Out;
 use crate::run::{Run, stopped};
+use decisions::Decisions;
 use end::ModelEnd;
 use identity::with_identity;
 use progress::{Progress, Tries};
@@ -50,20 +54,19 @@ impl Run {
             delivery: self.setup.delivery,
             out: self.setup.has_updates().then_some(out),
         };
-        let service_id = self.setup.session().map(Session::service_id);
+        let before = self.service_state();
         match self.call_model(ask).await {
             Ok(response) => {
                 self.fresh_results.clear();
                 self.clear_record();
                 self.follow_service(&response);
+                self.follow_late(before, &response);
                 Ok(response)
             }
             Err(error) if error.kind() == ErrorKind::ResponseInvalidated => {
                 // The answer never happened. So the session goes back to the state before this request.
                 self.forget_budget();
-                if let (Some(session), Some(id)) = (self.setup.session(), service_id) {
-                    session.set_service_id(id);
-                }
+                self.go_back(before);
                 Err(error)
             }
             Err(error) => {
@@ -99,7 +102,8 @@ impl Run {
         self.setup.observe(event).await?;
         let mut progress = Progress::start(Arc::clone(&self.setup.config.clock));
         let tries = self.setup.observer.clone().map(Tries::new);
-        let result = self.send_and_read(ask, tries.clone(), &mut progress).await;
+        // On the heap, so the state of a run that waits for a tool stays small.
+        let result = Box::pin(self.send_and_read(ask, tries.clone(), &mut progress)).await;
         let tries = tries.map_or(1, |tries| tries.count());
         let mut end = progress.end(index, tries);
         if let (
@@ -170,21 +174,22 @@ impl Run {
     /// Runs the chat middleware and opens the request. It ends when the service accepted or refused the request. A stop ends the
     /// work of the middleware at once.
     async fn run_chain(&mut self, context: &mut ChatContext) -> Result<ChatStream> {
+        let decisions = Decisions::default();
+        let chain = decisions.around(&self.setup.chat_middleware);
         let end = ModelEnd {
             setup: &self.setup,
             last_usage: self.last_usage.as_ref(),
-            changes: Mutex::default(),
+            decisions: decisions.clone(),
             was_called: false.into(),
             is_waiting: false.into(),
         };
-        let next = Next::new(&self.setup.chat_middleware, &end);
-        let halt = {
-            let mut chain = next.run(context);
-            let mut stop = std::pin::pin!(self.setup.stop.stopped());
+        let reply = {
+            let mut chain = pin!(run_middleware(&chain, &end, context));
+            let mut stop = pin!(self.setup.stop.stopped());
             let mut reason = None;
             std::future::poll_fn(|task| {
-                if let Poll::Ready(halt) = chain.as_mut().poll(task) {
-                    return Poll::Ready(halt);
+                if let Poll::Ready(reply) = chain.as_mut().poll(task) {
+                    return Poll::Ready(reply);
                 }
                 if reason.is_none()
                     && let Poll::Ready(new) = stop.as_mut().poll(task)
@@ -194,7 +199,7 @@ impl Run {
                 match &reason {
                     // An open request hears of the stop too, and ends in order.
                     Some(reason) if !end.is_waiting.load(Ordering::Acquire) => {
-                        Poll::Ready(Err(Halt::Fail(stopped(reason))))
+                        Poll::Ready(Err(stopped(reason)))
                     }
                     _ => Poll::Pending,
                 }
@@ -202,16 +207,9 @@ impl Run {
             .await
         };
         let was_called = end.was_called.into_inner();
-        let changes = end
-            .changes
-            .into_inner()
-            .unwrap_or_else(PoisonError::into_inner);
         // The decisions of compaction hold also when the request failed.
-        self.conversation.apply(changes);
-        if let Err(Halt::Fail(error)) = halt {
-            return Err(error);
-        }
-        let reply = context.reply.take().unwrap_or_else(|| {
+        self.conversation.apply(decisions.take());
+        let reply = reply?.unwrap_or_else(|| {
             // A middleware may end the call without an answer. Then the answer is empty.
             ChatStream::from_response(ChatResponse::default())
         });

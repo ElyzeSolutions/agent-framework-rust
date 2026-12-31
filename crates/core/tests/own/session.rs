@@ -145,3 +145,9 @@ fn a_number_that_json_cannot_hold_is_an_error_with_its_place() {
     session.set("deep", Some(f64::MAX));
     assert_eq!(session.state().unwrap()["deep"], json!(f64::MAX));
 }
+
+/// The Python version reads the same session, so the names of the values are a contract.
+#[test]
+fn waiting_messages_have_the_name_of_python() {
+    assert_eq!(keys::LATE_MESSAGES, "message_injection.pending_messages");
+}

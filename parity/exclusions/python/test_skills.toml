@@ -1,0 +1,132 @@
+[[exclude]]
+reason = "The test asks about Python classes and objects: is a class abstract, is an object of a class, does a decorator return its function. The types of Rust answer this when the program compiles."
+tests = [
+  "core/tests/core/test_skills.py::TestInlineSkill::test_skill_is_abstract",
+  "core/tests/core/test_skills.py::TestInlineSkill::test_inline_skill_is_skill",
+  "core/tests/core/test_skills.py::TestInlineSkill::test_file_skill_is_skill",
+  "core/tests/core/test_skills.py::TestInlineSkill::test_resource_decorator_returns_function",
+  "core/tests/core/test_skills.py::TestSkillResourceDecoratorEdgeCases::test_decorator_preserves_original_function_identity",
+  "core/tests/core/test_skills.py::TestSkillScript::test_inline_script_has_no_path",
+  "core/tests/core/test_skills.py::TestSkillScriptDecorator::test_decorator_returns_original_function",
+  "core/tests/core/test_skills.py::TestSkillsProviderConstructorEdgeCases::test_string_source_rejected_with_helpful_error",
+  "core/tests/core/test_skills.py::TestSkillsProviderConstructorEdgeCases::test_path_source_rejected_with_helpful_error",
+  "core/tests/core/test_skills.py::TestSkillScriptArgumentParser::test_script_parser_is_satisfied_by_callable",
+  "core/tests/core/test_skills.py::TestSkillsRuntimeKwargsProvenance::test_resource_handler_declares_invocation_context",
+]
+
+[[exclude]]
+reason = "Python finds the parameters of a function while the program runs, and the test is about unusual forms of them. In Rust the types of the function say it."
+tests = [
+  "core/tests/core/test_skills.py::TestSkillResource::test_accepts_kwargs_true_for_kwargs_function",
+  "core/tests/core/test_skills.py::TestSkillResource::test_accepts_kwargs_false_for_regular_function",
+  "core/tests/core/test_skills.py::TestSkillScript::test_accepts_kwargs_true_for_kwargs_function",
+  "core/tests/core/test_skills.py::TestSkillScript::test_accepts_kwargs_false_for_regular_function",
+  "core/tests/core/test_skills.py::TestInlineSkillScriptContext::test_context_annotations_are_injected_and_hidden_from_schema",
+  "core/tests/core/test_skills.py::TestInlineSkillScriptContext::test_non_context_annotations_are_not_injected",
+  "core/tests/core/test_skills.py::TestInlineSkillScriptContext::test_unannotated_context_name_does_not_opt_in",
+  "core/tests/core/test_skills.py::TestInlineSkillScriptContext::test_builtin_run_context_is_optional_and_keyword_only",
+  "core/tests/core/test_skills.py::TestInlineSkillScriptContext::test_invalid_context_signatures_fail_at_registration",
+  "core/tests/core/test_skills.py::TestInlineSkillScriptContext::test_direct_run_keeps_existing_behavior",
+  "core/tests/core/test_skills.py::TestInlineSkillScriptContext::test_forwarded_context_keyword_reaches_callback",
+  "core/tests/core/test_skills.py::TestInlineSkillScriptContext::test_forwarded_context_keyword_preserves_duplicate_argument_error",
+  "core/tests/core/test_skills.py::TestInlineSkillScriptContext::test_file_run_ignores_non_invocation_context_values",
+  "core/tests/core/test_skills.py::TestSkillScriptRun::test_invalid_run_context_signature_does_not_execute",
+  "core/tests/core/test_skills.py::TestSkillScriptRun::test_uninspectable_run_is_called_without_context",
+  "core/tests/core/test_skills.py::TestSkillScriptRun::test_run_context_detected_when_other_annotations_are_unresolvable",
+  "core/tests/core/test_skills.py::TestSkillScriptRun::test_provider_detects_run_context_by_annotation",
+  "core/tests/core/test_skills.py::TestSkillScriptRun::test_provider_uses_updated_run_signature",
+  "core/tests/core/test_skills.py::TestFileSkillScriptContext::test_context_parameter_may_have_another_name_and_positional_default",
+  "core/tests/core/test_skills.py::TestFileSkillScriptContext::test_runner_non_context_annotations_are_not_injected",
+  "core/tests/core/test_skills.py::TestFileSkillScriptContext::test_unannotated_runner_kwargs_do_not_opt_in",
+  "core/tests/core/test_skills.py::TestFileSkillScriptContext::test_uninspectable_runner_is_called_without_context",
+  "core/tests/core/test_skills.py::TestFileSkillScriptContext::test_invalid_context_signatures_fail_at_registration",
+  "core/tests/core/test_skills.py::TestFileSkillScriptContext::test_protocol_signature_is_unchanged",
+  "core/tests/core/test_skills.py::TestGenerateFunctionSchema::test_skips_self_and_cls",
+]
+
+[[exclude]]
+reason = "The test makes a subclass of a built-in class and overrides one method. Rust has no such inheritance: a program implements the trait."
+tests = [
+  "core/tests/core/test_skills.py::TestInlineSkillScriptContext::test_annotated_callback_does_not_bypass_unannotated_run_override",
+  "core/tests/core/test_skills.py::TestInlineSkillScriptContext::test_subclass_without_run_override_inherits_context_injection",
+  "core/tests/core/test_skills.py::TestSkillScriptRun::test_provider_preserves_builtin_subclass_overrides",
+  "core/tests/core/test_skills.py::TestSkillScriptRun::test_annotated_run_override_can_delegate_to_parent",
+  "core/tests/core/test_skills.py::TestFileSkillScriptContext::test_context_runner_does_not_bypass_subclass_run",
+  "core/tests/core/test_skills.py::TestSkillsProviderFactories::test_from_paths_subclass_without_new_kwargs_still_works",
+  "core/tests/core/test_skills.py::TestDisableCaching::test_from_paths_legacy_subclass_with_interval_does_not_break",
+]
+
+[[exclude]]
+reason = "The test calls a function that it defines itself, and no code of the framework."
+tests = [
+  "core/tests/core/test_skills.py::TestSkillScriptRunnerProtocol::test_async_callable_satisfies_protocol",
+  "core/tests/core/test_skills.py::TestSkillScriptRunnerProtocol::test_callable_class_satisfies_protocol",
+  "core/tests/core/test_skills.py::TestSkillScriptRunnerProtocol::test_runner_returns_none",
+  "core/tests/core/test_skills.py::TestSkillScriptRunnerProtocol::test_runner_returns_object",
+  "core/tests/core/test_skills.py::TestSkillScriptRunnerProtocol::test_sync_callable_satisfies_protocol",
+  "core/tests/core/test_skills.py::TestSkillScriptRunnerProtocol::test_sync_callable_class_satisfies_protocol",
+  "core/tests/core/test_skills.py::TestSkillScriptRunnerProtocol::test_sync_runner_returns_none",
+  "core/tests/core/test_skills.py::TestSkillScriptRunnerProtocol::test_sync_runner_returns_object",
+  "core/tests/core/test_skills.py::TestArrayStyleScriptArgs::test_runner_protocol_accepts_list_args",
+]
+
+[[exclude]]
+reason = "The test is about how Python collects methods with a decorator from a class. In Rust a program adds its resources and scripts with a function call."
+tests = [
+  "core/tests/core/test_skills.py::TestClassSkillDecoratorDiscovery::test_bare_decorator_name_from_method",
+  "core/tests/core/test_skills.py::TestClassSkillDecoratorDiscovery::test_bare_decorator_description_is_none",
+  "core/tests/core/test_skills.py::TestClassSkillDecoratorDiscovery::test_resources_cached",
+  "core/tests/core/test_skills.py::TestClassSkillDecoratorDiscovery::test_scripts_cached",
+  "core/tests/core/test_skills.py::TestClassSkillDecoratorDiscovery::test_manual_override_wins",
+  "core/tests/core/test_skills.py::TestClassSkillDecoratorDiscovery::test_property_resource_reads",
+  "core/tests/core/test_skills.py::TestClassSkillDecoratorDiscovery::test_property_resource_description_is_none_without_explicit",
+  "core/tests/core/test_skills.py::TestClassSkillDecoratorDiscovery::test_property_resource_in_content",
+  "core/tests/core/test_skills.py::TestClassSkillDecoratorDiscovery::test_mixed_property_and_method_resources",
+  "core/tests/core/test_skills.py::TestClassSkillDecoratorDiscovery::test_make_method_name_strips_leading_trailing_hyphens",
+  "core/tests/core/test_skills.py::TestClassSkillDecoratorDiscovery::test_inherited_decorated_resources_are_discovered",
+  "core/tests/core/test_skills.py::TestClassSkillDecoratorDiscovery::test_inherited_decorated_scripts_are_discovered",
+  "core/tests/core/test_skills.py::TestClassSkillDecoratorDiscovery::test_child_can_add_own_resources",
+  "core/tests/core/test_skills.py::TestClassSkillDecoratorDiscovery::test_wrong_decorator_order_resource_raises",
+  "core/tests/core/test_skills.py::TestClassSkillDecoratorDiscovery::test_wrong_decorator_order_script_raises",
+  "core/tests/core/test_skills.py::TestClassSkillDecoratorDiscovery::test_inherited_property_resource_discovered",
+]
+
+[[exclude]]
+reason = "Only the source makes a document of a file, with a path that it found itself. So a program cannot give a wrong path. The same rules for a script have their tests."
+tests = [
+  "core/tests/core/test_skills.py::TestReadSkillResource::test_constructor_rejects_empty_full_path",
+  "core/tests/core/test_skills.py::TestReadFileSkillResourceEdgeCases::test_constructor_validates_full_path",
+  "core/tests/core/test_skills.py::TestReadFileSkillResourceEdgeCases::test_constructor_rejects_whitespace_full_path",
+  "core/tests/core/test_skills.py::TestReadFileSkillResourceEdgeCases::test_full_path_attribute",
+]
+
+[[exclude]]
+reason = "A resource is made with a text or with a function, by two different functions. Both or none cannot be written."
+tests = [
+  "core/tests/core/test_skills.py::TestSkillResource::test_requires_content_or_function",
+  "core/tests/core/test_skills.py::TestSkillResource::test_content_and_function_mutually_exclusive",
+]
+
+[[exclude]]
+reason = "The number has a type without negative numbers."
+tests = [
+  "core/tests/core/test_skills.py::TestSearchDepthValidation::test_search_depth_negative_raises",
+]
+
+[[exclude]]
+reason = "One function takes both folders, so one of them alone cannot be written."
+tests = [
+  "core/tests/core/test_skills.py::TestSkillScriptRun::test_trusted_root_without_skill_dir_raises",
+]
+
+[[exclude]]
+reason = "The test asks for the class of the cache and for an attribute with the inner source. What the cache does has its own tests."
+tests = [
+  "core/tests/core/test_skills.py::TestSkillsSource::test_caching_source_is_delegating",
+]
+
+[[exclude]]
+reason = "The refresh interval is a setting of the cache itself. A provider without a cache has no place for it."
+tests = [
+  "core/tests/core/test_skills.py::TestDisableCaching::test_from_paths_disable_caching_ignores_refresh_interval",
+]

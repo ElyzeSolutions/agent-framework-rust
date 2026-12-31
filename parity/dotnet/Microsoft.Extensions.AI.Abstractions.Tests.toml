@@ -161,10 +161,47 @@ new = [
   "Contents/ToolApprovalResponseContentTests.cs::ToolApprovalResponseContentTests::JsonDeserialization_KnownPayload",
   # openai: approval for every tool of a hosted MCP server is written as `require_approval: "always"`. Python tests prove only `never` and the lists. One Rust check can hold this name and AsOpenAIResponseTool_WithHostedMcpServerToolWithAlwaysRequireApprovalMode_ProducesValidMcpTool of OpenAIConversionTests.
   "HostedMcpServerToolApprovalModeTests.cs::HostedMcpServerToolApprovalModeTests::Serialization_AlwaysRequire_Roundtrips",
+  # vector of bits as JSON: serialization, roundtrips
+  "Embeddings/BinaryEmbeddingTests.cs::BinaryEmbeddingTests::Serialization_Roundtrips",
+  # vector of bits as JSON: deserialization, supports encoded bits
+  "Embeddings/BinaryEmbeddingTests.cs::BinaryEmbeddingTests::Derialization_SupportsEncodedBits",
+  # vector of bits as JSON: deserialization, invalid binary embedding, throws
+  "Embeddings/BinaryEmbeddingTests.cs::BinaryEmbeddingTests::Derialization_InvalidBinaryEmbedding_Throws",
+  # options of an embedding: invalid args, throws
+  "Embeddings/EmbeddingGenerationOptionsTests.cs::EmbeddingGenerationOptionsTests::InvalidArgs_Throws",
+  # options of an embedding: json serialization, roundtrips
+  "Embeddings/EmbeddingGenerationOptionsTests.cs::EmbeddingGenerationOptionsTests::JsonSerialization_Roundtrips",
+  # options of an embedding: json deserialization, known payload
+  "Embeddings/EmbeddingGenerationOptionsTests.cs::EmbeddingGenerationOptionsTests::JsonDeserialization_KnownPayload",
+  # short calls of an embedding client: generate, returns single embedding
+  "Embeddings/EmbeddingGeneratorExtensionsTests.cs::EmbeddingGeneratorExtensionsTests::GenerateAsync_ReturnsSingleEmbeddingAsync",
+  # short calls of an embedding client: generate and zip embeddings, returns expected list
+  "Embeddings/EmbeddingGeneratorExtensionsTests.cs::EmbeddingGeneratorExtensionsTests::GenerateAndZipEmbeddingsAsync_ReturnsExpectedList",
+  # vector as JSON: embedding, byte, serialization roundtrips
+  "Embeddings/EmbeddingTests.cs::EmbeddingTests::Embedding_Byte_SerializationRoundtrips",
+  # vector as JSON: embedding, sbyte, serialization roundtrips
+  "Embeddings/EmbeddingTests.cs::EmbeddingTests::Embedding_SByte_SerializationRoundtrips",
+  # vector as JSON: embedding, half, serialization roundtrips
+  "Embeddings/EmbeddingTests.cs::EmbeddingTests::Embedding_Half_SerializationRoundtrips",
+  # vector as JSON: embedding, single, serialization roundtrips
+  "Embeddings/EmbeddingTests.cs::EmbeddingTests::Embedding_Single_SerializationRoundtrips",
+  # vector as JSON: embedding, double, serialization roundtrips
+  "Embeddings/EmbeddingTests.cs::EmbeddingTests::Embedding_Double_SerializationRoundtrips",
+  # vector as JSON: json deserialization, known payload
+  "Embeddings/EmbeddingTests.cs::EmbeddingTests::JsonDeserialization_KnownPayload",
+  # list of embeddings: add range
+  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::AddRange",
 ]
 
 # The Python test with the same behavior.
 [same]
+"Embeddings/EmbeddingGenerationOptionsTests.cs::EmbeddingGenerationOptionsTests::Constructor_Parameterless_PropsDefaulted" = "core/tests/core/test_embedding_types.py::test_options_empty"
+"Embeddings/EmbeddingGenerationOptionsTests.cs::EmbeddingGenerationOptionsTests::Properties_Roundtrip" = "core/tests/core/test_embedding_types.py::test_options_with_all_fields"
+"Embeddings/EmbeddingTests.cs::EmbeddingTests::Embedding_Ctor_Roundtrips" = "core/tests/core/test_embedding_types.py::test_embedding_construction_with_metadata"
+"Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Ctor_ValidArgs_NoExceptions" = "core/tests/core/test_embedding_types.py::test_generated_basic_construction"
+"Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Ctor_RoundtripsEnumerable" = "core/tests/core/test_embedding_types.py::test_generated_construction_with_embeddings"
+"Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Properties_Roundtrip" = "core/tests/core/test_embedding_types.py::test_generated_construction_with_usage"
+"Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Add" = "core/tests/core/test_embedding_types.py::test_generated_list_behavior_append"
 "ChatCompletion/ChatFinishReasonTests.cs::ChatFinishReasonTests::JsonSerialization_Roundtrips" = "core/tests/core/test_types.py::test_content_roundtrip_serialization"
 "ChatCompletion/ChatMessageTests.cs::ChatMessageTests::Constructor_RoleString_PropsRoundtrip" = "core/tests/core/test_types.py::test_chat_message_with_single_string_contents"
 "ChatCompletion/ChatResponseFormatTests.cs::ChatResponseFormatTests::Serialization_JsonRoundtrips" = "openai/tests/openai/test_openai_chat_client.py::test_response_format_json_object_type"
@@ -876,4 +913,63 @@ tests = [
 reason = "Python behaves differently: its OpenAI builder for a hosted MCP tool does not check for an empty name or address. Its Foundry builder refuses only a tool with neither an address nor a project connection, which a Python test proves. .NET refuses an empty name and an empty address."
 tests = [
   "Tools/HostedMcpServerToolTests.cs::HostedMcpServerToolTests::Constructor_Throws",
+]
+
+[[skip]]
+reason = "The test only reads values back that the constructor or a setter got. There is no behavior to prove."
+tests = [
+  "Embeddings/BinaryEmbeddingTests.cs::BinaryEmbeddingTests::Ctor_Roundtrips",
+  "Embeddings/BinaryEmbeddingTests.cs::BinaryEmbeddingTests::Properties_Roundtrips",
+  "Embeddings/EmbeddingGeneratorMetadataTests.cs::EmbeddingGeneratorMetadataTests::Constructor_NullValues_AllowedAndRoundtrip",
+  "Embeddings/EmbeddingGeneratorMetadataTests.cs::EmbeddingGeneratorMetadataTests::Constructor_Value_Roundtrips",
+]
+
+[[skip]]
+reason = "C# only: the test passes null, or a function gives null back. A Rust value is never null."
+tests = [
+  "Embeddings/DelegatingEmbeddingGeneratorTests.cs::DelegatingEmbeddingGeneratorTests::RequiresInnerService",
+  "Embeddings/EmbeddingGeneratorExtensionsTests.cs::EmbeddingGeneratorExtensionsTests::GenerateAsync_InvalidArgs_ThrowsAsync",
+  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Ctor_InvalidArgs_Throws",
+]
+
+[[skip]]
+reason = "The test proves a base class that hands each call to the inner one. Rust has no such base class: a layer implements the trait."
+tests = [
+  "Embeddings/DelegatingEmbeddingGeneratorTests.cs::DelegatingEmbeddingGeneratorTests::GenerateEmbeddingsDefaultsToInnerServiceAsync",
+]
+
+[[skip]]
+reason = "C# only: `GetService` finds an object by its .NET type. Rust has no such lookup."
+tests = [
+  "Embeddings/DelegatingEmbeddingGeneratorTests.cs::DelegatingEmbeddingGeneratorTests::GetServiceThrowsForNullType",
+  "Embeddings/DelegatingEmbeddingGeneratorTests.cs::DelegatingEmbeddingGeneratorTests::GetServiceReturnsSelfIfCompatibleWithRequestAndKeyIsNull",
+  "Embeddings/DelegatingEmbeddingGeneratorTests.cs::DelegatingEmbeddingGeneratorTests::GetServiceDelegatesToInnerIfKeyIsNotNull",
+  "Embeddings/DelegatingEmbeddingGeneratorTests.cs::DelegatingEmbeddingGeneratorTests::GetServiceDelegatesToInnerIfNotCompatibleWithRequest",
+  "Embeddings/EmbeddingGeneratorExtensionsTests.cs::EmbeddingGeneratorExtensionsTests::GetService_InvalidArgs_Throws",
+  "Embeddings/EmbeddingGeneratorExtensionsTests.cs::EmbeddingGeneratorExtensionsTests::GetRequiredService_InvalidArgs_Throws",
+  "Embeddings/EmbeddingGeneratorExtensionsTests.cs::EmbeddingGeneratorExtensionsTests::GetService_ValidService_Returned",
+]
+
+[[skip]]
+reason = "C# only: a copy constructor for a class with subclasses. In Rust the options are a plain value with `clone`."
+tests = [
+  "Embeddings/EmbeddingGenerationOptionsTests.cs::EmbeddingGenerationOptionsTests::CopyConstructors_EnableHierarchyCloning",
+  "Embeddings/EmbeddingGenerationOptionsTests.cs::EmbeddingGenerationOptionsTests::CopyConstructor_Null_Valid",
+]
+
+[[skip]]
+reason = "These are operations of a list. In Rust the list is a `Vec` of the standard library."
+tests = [
+  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Clear",
+  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Remove",
+  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::RemoveAt",
+  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Insert",
+  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Indexer",
+  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Indexer_InvalidIndex_Throws",
+]
+
+[[skip]]
+reason = "C# only: a generator for a base type stands in for one of a derived type."
+tests = [
+  "Embeddings/GeneratedEmbeddingsTests.cs::GeneratedEmbeddingsTests::Generator_SupportsCovariantInput",
 ]

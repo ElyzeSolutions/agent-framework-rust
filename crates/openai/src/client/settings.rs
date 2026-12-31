@@ -4,13 +4,13 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Result, ShownUri};
+use agent_framework_core::{Settings, exactly_one};
 use agent_framework_transport::Transport;
 use http::{HeaderMap, HeaderValue};
 use serde::Serialize;
 
 use super::builder::{Given, OpenAiChatClientBuilder};
 use super::credential::Key;
-use super::environment::Sources;
 use super::wire::{Login, Scheme, add_product};
 
 const OPENAI_URL: &str = "https://api.openai.com/v1/";
@@ -18,7 +18,8 @@ const DEFAULT_VERSION: &str = "preview";
 const ORGANIZATION: &str = "openai-organization";
 const PROJECT: &str = "openai-project";
 
-/// The settings that a client found. There is no secret in them, so a program can log them.
+/// The settings that a client found. No key is in them, so a program can log them with `Debug`. As JSON, an address is complete, also with a
+/// user or a query that the program gave.
 #[derive(Clone, Default, PartialEq, Eq, Serialize)]
 #[non_exhaustive]
 pub struct Service {
@@ -91,7 +92,10 @@ pub(super) struct Found {
 
 pub(super) fn resolve(mut builder: OpenAiChatClientBuilder) -> Result<Found> {
     let file = builder.env_file.take();
-    let sources = Sources::open(file.as_deref(), std::mem::take(&mut builder.environment))?;
+    let mut sources = Settings::new("").with_environment(std::mem::take(&mut builder.environment));
+    if let Some(file) = file {
+        sources = sources.with_env_file(file)?;
+    }
     let names = builder.headers.keys();
     let mut names: Vec<_> = names.map(|name| name.as_str().to_owned()).collect();
     names.retain(|name| name != "user-agent");
@@ -118,12 +122,12 @@ pub(super) fn resolve(mut builder: OpenAiChatClientBuilder) -> Result<Found> {
     })
 }
 
-fn key(builder: &mut OpenAiChatClientBuilder, sources: &Sources, name: &str) -> Option<Key> {
+fn key(builder: &mut OpenAiChatClientBuilder, sources: &Settings, name: &str) -> Option<Key> {
     let own = builder.key.take();
-    own.or_else(|| sources.get(name).map(Key::Text))
+    own.or_else(|| sources.text(name).map(|key| Key::Text(key.into())))
 }
 
-fn openai_service(builder: &mut OpenAiChatClientBuilder, sources: &Sources) -> Service {
+fn openai_service(builder: &mut OpenAiChatClientBuilder, sources: &Settings) -> Service {
     let model = builder.model.take();
     Service {
         provider: "openai",
@@ -131,16 +135,16 @@ fn openai_service(builder: &mut OpenAiChatClientBuilder, sources: &Sources) -> S
         org_id: builder
             .org_id
             .take()
-            .or_else(|| sources.get("OPENAI_ORG_ID")),
+            .or_else(|| sources.text("OPENAI_ORG_ID")),
         base_url: builder
             .base_url
             .take()
-            .or_else(|| sources.get("OPENAI_BASE_URL")),
+            .or_else(|| sources.text("OPENAI_BASE_URL")),
         ..Service::default()
     }
 }
 
-fn openai(mut builder: OpenAiChatClientBuilder, sources: &Sources, key: Key) -> Result<Found> {
+fn openai(mut builder: OpenAiChatClientBuilder, sources: &Settings, key: Key) -> Result<Found> {
     let mut service = openai_service(&mut builder, sources);
     if service.model.is_none() {
         return Err(missing(
@@ -152,7 +156,7 @@ fn openai(mut builder: OpenAiChatClientBuilder, sources: &Sources, key: Key) -> 
     add_missing(
         &mut headers,
         PROJECT,
-        sources.get("OPENAI_PROJECT_ID").as_deref(),
+        sources.text("OPENAI_PROJECT_ID").as_deref(),
     )?;
     add_product(&mut headers, sources);
     let address = with_slash(service.base_url.as_deref().unwrap_or(OPENAI_URL));
@@ -172,13 +176,13 @@ fn openai(mut builder: OpenAiChatClientBuilder, sources: &Sources, key: Key) -> 
 /// `had_no_key`: the client came here because there is no key for OpenAI, and the error must say so.
 fn azure(
     mut builder: OpenAiChatClientBuilder,
-    sources: &Sources,
+    sources: &Settings,
     had_no_key: bool,
 ) -> Result<Found> {
     let endpoint = builder.azure_endpoint.take();
-    let endpoint = endpoint.or_else(|| sources.get("AZURE_OPENAI_ENDPOINT"));
+    let endpoint = endpoint.or_else(|| sources.text("AZURE_OPENAI_ENDPOINT"));
     let base_url = builder.base_url.take();
-    let base_url = base_url.or_else(|| sources.get("AZURE_OPENAI_BASE_URL"));
+    let base_url = base_url.or_else(|| sources.text("AZURE_OPENAI_BASE_URL"));
     let (transport, deployment) = match builder.given.take() {
         Some(Given::Azure(transport, deployment)) => (Some(transport), deployment),
         Some(Given::OpenAi(transport)) => (Some(transport), None),
@@ -199,7 +203,7 @@ fn azure(
     let explicit = builder.api_version.take();
     let has_version = explicit.is_some();
     let version = explicit
-        .or_else(|| sources.get("AZURE_OPENAI_API_VERSION"))
+        .or_else(|| sources.text("AZURE_OPENAI_API_VERSION"))
         .unwrap_or_else(|| DEFAULT_VERSION.to_owned());
     let mut service = Service {
         provider: "azure.ai.openai",
@@ -233,7 +237,7 @@ fn azure(
 }
 
 /// A variable for OpenAI never goes to Azure: neither the key nor the organization nor the project.
-fn azure_login(mut builder: OpenAiChatClientBuilder, sources: &Sources) -> Result<Login> {
+fn azure_login(mut builder: OpenAiChatClientBuilder, sources: &Settings) -> Result<Login> {
     let (key, scheme) = if let Some(credential) = builder.credential.take() {
         (Key::Provider(credential), Scheme::Bearer)
     } else if let Some(key) = key(&mut builder, sources, "AZURE_OPENAI_API_KEY") {
@@ -255,17 +259,17 @@ fn azure_login(mut builder: OpenAiChatClientBuilder, sources: &Sources) -> Resul
 
 fn check_address(endpoint: Option<&str>, base_url: Option<&str>, had_no_key: bool) -> Result<()> {
     match (endpoint, base_url) {
-        (Some(_), None) | (None, Some(_)) => Ok(()),
-        (Some(_), Some(_)) => Err(missing(
-            "Only one of 'base_url', 'endpoint' may be provided, but multiple were set: 'base_url', 'endpoint'.",
-        )),
         (None, None) if had_no_key => Err(missing(
             "OpenAI credentials are required. Provide the 'api_key' parameter or set 'OPENAI_API_KEY'. To use Azure OpenAI \
              instead, pass 'azure_endpoint' or set 'AZURE_OPENAI_ENDPOINT' or 'AZURE_OPENAI_BASE_URL'.",
         )),
-        (None, None) => Err(missing(
-            "Exactly one of 'base_url', 'endpoint' must be provided, but none was set.",
-        )),
+        _ => {
+            let both = [
+                ("base_url", base_url.is_some()),
+                ("endpoint", endpoint.is_some()),
+            ];
+            exactly_one(&both).map(|_| ())
+        }
     }
 }
 

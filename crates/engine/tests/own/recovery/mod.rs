@@ -1,6 +1,7 @@
 //! What stays when a run ends in the middle, and what the next run does with it.
 
 mod budget;
+mod call_gate;
 mod context;
 mod drops;
 mod gate;

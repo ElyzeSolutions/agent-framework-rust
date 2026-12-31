@@ -9,7 +9,7 @@
 //! What the framework has no place for is in the raw values: [`RawJson`] is the text of the service, and [`AnswerFacts`] says how the
 //! answer ended.
 
-mod calls;
+pub(crate) mod calls;
 mod citations;
 mod collector;
 mod computer;

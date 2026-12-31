@@ -1,5 +1,6 @@
 //! The last state of each conversation.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -58,6 +59,9 @@ pub trait SnapshotStore: Send + Sync {
 }
 
 /// Keeps snapshots in the memory of this process. It is for a test and for one machine: a restart loses all.
+///
+/// When it is full, the scope with the most threads loses the one that was saved the longest time ago. So a person with many threads
+/// pushes out own ones, and not the one of another person.
 pub struct MemorySnapshots {
     max: usize,
     kept: Mutex<Kept>,
@@ -66,8 +70,8 @@ pub struct MemorySnapshots {
 #[derive(Default)]
 struct Kept {
     snapshots: HashMap<ThreadKey, (u64, ThreadSnapshot)>,
-    /// The keys in the order of the last save.
-    order: BTreeMap<u64, ThreadKey>,
+    /// The keys of each scope in the order of the last save. No scope is empty.
+    scopes: HashMap<String, BTreeMap<u64, ThreadKey>>,
     next: u64,
 }
 
@@ -84,7 +88,7 @@ impl MemorySnapshots {
         }
     }
 
-    /// A store for this number of threads. A new thread pushes out the one that was saved the longest time ago.
+    /// A store for this number of threads of all scopes together.
     ///
     /// # Errors
     ///
@@ -120,10 +124,25 @@ impl fmt::Debug for MemorySnapshots {
 impl Kept {
     fn remove(&mut self, key: &ThreadKey) -> bool {
         let old = self.snapshots.remove(key);
-        if let Some((place, _)) = &old {
-            self.order.remove(place);
+        if let Some((place, _)) = &old
+            && let Some(own) = self.scopes.get_mut(key.scope())
+        {
+            own.remove(place);
+            if own.is_empty() {
+                self.scopes.remove(key.scope());
+            }
         }
         old.is_some()
+    }
+
+    /// The thread that goes when the store is full: the oldest one of the scope with the most threads.
+    fn oldest_of_the_largest(&self) -> Option<ThreadKey> {
+        let first = |own: &BTreeMap<u64, ThreadKey>| Some(*own.first_key_value()?.0);
+        let largest = self
+            .scopes
+            .values()
+            .max_by_key(|own| (own.len(), Reverse(first(own))))?;
+        largest.first_key_value().map(|(_, key)| key.clone())
     }
 }
 
@@ -138,12 +157,13 @@ impl SnapshotStore for MemorySnapshots {
             kept.remove(key);
             let place = kept.next;
             kept.next += 1;
-            kept.order.insert(place, key.clone());
+            let own = kept.scopes.entry(key.scope().to_owned()).or_default();
+            own.insert(place, key.clone());
             kept.snapshots.insert(key.clone(), (place, snapshot));
             while kept.snapshots.len() > self.max
-                && let Some((_, oldest)) = kept.order.pop_first()
+                && let Some(oldest) = kept.oldest_of_the_largest()
             {
-                kept.snapshots.remove(&oldest);
+                kept.remove(&oldest);
             }
             Ok(())
         })
@@ -172,11 +192,12 @@ impl SnapshotStore for MemorySnapshots {
             let mut kept = self.lock();
             let Some(scope) = scope else {
                 kept.snapshots.clear();
-                kept.order.clear();
+                kept.scopes.clear();
                 return Ok(());
             };
-            kept.snapshots.retain(|key, _| key.scope() != scope);
-            kept.order.retain(|_, key| key.scope() != scope);
+            for key in kept.scopes.remove(scope).unwrap_or_default().values() {
+                kept.snapshots.remove(key);
+            }
             Ok(())
         })
     }

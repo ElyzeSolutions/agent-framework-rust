@@ -14,6 +14,7 @@
 //! Each border is a small trait. So a part can change without the others, and a test can replace each part.
 
 mod agent;
+mod cache;
 mod client;
 mod clock;
 mod compaction;
@@ -38,10 +39,11 @@ pub use agent_framework_types as types;
 
 pub use agent::{
     Agent, AgentExt, AgentInfo, AgentSetup, AgentStream, Compaction, HistorySetup, IntoMessages,
-    Run, RunRequest,
+    OwnState, Owner, Run, RunRequest,
 };
 #[cfg(feature = "schema")]
 pub use agent::{TypedAnswer, TypedRun};
+pub use cache::CacheStore;
 pub use client::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
 pub use clock::{Clock, SystemClock};
 pub use compaction::{CompactionContext, CompactionStrategy, PreparedCompaction};
@@ -82,3 +84,8 @@ use std::pin::Pin;
 
 /// A future that a trait object can return.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

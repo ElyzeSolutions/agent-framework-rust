@@ -139,8 +139,10 @@ fn auth_required(consents: Vec<Part>) -> Outcome {
 }
 
 fn approval_part(request: &Content) -> Option<Part> {
+    // A value that the program sets is not the one of the model, and the person must see this.
+    let shown = request.shown_call();
     let request = request.as_approval_request()?;
-    let call = request.function_call.as_function_call();
+    let call = shown.as_deref().and_then(Content::as_function_call);
     let call = call.map_or_else(
         || json!({}),
         |call| {

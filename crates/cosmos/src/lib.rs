@@ -54,3 +54,8 @@ pub use rest::{
 pub use vectors::{CosmosSettings, CosmosStore};
 
 use agent_framework_core::telemetry::PRODUCT;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

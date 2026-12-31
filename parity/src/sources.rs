@@ -17,12 +17,13 @@ pub enum Language {
     Dotnet,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Source {
     pub name: String,
     pub language: Language,
     pub repository: String,
+    /// A tag, or a branch for a project without versions. `revision` decides what we compare with.
     pub tag: String,
     pub revision: String,
     /// The licence of the source. It is here for the reader.
@@ -35,7 +36,7 @@ pub struct Source {
 }
 
 /// Names that look like tests. A person decided that they are none.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NotTests {
     /// It is here for the reader.
@@ -99,7 +100,7 @@ pub fn fetch(
     clones(root, sources, given).map(drop)
 }
 
-fn cache(root: &Path) -> PathBuf {
+pub fn cache(root: &Path) -> PathBuf {
     root.join(".cache/upstream")
 }
 
@@ -140,8 +141,8 @@ fn check(source: &Source, folder: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-/// Clones only the folder with the tests. The clone gets its name at the end, so a stopped download is never taken for a clone.
-fn download(source: &Source, folder: &Path) -> Result<(), Error> {
+/// Clones only the folders of the packages. The clone gets its name at the end, so a stopped download is never taken for a clone.
+pub fn download(source: &Source, folder: &Path) -> Result<(), Error> {
     let part = folder.with_added_extension("part");
     for old in [folder, &part] {
         if old.exists() {
@@ -149,7 +150,6 @@ fn download(source: &Source, folder: &Path) -> Result<(), Error> {
         }
     }
     fs::create_dir_all(&part).map_err(Error::file(&part))?;
-    let tag = format!("refs/tags/{0}:refs/tags/{0}", source.tag);
     let packages = source.packages.iter();
     let packages: Vec<String> = packages.map(|package| source.below(package)).collect();
     let mut sparse = vec!["sparse-checkout", "set"];
@@ -159,12 +159,15 @@ fn download(source: &Source, folder: &Path) -> Result<(), Error> {
     git(&part, &["remote", "add", "origin", &source.repository])?;
     git(&part, &sparse)?;
     let fetch = ["fetch", "--quiet", "--depth=1", "--filter=blob:none"];
-    git(&part, &[&fetch[..], &["origin", &tag]].concat())?;
-    git(&part, &["checkout", "--quiet", "--detach", &source.tag])?;
+    git(&part, &[&fetch[..], &["origin", &source.revision]].concat())?;
+    git(
+        &part,
+        &["checkout", "--quiet", "--detach", &source.revision],
+    )?;
     fs::rename(&part, folder).map_err(Error::file(folder))
 }
 
-fn git(folder: &Path, arguments: &[&str]) -> Result<String, Error> {
+pub fn git(folder: &Path, arguments: &[&str]) -> Result<String, Error> {
     let output = Command::new("git")
         // `status` must not write to a clone of the caller.
         .arg("--no-optional-locks")

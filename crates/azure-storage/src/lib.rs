@@ -23,3 +23,8 @@ mod store;
 
 pub use credential::{BlobCredential, STORAGE_SCOPE};
 pub use store::{BlobSessionStore, SessionChanged};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

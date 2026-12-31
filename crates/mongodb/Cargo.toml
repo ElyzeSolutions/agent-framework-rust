@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-mongodb"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "mongodb", "vector"]
+categories = ["artificial-intelligence", "database"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_mongodb"
@@ -25,7 +30,7 @@ sha2.workspace = true
 tokio = { workspace = true, features = ["time"] }
 
 [dev-dependencies]
-agent-framework-rust-vectors = { workspace = true, features = ["conformance"] }
+agent-framework-rust-vectors = { path = "../vectors", features = ["conformance"] }
 regex.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }

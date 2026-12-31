@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-foundry"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "azure", "foundry"]
+categories = ["artificial-intelligence", "api-bindings"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_foundry"
@@ -55,9 +60,9 @@ uuid.workspace = true
 
 [dev-dependencies]
 agent-framework-rust-ag-ui = { path = "../ag-ui", default-features = false }
-agent-framework-rust-core = { workspace = true, features = ["testkit"] }
-agent-framework-rust-testkit.workspace = true
-agent-framework-rust-workflows = { workspace = true, features = ["evaluation"] }
+agent-framework-rust-core = { path = "../core", features = ["testkit"] }
+agent-framework-rust-testkit = { path = "../testkit" }
+agent-framework-rust-workflows = { path = "../workflows", features = ["evaluation"] }
 bytes.workspace = true
 futures-util.workspace = true
 schemars.workspace = true

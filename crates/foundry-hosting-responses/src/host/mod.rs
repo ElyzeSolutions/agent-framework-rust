@@ -154,6 +154,7 @@ crate::common::settings!(ResponsesHost);
 impl Protocol for ResponsesHost {
     fn install(mut self, server: FoundryServer) -> Result<FoundryServer> {
         self.check()?;
+        let server = server.serve_agent("Responses", &self.agent)?;
         if let Some(count) = self.most_items {
             self.common.history = Some(count);
         }

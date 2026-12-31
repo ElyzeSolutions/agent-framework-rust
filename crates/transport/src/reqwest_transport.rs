@@ -11,17 +11,22 @@ use http::header::AUTHORIZATION;
 use tokio::time::timeout;
 
 use crate::{
-    BearerToken, Body, BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest,
-    TransportResponse,
+    BearerToken, Body, BoxFuture, SocketAnswer, Transport, TransportError, TransportErrorKind,
+    TransportRequest, TransportResponse,
 };
 
 /// The longest silence when nobody chose one. A model can think for minutes before its first word.
 const SILENCE: Duration = Duration::from_mins(10);
 const CONNECT: Duration = Duration::from_secs(5);
+/// The longest wait until a web socket is open.
+#[cfg(feature = "websocket")]
+const HANDSHAKE: Duration = Duration::from_secs(30);
 
 /// Sends each request one time with `reqwest`. It has no retries.
 pub struct HttpTransport {
     client: reqwest::Client,
+    #[cfg(feature = "websocket")]
+    sockets: reqwest::Client,
     address: reqwest::Url,
     headers: HeaderMap,
     token: Option<Arc<dyn BearerToken>>,
@@ -45,13 +50,20 @@ impl HttpTransport {
                 error.into(),
             )
         })?;
-        let client = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .connect_timeout(CONNECT)
-            .build()
-            .map_err(|error| failed("the HTTP client did not start", error.into()))?;
+        let builder = || {
+            reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .connect_timeout(CONNECT)
+        };
+        let start = |builder: reqwest::ClientBuilder| {
+            let client = builder.build();
+            client.map_err(|error| failed("the HTTP client did not start", error.into()))
+        };
         Ok(Self {
-            client,
+            client: start(builder())?,
+            // A web socket starts as HTTP/1.1, and a connection with HTTP/2 cannot become one.
+            #[cfg(feature = "websocket")]
+            sockets: start(builder().http1_only())?,
             address,
             headers: HeaderMap::new(),
             token: None,
@@ -60,9 +72,22 @@ impl HttpTransport {
     }
 
     /// Uses your own `reqwest` client, for example with a proxy or a root certificate.
+    ///
+    /// Web sockets use it too, and they need a client with `http1_only`. Give them their own one after this call when you want
+    /// HTTP/2 for the rest.
     #[must_use]
     pub fn with_client(mut self, client: reqwest::Client) -> Self {
+        #[cfg(feature = "websocket")]
+        self.sockets.clone_from(&client);
         self.client = client;
+        self
+    }
+
+    /// Uses your own `reqwest` client for web sockets. It must have `http1_only`.
+    #[cfg(feature = "websocket")]
+    #[must_use]
+    pub fn with_socket_client(mut self, client: reqwest::Client) -> Self {
+        self.sockets = client;
         self
     }
 
@@ -88,15 +113,19 @@ impl HttpTransport {
         self
     }
 
-    async fn once(&self, request: TransportRequest) -> Result<TransportResponse, TransportError> {
+    /// The request with the address, the headers and the token. It is an error when the run has no time left.
+    async fn prepare(
+        &self,
+        client: &reqwest::Client,
+        request: TransportRequest,
+    ) -> Result<reqwest::RequestBuilder, TransportError> {
         let url = self.address.join(&request.path).map_err(|error| {
             TransportError::new(TransportErrorKind::Other, "the path is not valid")
                 .with_source(error)
         })?;
         let mut headers = self.headers.clone();
         headers.extend(request.headers);
-        let mut out = self
-            .client
+        let mut out = client
             .request(request.method, url)
             .headers(headers)
             .body(request.body);
@@ -117,15 +146,32 @@ impl HttpTransport {
                 "the run has no time left",
             ));
         }
+        Ok(out)
+    }
+
+    async fn once(&self, request: TransportRequest) -> Result<TransportResponse, TransportError> {
         let idle = request.call.idle_timeout.filter(|_| request.call.streamed);
         let idle = idle.unwrap_or(self.silence);
+        let out = self.prepare(&self.client, request).await?;
         let answer = timeout(idle, out.send()).await.map_err(|_| silent(idle))?;
         let answer = answer.map_err(broken)?;
-        let (status, headers) = (answer.status(), answer.headers().clone());
-        let parts = answer.bytes_stream().map(|part| part.map_err(broken));
-        let body = Body::stream(limited(idle, parts));
-        Ok(TransportResponse::new(status, headers, body))
+        Ok(response(answer, idle))
     }
+
+    #[cfg(feature = "websocket")]
+    async fn open(&self, request: TransportRequest) -> Result<SocketAnswer, TransportError> {
+        let limit = request.call.idle_timeout.unwrap_or(HANDSHAKE);
+        let out = self.prepare(&self.sockets, request).await?;
+        let work = crate::web_socket::open(out, limit);
+        timeout(limit, work).await.map_err(|_| silent(limit))?
+    }
+}
+
+pub(crate) fn response(answer: reqwest::Response, idle: Duration) -> TransportResponse {
+    let (status, headers) = (answer.status(), answer.headers().clone());
+    let parts = answer.bytes_stream().map(|part| part.map_err(broken));
+    let body = Body::stream(limited(idle, parts));
+    TransportResponse::new(status, headers, body)
 }
 
 impl Transport for HttpTransport {
@@ -134,6 +180,21 @@ impl Transport for HttpTransport {
         request: TransportRequest,
     ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
         Box::pin(self.once(request))
+    }
+
+    #[cfg(feature = "websocket")]
+    fn connect(
+        &self,
+        request: TransportRequest,
+    ) -> BoxFuture<'_, Result<SocketAnswer, TransportError>> {
+        Box::pin(self.open(request))
+    }
+
+    #[cfg(not(feature = "websocket"))]
+    fn connect(&self, _: TransportRequest) -> BoxFuture<'_, Result<SocketAnswer, TransportError>> {
+        let text = "web sockets need the feature `websocket` of this transport";
+        let error = TransportError::new(TransportErrorKind::Other, text);
+        Box::pin(std::future::ready(Err(error)))
     }
 
     fn server_address(&self) -> Option<&str> {
@@ -165,7 +226,7 @@ fn silent(idle: Duration) -> TransportError {
     TransportError::new(TransportErrorKind::TimedOut, message)
 }
 
-fn broken(error: reqwest::Error) -> TransportError {
+pub(crate) fn broken(error: reqwest::Error) -> TransportError {
     let (kind, message) = if error.is_connect() {
         (
             TransportErrorKind::Connect,

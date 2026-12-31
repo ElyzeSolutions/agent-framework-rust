@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind};
-use agent_framework_transport::{HttpTransport, Transport};
+use agent_framework_transport::{Transport, open};
 use http::HeaderValue;
 
 pub use agent_framework_transport::TokenCredential;
@@ -39,7 +39,7 @@ impl RestClient {
     ///
     /// The address is not a URL, or the TLS library does not start.
     pub fn connect(endpoint: &str, credential: Credential) -> Result<Self, Error> {
-        let transport = HttpTransport::new(endpoint).map_err(|error| {
+        let transport = open(endpoint, None).map_err(|error| {
             let text = "The address of the Azure Cosmos DB account is not possible.";
             Error::new(ErrorKind::InvalidValue, text).with_source(error)
         })?;

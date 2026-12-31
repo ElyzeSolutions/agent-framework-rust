@@ -51,3 +51,8 @@ pub use service_facts::ServiceFacts;
 pub use shown::ShownUri;
 pub use update::{AgentResponseUpdate, ChatResponseUpdate};
 pub use usage::UsageDetails;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

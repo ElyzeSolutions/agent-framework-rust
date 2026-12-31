@@ -35,3 +35,8 @@ pub use file_memory::FileMemoryProvider;
 pub use looping::AgentLoop;
 pub use mode::ModeProvider;
 pub use todo::TodoProvider;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

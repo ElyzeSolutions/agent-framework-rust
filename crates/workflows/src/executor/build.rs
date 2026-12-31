@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_core::{Agent, BoxFuture};
+use agent_framework_core::{Agent, BoxFuture, Owner, Session};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::sync::Mutex;
@@ -18,6 +18,8 @@ pub(super) type Save = Box<dyn Fn() -> BoxFuture<'static, Result<JsonMap, BoxErr
 pub(super) type Restore = Box<dyn Fn(JsonMap) -> BoxFuture<'static, HandlerResult> + Send + Sync>;
 pub(super) type Cancel =
     Box<dyn Fn(RequestInfo, Context<Any, Any>) -> BoxFuture<'static, HandlerResult> + Send + Sync>;
+
+pub(super) type FindSession = Box<dyn Fn() -> Session + Send + Sync>;
 
 pub(super) type Forget = Box<dyn Fn() + Send + Sync>;
 
@@ -50,6 +52,8 @@ impl ExecutorBuilder {
                 nested: None,
                 forget: Vec::new(),
                 agent: None,
+                session: None,
+                owner: Owner::new(),
                 lock: Mutex::new(()),
                 is_reserved: AtomicBool::new(false),
             },
@@ -74,6 +78,12 @@ impl ExecutorBuilder {
     /// Says that the executor runs this agent.
     pub(crate) fn agent(mut self, agent: Arc<dyn Agent>) -> Self {
         self.inner.agent = Some(agent);
+        self
+    }
+
+    /// Says how to find the session in which the agent works now.
+    pub(crate) fn session(mut self, find: impl Fn() -> Session + Send + Sync + 'static) -> Self {
+        self.inner.session = Some(Box::new(find));
         self
     }
 

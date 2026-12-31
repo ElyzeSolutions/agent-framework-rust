@@ -14,7 +14,7 @@ use http::StatusCode;
 use http::header::AUTHORIZATION;
 use serde_json::{Value, json};
 
-use crate::service::{Answer, Server, run, whole_answer};
+use crate::service::{Answer, Server, run, used, whole_answer};
 
 fn builder() -> MistralEmbeddingClientBuilder {
     let builder = MistralEmbeddingClient::builder().environment(Environment::empty());
@@ -192,6 +192,12 @@ fn test_mistral_embedding_close_only_closes_owned_client() {
     let shared = Arc::new(Own(Arc::clone(&alive)));
     drop(builder().transport(Arc::clone(&shared)).build().unwrap());
     assert_eq!(Arc::strong_count(&alive), 2);
+}
+
+#[test]
+fn test_mistral_embedding_marks_feature_used() {
+    get(&one(), ["hello"], &EmbeddingOptions::new());
+    assert!(used(60));
 }
 
 #[test]

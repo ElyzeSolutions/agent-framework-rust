@@ -45,6 +45,14 @@ impl fmt::Debug for AnswerFacts {
 }
 
 impl AnswerFacts {
+    /// Only the headers.
+    pub(crate) fn with(headers: HeaderMap) -> Self {
+        Self {
+            headers,
+            ..Self::default()
+        }
+    }
+
     /// The facts in a raw value.
     #[must_use]
     pub fn of(raw: &Raw) -> Option<&Self> {

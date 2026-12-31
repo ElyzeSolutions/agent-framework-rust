@@ -7,7 +7,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_transport::Transport;
+use agent_framework_transport::usage::FeatureMask;
+use agent_framework_transport::{Transport, TransportError, TransportRequest, TransportResponse};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 
 pub(crate) use builder::{ConnectionOptions, connection_methods};
@@ -28,6 +29,9 @@ const PATH: AsciiSet = NON_ALPHANUMERIC
     .remove(b'/')
     .remove(b'@')
     .remove(b':');
+
+/// The number of this client in the mask of used features. Python has the same.
+const FEATURE: u8 = 59;
 
 /// The connection of one client.
 pub(crate) struct Connection {
@@ -80,6 +84,15 @@ impl Place {
 }
 
 impl Connection {
+    /// Sends a request and waits for the head of the answer.
+    pub(crate) async fn send(
+        &self,
+        request: TransportRequest,
+    ) -> Result<TransportResponse, TransportError> {
+        FeatureMask::process().mark(FEATURE);
+        self.transport.send(request).await
+    }
+
     /// The path of a method of a model, for example `v1/models/gemini-3-pro:generateContent`.
     pub(crate) fn path(&self, model: &str, method: &str) -> Result<String> {
         let model = self.place.model(model)?;

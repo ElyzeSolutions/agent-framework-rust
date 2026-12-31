@@ -1,0 +1,205 @@
+//! The messages of a conversation in the form of the service.
+
+use std::time::{Duration, Instant};
+
+use agent_framework_core::types::{Content, Message, Role};
+use agent_framework_core::{ChatOptions, ChatRequest, ToolChoice};
+use serde_json::{Value, json};
+
+use crate::service::{assistant, conversation, fields, map, of, tool_result};
+
+fn call(id: &str, name: &str) -> Content {
+    Content::function_call(id, name, map(json!({"city": "Bern"})))
+}
+
+fn asked() -> Vec<Message> {
+    vec![
+        Message::user("The weather?"),
+        assistant(vec![call("c1", "get_weather")]),
+        tool_result("c1", "sunny"),
+        Message::user("Thanks."),
+    ]
+}
+
+/// The service refuses calls in the history of a request that names no tool.
+#[test]
+fn without_tools_the_request_names_the_tools_of_the_history() {
+    let mut messages = asked();
+    messages.push(assistant(vec![
+        call("c2", "get_weather"),
+        call("c3", "get_time"),
+    ]));
+    let tools = &fields(&of(messages))["toolConfig"]["tools"];
+    let spec = |name: &str| json!({"toolSpec": {"name": name, "inputSchema": {"json": {"type": "object"}}}});
+    assert_eq!(*tools, json!([spec("get_weather"), spec("get_time")]));
+}
+
+/// With the choice "none" the model must not call a tool. So the request has none, and the history goes out as text.
+#[test]
+fn without_a_choice_the_history_of_tools_is_text() {
+    let options = ChatOptions {
+        tool_choice: Some(ToolChoice::NONE),
+        ..ChatOptions::default()
+    };
+    let fields = fields(&ChatRequest::new(asked(), options));
+    assert!(!fields.contains_key("toolConfig"));
+    let expected = json!([
+        {"role": "user", "content": [{"text": "The weather?"}]},
+        {"role": "assistant", "content": [{"text": "[Call of the tool get_weather: {\"city\":\"Bern\"}]"}]},
+        {"role": "user", "content": [
+            {"text": "[Result of the tool get_weather: sunny]"},
+            {"text": "Thanks."},
+        ]},
+    ]);
+    assert_eq!(fields["messages"], expected);
+}
+
+/// Another service can give ids that this one refuses.
+#[test]
+fn an_id_that_the_service_refuses_is_replaced_on_both_sides() {
+    let long = "x".repeat(65);
+    let messages = vec![
+        Message::user("go"),
+        assistant(vec![
+            call("call|1", "a"),
+            call(&long, "b"),
+            call("good-1", "c"),
+        ]),
+        tool_result(&long, "2"),
+        tool_result("call|1", "1"),
+        tool_result("good-1", "3"),
+    ];
+    let sent = conversation(messages.clone());
+    let ids = |message: &Value, kind: &str| -> Vec<Value> {
+        let blocks = message["content"].as_array().unwrap().iter();
+        blocks
+            .map(|block| block[kind]["toolUseId"].clone())
+            .collect()
+    };
+    let calls = ["tool-call-1", "tool-call-2", "good-1"];
+    assert_eq!(ids(&sent[1], "toolUse"), calls);
+    let results = ["tool-call-2", "tool-call-1", "good-1"];
+    assert_eq!(ids(&sent[2], "toolResult"), results);
+    assert_eq!(
+        conversation(messages),
+        sent,
+        "the prompt cache needs the same bytes"
+    );
+}
+
+#[test]
+fn two_open_calls_with_one_id_become_two() {
+    let sent = conversation(vec![
+        assistant(vec![call("c1", "a"), call("c1", "b")]),
+        tool_result("c1", "1"),
+        tool_result("c1", "2"),
+    ]);
+    let id = |message: usize, block: usize, kind: &str| {
+        sent[message]["content"][block][kind]["toolUseId"].clone()
+    };
+    for (block, expected) in ["c1", "tool-call-2"].into_iter().enumerate() {
+        assert_eq!(id(0, block, "toolUse"), expected);
+        assert_eq!(id(1, block, "toolResult"), expected);
+    }
+}
+
+#[test]
+fn neighbors_with_one_role_become_one_message() {
+    let sent = conversation(vec![
+        Message::user("one"),
+        Message::user(" \n"),
+        Message::user("two"),
+        assistant(vec![Content::text("three"), call("c1", "a")]),
+        assistant(vec![call("c2", "b")]),
+        tool_result("c2", "4"),
+        tool_result("c1", "5"),
+    ]);
+    assert_eq!(sent.len(), 3);
+    assert_eq!(
+        sent[0]["content"],
+        json!([{"text": "one"}, {"text": "two"}])
+    );
+    assert_eq!(sent[1]["content"].as_array().unwrap().len(), 3);
+    assert_eq!(sent[2]["content"].as_array().unwrap().len(), 2);
+}
+
+/// The service wants the results directly after the calls.
+#[test]
+fn a_result_that_comes_too_late_is_left_out() {
+    let late = |between: Message| {
+        let sent = conversation(vec![
+            Message::user("go"),
+            assistant(vec![call("c1", "a")]),
+            between,
+            tool_result("c1", "late"),
+            Message::user("end"),
+        ]);
+        !Value::from(sent).to_string().contains("late")
+    };
+    assert!(late(Message::user("other")));
+    let next = vec![
+        Message::user("go"),
+        assistant(vec![call("c1", "a")]),
+        Message::user("other"),
+        assistant(vec![call("c1", "a")]),
+        tool_result("c1", "of the second call"),
+    ];
+    let sent = conversation(next);
+    assert_eq!(sent[4]["content"][0]["toolResult"]["toolUseId"], "c1");
+}
+
+/// The service takes only an object as JSON.
+#[test]
+fn a_result_that_is_no_object_is_text() {
+    let content = |result: &str| {
+        let messages = vec![assistant(vec![call("c", "a")]), tool_result("c", result)];
+        conversation(messages)[1]["content"][0]["toolResult"]["content"].clone()
+    };
+    for text in [
+        "42",
+        "12345678901234567890.10",
+        "true",
+        "null",
+        "NaN",
+        "{cut",
+    ] {
+        assert_eq!(content(text), json!([{"text": text}]));
+    }
+    let nested = json!([{"json": {"a": 1}}, {"text": "2"}, {"text": "b"}]);
+    assert_eq!(content(r#"[{"a": 1}, [2, ["b"]]]"#), nested);
+}
+
+#[test]
+fn a_mark_for_the_prompt_cache_goes_behind_its_message() {
+    let point = json!({"cachePoint": {"type": "default"}});
+    let mut request = of(vec![
+        Message::system("rules"),
+        Message::user("one"),
+        Message::new(Role::USER, Vec::new()),
+        Message::user("two"),
+    ]);
+    for entry in request.messages.entries_mut().iter_mut().take(3) {
+        entry.marks.cache_point = true;
+    }
+    let fields = fields(&request);
+    assert_eq!(fields["system"], json!([{"text": "rules"}, point]));
+    let content = json!([{"text": "one"}, point, {"text": "two"}]);
+    assert_eq!(fields["messages"][0]["content"], content);
+}
+
+/// The time grows with the length and not with its square.
+#[test]
+fn a_very_long_conversation_is_written_fast() {
+    let round = |number: usize| {
+        let id = format!("c{number}");
+        [
+            Message::user("question ".repeat(10)),
+            assistant(vec![call(&id, "a")]),
+            tool_result(&id, "answer"),
+        ]
+    };
+    let messages: Vec<_> = (0..30_000).flat_map(round).collect();
+    let start = Instant::now();
+    assert_eq!(conversation(messages).len(), 60_001);
+    assert!(start.elapsed() < Duration::from_secs(20));
+}

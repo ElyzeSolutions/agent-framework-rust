@@ -4,7 +4,7 @@ use agent_framework_core::types::{
 };
 use serde_json::{Value, json};
 
-use crate::service::{Server, answer, ask, call, say, with};
+use crate::service::{Server, answer, ask, call, say, used, with};
 
 fn read(answer: Value) -> ChatResponse {
     ask(&Server::whole(answer), ChatOptions::default()).unwrap()
@@ -16,6 +16,12 @@ fn contents(message: Value) -> Vec<Content> {
 
 fn map(value: Value) -> JsonMap {
     value.as_object().unwrap().clone()
+}
+
+#[test]
+fn test_get_response_marks_feature_used() {
+    ask(&Server::whole(say("ok")), ChatOptions::default()).unwrap();
+    assert!(used(60));
 }
 
 #[test]

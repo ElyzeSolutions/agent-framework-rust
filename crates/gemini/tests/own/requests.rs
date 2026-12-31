@@ -303,3 +303,24 @@ fn a_tool_shows_no_key() {
     assert!(!shown.contains("key-"), "{shown}");
     assert!(shown.contains("tools.example.com"), "{shown}");
 }
+
+/// A person can forbid it for all clients of a process.
+#[test]
+fn the_name_of_the_product_goes_out_when_nobody_forbids_it() {
+    for (switch, is_named) in [("", true), ("false", true), ("true", false), ("1", false)] {
+        let environment = Environment::empty().with("AGENT_FRAMEWORK_USER_AGENT_DISABLED", switch);
+        let server = hi();
+        let transport = server.clone();
+        let client = builder().environment(environment).api_key("k").model("m");
+        let client = client.connect_with(move |_| Ok(transport)).build().unwrap();
+        let request = whole(ChatOptions::default());
+        send(&client, request).unwrap();
+        let headers = server.request().headers;
+        assert_eq!(headers.contains_key("user-agent"), is_named, "{switch}");
+        assert_eq!(
+            headers.contains_key("x-goog-api-client"),
+            is_named,
+            "{switch}"
+        );
+    }
+}

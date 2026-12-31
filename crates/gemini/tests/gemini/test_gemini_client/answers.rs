@@ -16,6 +16,7 @@ fn count(usage: Option<&UsageDetails>, name: &str) -> Option<i64> {
 fn test_get_response_returns_text() {
     let answer = answer_to_hi(answer(json!([{"text": "Hello!"}])));
     assert_eq!(answer.messages[0].text(), "Hello!");
+    assert!(crate::service::used(59));
 }
 
 fn refused(status: u16, message: &str) -> Service {

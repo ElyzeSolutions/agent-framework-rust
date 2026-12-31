@@ -272,3 +272,10 @@ pub fn open(extra: Value) -> ChatOptions {
 pub fn assistant(contents: Vec<Content>) -> Message {
     Message::new(Role::ASSISTANT, contents)
 }
+
+/// True when the process says that it used the feature with this number.
+pub fn used(feature: u32) -> bool {
+    let token = agent_framework_transport::usage::FeatureMask::process().token();
+    let mask = token.and_then(|token| u128::from_str_radix(token.strip_prefix("v1.")?, 16).ok());
+    mask.unwrap_or_default() >> feature & 1 == 1
+}

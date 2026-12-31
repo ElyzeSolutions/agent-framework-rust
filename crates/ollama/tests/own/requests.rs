@@ -224,3 +224,20 @@ fn a_very_long_conversation_takes_linear_time() {
     assert_eq!(body["messages"].as_array().unwrap().len(), 30_000);
     assert!(start.elapsed() < Duration::from_secs(15));
 }
+
+/// A person can forbid it for all clients of a process.
+#[test]
+fn the_name_of_the_product_goes_out_when_nobody_forbids_it() {
+    for (switch, is_named) in [("", true), ("false", true), ("true", false), ("1", false)] {
+        let environment = Environment::empty().with("AGENT_FRAMEWORK_USER_AGENT_DISABLED", switch);
+        let server = Server::whole(test_answer());
+        let transport = server.clone();
+        let client = builder().environment(environment).model("m");
+        let client = client.connect_with(move |_| Ok(transport)).build().unwrap();
+        let request =
+            hello(ChatOptions::default()).with_delivery(agent_framework_core::Delivery::Whole);
+        send(&client, request).unwrap();
+        let headers = server.request().headers;
+        assert_eq!(headers.contains_key("user-agent"), is_named, "{switch}");
+    }
+}

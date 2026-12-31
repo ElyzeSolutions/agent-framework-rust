@@ -127,6 +127,94 @@ This file lists what this version does in another way on purpose.
   `test_streaming_completed_text_without_annotations_emits_no_content`. Here they send the text first and then its end, and still prove that
   nothing is shown twice.
 
+## Amazon Bedrock
+
+**Connection**
+
+- Requests are signed by the crate `agent-framework-rust-aws` and not by an SDK. Keys come from the program, from a `Session`, from the
+  environment, or from your own `CredentialSource`. Profile files, single sign-on and the identity of a machine are not read.
+- An API key in `AWS_BEARER_TOKEN_BEDROCK` or from the program goes out as a bearer token.
+- The chat client also reads `AWS_REGION` and `AWS_DEFAULT_REGION`, as the embedding client does. A region with other letters than a region
+  can have is an error, because it is a part of the name of the host.
+- The client sends each request one time. Retries are a job of the transport. The Python SDK repeats a request itself.
+- A refused login has its own kind of error, `ChatClientInvalidAuth`. The status, the code and the text of the service are in the
+  `ServiceError` behind each error.
+
+**Requests**
+
+- Each field of the Converse API can stand in `ChatOptions::extra`. It wins over the field of the client.
+- A tool result with a number, a boolean or a text goes out as text, also inside of a list. The service refuses it as JSON.
+- Empty texts and empty tool descriptions are left out. The service refuses them.
+- A conversation with tool calls works without tools. When the program gives no tools, the request names the ones of the history. With the
+  tool choice `none` the calls and results go out as text. The service refuses both cases as Python sends them.
+- Neighboring messages of one role become one message, and results find all calls before them. In Python this is so only for results.
+- An id of a call that Bedrock refuses, for example of another provider, is replaced by a stable one in the call and in its result.
+- `additionalProperties: false` goes only into schemas, and not into a property or a default value that looks like one. The name of a schema
+  has only letters that the service takes.
+- The response format "JSON without a schema" is an error, because the service has no such form.
+- A mark for the prompt cache becomes a `cachePoint`.
+
+**Answers**
+
+- A stream that ends before `messageStop` is an error. The detail `Interrupted` says how far it came. In Python the part looks like a
+  complete answer.
+- Reasoning that only the service can read comes one time, when its block is complete.
+- Texts with sources (`citationsContent`) keep the text and the sources.
+- The end reason `model_context_window_exceeded` counts as `length`.
+- The id of the request in the logs of the service stands for the id of the answer, when the answer has none.
+
+**Embeddings**
+
+- Up to 16 requests run at the same time. All inputs are checked before the first one.
+- Errors have the kinds of other services (`Integration…`) and not the ones of a chat client.
+
+## Cohere and NVIDIA embeddings
+
+- Parts that make one vector together go into `CohereEmbeddingClient::embed_combined`. A list of contents gives one vector for each.
+- The client for Microsoft Foundry is the same type, made with `CohereEmbeddingClient::foundry()`. An address without HTTPS is an error when
+  the client is made, and not only at the first request.
+- A redirect is an error. No key and no token can go to another address.
+- The statuses 408 and 429 have the kind `Integration` and not `IntegrationInvalidRequest`: the same request can work later. The clients do
+  not repeat it, that is a job of the transport.
+- `NvidiaSettings` saves the model and the address, never the key.
+- The NVIDIA client checks all inputs before the first request. In Python an input that is no text can fail after some requests.
+
+## OpenAI Chat Completions client
+
+**Requests**
+
+- The result of a tool is always a message with the role `tool`. Python gives it the role of the message in which it came, and the service
+  refuses that.
+- A call without arguments has the arguments `{}`. Python sends null, and the service refuses it.
+- Reasoning is never on the result of a tool. It goes to a message of the model.
+- Reasoning of another service, which is no JSON, is not sent. In Python the request fails.
+- A file of the service goes out by its id. Python leaves it out.
+- A continuation token and a conversation without any message for the model are errors before something is sent.
+- The option `instruction_role` does not exist. Python keeps it and never uses it in this client.
+
+**Answers**
+
+- A stream without the event at its end and without a reason for the end is an error. Python gives the part that came as a complete answer.
+- The final answer of a stream has all pieces of `reasoning_details`. Python keeps only the last one, and the next request is then not
+  complete.
+- One answer has one id, also when a service sends another one in each piece.
+- When a service gives each call the number 0, a new id with a name starts a new call.
+- An error in a body with a status of success is an error.
+- A whole answer with one choice has the id of the answer as the id of its message. Python has it only in a stream.
+- `logprobs` and `system_fingerprint` are absent when the service sends none. In Python they are there as null.
+
+**Only in this version**
+
+- `CompletionDialect` holds what another service does in its own way. `ReasoningField` is ready for services that send the reasoning of the
+  model as a text, for example in the field `reasoning_content`.
+
+## OpenAI Embeddings client
+
+- An answer that does not have one vector for each text is an error. Python gives what came, so a vector can belong to another text.
+- A refusal has a kind for embedding clients, for example `IntegrationInvalidAuth`. Python gives the exception of the OpenAI library.
+- Both forms of a vector (`base64` and numbers) are read, whatever the request asked for.
+- A text for `base64` that has a wrong letter is an error. Python drops the letter and reads the rest.
+
 ## MCP servers
 
 **Connections and persons**
@@ -235,6 +323,7 @@ This file lists what this version does in another way on purpose.
 - The sign-in at Google Cloud is a part of the crate. It knows a service account, the login of a person and the metadata server. For
   each other kind it says so, and a program gives its own `BearerToken`.
 - `{"type": "text"}` as a response format asks for a text. Python asks for JSON.
+- `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
 - The same continuation token twice, without anything new, is an error, because the client would ask without end. A stream without an event
   is an error too: it is the page of a gateway and no answer.
 
@@ -259,4 +348,5 @@ This file lists what this version does in another way on purpose.
 - An error for a wrong field names the field, and not the value, because it can be a word of a person.
 - An error inside of a stream ends the call with this error. Python says that the answer has a wrong form.
 - `{"type": "text"}` as a response format asks for a text. Python sends it as a schema.
+- `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
 - A gateway can answer a streamed request with one JSON body. The client reads it. A stream without an event is an error, not an empty answer.

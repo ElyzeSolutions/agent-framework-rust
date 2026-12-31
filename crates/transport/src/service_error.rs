@@ -70,7 +70,12 @@ impl ServiceError {
     /// The id of the request in the logs of the service.
     #[must_use]
     pub fn request_id(&self) -> Option<&str> {
-        let names = ["x-request-id", "request-id", "x-correlation-id"];
+        let names = [
+            "x-request-id",
+            "request-id",
+            "x-correlation-id",
+            "x-amzn-requestid",
+        ];
         names.into_iter().find_map(|name| self.header(name))
     }
 

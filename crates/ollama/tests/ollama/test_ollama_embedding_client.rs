@@ -65,6 +65,7 @@ fn test_ollama_embedding_get_embeddings() {
         Some(UsageDetails::new().with(UsageDetails::INPUT, 10))
     );
     assert_eq!(server.request().path, "api/embed");
+    assert!(crate::service::used(61));
     let expected = json!({"model": "nomic-embed-text", "input": ["hello", "world"]});
     assert_eq!(server.bodies(), [expected]);
 }

@@ -96,7 +96,7 @@ impl Call {
             body.insert("continuationToken".to_owned(), token.into());
             request.body = serde_json::to_vec(&body)?.into();
         }
-        let answer = self.client.connection.transport.send(request).await;
+        let answer = self.client.connection.send(request).await;
         let answer = answer.map_err(|error| CHAT.no_answer(error))?;
         if !answer.status.is_success() {
             let refusal = CHAT.refusal(answer.status, answer.headers, answer.body);

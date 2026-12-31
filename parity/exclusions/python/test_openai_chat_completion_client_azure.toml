@@ -1,0 +1,13 @@
+[[exclude]]
+reason = "The test calls the real service and needs a key. Our tests never do that. Other tests check the same requests without the service."
+tests = [
+    "openai/tests/openai/test_openai_chat_completion_client_azure.py::test_azure_openai_chat_completion_client_response",
+    "openai/tests/openai/test_openai_chat_completion_client_azure.py::test_azure_openai_chat_completion_client_response_tools",
+    "openai/tests/openai/test_openai_chat_completion_client_azure.py::test_azure_openai_chat_completion_client_streaming",
+    "openai/tests/openai/test_openai_chat_completion_client_azure.py::test_azure_openai_chat_completion_client_streaming_tools",
+    "openai/tests/openai/test_openai_chat_completion_client_azure.py::test_azure_openai_chat_completion_client_agent_basic_run",
+    "openai/tests/openai/test_openai_chat_completion_client_azure.py::test_azure_openai_chat_completion_client_agent_basic_run_streaming",
+    "openai/tests/openai/test_openai_chat_completion_client_azure.py::test_azure_openai_chat_completion_client_agent_session_persistence",
+    "openai/tests/openai/test_openai_chat_completion_client_azure.py::test_azure_openai_chat_completion_client_agent_existing_session",
+    "openai/tests/openai/test_openai_chat_completion_client_azure.py::test_azure_chat_completion_client_agent_level_tool_persistence",
+]

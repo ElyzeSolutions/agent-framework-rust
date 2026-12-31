@@ -147,7 +147,7 @@ impl Inner {
         request.headers.insert(ACCEPT, json);
         request.call.model = Some(model.into());
         request.call.idle_timeout = self.connection.idle_timeout;
-        let answer = self.connection.transport.send(request).await;
+        let answer = self.connection.send(request).await;
         let answer = answer.map_err(|error| EMBEDDINGS.no_answer(error))?;
         if !answer.status.is_success() {
             let refusal = EMBEDDINGS.refusal(answer.status, answer.headers, answer.body);

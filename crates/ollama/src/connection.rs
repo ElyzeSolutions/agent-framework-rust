@@ -6,9 +6,10 @@ use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{Environment, Secret, Settings};
+use agent_framework_transport::usage::FeatureMask;
 use agent_framework_transport::{
-    Login, Transport, TransportError, TransportRequest, TransportResponse, add_product,
-    secret_header,
+    Login, PRODUCT_SWITCH, Transport, TransportError, TransportRequest, TransportResponse,
+    name_product, secret_header,
 };
 use http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderValue};
 use http::{HeaderMap, Method};
@@ -19,6 +20,9 @@ pub(crate) const PROVIDER: &str = "ollama";
 
 /// The port of a server when the address names no port and no scheme.
 const USUAL_PORT: u16 = 11434;
+
+/// The number of this client in the mask of used features. Python has the same.
+const FEATURE: u8 = 61;
 
 pub(crate) struct Connection {
     pub(crate) transport: Arc<dyn Transport>,
@@ -43,6 +47,7 @@ impl Connection {
         request: TransportRequest,
         failure: Failure,
     ) -> Result<TransportResponse> {
+        FeatureMask::process().mark(FEATURE);
         let answer = self.transport.send(request).await;
         let answer = answer.map_err(|error| failure.no_answer(error))?;
         if answer.status.is_success() {
@@ -102,7 +107,8 @@ impl ConnectionOptions {
             let value = secret_header(&format!("Bearer {}", key.expose())).map_err(not_open)?;
             headers.insert(AUTHORIZATION, value);
         }
-        add_product(&mut headers);
+        let switch = settings.with_prefix("").text(PRODUCT_SWITCH);
+        name_product(&mut headers, switch.as_deref());
         let connect = self.connector.unwrap_or_else(|| Box::new(connect));
         let transport = connect(&service_url).map_err(not_open)?;
         Ok(Connection {

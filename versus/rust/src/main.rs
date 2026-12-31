@@ -10,6 +10,7 @@ use std::io::{Result, Write, stderr, stdin, stdout};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use nix::sys::resource::{Resource, getrlimit, setrlimit};
 use serde::Deserialize;
 use serde_json::{Value, json, to_value};
 use versus::{Mode, Scenario};
@@ -79,6 +80,7 @@ fn compare_speed(words: &[&str]) -> std::result::Result<(), String> {
             other => filter = other,
         }
     }
+    allow_many_files()?;
     let mut say = |name: &str| drop(writeln!(stderr(), "{name}"));
     let table = if grows {
         speed::growth_table(&programs, filter, &mut say)?
@@ -86,6 +88,13 @@ fn compare_speed(words: &[&str]) -> std::result::Result<(), String> {
         speed::table(&programs, filter, &mut say)?
     };
     write!(stdout(), "{table}").map_err(|error| error.to_string())
+}
+
+/// 200 conversations at once need more than the 256 open files that macOS allows. The programs under test get this limit too.
+fn allow_many_files() -> std::result::Result<(), String> {
+    let files = Resource::RLIMIT_NOFILE;
+    let (now, most) = getrlimit(files).map_err(|error| error.to_string())?;
+    setrlimit(files, now.max(most.min(4096)), most).map_err(|error| error.to_string())
 }
 
 fn work(url: &str) -> std::result::Result<(), String> {

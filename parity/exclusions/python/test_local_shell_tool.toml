@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "Replaces a method so that the start gives no session. In Rust the start returns the session or an error, so this cannot happen."
+tests = [
+  "tools/tests/test_local_shell_tool.py::test_local_shell_tool_raises_if_start_did_not_create_session",
+]

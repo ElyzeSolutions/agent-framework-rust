@@ -35,6 +35,7 @@ agent-framework-rust-purview = { path = "crates/purview", version = "0.1.0" }
 agent-framework-rust-skills = { path = "crates/skills", version = "0.1.0" }
 agent-framework-rust-sql = { path = "crates/sql", version = "0.1.0" }
 agent-framework-rust-testkit = { path = "crates/testkit" }
+agent-framework-rust-tools = { path = "crates/tools", version = "0.1.0" }
 agent-framework-rust-transcript = { path = "crates/transcript", version = "0.1.0" }
 agent-framework-rust-transport = { path = "crates/transport", version = "0.1.0" }
 agent-framework-rust-types = { path = "crates/types", version = "0.1.0" }

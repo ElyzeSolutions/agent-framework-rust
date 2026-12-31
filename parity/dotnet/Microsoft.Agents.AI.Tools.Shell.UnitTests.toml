@@ -1,0 +1,181 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  # A program can ask whether the commands in the container run as root. The group does not count.
+  "ContainerUserTests.cs::ContainerUserTests::IsRoot_DependsOnUidNotGid",
+  # An empty path of the container program is refused, and the error names the option.
+  "DockerShellExecutorTests.cs::DockerShellExecutorTests::Ctor_RejectsNullOrWhitespacePath",
+  # A path or a value with spaces stays one argument of the container program, also in the mode with one container for each command.
+  "DockerShellExecutorTests.cs::DockerShellExecutorTests::BuildRunArgvStateless_PreservesWorkspaceAndEnvironmentAsync",
+  # A program can choose the name of the container.
+  "DockerShellExecutorTests.cs::DockerShellExecutorTests::Ctor_RespectsExplicitContainerNameAsync",
+  # tracing: a command marks the shell tools in the feature mask, with the number of the list of Python.
+  "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::RunAsync_MarksFeatureUsageAsync",
+  # The buffer never splits a letter, it keeps everything up to its exact limit, and with no space it still says how much is missing.
+  "HeadTailBufferTests.cs::HeadTailBufferTests::Append_MultiByteUtf8_RespectsByteBudgetAndNeverSplitsRunes",
+  "HeadTailBufferTests.cs::HeadTailBufferTests::Append_MultiByteUtf8_ExactlyAtCap_PreservesOrderAndAllContent",
+  "HeadTailBufferTests.cs::HeadTailBufferTests::Append_NoOutputCapacity_ReportsDroppedBytes",
+  # The description for the model says which shell it is, whether the state stays, the limit of the output and the time.
+  "LocalShellExecutorTests.cs::LocalShellExecutorTests::AsAIFunction_DefaultDescriptionReflectsConfiguredShellAsync",
+  # The list of denied commands always wins over the list of allowed ones.
+  "LocalShellExecutorTests.cs::LocalShellExecutorTests::Policy_DenyList_TakesPrecedenceOverAllowList",
+  "LocalShellExecutorTests.cs::LocalShellExecutorTests::Policy_BroadDenyList_OverridesSpecificAllowList",
+  "ShellPolicyTests.cs::ShellPolicyTests::Evaluate_NormalPatterns_StillDecideAsBefore",
+  # An empty list of allowed commands allows nothing. It is not the same as no list.
+  "LocalShellExecutorTests.cs::LocalShellExecutorTests::Policy_EmptyAllowList_DeniesEverything",
+  # The function of the program can only deny more. It is not asked when a list already denied the command.
+  "LocalShellExecutorTests.cs::LocalShellExecutorTests::Policy_Custom_NullReturn_LeavesDefaultAllow",
+  "LocalShellExecutorTests.cs::LocalShellExecutorTests::Policy_Custom_DoesNotRunWhenDenyListMatches",
+  "LocalShellExecutorTests.cs::LocalShellExecutorTests::Policy_Custom_DoesNotOverrideAllowListDenial",
+  # A command can run without a time limit. The usual one is 30 seconds.
+  "LocalShellExecutorTests.cs::LocalShellExecutorTests::RunAsync_NullTimeout_DoesNotTimeOutAsync",
+  "LocalShellExecutorTests.cs::LocalShellExecutorTests::DefaultTimeout_IsThirtySeconds",
+  # The usual mode is one shell for all commands. `cmd.exe` cannot do that, and this is an error at the start.
+  "LocalShellExecutorTests.cs::LocalShellExecutorTests::Ctor_DefaultsToPersistentModeAsync",
+  "LocalShellExecutorTests.cs::LocalShellExecutorTests::Persistent_Mode_RejectsCmd",
+  # A long output of a single command keeps its start and its end.
+  "LocalShellExecutorTests.cs::LocalShellExecutorTests::Stateless_OutputTruncation_UsesHeadTailFormatAsync",
+  # Errors of a command come back apart from its normal output.
+  "LocalShellExecutorTests.cs::LocalShellExecutorTests::RunAsync_StderrContent_IsCapturedAsync",
+  # A program can switch off the return to the working directory before each command.
+  "LocalShellExecutorTests.cs::LocalShellExecutorTests::Persistent_DisableWorkingDirectoryResetOnEachCall_AllowsCdToLeakAsync",
+  # The provider asks a real shell of this system.
+  "ShellEnvironmentProviderTests.cs::ShellEnvironmentProviderTests::RefreshAsync_OnPowerShellHost_ReportsPowerShellAsync",
+  "ShellEnvironmentProviderTests.cs::ShellEnvironmentProviderTests::RefreshAsync_OnPosixHost_ReportsPosixAsync",
+  "ShellEnvironmentProviderTests.cs::ShellEnvironmentProviderTests::RefreshAsync_MissingTool_RecordedAsNullAsync",
+  # The complete text for a POSIX shell.
+  "ShellEnvironmentProviderTests.cs::ShellEnvironmentProviderTests::DefaultInstructionsFormatter_Posix_ContainsPosixIdioms",
+  # What the shell does not say is left out of the text.
+  "ShellEnvironmentProviderTests.cs::ShellEnvironmentProviderTests::ProvideAIContext_WithIncompleteMetadata_OmitsUnavailableDetailsAsync",
+  # The answers stay until the program asks again, and then it asks everything again.
+  "ShellEnvironmentProviderTests.cs::ShellEnvironmentProviderTests::ProvideAIContext_CustomFormatter_UsesCachedMetadataUntilRefreshAsync",
+  "ShellEnvironmentProviderTests.cs::ShellEnvironmentProviderTests::RefreshAsync_RecomputesSnapshotAsync",
+  "ShellEnvironmentProviderTests.cs::ShellEnvironmentProviderTests::RefreshAsync_ReProbesEachCallAsync",
+  # A run that was stopped during the questions keeps nothing, and the next run asks again.
+  "ShellEnvironmentProviderTests.cs::ShellEnvironmentProviderTests::RefreshAsync_CallerCancellation_PropagatesAsync",
+  "ShellEnvironmentProviderTests.cs::ShellEnvironmentProviderTests::ProvideAIContextAsync_FirstCallCancelled_NextCallSucceedsAsync",
+  # `cmd.exe` gets its own options for a single command.
+  "ShellResolverTests.cs::ShellResolverTests::CmdArgv_UsesCommandSwitchesAndRejectsPersistentMode",
+  # A small shell gets no option that only bash knows.
+  "ShellResolverTests.cs::ShellResolverTests::ShVariants_StatelessArgv_OmitBashOnlyFlags",
+  "ShellResolverTests.cs::ShellResolverTests::ShVariants_PersistentArgv_OmitBashOnlyFlags",
+  # A path without any special letter is quoted too.
+  "ShellSessionTests.cs::ShellSessionTests::QuotePosix_NoSpecialChars_WrapsInSingleQuotes",
+  # No cut ever leaves half a letter.
+  "ShellSessionTests.cs::ShellSessionTests::TruncateHeadTail_MultiByteUtf8_RespectsByteBudgetAndRuneBoundaries",
+  "ShellSessionTests.cs::ShellSessionTests::TruncateHeadTail_NonAsciiAtBoundary_DoesNotProduceReplacementChar",
+]
+
+# The Python test proves the same behavior.
+[same]
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::Ctor_RejectsNonFullyQualifiedPathsAsync" = "tools/tests/test_docker_shell_tool.py::test_docker_binary_must_be_a_full_path_on_posix"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::Ctor_RejectsRootRelativePathOnWindows" = "tools/tests/test_docker_shell_tool.py::test_docker_binary_must_be_a_full_path_with_an_extension_on_windows"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::Ctor_RejectsPathWithoutExtensionOnWindowsAsync" = "tools/tests/test_docker_shell_tool.py::test_docker_binary_must_be_a_full_path_with_an_extension_on_windows"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::Ctor_UsesValidatedPathForEveryRuntimeCommandAsync" = "tools/tests/test_docker_shell_tool.py::test_persistent_lifecycle_launches_the_configured_runtime"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::BuildRunArgv_EmitsRestrictiveDefaults" = "tools/tests/test_docker_shell_tool.py::test_build_run_argv_minimal_defaults"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::BuildRunArgv_HostWorkdir_AddsVolumeMount" = "tools/tests/test_docker_shell_tool.py::test_build_run_argv_with_host_workdir_writable"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::BuildRunArgv_HostWorkdir_DefaultsToReadonly" = "tools/tests/test_docker_shell_tool.py::test_build_run_argv_with_host_workdir_readonly"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::BuildRunArgv_EnvAndExtraArgs_AreAppended" = "tools/tests/test_docker_shell_tool.py::test_build_run_argv_passes_extra_env_and_args"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::Ctor_SnapshotsCallerOwnedUnsafeExtraRunArgListAsync" = "tools/tests/test_docker_shell_tool.py::test_dockershell_snapshots_unsafe_extra_run_args"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::Ctor_PassesUnsafeExtraRunArgsVerbatimInBothModesAsync" = "tools/tests/test_docker_shell_tool.py::test_start_container_passes_unsafe_extra_run_args_verbatim"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::BuildExecArgv_EmitsBashNoProfileNoRc" = "tools/tests/test_docker_shell_tool.py::test_build_exec_argv_interactive"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::Ctor_GeneratesUniqueContainerNameAsync" = "tools/tests/test_docker_shell_tool.py::test_docker_shell_tool_generates_unique_container_names"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::ShellExecutor_DockerShellTool_ImplementsInterfaceAsync" = "tools/tests/test_docker_shell_tool.py::test_docker_shell_tool_implements_shell_executor_protocol"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::AsAIFunction_DefaultRequireApproval_IsApprovalGatedAsync" = "tools/tests/test_docker_shell_tool.py::test_as_function_carries_shell_kind"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::AsAIFunction_OptInApproval_WrapsInApprovalRequiredAsync" = "tools/tests/test_docker_shell_tool.py::test_as_function_carries_shell_kind"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::AsAIFunction_ExplicitOptOut_IsNotApprovalGatedAsync" = "tools/tests/test_docker_shell_tool.py::test_docker_shell_tool_does_not_require_acknowledge_unsafe"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::IsAvailableAsync_NonExistentBinary_ReturnsFalseAsync" = "tools/tests/test_docker_shell_tool.py::test_is_docker_available_is_false_when_the_runtime_does_not_exist"
+"DockerShellExecutorTests.cs::DockerShellExecutorTests::RunAsync_RejectedCommand_ThrowsShellCommandRejectedAsync" = "tools/tests/test_docker_shell_tool.py::test_run_rejects_denied_commands"
+"HeadTailBufferTests.cs::HeadTailBufferTests::Append_BelowCap_RoundTripsExactInput" = "tools/tests/test_shell_truncate_and_quote.py::test_truncate_under_cap_returns_original"
+"HeadTailBufferTests.cs::HeadTailBufferTests::Append_ManyLines_StaysBoundedAndRetainsHeadAndTail" = "tools/tests/test_shell_truncate_and_quote.py::test_streaming_capture_matches_truncation_with_bounded_storage"
+"HeadTailBufferTests.cs::HeadTailBufferTests::Append_HugeSingleLine_DoesNotAccumulateUnbounded" = "tools/tests/test_shell_truncate_and_quote.py::test_streaming_capture_matches_truncation_with_bounded_storage"
+"HeadTailBufferTests.cs::HeadTailBufferTests::Append_OddCap_RoundTripsExactlyAtCapWithoutDropping" = "tools/tests/test_shell_truncate_and_quote.py::test_truncate_at_cap_returns_original"
+"HeadTailBufferTests.cs::HeadTailBufferTests::Append_OddCap_AtCap_NoSilentDataDrop" = "tools/tests/test_shell_truncate_and_quote.py::test_truncate_at_cap_returns_original"
+"HeadTailBufferTests.cs::HeadTailBufferTests::Append_MultiByteUtf8_Overflow_PreservesHeadAndTailOrder" = "tools/tests/test_shell_truncate_and_quote.py::test_truncate_text_uses_utf8_byte_budget"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::Policy_DenyList_BlocksDestructiveRm" = "tools/tests/test_policy.py::test_explicit_denylist_denies_rm_rf_root"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::Policy_AllowList_AllowsMatch" = "tools/tests/test_local_shell_tool.py::test_allowlist_narrows_to_approved_commands"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::Policy_AllowList_DeniesNonMatch" = "tools/tests/test_policy.py::test_allowlist_denies_non_matching"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::Policy_NullAllowList_DisablesAllowList" = "tools/tests/test_policy.py::test_default_policy_allows_any_nonempty_command"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::Policy_Custom_CanOverrideDefaultAllowToDeny" = "tools/tests/test_policy.py::test_custom_override_can_deny_allowed_command"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::Policy_EmptyCommand_Denied" = "tools/tests/test_policy.py::test_default_policy_denies_empty_command"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::Policy_DefaultConstruction_AllowsAnyNonEmptyCommand" = "tools/tests/test_security.py::test_default_policy_is_empty"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::Policy_DenyList_IsGuardrailNotBoundary_KnownBypass" = "tools/tests/test_security.py::test_known_denylist_bypasses"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::Policy_DenyList_BlocksRepresentativeDestructivePatterns" = "tools/tests/test_security.py::test_explicit_denylist_blocks_canonical_destructive_commands"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::RunAsync_EchoCommand_RoundtripsStdoutAndExitCodeAsync" = "tools/tests/test_local_shell_tool.py::test_stateless_echo"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::RunAsync_RejectedCommand_ThrowsShellCommandRejectedAsync" = "tools/tests/test_local_shell_tool.py::test_policy_denies_before_execution"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::RunAsync_NonZeroExit_PropagatesExitCodeAsync" = "tools/tests/test_local_shell_tool.py::test_stateless_exit_code_propagates"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::RunAsync_Timeout_FlagsTimedOutAndKillsProcessAsync" = "tools/tests/test_local_shell_tool.py::test_stateless_timeout_kills_long_command"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::AsAIFunction_DefaultsToApprovalRequiredAsync" = "tools/tests/test_security.py::test_as_function_default_requires_approval"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::AsAIFunction_OptOut_RequiresAcknowledgeUnsafeAsync" = "tools/tests/test_security.py::test_constructor_rejects_disabled_approval_without_ack"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::AsAIFunction_OptOut_WithAck_ReturnsPlainFunctionAsync" = "tools/tests/test_security.py::test_constructor_accepts_disabled_approval_with_ack"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::Persistent_CarriesWorkingDirectory_AcrossCallsAsync" = "tools/tests/test_local_shell_tool.py::test_persistent_preserves_cwd_and_exports_across_calls"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::Persistent_CarriesEnvironment_AcrossCallsAsync" = "tools/tests/test_local_shell_tool.py::test_persistent_preserves_cwd_and_exports_across_calls"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::Persistent_PowerShell_DoesNotInheritPreviousExitCodeAsync" = "tools/tests/test_local_shell_tool.py::test_persistent_powershell_does_not_inherit_previous_exit_code"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::Persistent_Timeout_ReturnsExitCode124Async" = "tools/tests/test_local_shell_tool.py::test_posix_graceful_timeout_preserves_shell_state"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::Persistent_ByDefault_StartsInWorkingDirectoryAfterCdAwayAsync" = "tools/tests/test_local_shell_tool.py::test_persistent_resets_workdir_each_call_by_default"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::Persistent_WorkingDirectoryReset_DoesNotRestrictFileAccessAsync" = "tools/tests/test_local_shell_tool.py::test_persistent_workdir_reset_does_not_restrict_file_access"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::Stateless_CleanEnvironment_StripsCustomVarAsync" = "tools/tests/test_local_shell_tool.py::test_local_shell_tool_handles_mode_and_environment_variants"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::RelativePathEntries_AreNotSearchedByShellAsync" = "tools/tests/test_local_shell_tool.py::test_relative_path_entries_are_not_searched_by_the_shell"
+"LocalShellExecutorTests.cs::LocalShellExecutorTests::PathWithoutFullyQualifiedEntries_ThrowsOnPosixAsync" = "tools/tests/test_local_shell_tool.py::test_shell_path_without_full_directories_is_rejected"
+"ShellEnvironmentProviderTests.cs::ShellEnvironmentProviderTests::DefaultInstructionsFormatter_PowerShell_ContainsPowerShellIdioms" = "tools/tests/test_shell_environment_provider.py::test_default_formatter_powershell_block_uses_pwsh_idioms"
+"ShellEnvironmentProviderTests.cs::ShellEnvironmentProviderTests::RefreshAsync_InvalidToolName_RecordedAsNullWithoutInvokingExecutorAsync" = "tools/tests/test_shell_environment_provider.py::test_invalid_tool_name_is_rejected_before_probing"
+"ShellEnvironmentProviderTests.cs::ShellEnvironmentProviderTests::RefreshAsync_DuplicateProbeToolsCaseInsensitive_ProbesOnceAsync" = "tools/tests/test_shell_environment_provider.py::test_duplicate_tools_are_deduplicated_case_insensitively"
+"ShellEnvironmentProviderTests.cs::ShellEnvironmentProviderTests::RefreshAsync_ToolEmitsVersionToStderr_FallsBackToStderrAsync" = "tools/tests/test_shell_environment_provider.py::test_probe_falls_back_to_stderr_for_version_when_stdout_empty"
+"ShellEnvironmentProviderTests.cs::ShellEnvironmentProviderTests::RefreshAsync_ProbeTimeout_RecordedAsNullFieldsAsync" = "tools/tests/test_shell_environment_provider.py::test_probe_timeout_yields_none_field_not_exception"
+"ShellEnvironmentProviderTests.cs::ShellEnvironmentProviderTests::ProvideAIContextAsync_FirstCallFails_NextCallRetriesAndSucceedsAsync" = "tools/tests/test_shell_environment_provider.py::test_failed_probe_does_not_poison_subsequent_calls"
+"ShellPolicyTests.cs::ShellPolicyTests::Evaluate_DenyPatternTimesOut_FailsClosed" = "tools/tests/test_policy.py::test_denylist_pattern_timeout_denies"
+"ShellPolicyTests.cs::ShellPolicyTests::Evaluate_AllowPatternTimesOut_DoesNotGrantAccess" = "tools/tests/test_policy.py::test_allowlist_pattern_timeout_does_not_grant_access"
+"ShellResolverTests.cs::ShellResolverTests::Resolve_PartialPath_ThrowsArgumentException" = "tools/tests/test_shell_resolve.py::test_resolve_shell_posix_rejects_overrides_that_are_not_full_paths"
+"ShellResolverTests.cs::ShellResolverTests::ResolveArgv_PartialPath_ThrowsArgumentException" = "tools/tests/test_shell_resolve.py::test_resolve_shell_posix_rejects_overrides_that_are_not_full_paths"
+"ShellResolverTests.cs::ShellResolverTests::Resolve_NoExtension_ThrowsOnWindows" = "tools/tests/test_shell_resolve.py::test_resolve_shell_windows_rejects_overrides_that_are_not_full_paths_with_an_extension"
+"ShellResolverTests.cs::ShellResolverTests::Resolve_FullPath_IsUsedAsIs" = "tools/tests/test_shell_resolve.py::test_resolve_shell_windows_keeps_full_paths"
+"ShellResolverTests.cs::ShellResolverTests::Resolve_Default_ReturnsFullPath" = "tools/tests/test_shell_resolve.py::test_resolve_shell_posix_fallbacks"
+"ShellResolverTests.cs::ShellResolverTests::Resolve_UsesEnvironmentUnlessExplicitlyOverridden" = "tools/tests/test_shell_resolve.py::test_resolve_shell_prefers_environment_override"
+"ShellResolverTests.cs::ShellResolverTests::Resolve_OnWindows_FallsBackFromPowerShellToCmd" = "tools/tests/test_shell_resolve.py::test_resolve_shell_windows_defaults_and_missing_binary"
+"ShellResolverTests.cs::ShellResolverTests::PowerShellArgv_PreservesPrefixAndCommandBoundariesInBothModes" = "tools/tests/test_shell_resolve.py::test_stateless_appends_dash_c_for_pwsh_without_flag"
+"ShellResolverTests.cs::ShellResolverTests::BashVariants_StatelessArgv_IncludeBashFlags" = "tools/tests/test_shell_resolve.py::test_stateless_appends_dash_c_for_posix_shell_without_flag"
+"ShellResolverTests.cs::ShellResolverTests::BashVariants_PersistentArgv_IncludeBashFlags" = "tools/tests/test_shell_resolve.py::test_interactive_does_not_append_command_flag"
+"ShellResultTests.cs::ShellResultTests::FormatForModel_Success_IncludesStdoutAndExitCode" = "tools/tests/test_shell_result.py::test_format_stdout_only"
+"ShellResultTests.cs::ShellResultTests::FormatForModel_EmptyStdout_OmitsStdoutBlock" = "tools/tests/test_shell_result.py::test_format_empty_streams_still_reports_exit_code"
+"ShellResultTests.cs::ShellResultTests::FormatForModel_NonEmptyStderr_IncludesStderrLabel" = "tools/tests/test_shell_result.py::test_format_stderr_prefixed"
+"ShellResultTests.cs::ShellResultTests::FormatForModel_Truncated_AppendsTruncatedMarker" = "tools/tests/test_shell_result.py::test_format_stdout_truncated_appends_marker"
+"ShellResultTests.cs::ShellResultTests::FormatForModel_TimedOut_AppendsTimedOutMarker" = "tools/tests/test_shell_result.py::test_format_timed_out_marker"
+"ShellResultTests.cs::ShellResultTests::FormatForModel_TruncatedButEmptyStdout_DoesNotEmitMarker" = "tools/tests/test_shell_result.py::test_format_stderr_only_truncated_marker"
+"ShellSessionTests.cs::ShellSessionTests::QuotePosix_DollarBacktickAndCommandSubstitution_ProducesLiteralString" = "tools/tests/test_shell_truncate_and_quote.py::test_quote_posix_blocks_dollar_expansion"
+"ShellSessionTests.cs::ShellSessionTests::QuotePosix_EmbeddedSingleQuote_ClosesAndReopens" = "tools/tests/test_shell_truncate_and_quote.py::test_quote_posix_escapes_embedded_single_quote"
+"ShellSessionTests.cs::ShellSessionTests::QuotePowerShell_DollarAndSubexpression_ProducesLiteralString" = "tools/tests/test_shell_truncate_and_quote.py::test_quote_powershell_blocks_dollar_expansion"
+"ShellSessionTests.cs::ShellSessionTests::QuotePowerShell_EmbeddedSingleQuote_DoublesIt" = "tools/tests/test_shell_truncate_and_quote.py::test_quote_powershell_doubles_embedded_single_quote"
+"ShellSessionTests.cs::ShellSessionTests::TruncateHeadTail_UnderCap_ReturnsInputUnchanged" = "tools/tests/test_shell_truncate_and_quote.py::test_truncate_under_cap_returns_original"
+"ShellSessionTests.cs::ShellSessionTests::TruncateHeadTail_ExactlyAtCap_ReturnsInputUnchanged" = "tools/tests/test_shell_truncate_and_quote.py::test_truncate_at_cap_returns_original"
+"ShellSessionTests.cs::ShellSessionTests::TruncateHeadTail_OverCap_TruncatesAndIncludesMarker" = "tools/tests/test_shell_truncate_and_quote.py::test_truncate_over_cap_marks_truncated_and_reports_bytes"
+"ShellSessionTests.cs::ShellSessionTests::TruncateHeadTail_EmptyString_ReturnsEmpty" = "tools/tests/test_shell_truncate_and_quote.py::test_truncate_under_cap_returns_original"
+
+[[skip]]
+reason = "Python behaves differently: it does not look for the file when the tool is made. A program that is not there is an error at the first start, and `is_docker_available` says it before."
+tests = [
+  "DockerShellExecutorTests.cs::DockerShellExecutorTests::Ctor_RejectsMissingFile",
+  "DockerShellExecutorTests.cs::DockerShellExecutorTests::Ctor_RejectsDirectory",
+]
+
+[[skip]]
+reason = "C# only: a list with a value `null`. In Rust the compiler refuses it."
+tests = [
+  "DockerShellExecutorTests.cs::DockerShellExecutorTests::Ctor_RejectsNullUnsafeExtraRunArg",
+]
+
+[[skip]]
+reason = "Checks that a class has an interface. In Rust the compiler does it."
+tests = [
+  "LocalShellExecutorTests.cs::LocalShellExecutorTests::ShellExecutor_LocalShellTool_ImplementsInterfaceAsync",
+]
+
+[[skip]]
+reason = "C# has two options for the shell, and only one of them can be set. In Rust it is one option with two forms."
+tests = [
+  "LocalShellExecutorTests.cs::LocalShellExecutorTests::Ctor_RejectsBothShellAndShellArgv",
+]
+
+[[skip]]
+reason = "A text of C# can have half a letter in it (one part of a surrogate pair). A text in Rust cannot."
+tests = [
+  "ShellSessionTests.cs::ShellSessionTests::TruncateHeadTail_UnpairedHighSurrogate_DoesNotMisalignByteCount",
+]

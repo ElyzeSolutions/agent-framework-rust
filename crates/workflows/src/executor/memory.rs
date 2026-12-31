@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use agent_framework_core::finite_json;
 use agent_framework_core::types::Result;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -56,7 +57,7 @@ pub(super) trait Keep: Send + Sync {
 
 impl<T: Serialize + DeserializeOwned + Send> Keep for Memory<T> {
     fn save(&self) -> Result<Value> {
-        Ok(serde_json::to_value(&*self.lock())?)
+        Ok(finite_json(&*self.lock())?)
     }
 
     fn restore(&self, value: Value) -> Result<()> {

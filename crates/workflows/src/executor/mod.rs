@@ -4,6 +4,7 @@ mod aggregate;
 mod build;
 mod context;
 mod handler;
+mod host;
 mod memory;
 mod nested;
 mod scope;
@@ -19,13 +20,14 @@ use tracing::Span;
 
 use crate::board::{Board, RunFacts};
 use crate::{
-    DataType, DataTypes, DataValue, ErrorDetails, MessageKind, RequestInfo, Workflow, WorkflowData,
-    WorkflowEvent, WorkflowMessage,
+    AgentView, DataType, DataTypes, DataValue, ErrorDetails, MessageKind, RequestInfo, Workflow,
+    WorkflowData, WorkflowEvent, WorkflowMessage,
 };
 pub use build::ExecutorBuilder;
 pub use context::Context;
 use handler::{AnswerHandler, Handler};
 pub(crate) use handler::{to_error, to_result};
+pub use host::Delivery;
 pub use memory::Memory;
 pub use nested::{SubWorkflow, SubWorkflowRequest, SubWorkflowResponse};
 use scope::{Open, Scope};
@@ -67,9 +69,10 @@ struct Inner {
     restore: Option<build::Restore>,
     cancel: Option<build::Cancel>,
     check: Option<build::CheckAnswer>,
-    nested: Option<Workflow>,
+    nested: Option<SubWorkflow>,
     forget: Vec<build::Forget>,
     agent: Option<Arc<dyn Agent>>,
+    agent_view: Option<AgentView>,
     held_agents: Vec<Arc<dyn Agent>>,
     held_state: Vec<StateId>,
     session: Option<build::FindSession>,
@@ -78,12 +81,6 @@ struct Inner {
     lock: Mutex<()>,
     /// Names what the executor remembers between its runs.
     state: StateId,
-}
-
-/// One message on its way into a handler.
-pub(crate) struct Delivery {
-    pub(crate) message: WorkflowMessage,
-    pub(crate) sources: Vec<String>,
 }
 
 impl Executor {
@@ -181,7 +178,7 @@ impl Executor {
     /// The workflow inside, when the executor is a [`SubWorkflow`].
     #[must_use]
     pub fn workflow(&self) -> Option<&Workflow> {
-        self.0.nested.as_ref()
+        self.0.nested.as_ref().map(SubWorkflow::workflow)
     }
 
     /// The agent inside, when the executor is an [`AgentExecutor`](crate::AgentExecutor).
@@ -215,12 +212,6 @@ impl Executor {
         let session = self.0.session.as_ref().map(|find| find().owner().clone());
         let own = self.0.agent.is_some().then(|| self.0.owner.clone());
         own.into_iter().chain(session).collect()
-    }
-
-    /// Asks the executor about an answer to one of its requests, see [`ExecutorBuilder::check_answers`].
-    pub(crate) fn check_answer(&self, request: &RequestInfo, answer: &DataValue) -> Result<()> {
-        let check = self.0.check.as_ref();
-        check.map_or(Ok(()), |check| check(request, answer))
     }
 
     fn has_answers(&self) -> bool {
@@ -360,7 +351,12 @@ impl Executor {
             forget();
         }
         if let Some(nested) = &self.0.nested {
-            nested.graph().executors().iter().for_each(Self::forget);
+            nested
+                .workflow()
+                .graph()
+                .executors()
+                .iter()
+                .for_each(Self::forget);
         }
     }
 

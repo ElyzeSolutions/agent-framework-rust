@@ -22,11 +22,14 @@ pub(crate) fn server_label(server: Option<&str>) -> &str {
 impl Output {
     pub(super) fn question(
         &mut self,
+        content: &Content,
         request: &ApprovalRequest,
         meaning: Meaning<'_>,
     ) -> Result<()> {
         self.close(false);
-        let call = request.function_call.as_function_call();
+        // A person must not approve a value that the program replaces.
+        let shown = content.shown_call();
+        let call = shown.as_deref().and_then(Content::as_function_call);
         let call = call.filter(|call| !request.id.is_empty() && !call.name.is_empty());
         let call = call.ok_or_else(|| {
             let text =

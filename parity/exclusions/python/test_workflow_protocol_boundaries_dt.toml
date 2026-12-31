@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The same way is in `test_workflow_start_admission` and `test_workflow_child_provenance`: an outer run starts an inner one with a typed input, and the inner one keeps the address of the root."
+tests = [
+  "durabletask/tests/test_workflow_protocol_boundaries_dt.py::test_parent_dispatch_wraps_typed_child_input_and_registered_child_keeps_root_address",
+]

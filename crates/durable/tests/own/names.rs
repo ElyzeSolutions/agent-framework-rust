@@ -1,0 +1,88 @@
+use agent_framework_durable::names::{check_instance_id, message_id, parse_message_id};
+use agent_framework_durable::{AddressVersion, AgentSessionId, DurableSession};
+use serde_json::json;
+
+#[test]
+fn an_unknown_generation_in_an_address_is_an_error() {
+    for text in ["@dafx-v3-a@k", "@dafx-v99999999999999999999999-a@k"] {
+        let error = AgentSessionId::parse(text, None, None).unwrap_err();
+        assert!(error.to_string().contains("address version"), "{error}");
+    }
+    let old = AgentSessionId::parse("@dafx-v2-a@k", None, Some(AddressVersion::V1)).unwrap();
+    assert_eq!(
+        old.name, "dafx-v2-a",
+        "the first generation takes a name as it is"
+    );
+    let error = AgentSessionId::parse("@dafx-v1-a@k", None, Some(AddressVersion::V2)).unwrap_err();
+    assert!(error.to_string().contains("does not match"), "{error}");
+}
+
+#[test]
+fn an_error_does_not_show_the_key() {
+    let error = AgentSessionId::parse("private-key", None, None).unwrap_err();
+    assert!(!format!("{error} {error:?}").contains("private-key"));
+}
+
+#[test]
+fn a_saved_session_keeps_its_generation() {
+    let address = AgentSessionId::new("a", "k").with_version(AddressVersion::V2);
+    let saved = json!(DurableSession::at(address.clone()));
+    assert_eq!(saved["durable_entity_version"], 2);
+    let restored: DurableSession = serde_json::from_value(saved.clone()).unwrap();
+    assert_eq!(restored.address, Some(address));
+
+    for wrong in [
+        json!(3),
+        json!(0),
+        json!(true),
+        json!("2"),
+        json!(null),
+        json!(2.0),
+    ] {
+        let mut saved = saved.clone();
+        saved["durable_entity_version"] = wrong;
+        let error = serde_json::from_value::<DurableSession>(saved).unwrap_err();
+        assert!(
+            error.to_string().contains("durable_entity_version"),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn the_instance_id_of_a_program_is_checked_and_not_changed() {
+    for id in [
+        "r",
+        "Case sensitive",
+        "a::b",
+        "~._-",
+        " root ",
+        &"r".repeat(100),
+    ] {
+        check_instance_id(id).unwrap();
+    }
+    for id in [
+        "",
+        " ",
+        "@reserved",
+        "非ASCII",
+        "a\n",
+        "a\u{7f}",
+        &"r".repeat(101),
+    ] {
+        assert!(check_instance_id(id).is_err(), "{id:?}");
+    }
+}
+
+#[test]
+fn a_message_id_gives_back_its_place() {
+    for executor in ["input", "writer_2", "世界"] {
+        assert_eq!(
+            parse_message_id(&message_id(executor, 12)),
+            Some((executor, 12))
+        );
+    }
+    for other in ["", "wf_a", "wf__1", "wf_a_", "wf_a_x", "msg_a_1"] {
+        assert_eq!(parse_message_id(other), None, "{other}");
+    }
+}

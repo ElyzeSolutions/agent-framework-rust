@@ -1,6 +1,8 @@
 use std::sync::{Arc, Mutex};
 
-use agent_framework_vectors::embedding::{EmbeddingClient, EmbeddingClientExt, EmbeddingOptions};
+use agent_framework_vectors::embedding::{
+    EmbeddingClient, EmbeddingClientExt, EmbeddingLayers, EmbeddingOptions,
+};
 
 use crate::support::embedder::Embedder;
 

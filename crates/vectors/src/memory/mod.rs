@@ -9,10 +9,10 @@ use std::sync::{Arc, Mutex};
 use agent_framework_core::BoxFuture;
 use agent_framework_types::{Error, ErrorKind, JsonMap, Result};
 
+#[cfg(feature = "conformance")]
+use crate::Vector;
 use crate::definition::{Definition, Element, FieldType, Metric};
 use crate::store::{Capabilities, RawCollection, VectorStore};
-#[cfg(feature = "conformance")]
-use crate::vector::Vector;
 use collection::{InMemoryCollection, State, lock, no_options};
 
 const STORE: &str = "InMemoryCollection";

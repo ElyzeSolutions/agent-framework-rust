@@ -4,7 +4,8 @@ use std::time::Duration;
 
 use agent_framework_types::{Content, Error, ErrorKind};
 use agent_framework_vectors::embedding::{
-    Embedding, EmbeddingClient, EmbeddingClientExt, EmbeddingOptions, Embeddings, MemoryCache,
+    Embedding, EmbeddingClient, EmbeddingClientExt, EmbeddingLayers, EmbeddingOptions, Embeddings,
+    MemoryCache,
 };
 use serde_json::{Value, json};
 use tokio::time::timeout;

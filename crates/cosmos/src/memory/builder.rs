@@ -9,6 +9,7 @@ use agent_framework_core::types::{Error, ErrorKind, Result};
 use super::client::{ClientFactory, MemoryClient, MemoryConnection, MemoryKind};
 use super::steps::{Cadence, MemoryProcessor};
 use super::{CosmosMemory, DEFAULT_CONTEXT_PROMPT, MemoryStore, USER_AGENT};
+use crate::environment::{require, resolve};
 use crate::{Environment, TokenCredential};
 
 /// Collects the settings of a [`CosmosMemory`].
@@ -235,17 +236,37 @@ impl CosmosMemoryBuilder {
     fn make_client(&mut self) -> Result<Arc<dyn MemoryClient>> {
         let environment = &self.environment;
         let name = "COSMOS_ENDPOINT";
-        let cosmos_endpoint =
-            environment.require("cosmos_endpoint", self.cosmos_endpoint.take(), &[name])?;
+        let cosmos_endpoint = require(
+            environment,
+            "cosmos_endpoint",
+            self.cosmos_endpoint.take(),
+            &[name],
+        )?;
         let names = ["FOUNDRY_PROJECT_ENDPOINT", "FOUNDRY_ENDPOINT"];
-        let foundry_endpoint =
-            environment.require("foundry_endpoint", self.foundry_endpoint.take(), &names)?;
+        let foundry_endpoint = require(
+            environment,
+            "foundry_endpoint",
+            self.foundry_endpoint.take(),
+            &names,
+        )?;
         let name = "EMBEDDING_MODEL";
-        let embedding_model =
-            environment.require("embedding_model", self.embedding_model.take(), &[name])?;
-        let chat_model =
-            environment.require("chat_model", self.chat_model.take(), &["CHAT_MODEL"])?;
-        let database = environment.resolve(self.cosmos_database.take(), &["COSMOS_DATABASE"]);
+        let embedding_model = require(
+            environment,
+            "embedding_model",
+            self.embedding_model.take(),
+            &[name],
+        )?;
+        let chat_model = require(
+            environment,
+            "chat_model",
+            self.chat_model.take(),
+            &["CHAT_MODEL"],
+        )?;
+        let database = resolve(
+            environment,
+            self.cosmos_database.take(),
+            &["COSMOS_DATABASE"],
+        );
         let cadence = if self.auto_extract {
             self.cadence
         } else {

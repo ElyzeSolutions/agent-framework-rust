@@ -3,8 +3,8 @@
 use agent_framework_types::{Error, ErrorKind, Result};
 
 use super::STORE;
+use crate::Vector;
 use crate::definition::Metric;
-use crate::vector::Vector;
 
 /// Compares one query with many vectors.
 pub(super) struct Scorer<'a> {

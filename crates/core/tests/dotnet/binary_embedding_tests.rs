@@ -1,5 +1,5 @@
-use agent_framework_vectors::embedding::Embedding;
-use agent_framework_vectors::{Bits, Vector};
+use agent_framework_core::embedding::Embedding;
+use agent_framework_core::embedding::{Bits, Vector};
 use serde_json::{Value, json};
 
 fn read(json: &str) -> serde_json::Result<Embedding> {

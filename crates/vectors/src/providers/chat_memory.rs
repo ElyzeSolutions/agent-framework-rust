@@ -21,11 +21,11 @@ use super::messages::{MessageFilter, chosen, text_of};
 use super::ready::Ready;
 use super::text_search::{question_of, question_schema};
 use super::time::text_of_time;
+use crate::Vector;
 use crate::collection::{Collection, Search, UpsertOptions};
 use crate::definition::{Definition, Field, FieldType};
 use crate::embedding::EmbeddingClient;
 use crate::store::VectorStore;
-use crate::vector::Vector;
 
 const PROMPT: &str = "## Memories\nConsider the following memories when answering user questions:";
 

@@ -10,7 +10,7 @@ use agent_framework_transport::Transport;
 
 use super::connect::{Connected, Connection};
 use super::{CosmosHistory, limits};
-use crate::environment::Environment;
+use crate::Environment;
 use crate::{Container, CosmosClient, Credential};
 
 /// Whose conversation it is.

@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use agent_framework_core::Values;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -41,6 +42,13 @@ impl RunContext {
         let mut run = Run::new("detached".into(), String::new(), replay);
         run.detached = true;
         Self::new(Arc::new(run))
+    }
+
+    /// The Rust values that the caller gave with [`WorkflowRun::value`](crate::WorkflowRun::value). Give them to an agent that the
+    /// function runs, so its spans follow the same switches.
+    #[must_use]
+    pub fn values(&self) -> &Values {
+        &self.run.values
     }
 
     /// The context of the workflow function or step that runs now. A task of its own has none.

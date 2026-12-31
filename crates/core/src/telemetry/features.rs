@@ -14,6 +14,8 @@ macro_rules! features {
 features! {
     /// An agent of the framework ran.
     AGENT = 0, "core.agent";
+    /// A program built a workflow of its own.
+    WORKFLOW = 2, "core.workflow";
     /// A program used the tools or the prompts of an MCP server.
     MCP = 3, "core.mcp";
     /// A provider for skills took part in a run.

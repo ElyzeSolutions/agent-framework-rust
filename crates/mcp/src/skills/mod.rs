@@ -10,6 +10,7 @@ mod guarded;
 mod index;
 mod loader;
 mod name;
+mod reason;
 mod skill;
 
 pub use catalog::{CatalogCache, CatalogLimits, CatalogParts, McpSkillCatalog};
@@ -17,7 +18,7 @@ pub use skill::McpSkill;
 
 use std::sync::Arc;
 
-use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::telemetry::{Telemetry, features, log_text, mark_feature_used};
 use agent_framework_core::types::{Content, Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, ToolContext, Values};
 use agent_framework_skills::{
@@ -171,6 +172,8 @@ impl McpSkillsSource {
             return Ok(Index::default());
         }
         Ok(Index::parse(&text).unwrap_or_else(|reason| {
+            let reason = reason.log_text(Telemetry::of(values));
+            // Safe in a log: `reason` has the words of the server only when the switch for private data is on.
             warn!(server, "Failed to parse {INDEX}: {reason}");
             Index::default()
         }))
@@ -190,7 +193,7 @@ impl McpSkillsSource {
                 values.clone(),
             )),
             Err(error) => {
-                debug!("Skipping skill '{name}': {}", error.message());
+                debug!("Skipping skill '{name}': {}", log_text(&error));
                 None
             }
         }

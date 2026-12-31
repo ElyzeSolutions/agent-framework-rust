@@ -1,0 +1,60 @@
+[[exclude]]
+reason = "Rust options have names, so there is no order of parameters."
+tests = [
+    "ag-ui/tests/ag_ui/test_endpoint.py::test_add_endpoint_detached_runs_preserves_existing_positional_parameter_order",
+]
+
+[[exclude]]
+reason = "It reads the text of a Python docstring."
+tests = [
+    "ag-ui/tests/ag_ui/test_endpoint.py::test_add_endpoint_docstring_describes_detached_run_behavior",
+    "ag-ui/tests/ag_ui/test_endpoint.py::test_add_endpoint_docstring_describes_keepalive_transport_behavior",
+]
+
+[[exclude]]
+reason = "It looks for the names of parameters. In Rust, `AgUiOptions` has no field for the transport."
+tests = [
+    "ag-ui/tests/ag_ui/test_endpoint.py::test_detached_runs_option_is_endpoint_owned",
+    "ag-ui/tests/ag_ui/test_endpoint.py::test_keepalive_option_is_endpoint_owned",
+]
+
+[[exclude]]
+reason = "A Python package for events changes the whole process when it is imported. A Rust crate has no import with effects."
+tests = [
+    "ag-ui/tests/ag_ui/test_endpoint.py::test_endpoint_keepalive_disabled_does_not_import_sse_transport",
+    "ag-ui/tests/ag_ui/test_endpoint.py::test_endpoint_module_import_does_not_import_sse_transport",
+]
+
+[[exclude]]
+reason = "FastAPI describes each route in OpenAPI. `axum` does not, so a program that wants it describes the route itself."
+tests = [
+    "ag-ui/tests/ag_ui/test_endpoint.py::test_endpoint_custom_tags",
+    "ag-ui/tests/ag_ui/test_endpoint.py::test_endpoint_default_tags",
+    "ag-ui/tests/ag_ui/test_endpoint.py::test_endpoint_openapi_schema",
+]
+
+[[exclude]]
+reason = "It replaces `copy.deepcopy` with a function that fails. Nothing in Rust can fail between the check of a request and the start of its run."
+tests = [
+    "ag-ui/tests/ag_ui/test_endpoint.py::test_endpoint_internal_error_handling",
+]
+
+[[exclude]]
+reason = "The compiler refuses a value of a wrong type."
+tests = [
+    "ag-ui/tests/ag_ui/test_endpoint.py::test_endpoint_invalid_agent_type_raises_typeerror",
+    "ag-ui/tests/ag_ui/test_endpoint.py::test_endpoint_rejects_non_boolean_single_user_mode",
+]
+
+[[exclude]]
+reason = "It replaces the encoder of another package with one that fails. An `Event` always has a JSON form."
+tests = [
+    "ag-ui/tests/ag_ui/test_endpoint.py::test_endpoint_double_encoding_failure_terminates",
+    "ag-ui/tests/ag_ui/test_endpoint.py::test_endpoint_encoding_failure_emits_run_error",
+]
+
+[[exclude]]
+reason = "It counts the calls of a private function that converts the messages. The Rust run converts them in one place."
+tests = [
+    "ag-ui/tests/ag_ui/test_endpoint.py::test_agent_endpoint_confirmation_without_fides_does_not_rebuild_snapshot",
+]

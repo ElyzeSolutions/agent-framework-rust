@@ -73,7 +73,8 @@ async fn a_token_is_in_no_log_span_session_or_error() {
 #[tokio::test]
 async fn a_server_that_repeats_the_token_in_its_log_lines_does_not_bring_it_into_the_log() {
     let fake = FakeServer::new().with_tools([tool("a")]);
-    let server = fake.builder().credentials(sign_in()).build().unwrap();
+    let builder = fake.builder().credentials(sign_in());
+    let server = builder.traces_sensitive_data(true).build().unwrap();
     server.connect(&run_of(TOKEN)).await.unwrap();
     let (recorder, _guard) = Recorder::start();
     let lines = [
@@ -90,6 +91,22 @@ async fn a_server_that_repeats_the_token_in_its_log_lines_does_not_bring_it_into
     assert!(warnings[0].contains("got Bearer *** from you"));
     assert!(!warnings.concat().contains(TOKEN));
     assert!(warnings.concat().len() < 5000);
+}
+
+#[tokio::test]
+async fn the_log_line_of_a_server_is_hidden_without_the_switch() {
+    let fake = FakeServer::new();
+    let server = fake.builder().build().unwrap();
+    server.connect(&run_of(TOKEN)).await.unwrap();
+    let (recorder, _guard) = Recorder::start();
+    fake.tell(Notice::Log {
+        level: "warning".to_owned(),
+        data: json!("the diagnosis of a person"),
+    });
+    let warnings = recorder.warnings();
+    assert_eq!(warnings.len(), 1);
+    assert!(warnings[0].contains("<hidden>"), "{warnings:?}");
+    assert!(!recorder.everything().contains("diagnosis"));
 }
 
 #[tokio::test]

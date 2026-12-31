@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+use agent_framework_core::telemetry::{log_private, log_text};
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{Agent, Session, keys};
 use serde_json::Value;
@@ -15,9 +16,7 @@ use crate::snapshots::ThreadSnapshot;
 /// The key of the snapshot with the id of the conversation at the model service.
 const SERVICE_ID: &str = "__ag_ui_provider_service_session_id";
 /// Handles of a model service that nobody may write, also when a wrapper hides the agent that knows them.
-const SERVICE_HANDLES: &[&str] = &["foundry_hosted_agent_session_id"];
-/// What middleware for security keeps.
-const SECURITY: &str = "__agent_framework_fides_security__";
+const SERVICE_HANDLES: &[&str] = &[keys::HOSTED_SESSION, keys::HOSTED_USER];
 /// The fields of a record of approvals. The program chooses the key of the record, so it is known by its form too.
 const AUTHORITY: &[&str] = &[
     "rules",
@@ -39,7 +38,8 @@ pub(super) struct RunSession {
 }
 
 impl RunSession {
-    /// Makes the session: first what the server knows, then the state of the client under the keys that are free.
+    /// Makes the session: first what the server knows, then the state of the client. The client can replace an open value of the
+    /// last run, but no protected one.
     pub(super) async fn open(
         agent: &dyn Agent,
         options: &AgUiOptions,
@@ -83,7 +83,12 @@ impl RunSession {
         if !has_service {
             left_out.extend(handles.iter().cloned());
         }
-        let shared = share(&session, state, &protected_keys(agent, options, handles));
+        let mut protected = protected_keys(agent, options, handles);
+        // The program can write records too, when it starts the conversation.
+        let known = session.state()?;
+        let records = known.into_iter().filter(|(_, value)| is_record(value));
+        protected.extend(records.map(|(key, _)| key));
+        let shared = share(&session, state, &protected);
         Ok(Self {
             session,
             shared,
@@ -98,7 +103,7 @@ impl RunSession {
         let mut state = match self.session.state() {
             Ok(state) => state,
             Err(error) => {
-                tracing::error!(%error, "the state of a session has no JSON form; the snapshot is saved without it");
+                tracing::error!(error = %log_text(&error), "the state of a session has no JSON form; the snapshot is saved without it");
                 return None;
             }
         };
@@ -117,24 +122,13 @@ fn service_handles(agent: &dyn Agent) -> BTreeSet<String> {
     reserved.chain(agent.session_keys()).collect()
 }
 
+/// The keys that the client may not write. The names of the framework itself are not in it, see [`keys::is_of_program`].
 fn protected_keys(
     agent: &dyn Agent,
     options: &AgUiOptions,
     handles: BTreeSet<String>,
 ) -> BTreeSet<String> {
-    let own = [
-        keys::APPROVALS,
-        keys::SETTLEMENT,
-        keys::BUDGET,
-        keys::LATE_MESSAGES,
-        keys::HISTORY,
-        keys::OPEN_BATCH,
-        keys::TAKEN_MESSAGES,
-        SECURITY,
-        SERVICE_ID,
-    ];
     let mut protected = handles;
-    protected.extend(own.map(str::to_owned));
     protected.extend(agent.approval_keys());
     protected.extend(agent.provider_keys());
     protected.extend(agent.history_keys());
@@ -152,13 +146,18 @@ fn share(session: &Session, state: &JsonMap, protected: &BTreeSet<String>) -> BT
         }
         if carries_authority(value) {
             refused.push(key);
-        } else if !session.contains(key) {
+        } else {
             session.set(key, value.clone());
             shared.insert(key.clone());
         }
     }
     warn_refused(refused);
     shared
+}
+
+/// Does this value of the server hold approvals, also when there are none now?
+fn is_record(value: &Value) -> bool {
+    AUTHORITY.iter().any(|name| value.get(*name).is_some())
 }
 
 /// Would this value give an approval that the server does not know?
@@ -184,8 +183,9 @@ fn warn_refused(mut names: Vec<&String>) {
     };
     let short = |name: &&String| format!("'{}'", name.chars().take(120).collect::<String>());
     let shown: Vec<_> = names.iter().take(5).map(short).collect();
+    // Safe in a log: `more` is a number.
     tracing::warn!(
         "Ignoring client Shared State {}{more}: it carries tool approval authority, which is server-owned.",
-        shown.join(", ")
+        log_private(&shown.join(", "))
     );
 }

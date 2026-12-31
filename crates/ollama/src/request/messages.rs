@@ -68,6 +68,7 @@ fn user(message: &Message) -> Result<Value> {
         ));
     }
     if let Some(content) = left_out {
+        // Safe in a log: `content` is the name of a type.
         tracing::warn!(
             content,
             "Ollama does not get this content of a user message"

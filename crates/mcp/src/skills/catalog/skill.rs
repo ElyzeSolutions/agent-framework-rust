@@ -5,6 +5,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use agent_framework_core::telemetry::log_private;
 use agent_framework_core::types::{Content, JsonMap, Result};
 use agent_framework_core::{BoxFuture, ToolContext, Values};
 use agent_framework_skills::{Skill, SkillFrontmatter, SkillResource};
@@ -125,6 +126,7 @@ impl Shared {
             });
         };
         self.is_outdated.store(true, Ordering::Release);
+        // Safe in a log: `difference` is a word of this crate.
         warn!(
             skill = self.frontmatter.name(),
             "A file of a skill of an MCP server has a {difference} that differs from the list. The skill is loaded again before the next run."
@@ -148,9 +150,11 @@ impl Shared {
         let uri = &self.uri;
         let found = frontmatter::read(document).map_err(|reason| {
             let skill = self.frontmatter.name();
+            // Safe in a log: `skill` is the name of the skill.
             error!(
                 skill,
-                "A SKILL.md of an MCP server has wrong metadata: {reason}"
+                "A SKILL.md of an MCP server has wrong metadata: {}",
+                log_private(&reason)
             );
             wrong(format!(
                 "SKILL.md resource '{uri}' contains invalid frontmatter: {reason}"

@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use agent_framework_core::types::{Error, ErrorKind};
+use agent_framework_core::types::{Error, ErrorKind, ServiceFacts};
 use serde_json::Value;
 
 /// The code of JSON-RPC for a method that the server does not know.
@@ -121,7 +121,16 @@ impl McpError {
 
     /// The error of the framework, with this one as its source.
     pub(crate) fn into_error(self, kind: ErrorKind, message: impl Into<String>) -> Error {
-        Error::new(kind, message).with_source(self)
+        let (status, code) = match &self {
+            Self::Http { status, .. } => (Some(*status), None),
+            Self::Rpc { code, .. } => (None, Some(code.to_string())),
+            _ => (None, None),
+        };
+        let facts =
+            ServiceFacts::new(status).with_code(Some(code.as_deref().unwrap_or(self.name())));
+        Error::new(kind, message)
+            .with_detail(facts)
+            .with_source(self)
     }
 }
 

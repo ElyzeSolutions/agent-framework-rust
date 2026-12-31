@@ -15,6 +15,9 @@ use serde_json::Value;
 
 use super::RunCall;
 
+/// The most bytes of one answer when nobody chose a number.
+const LONGEST_ANSWER: usize = 256 * 1024 * 1024;
+
 /// The events of a server as JSON. The stream has no other answer.
 pub type RawEvents = ResponseStream<JsonMap, ()>;
 
@@ -24,6 +27,7 @@ pub struct AgUiConnection {
     endpoint: Arc<str>,
     path: Arc<str>,
     transport: Arc<dyn Transport>,
+    max_answer: usize,
 }
 
 impl AgUiConnection {
@@ -37,7 +41,16 @@ impl AgUiConnection {
             endpoint: endpoint.into(),
             path: path.into(),
             transport: Arc::new(transport),
+            max_answer: LONGEST_ANSWER,
         }
+    }
+
+    /// The most bytes of one answer, with all its events. The default is 256 MiB. A longer answer ends with an error, so a server
+    /// cannot fill the memory of your program.
+    #[must_use]
+    pub fn max_answer(mut self, bytes: usize) -> Self {
+        self.max_answer = bytes;
+        self
     }
 
     /// The address without a slash at its end.
@@ -72,6 +85,8 @@ impl AgUiConnection {
         request.call = call;
         request.call.streamed = true;
         let transport = Arc::clone(&self.transport);
+        let max = self.max_answer;
+        // Safe in a log: `resume` is a yes or no here.
         tracing::debug!(
             messages = run.messages.len(),
             has_state = run.state.is_some(),
@@ -79,7 +94,7 @@ impl AgUiConnection {
             has_answers = run.resume.is_some(),
             "Posting a run"
         );
-        RawEvents::generate(|out| async move {
+        RawEvents::generate(move |out| async move {
             let answer = transport.send(request).await.map_err(no_answer)?;
             if !answer.status.is_success() {
                 let status = answer.status;
@@ -89,7 +104,7 @@ impl AgUiConnection {
                 let text = format!("The AG-UI server refused the run: HTTP {}", status.as_u16());
                 return Err(Error::new(kind_of(status.as_u16()), text).with_source(cause));
             }
-            read(answer.body, &out).await
+            read(answer.body, max, &out).await
         })
     }
 }
@@ -103,11 +118,19 @@ impl fmt::Debug for AgUiConnection {
     }
 }
 
-async fn read(mut body: Body, out: &Emitter<JsonMap>) -> Result<()> {
+async fn read(mut body: Body, max: usize, out: &Emitter<JsonMap>) -> Result<()> {
     let mut reader = EventReader::default();
     let mut events = Vec::new();
+    let mut length = 0_usize;
     loop {
         let part = body.next().await.transpose().map_err(no_answer)?;
+        if let Some(part) = &part {
+            length = length.saturating_add(part.len());
+        }
+        if length > max {
+            let text = format!("The answer of the AG-UI server is longer than {max} bytes.");
+            return Err(Error::new(ErrorKind::ChatClientInvalidResponse, text));
+        }
         match &part {
             Some(part) => reader.read(part, &mut events),
             None => events.extend(reader.finish()),

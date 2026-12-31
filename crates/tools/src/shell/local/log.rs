@@ -14,6 +14,7 @@ pub(super) fn policy(decision: &ShellDecision) {
     } else {
         ("deny", Some("policy_denied"))
     };
+    // Safe in a log: `denial_reason` is a word of this function.
     tracing::info!(target: TARGET, policy_decision = decision, denial_reason, "shell.policy");
 }
 
@@ -51,6 +52,7 @@ impl Execution {
         }
         let error_type = result.err().flatten().map(ShellError::name);
         let result = result.ok();
+        // Safe in a log: `map` gives numbers, and `workdir` is a folder that the program chose.
         tracing::info!(
             target: TARGET,
             outcome,

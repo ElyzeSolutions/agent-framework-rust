@@ -5,7 +5,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_core::types::{Error, ErrorKind};
+use agent_framework_core::types::{Error, ErrorKind, ServiceFacts};
 use agent_framework_transport::{TransportError, TransportErrorKind};
 
 /// What went wrong, for code that must decide.
@@ -205,6 +205,10 @@ impl StdError for CosmosError {
 /// The caller of a store sees the error of the framework. [`Error::downcast_ref`] finds this one in it.
 impl From<CosmosError> for Error {
     fn from(error: CosmosError) -> Self {
-        Self::new(ErrorKind::Storage, error.to_string()).with_source(error)
+        let code = error.0.sub_status.map(|code| code.to_string());
+        let facts = ServiceFacts::new(error.status()).with_code(code.as_deref());
+        Self::new(ErrorKind::Storage, error.to_string())
+            .with_detail(facts)
+            .with_source(error)
     }
 }

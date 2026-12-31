@@ -142,6 +142,7 @@ impl WorkflowState {
             return Ok(new);
         };
         // The caller learns nothing about it, so the author reads it here.
+        // Safe in a log: `problem` is one of the texts above.
         tracing::error!("{problem}");
         Err(Error::new(ErrorKind::InvalidValue, problem))
     }

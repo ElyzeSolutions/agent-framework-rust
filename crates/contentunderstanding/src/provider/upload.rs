@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::Error;
 use tokio::time::{Instant, timeout, timeout_at};
 
@@ -62,7 +63,7 @@ impl ContentUnderstandingProvider {
                 Upload::Done
             }
             Ok(Err(error)) => {
-                tracing::warn!(error = %error, "the upload of a file failed");
+                tracing::warn!(error = %log_text(&error), "the upload of a file failed");
                 entry.status = DocumentStatus::Failed;
                 entry.upload_duration_s = Some(seconds(started));
                 entry.error = Some(format!("Vector store upload failed: {}", error.message()));

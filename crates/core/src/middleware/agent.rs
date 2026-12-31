@@ -3,12 +3,15 @@
 use agent_framework_types::{AgentResponse, Result};
 
 use super::{Halt, Stage};
-use crate::{AgentInfo, AgentStream, RunRequest, Values};
+use crate::{AgentInfo, AgentStream, RunRequest, Tool, Values};
 
 /// One run, as agent middleware sees it.
 pub struct AgentContext {
     /// Who runs.
     pub agent: AgentInfo,
+    /// The tools that the agent has in each run, as [`Agent::tools`](crate::Agent::tools) gives them, for a middleware that writes
+    /// down what a run can do. A change here does nothing. The tools of this run alone are in the options of the request.
+    pub tools: Vec<Tool>,
     /// What the run gets. A change before `next.run(..)` goes to the run.
     pub request: RunRequest,
     /// The reply. It is empty before `next.run(..)`. Set it without `next` to answer without the model.
@@ -27,10 +30,18 @@ impl AgentContext {
     pub fn new(agent: AgentInfo, request: RunRequest) -> Self {
         Self {
             agent,
+            tools: Vec::new(),
             request,
             reply: None,
             metadata: Values::new(),
         }
+    }
+
+    /// Says which tools the agent has.
+    #[must_use]
+    pub fn with_tools(mut self, tools: Vec<Tool>) -> Self {
+        self.tools = tools;
+        self
     }
 
     /// Reads the whole reply, for a middleware that needs the complete answer before it goes on. A reader of the stream waits so

@@ -5,9 +5,10 @@ mod scope;
 use std::fmt;
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::{
     BoxFuture, Clock, ContextProvider, FinishedTurn, Session, SystemClock, Tool, ToolContext,
-    ToolError, Turn,
+    ToolError, Turn, Values,
 };
 use agent_framework_transport::iso_time;
 use agent_framework_types::{Error, ErrorKind, JsonMap, Message, Result};
@@ -181,6 +182,7 @@ impl ChatMemory {
             .top(settings.max_results);
         let found = collection.search(search).await?.collect().await?;
         let user = settings.log_data.show(scope.user_id());
+        // Safe in a log: `scope` has ids without the one of the person, and `user` is what the setting `log_data` allows.
         info!(count = found.len(), ?scope, %user, "The chat memory has search results.");
         let texts = found.iter().map(|found| found.record.content.as_str());
         let texts: Vec<_> = texts.filter(|text| !text.trim().is_empty()).collect();
@@ -193,6 +195,7 @@ impl ChatMemory {
                 settings.log_data.show(question),
                 settings.log_data.show(&answer),
             );
+            // Safe in a log: `scope` has ids, and the setting `log_data` allows `input`, `output` and `user`.
             trace!(%input, %output, ?scope, %user, "The chat memory gives these memories.");
         }
         Ok(answer)
@@ -247,9 +250,10 @@ impl ChatMemory {
     }
 
     /// The memory never stops a run.
-    fn log(&self, error: &Error, scope: Option<&MemoryScope>, what: &str) {
+    fn log(&self, error: &Error, values: &Values, scope: Option<&MemoryScope>, what: &str) {
         let user = scope.map(|scope| self.0.settings.log_data.show(scope.user_id()));
-        error!(%error, ?scope, user = user.as_deref(), "The chat memory could not {what}.");
+        // Safe in a log: `scope` has ids, the setting `log_data` allows `user`, and `what` is a text of this file.
+        error!(error = %Telemetry::of(values).log_text(error), ?scope, user = user.as_deref(), "The chat memory could not {what}.");
     }
 
     fn tool(&self, name: &str, description: &str, scope: MemoryScope) -> Tool {
@@ -277,7 +281,7 @@ impl ContextProvider for ChatMemory {
             let scope = match self.scopes(&turn.session) {
                 Ok(scopes) => scopes.search,
                 Err(error) => {
-                    self.log(&error, None, "read its scope");
+                    self.log(&error, &turn.values, None, "read its scope");
                     return Ok(());
                 }
             };
@@ -293,7 +297,7 @@ impl ContextProvider for ChatMemory {
             match self.find(&question, &scope).await {
                 Ok(text) if text.is_empty() => {}
                 Ok(text) => turn.add_messages(&settings.id, [Message::user(text)]),
-                Err(error) => self.log(&error, Some(&scope), "search"),
+                Err(error) => self.log(&error, &turn.values, Some(&scope), "search"),
             }
             Ok(())
         })
@@ -304,10 +308,15 @@ impl ContextProvider for ChatMemory {
             match self.scopes(&turn.session) {
                 Ok(scopes) => {
                     if let Err(error) = self.remember(turn, &scopes.storage).await {
-                        self.log(&error, Some(&scopes.storage), "store the messages");
+                        self.log(
+                            &error,
+                            &turn.values,
+                            Some(&scopes.storage),
+                            "store the messages",
+                        );
                     }
                 }
-                Err(error) => self.log(&error, None, "read its scope"),
+                Err(error) => self.log(&error, &turn.values, None, "read its scope"),
             }
             Ok(())
         })

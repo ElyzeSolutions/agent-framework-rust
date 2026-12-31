@@ -189,3 +189,18 @@ async fn a_call_of_the_host_gets_only_the_answer_of_the_host() {
         }
     }
 }
+
+/// The service has the answer, also when the program runs the calls itself and the observer stops the run then.
+#[tokio::test]
+async fn the_session_follows_the_service_before_a_stop_without_the_loop() {
+    let client = FakeClient::new([with_conversation(say("hi"), "resp_2")]);
+    let events = Events::new().stop_when(|event| {
+        matches!(event, RunEvent::ModelCallEnded { .. }).then(|| Error::other("stop"))
+    });
+    let mut agent = TestAgent::new(&client, &[]).config(|config| config.is_enabled = false);
+    agent.observer = Some(Arc::new(events));
+    let session = Session::new();
+    session.set_service_id(Some("resp_1".into()));
+    agent.run(&session, ["go"], false).await.end.unwrap_err();
+    assert_eq!(session.service_id(), Some(json!("resp_2")));
+}

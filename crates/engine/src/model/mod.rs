@@ -113,9 +113,10 @@ impl Run {
             delivery: self.setup.delivery,
             out: self.setup.has_updates().then_some(out),
         };
-        let answer = self.call_model(ask).await?;
-        let verdict = self.end_call(answer.ended).await;
-        verdict.map(|()| answer.response)
+        let Answer { response, ended } = self.call_model(ask).await?;
+        self.follow_service(&response);
+        let verdict = self.end_call(ended).await;
+        verdict.map(|()| response)
     }
 
     /// Tells the observer the end of a call. The error is of the observer, or of a change that middleware made.

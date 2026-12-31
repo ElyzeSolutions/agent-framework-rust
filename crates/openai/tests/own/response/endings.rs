@@ -243,3 +243,53 @@ fn a_dropped_stream_drops_the_body() {
     drop(answer);
     assert!(is_dropped.load(Ordering::Relaxed));
 }
+
+#[test]
+#[ignore = "finding 9"]
+fn review_result_without_item_id_appears_once() {
+    use crate::answers::{added, done};
+    let result = json!({"type":"function_call_output","call_id":"c","output":"paid"});
+    let read = crate::answers::stream(&[added(&result), done(&result)]);
+    assert_eq!(read.contents().len(), 1);
+}
+
+#[test]
+#[ignore = "finding 4"]
+fn review_unknown_output_keeps_its_place() {
+    let message = |text: &str| {
+        json!({"type":"message","role":"assistant",
+        "content":[{"type":"output_text","text":text}]})
+    };
+    let contents = crate::answers::contents(json!([
+        message("before"), {"type":"future_action","id":"a","value":17}, message("after")
+    ]));
+    assert_eq!(contents.len(), 3);
+    assert_eq!(serde_json::to_value(&contents[1]).unwrap()["value"], 17);
+}
+
+#[test]
+#[ignore = "finding 10"]
+fn review_answer_debug_omits_cookies() {
+    let mut facts = AnswerFacts::default();
+    facts.headers.insert(
+        http::header::SET_COOKIE,
+        http::HeaderValue::from_static("session=private-value"),
+    );
+    assert!(!format!("{facts:?}").contains("private-value"));
+}
+
+#[test]
+#[ignore = "finding 14"]
+fn review_empty_chunk_inside_crlf_keeps_multiline_event() {
+    let parts = [
+        Ok(Bytes::from_static(
+            b"data: {\"type\":\"response.completed\",\r",
+        )),
+        Ok(Bytes::new()),
+        Ok(Bytes::from_static(
+            b"\ndata: \"response\":{\"status\":\"completed\"}}\r\n\r\n",
+        )),
+    ];
+    let read = read_parts(Body::stream(stream::iter(parts)), context());
+    read.end.unwrap();
+}

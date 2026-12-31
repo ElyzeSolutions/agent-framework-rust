@@ -205,3 +205,32 @@ fn fields_inside_of_a_written_out_type_keep_their_descriptions() {
         json!({"type": "string", "description": "The last day."})
     );
 }
+
+#[test]
+#[ignore = "finding 13"]
+fn review_strict_schema_closes_nested_object() {
+    let schema = sent(ResponseFormat::schema(
+        "Output",
+        json!({
+            "type":"object", "properties":{"detail":{
+                "type":"object", "additionalProperties":true, "properties":{"name":{"type":"string"}}
+            }}
+        }),
+    ));
+    assert_eq!(
+        schema["properties"]["detail"]["additionalProperties"],
+        false
+    );
+}
+
+#[test]
+#[ignore = "finding 11"]
+fn review_conversation_and_previous_response_are_exclusive() {
+    let mut options = crate::requests::open(json!({"previous_response_id":"resp_old"}));
+    options.conversation_id = Some("conv_new".into());
+    let request = crate::requests::hello(options);
+    if let Ok(prepared) = crate::requests::client().prepare(&request) {
+        let body = prepared.to_json().unwrap();
+        assert!(body.get("conversation").is_none() || body.get("previous_response_id").is_none());
+    }
+}

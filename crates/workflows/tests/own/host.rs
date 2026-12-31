@@ -1,130 +1,123 @@
-//! A host that runs the executors of a workflow itself.
+//! What a host needs from a workflow: one for each request, a restore without a run, and options for the agents.
 
-use agent_framework_core::types::{AgentResponse, Message, Result};
+use std::sync::Arc;
+
+use agent_framework_agent::ChatAgent;
+use agent_framework_core::types::{ErrorKind, Message};
+use agent_framework_core::{Agent, ChatOptions};
+use agent_framework_testkit::{FakeClient, in_time};
 use agent_framework_workflows::{
-    AgentExecutorResponse, AgentView, Context, DataValue, DeliveryStatus, EdgeRunner, Executor,
-    Memory, RunnerContext, SubWorkflow, WorkflowBuilder, WorkflowMessage,
+    AgentExecutor, CheckpointStorage, Context, Executor, InMemoryCheckpointStorage, SubWorkflow,
+    Workflow, WorkflowBuilder,
 };
 
-fn upper(id: &str) -> Result<Executor> {
-    Executor::function(id, |text: String, ctx: Context<String>| async move {
-        ctx.send(text.to_uppercase());
+fn counter(id: &str) -> Executor {
+    let count = |message: i64, ctx: Context<(), i64>| async move {
+        let sum = ctx.get_state::<i64>("sum")?.unwrap_or(0) + message;
+        ctx.set_state("sum", sum)?;
+        ctx.output(sum);
         Ok(())
-    })
+    };
+    Executor::function(id.to_owned(), count).unwrap()
 }
 
-fn join(id: &str) -> Result<Executor> {
-    Executor::function(
-        id,
-        |texts: Vec<String>, ctx: Context<(), String>| async move {
-            ctx.output(texts.join("+"));
-            Ok(())
-        },
-    )
+fn workflow(start: &Executor) -> Workflow {
+    WorkflowBuilder::new(start).name("host").build().unwrap()
 }
 
-fn message(text: &str, source: &str) -> WorkflowMessage {
-    WorkflowMessage::new(DataValue::new(text.to_owned()), source)
+fn refusal(workflow: &Workflow) -> String {
+    let error = workflow.reserve().unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    error.to_string()
+}
+
+#[test]
+fn a_workflow_is_for_one_request() {
+    let first = workflow(&counter("one"));
+    first.reserve().unwrap();
+    assert!(refusal(&first).contains("cannot share"));
+
+    let shared = counter("shared");
+    workflow(&shared).reserve().unwrap();
+    assert!(refusal(&workflow(&shared)).contains("cannot share"));
+
+    let inner = counter("inner");
+    let wrap = || {
+        let sub = SubWorkflow::new("sub", &workflow(&inner)).build().unwrap();
+        workflow(&sub)
+    };
+    wrap().reserve().unwrap();
+    assert!(refusal(&wrap()).contains("cannot share"));
 }
 
 #[tokio::test]
-async fn a_route_names_the_executors_and_runs_none() -> Result<()> {
-    let (start, left, right) = (upper("start")?, upper("left")?, upper("right")?);
-    let end = join("end")?;
-    let workflow = WorkflowBuilder::new(&start)
-        .fan_out(&start, [&left, &right])
-        .fan_in([&left, &right], &end)
-        .build()?;
-    let groups = workflow.graph().groups().iter();
-    let edges = groups.map(|group| EdgeRunner::new(group.clone(), workflow.graph()));
-    let edges: Vec<EdgeRunner> = edges.collect::<Result<_>>()?;
-    let of = |source: &str| {
-        let mut found = edges.iter();
-        let found = found.find(|edge| edge.group().source_ids().contains(&source));
-        found.expect("a group of the source")
-    };
+async fn a_used_workflow_and_one_with_a_storage_are_refused() {
+    let used = workflow(&counter("one"));
+    in_time(used.run(1_i64).into_future()).await.unwrap();
+    assert!(refusal(&used).contains("freshly built"));
 
-    let route = of("start").route(message("a", "start")).await?;
-    assert_eq!(route.status, DeliveryStatus::Delivered);
-    let ids: Vec<&str> = route
-        .runs
-        .iter()
-        .map(|(executor, _)| executor.id())
-        .collect();
-    assert_eq!(ids, ["left", "right"]);
-
-    let first = of("left").route(message("second", "right")).await?;
-    assert_eq!(first.status, DeliveryStatus::Buffered);
-    let route = of("left").route(message("first", "left")).await?;
-    let [(executor, delivery)] = &*route.runs else {
-        panic!("one executor gets the list");
-    };
-    assert_eq!(executor.id(), "end");
-    assert_eq!(delivery.sources, ["left", "right"]);
-
-    // The delivery can go to another process, and run there.
-    let saved = serde_json::to_string(delivery)?;
-    let context = RunnerContext::new();
-    executor
-        .run(serde_json::from_str(&saved)?, &context)
-        .await?;
-    let outputs = context.take_events().into_iter();
-    let outputs: Vec<String> = outputs
-        .filter_map(|event| event.output::<String>())
-        .collect();
-    assert_eq!(outputs, ["first+second"]);
-    Ok(())
+    let start = counter("one");
+    let storage = Arc::new(InMemoryCheckpointStorage::new());
+    let stored = WorkflowBuilder::new(&start).checkpoints(storage);
+    assert!(refusal(&stored.build().unwrap()).contains("without a store"));
 }
 
-#[test]
-fn only_an_executor_with_a_memory_keeps_state() -> Result<()> {
-    let memory = Memory::new(0_u32);
-    let counts = Executor::builder("counts")
-        .keep("count", &memory)
-        .on(|_: String, _: Context| async move { Ok(()) })
-        .build()?;
-    assert!(counts.keeps_state());
-    assert!(!upper("upper")?.keeps_state());
-    Ok(())
+#[tokio::test]
+async fn a_restored_workflow_takes_a_new_message() {
+    let storage = Arc::new(InMemoryCheckpointStorage::new());
+    let first = workflow(&counter("one"));
+    let own: Arc<dyn CheckpointStorage> = Arc::<InMemoryCheckpointStorage>::clone(&storage);
+    in_time(first.run(2_i64).storage(own).into_future())
+        .await
+        .unwrap();
+    let id = first.last_checkpoint_id().unwrap();
+    let count = storage.list_ids("host").await.unwrap().len();
+
+    let second = workflow(&counter("one"));
+    let saved = storage.load(&id).await.unwrap();
+    in_time(second.restore(saved)).await.unwrap();
+    assert_eq!(storage.list_ids("host").await.unwrap().len(), count);
+    assert_eq!(second.last_checkpoint_id().as_deref(), Some(id.as_str()));
+
+    let result = in_time(second.run(3_i64).into_future()).await.unwrap();
+    assert_eq!(result.outputs::<i64>(), [5]);
 }
 
-#[test]
-fn an_executor_tells_the_settings_of_its_inner_workflow() -> Result<()> {
-    let start = upper("start")?;
-    let inner = WorkflowBuilder::new(&start).name("inner").build()?;
-    let step = SubWorkflow::new("step", &inner).direct_output().build()?;
-    let settings = step.sub_workflow().expect("a workflow inside");
-    assert_eq!(settings.workflow().name(), "inner");
-    assert!(settings.has_direct_output());
-    assert!(!settings.propagates_requests());
-    assert!(start.sub_workflow().is_none());
-    Ok(())
-}
+#[tokio::test]
+async fn the_options_of_a_run_reach_each_agent_one_time() {
+    let (outer, inner) = (FakeClient::default(), FakeClient::default());
+    let agent = |client: &FakeClient, name: &str| -> Arc<dyn Agent> {
+        let own = ChatOptions {
+            temperature: Some(0.2),
+            ..ChatOptions::default()
+        };
+        let build = ChatAgent::builder(client.clone()).name(name).options(&own);
+        Arc::new(build.build().unwrap())
+    };
+    let first = AgentExecutor::new(agent(&outer, "outer")).build().unwrap();
+    let second = AgentExecutor::new(agent(&inner, "inner")).build().unwrap();
+    let nested = SubWorkflow::new("sub", &workflow(&second)).build().unwrap();
+    let build = WorkflowBuilder::new(&first).name("host");
+    let all = build.edge(&first, &nested).build().unwrap();
 
-#[test]
-fn a_view_reads_all_that_an_agent_takes() {
-    let view = AgentView::default();
-    let texts = |data: DataValue| {
-        let request = view.request(&data)?;
-        Some(
-            request
-                .messages
-                .iter()
-                .map(Message::text)
-                .collect::<Vec<_>>(),
-        )
+    let run = all.run(vec![Message::user("hello")]).options(|id, agent| {
+        assert_eq!(agent.info().name.as_deref(), Some(id));
+        ChatOptions {
+            temperature: Some(0.6),
+            store: (id == "inner").then_some(false),
+            ..ChatOptions::default()
+        }
+    });
+    in_time(run.into_future()).await.unwrap();
+    in_time(all.run(vec![Message::user("again")]).into_future())
+        .await
+        .unwrap();
+
+    let seen = |client: &FakeClient| -> Vec<(Option<f64>, Option<bool>)> {
+        let requests = client.requests();
+        let options = requests.iter().map(|request| &request.options);
+        options.map(|one| (one.temperature, one.store)).collect()
     };
-    let prior = AgentExecutorResponse {
-        executor_id: "writer".to_owned(),
-        agent_response: AgentResponse::new(vec![Message::assistant("b")]),
-        full_conversation: vec![Message::user("a"), Message::assistant("b")],
-    };
-    let expected = Some(vec!["a".to_owned(), "b".to_owned()]);
-    assert_eq!(texts(DataValue::new(prior)), expected);
-    let list = vec!["a".to_owned(), "b".to_owned()];
-    assert_eq!(texts(DataValue::new(list)), expected);
-    let one = Some(vec!["a".to_owned()]);
-    assert_eq!(texts(DataValue::new("a".to_owned())), one);
-    assert_eq!(texts(DataValue::new(Message::user("a"))), one);
-    assert_eq!(texts(DataValue::new(5_i64)), None);
+    assert_eq!(seen(&outer), [(Some(0.6), None), (Some(0.2), None)]);
+    assert_eq!(seen(&inner), [(Some(0.6), Some(false)), (Some(0.2), None)]);
 }

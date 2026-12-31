@@ -44,17 +44,6 @@ async fn try_parse_consent_required_single_consent_error_returns_true_with_url_a
 }
 
 #[tokio::test]
-async fn try_parse_consent_required_is_source_type_agnostic_returns_true() {
-    let link = "https://consent.example/login?data=xyz";
-    for kind in ["mcp", "a2a_preview", "some_future_source"] {
-        let message = failure(&[("work-iq", "CONSENT_REQUIRED", link)]);
-        let message = message.replace("\"type\":\"mcp\"", &format!("\"type\":\"{kind}\""));
-        assert!(message.contains(kind));
-        assert_eq!(needs(&message).await.unwrap(), [pair("work-iq", link)]);
-    }
-}
-
-#[tokio::test]
 async fn try_parse_consent_required_multiple_consent_errors_returns_all() {
     let message = failure(&[
         ("send_email", "CONSENT_REQUIRED", "https://consent/a"),

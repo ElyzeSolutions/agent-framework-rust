@@ -73,6 +73,7 @@ mod test_retention_delivery_window;
 mod test_retention_registration_dt;
 mod test_retention_replay_atomicity;
 mod test_retention_revision;
+mod test_retention_telemetry;
 mod test_retention_tool_occurrences;
 mod test_runtime_audit_receipts;
 mod test_runtime_host_boundaries;

@@ -9,6 +9,7 @@ mod function_agent;
 mod functions;
 mod halts;
 mod host;
+mod host_runs;
 mod questions;
 mod runs;
 #[path = "../common/evaluations.rs"]

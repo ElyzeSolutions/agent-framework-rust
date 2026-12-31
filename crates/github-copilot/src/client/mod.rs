@@ -35,7 +35,7 @@ enum Source {
     /// The caller has a client.
     Given(Client),
     Program {
-        options: ProgramOptions,
+        options: Box<ProgramOptions>,
         launcher: Arc<dyn Launcher>,
     },
 }
@@ -53,7 +53,10 @@ impl Clients {
 
     pub(crate) fn program(options: ProgramOptions, launcher: Option<Arc<dyn Launcher>>) -> Self {
         let launcher = launcher.unwrap_or_else(|| Arc::new(ChildLauncher));
-        Self::new(Source::Program { options, launcher })
+        Self::new(Source::Program {
+            options: Box::new(options),
+            launcher,
+        })
     }
 
     fn new(source: Source) -> Self {
@@ -91,7 +94,7 @@ impl Clients {
                 program: None,
             },
             Source::Program { options, launcher } => {
-                let starting = apart(start(options.clone(), Arc::clone(launcher)));
+                let starting = apart(start(ProgramOptions::clone(options), Arc::clone(launcher)));
                 let starting = timeout(START_TIME, starting).await;
                 starting
                     .unwrap_or_else(|_| Err(late()))

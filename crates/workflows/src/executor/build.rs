@@ -1,6 +1,7 @@
 //! Makes an executor out of functions.
 
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{Agent, BoxFuture};
@@ -17,6 +18,8 @@ pub(super) type Save = Box<dyn Fn() -> BoxFuture<'static, Result<JsonMap, BoxErr
 pub(super) type Restore = Box<dyn Fn(JsonMap) -> BoxFuture<'static, HandlerResult> + Send + Sync>;
 pub(super) type Cancel =
     Box<dyn Fn(RequestInfo, Context<Any, Any>) -> BoxFuture<'static, HandlerResult> + Send + Sync>;
+
+pub(super) type Forget = Box<dyn Fn() + Send + Sync>;
 
 pub(super) type CheckAnswer = Box<dyn Fn(&RequestInfo, &DataValue) -> Result<()> + Send + Sync>;
 
@@ -45,9 +48,11 @@ impl ExecutorBuilder {
                 cancel: None,
                 check: None,
                 nested: None,
+                forget: Vec::new(),
                 agent: None,
                 agent_view: None,
                 lock: Mutex::new(()),
+                is_reserved: AtomicBool::new(false),
             },
             error,
         }
@@ -76,6 +81,13 @@ impl ExecutorBuilder {
     /// Says that the executor does nothing else than to run its agent with what this view gives.
     pub(crate) fn agent_view(mut self, view: AgentView) -> Self {
         self.inner.agent_view = Some(view);
+        self
+    }
+
+    /// Calls a function when a new conversation begins and the executor must forget the old one, see
+    /// [`Conversation`](crate::Conversation). It runs before the first message. The executor for an agent does it by itself.
+    pub fn on_forget(mut self, forget: impl Fn() + Send + Sync + 'static) -> Self {
+        self.inner.forget.push(Box::new(forget));
         self
     }
 

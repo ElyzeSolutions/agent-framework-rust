@@ -5,8 +5,22 @@ Build AI agents in Rust with the behavior of
 
 > [!WARNING]
 > This is work in progress. There is no release yet, and the interface still changes.
+> The code compiles for Windows, but the tests have not run there yet.
 
 This is an independent project. Microsoft did not make, review or endorse it.
+
+## Get started
+
+```rust
+let agent = ChatAgent::builder(OpenAiChatClient::from_environment()?)
+    .instructions("You are a friendly assistant. Keep your answers brief.")
+    .build()?;
+let answer = agent.run("What is the largest city in France?").await?;
+println!("{}", answer.text());
+```
+
+[docs/getting-started.md](docs/getting-started.md) has the complete program, and 17 short [examples](examples/src/bin) in the order in
+which a new user reads them.
 
 ## Goals
 

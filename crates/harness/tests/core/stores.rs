@@ -59,22 +59,9 @@ pub fn refused<T>(result: Result<T, FileError>, words: &str) {
 
 /// Makes a link. Without the right for it the answer is `false`, and the test proves nothing.
 pub fn link(target: &Path, link: &Path) -> bool {
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(target, link).unwrap();
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::{symlink_dir, symlink_file};
-
-        let make = if target.is_dir() {
-            symlink_dir(target, link)
-        } else {
-            symlink_file(target, link)
-        };
-        if make.is_err() {
-            return false;
-        }
-    }
-    true
+    let made = agent_framework_testkit::symlink(target, link);
+    assert!(made.is_ok() || cfg!(windows), "{made:?}");
+    made.is_ok()
 }
 
 /// A call to a store.

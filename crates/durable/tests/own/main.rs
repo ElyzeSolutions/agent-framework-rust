@@ -5,6 +5,7 @@
 mod bench;
 
 mod backend;
+mod cleanup;
 mod history;
 mod journal;
 mod names;
@@ -14,3 +15,4 @@ mod retention;
 mod runner;
 mod turn;
 mod workflow_halts;
+mod workflow_watch;

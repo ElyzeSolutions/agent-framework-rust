@@ -2,6 +2,9 @@
 
 mod input;
 mod run;
+mod setup;
+#[cfg(feature = "schema")]
+mod typed;
 
 use std::sync::Arc;
 
@@ -10,6 +13,9 @@ use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message, Result}
 
 pub use input::IntoMessages;
 pub use run::{AgentExt, Run};
+pub use setup::{AgentSetup, HistorySetup};
+#[cfg(feature = "schema")]
+pub use typed::{TypedAnswer, TypedRun};
 
 use crate::{
     ChatOptions, CompactionStrategy, Delivery, InnerLease, MessageSource, MiddlewareSet,
@@ -69,15 +75,28 @@ pub trait Agent: Send + Sync {
         false
     }
 
+    /// True when the chat and tool middleware and the gates of a request work in this agent. An agent whose model and tools run in another
+    /// place cannot do it. Middleware can protect something, so who brings some must ask first. An agent that wraps another one passes
+    /// this on.
+    fn runs_middleware(&self) -> bool {
+        false
+    }
+
     /// The keys of a session in which this agent keeps the messages. A host that saves the messages itself leaves them out.
     fn history_keys(&self) -> Vec<String> {
         Vec::new()
     }
 
+    /// Who keeps the messages of this agent. Nothing means that nobody can say it, for example for an agent on another machine. A
+    /// host that must keep the messages itself then refuses the agent.
+    fn setup(&self) -> Option<AgentSetup> {
+        None
+    }
+
     /// Whether the model service keeps the conversation of a run with these options. `None`: the agent does not know. A host that has
     /// the conversation itself reads it, so that a run does not go on with an old conversation of the service.
-    fn service_keeps(&self, _options: &ChatOptions) -> Option<bool> {
-        None
+    fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
+        self.setup().map(|setup| setup.service_keeps(options))
     }
 }
 

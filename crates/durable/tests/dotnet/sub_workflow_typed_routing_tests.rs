@@ -8,7 +8,7 @@ use agent_framework_workflows::{
 };
 use serde_json::{Value, json};
 
-use crate::bench::{Bench, Notes, Todo, asker, child_completed, model, node, pass, single, sink};
+use crate::bench::{Bench, Notes, Todo, asker, child_completed, model, node, pass, single};
 use crate::boundary::{gives, texts};
 
 /// `start`, an inner workflow with the id `child`, and an executor that notes what it gets in which handler.
@@ -153,7 +153,7 @@ async fn valid_child_collection_routes_every_typed_value_in_order_after_cold_rep
             });
         let build = WorkflowBuilder::new(&host).name("routing-parent");
         build
-            .edge(&host, &successor.build().unwrap())
+            .edge(&host, successor.build().unwrap())
             .build()
             .unwrap()
     });

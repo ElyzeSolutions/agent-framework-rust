@@ -5,11 +5,14 @@ use sha2::{Digest, Sha256};
 
 use super::check_executor_id;
 use crate::invalid;
+use crate::state::hex;
 
 /// Stands between the parts of a request path. It is safe in an address, and no executor id can have it.
 pub const REQUEST_SEPARATOR: char = '~';
 
 const DOMAIN: &str = "dafx/subworkflow-instance/v1";
+const ANSWER_DOMAIN: &str = "dafx/answer-event/v1/";
+const MAX_EVENT_NAME: usize = 100;
 
 /// The instance id of the workflow that `executor` started as number `ordinal`.
 ///
@@ -20,8 +23,6 @@ const DOMAIN: &str = "dafx/subworkflow-instance/v1";
 ///
 /// The parent is empty, or the executor id is not allowed.
 pub fn child_instance_id(parent: &str, executor: &str, ordinal: u64) -> Result<String> {
-    use std::fmt::Write as _;
-
     if parent.is_empty() {
         return Err(invalid("Parent instance ID must be a non-empty string."));
     }
@@ -31,12 +32,28 @@ pub fn child_instance_id(parent: &str, executor: &str, ordinal: u64) -> Result<S
         hash.update((part.len() as u64).to_be_bytes());
         hash.update(part.as_bytes());
     }
-    let mut id = String::from("dafxsw_v1_");
-    for byte in hash.finalize() {
-        // Writing into a text cannot fail.
-        let _ = write!(id, "{byte:02x}");
+    Ok(format!("dafxsw_v1_{}", hex(&hash.finalize())))
+}
+
+/// True when the scheduler takes an event with this name.
+pub(crate) fn is_event_name(name: &str) -> bool {
+    let is_plain = |byte: u8| byte.is_ascii_alphanumeric() || b"-_.:+".contains(&byte);
+    name.len() <= MAX_EVENT_NAME && name.bytes().all(is_plain)
+}
+
+/// The name of the event that brings the answer to a request.
+///
+/// The Durable Task Scheduler takes only names with at most 100 letters, digits and `-`, `_`, `.`, `:`, `+`. A request with another id
+/// gets a name made from its hash, so each request can have an answer.
+#[must_use]
+pub fn answer_event_name(request: &str) -> String {
+    if is_event_name(request) {
+        return request.to_owned();
     }
-    Ok(id)
+    let mut hash = Sha256::new();
+    hash.update(ANSWER_DOMAIN);
+    hash.update(request.as_bytes());
+    format!("dafxrq_v1_{}", hex(&hash.finalize()))
 }
 
 /// Puts one step before the id of a request: `<executor>~<ordinal>~<request>`.

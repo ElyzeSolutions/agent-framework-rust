@@ -1,4 +1,4 @@
-//! An agent as a tool of the MCP server of the app.
+//! An agent or a workflow as a tool of the MCP server of the app.
 
 use std::fmt;
 
@@ -9,11 +9,14 @@ use serde_json::{Value, json};
 use crate::request::check_session;
 
 const QUERY: &str = "query";
+const INPUT: &str = "input";
 const SESSION: &str = "sessionId";
 /// The name of older callers. The tool does not show it.
 const OLD_SESSION: &str = "threadId";
 
-/// The arguments of the tool, as the host wants them.
+const NO_CONTEXT: &str = "Invalid MCP context format.";
+
+/// The arguments of the tool of an agent, as the host wants them.
 pub(crate) fn agent_properties() -> Value {
     json!([
         {
@@ -26,6 +29,37 @@ pub(crate) fn agent_properties() -> Value {
             "isRequired": false, "isArray": false,
         },
     ])
+}
+
+/// The argument of the tool of a workflow.
+pub(crate) fn workflow_properties() -> Value {
+    json!([{
+        "propertyName": INPUT, "propertyType": "string",
+        "description": "The input to the workflow.", "isRequired": true, "isArray": false,
+    }])
+}
+
+/// One call of the tool of a workflow.
+pub(crate) struct WorkflowToolCall {
+    /// The text for the workflow.
+    pub(crate) input: String,
+    pub(crate) headers: HeaderMap,
+}
+
+impl WorkflowToolCall {
+    /// Reads the context of the call. No error has a part of it.
+    pub(crate) fn read(context: &str) -> Result<Self> {
+        let context: Value = serde_json::from_str(context).map_err(|_| invalid(NO_CONTEXT))?;
+        let input = context.pointer("/arguments/input").and_then(Value::as_str);
+        let input = input.filter(|text| !text.trim().is_empty());
+        let input = input.ok_or_else(|| {
+            invalid("MCP Tool invocation is missing required 'input' argument of type string.")
+        })?;
+        Ok(Self {
+            input: input.to_owned(),
+            headers: headers_of(&context),
+        })
+    }
 }
 
 /// One call of the tool of an agent. `Debug` shows no text of the caller.
@@ -48,8 +82,7 @@ impl McpCall {
     /// The text is no JSON, there is no `query`, or the id of the conversation is not valid.
     pub fn read(context: &str) -> Result<Self> {
         // The text of the JSON error can have a part of the arguments.
-        let context: Value =
-            serde_json::from_str(context).map_err(|_| invalid("Invalid MCP context format."))?;
+        let context: Value = serde_json::from_str(context).map_err(|_| invalid(NO_CONTEXT))?;
         let text = |name: &str| {
             let value = context.pointer("/arguments").and_then(|all| all.get(name));
             let text = value.and_then(Value::as_str);

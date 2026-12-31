@@ -2252,6 +2252,30 @@ framework, so a .NET program cannot read it.
   orchestration to the program. After 50 turns the run goes on in a new instance, so its history has a limit.
 - `ask_all` asks several agents at the same time and waits for all of them, as `when_all` of Python does. There is no `when_any` for agents.
 
+**Workflows**
+
+- A value travels as JSON with the name of its type. Nothing is pickled, no name of a class is loaded, and histories or results that a
+  Python program wrote are not read. A number that JSON cannot hold (`NaN`, infinity) is refused before it is saved.
+- An executor can run twice for one message, when a worker stops in the middle. The conditions and selections of edges run again at each
+  replay, so they must always give the same result and must not wait.
+- All names of a workflow are checked before the first one goes to the worker. Two workflows can share an inner workflow or two names of
+  one agent only when the settings of the agents are the same.
+- `WorkflowClient` always has the name of its workflow, and refuses a wrong name when it is made. In Python the name can be missing, or
+  each call can give another one. An unknown run is an error for `outputs` and `stream`.
+- The rules for the id of a run count for each scheduler. Python checks them only for the Durable Task Scheduler.
+- The scheduler takes only events with a short and plain name. The answer to a request with another id, for example with a `/`, a space
+  or more than 100 characters, goes under a name made from the hash of the id. Python sends the id itself, and the scheduler refuses it.
+- Two requests with the same id in one run get different ids: the second one ends with `#2`.
+- The status has the open requests as a list, and events without the data of an executor. It has at most 512 KiB; older events go away, and
+  a reader that missed some gets a warning with their number. The outputs of the run are always complete.
+- The status is `running` as long as a step works, also when a question is open, and `waiting_for_human_input` after that.
+- An input that the first executor cannot take fails the run. A result of an inner workflow in a wrong form does, too.
+- An executor can read and write the shared state. It cannot save, drop, clear or replace the whole state, because the run does this after
+  each round. A value that it reads is a copy.
+- When an outer run fails, its waiting inner runs stay open until `terminate`.
+- An open question for a permission and the result of a tool without its call never go to a model.
+- There is no store for large values. The limit of the scheduler counts for each message, result and state.
+
 **Private data**
 
 - An error of an address, a state or an answer does not show its value. The log has the kind of an error and the id of the turn, never the
@@ -2412,4 +2436,28 @@ framework, so a .NET program cannot read it.
 
 - When the time is over, the error says that the agent is still at work.
 
-Workflows are not in the app yet.
+**Workflows**
+
+- `add_workflow` takes a function that builds the workflow, and the app calls it before each step. The routes are the ones of Python:
+  `workflow/{name}/run`, `workflow/{name}/status/{instanceId}` and `workflow/{name}/respond/{instanceId}/{requestId}`.
+- With `AppSettings::owner` a run belongs to the caller that started it. Every other caller gets the status 404, for the status and for
+  an answer, as for a run that does not exist. The id of a run then has a mark of its caller at its end, so two callers can use the same
+  `runId`. When another person must decide, write a route of your own with `AppHandler::workflow_client`. In Python each caller with
+  the key of the function sees and answers each run whose id it knows.
+- The same `runId` a second time gives the status 409 and starts nothing. A `runId` cannot start with `dafxsw_`: a workflow inside of
+  another one has such an id.
+- The input is JSON or a text. A text like `NaN` or `{"a": Infinity}` is refused, as in Python.
+- An answer to a question that the run did not ask yet waits for the question, as in Python. .NET refuses it. An answer after the end
+  has the status 409, as in Python. .NET has 400.
+- The status and the answer to a question are always JSON. Only the start gives a text to a caller that wants one.
+- A status shows no events, because the host refuses more than 16 KB. An approval in it says which arguments the program sets, and does
+  not show what the model wrote there.
+- The agents of a workflow have no route and no tool, and `health` does not name them. `AppSettings::workflow_agents` and
+  `WorkflowOptions::configure` have their durable settings.
+- A workflow is a tool of the MCP server only with `WorkflowOptions::mcp_tool`. When the time is over, for example because a person must
+  decide, the tool says that the run goes on, with its id.
+- An app can have more than one version of a workflow, and new runs have the last one. An app with new addresses goes on with the runs of
+  an older program with `WorkflowOptions::old_runs`.
+- An agent, a workflow and a step cannot have the same name for the host, for example an agent and a workflow `orders`. This is an error
+  when the app starts, and the app stays as it was.
+- A wrong answer for an agent takes no step of its own (`dafx__hitl-...`): the run itself looks at it.

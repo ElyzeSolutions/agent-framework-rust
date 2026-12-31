@@ -1,0 +1,24 @@
+[[exclude]]
+reason = "The tests are about the internal runner context of Python, which takes the place of the one of the workflow. In Rust a step runs one executor through `Executor::run`, with a new context each time."
+tests = [
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_runner_context_implements_current_protocol",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_send_message_captures_message",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_send_multiple_messages_groups_by_source",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_drain_messages_clears_messages",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_has_messages_returns_correct_status",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_add_event_queues_event",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_drain_events_clears_queue",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_has_events_returns_correct_status",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_next_event_waits_for_event",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_has_checkpointing_returns_false",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_is_streaming_returns_false_by_default",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_set_streaming",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_runtime_tools_can_be_set_and_cleared",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_set_workflow_id",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_reset_for_new_run_clears_state",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_create_checkpoint_raises_not_implemented",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_build_checkpoint_raises_not_implemented",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_cancel_request_info_events_removes_selected_requests",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_load_checkpoint_raises_not_implemented",
+  "azurefunctions/tests/test_func_utils.py::TestCapturingRunnerContext::test_apply_checkpoint_raises_not_implemented",
+]

@@ -1,12 +1,16 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use agent_framework_azurefunctions::{AgentOptions, AppSettings, Configure, FunctionApp};
+use agent_framework_azurefunctions::{
+    AgentOptions, AppSettings, Configure, FunctionApp, WorkflowOptions,
+};
 use agent_framework_core::BoxFuture;
 use agent_framework_durable::worker::{EntityCall, EntityHandler, EntityReply, Fault};
 use agent_framework_durable::{Retention, StateBudget};
+use agent_framework_workflows::Workflow;
 
 use crate::host::{Echo, app_with, functions};
+use crate::stage::{chain, echoing, inside, made, node, single};
 
 fn settings(configure: Configure) -> AppSettings {
     AppSettings {
@@ -102,4 +106,76 @@ fn test_function_setup_failure_does_not_record_agent_metadata() {
 
     assert_eq!(app.agents().count(), 0);
     assert_eq!(functions(&app, "httpTrigger"), ["health_check"]);
+}
+
+/// A workflow with an agent, and with an agent in the workflow inside.
+fn nested() -> Workflow {
+    let inner = single("inner", &node("node0", "inneragent"));
+    let steps = [node("node0", "outeragent"), inside("node1", &inner)];
+    chain("outer", &steps)
+}
+
+/// Each agent once, although a program can make its durable form more than one time.
+fn names(seen: &Seen) -> Vec<String> {
+    let mut names = seen.lock().unwrap().clone();
+    names.sort();
+    names.dedup();
+    names
+}
+
+#[test]
+fn test_workflow_defaults_apply_to_nested_agents_not_standalone_agents() {
+    let (of_app, of_workflows) = (Seen::default(), Seen::default());
+    let settings = AppSettings {
+        workflow_agents: Some(noting(&of_workflows)),
+        ..settings(noting(&of_app))
+    };
+    let mut app = app_with(settings, [Echo::named("standalone")]);
+
+    app.add_workflow(made(nested())).unwrap();
+
+    assert_eq!(names(&of_app), ["standalone"]);
+    assert_eq!(names(&of_workflows), ["inner-node0", "outer-node0"]);
+}
+
+#[test]
+fn test_per_workflow_overrides_apply_to_all_new_nested_agents() {
+    let (of_workflows, own) = (Seen::default(), Seen::default());
+    let settings = AppSettings {
+        workflow_agents: Some(noting(&of_workflows)),
+        ..AppSettings::default()
+    };
+    let mut app = app_with(settings, []);
+    let options = WorkflowOptions {
+        configure: Some(noting(&own)),
+        ..WorkflowOptions::default()
+    };
+
+    app.add_workflow_with(made(nested()), options).unwrap();
+    let other = single("inherited", &node("node0", "other"));
+    app.add_workflow(made(other)).unwrap();
+
+    assert_eq!(app.workflows().count(), 2);
+    assert_eq!(names(&own), ["inner-node0", "outer-node0"]);
+    assert_eq!(names(&of_workflows), ["inherited-node0"]);
+}
+
+/// A workflow with a wrong name changes nothing in the app, also not with an agent that is right.
+#[test]
+fn test_constructor_keeps_name_validation_before_workflow_traversal() {
+    for wrong in ["", "invalid name"] {
+        let seen = Seen::default();
+        let mut app = app_with(settings(noting(&seen)), []);
+        app.add_workflow(made(echoing("valid")())).unwrap();
+        let before = functions(&app, "activityTrigger");
+
+        let workflow = move || Ok(single(wrong, &node("chat", "invalid")));
+        let error = app.add_workflow(workflow).unwrap_err().to_string();
+
+        assert!(error.to_lowercase().contains("workflow name"), "{error}");
+        assert_eq!(names(&seen), [""; 0]);
+        assert_eq!(app.workflows().collect::<Vec<_>>(), ["valid"]);
+        assert_eq!(functions(&app, "activityTrigger"), before);
+        assert_eq!(functions(&app, "entityTrigger"), [""; 0]);
+    }
 }

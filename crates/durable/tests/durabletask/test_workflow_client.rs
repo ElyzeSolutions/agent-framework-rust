@@ -5,6 +5,7 @@ use std::time::Duration;
 use agent_framework_core::types::ErrorKind;
 use agent_framework_durable::backend::{RunFailure, RunPhase};
 use agent_framework_durable::client::Polling;
+use agent_framework_durable::names::answer_event_name;
 use agent_framework_durable::{AddressVersion, WorkflowClient};
 use serde_json::{Value, json};
 
@@ -475,7 +476,7 @@ mod test_run_workflow {
 }
 
 mod test_subworkflow_hitl {
-    use super::{Board, Value, child, json, open, orders};
+    use super::{Board, Value, answer_event_name, child, json, open, orders};
 
     fn waiting(request: &str) -> Value {
         json!({"state": "waiting_for_human_input", "pending_requests": [open(request, "inner")]})
@@ -635,7 +636,7 @@ mod test_subworkflow_hitl {
             orders(&board).answer("parent", id, true).await.unwrap();
             assert_eq!(
                 board.raised(),
-                [("parent".to_owned(), id.to_owned(), json!(true))]
+                [("parent".to_owned(), answer_event_name(id), json!(true))]
             );
         }
     }

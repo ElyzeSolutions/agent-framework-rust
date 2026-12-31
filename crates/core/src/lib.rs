@@ -54,7 +54,7 @@ pub use options::{
 pub use progress::{Progress, ProgressReader};
 pub use provider::{
     Checkpoint, ContextProvider, FinishedTurn, History, HistoryBudget, HistoryStore, LoadedHistory,
-    SaveContext, Turn, stored_json,
+    MessageFilter, SaveContext, Turn, stored_json,
 };
 pub use run::{
     CallPurpose, FinalReason, MessageSource, ModelCallInfo, PartialRun, RunControl, RunLimits,

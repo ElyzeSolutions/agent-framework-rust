@@ -3,7 +3,7 @@ new = [
   # anthropic: `max_tokens` from the default options of an agent is in the body of its request. Python tests only an option of one call.
   "Extensions/AnthropicBetaServiceExtensionsTests.cs::AnthropicBetaServiceExtensionsTests::CreateAIAgent_WithExplicitMaxTokens_UsesProvidedValueAsync",
   "Extensions/AnthropicClientExtensionsTests.cs::AnthropicClientExtensionsTests::CreateAIAgent_WithExplicitMaxTokens_UsesProvidedValueAsync",
-  # tracing: a whole run marks the Anthropic bit of the feature mask (55 in .NET). This needs the mask of used features.
+  # tracing: a whole run marks the Anthropic bit of the feature mask (55 in .NET, 57 in Python and here).
   "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::NonStreamingExecution_MarksAnthropicFeatureUsageAsync",
   # tracing: a stream that nobody reads sends no request and marks nothing. The first read sends exactly one request and marks the Anthropic bit.
   "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::StreamingExecution_IsColdAndMarksAnthropicFeatureUsageAsync",

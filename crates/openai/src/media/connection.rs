@@ -207,5 +207,5 @@ pub(super) fn part(id: &str) -> Result<String> {
     if id.bytes().all(|byte| byte == b'.') {
         return Err(wrong("An id cannot have only dots."));
     }
-    Ok(crate::client::encoded(id))
+    Ok(agent_framework_transport::encoded(id))
 }

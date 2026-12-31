@@ -1,0 +1,26 @@
+[[exclude]]
+reason = "Python guesses from the form of a plain dictionary whether its values are for all agents or for single ones, with a special key for a mix. In Rust the type of the values says it."
+tests = [
+    "core/tests/workflow/test_workflow_kwargs.py::test_legacy_kwargs_file_checkpoint_remains_readable",
+    "core/tests/workflow/test_workflow_kwargs.py::test_non_mapping_parent_executor_kwargs_do_not_become_child_globals",
+    "core/tests/workflow/test_workflow_kwargs.py::test_legacy_mixed_global_survives_parent_key_filtering",
+    "core/tests/workflow/test_workflow_kwargs.py::test_legacy_mixed_kwargs_route_through_subworkflow",
+    "core/tests/workflow/test_workflow_kwargs.py::test_invocation_kwargs_compatibility_boundaries",
+    "core/tests/workflow/test_workflow_kwargs.py::test_plain_agent_name_key_remains_global_with_explicit_executor_id",
+]
+
+[[exclude]]
+reason = "Python has one set of values for functions and one for the client. The Rust version has one set for a run, and the tests of the function values cover it."
+tests = [
+    "core/tests/workflow/test_workflow_kwargs.py::test_function_and_client_kwargs_together",
+    "core/tests/workflow/test_workflow_kwargs.py::test_global_client_kwargs_flow_to_all_agents",
+    "core/tests/workflow/test_workflow_kwargs.py::test_per_executor_client_kwargs_routes_correctly",
+    "core/tests/workflow/test_workflow_kwargs.py::test_global_and_per_executor_client_kwargs_are_merged",
+    "core/tests/workflow/test_workflow_kwargs.py::test_empty_client_kwargs_clears_previous",
+]
+
+[[exclude]]
+reason = "The compiler checks the signature of the run method of an agent."
+tests = [
+    "core/tests/workflow/test_workflow_kwargs.py::test_workflow_tools_do_not_break_exact_supports_agent_run_signature",
+]

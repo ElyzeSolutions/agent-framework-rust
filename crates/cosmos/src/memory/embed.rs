@@ -1,23 +1,23 @@
 //! Vectors for a search by meaning.
 
-use std::error::Error as StdError;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_core::BoxFuture;
+use agent_framework_core::embedding::{EmbeddingClientExt as _, EmbeddingOptions, Vector};
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_transport::{HttpTransport, Transport, TransportRequest};
-use http::header::{AUTHORIZATION, CONTENT_TYPE};
-use http::{HeaderValue, Method, Uri};
-use serde::Deserialize;
-use serde_json::json;
+use agent_framework_core::{BoxFuture, Environment};
+use agent_framework_openai::client::AZURE_SCOPE;
+use agent_framework_openai::embeddings::OpenAiEmbeddingClient;
+use agent_framework_transport::{
+    HttpTransport, Login, ScopedToken, Transport, TransportError, TransportRequest,
+    TransportResponse,
+};
+use http::{HeaderMap, Uri};
 
 use crate::TokenCredential;
 
-const MODEL_SCOPE: &str = "https://cognitiveservices.azure.com/.default";
 /// The models take 8191 tokens, and no token is shorter than one byte.
 const LONGEST_TEXT: usize = 8_000;
-const LONGEST_ANSWER: usize = 4 * 1024 * 1024;
 const TIME_LIMIT: Duration = Duration::from_secs(30);
 
 /// Makes a vector from a text. The memories in the container must have vectors of the same model.
@@ -29,19 +29,25 @@ pub trait Embedder: Send + Sync {
 /// Makes vectors with a deployment in Microsoft Foundry.
 pub struct FoundryEmbedder {
     transport: Arc<dyn Transport>,
-    credential: Arc<dyn TokenCredential>,
     model: String,
     dimensions: u32,
 }
 
-#[derive(Deserialize)]
-struct Answer {
-    data: Vec<Vector>,
-}
+/// The API of OpenAI at a resource.
+struct OpenAiFolder(Arc<dyn Transport>);
 
-#[derive(Deserialize)]
-struct Vector {
-    embedding: Vec<f32>,
+impl Transport for OpenAiFolder {
+    fn send(
+        &self,
+        mut request: TransportRequest,
+    ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
+        request.path = format!("openai/v1/{}", request.path);
+        self.0.send(request)
+    }
+
+    fn server_address(&self) -> Option<&str> {
+        self.0.server_address()
+    }
 }
 
 impl FoundryEmbedder {
@@ -74,9 +80,11 @@ impl FoundryEmbedder {
         model: impl Into<String>,
         credential: Arc<dyn TokenCredential>,
     ) -> Self {
+        let folder = Arc::new(OpenAiFolder(transport));
+        let token = ScopedToken::new(credential, AZURE_SCOPE);
+        let login = Login::new(folder, HeaderMap::new()).with_token(Arc::new(token));
         Self {
-            transport,
-            credential,
+            transport: Arc::new(login),
             model: model.into(),
             dimensions: super::containers::DIMENSIONS,
         }
@@ -89,36 +97,26 @@ impl FoundryEmbedder {
         self
     }
 
-    async fn ask(&self, text: &str) -> Result<Vec<f32>, Box<dyn StdError + Send + Sync>> {
+    async fn ask(&self, text: &str) -> Result<Vec<f32>> {
         let text = text
             .get(..text.floor_char_boundary(LONGEST_TEXT))
             .unwrap_or(text);
-        let body = json!({ "model": self.model, "input": [text], "dimensions": self.dimensions });
-        let body = body.to_string();
-        let mut request = TransportRequest::new(Method::POST, "openai/v1/embeddings", body);
-        let token = self.credential.token(MODEL_SCOPE).await?;
-        let mut token = HeaderValue::from_str(&format!("Bearer {token}"))?;
-        token.set_sensitive(true);
-        request.headers.insert(AUTHORIZATION, token);
-        let json = HeaderValue::from_static("application/json");
-        request.headers.insert(CONTENT_TYPE, json);
-        let answer = self.transport.send(request).await?;
-        if !answer.status.is_success() {
-            return Err(format!(
-                "The model service answered with the status {}.",
-                answer.status
-            )
-            .into());
+        // The transport knows the service and the login, so no variable of the process counts.
+        let client = OpenAiEmbeddingClient::builder()
+            .other_service("azure.ai.openai", "")
+            .environment(Environment::empty())
+            .transport(Arc::clone(&self.transport))
+            .model(self.model.as_str())
+            .build()?;
+        let dimensions = usize::try_from(self.dimensions).unwrap_or(usize::MAX);
+        let options = EmbeddingOptions::new().dimensions(dimensions);
+        match client.embed_vector(text, &options).await? {
+            Vector::F32(vector) if !vector.is_empty() => Ok(vector),
+            _ => Err(Error::new(
+                ErrorKind::IntegrationInvalidResponse,
+                "The model service gave no vector.",
+            )),
         }
-        let answer: Answer = serde_json::from_slice(&answer.body.read(LONGEST_ANSWER).await?)?;
-        let first = answer
-            .data
-            .into_iter()
-            .next()
-            .map(|vector| vector.embedding);
-        first
-            .filter(|vector| !vector.is_empty())
-            .ok_or_else(|| "The model service gave no vector.".into())
     }
 }
 

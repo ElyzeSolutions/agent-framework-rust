@@ -13,7 +13,6 @@ mod events;
 mod frames;
 mod json;
 mod results;
-mod sse;
 mod stream;
 mod usage;
 mod whole;

@@ -8,6 +8,9 @@ use agent_framework_types::{Error, Result};
 
 use crate::stream::or_stopped;
 
+/// The reason of a stream that its reader closed.
+const CLOSED: &str = "closed by the reader";
+
 /// Why somebody stopped a run. The program chooses the text.
 #[derive(Debug, Clone)]
 pub struct StopReason {
@@ -20,6 +23,16 @@ impl StopReason {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.text
+    }
+
+    /// The reader of a stream closed it. That is a normal end: the reader had enough.
+    #[must_use]
+    pub fn is_closed(&self) -> bool {
+        self.error.is_none() && *self.text == *CLOSED
+    }
+
+    pub(crate) fn closed() -> Self {
+        CLOSED.into()
     }
 
     /// The error that stopped the work, for example of a layer around a stream. There is none when a person or a program stopped it.

@@ -40,7 +40,10 @@ fn check_content_filter(message: &str) {
         assert_eq!(filter.code.as_str(), expected);
         let cause: &ServiceError = error.downcast_ref().unwrap();
         assert_eq!(cause.message.as_deref(), Some(message));
-        assert_eq!(cause.body, details);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&cause.body).unwrap(),
+            details
+        );
     }
 }
 
@@ -117,7 +120,7 @@ fn test_streaming_error_event_preserves_provider_details() {
                     Some("The response stream failed.")
                 );
                 assert_eq!(cause.param.as_deref(), param);
-                assert_eq!(cause.body, event);
+                assert_eq!(serde_json::from_slice::<Value>(&cause.body).unwrap(), event);
             }
         }
     }

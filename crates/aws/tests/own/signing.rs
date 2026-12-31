@@ -2,12 +2,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use agent_framework_aws::{
-    CredentialError, CredentialSource, Credentials, EnvironmentCredentials, Login, SigningTransport,
+    CredentialError, CredentialSource, Credentials, EnvironmentCredentials, Login, Profile,
+    SigningTransport, UsualCredentials, credentials_from,
 };
 use agent_framework_core::{Clock, Environment, Settings};
 use agent_framework_transport::{
     Body, BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest,
-    TransportResponse,
+    TransportResponse, http_date, short_time,
 };
 use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use serde_json::Value;
@@ -236,4 +237,159 @@ fn an_address_that_is_no_server_is_refused() {
         let made = SigningTransport::new(inner, address, "us-east-1", login(keys()));
         assert!(made.is_err(), "{address}");
     }
+}
+
+/// The keys of the environment win, and half a key there is an error.
+#[tokio::test]
+async fn the_usual_keys_come_from_the_environment_or_from_a_profile() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("keys");
+    let text =
+        "[work]\naws_access_key_id=file\naws_secret_access_key=private\naws_session_token=token\n";
+    std::fs::write(&file, text).unwrap();
+    let find = async |variables: &[(&str, &str)]| {
+        let start = Environment::empty()
+            .with("AWS_PROFILE", "work")
+            .with("AWS_SHARED_CREDENTIALS_FILE", file.to_str().unwrap());
+        let environment = variables
+            .iter()
+            .fold(start, |all, (name, value)| all.with(*name, *value));
+        let settings = Settings::new("BEDROCK_").with_environment(environment);
+        let profile = Profile::find(None, &settings);
+        UsualCredentials::new(&settings, profile)
+            .credentials()
+            .await
+    };
+    let found = find(&[]).await.unwrap();
+    assert_eq!(found.access_key_id, "file");
+    assert_eq!(found.session_token.unwrap().expose(), "token");
+    let id = ("AWS_ACCESS_KEY_ID", "environment");
+    let found = find(&[id, ("AWS_SECRET_ACCESS_KEY", "x")]).await.unwrap();
+    assert_eq!(found.access_key_id, "environment");
+    assert!(found.session_token.is_none());
+    let error = find(&[id]).await.unwrap_err().to_string();
+    assert!(error.contains("AWS_SECRET_ACCESS_KEY"), "{error}");
+    let error = find(&[("AWS_PROFILE", "other")]).await.unwrap_err();
+    let error = error.to_string();
+    assert!(
+        error.contains("AWS_ACCESS_KEY_ID") && error.contains("'other'"),
+        "{error}"
+    );
+}
+
+#[tokio::test]
+async fn an_async_function_can_give_the_keys() {
+    let source = credentials_from(async || Ok(keys()));
+    assert_eq!(
+        source.credentials().await.unwrap().access_key_id,
+        "AKIDEXAMPLE"
+    );
+}
+
+const NOW: u64 = 1_798_678_923;
+
+/// A service that refuses a signature of another time than its own.
+#[derive(Clone)]
+struct Strict {
+    seen: Arc<Mutex<Vec<String>>>,
+    now: u64,
+    code: Option<&'static str>,
+    /// It refuses each request.
+    is_closed: bool,
+}
+
+impl Strict {
+    fn new(now: u64, code: Option<&'static str>) -> Self {
+        Self {
+            seen: Arc::default(),
+            now,
+            code,
+            is_closed: false,
+        }
+    }
+
+    fn count(&self) -> usize {
+        self.seen.lock().unwrap().len()
+    }
+}
+
+impl Transport for Strict {
+    fn send(
+        &self,
+        request: TransportRequest,
+    ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
+        assert_eq!(request.body, "{}");
+        let time = request.headers["x-amz-date"].to_str().unwrap().to_owned();
+        let own = UNIX_EPOCH + Duration::from_secs(self.now);
+        let is_good = !self.is_closed && time == short_time(own);
+        self.seen.lock().unwrap().push(time);
+        let mut headers = HeaderMap::new();
+        headers.insert("date", http_date(own).parse().unwrap());
+        if let Some(code) = self.code.filter(|_| !is_good) {
+            headers.insert("x-amzn-errortype", HeaderValue::from_static(code));
+        }
+        let status = if is_good {
+            StatusCode::OK
+        } else {
+            StatusCode::FORBIDDEN
+        };
+        let answer = TransportResponse::new(status, headers, Body::full("{}"));
+        Box::pin(async { Ok(answer) })
+    }
+}
+
+async fn status(signer: &SigningTransport) -> StatusCode {
+    let request = TransportRequest::new(Method::POST, "model/a/converse", "{}");
+    signer.send(request).await.unwrap().status
+}
+
+fn strict(service: &Strict) -> SigningTransport {
+    let inner = Arc::new(service.clone());
+    let signer = SigningTransport::new(inner, "https://example.com", "us-east-1", login(keys()));
+    signer.unwrap().with_clock(At(NOW))
+}
+
+#[tokio::test]
+async fn a_wrong_clock_is_corrected_one_time() {
+    for code in [
+        Some("InvalidSignatureException:http://a"),
+        Some("RequestTimeTooSkewed"),
+        None,
+    ] {
+        for now in [NOW + 86_400, NOW - 3_600] {
+            let service = Strict::new(now, code);
+            let signer = strict(&service);
+            assert_eq!(status(&signer).await, StatusCode::OK);
+            assert_eq!(service.count(), 2);
+            // The next request has the right time at once.
+            assert_eq!(status(&signer).await, StatusCode::OK);
+            assert_eq!(service.count(), 3);
+        }
+    }
+}
+
+/// Another reason for a refusal is no reason to send a request two times.
+#[tokio::test]
+async fn a_refusal_for_another_reason_stays() {
+    let service = Strict::new(NOW + 86_400, Some("AccessDeniedException"));
+    assert_eq!(status(&strict(&service)).await, StatusCode::FORBIDDEN);
+    assert_eq!(service.count(), 1);
+    // The difference is small, so the key is wrong.
+    let service = Strict::new(NOW + 60, Some("InvalidSignatureException"));
+    assert_eq!(status(&strict(&service)).await, StatusCode::FORBIDDEN);
+    assert_eq!(service.count(), 1);
+}
+
+/// A service that is still not content says nothing about the clock. The next request starts with the time of this machine.
+#[tokio::test]
+async fn a_second_refusal_is_the_answer() {
+    let mut service = Strict::new(NOW + 86_400, None);
+    service.is_closed = true;
+    let signer = strict(&service);
+    for count in [2, 4] {
+        assert_eq!(status(&signer).await, StatusCode::FORBIDDEN);
+        assert_eq!(service.count(), count);
+    }
+    let seen = service.seen.lock().unwrap();
+    assert_eq!((&seen[0], &seen[1]), (&seen[2], &seen[3]));
 }

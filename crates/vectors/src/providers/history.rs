@@ -7,10 +7,12 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::transcript::{Origin, Transcript};
 use agent_framework_core::{
     BoxFuture, Clock, CompactionStrategy, HistoryStore, Session, SystemClock,
 };
+use agent_framework_transport::unix_nanos;
 use agent_framework_types::{Content, Error, ErrorKind, Message, Result};
 
 pub use record::ContentsFormat;
@@ -18,7 +20,6 @@ use record::{HistoryRecord, definition};
 pub use search::HistorySearch;
 
 use super::ready::Ready;
-use super::time::nanos;
 use crate::Vector;
 use crate::collection::{Collection, List, UpsertOptions, wrap};
 use crate::embedding::{EmbeddingClient, EmbeddingOptions};
@@ -219,7 +220,7 @@ impl VectorHistory {
             .await?;
         let known: HashMap<_, _> = known.iter().map(|record| (&record.id, record)).collect();
         // Each message gets its own time, so the order of the messages stays.
-        let times = nanos(inner.clock.wall())..;
+        let times = unix_nanos(inner.clock.wall())..;
         for (record, time) in records.iter_mut().zip(times) {
             record.modified_at = time;
             record.created_at = known.get(&record.id).map_or(time, |known| known.created_at);
@@ -260,6 +261,7 @@ impl HistoryStore for VectorHistory {
     }
 
     fn load<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Result<Vec<Message>>> {
+        mark_feature_used(features::VECTOR_STORE_HISTORY_PROVIDER);
         Box::pin(async move { self.compacted(self.messages(session).await?).await })
     }
 
@@ -268,6 +270,7 @@ impl HistoryStore for VectorHistory {
         session: &'a Session,
         messages: &'a [Message],
     ) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::VECTOR_STORE_HISTORY_PROVIDER);
         Box::pin(self.write(session, messages))
     }
 }

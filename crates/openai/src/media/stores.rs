@@ -19,7 +19,7 @@ use super::files::is_deleted;
 use super::pages::Pages;
 use crate::client::Api;
 use crate::response::json::Fields as _;
-use crate::response::lifecycle::utc;
+use agent_framework_transport::utc;
 
 /// The settings of the Vector Stores API. It has no model.
 static STORES: Api = Api {

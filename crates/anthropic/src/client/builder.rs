@@ -4,14 +4,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_core::telemetry::UserAgent;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{ClientInfo, Environment, Secret, Settings};
 use agent_framework_transport::{TokenCredential, Transport, TransportError};
 use http::HeaderMap;
 
-use super::credential::Key;
 use super::route::Route;
-use super::wire::{Login, Wire, add_product};
+use super::wire::{Key, Login, Wire};
 use super::{AnthropicClient, Inner, Service};
 
 /// Opens the connection to an address.
@@ -178,7 +178,7 @@ impl Common {
         let (transport, url) = if let Some(transport) = self.given.take() {
             (transport, None)
         } else {
-            add_product(&mut self.headers, sources);
+            UserAgent::new(sources).name_client(&mut self.headers);
             let connect = self.connector.take();
             let connect = connect.unwrap_or_else(|| Box::new(open(self.timeout)));
             let inner = connect(&found.address).map_err(not_open)?;

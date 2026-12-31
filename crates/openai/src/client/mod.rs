@@ -3,7 +3,6 @@
 mod api;
 mod builder;
 mod call;
-mod credential;
 mod send;
 mod settings;
 mod wire;
@@ -15,15 +14,13 @@ use agent_framework_core::types::Result;
 use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo};
 
 pub use agent_framework_core::Environment;
-pub use agent_framework_transport::{CredentialError, TokenCredential, token_from};
+pub use agent_framework_transport::{CredentialError, ExtraHeaders, TokenCredential, token_from};
 pub use builder::ClientBuilder;
-pub use credential::AZURE_SCOPE;
-pub use send::ExtraHeaders;
 pub use settings::Service;
+pub use wire::AZURE_SCOPE;
 
 pub(crate) use api::Api;
 pub(crate) use send::{EVENTS, JSON, Sender, describe, describe_call};
-pub(crate) use wire::encoded;
 
 use crate::request::{Dialect, OpenAi, RequestBody, ToolCache, Writer};
 use crate::response::AnswerHook;

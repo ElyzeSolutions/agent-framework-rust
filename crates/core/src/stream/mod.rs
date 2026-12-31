@@ -19,9 +19,6 @@ use crate::{BoxFuture, StopReason, StopToken};
 pub use emitter::Emitter;
 use emitter::{Live, Part};
 
-/// Why a stream stopped when its reader closed it.
-const CLOSED: &str = "closed by the reader";
-
 /// Updates `U`, and one final answer `F` at the end.
 ///
 /// ```no_run
@@ -227,7 +224,7 @@ impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {
     ///
     /// The source, a watch or a [`cleanup`](Self::cleanup) failed at the end.
     pub async fn close(&mut self) -> Result<()> {
-        self.stop_and_drain(CLOSED).await
+        self.stop_and_drain(StopReason::closed()).await
     }
 
     /// Ends the stream in order because a layer around it failed with this error. That error counts, not one of the cleanup.

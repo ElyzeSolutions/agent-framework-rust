@@ -1,0 +1,75 @@
+//! The number of each feature in the token of [`mark_feature_used`](super::mark_feature_used).
+//!
+//! The numbers are the ones of the list of Python, so one decoder can read both. A number never changes its meaning.
+
+macro_rules! features {
+    ($($(#[$doc:meta])* $name:ident = $number:literal, $id:literal;)*) => {
+        $($(#[$doc])* pub const $name: u8 = $number;)*
+
+        /// All features that this version can mark, with their names in the public list.
+        pub const ALL: &[(u8, &str)] = &[$(($name, $id)),*];
+    };
+}
+
+features! {
+    /// An agent of the framework ran.
+    AGENT = 0, "core.agent";
+    /// A program used the tools or the prompts of an MCP server.
+    MCP = 3, "core.mcp";
+    /// A provider for skills took part in a run.
+    SKILLS_PROVIDER = 6, "core.skills_provider";
+    /// A provider for file access took part in a run.
+    FILE_ACCESS_PROVIDER = 7, "core.file_access_provider";
+    /// The provider for compaction took part in a run.
+    COMPACTION_PROVIDER = 8, "core.compaction_provider";
+    /// The provider for a list of tasks took part in a run.
+    TODO_PROVIDER = 9, "core.todo_provider";
+    /// The provider for the mode of an agent took part in a run.
+    AGENT_MODE_PROVIDER = 10, "core.agent_mode_provider";
+    /// A history in the session was read or written.
+    IN_MEMORY_HISTORY_PROVIDER = 12, "core.in_memory_history_provider";
+    /// A history in files was read or written.
+    FILE_HISTORY_PROVIDER = 13, "core.file_history_provider";
+    /// Skills came from a folder.
+    FILE_SKILLS_SOURCE = 14, "core.file_skills_source";
+    /// Skills came from the program.
+    IN_MEMORY_SKILLS_SOURCE = 15, "core.in_memory_skills_source";
+    /// Skills came from an MCP server.
+    MCP_SKILLS_SOURCE = 16, "core.mcp_skills_source";
+    /// A session store was used.
+    SESSION_STORE = 17, "core.session_store";
+    /// A collection of a vector store was used.
+    VECTOR_STORES = 19, "core.vector_stores";
+    /// A history in a vector store was read or written.
+    VECTOR_STORE_HISTORY_PROVIDER = 20, "core.vector_store_history_provider";
+    /// A provider that searches a vector collection took part in a run.
+    VECTOR_COLLECTION_CONTEXT_PROVIDER = 21, "core.vector_collection_context_provider";
+    /// A client of `OpenAI` or Azure `OpenAI` sent a request.
+    OPENAI = 56, "openai";
+    /// A client of Anthropic sent a request.
+    ANTHROPIC = 57, "anthropic";
+    /// A client of Amazon Bedrock sent a request.
+    BEDROCK = 58, "bedrock";
+    /// A client of Gemini sent a request.
+    GEMINI = 59, "gemini";
+    /// A client of Mistral sent a request.
+    MISTRAL = 60, "mistral";
+    /// A client of Ollama sent a request.
+    OLLAMA = 61, "ollama";
+    /// A store in Azure Cosmos DB was used.
+    AZURE_COSMOS = 66, "azure_cosmos";
+    /// The provider of Azure Content Understanding took part in a run.
+    AZURE_CONTENTUNDERSTANDING = 67, "azure_contentunderstanding";
+    /// The memory of Mem0 took part in a run.
+    MEM0 = 69, "mem0";
+    /// The client of Microsoft Purview was used.
+    PURVIEW = 70, "purview";
+    /// A shell tool ran a command.
+    TOOLS_SHELL = 79, "tools.shell";
+    /// The memory in Azure Cosmos DB took part in a run.
+    AZURE_COSMOS_MEMORY = 82, "azure_cosmos_memory";
+    /// The client of NVIDIA sent a request.
+    NVIDIA = 89, "nvidia";
+    /// The client of Cohere sent a request.
+    COHERE = 90, "cohere";
+}

@@ -13,7 +13,6 @@ mod messages;
 mod msgpack;
 mod ready;
 mod text_search;
-mod time;
 
 pub use chat_memory::{ChatMemory, ChatMemoryBuilder, MemoryScope, MemoryScopes};
 pub use collection::{CollectionProvider, CollectionProviderBuilder};

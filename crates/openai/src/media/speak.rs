@@ -16,10 +16,10 @@ use super::connection::{Call, Connection, fields};
 use super::start::has_events;
 use super::{client, usage};
 use crate::client::Api;
-use crate::response::errors::failed;
+use crate::response::errors::{failed, read_error};
 use crate::response::json::Fields as _;
 use crate::response::stream::{self, End, ReadEvents};
-use crate::response::{Interrupted, RawJson, ServiceError};
+use crate::response::{Interrupted, RawJson};
 
 /// The settings of the Audio API for text to speech.
 static AUDIO: Api = Api {
@@ -195,7 +195,7 @@ impl ReadEvents for Parts {
                 self.end = End::Reached;
             }
             kind if kind == "error" || name == "error" || event.field("error").is_some() => {
-                return Err(failed(ServiceError::read(&event)));
+                return Err(failed(read_error(&event)));
             }
             _ => return Ok(None),
         }

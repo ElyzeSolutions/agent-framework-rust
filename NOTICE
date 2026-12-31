@@ -10,6 +10,8 @@ agent-framework
   Tag python-1.29.0, revision cfb601e
   Tag dotnet-1.29.0, revision 05e5fe8
   Copyright (c) Microsoft Corporation. MIT License, licenses/agent-framework.txt
+  Two Python programs are unchanged: runner.py and validator.py in
+  crates/tools/src/code_act/python
 
 dotnet/extensions, Microsoft.Extensions.AI
   https://github.com/dotnet/extensions

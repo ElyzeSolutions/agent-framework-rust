@@ -92,10 +92,19 @@ new = [
   "ChatCompletion/UseDelegateChatClientTests.cs::UseDelegateChatClientTests::GetStreamingResponseFunc_ContextPropagated",
   # tracing: without an exporter, a stream does not change the active span of the caller, between two updates and after the end.
   "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::Streaming_NoListeners_PreservesActivityCurrent",
-  # tracing: the model span has the request settings (temperature, top_p, top_k, max tokens, seed, stop, both penalties), the provider, the response id, the finish reason and the token counts under their standard names; messages only with the switch for sensitive data; unknown options never. Follow Python where .NET differs: the server address is the whole URL, and there is no time to the first piece. The Python tests never check the request settings.
+  # tracing: the model span has the request settings (temperature, top_p, top_k, max tokens, seed, stop, both penalties), the provider, the response id, the finish reason and the token counts under their standard names; messages only with the switch for sensitive data; unknown options never. The server address is the host, without the path and without a secret. Python writes the settings only on the span of the agent. The Python tests never check the request settings.
   "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::ExpectedInformationLogged_Async",
+  # tracing: a refused request ends its span as an error with the type of the error, whole and streamed. The text is only there with the switch for private data.
+  "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::ExceptionLogged_Async",
   # tracing: data in a message is a `blob` part with the bytes as plain base64, a link is a `uri` part, and `modality` is the first part of the media type. The Python test does not check the bytes. A hosted file has the general form of Python, and the case of the media type stays (.NET: small letters).
   "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::ContentParts_SerializedWithModality",
+  # tracing: a client that writes log lines: one at the start and one at the end, at level debug without content. With level trace and the switch for private data, they have the messages.
+  "ChatCompletion/LoggingChatClientTests.cs::LoggingChatClientTests::GetResponseAsync_LogsResponseInvocationAndCompletion",
+  # tracing: the same for a stream, with one more line for each part at level trace.
+  "ChatCompletion/LoggingChatClientTests.cs::LoggingChatClientTests::GetResponseStreamingStreamAsync_LogsUpdateReceived",
+  # tracing: a stream measures the time to the first piece and between two pieces. Python has no such metric.
+  "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::StreamingChunkMetrics_RecordedForStreamingCalls",
+  "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::StreamingChunkMetrics_NotRecordedForNonStreamingCalls",
   # tracing: the log lines of a tool call at level info never have the arguments or the result. They are only in the most detailed lines. Python does the same, but no Python test proves it.
   "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::FunctionInvocationsLogged",
   # agents: a Rust type as the format sends the schema, the name and the description of the type, reads the answer into the type, and does not change the messages of the caller. This extends the rule for typed runs in 05-agent-options.
@@ -269,7 +278,6 @@ new = [
 "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::SupportsMultipleFunctionCallsPerRequestAsync" = "core/tests/core/test_function_invocation_logic.py::test_terminate_loop_multiple_function_calls_one_terminates"
 "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::SupportsSingleFunctionCallPerRequestAsync" = "core/tests/core/test_function_invocation_logic.py::test_base_client_with_function_calling_resets"
 "ChatCompletion/FunctionInvokingChatClientTests.cs::FunctionInvokingChatClientTests::ToolMapNotRefreshedWhenToolsUnchanged" = "core/tests/core/test_function_invocation_logic.py::test_max_function_calls_none_means_unlimited"
-"ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::ExceptionLogged_Async" = "core/tests/core/test_observability.py::test_chat_client_observability_exception"
 "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::UnknownContentTypes_Ignored" = "core/tests/core/test_observability.py::test_to_otel_part_generic"
 "ChatCompletion/ReducingChatClientTests.cs::ReducingChatClientTests::GetResponseAsync_CallsReducerBeforeInnerClient" = "core/tests/core/test_clients.py::test_base_client_applies_compaction_before_streaming_inner_call"
 "ChatCompletion/UseDelegateChatClientTests.cs::UseDelegateChatClientTests::Shared_ContextPropagated" = "core/tests/core/test_middleware_with_chat.py::TestChatMiddleware::test_chat_middleware_can_modify_messages"
@@ -705,10 +713,8 @@ tests = [
 ]
 
 [[skip]]
-reason = "The test is about a client wrapper that writes each request and answer to the log. Python has no such wrapper; traces do this work."
+reason = "C# only: the builder leaves the logging client out when the program has no logger. In Rust a log line without a reader costs almost nothing."
 tests = [
-  "ChatCompletion/LoggingChatClientTests.cs::LoggingChatClientTests::GetResponseAsync_LogsResponseInvocationAndCompletion",
-  "ChatCompletion/LoggingChatClientTests.cs::LoggingChatClientTests::GetResponseStreamingStreamAsync_LogsUpdateReceived",
   "ChatCompletion/LoggingChatClientTests.cs::LoggingChatClientTests::UseLogging_AvoidsInjectingNopClient",
 ]
 
@@ -742,13 +748,6 @@ tests = [
   "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::AllOfficialOtelContentPartTypes_SerializedCorrectly",
   "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::ServerToolCallContentTypes_SerializedCorrectly",
   "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::McpServerToolApprovalContentTypes_SerializedCorrectly",
-]
-
-[[skip]]
-reason = "The test is about metrics for the time to the first piece and between two pieces of a stream. Python does not have these metrics."
-tests = [
-  "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::StreamingChunkMetrics_RecordedForStreamingCalls",
-  "ChatCompletion/OpenTelemetryChatClientTests.cs::OpenTelemetryChatClientTests::StreamingChunkMetrics_NotRecordedForNonStreamingCalls",
 ]
 
 [[skip]]

@@ -5,115 +5,50 @@
 //! [`Error::detail`](agent_framework_core::types::Error::detail).
 
 use std::collections::BTreeMap;
-use std::fmt;
-use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind};
+pub use agent_framework_transport::ServiceError;
 use agent_framework_transport::TransportError;
 use http::{HeaderMap, StatusCode};
 use serde_json::Value;
 
 use super::json::{Fields, is_said};
 
-/// The service refused a request or stopped an answer. It is the cause of the error of the framework.
-#[derive(Clone, Default)]
-#[non_exhaustive]
-pub struct ServiceError {
-    /// The status of the answer. `None` when the error came inside of an answer.
-    pub status: Option<StatusCode>,
-    /// The code, for example `context_length_exceeded`.
-    pub code: Option<String>,
-    /// The text of the service.
-    pub message: Option<String>,
-    /// The field of the request that the error is about.
-    pub param: Option<String>,
-    /// The headers of the answer.
-    pub headers: HeaderMap,
-    /// The error as the service sent it.
-    pub body: Value,
+/// How the text of an error inside of an answer starts.
+const STREAMING: &str = "OpenAI streaming error";
+
+/// Reads an event or a body with an error. The details are in the field `error`, or beside it.
+pub(crate) fn read_error(body: &Value) -> ServiceError {
+    let Some(error) = body.field("error").filter(|error| is_said(error)) else {
+        return error_of(body);
+    };
+    let (mut inner, outer) = (error_of(error), error_of(body));
+    inner.code = inner.code.or(outer.code);
+    inner.message = inner.message.or(outer.message);
+    inner.param = inner.param.or(outer.param);
+    inner
 }
 
-impl ServiceError {
-    /// The id of the request in the logs of the service.
-    #[must_use]
-    pub fn request_id(&self) -> Option<&str> {
-        request_id(&self.headers)
+/// Reads the error object of the service.
+pub(crate) fn error_of(error: &Value) -> ServiceError {
+    let code = error.field("code").map(|code| match code {
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    });
+    // Services with FastAPI say what is wrong in `detail`.
+    let message = error.filled("message").or_else(|| error.filled("detail"));
+    // A text is the page or the plain text of a gateway.
+    let text = error.as_str().unwrap_or_default().to_owned();
+    let mut cause = ServiceError::new(None, HeaderMap::new(), text)
+        .with_code(code)
+        .with_message(message.map(str::to_owned))
+        .with_param(error.name("param"))
+        .with_start(STREAMING);
+    if !error.is_string() && !error.is_null() {
+        cause.body = error.to_string().into();
     }
-
-    /// How long the service wants the caller to wait.
-    #[must_use]
-    pub fn retry_after(&self) -> Option<Duration> {
-        let number = |name| header(&self.headers, name)?.parse::<f64>().ok();
-        let seconds = number("retry-after-ms").map(|ms| ms / 1000.0);
-        Duration::try_from_secs_f64(seconds.or_else(|| number("retry-after"))?).ok()
-    }
-
-    /// Reads an event or a body with an error. The details are in the field `error`, or beside it.
-    pub(crate) fn read(body: &Value) -> Self {
-        let Some(error) = body.field("error").filter(|error| is_said(error)) else {
-            return Self::of(body);
-        };
-        let (inner, outer) = (Self::of(error), Self::of(body));
-        Self {
-            code: inner.code.or(outer.code),
-            message: inner.message.or(outer.message),
-            param: inner.param.or(outer.param),
-            ..inner
-        }
-    }
-
-    /// Reads the error object of the service.
-    pub(crate) fn of(error: &Value) -> Self {
-        let code = error.field("code").map(|code| match code {
-            Value::String(text) => text.clone(),
-            other => other.to_string(),
-        });
-        // Services with FastAPI say what is wrong in `detail`.
-        let message = error.filled("message").or_else(|| error.filled("detail"));
-        let message = message.map(str::to_owned);
-        let message = message.or_else(|| error.as_str().map(shortened));
-        Self {
-            code: code.filter(|code| !code.is_empty()),
-            message: message.filter(|text| !text.is_empty()),
-            param: error.name("param"),
-            body: error.clone(),
-            ..Self::default()
-        }
-    }
+    cause
 }
-
-impl fmt::Display for ServiceError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.status {
-            Some(status) => write!(f, "HTTP {}", status.as_u16())?,
-            None => f.write_str("OpenAI streaming error")?,
-        }
-        if let Some(code) = &self.code {
-            write!(f, ": {code}")?;
-        }
-        if let Some(message) = &self.message {
-            write!(f, ": {message}")?;
-        }
-        if let Some(param) = &self.param {
-            write!(f, " (parameter: {param})")?;
-        }
-        Ok(())
-    }
-}
-
-impl fmt::Debug for ServiceError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // A header can hold a cookie, and the body can repeat a part of the request.
-        f.debug_struct("ServiceError")
-            .field("status", &self.status)
-            .field("code", &self.code)
-            .field("message", &self.message)
-            .field("param", &self.param)
-            .finish_non_exhaustive()
-    }
-}
-
-impl std::error::Error for ServiceError {}
 
 /// The answer began and did not come to its end. It is a detail of the error.
 ///
@@ -248,15 +183,15 @@ impl ContentFilterError {
 /// [`ErrorKind::ChatClientContentFilter`], and the error has a [`ContentFilterError`] as a detail.
 #[must_use]
 pub fn service_error(status: StatusCode, headers: &HeaderMap, body: &[u8]) -> Error {
-    let cause = ServiceError {
-        status: Some(status),
-        headers: headers.clone(),
-        ..ServiceError::read(&body_value(body))
-    };
+    let body = body_value(body);
+    let mut cause = read_error(&body);
+    cause.status = Some(status);
+    cause.headers = headers.clone();
     if status == StatusCode::BAD_REQUEST && cause.code.as_deref() == Some("content_filter") {
         let message = format!("The service encountered a content error: {cause}");
+        let error = body.field("error").filter(|error| is_said(error));
         return Error::new(ErrorKind::ChatClientContentFilter, message)
-            .with_detail(ContentFilterError::read(&cause.body))
+            .with_detail(ContentFilterError::read(error.unwrap_or(&body)))
             .with_source(cause);
     }
     failed(cause)
@@ -271,14 +206,6 @@ pub(crate) fn body_value(body: &[u8]) -> Value {
             text => text.into(),
         }
     })
-}
-
-/// The start of a text. A page of a gateway is too long for a message; `ServiceError::body` has all of it.
-fn shortened(text: &str) -> String {
-    match text.char_indices().nth(500) {
-        Some((end, _)) => format!("{}...", text.get(..end).unwrap_or_default()),
-        None => text.to_owned(),
-    }
 }
 
 /// The error for a request without an answer.
@@ -315,19 +242,4 @@ pub(crate) fn interrupted(detail: Interrupted, cause: Option<TransportError>) ->
         Some(cause) => error.with_source(cause),
         None => error,
     }
-}
-
-pub(super) fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
-    let value = headers.get(name)?.to_str().ok()?.trim();
-    Some(value).filter(|value| !value.is_empty())
-}
-
-pub(super) fn request_id(headers: &HeaderMap) -> Option<&str> {
-    let names = [
-        "x-request-id",
-        "apim-request-id",
-        "x-ms-request-id",
-        "request-id",
-    ];
-    names.into_iter().find_map(|name| header(headers, name))
 }

@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "The compiler checks this: a workflow builder cannot be made without its first executor."
+tests = ["core/tests/workflow/test_workflow_builder.py::test_workflow_builder_without_start_executor_throws"]
+
+[[exclude]]
+reason = "The test reads a private field of the Python builder. The tests of the built workflow check the same choice."
+tests = ["core/tests/workflow/test_workflow_builder.py::test_with_output_from_returns_builder"]

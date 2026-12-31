@@ -211,3 +211,25 @@ async fn two_runs_at_once_keep_their_sessions_apart() {
         assert_eq!(context, Some(format!("context of {name}")));
     }
 }
+
+/// The same two headers as in the requests to a model.
+#[tokio::test]
+async fn a_request_names_the_framework() {
+    let server = Server::start(|got| {
+        let message = json!({"messageId": "m", "role": "ROLE_AGENT", "parts": [{"text": "Hello"}]});
+        let result = json!({"message": message});
+        Reply::json(&json!({"jsonrpc": "2.0", "id": got.body["id"], "result": result}))
+    })
+    .await;
+    let agent = A2AAgent::builder().name("a").url(&server.url);
+    let agent = agent.build().await.unwrap();
+    whole(&agent, RunRequest::new("Hi")).await;
+    let version = env!("CARGO_PKG_VERSION");
+    let head = &server.got()[0].head;
+    for line in [
+        format!("\r\nuser-agent: agent-framework-rust/{version}\r\n"),
+        format!("\r\nagent-framework-version: rust/{version}\r\n"),
+    ] {
+        assert!(head.contains(&line), "{head}");
+    }
+}

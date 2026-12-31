@@ -7,7 +7,7 @@ use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_core::{BoxFuture, Clock, SystemClock};
 use agent_framework_transport::{
     TokenCredential, Transport, TransportError, TransportErrorKind, TransportRequest,
-    TransportResponse,
+    TransportResponse, http_date,
 };
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -18,7 +18,6 @@ use percent_encoding::percent_decode_str;
 use sha2::Sha256;
 
 use super::path::encoded;
-use crate::time::http_date;
 
 /// The scope of a token for Azure Cosmos DB.
 pub const COSMOS_SCOPE: &str = "https://cosmos.azure.com/.default";

@@ -15,7 +15,7 @@ use super::choice::{contents, finish_reason, properties};
 use super::unknown::UnknownCalls;
 use super::{CompletionDialect, usage};
 use crate::request::calls::json_text;
-use crate::response::errors::{ServiceError, body_value, failed};
+use crate::response::errors::{body_value, error_of, failed, read_error};
 use crate::response::json::{Fields, RawJson, is_said};
 use crate::response::stream::{End, ReadEvents};
 use crate::response::{AnswerFacts, Interrupted};
@@ -72,7 +72,7 @@ impl Chunks {
 
     fn update(&mut self, body: &Body, json: RawJson) -> Result<Option<ChatResponseUpdate>> {
         if let Some(error) = body.error.as_ref().filter(|error| is_said(error)) {
-            return Err(failed(ServiceError::of(error)));
+            return Err(failed(error_of(error)));
         }
         self.events += 1;
         // One answer has one id. Some services send another one in each piece, and each would start a new message.
@@ -170,7 +170,7 @@ impl ReadEvents for Chunks {
     fn read(&mut self, json: &RawJson, name: &str) -> Result<Option<ChatResponseUpdate>> {
         if name == "error" {
             let body = body_value(json.as_bytes());
-            return Err(failed(ServiceError::read(&body)));
+            return Err(failed(read_error(&body)));
         }
         let read = |json: &RawJson| Ok((json.parse::<Body>()?, json.clone()));
         let (body, json) = json.tolerant(read)?;

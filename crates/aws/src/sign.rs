@@ -3,6 +3,7 @@
 use std::fmt::Write as _;
 use std::time::SystemTime;
 
+use agent_framework_transport::short_time;
 use hmac::digest::InvalidLength;
 use hmac::{Hmac, KeyInit as _, Mac as _};
 use http::header::{AUTHORIZATION, CONTENT_TYPE};
@@ -10,7 +11,6 @@ use http::{HeaderMap, HeaderValue, Method};
 use sha2::{Digest as _, Sha256};
 
 use crate::Credentials;
-use crate::date::stamp;
 
 const ALGORITHM: &str = "AWS4-HMAC-SHA256";
 
@@ -47,7 +47,7 @@ impl From<InvalidLength> for NotSigned {
 impl Signer<'_> {
     /// Adds the time, the token of the session and the signature to the headers.
     pub(crate) fn sign(&self, parts: &Parts<'_>, headers: &mut HeaderMap) -> Result<(), NotSigned> {
-        let time = stamp(self.time);
+        let time = short_time(self.time);
         let day = time.get(..8).unwrap_or_default();
         headers.insert("x-amz-date", value(&time)?);
         headers.remove("x-amz-security-token");

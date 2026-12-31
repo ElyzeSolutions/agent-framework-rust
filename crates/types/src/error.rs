@@ -68,6 +68,14 @@ pub enum ErrorKind {
     InvalidType,
     /// Reading or writing saved data failed.
     Storage,
+    /// A workflow cannot run, or is used in a wrong way.
+    Workflow,
+    /// The graph of a workflow has a mistake. It is found before the workflow runs.
+    WorkflowValidation,
+    /// A checkpoint cannot be saved, read or used for this workflow.
+    WorkflowCheckpoint,
+    /// A workflow still had messages after its last allowed round.
+    WorkflowConvergence,
     /// Somebody stopped the work.
     Cancelled,
     /// The work took longer than its limit.

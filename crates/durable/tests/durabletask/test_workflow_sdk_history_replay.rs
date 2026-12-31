@@ -178,3 +178,49 @@ async fn test_cold_sdk_replay_preserves_invalid_agent_approval_and_correction() 
         }
     }
 }
+
+/// An answer of a wrong type comes to the step, and the step says so. The question stays open, and the handler never runs.
+#[tokio::test]
+async fn test_generic_response_rejection_is_checkpointed_by_registered_activity() {
+    let typed = |notes: &Notes| {
+        let notes = notes.clone();
+        let gate = Executor::builder("gate")
+            .on(|_: String, ctx: Context<(), Vec<i64>>| {
+                ctx.ask_with_id::<String, Vec<i64>>("approval", "decision".to_owned());
+                async { Ok(()) }
+            })
+            .on_answer(
+                move |_: String, answer: Vec<i64>, ctx: Context<(), Vec<i64>>| {
+                    notes.add("handled");
+                    ctx.output(answer);
+                    async { Ok(()) }
+                },
+            );
+        single("typed", &gate.build().unwrap())
+    };
+    let notes = Notes::default();
+    let core = typed(&notes);
+    core.run("go".to_owned()).await.unwrap();
+    let wrong = core.resume().answer("approval", json!(["bad"]));
+    wrong.await.unwrap_err();
+
+    let kept = notes.clone();
+    let mut bench = Bench::new(move || typed(&kept));
+    let waiting = bench.run("typed", "root", json!("go")).await;
+    assert_eq!(waiting.requests(), ["approval"]);
+    let turn = bench.answer("root", "approval", json!(["bad"])).await;
+    let step = turn.only().clone();
+    let result = bench
+        .activity(step.name(), step.input().clone())
+        .await
+        .unwrap();
+    let text = result.to_string();
+    assert!(!text.contains("bad"), "{text}");
+    let turn = bench.go_on("root", turn).await;
+    assert_eq!((turn.requests(), notes.all().len()), (vec!["approval"], 0));
+    bench.same_after_restart("root", &turn).await;
+    let turn = bench.answer("root", "approval", json!([7])).await;
+    let end = bench.go_on("root", turn).await;
+    let output: Vec<i64> = end.outputs()[0].get().unwrap();
+    assert_eq!((output, notes.all().len()), (vec![7], 1));
+}

@@ -4,11 +4,11 @@ use std::collections::BTreeMap;
 
 use agent_framework_testkit::FakeClient;
 use agent_framework_workflows::{
-    AgentExecutorResponse, Context, DataValue, Executor, SubWorkflow, Workflow, WorkflowBuilder,
+    AgentExecutorResponse, Context, Executor, SubWorkflow, Workflow, WorkflowBuilder,
 };
 use serde_json::{Value, json};
 
-use crate::bench::{Bench, Notes, Todo, asker, child_completed, model, node, pass, single};
+use crate::bench::{Bench, Notes, Todo, asker, child_completed, model, node, pass, single, sink};
 use crate::boundary::{gives, texts};
 
 /// `start`, an inner workflow with the id `child`, and an executor that notes what it gets in which handler.
@@ -101,32 +101,77 @@ async fn invalid_child_collection_rejects_all_messages_and_controls_after_cold_r
 
 #[tokio::test]
 async fn valid_child_collection_routes_every_typed_value_in_order_after_cold_replay_async() {
-    let values = [
-        DataValue::new(BTreeMap::from([("a".to_owned(), "b".to_owned())])),
-        DataValue::new(0_i64),
-        DataValue::new("{}".to_owned()),
-        DataValue::new(String::new()),
-        DataValue::new(7_i64),
-        DataValue::new("null".to_owned()),
-    ];
     let notes = Notes::default();
-    let result = json!({
-        "__subworkflow_result__": true,
-        "outputs": values,
-        "progress": [],
+    let kept = notes.clone();
+    let values = [
+        "null",
+        "false",
+        "0",
+        "\"\"",
+        "\" \"",
+        r#"{"nested":[null,false,0,""]}"#,
+    ];
+    let mut bench = Bench::new(move || {
+        let run = move |_: String, ctx: Context<(), Value>| {
+            for value in values {
+                ctx.output(serde_json::from_str::<Value>(value).unwrap());
+            }
+            async { Ok(()) }
+        };
+        let typed = |_: String, ctx: Context<(), i64>| {
+            ctx.output(0);
+            async { Ok(()) }
+        };
+        let text = |_: String, ctx: Context<(), String>| {
+            ctx.output("{}".to_owned());
+            async { Ok(()) }
+        };
+        let start = pass("start");
+        let parts = [
+            Executor::function("a", typed).unwrap(),
+            Executor::function("b", text).unwrap(),
+            Executor::function("c", run).unwrap(),
+        ];
+        let build = WorkflowBuilder::new(&start)
+            .name("routing-child")
+            .output_from(&parts);
+        let child = build.fan_out(&start, &parts).build().unwrap();
+        let host = SubWorkflow::new("child-host", &child).build().unwrap();
+        let (number, text, value) = (kept.clone(), kept.clone(), kept.clone());
+        let successor = Executor::builder("successor")
+            .on(move |input: i64, _: Context| {
+                number.add(format!("number {input}"));
+                async { Ok(()) }
+            })
+            .on(move |input: String, _: Context| {
+                text.add(format!("text {input}"));
+                async { Ok(()) }
+            })
+            .on(move |input: Value, _: Context| {
+                value.add(format!("json {input}"));
+                async { Ok(()) }
+            });
+        let build = WorkflowBuilder::new(&host).name("routing-parent");
+        build
+            .edge(&host, &successor.build().unwrap())
+            .build()
+            .unwrap()
     });
-    let (bench, turn) = after(&result, &notes).await;
-    assert_eq!(turn.texts(), [""; 0]);
+    let turn = bench.run("routing-parent", "root", json!("seed")).await;
+    // As in Python, a JSON value counts as what it is: `0` is a number, and `""` is a text.
     let expected = [
-        r#"map:{"a":"b"}"#,
-        "number:0",
-        "text:{}",
-        "text:",
-        "number:7",
-        "text:null",
+        "number 0",
+        "text {}",
+        "json null",
+        "json false",
+        "number 0",
+        "text ",
+        "text  ",
+        r#"json {"nested":[null,false,0,""]}"#,
     ];
     assert_eq!(notes.all(), expected);
-    assert_eq!(bench.steps.len(), 1 + expected.len());
+    bench.same_after_restart("root", &turn).await;
+    assert_eq!(notes.all().len(), expected.len());
 }
 
 #[tokio::test]

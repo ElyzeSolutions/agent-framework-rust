@@ -70,9 +70,7 @@ pub(super) struct Progress {
     events: VecDeque<Value>,
     bytes: usize,
     dropped: usize,
-    requests: Vec<RequestInfo>,
-    /// The bytes of the requests.
-    asked: usize,
+    pub(super) requests: Vec<RequestInfo>,
     pub(super) inside: Inside,
 }
 
@@ -95,39 +93,42 @@ impl Progress {
         let event = serde_json::to_value(event).map_err(Error::other)?;
         self.bytes += size(&event);
         self.events.push_back(event);
-        self.trim();
-        Ok(())
-    }
-
-    /// Shows these open requests. A client needs them to go on, so events make room for them.
-    pub(super) fn ask(&mut self, requests: Vec<RequestInfo>) {
-        // Each request was JSON already when it came out of its step.
-        self.asked = size(&json!(requests));
-        self.requests = requests;
-        self.trim();
-    }
-
-    fn trim(&mut self) {
-        while self.bytes + self.asked > MOST_BYTES
+        while self.bytes > MOST_BYTES
             && let Some(old) = self.events.pop_front()
         {
             self.bytes = self.bytes.saturating_sub(size(&old));
             self.dropped += 1;
         }
+        Ok(())
+    }
+
+    /// How many of the oldest events have no room beside the open requests. A client needs the requests more.
+    fn hidden(&self, room: usize) -> usize {
+        let mut left = self.bytes;
+        let is_too_much = |event: &&Value| {
+            let is_too_much = left > room;
+            left = left.saturating_sub(size(event));
+            is_too_much
+        };
+        self.events.iter().take_while(is_too_much).count()
     }
 
     pub(super) fn to_json(&self) -> Value {
         let mut status = json!({ "state": self.phase });
         if let Value::Object(fields) = &mut status {
             let mut add = |name: &str, value: Value| fields.insert(name.to_owned(), value);
-            if self.dropped > 0 {
-                add("events_dropped", self.dropped.into());
-            }
+            // Each request was JSON already when it came out of its step.
+            let requests = json!(self.requests);
             if self.shows_events {
-                add("events", self.events.iter().cloned().collect());
+                let hidden = self.hidden(MOST_BYTES.saturating_sub(size(&requests)));
+                if self.dropped + hidden > 0 {
+                    add("events_dropped", (self.dropped + hidden).into());
+                }
+                let events = self.events.iter().skip(hidden);
+                add("events", events.cloned().collect());
             }
             if !self.requests.is_empty() {
-                add("pending_requests", json!(self.requests));
+                add("pending_requests", requests);
             }
             if !self.inside.is_empty() {
                 add("subworkflows", json!(self.inside));

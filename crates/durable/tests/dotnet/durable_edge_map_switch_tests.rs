@@ -70,13 +70,14 @@ async fn route_message_switch_with_sibling_direct_edge_delivers_to_selected_case
 
 #[tokio::test]
 async fn route_message_multiple_switches_from_same_source_honors_each_independently() {
-    let ran = route(4, |build, router| {
+    fn two(build: WorkflowBuilder, router: &Executor) -> WorkflowBuilder {
         let positive = when("positive", |number| number > 0);
         let switch = Switch::new().case(positive, sink("positive"));
         let build = build.switch(router, switch.otherwise(sink("not_positive")));
         parity(build, router)
-    });
-    assert_eq!(ran.await, ["positive", "even"]);
+    }
+    assert_eq!(route(4, two).await, ["positive", "even"]);
+    assert_eq!(route(-3, two).await, ["not_positive", "odd"]);
 }
 
 #[tokio::test]

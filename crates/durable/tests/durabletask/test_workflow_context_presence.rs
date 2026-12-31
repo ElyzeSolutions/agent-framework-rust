@@ -149,11 +149,16 @@ async fn check(shape: &str, payload: &Value) {
             assert_eq!(ids.len(), wire_ids(request).len());
         }
         assert_eq!((clients[0].calls(), clients[1].calls()), (2, 1));
-        // The engine never sends an open question for a permission to a model.
-        let expected = usize::from(shape != "approval");
+        // The engine never sends an open question for a permission to a model, and no result of a history without its call.
+        let is_new = |number: usize| match shape {
+            "approval" => false,
+            "result" | "items" => number == 0,
+            _ => true,
+        };
         for client in &clients {
-            for call in seen(client) {
+            for (number, call) in seen(client).iter().enumerate() {
                 let sources = call.iter().filter(|text| text.starts_with("tool:"));
+                let expected = usize::from(is_new(number));
                 assert_eq!(sources.count(), expected, "{payload} {call:?}");
             }
         }

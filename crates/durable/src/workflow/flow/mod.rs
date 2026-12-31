@@ -158,7 +158,7 @@ pub(super) async fn run(plan: Arc<Plan>, replay: Replay, start: Start) -> Result
     let result = result.await;
     let mut progress = progress.borrow_mut();
     // Nobody can answer a run that ended.
-    progress.ask(Vec::new());
+    progress.requests.clear();
     progress.inside.clear();
     progress.phase = match result {
         Ok(_) => WorkflowPhase::Completed,
@@ -250,7 +250,7 @@ impl<'a> Flow<'a> {
     /// Brings the status to the present state.
     fn show(&self, is_busy: bool) {
         let mut progress = self.progress.borrow_mut();
-        progress.ask(self.questions.shown());
+        progress.requests = self.questions.shown();
         progress.phase = if self.questions.is_empty() || is_busy {
             WorkflowPhase::Running
         } else {

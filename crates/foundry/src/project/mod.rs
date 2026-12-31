@@ -3,13 +3,13 @@
 mod builder;
 mod connector;
 mod rest;
-mod token;
 mod wire;
 
 use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Result, ShownUri};
+pub use agent_framework_transport::{AccessToken, CachedCredential, TokenSource};
 use agent_framework_transport::{Transport, encoded};
 use http::Method;
 use serde_json::Value;
@@ -18,7 +18,6 @@ pub use builder::FoundryProjectBuilder;
 pub(crate) use builder::{setting, settings, wrong};
 pub(crate) use connector::Connector;
 pub(crate) use rest::{call, exchange};
-pub use token::{AccessToken, CachedCredential, TokenSource};
 pub(crate) use wire::Route;
 
 /// The scope of a token for Foundry.

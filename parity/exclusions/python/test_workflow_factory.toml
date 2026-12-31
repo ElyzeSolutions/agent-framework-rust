@@ -1,0 +1,25 @@
+[[exclude]]
+reason = "Python objects can be shared, and the test counts how often a loop reads them. Rust values are not shared."
+tests = [
+  "declarative/tests/test_workflow_factory.py::TestWorkflowEnvironmentDiscovery::test_shared_containers_are_scanned_once",
+]
+
+[[exclude]]
+reason = "Python has a second list of functions that no action reads. Rust has the one list that actions use."
+tests = [
+  "declarative/tests/test_workflow_factory.py::TestWorkflowFactoryAgentRegistration::test_register_binding",
+  "declarative/tests/test_workflow_factory.py::TestWorkflowFactoryChaining::test_fluent_binding_registration",
+]
+
+[[exclude]]
+reason = "The Rust compiler refuses a tool that is no tool."
+tests = [
+  "declarative/tests/test_workflow_factory.py::TestWorkflowFactoryToolRegistration::test_register_tool_non_callable_raises",
+  "declarative/tests/test_workflow_factory.py::TestWorkflowFactoryToolRegistration::test_register_binding_non_callable_raises",
+]
+
+[[exclude]]
+reason = "Python marks new classes as experimental with a decorator that writes a warning. Rust has no such mark."
+tests = [
+  "declarative/tests/test_workflow_factory.py::TestWorkflowFactoryAgentCreation::test_workflow_without_agent_loading_emits_no_experimental_warning",
+]

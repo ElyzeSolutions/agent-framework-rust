@@ -3,7 +3,7 @@ use std::sync::Arc;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{AgentStream, RunRequest, StopToken};
 use agent_framework_hosting::{AgentState, Owner, RecentSessions, ShelfLimits};
-use agent_framework_testkit::{Act, ScriptedAgent, in_time};
+use agent_framework_testkit::{Act, ActingAgent, in_time};
 
 fn owner(name: &str) -> Owner {
     Owner::new(name).unwrap()
@@ -24,7 +24,7 @@ async fn run(state: &AgentState, name: &str, id: &str) -> Result<u64> {
 
 #[tokio::test]
 async fn the_same_id_of_another_owner_is_another_session() {
-    let agent = ScriptedAgent::saying("ok");
+    let agent = ActingAgent::saying("ok");
     let state = AgentState::new(agent.clone());
 
     assert_eq!(run(&state, "ana", "chat").await.unwrap(), 1);
@@ -45,7 +45,7 @@ async fn the_same_id_of_another_owner_is_another_session() {
 async fn two_agents_with_one_store_have_their_own_sessions() {
     let store = Arc::new(RecentSessions::default());
     let named =
-        |name: &str| ScriptedAgent::saying("ok").with_info(|info| info.name = Some(name.into()));
+        |name: &str| ActingAgent::saying("ok").with_info(|info| info.name = Some(name.into()));
     let first = AgentState::new(named("first")).sessions(Arc::<RecentSessions>::clone(&store) as _);
     let second =
         AgentState::new(named("second")).sessions(Arc::<RecentSessions>::clone(&store) as _);
@@ -57,7 +57,7 @@ async fn two_agents_with_one_store_have_their_own_sessions() {
 
 #[tokio::test]
 async fn runs_in_one_conversation_wait_for_each_other() {
-    let state = AgentState::new(ScriptedAgent::saying("ok"));
+    let state = AgentState::new(ActingAgent::saying("ok"));
 
     let runs = (0..20).map(|_| run(&state, "ana", "chat"));
     in_time(futures_util::future::join_all(runs)).await;
@@ -69,7 +69,7 @@ async fn runs_in_one_conversation_wait_for_each_other() {
 #[tokio::test]
 async fn a_failed_run_saves_its_session_too() {
     let error = Error::new(ErrorKind::Agent, "no");
-    let agent = ScriptedAgent::new(Act::Break(Vec::new(), error)).then(Act::say("ok"));
+    let agent = ActingAgent::new(Act::Break(Vec::new(), error)).then(Act::say("ok"));
     let state = AgentState::new(agent);
 
     assert_eq!(
@@ -81,7 +81,7 @@ async fn a_failed_run_saves_its_session_too() {
 
 #[tokio::test]
 async fn a_run_that_waits_for_its_turn_can_be_stopped() {
-    let state = AgentState::new(ScriptedAgent::saying("ok"));
+    let state = AgentState::new(ActingAgent::saying("ok"));
     let key = state.key(&owner("ana"), "chat").unwrap();
     let first = state.open(&key, &StopToken::new()).await.unwrap();
 
@@ -97,7 +97,7 @@ async fn a_run_that_waits_for_its_turn_can_be_stopped() {
 
 #[tokio::test]
 async fn a_known_session_is_not_made_and_can_get_another_key() {
-    let state = AgentState::new(ScriptedAgent::saying("ok"));
+    let state = AgentState::new(ActingAgent::saying("ok"));
     let ana = owner("ana");
     let (old, new) = (state.key(&ana, "a").unwrap(), state.key(&ana, "b").unwrap());
     let stop = StopToken::new();
@@ -121,7 +121,7 @@ async fn the_sessions_in_memory_have_a_limit() {
         idle: None,
     };
     let store = Arc::new(RecentSessions::new(limits));
-    let state = AgentState::new(ScriptedAgent::saying("ok"))
+    let state = AgentState::new(ActingAgent::saying("ok"))
         .sessions(Arc::<RecentSessions>::clone(&store) as _);
 
     for at in 0..10 {
@@ -141,7 +141,7 @@ async fn a_factory_that_failed_is_asked_again() {
         std::future::ready(if call == 0 {
             Err(Error::new(ErrorKind::Agent, "not yet"))
         } else {
-            Ok(ScriptedAgent::saying("ok"))
+            Ok(ActingAgent::saying("ok"))
         })
     });
 
@@ -151,7 +151,7 @@ async fn a_factory_that_failed_is_asked_again() {
 
 #[tokio::test]
 async fn a_branch_is_a_copy_and_many_can_begin_at_the_same_time() {
-    let state = AgentState::new(ScriptedAgent::saying("ok"));
+    let state = AgentState::new(ActingAgent::saying("ok"));
     let ana = owner("ana");
     let key = |id: &str| state.key(&ana, id).unwrap();
     let stop = StopToken::new();
@@ -176,7 +176,7 @@ async fn a_branch_is_a_copy_and_many_can_begin_at_the_same_time() {
 
 #[tokio::test]
 async fn a_forgotten_session_is_not_saved() {
-    let state = AgentState::new(ScriptedAgent::saying("ok"));
+    let state = AgentState::new(ActingAgent::saying("ok"));
     let key = state.key(&owner("ana"), "chat").unwrap();
     let stop = StopToken::new();
 

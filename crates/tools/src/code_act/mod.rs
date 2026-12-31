@@ -21,6 +21,7 @@ mod validator;
 
 pub use error::CodeActError;
 pub use function::{EXECUTE_CODE, code_function};
+pub(crate) use mounts::media_type;
 pub use mounts::{FileMount, MountMode};
 pub use options::{CodeActApproval, CodeActLimits, CodeActOptions, ValidationOptions};
 pub use provider::CodeActProvider;

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_agent::SessionStore;
 use agent_framework_hosting::AgentState;
-use agent_framework_testkit::{HttpReply, ScriptedAgent, in_time};
+use agent_framework_testkit::{ActingAgent, HttpReply, in_time};
 use http::Method;
 
 use crate::support::{Service, Trouble, key, session};
@@ -40,7 +40,7 @@ async fn with_azure_blob_session_store_cancelled_read_does_not_interrupt_shared_
 #[tokio::test]
 async fn with_azure_blob_session_store_registers_singleton_store() {
     let store: Arc<dyn SessionStore> = Arc::new(Service::new().store());
-    let state = AgentState::new(ScriptedAgent::saying("ok")).sessions(Arc::clone(&store));
+    let state = AgentState::new(ActingAgent::saying("ok")).sessions(Arc::clone(&store));
     assert!(Arc::ptr_eq(state.session_store(), &store));
     assert!(Arc::ptr_eq(state.clone().session_store(), &store));
 }

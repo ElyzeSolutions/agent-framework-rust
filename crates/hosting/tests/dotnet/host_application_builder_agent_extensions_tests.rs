@@ -2,12 +2,12 @@
 
 use agent_framework_core::AgentExt as _;
 use agent_framework_hosting::AgentState;
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 
 #[tokio::test]
 async fn add_chat_client_agent_with_explicit_or_keyed_client_resolves_scoped_agent_async() {
     let state = AgentState::from_factory_each_time("assistant", || {
-        let agent = ScriptedAgent::saying("Configured client response");
+        let agent = ActingAgent::saying("Configured client response");
         std::future::ready(Ok(agent.with_info(|info| {
             info.name = Some("assistant".into());
             info.description = Some("A scoped assistant.".into());

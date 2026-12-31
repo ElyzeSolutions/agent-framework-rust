@@ -6,7 +6,7 @@ use std::sync::Arc;
 use agent_framework_agent::SessionStore;
 use agent_framework_core::{AgentStream, RunRequest, StopToken};
 use agent_framework_hosting::{AgentState, Owner};
-use agent_framework_testkit::{Logs, ScriptedAgent};
+use agent_framework_testkit::{ActingAgent, Logs};
 use agent_framework_transport::ServiceError;
 use serde_json::Value;
 
@@ -216,7 +216,7 @@ async fn hosted_agent_through_test_server_persists_session_in_azurite_async() {
     let service = Service::new();
     for turn in 1..=2_u32 {
         // A new process for each turn.
-        let agent = ScriptedAgent::saying("ok").with_info(|info| info.name = Some("bot".into()));
+        let agent = ActingAgent::saying("ok").with_info(|info| info.name = Some("bot".into()));
         let state = AgentState::new(agent).sessions(Arc::new(service.store()));
         let key = state.key(&Owner::new("user-1").unwrap(), "chat").unwrap();
         let stop = StopToken::new();

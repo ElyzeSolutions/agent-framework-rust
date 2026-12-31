@@ -7,6 +7,7 @@
 //! - [`WorkflowAgent`]: a workflow that other parts use like an agent.
 //! - [`WorkflowDrawing`]: a workflow as a drawing.
 //! - [`FunctionWorkflow`]: the other way to write a workflow, as one async function with [`Step`]s.
+//! - `evaluation`, with the feature `evaluation`: scores the agents and the output of a workflow.
 //! - [`WorkflowData`]: what can travel. Plain JSON (`serde_json::Value`) can, too.
 
 mod agent;
@@ -15,6 +16,8 @@ mod board;
 mod checkpoint;
 mod data;
 mod drawing;
+#[cfg(feature = "evaluation")]
+pub mod evaluation;
 mod event;
 mod executor;
 mod function;
@@ -26,7 +29,9 @@ mod spans;
 mod state;
 mod workflow;
 
-pub use agent::{AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, RunValues};
+pub use agent::{
+    AgentContext, AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, AgentHost, RunValues,
+};
 pub use as_agent::{RequestInfoArguments, RunCheckpoints, WorkflowAgent, WorkflowAgentBuilder};
 pub use checkpoint::{
     CheckpointStorage, FileCheckpointStorage, InMemoryCheckpointStorage, WorkflowCheckpoint,

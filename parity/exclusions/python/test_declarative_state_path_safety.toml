@@ -1,0 +1,23 @@
+[[exclude]]
+reason = "Python can keep objects with attributes in the state, and must hide some of them. The Rust state holds only plain values."
+tests = [
+  "declarative/tests/test_declarative_state_path_safety.py::TestStateMemberAccess::test_rejects_existing_invalid_members",
+  "declarative/tests/test_declarative_state_path_safety.py::TestStateMemberAccess::test_rejects_before_reading_attribute",
+  "declarative/tests/test_declarative_state_path_safety.py::TestStateMemberAccess::test_mixed_dictionary_and_attribute_steps",
+  "declarative/tests/test_declarative_state_path_safety.py::TestStateMemberAccess::test_modern_projection_preserves_instance_data",
+  "declarative/tests/test_declarative_state_path_safety.py::TestGetRejectsInvalidPaths::test_warning_logged_on_rejected_attribute_segment",
+]
+
+[[exclude]]
+reason = "Python has two ways to calculate a formula and must not change from one to the other. Rust has one."
+tests = [
+  "declarative/tests/test_declarative_state_path_safety.py::TestStateMemberAccess::test_modern_engine_errors_do_not_fall_back",
+]
+
+[[exclude]]
+reason = "Python writes a temporary name into the state to calculate a function of its own. Rust calls the function directly."
+tests = [
+  "declarative/tests/test_declarative_state_path_safety.py::TestMessageTextPreprocessing::test_temporary_binding_avoids_existing_names",
+  "declarative/tests/test_declarative_state_path_safety.py::TestMessageTextPreprocessing::test_temporary_binding_avoids_formula_references",
+  "declarative/tests/test_declarative_state_path_safety.py::TestPowerFxStillWorks::test_message_text_eval_does_not_define_missing_symbol",
+]

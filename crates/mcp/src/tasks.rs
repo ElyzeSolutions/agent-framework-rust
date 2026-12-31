@@ -24,6 +24,9 @@ pub struct TaskOptions {
     pub min_interval: Duration,
     /// The longest time between two polls that a server may ask for.
     pub max_interval: Duration,
+    /// The longest time of one task, with the time for its questions. After it the task is cancelled and the call is an error. The
+    /// default is one hour.
+    pub max_time: Duration,
     /// Cancels the task on the server when this program stops to wait.
     pub cancel_on_stop: bool,
     /// The most polls in a row where the server waits for an answer and asks nothing new.
@@ -38,6 +41,7 @@ impl Default for TaskOptions {
             cancel_timeout: Duration::from_secs(5),
             min_interval: Duration::from_millis(10),
             max_interval: Duration::from_millis(u64::from(u32::MAX) - 1),
+            max_time: Duration::from_hours(1),
             cancel_on_stop: true,
             max_stuck_polls: 60,
             max_questions: 100,
@@ -67,6 +71,11 @@ impl TaskOptions {
         if !is_time(self.max_interval) {
             return Err(wrong_setting(
                 "max_interval must be between 1 millisecond and 49 days.",
+            ));
+        }
+        if !is_time(self.max_time) {
+            return Err(wrong_setting(
+                "max_time must be between 1 millisecond and 49 days.",
             ));
         }
         let (low, high) = self.range();
@@ -132,7 +141,7 @@ impl Drop for RemoteTask<'_> {
 
 /// Asks until the task ends. The first poll comes at once.
 ///
-/// Each request has the time limit `limit`.
+/// Each request has the time limit `limit`, and all together have the one of the options: a server can say `working` for ever.
 pub(crate) async fn follow(
     link: &Arc<dyn McpLink>,
     host: &dyn McpHost,
@@ -148,7 +157,10 @@ pub(crate) async fn follow(
         is_over: false,
         has_failed: false,
     };
-    let result = poll(&mut task, host, created, limit).await;
+    let longest = options.max_time;
+    let work = poll(&mut task, host, created, limit);
+    let result = tokio::time::timeout(longest, work).await;
+    let result = result.unwrap_or(Err(McpError::TaskTimedOut(longest)));
     task.has_failed = result.is_err();
     result
 }

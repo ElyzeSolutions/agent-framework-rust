@@ -1,5 +1,6 @@
 use agent_framework_core::types::JsonMap;
 use agent_framework_core::{BoxFuture, ToolContext};
+use agent_framework_tools::shell::parts::{Dialect, command_script};
 use agent_framework_tools::shell::{
     OutputLimits, ShellApproval, ShellFunction, ShellPolicy, shell_function,
 };
@@ -115,16 +116,10 @@ async fn test_local_shell_tool_as_function_returns_policy_errors() {
 
 #[test]
 fn test_local_shell_tool_resets_workdir_with_powershell_paths() {
-    let tool = tool(LocalShellOptions {
-        shell: Some(strings(&["/usr/bin/pwsh"]).into()),
-        workdir: Some("/it's here".into()),
-        ..persistent()
-    });
-    let command = tool.with_directory("Get-ChildItem");
-    assert_eq!(
-        command,
-        "Set-Location -LiteralPath '/it''s here'\nGet-ChildItem"
-    );
+    let script = command_script(Dialect::PowerShell, Some("/it's here"), "dir", "mark");
+    let go = "try { Microsoft.PowerShell.Management\\Set-Location -LiteralPath '/it''s here' -ErrorAction Stop; ";
+    let (_, rest) = script.split_once(go).unwrap();
+    assert!(rest.contains("Invoke-Expression"), "{script}");
 }
 
 #[test]

@@ -139,6 +139,20 @@ impl Agent for A2AAgent {
         stream.follow(&stop);
         stream
     }
+
+    // The conversation is in the service id of the session, and the agent has no middleware of its own. So there are no other keys.
+
+    fn provider_keys(&self) -> Vec<String> {
+        let providers = self.0.providers.iter();
+        providers.map(|provider| provider.id().to_owned()).collect()
+    }
+
+    fn history_keys(&self) -> Vec<String> {
+        let histories = self.0.providers.histories();
+        histories
+            .map(|history| history.store.id().to_owned())
+            .collect()
+    }
 }
 
 impl Endpoint<AgentContext> for A2AAgent {

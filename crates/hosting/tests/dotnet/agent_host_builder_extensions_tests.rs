@@ -5,12 +5,12 @@ use std::sync::Arc;
 use agent_framework_agent::{MemorySessionStore, SessionKey, SessionStore};
 use agent_framework_core::{Session, StopToken};
 use agent_framework_hosting::{AgentState, Owner};
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 
 #[tokio::test]
 async fn with_session_store_registers_configured_store_and_isolation_async() {
     let store: Arc<dyn SessionStore> = Arc::new(MemorySessionStore::new());
-    let agent = ScriptedAgent::saying("ok").with_info(|info| info.name = Some("test-agent".into()));
+    let agent = ActingAgent::saying("ok").with_info(|info| info.name = Some("test-agent".into()));
     let known = Session::with_id("known");
     let key = SessionKey::new("session-1").unwrap();
     let key = key.with("agent", "test-agent").unwrap();
@@ -28,7 +28,7 @@ async fn with_session_store_registers_configured_store_and_isolation_async() {
 #[tokio::test]
 async fn with_in_memory_session_store_restores_session_across_scopes_async() {
     let state = AgentState::from_factory_each_time("test-agent", || {
-        std::future::ready(Ok(ScriptedAgent::saying("ok")))
+        std::future::ready(Ok(ActingAgent::saying("ok")))
     });
     let key = state
         .key(&Owner::new("local-caller").unwrap(), "conversation")

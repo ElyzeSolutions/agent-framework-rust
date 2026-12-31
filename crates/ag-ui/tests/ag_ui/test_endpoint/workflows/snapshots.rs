@@ -57,8 +57,7 @@ fn contents(messages: &Value) -> Value {
 #[tokio::test]
 async fn test_endpoint_workflow_omitted_thread_snapshot_hydrates_by_reported_thread_id() {
     let store = Arc::new(MemorySnapshots::new());
-    let source =
-        AgUiWorkflow::new(flights()).shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+    let source = AgUiWorkflow::new(flights()).snapshots(Arc::<MemorySnapshots>::clone(&store));
     let endpoint = open_to(source, "tenant-a").build().unwrap();
     let thread = reported(&ask_endpoint(&endpoint, &user("Book me a flight")).await);
     let found = kept(&*store, "tenant-a", thread.as_str().unwrap()).await;

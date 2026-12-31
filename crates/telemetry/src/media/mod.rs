@@ -30,7 +30,7 @@ use crate::operation::Start;
 ///
 /// # fn build(generator: impl ImageGenerator + 'static) {
 /// let generator = Layers::<dyn ImageGenerator>::new(generator)
-///     .layer(|next| ObservedMedia::from_shared(next))
+///     .layer(|next| ObservedMedia::new(next))
 ///     .build();
 /// # }
 /// ```
@@ -39,7 +39,7 @@ pub struct ObservedMedia<C: ?Sized>(Arc<C>);
 impl<C: ?Sized> ObservedMedia<C> {
     /// Tells about this client. The answer is shared already, as a layer needs it.
     #[must_use]
-    pub fn from_shared(client: Arc<C>) -> Arc<Self> {
+    pub fn new(client: Arc<C>) -> Arc<Self> {
         Arc::new(Self(client))
     }
 }

@@ -90,6 +90,14 @@ macro_rules! pass_on {
                 (**self).keeps_state()
             }
 
+            fn own_state(&self) -> Option<&dyn OwnState> {
+                (**self).own_state()
+            }
+
+            fn setup(&self) -> Option<AgentSetup> {
+                (**self).setup()
+            }
+
             fn runs_middleware(&self) -> bool {
                 (**self).runs_middleware()
             }

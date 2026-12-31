@@ -81,8 +81,8 @@ fn assert_refused(served: Result<FoundryServer>) {
 fn register_hosted_agent_same_instance_from_another_protocol_reuses_the_first_registration() {
     let agent = agent("concierge");
     let sources = (
-        AgentSource::from_shared(Arc::clone(&agent)),
-        AgentSource::from_shared(agent),
+        AgentSource::new(Arc::clone(&agent)).unwrap(),
+        AgentSource::new(agent).unwrap(),
     );
     assert!(both(sources.0, sources.1).is_ok());
 }
@@ -107,13 +107,13 @@ fn register_hosted_agent_same_factory_and_lifetime_from_another_protocol_reuses_
 fn register_hosted_agent_different_instance_throws_and_keeps_the_first_registration() {
     let (first, second) = (agent("concierge"), agent("researcher"));
     assert_refused(both(
-        AgentSource::from_shared(first),
-        AgentSource::from_shared(second),
+        AgentSource::new(first).unwrap(),
+        AgentSource::new(second).unwrap(),
     ));
     // Two agents without an id can be two different ones.
     assert_refused(both(
-        AgentSource::from_shared(agent("")),
-        AgentSource::from_shared(agent("")),
+        AgentSource::new(agent("")).unwrap(),
+        AgentSource::new(agent("")).unwrap(),
     ));
     let server = FoundryServer::from(HostConfig::default());
     let server = server.serve_workflow("ProtocolA", &built::<RequestA>().with_id("orders"));
@@ -131,8 +131,8 @@ fn register_hosted_agent_different_factory_throws() {
 fn register_hosted_agent_instance_and_factory_throws() {
     let ready = agent("concierge");
     assert_refused(both(
-        AgentSource::from_shared(Arc::clone(&ready)),
+        AgentSource::new(Arc::clone(&ready)).unwrap(),
         made("concierge"),
     ));
-    assert_refused(both(made("concierge"), AgentSource::from_shared(ready)));
+    assert_refused(both(made("concierge"), AgentSource::new(ready).unwrap()));
 }

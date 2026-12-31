@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::Result;
-use agent_framework_core::{Clock, ResponseStream, StopToken};
+use agent_framework_core::{Clock, ResponseStream, StopToken, share};
 use agent_framework_workflows::{CheckpointStorage, Workflow};
 
 use crate::endpoint::EventSource;
@@ -119,13 +119,8 @@ impl AgUiWorkflow {
     }
 
     /// Keeps the conversations, so that a screen can show them again. It works only for requests with a scope.
-    pub fn snapshots(self, store: impl SnapshotStore + 'static) -> Self {
-        self.shared_snapshots(Arc::new(store))
-    }
-
-    /// The same with a store that the program also uses at another place.
-    pub fn shared_snapshots(mut self, store: Arc<dyn SnapshotStore>) -> Self {
-        self.snapshots = Some(store);
+    pub fn snapshots(mut self, store: impl SnapshotStore + 'static) -> Self {
+        self.snapshots = Some(share(store, |it| it));
         self
     }
 

@@ -94,6 +94,7 @@ impl Agent for ProvidedAgent {
         self.next.own_state()
     }
 
+    /// The providers around the agent are no histories, see [`ProvidedAgent::new`]. So this is all.
     fn setup(&self) -> Option<AgentSetup> {
         self.next.setup()
     }

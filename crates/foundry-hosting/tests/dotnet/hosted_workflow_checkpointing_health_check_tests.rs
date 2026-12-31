@@ -33,7 +33,7 @@ fn wrapped(agent: Arc<dyn Agent>) -> ProvidedAgent {
 async fn assert_refused(agent: ProvidedAgent) {
     let errors = [
         AgentSource::<()>::new(agent.clone()).err(),
-        serve(&AgentSource::from_shared(Arc::new(agent.clone()))).err(),
+        AgentSource::<()>::new(Arc::new(agent.clone())).err(),
         made(agent).await.err(),
     ];
     for error in errors {
@@ -72,6 +72,7 @@ async fn check_health_async_agent_that_does_not_run_a_workflow_is_passed_over_as
         .unwrap();
     let agent = wrapped(Arc::new(agent));
     assert!(AgentSource::<()>::new(agent.clone()).is_ok());
-    assert!(serve(&AgentSource::from_shared(Arc::new(agent.clone()))).is_ok());
+    let source = AgentSource::new(Arc::new(agent.clone())).unwrap();
+    assert!(serve(&source).is_ok());
     assert!(made(agent).await.is_ok());
 }

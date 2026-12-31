@@ -111,10 +111,6 @@ impl Agent for FoundryAgent {
         self.agent.runs_middleware()
     }
 
-    fn setup(&self) -> Option<AgentSetup> {
-        self.agent.setup()
-    }
-
     fn info(&self) -> &AgentInfo {
         self.agent.info()
     }
@@ -172,6 +168,10 @@ impl Agent for FoundryAgent {
 
     fn own_state(&self) -> Option<&dyn OwnState> {
         self.agent.own_state()
+    }
+
+    fn setup(&self) -> Option<AgentSetup> {
+        self.agent.setup()
     }
 
     fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {

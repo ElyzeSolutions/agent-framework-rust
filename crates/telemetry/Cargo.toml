@@ -17,7 +17,6 @@ include.workspace = true
 name = "agent_framework_telemetry"
 
 [features]
-default = ["media"]
 # Traces of the clients for images, speech, files and live sessions.
 media = ["dep:agent-framework-rust-media"]
 
@@ -29,9 +28,13 @@ serde_json.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+agent-framework-rust-telemetry = { path = ".", features = ["media"] }
 bytes.workspace = true
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-testkit = { path = "../testkit" }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

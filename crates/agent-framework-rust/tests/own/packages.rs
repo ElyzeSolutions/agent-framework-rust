@@ -18,6 +18,9 @@ const INNER: [&str; 11] = [
     "types",
 ];
 
+/// The crates that do not go to crates.io, and why. A new crate is public until it is here.
+const PRIVATE: [(&str, &str); 1] = [("testkit", "Only the tests of this repository use it.")];
+
 struct Package {
     folder: PathBuf,
     /// The name of the folder, written as in the name of a package.
@@ -25,11 +28,24 @@ struct Package {
     manifest: String,
 }
 
+impl Package {
+    fn is_private(&self) -> bool {
+        PRIVATE.iter().any(|(name, _)| *name == self.short_name)
+    }
+}
+
 /// All packages in `crates` that go to crates.io.
 fn packages() -> Vec<Package> {
+    all_packages()
+        .into_iter()
+        .filter(|package| !package.is_private())
+        .collect()
+}
+
+fn all_packages() -> Vec<Package> {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let folders = fs::read_dir(crates).unwrap().map(|entry| entry.unwrap());
-    let packages = folders.filter_map(|entry| {
+    let found = folders.filter_map(|entry| {
         let manifest = fs::read_to_string(entry.path().join("Cargo.toml")).ok()?;
         let short_name = entry.file_name().to_str()?.replace('_', "-");
         Some(Package {
@@ -38,9 +54,19 @@ fn packages() -> Vec<Package> {
             manifest,
         })
     });
-    packages
-        .filter(|package| !package.manifest.contains("\npublish = false\n"))
-        .collect()
+    found.collect()
+}
+
+#[test]
+fn only_a_crate_with_a_reason_stays_private() {
+    let packages = all_packages();
+    for package in &packages {
+        let is_private = package.manifest.contains("\npublish = false\n");
+        assert_eq!(is_private, package.is_private(), "{}", package.short_name);
+    }
+    for (name, _) in PRIVATE {
+        assert!(packages.iter().any(|package| package.short_name == name));
+    }
 }
 
 #[test]
@@ -77,6 +103,26 @@ fn each_package_has_what_crates_io_shows() {
         ] {
             let line = format!("\n{line}");
             assert!(package.manifest.contains(&line), "{name} has no{line}");
+        }
+    }
+}
+
+/// A crate only for a test may need this one, too. With a version, crates.io would want both before the other one. Without a version,
+/// Cargo leaves it out of the package.
+#[test]
+fn a_crate_only_for_a_test_has_no_version() {
+    for package in packages() {
+        let (_, tests) = package
+            .manifest
+            .split_once("\n[dev-dependencies]\n")
+            .unwrap_or_default();
+        let tests = tests.split("\n[").next().unwrap_or_default();
+        let ours = tests
+            .lines()
+            .filter(|line| line.starts_with("agent-framework-rust"));
+        for line in ours {
+            let is_path = line.contains(" = { path = ") && !line.contains("version = ");
+            assert!(is_path, "{}: {line}", package.short_name);
         }
     }
 }

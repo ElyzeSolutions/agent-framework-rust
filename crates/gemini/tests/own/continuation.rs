@@ -261,3 +261,12 @@ fn a_stream_without_an_event_is_an_error() {
     let error = send(&client_of(&service), hello(ChatOptions::default())).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::ChatClientInvalidResponse);
 }
+
+#[test]
+#[ignore = "finding 13"]
+fn eof_before_finish_cannot_confirm_a_tool_call() {
+    let call = middle(json!([{"functionCall":{"name":"send","args":{"n":1}}}]));
+    let service = Service::new([Answer::Events(vec![call], None)]);
+    let (_, end) = updates(&client_of(&service), hello(ChatOptions::default()));
+    assert!(end.is_err(), "{end:?}");
+}

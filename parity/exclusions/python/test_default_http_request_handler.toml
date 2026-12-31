@@ -1,0 +1,26 @@
+[[exclude]]
+reason = "The HTTP client of Python can have query parameters of its own. The client that Rust uses has none."
+tests = [
+  "declarative/tests/test_default_http_request_handler.py::TestRequestComposition::test_query_parameters_preserve_client_level_params",
+  "declarative/tests/test_default_http_request_handler.py::TestRawQueryPreservation::test_url_query_is_verbatim_even_when_client_params_are_set",
+  "declarative/tests/test_default_http_request_handler.py::TestRawQueryPreservation::test_client_param_applies_only_when_key_absent_from_both_sources",
+]
+
+[[exclude]]
+reason = "The test follows a redirect or a login inside of the Python HTTP client. In Rust the handler sees only the last response, and its own client follows no redirect."
+tests = [
+  "declarative/tests/test_default_http_request_handler.py::TestResponseBodyLimits::test_intermediate_response_is_limited_before_next_request",
+  "declarative/tests/test_default_http_request_handler.py::TestResponseBodyLimits::test_authentication_retry_retains_decoded_response",
+]
+
+[[exclude]]
+reason = "The type of the limit in Rust is a number above zero, so the compiler refuses a wrong one."
+tests = [
+  "declarative/tests/test_default_http_request_handler.py::TestResponseBodyLimits::test_invalid_response_body_limit_is_rejected",
+]
+
+[[exclude]]
+reason = "Python closes the client at the end of an `async with` block. Rust closes it when the handler is dropped."
+tests = [
+  "declarative/tests/test_default_http_request_handler.py::TestAsyncContextManager::test_context_manager_closes_owned_client",
+]

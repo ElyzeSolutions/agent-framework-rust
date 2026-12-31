@@ -1,0 +1,18 @@
+[[exclude]]
+reason = "A caller that drops the call in Rust cannot wait for it any more. The session of the server still ends, which a test of a stopped call covers."
+tests = [
+  "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_repeated_cancellation_waits_for_cleanup",
+]
+
+[[exclude]]
+reason = "Python lets an exception of an unexpected type through. In Rust each failure has one error type."
+tests = [
+  "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_unexpected_call_error_propagates",
+]
+
+[[exclude]]
+reason = "Python keeps an old option without effect and warns about it. This project never had this option."
+tests = [
+  "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_default_cache_size_does_not_warn",
+  "declarative/tests/declarative/test_default_mcp_tool_handler.py::test_deprecated_cache_size_warns",
+]

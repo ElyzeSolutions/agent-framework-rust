@@ -18,7 +18,8 @@ pub use preload::PreloadSkills;
 use prompt::PromptTemplate;
 
 use crate::{
-    DeduplicatingSkillsSource, InMemorySkillsSource, Skill, SkillsSource, SkillsSourceContext,
+    AggregatingSkillsSource, DeduplicatingSkillsSource, InMemorySkillsSource, Skill, SkillsSource,
+    SkillsSourceContext,
 };
 
 /// The name of the tool that loads the text of a skill.
@@ -100,6 +101,14 @@ impl SkillsProvider {
             has_scripts: true,
             rules: Vec::new(),
         }
+    }
+
+    /// Adds the skills of another source behind the ones that are there. Of two skills with the same name it keeps the first one.
+    #[must_use]
+    pub fn with_more_skills(mut self, more: impl SkillsSource + 'static) -> Self {
+        let both = AggregatingSkillsSource::new().with(self.source).with(more);
+        self.source = Arc::new(DeduplicatingSkillsSource::new(both));
+        self
     }
 
     /// The source of the skills, for example to name them on a public card.

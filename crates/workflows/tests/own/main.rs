@@ -4,8 +4,11 @@
 mod agent_host;
 mod as_agent;
 mod drawing;
+mod evaluations;
 mod function_agent;
 mod functions;
 mod questions;
 mod runs;
+#[path = "../common/evaluations.rs"]
+mod scored;
 mod spans;

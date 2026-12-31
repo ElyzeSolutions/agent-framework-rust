@@ -6,7 +6,7 @@ use agent_framework_core::Session;
 use agent_framework_core::types::{Content, ContentKind, Error, ErrorKind, Result};
 use serde_json::Value;
 
-use super::bind::REQUEST_ID;
+use super::bind::{REQUEST_ID, bind};
 use super::state::{ItemKind, look, request_id};
 
 /// The requests that wait for a decision, by their id.
@@ -26,6 +26,25 @@ pub fn pending_approvals(session: &Session) -> Result<BTreeMap<String, Content>>
         by_id.insert(id, request);
     }
     Ok(by_id)
+}
+
+/// The answer of a caller, made again from the record: only the yes or no and the notes come from the caller, and the call is the one
+/// that the person saw. It has the id of its request. `None`: the session has no such request, or the answer names another call. The request still waits.
+///
+/// # Errors
+///
+/// The record of the session is damaged.
+pub fn bind_approval(session: &Session, answer: &Content) -> Result<Option<Content>> {
+    let bound = look(session, |record| bind(&record.pending, answer))?;
+    Ok(bound.map(|bound| {
+        let mut answer = bound.response;
+        // The run binds it again, and only this id finds each kind of request.
+        if let Some(body) = answer.as_approval_response_mut() {
+            body.id = bound.request_id;
+        }
+        answer.additional_properties.remove(REQUEST_ID);
+        answer
+    }))
 }
 
 /// The ids of the requests that still need a decision. A decision that waits for the rest of its batch counts.

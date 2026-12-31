@@ -12,6 +12,7 @@ mod agents;
 #[expect(dead_code, reason = "the tests of the crate openai use more of it")]
 mod answers;
 mod binding;
+mod confirmed_calls;
 mod connection;
 mod consent;
 mod definition;
@@ -36,5 +37,5 @@ mod requests;
 mod runs;
 #[path = "../common/stores.rs"]
 mod stores;
-mod tokens;
+mod toolbox;
 mod tools;

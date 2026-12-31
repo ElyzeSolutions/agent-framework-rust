@@ -9,3 +9,4 @@ mod runs;
 #[expect(dead_code, reason = "the other tests use more of it")]
 mod service;
 mod sign_ins;
+mod trust;

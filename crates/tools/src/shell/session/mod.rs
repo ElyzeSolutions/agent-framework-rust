@@ -8,7 +8,7 @@ mod script;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use tokio::sync::Mutex;
@@ -45,6 +45,9 @@ const TIMED_OUT: i32 = 124;
 pub struct SessionOptions {
     /// The working directory at the start. Without one it is the directory of this process.
     pub workdir: Option<PathBuf>,
+    /// Each command starts in this directory again. When the shell cannot go there, the command does not run and has the exit code 1.
+    /// Without one a command starts where the last one ended.
+    pub directory: Option<String>,
     /// All variables of the shell. Without them it gets the ones of this process.
     pub variables: Option<Variables>,
     /// How much of each output of a command is kept.
@@ -60,6 +63,7 @@ impl Default for SessionOptions {
     fn default() -> Self {
         Self {
             workdir: None,
+            directory: None,
             variables: None,
             limits: OutputLimits::default(),
             probe_limit: 64 * 1024,
@@ -72,6 +76,7 @@ impl fmt::Debug for SessionOptions {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SessionOptions")
             .field("workdir", &self.workdir)
+            .field("directory", &self.directory)
             .field("variables", &Names(self.variables.as_ref()))
             .field("limits", &self.limits)
             .finish_non_exhaustive()
@@ -94,8 +99,6 @@ pub struct ShellSession {
     live: Mutex<Option<Arc<Live>>>,
     /// Changes with each close, so a command that waited during a close does not start a new shell.
     closes: AtomicU64,
-    /// A command was dropped before its end.
-    has_dropped: AtomicBool,
 }
 
 /// One text for the shell.
@@ -120,7 +123,6 @@ impl ShellSession {
             turn: Mutex::default(),
             live: Mutex::default(),
             closes: AtomicU64::new(0),
-            has_dropped: AtomicBool::new(false),
         })
     }
 
@@ -151,11 +153,6 @@ impl ShellSession {
         live.map(|live| live.process.id())
     }
 
-    /// Whether a command was dropped before its end. One that only waited for its turn does not count.
-    pub(super) fn has_dropped(&self) -> bool {
-        self.has_dropped.load(Ordering::Acquire)
-    }
-
     /// The outputs of the shell that runs now, for example to see that a command wrote something.
     pub async fn output(&self) -> Option<Arc<SessionOutput>> {
         let live = self.live.lock().await;
@@ -181,7 +178,7 @@ impl ShellSession {
 
     /// Runs a command, and before it asks the shell for the directory where it starts. Both share the time.
     ///
-    /// `probe` is a command that writes the directory. Without it the shell writes its current one. `workdir` gets the directory before the
+    /// `probe` is a command that writes the directory. Without it the shell writes the one where the command starts. `workdir` gets the directory before the
     /// command starts, and it stays as it is when the shell gives no full path.
     ///
     /// # Errors
@@ -348,15 +345,12 @@ impl ShellSession {
     }
 
     async fn job(&self, live: &Arc<Live>, job: Job<'_>) -> Result<ShellResult, ShellError> {
-        let mut guard = CloseOnDrop {
-            live: Some(live),
-            has_dropped: &self.has_dropped,
-        };
+        let mut guard = CloseOnDrop(Some(live));
         let result = self.finish(live, job).await;
         if result.is_err() {
             self.close_live(live).await;
         }
-        guard.live = None;
+        guard.0 = None;
         result
     }
 
@@ -366,8 +360,9 @@ impl ShellSession {
         let limit = HARD_LIMIT.saturating_mul(job.limits.stdout as u64);
         live.output.begin(CommandOutput::new(&marker, job.limits));
         let answer = async {
-            live.write(&command_script(live.dialect, job.command, &marker))
-                .await?;
+            let directory = self.options.directory.as_deref();
+            let script = command_script(live.dialect, directory, job.command, &marker);
+            live.write(&script).await?;
             live.answer(limit).await
         };
         let answer = within(job.timeout, answer).await;
@@ -431,21 +426,18 @@ fn marker() -> String {
 }
 
 /// Nobody reads the end of a command whose future is gone, so the shell cannot go on.
-struct CloseOnDrop<'a> {
-    live: Option<&'a Arc<Live>>,
-    has_dropped: &'a AtomicBool,
-}
+struct CloseOnDrop<'a>(Option<&'a Arc<Live>>);
 
 impl Drop for CloseOnDrop<'_> {
     fn drop(&mut self) {
-        if let Some(live) = self.live {
-            self.has_dropped.store(true, Ordering::Release);
+        if let Some(live) = self.0 {
             live.close_now();
         }
     }
 }
 
-struct CountOnDrop<'a>(&'a AtomicU64);
+/// Counts a close a second time at its end.
+pub(super) struct CountOnDrop<'a>(pub(super) &'a AtomicU64);
 
 impl Drop for CountOnDrop<'_> {
     fn drop(&mut self) {

@@ -7,7 +7,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Result, ShownUri};
-use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo};
+use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo, Tool};
 
 pub use builder::GeminiChatClientBuilder;
 pub(crate) use call::Call;
@@ -101,6 +101,10 @@ impl ChatClient for GeminiChatClient {
         let mut stream = ChatStream::from_future(call::open(client, request));
         stream.follow(&stop);
         stream
+    }
+
+    fn web_search_tool(&self) -> Option<Tool> {
+        Some(crate::tools::WebSearch::default().into())
     }
 }
 

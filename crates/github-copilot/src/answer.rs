@@ -1,10 +1,11 @@
 //! The answer that grows.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use agent_framework_core::AgentInfo;
 use agent_framework_core::types::{
-    AgentResponse, AgentResponseJoiner, AgentResponseUpdate, Content, FinishReason, Result, Role,
+    AgentResponse, AgentResponseJoiner, AgentResponseUpdate, Content, FinishReason, MergeMode,
+    Result, Role,
 };
 use copilot_sdk::SessionEvent;
 
@@ -18,8 +19,8 @@ pub(crate) struct Answer<'a> {
     joiner: AgentResponseJoiner,
     /// The last message of the main agent. It is the whole answer of a run without a stream.
     last: Option<Whole>,
-    /// The messages that came in parts.
-    in_parts: HashSet<String>,
+    /// What came of each message until now, by its id.
+    known: HashMap<String, String>,
 }
 
 impl<'a> Answer<'a> {
@@ -30,7 +31,7 @@ impl<'a> Answer<'a> {
             is_structured,
             joiner: AgentResponseJoiner::new(),
             last: None,
-            in_parts: HashSet::new(),
+            known: HashMap::new(),
         }
     }
 
@@ -42,13 +43,16 @@ impl<'a> Answer<'a> {
     ) -> Result<AgentResponseUpdate> {
         if event.event_type == "assistant.message_delta" {
             let id = text(&event.data, "messageId").unwrap_or_default();
-            if !self.in_parts.contains(id) {
-                self.in_parts.insert(id.to_owned());
+            let new = text(&event.data, "deltaContent").unwrap_or_default();
+            if let Some(known) = self.known.get_mut(id) {
+                known.push_str(new);
+            } else {
+                self.known.insert(id.to_owned(), new.to_owned());
             }
         }
         let part = self.signed(part);
         let counts = if self.is_streamed {
-            !(self.is_structured && is_inner(event))
+            self.has_form(is_inner(event))
         } else {
             // Only the last message is the answer, and its counts are the ones of all model calls.
             event.event_type == "assistant.usage"
@@ -59,22 +63,49 @@ impl<'a> Answer<'a> {
         Ok(part)
     }
 
-    /// Adds a whole message. In a stream its parts came before, but Copilot can leave them out.
-    pub(crate) fn message(&mut self, message: Whole) -> Result<Option<AgentResponseUpdate>> {
-        if message.is_inner {
-            return Ok(None);
-        }
+    /// Adds a whole message. In a stream its parts came before, but Copilot can leave out some of them, or all.
+    pub(crate) fn message(&mut self, mut message: Whole) -> Result<Option<AgentResponseUpdate>> {
         if !self.is_streamed {
-            self.last = Some(message);
+            if !message.is_inner {
+                self.last = Some(message);
+            }
             return Ok(None);
         }
-        let id = message.id.as_deref().unwrap_or_default();
-        if message.text.is_empty() || self.in_parts.contains(id) {
+        if message.text.is_empty() {
             return Ok(None);
         }
-        let part = self.signed(message.part());
-        self.joiner.push(part.clone())?;
+        let known = match &message.id {
+            // The parts of an inner agent are in the stream, but not a message that came without parts.
+            Some(id) if message.is_inner && !self.known.contains_key(id) => return Ok(None),
+            Some(id) => self.known.insert(id.clone(), message.text.clone()),
+            // The next message without an id is another one.
+            None => self.known.remove(""),
+        };
+        if message.is_inner && known.is_none() {
+            return Ok(None);
+        }
+        let known = known.unwrap_or_default();
+        let rest = message.text.strip_prefix(known.as_str());
+        if rest == Some("") {
+            return Ok(None);
+        }
+        // When the parts say something else, the message counts.
+        let mode = rest.is_none().then_some(MergeMode::Replace);
+        if let Some(rest) = rest.map(str::to_owned) {
+            message.text = rest;
+        }
+        let is_inner = message.is_inner;
+        let mut part = self.signed(message.part());
+        part.merge_mode = mode;
+        if self.has_form(is_inner) {
+            self.joiner.push(part.clone())?;
+        }
         Ok(Some(part))
+    }
+
+    /// Whether a text of this agent belongs to the answer.
+    fn has_form(&self, is_inner: bool) -> bool {
+        !(self.is_structured && is_inner)
     }
 
     /// Ends the answer. The questions for a person are its last part.

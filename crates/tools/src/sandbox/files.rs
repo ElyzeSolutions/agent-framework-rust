@@ -36,6 +36,10 @@ pub enum WalkProblem {
 pub struct Walk {
     /// The real files, in the order of their paths.
     pub files: Vec<FoundFile>,
+    /// The real folders below it.
+    pub folders: Vec<String>,
+    /// A link that was left out, when there is one.
+    pub link: Option<String>,
     /// The first reason why files can be missing.
     pub problem: Option<WalkProblem>,
 }
@@ -48,6 +52,17 @@ pub struct FoundFile {
 }
 
 impl FoundFile {
+    /// The file with this path below a folder. `None` when it is not there, or when it is a link or no file.
+    #[must_use]
+    pub fn at(root: &Path, name: &str) -> Option<Self> {
+        let metadata = root.join(name).symlink_metadata().ok()?;
+        let is_real = metadata.is_file() && !is_link(&metadata);
+        is_real.then(|| Self {
+            name: name.to_owned(),
+            metadata,
+        })
+    }
+
     /// The path below the folder, with `/`.
     #[must_use]
     pub fn name(&self) -> &str {
@@ -133,6 +148,7 @@ pub fn walk(root: &Path, limits: WalkLimits) -> Walk {
             };
             let name = format!("{prefix}{name}");
             if is_link(&metadata) {
+                walk.link.get_or_insert(name);
                 continue;
             }
             if metadata.is_dir() {
@@ -140,6 +156,7 @@ pub fn walk(root: &Path, limits: WalkLimits) -> Walk {
                     problem(&mut walk, WalkProblem::Depth);
                 } else {
                     folders.push((format!("{name}/"), entry.path(), depth + 1));
+                    walk.folders.push(name);
                 }
             } else if metadata.is_file() {
                 walk.files.push(FoundFile { name, metadata });

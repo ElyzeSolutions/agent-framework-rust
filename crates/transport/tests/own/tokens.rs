@@ -4,10 +4,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
-use agent_framework_foundry::project::{AccessToken, CachedCredential, FOUNDRY_SCOPE, TokenSource};
-use agent_framework_transport::{BoxFuture, CredentialError, TokenCredential as _};
-
-use crate::requests::run;
+use agent_framework_transport::{
+    AccessToken, BoxFuture, CachedCredential, CredentialError, TokenCredential as _, TokenSource,
+};
 
 const HOUR: Duration = Duration::from_hours(1);
 
@@ -53,8 +52,13 @@ impl TokenSource for Login {
     }
 }
 
+fn run<T>(work: impl Future<Output = T>) -> T {
+    let mut runtime = tokio::runtime::Builder::new_current_thread();
+    runtime.enable_all().build().unwrap().block_on(work)
+}
+
 async fn token(credential: &CachedCredential) -> Result<String, CredentialError> {
-    credential.token(FOUNDRY_SCOPE).await
+    credential.token("scope").await
 }
 
 #[test]

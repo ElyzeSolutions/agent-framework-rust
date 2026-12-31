@@ -1,4 +1,5 @@
 //! The comparison with Python as a test. It needs no Python and no internet.
+#![cfg(test)]
 
 mod process;
 mod rules;

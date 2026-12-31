@@ -229,7 +229,7 @@ fn line(mode: Mode, difference: &Difference) -> String {
     /// `Display` cuts a value above this length.
     const SHOWN: usize = 160;
     let values = [&difference.expected, &difference.actual];
-    let texts = values.map(|value| value.as_ref().map(Value::to_string).unwrap_or_default());
+    let texts = values.map(|value| value.as_ref().map_or_else(String::new, Value::to_string));
     let line = format!("{}{difference}", mode.name());
     if texts.iter().all(|text| text.chars().count() <= SHOWN) {
         return line;

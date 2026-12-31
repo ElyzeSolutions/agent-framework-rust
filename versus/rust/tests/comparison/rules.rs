@@ -78,7 +78,6 @@ fn an_accepted_difference_with_a_reason_has_no_fault() {
 #[test]
 fn a_new_difference_is_a_fault() {
     let faults = Folder::new(ENTRY, OTHER).faults();
-    assert!(!faults.is_empty());
     assert!(
         faults
             .iter()

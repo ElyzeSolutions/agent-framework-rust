@@ -72,10 +72,10 @@ pub(super) fn answer(reader: &mut Reader, tool_call_id: &str, mut payload: JsonM
     }
 }
 
-fn call_at<'a>(
-    reader: &'a mut Reader,
+fn call_at(
+    reader: &mut Reader,
     (message, part): Place,
-) -> Option<(&'a mut FunctionCall, &'a mut bool)> {
+) -> Option<(&mut FunctionCall, &mut bool)> {
     let read = reader.read.get_mut(message)?.as_mut()?;
     let call = read
         .message
@@ -152,9 +152,7 @@ fn with_all_steps(original: &JsonMap, changed: &JsonMap) -> JsonMap {
             let Value::Object(step) = step else {
                 return step.clone();
             };
-            let description = first(step, &["description"])
-                .map(text_of)
-                .unwrap_or_default();
+            let description = first(step, &["description"]).map_or_else(String::new, text_of);
             let status = status.get(&description).map_or("disabled", String::as_str);
             let mut step = step.clone();
             step.insert("status".to_owned(), status.into());

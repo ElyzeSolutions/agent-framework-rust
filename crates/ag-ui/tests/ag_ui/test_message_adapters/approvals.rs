@@ -71,7 +71,7 @@ fn test_tool_approval_accepted_requires_real_boolean() {
         ]));
         let response = &messages[1]["contents"][0];
         assert_eq!(response["type"], "function_approval_response");
-        assert!(response["approved"] == expected);
+        assert_eq!(response["approved"], expected);
     }
 }
 
@@ -149,7 +149,7 @@ fn test_agui_tool_approval_updates_tool_call_arguments() {
             ],
         })
     );
-    assert!(!has(&json!(logs), "SECRET-ARGUMENT"));
+    assert!(!has(json!(logs), "SECRET-ARGUMENT"));
     assert!(!approval_content["additional_properties"].is_null());
     assert_eq!(
         approval_content["additional_properties"]["ag_ui_state_args"],

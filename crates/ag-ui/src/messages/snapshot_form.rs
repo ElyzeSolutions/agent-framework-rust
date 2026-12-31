@@ -78,7 +78,7 @@ fn stored_content(content: Value) -> Result<Value> {
             part.insert("type".to_owned(), kind.as_str().into());
         }
         if kind == "text" {
-            text.push_str(&part.get("text").map(text_of).unwrap_or_default());
+            text.push_str(&part.get("text").map_or_else(String::new, text_of));
         } else {
             only_text = false;
             if is_medium(&kind) {

@@ -81,8 +81,3 @@ pub(crate) fn entry_payload(mut fields: JsonMap) -> Value {
     fields.retain(|name, _| !NOT_PAYLOAD.contains(&name.as_str()));
     Value::Object(fields)
 }
-
-/// The same for an entry that somebody else keeps.
-pub(crate) fn payload_of(fields: &JsonMap) -> Value {
-    entry_payload(fields.clone())
-}

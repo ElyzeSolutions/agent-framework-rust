@@ -64,7 +64,7 @@ pub fn messages_to_host_history(messages: &[Message], max_bytes: usize) -> Resul
         };
         if !is_full {
             let shown = markers(result, TOOL_RESULT_DISPLAY).last();
-            let text = message.get("content").map(result_text).unwrap_or_default();
+            let text = message.get("content").map_or_else(String::new, result_text);
             let fields = host_fields(shown.unwrap_or(payload), model_items(result, &text));
             let total = kept.saturating_add(host_payload_size(&fields));
             if total <= max_bytes {

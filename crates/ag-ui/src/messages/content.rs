@@ -33,7 +33,7 @@ fn read_part(item: &Value) -> Result<Option<Content>> {
     };
     let kind = part_type(part);
     if kind == "text" || kind == "input_text" {
-        let text = part.get("text").map(text_of).unwrap_or_default();
+        let text = part.get("text").map_or_else(String::new, text_of);
         return Ok(Some(Content::text(text)));
     }
     if kind == "input_image" {

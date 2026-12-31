@@ -12,19 +12,19 @@ fn test_deduplicate_tool_results() {
 fn test_deduplicate_keeps_one_tool_result_per_reused_call_id_occurrence() {
     let assistant_msg = json!({
         "role": "assistant",
-        "contents": items(&range(3)).map(|n| json!({
+        "contents": (0..3).map(|n| json!({
             "type": "function_call",
             "call_id": "shared",
             "name": format!("tool_{n}"),
             "arguments": "{}",
         })).collect::<Value>(),
     });
-    let tool_msgs = items(&range(3)).map(|n| json!({"role": "tool", "contents": [function_result("shared", format!("result-{n}"))]})).collect::<Value>();
+    let tool_msgs = (0..3).map(|n| json!({"role": "tool", "contents": [function_result("shared", format!("result-{n}"))]})).collect::<Value>();
     let replayed =
         json!({"role": "tool", "contents": [function_result("shared", json!("result-0"))]});
     let result = without_repeats(&chain(&[
         json!([assistant_msg]),
-        &tool_msgs,
+        tool_msgs,
         json!([replayed]),
     ]));
     assert_eq!(
@@ -39,17 +39,17 @@ fn test_deduplicate_keeps_one_tool_result_per_reused_call_id_occurrence() {
 
 #[test]
 fn test_deduplicate_keeps_later_turn_reusing_call_id() {
-    fn call(message_id: &Value) -> Value {
+    fn call(message_id: &str) -> Value {
         json!({
             "role": "assistant",
             "contents": [{"type": "function_call", "call_id": "reused", "name": "lookup", "arguments": "{}"}],
             "message_id": message_id,
         })
     }
-    fn result(message_id: &Value, value: &Value) -> Value {
+    fn result(message_id: &str, value: &str) -> Value {
         json!({
             "role": "tool",
-            "contents": [function_result("reused", value.clone())],
+            "contents": [function_result("reused", value)],
             "message_id": message_id,
         })
     }
@@ -104,7 +104,7 @@ fn test_deduplicate_by_message_id() {
     msg2["message_id"] = json!("msg-1");
     let result = without_repeats(&json!([msg1, msg2]));
     assert_eq!(len(&result), 1);
-    assert_eq!(result, json!([msg1]));
+    assert_eq!(result, complete(&json!([msg1])));
 }
 
 #[test]
@@ -117,7 +117,7 @@ fn test_deduplicate_preserves_repeated_confirmations_with_distinct_ids() {
     let mut confirm2 = json!({"role": "user", "contents": [{"type": "text", "text": "yes"}]});
     confirm2["message_id"] = json!("msg-3");
     let result = without_repeats(&json!([confirm1, assistant, confirm2]));
-    assert_eq!(result, json!([confirm1, assistant, confirm2]));
+    assert_eq!(result, complete(&json!([confirm1, assistant, confirm2])));
 }
 
 #[test]
@@ -135,7 +135,7 @@ fn test_deduplicate_preserves_repeated_system_messages_with_distinct_ids() {
     });
     sys2["message_id"] = json!("msg-3");
     let result = without_repeats(&json!([sys1, user_msg, sys2]));
-    assert_eq!(result, json!([sys1, user_msg, sys2]));
+    assert_eq!(result, complete(&json!([sys1, user_msg, sys2])));
 }
 
 #[test]
@@ -158,7 +158,7 @@ fn test_deduplicate_without_message_id_uses_content_hash() {
     let msg1 = json!({"role": "user", "contents": [{"type": "text", "text": "Hello"}]});
     let msg2 = json!({"role": "user", "contents": [{"type": "text", "text": "Hello"}]});
     let result = without_repeats(&json!([msg1, msg2]));
-    assert_eq!(result, json!([msg1]));
+    assert_eq!(result, complete(&json!([msg1])));
 }
 
 #[test]
@@ -166,7 +166,7 @@ fn test_deduplicate_without_message_id_preserves_different_content() {
     let msg1 = json!({"role": "user", "contents": [{"type": "text", "text": "Hello"}]});
     let msg2 = json!({"role": "user", "contents": [{"type": "text", "text": "World"}]});
     let result = without_repeats(&json!([msg1, msg2]));
-    assert_eq!(result, json!([msg1, msg2]));
+    assert_eq!(result, complete(&json!([msg1, msg2])));
 }
 
 #[test]
@@ -175,7 +175,7 @@ fn test_deduplicate_handles_none_contents() {
     let msg2 = json!({"role": "assistant", "contents": [{"type": "text", "text": "Hello"}]});
     let msg3 = json!({"role": "user", "contents": []});
     let result = without_repeats(&json!([msg1, msg2, msg3]));
-    assert_eq!(result, json!([msg1, msg2]));
+    assert_eq!(result, complete(&json!([msg1, msg2])));
 }
 
 #[test]
@@ -187,7 +187,7 @@ fn test_deduplicate_mixed_id_and_no_id() {
     msg3["message_id"] = json!("msg-1");
     let result = without_repeats(&json!([msg1, msg2, msg3]));
     assert_eq!(len(&result), 2);
-    assert_eq!(result, json!([msg1, msg2]));
+    assert_eq!(result, complete(&json!([msg1, msg2])));
 }
 
 #[test]
@@ -206,7 +206,7 @@ fn test_deduplicate_empty_string_message_id_falls_back_to_content_hash() {
     let mut msg2 = json!({"role": "user", "contents": [{"type": "text", "text": "World"}]});
     msg2["message_id"] = json!("");
     let result = without_repeats(&json!([msg1, msg2]));
-    assert_eq!(result, json!([msg1, msg2]));
+    assert_eq!(result, complete(&json!([msg1, msg2])));
 }
 
 #[test]
@@ -216,5 +216,5 @@ fn test_deduplicate_empty_string_message_id_deduplicates_same_content() {
     let mut msg2 = json!({"role": "user", "contents": [{"type": "text", "text": "Hello"}]});
     msg2["message_id"] = json!("");
     let result = without_repeats(&json!([msg1, msg2]));
-    assert_eq!(result, json!([msg1]));
+    assert_eq!(result, complete(&json!([msg1])));
 }

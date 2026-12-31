@@ -241,9 +241,9 @@ fn test_host_history_conversion_preserves_parallel_results_and_mixed_content() {
     assert_eq!(host_history[1]["content"], "Plain result");
     assert_eq!(host_history[2]["content"], "Both tools completed.");
     assert_eq!(
-        len(&set(&items(&host_history)
+        len(&json!(set(&items(&host_history)
             .map(|item| item["id"].clone())
-            .collect::<Value>())),
+            .collect::<Value>()))),
         3
     );
 }

@@ -68,7 +68,7 @@ pub(crate) fn model_items(result: &Content, text: &str) -> Vec<Value> {
     let items = match &result.kind {
         ContentKind::FunctionResult(FunctionResult {
             items: Some(items), ..
-        }) => items.iter().map(clean).collect(),
+        }) => Some(items.iter().map(clean).collect()),
         ContentKind::McpResult(McpResult {
             output: Some(ToolOutput::List(outputs)),
             ..

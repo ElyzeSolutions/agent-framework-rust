@@ -88,13 +88,13 @@ fn test_convert_agui_content_unknown_part_type_without_text() {
 
 #[test]
 fn test_convert_agui_content_none() {
-    let result = contents(Value::Null);
+    let result = contents(&Value::Null);
     assert_eq!(result, json!([]));
 }
 
 #[test]
 fn test_convert_agui_content_non_str_non_list_non_none() {
-    let result = contents(42);
+    let result = contents(&json!(42));
     assert_eq!(len(&result), 1);
     assert_eq!(result[0]["text"], "42");
 }

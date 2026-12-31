@@ -3,7 +3,7 @@
 //! A provider refuses a conversation in which a call has no result, or a result stands in the wrong place. A client can
 //! send both: the person wrote before the tool was ready, or the connection broke.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap};
 
 use agent_framework_core::types::{Content, Message};
 
@@ -27,7 +27,7 @@ const ENDED: &str =
 #[must_use]
 pub fn repair_history(
     messages: Vec<Sourced<Message>>,
-    protected: &HashSet<String>,
+    protected: &BTreeSet<String>,
 ) -> Vec<Sourced<Message>> {
     let answers = Answers::of(&messages);
     let mut repaired = Vec::with_capacity(messages.len());
@@ -42,9 +42,9 @@ pub fn repair_history(
                 });
                 let before = message.contents.len();
                 message.contents.retain(|content| {
-                    !content
+                    content
                         .as_function_call()
-                        .is_some_and(|call| call.name == CONFIRM)
+                        .is_none_or(|call| call.name != CONFIRM)
                 });
                 open = OpenCalls::of(message, read.from_store);
                 if before == message.contents.len() || !message.contents.is_empty() {
@@ -146,7 +146,7 @@ impl OpenCalls {
         &mut self,
         repaired: &mut Vec<Sourced<Message>>,
         text: &str,
-        protected: &HashSet<String>,
+        protected: &BTreeSet<String>,
         is_answered: impl Fn(&str) -> bool,
     ) {
         let calls = std::mem::take(self);

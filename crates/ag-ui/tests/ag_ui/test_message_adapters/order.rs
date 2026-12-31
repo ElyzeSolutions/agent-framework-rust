@@ -30,9 +30,9 @@ fn test_agent_framework_to_agui_parallel_function_results_not_collapsed() {
         json!(["result-a", "result-b", "result-c"])
     );
     assert_eq!(
-        len(&set(&items(&tool_msgs)
+        len(&json!(set(&items(&tool_msgs)
             .map(|m| m["id"].clone())
-            .collect::<Value>())),
+            .collect::<Value>()))),
         3
     );
     assert_eq!(tool_msgs[0]["id"], "tool-batch-1");
@@ -138,9 +138,9 @@ fn test_agent_framework_to_agui_call_result_text_order_preserved() {
     assert_eq!(messages[2]["content"], "It is sunny.");
     assert_eq!(messages[0]["id"], "mixed-order-2");
     assert_eq!(
-        len(&set(&items(&messages)
+        len(&json!(set(&items(&messages)
             .map(|m| m["id"].clone())
-            .collect::<Value>())),
+            .collect::<Value>()))),
         3
     );
 }
@@ -239,9 +239,9 @@ fn test_agent_framework_to_agui_interleaved_parallel_batch_order_preserved() {
     assert_eq!(messages[4]["toolCallId"], "call_c");
     assert_eq!(messages[0]["id"], "interleaved-1");
     assert_eq!(
-        len(&set(&items(&messages)
+        len(&json!(set(&items(&messages)
             .map(|m| m["id"].clone())
-            .collect::<Value>())),
+            .collect::<Value>()))),
         len(&messages)
     );
 }
@@ -363,7 +363,7 @@ fn orders_of(call_ids: &[&str]) -> Vec<Vec<Value>> {
         for (index, call_id) in call_ids.iter().enumerate() {
             order.push(match state[index] {
                 0 => json!({"type": "function_call", "call_id": call_id, "name": "f", "arguments": "{}"}),
-                1 => function_result(*call_id, format!("r-{call_id}").into()),
+                1 => function_result(*call_id, format!("r-{call_id}")),
                 _ => continue,
             });
             state[index] += 1;

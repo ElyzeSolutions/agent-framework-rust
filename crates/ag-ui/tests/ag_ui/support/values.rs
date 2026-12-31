@@ -34,9 +34,9 @@ pub fn len(value: &Value) -> usize {
 }
 
 /// `part in value`: a key of an object, a part of a text, or a place of a list.
-pub fn has(value: &Value, part: impl AsValue) -> bool {
-    let part = part.as_value();
-    match (value, &part) {
+pub fn has(value: impl AsValue, part: impl AsValue) -> bool {
+    let (value, part) = (value.as_value(), part.as_value());
+    match (&value, &part) {
         (Value::Object(fields), Value::String(name)) => fields.contains_key(name),
         (Value::String(text), Value::String(part)) => text.contains(part),
         (Value::Array(items), part) => items.contains(part),
@@ -55,15 +55,21 @@ impl AsValue for &str {
     }
 }
 
-impl AsValue for &Value {
+impl AsValue for String {
     fn as_value(&self) -> Value {
-        (*self).clone()
+        self.as_str().into()
     }
 }
 
-impl AsValue for &&Value {
+impl AsValue for Value {
     fn as_value(&self) -> Value {
-        (**self).clone()
+        self.clone()
+    }
+}
+
+impl<T: AsValue> AsValue for &T {
+    fn as_value(&self) -> Value {
+        (*self).as_value()
     }
 }
 

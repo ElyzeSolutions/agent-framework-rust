@@ -50,7 +50,7 @@ fn test_sanitize_pending_tool_skip_on_user_followup() {
         .collect::<Value>();
     assert_eq!(len(&tool_results), 1);
     assert!(has(
-        &text(&tool_results[0]["contents"][0]["result"]).to_lowercase(),
+        text(&tool_results[0]["contents"][0]["result"]).to_lowercase(),
         "skipped"
     ));
 }
@@ -93,7 +93,7 @@ fn test_sanitize_skips_abandoned_later_turn_reusing_completed_call_id() {
     );
     assert_eq!(result[2]["contents"][0]["result"], "sunny");
     assert!(has(
-        &text(&result[5]["contents"][0]["result"]).to_lowercase(),
+        text(&result[5]["contents"][0]["result"]).to_lowercase(),
         "skipped"
     ));
 }
@@ -106,7 +106,7 @@ fn test_sanitize_pending_tool_does_not_skip_server_owned_approval_call() {
     });
     let user_msg =
         json!({"role": "user", "contents": [{"type": "text", "text": "Actually, never mind"}]});
-    let result = repair(&json!([assistant_msg, user_msg]), set(&json!(["c1"])));
+    let result = repair_except(&json!([assistant_msg, user_msg]), &["c1"]);
     assert_eq!(
         items(&result)
             .map(|msg| msg["role"].clone())
@@ -200,7 +200,7 @@ fn test_sanitize_history_ending_with_tool_call_closes_pending_call() {
         json!(["c1", "c2"])
     );
     assert!(items(&slice(&result, 1..)).all(|msg| has(
-        &text(&msg["contents"][0]["result"]).to_lowercase(),
+        text(&msg["contents"][0]["result"]).to_lowercase(),
         "skipped"
     )));
 }
@@ -213,7 +213,7 @@ fn test_sanitize_history_keeps_every_result_for_reused_call_id() {
     ] {
         let mut messages = json!([{
             "role": "assistant",
-            "contents": items(call_ids).enumerate().map(|(n, call_id)| json!({
+            "contents": items(&call_ids).enumerate().map(|(n, call_id)| json!({
                 "type": "function_call",
                 "id": format!("occurrence-{n}"),
                 "call_id": call_id,
@@ -221,7 +221,7 @@ fn test_sanitize_history_keeps_every_result_for_reused_call_id() {
                 "arguments": "{}",
             })).collect::<Value>(),
         }]);
-        extend(&mut messages, &items(call_ids).enumerate().map(|(n, call_id)| json!({"role": "tool", "contents": [function_result(text(call_id), format!("result-{n}").into())]})).collect::<Value>());
+        extend(&mut messages, &items(&call_ids).enumerate().map(|(n, call_id)| json!({"role": "tool", "contents": [function_result(text(call_id), format!("result-{n}"))]})).collect::<Value>());
         push(
             &mut messages,
             json!({"role": "user", "contents": [{"type": "text", "text": "Thanks"}]}),
@@ -253,8 +253,8 @@ fn test_sanitize_history_drops_results_beyond_reused_call_id_occurrences() {
             {"type": "function_call", "call_id": "shared", "name": "tool_b", "arguments": "{}"},
         ],
     });
-    let tool_msgs = items(&range(3)).map(|n| json!({"role": "tool", "contents": [function_result("shared", format!("result-{n}"))]})).collect::<Value>();
-    let result = repair(&chain(&[json!([assistant_msg]), &tool_msgs]));
+    let tool_msgs = (0..3).map(|n| json!({"role": "tool", "contents": [function_result("shared", format!("result-{n}"))]})).collect::<Value>();
+    let result = repair(&chain(&[json!([assistant_msg]), tool_msgs]));
     assert_eq!(
         items(&result)
             .flat_map(|msg| items(&msg["contents"])

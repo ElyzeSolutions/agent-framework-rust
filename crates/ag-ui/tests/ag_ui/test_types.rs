@@ -148,12 +148,9 @@ mod test_agui_request {
     fn test_agui_request_resume_schema_advertises_canonical_entries() {
         let schema = as_json(schemars::schema_for!(RunInput));
         let resume_schema = schema["properties"]["resume"].clone();
-        let array_schema = items(&resume_schema["anyOf"])
-            .find(|schema| schema["type"] == "array")
-            .unwrap();
-        assert!(!array_schema.is_null());
+        assert!(has(&resume_schema["type"], "array"));
         assert_eq!(
-            array_schema["items"],
+            resume_schema["items"],
             json!({"$ref": "#/$defs/ResumeEntry"})
         );
     }

@@ -166,22 +166,27 @@ fn test_mcp_replay_malformed_typed_sidecar_falls_back_safely() {
 
 #[test]
 fn test_mcp_replay_deeply_nested_sidecar_falls_back_safely() {
-    let mut nested_item = json!({"type": "text", "text": "unreachable"});
-    for _ in 0..2000 {
-        nested_item = json!({"type": "function_approval_request", "function_call": nested_item});
-    }
-    let messages = read(&json!([{
-        "role": "tool",
-        "toolCallId": "mcp-recursive",
-        "content": dumps(&json!({
-            "content": [{"type": "text", "text": "Safe summary"}],
-            "structuredContent": {"secret": "host only"},
-            "isError": false,
-        })),
-        MCP_RESULT: true,
-        MODEL_CONTENT: [nested_item],
-    }]));
-    assert_eq!(messages[0]["contents"][0]["result"], "Safe summary");
+    // Only the copies of the test need the large stack. A request is a text, and its reader allows 128 levels.
+    let work = std::thread::Builder::new().stack_size(64 << 20).spawn(|| {
+        let mut nested_item = json!({"type": "text", "text": "unreachable"});
+        for _ in 0..2000 {
+            nested_item =
+                json!({"type": "function_approval_request", "function_call": nested_item});
+        }
+        let messages = read(&json!([{
+            "role": "tool",
+            "toolCallId": "mcp-recursive",
+            "content": dumps(&json!({
+                "content": [{"type": "text", "text": "Safe summary"}],
+                "structuredContent": {"secret": "host only"},
+                "isError": false,
+            })),
+            MCP_RESULT: true,
+            MODEL_CONTENT: [nested_item],
+        }]));
+        assert_eq!(messages[0]["contents"][0]["result"], "Safe summary");
+    });
+    work.unwrap().join().unwrap();
 }
 
 #[test]

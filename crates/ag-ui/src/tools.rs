@@ -9,7 +9,7 @@ use crate::json::text_of;
 /// The tools of the client. The server tells the model about them, and the client runs them.
 #[must_use]
 pub fn tools_from_json(tools: &[JsonMap]) -> Vec<Tool> {
-    let text = |tool: &JsonMap, name: &str| tool.get(name).map(text_of).unwrap_or_default();
+    let text = |tool: &JsonMap, name: &str| tool.get(name).map_or_else(String::new, text_of);
     let declare = |tool: &JsonMap| {
         let schema = tool.get("parameters").cloned();
         Tool::declaration(
@@ -33,7 +33,7 @@ pub fn tools_to_json(tools: &[Tool]) -> Vec<Value> {
             _ => json!({
                 "name": tool.name(),
                 "description": tool.spec().description,
-                "parameters": tool.spec().schema,
+                "parameters": *tool.spec().parameters,
             }),
         })
         .collect()

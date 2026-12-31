@@ -38,7 +38,7 @@ pub fn read_messages(messages: &mut [Sourced<JsonMap>]) -> Result<Vec<Sourced<Me
         let (message, change) = match role {
             // Reasoning is for the screen only.
             "reasoning" => continue,
-            "tool" => reader.tool(&raw.message)?,
+            "tool" => reader.tool(&raw.message),
             _ => (other(&raw.message, role)?, None),
         };
         reader.add(message.with_id_of(&raw.message), from_store);
@@ -109,7 +109,7 @@ impl Reader {
         }));
     }
 
-    fn tool(&mut self, raw: &JsonMap) -> Result<(Message, RawChange)> {
+    fn tool(&mut self, raw: &JsonMap) -> (Message, RawChange) {
         let names = ["tool_call_id", "toolCallId", "actionExecutionId"];
         let call_id = first_text(raw, &names).unwrap_or_default();
         let content = raw
@@ -123,7 +123,7 @@ impl Reader {
                     payload.and_then(read_object).as_ref(),
                 ))]
             });
-            return Ok((result(call_id, items), None));
+            return (result(call_id, items), None);
         }
         let output = match content {
             None => Value::from(""),
@@ -136,7 +136,7 @@ impl Reader {
         if raw.get(HOST_PAYLOAD_OMITTED) != Some(&Value::Bool(true))
             && let Some(payload) = read_object(&output).filter(|it| it.contains_key("accepted"))
         {
-            return Ok(match answer(self, &call_id, payload) {
+            return match answer(self, &call_id, payload) {
                 Answer::Decision { response, change } => {
                     (Message::new("user".into(), vec![response]), change)
                 }
@@ -150,9 +150,9 @@ impl Reader {
                         .with_property("tool_call_id", call_id);
                     (message, None)
                 }
-            });
+            };
         }
-        Ok((result(call_id, output), None))
+        (result(call_id, output), None)
     }
 
     /// Writes changed arguments into the call that the screen shows.
@@ -256,7 +256,7 @@ fn read_call(call: &Value) -> Option<Content> {
         return None;
     }
     let function = call.get("function").and_then(Value::as_object);
-    let text = |value: Option<&Value>| value.map(text_of).unwrap_or_default();
+    let text = |value: Option<&Value>| value.map_or_else(String::new, text_of);
     let read = FunctionCall {
         call_id: text(call.get("id")),
         name: text(function.and_then(|function| function.get("name"))),
@@ -269,7 +269,7 @@ fn read_call(call: &Value) -> Option<Content> {
 /// An entry of `function_approvals`. Only a real `true` is a yes.
 fn read_approval(approval: &Value) -> Option<Content> {
     let approval = approval.as_object()?;
-    let text = |name: &str| approval.get(name).map(text_of).unwrap_or_default();
+    let text = |name: &str| approval.get(name).map_or_else(String::new, text_of);
     let call = FunctionCall {
         call_id: text("call_id"),
         name: text("name"),

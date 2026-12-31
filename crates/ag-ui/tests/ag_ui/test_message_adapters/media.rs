@@ -69,7 +69,7 @@ fn test_agui_multimodal_invalid_base64_logs_warning() {
     assert_eq!(len(&messages), 1);
     assert_eq!(len(&messages[0]["contents"]), 1);
     assert!(has(
-        &json!(["data", "uri"]),
+        json!(["data", "uri"]),
         &messages[0]["contents"][0]["type"]
     ));
     assert_eq!(

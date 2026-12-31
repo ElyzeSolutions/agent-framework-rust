@@ -9,12 +9,12 @@ use super::support::*;
 /// A tool that the server runs.
 fn local(name: &str, description: &str) -> Tool {
     let schema = json!({"type": "object", "properties": {"x": {"type": "integer"}}});
-    Tool::with_schema(name, description, schema, async |_| Ok("result"))
+    Tool::with_schema(name, description, schema, async |_: Value, _| "result")
 }
 
 #[test]
 fn test_function_call_hosted_flag_is_authoritative() {
-    let hosted = |value: Value| match Content::from_json(&object(&value)).expect("a call").kind {
+    let hosted = |value: Value| match Content::from_json(object(&value)).expect("a call").kind {
         ContentKind::FunctionCall(call) => call.hosted,
         _ => panic!("not a call"),
     };
@@ -78,7 +78,7 @@ fn test_convert_tools_to_agui_format_with_tool() {
 
 #[test]
 fn test_convert_tools_to_agui_format_with_none() {
-    assert!(tools_to_json(&[]).is_empty());
+    assert_eq!(tools_to_json(&[]), Vec::<Value>::new());
 }
 
 #[test]
@@ -129,25 +129,25 @@ fn test_safe_json_parse_with_none() {
 
 #[test]
 fn test_normalize_agui_role_developer() {
-    assert_eq!(protocol_role(&json!("developer")), "system");
+    assert_eq!(protocol_role(Some(&json!("developer"))), "system");
 }
 
 #[test]
 fn test_normalize_agui_role_valid() {
     for role in ["user", "assistant", "system", "tool", "reasoning"] {
-        assert_eq!(protocol_role(&json!(role)), role);
+        assert_eq!(protocol_role(Some(&json!(role))), role);
     }
 }
 
 #[test]
 fn test_normalize_agui_role_invalid() {
-    assert_eq!(protocol_role(&json!("invalid")), "user");
-    assert_eq!(protocol_role(&json!(123)), "user");
+    assert_eq!(protocol_role(Some(&json!("invalid"))), "user");
+    assert_eq!(protocol_role(Some(&json!(123))), "user");
 }
 
 #[test]
 fn test_extract_state_from_tool_args() {
-    let state = |arguments: Value, name| state_of_arguments(arguments.as_object(), name);
+    let state = |arguments: Value, name: &str| state_of_arguments(arguments.as_object()?, name);
     assert_eq!(state(json!({"key": "value"}), "key"), Some("value".into()));
     let args = json!({"a": 1, "b": 2});
     assert_eq!(state(args.clone(), "*"), Some(args));

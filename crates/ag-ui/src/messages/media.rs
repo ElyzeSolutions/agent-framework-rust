@@ -39,7 +39,7 @@ impl Source {
         if let Some(Value::String(name)) = get(source, &["mimeType", "mime_type"]) {
             found.media_type = Some(name.into());
         }
-        let kind = source.get("type").map(text_of).unwrap_or_default();
+        let kind = source.get("type").map_or_else(String::new, text_of);
         match kind.to_lowercase().as_str() {
             "url" | "uri" => found.url = get(source, &["value", "url", "uri"]),
             "base64" | "data" | "binary" => found.data = get(source, &["value", "data"]),
@@ -63,8 +63,7 @@ impl Source {
 /// The type of a part in small letters.
 pub(super) fn part_type(part: &JsonMap) -> String {
     part.get("type")
-        .map(|name| text_of(name).to_lowercase())
-        .unwrap_or_default()
+        .map_or_else(String::new, |name| text_of(name).to_lowercase())
 }
 
 /// Is this the type of a medium?

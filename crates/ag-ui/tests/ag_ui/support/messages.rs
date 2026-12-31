@@ -1,6 +1,6 @@
 //! The conversions of messages, from JSON to JSON.
 
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 
 use agent_framework_ag_ui as ag_ui;
 use agent_framework_ag_ui::{Event, EventKind, MAX_HOST_HISTORY_BYTES, MODEL_CONTENT, Sourced};
@@ -15,6 +15,11 @@ pub fn message(value: &Value) -> Message {
 
 pub fn messages(value: &Value) -> Vec<Message> {
     items(value).map(message).collect()
+}
+
+/// These messages with all fields that the framework writes.
+pub fn complete(value: &Value) -> Value {
+    as_json(messages(value))
 }
 
 pub fn as_json(value: impl serde::Serialize) -> Value {
@@ -55,7 +60,7 @@ pub fn read_and_change(messages: &mut Value) -> Value {
 pub fn read_repaired(messages: &Value) -> Value {
     let mut raw: Vec<_> = objects(messages).into_iter().map(Sourced::sent).collect();
     let read = ag_ui::read_messages(&mut raw).expect("messages");
-    let repaired = ag_ui::repair_history(read, &HashSet::new());
+    let repaired = ag_ui::repair_history(read, &BTreeSet::new());
     without_source(ag_ui::remove_duplicates(repaired))
 }
 

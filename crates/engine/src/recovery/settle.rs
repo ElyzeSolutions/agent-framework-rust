@@ -11,14 +11,25 @@ use agent_framework_core::{CallPurpose, ChatOptions, Delivery, ToolChoice};
 use serde_json::Value;
 
 use super::LOCAL_HISTORY_CONVERSATION;
+use super::settlement::Input;
 use crate::contents::is_hosted_approval;
 use crate::model::Ask;
 use crate::run::Run;
 
 impl Run {
     /// A model call failed. The results that it carried go to the service in a request of their own.
+    ///
+    /// When the input has results of the caller, no request goes out: the caller can send its results again, and a request without them
+    /// would leave their calls open. Then the session keeps the results of this run.
     pub(crate) async fn settle_after_failure(&mut self) {
         let results = std::mem::take(&mut self.fresh_results);
+        if self.kept.has_caller_results {
+            let is_recorded = self.setup.keeps_record();
+            if !results.is_empty() && !is_recorded && self.service_conversation().is_some() {
+                self.record_unsent(self.kept_input(), &results);
+            }
+            return;
+        }
         self.settle_results(results).await;
     }
 
@@ -32,9 +43,17 @@ impl Run {
             .send_settlement(messages, self.settlement_options())
             .await
         {
-            Ok(response) => self.follow_service(&response),
+            Ok(response) => {
+                self.close_record(true);
+                self.follow_service(&response);
+            }
+            Err(error) if self.keep_accepted(&error) => {
+                tracing::warn!(
+                    "The service took the results of the tools, but no history has them."
+                );
+            }
             Err(error) => {
-                self.record_unsent(&[], &results);
+                self.record_unsent(Input::default(), &results);
                 let kind = error.kind();
                 let text = format!(
                     "Failed to settle dangling function calls on the service-managed conversation ({kind:?}); the next request over this conversation may be rejected by the service."
@@ -91,10 +110,14 @@ impl Run {
             Ok(settled) => settled,
             Err(error) => {
                 self.keep_answer(response);
-                self.record_unsent(input.as_deref().unwrap_or_default(), &results);
+                if !self.keep_accepted(&error) {
+                    let input = input.map_or_else(Input::default, |_| self.kept_input());
+                    self.record_unsent(input, &results);
+                }
                 return Err(error);
             }
         };
+        self.close_record(true);
         if let Err(error) = self.take_settlement(&settled, response) {
             self.keep_answer(response);
             return Err(error);

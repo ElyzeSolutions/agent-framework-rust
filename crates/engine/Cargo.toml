@@ -14,7 +14,9 @@ name = "agent_framework_engine"
 [dependencies]
 agent-framework-rust-core.workspace = true
 futures-util.workspace = true
+serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 tokio = { workspace = true, features = ["rt"] }
 tracing.workspace = true
 uuid.workspace = true
@@ -23,7 +25,6 @@ uuid.workspace = true
 agent-framework-rust-core = { workspace = true, features = ["schema"] }
 agent-framework-rust-testkit.workspace = true
 schemars.workspace = true
-serde.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
 
 [lints]

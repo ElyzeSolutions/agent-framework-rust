@@ -33,6 +33,9 @@ mod tool_loop;
 mod usage;
 
 pub use config::LoopConfig;
-pub use recovery::LOCAL_HISTORY_CONVERSATION;
+pub use recovery::{
+    CallHistory, HeldSaves, LOCAL_HISTORY_CONVERSATION, NamedMessages, RequestKeys, RunInput,
+    SaveEachCall, SaveGate, SavedCall, run_saved,
+};
 pub use request::{HistoryOwner, LoopAnswer, LoopRequest, LoopStream, RunEnd, RunSession};
 pub use tool_loop::ToolLoop;

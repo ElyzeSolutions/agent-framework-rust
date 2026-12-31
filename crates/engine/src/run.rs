@@ -13,6 +13,7 @@ use agent_framework_core::{
 };
 
 use crate::budget::Budget;
+use crate::recovery::Kept;
 use crate::usage::Usage;
 use crate::{HistoryOwner, LoopAnswer, LoopConfig, LoopRequest, RunEnd, RunSession, limits};
 
@@ -89,6 +90,8 @@ pub(crate) struct Run {
     pub(crate) made: Vec<Arc<Message>>,
     /// Results that no accepted model call has carried yet.
     pub(crate) fresh_results: Vec<Content>,
+    /// What the run needs for its record in the session.
+    pub(crate) kept: Kept,
     pub(crate) usage: Usage,
     /// All model calls of this run so far.
     pub(crate) calls: u32,
@@ -122,6 +125,7 @@ impl Run {
             RunSession::Caller(session) => Some(session),
             _ => None,
         };
+        let kept = Kept::new(&conversation, request.request_keys);
         let budget = Budget::of_session(saved, &*config.clock);
         let saved_revision = request.session.get().map(Session::revision);
         Ok(Self {
@@ -150,6 +154,7 @@ impl Run {
             conversation,
             made: Vec::new(),
             fresh_results: Vec::new(),
+            kept,
             usage: Usage::default(),
             calls: 0,
             last: ChatResponse::default(),

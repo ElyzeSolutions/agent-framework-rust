@@ -1,63 +1,270 @@
-//! The places where the session gets the record of a run. The recovery part fills them.
+//! The places where a run writes its record into the session.
+//!
+//! All of them work without `await`, so the session is complete before the next request and before a reader sees an update. A dropped
+//! run needs no work at its end.
 
-use agent_framework_core::types::{ChatResponse, Content, Message, Result};
+use std::sync::Arc;
 
-use crate::HistoryOwner;
-use crate::batch::{Ended, Executable};
+use agent_framework_core::Session;
+use agent_framework_core::transcript::{Origin, Transcript};
+use agent_framework_core::types::{ChatResponse, Content, Error, Message, Result};
+
+use super::digest::RequestKeys;
+use super::each_call::AcceptedAnswer;
+use super::open_batch::{self, OpenBatch, OpenCall};
+use super::settlement::{self, Input};
+use crate::batch::result::{self, NoResult};
+use crate::batch::{Ended, Slot};
+use crate::contents::open_calls;
 use crate::run::{Run, Setup};
+use crate::{HistoryOwner, RunSession};
+
+/// What the run remembers for its record.
+#[derive(Default)]
+pub(crate) struct Kept {
+    /// The input of the run.
+    input: Vec<Arc<Message>>,
+    /// The marks of the input of the caller.
+    keys: RequestKeys,
+    /// The answer whose calls run next. Without it, the calls are of an earlier run, and a history or the service has them.
+    answer: Option<Vec<Message>>,
+    /// Late messages that wait for the first segment of this run.
+    late: Vec<Message>,
+    /// The input has results of the caller that no accepted request has carried. The caller can send them again, so a request without
+    /// them would leave their calls open.
+    pub(crate) has_caller_results: bool,
+}
+
+impl Kept {
+    pub(crate) fn new(conversation: &Transcript, keys: RequestKeys) -> Self {
+        let entries = conversation.entries().iter();
+        let input = entries.filter(|entry| entry.origin == Origin::Input);
+        let input: Vec<_> = input.map(|entry| Arc::clone(&entry.message)).collect();
+        let is_result = |content: &Content| content.as_function_result().is_some();
+        let has_caller_results = crate::contents::all(&input).any(is_result);
+        Self {
+            input,
+            keys,
+            has_caller_results,
+            ..Self::default()
+        }
+    }
+
+    fn input(&self) -> Input {
+        Input {
+            messages: self.input.iter().map(|one| (**one).clone()).collect(),
+            keys: self.keys.get(),
+        }
+    }
+}
 
 impl Setup {
-    /// Directly after a tool ended, and before the observer hears of it. The open batch in the session gets the result.
-    #[expect(
-        clippy::unused_self,
-        reason = "the recovery part needs the session here"
-    )]
-    pub(crate) fn keep_result(&self, _ended: &Ended) {}
+    /// The session of the caller. Another one is lost after the run, so a record in it helps nobody.
+    fn caller_session(&self) -> Option<&Session> {
+        match &self.session {
+            RunSession::Caller(session) => Some(session),
+            _ => None,
+        }
+    }
 
-    /// True when the session must have the results of each batch before the next model call.
-    pub(crate) fn keeps_record(&self) -> bool {
-        self.history == HistoryOwner::Program && self.session().is_some()
+    /// Directly before a tool starts, and before the observer hears of it.
+    pub(crate) fn keep_start(&self, call: &Content) -> Result<()> {
+        self.caller_session()
+            .map_or(Ok(()), |session| open_batch::start(session, call))
+    }
+
+    /// Directly after a tool ended, and before the observer hears of it. The open batch in the session gets the result.
+    pub(crate) fn keep_result(&self, call: &Content, ended: &Ended) -> Result<()> {
+        self.caller_session().map_or(Ok(()), |session| {
+            open_batch::end(session, call, &ended.contents)
+        })
+    }
+
+    /// True when the session has the results of each batch before the next model call.
+    pub(super) fn keeps_record(&self) -> bool {
+        self.record_session().is_some()
+    }
+
+    /// The session, when the program keeps the history. It must have the results of each batch before the next model call.
+    fn record_session(&self) -> Option<&Session> {
+        let session = self.caller_session();
+        session.filter(|_| self.history == HistoryOwner::Program)
     }
 }
 
 impl Run {
-    /// Before the first call of a batch starts. After a crash, the session says which calls had started.
-    #[expect(
-        clippy::unused_self,
-        reason = "the recovery part needs the session here"
-    )]
-    #[expect(clippy::unnecessary_wraps, reason = "the recovery part can fail here")]
-    pub(crate) fn open_batch(&self, _calls: &[(usize, Executable)]) -> Result<()> {
+    /// Before a batch of a new answer. The batch of an approval has no answer.
+    pub(crate) fn keep_answer_of_batch(&mut self, response: &ChatResponse) {
+        if self.setup.record_session().is_some() {
+            self.kept.answer = Some(response.messages.clone());
+        }
+    }
+
+    /// Before the first call of a batch starts. After a crash or a drop, the session says which calls had started.
+    pub(crate) fn open_batch(&mut self, calls: &[Slot]) -> Result<()> {
+        let answer = self.kept.answer.take();
+        let Some(session) = self.setup.caller_session() else {
+            return Ok(());
+        };
+        let is_recorded = self.setup.record_session().is_some();
+        if !is_recorded && self.service_conversation().is_none() {
+            return Ok(());
+        }
+        open_batch::close(session)?;
+        let calls = calls.iter().filter_map(open_call).collect();
+        let mut batch = OpenBatch {
+            calls,
+            ..OpenBatch::default()
+        };
+        if is_recorded {
+            batch.messages.clone_from(&self.kept.late);
+            batch.messages.extend(answer.unwrap_or_default());
+            if !settlement::has_input(session)? {
+                let input = self.kept.input();
+                batch.input_messages = input.messages;
+                batch.request_keys = input.keys;
+            }
+        }
+        open_batch::open(session, batch);
         Ok(())
     }
 
     /// After a batch, before the next model call and before the reader sees the results.
-    #[expect(clippy::unnecessary_wraps, reason = "the recovery part can fail here")]
     pub(crate) fn record_batch(&mut self, response: &ChatResponse) -> Result<()> {
-        if self.setup.keeps_record() {
-            tracing::trace!(messages = response.messages.len(), "a batch is complete");
+        self.record(&response.messages)
+    }
+
+    /// After the calls of an earlier run: approved ones, and ones that waited for the caller. Only the results go into the record,
+    /// because a history or the service has the calls. A second copy of a call makes a conversation unusable.
+    pub(crate) fn record_replay(&mut self, results: &[Content]) -> Result<()> {
+        if results.is_empty() {
+            return Ok(());
+        }
+        self.record(&[Message::tool(results.to_vec())])
+    }
+
+    /// After the answers of a person, and before the first model call.
+    pub(crate) fn record_resumed(&mut self) -> Result<()> {
+        let entries = self.conversation.entries().iter();
+        let made = entries.filter(|entry| entry.origin == Origin::Run);
+        let contents = made.flat_map(|entry| &entry.message.contents);
+        let results = contents.filter(|content| content.as_function_result().is_some());
+        let results: Vec<Content> = results.cloned().collect();
+        self.record_replay(&results)
+    }
+
+    /// After a batch that stopped. Each call has a result. The run fails with its own error, so a problem here only goes to the log.
+    pub(super) fn record_abort(&mut self, messages: &[Message]) {
+        log_failure(self.record(messages));
+    }
+
+    fn record(&mut self, messages: &[Message]) -> Result<()> {
+        let Some(session) = self.setup.record_session() else {
+            return Ok(());
+        };
+        let mut made = std::mem::take(&mut self.kept.late);
+        made.extend_from_slice(messages);
+        let input = if settlement::has_input(session)? {
+            Input::default()
+        } else {
+            self.kept.input()
+        };
+        settlement::add(session, input, made)?;
+        open_batch::remove(session);
+        Ok(())
+    }
+
+    /// The run took a late message. Its source forgets it now, so the record must have it.
+    pub(crate) fn record_late(&mut self, message: &Message) -> Result<()> {
+        let Some(session) = self.setup.record_session() else {
+            return Ok(());
+        };
+        if !settlement::add_later(session, message)? {
+            self.kept.late.push(message.clone());
         }
         Ok(())
     }
 
-    /// After a batch that stopped. Each call has a result.
-    #[expect(
-        clippy::unused_self,
-        reason = "the recovery part needs the session here"
-    )]
-    pub(super) fn record_abort(&mut self, _messages: &[Message]) {}
+    /// The service did not take these results. The next run must send them, with the input that no request has carried.
+    pub(super) fn record_unsent(&mut self, input: Input, results: &[Content]) {
+        let Some(session) = self.setup.caller_session() else {
+            return;
+        };
+        let made = vec![Message::tool(results.to_vec())];
+        let written = settlement::add(session, input, made);
+        if written.is_ok() {
+            open_batch::remove(session);
+        }
+        log_failure(written);
+    }
 
-    /// The service did not take these results. The next run must send them.
-    #[expect(
-        clippy::unused_self,
-        reason = "the recovery part needs the session here"
-    )]
-    pub(super) fn record_unsent(&mut self, _input: &[Message], _results: &[Content]) {}
+    /// The input of the run and its marks, for [`record_unsent`](Self::record_unsent).
+    pub(super) fn kept_input(&self) -> Input {
+        self.kept.input()
+    }
 
-    /// A model call had all recorded results in its input.
-    #[expect(
-        clippy::unused_self,
-        reason = "the recovery part needs the session here"
-    )]
-    pub(crate) fn clear_record(&mut self) {}
+    /// The service accepted the request and gave a complete answer. A record goes away when the request had all its results. With a
+    /// history of the program, only a save removes it.
+    pub(crate) fn clear_record(&mut self) -> Result<()> {
+        self.kept.has_caller_results = false;
+        let Some(session) = self.setup.caller_session() else {
+            return Ok(());
+        };
+        if self.setup.history == HistoryOwner::Program {
+            return Ok(());
+        }
+        open_batch::remove(session);
+        let entries = self.conversation.entries().iter();
+        settlement::forget(session, entries.map(|entry| &*entry.message))
+    }
+
+    /// The service took a request, and then the save of the call failed. That is no failure of the model: the conversation goes on from
+    /// this answer. Its tools do not run, so its calls get a result that says so. `false`: the error is another one.
+    pub(crate) fn keep_accepted(&mut self, error: &Error) -> bool {
+        let Some(AcceptedAnswer(response)) = error.detail() else {
+            return false;
+        };
+        self.fresh_results.clear();
+        log_failure(self.clear_record());
+        self.follow_service(response);
+        let calls = open_calls(&response.messages);
+        let results = calls
+            .iter()
+            .map(|call| result::none(call, NoResult::NotStarted));
+        let results: Vec<_> = results.collect();
+        if !results.is_empty() {
+            self.record_unsent(Input::default(), &results);
+        }
+        true
+    }
+
+    /// The run ended. After a good end, the caller or the service has all results. After an error, results that are nowhere else go
+    /// into the record: the next run sends them first.
+    pub(crate) fn close_record(&mut self, is_good: bool) {
+        let Some(session) = self.setup.caller_session() else {
+            return;
+        };
+        if is_good {
+            open_batch::remove(session);
+        } else {
+            log_failure(open_batch::close(session));
+        }
+    }
+}
+
+/// A call that runs, or that has a result already. A part that only waits for somebody is not in the batch.
+fn open_call(slot: &Slot) -> Option<OpenCall> {
+    let Some(ended) = &slot.ended else {
+        return Some(OpenCall::new(&slot.call, []));
+    };
+    let mut contents = ended.contents.iter();
+    contents
+        .any(|content| content.as_function_result().is_some())
+        .then(|| OpenCall::new(&slot.call, ended.contents.iter().cloned()))
+}
+
+fn log_failure(result: Result<()>) {
+    if let Err(error) = result {
+        tracing::error!(%error, "The results of tools could not go into the session.");
+    }
 }

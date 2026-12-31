@@ -26,6 +26,7 @@ impl Run {
         let ids: Vec<String> = messages.iter().map(|(id, _)| id.clone()).collect();
         source.acknowledge(&ids).await?;
         for (_, message) in messages {
+            self.record_late(&message)?;
             let message = Arc::new(message);
             self.conversation.push(Arc::clone(&message), Origin::Run);
             self.made.push(message);

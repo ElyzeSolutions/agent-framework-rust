@@ -9225,6 +9225,7 @@ dependencies = [
  "agent-framework-rust-mcp",
  "agent-framework-rust-openai",
  "agent-framework-rust-opentelemetry",
+ "agent-framework-rust-testkit",
  "agent-framework-rust-workflows",
  "futures-util",
  "opentelemetry",

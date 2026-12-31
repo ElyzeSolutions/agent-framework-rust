@@ -1,0 +1,15 @@
+[[exclude]]
+reason = "A converter that Python keeps for programs of its earlier versions. Rust has no earlier version."
+tests = [
+  "core/tests/core/test_evaluation.py::TestAgentEvalConverterCompatibility::test_root_export_is_legacy_converter",
+  "core/tests/core/test_evaluation.py::TestAgentEvalConverterCompatibility::test_convert_messages_preserves_legacy_foundry_wire_format",
+  "core/tests/core/test_evaluation.py::TestAgentEvalConverterCompatibility::test_to_eval_item_delegates_to_provider_neutral_builder",
+]
+
+[[exclude]]
+reason = "Checks that a Python tuple in a schema becomes a JSON list. A schema in Rust is JSON from the start."
+tests = ["core/tests/core/test_evaluation.py::TestToEvalItem::test_tuple_schema_constraints_survive_serialization"]
+
+[[exclude]]
+reason = "Checks `copy.deepcopy` with objects of the running program. In Rust the definitions are JSON without such objects, and a clone copies them."
+tests = ["core/tests/core/test_evaluation.py::TestToEvalItem::test_deepcopy_preserves_snapshots_without_copying_telemetry"]

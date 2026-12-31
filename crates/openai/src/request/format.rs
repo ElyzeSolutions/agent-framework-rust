@@ -30,14 +30,14 @@ pub(super) fn typed(format: &ResponseFormat) -> Result<Value> {
     Ok(match format {
         ResponseFormat::Text => Item::new("text").into(),
         ResponseFormat::JsonObject => Item::new("json_object").into(),
-        ResponseFormat::JsonSchema(format) => schema(format),
+        ResponseFormat::JsonSchema(format) => schema(format)?,
         ResponseFormat::Other(map) => open(map)?,
     })
 }
 
-fn schema(format: &JsonSchemaFormat) -> Value {
+fn schema(format: &JsonSchemaFormat) -> Result<Value> {
     let schema = if format.strict {
-        strict::schema(&format.schema)
+        strict::schema(&format.schema)?
     } else {
         Value::clone(&format.schema)
     };
@@ -46,21 +46,12 @@ fn schema(format: &JsonSchemaFormat) -> Value {
     } else {
         &format.name
     };
-    Item::new("json_schema")
+    let item = Item::new("json_schema")
         .with("name", strict::name(name))
         .with("schema", schema)
         .with("strict", format.strict)
-        .maybe("description", format.description.as_deref())
-        .into()
-}
-
-/// The service follows a schema exactly only when its object says that it has no other fields.
-fn close(schema: &mut JsonMap) {
-    if schema.get("type").and_then(Value::as_str) == Some("object") {
-        schema
-            .entry("additionalProperties")
-            .or_insert(Value::Bool(false));
-    }
+        .maybe("description", format.description.as_deref());
+    Ok(item.into())
 }
 
 /// An open form: the one of the Responses API, the one of Chat Completions, or only a JSON schema.
@@ -109,13 +100,15 @@ fn named_schema(format: &JsonMap) -> Result<Value> {
 
 fn only_schema(format: &JsonMap) -> Value {
     let mut schema = format.clone();
-    close(&mut schema);
     // The service refuses the title in this mode, so it is only the name.
     let name = schema.remove("title").filter(is_set);
+    let mut schema = Value::Object(schema);
+    // Nobody asked for the strict mode here. The service refuses it for an object that is open on purpose.
+    let strict = strict::close(&mut schema);
     Item::new("json_schema")
         .with("name", name_text(name.as_ref()))
         .with("schema", schema)
-        .with("strict", true)
+        .with("strict", strict)
         .into()
 }
 

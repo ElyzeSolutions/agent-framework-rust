@@ -13,6 +13,8 @@ use super::json::RawJson;
 /// this crate when it is complete. All methods do nothing by default.
 pub trait AnswerHook: Debug + Send + Sync {
     /// Contents for an output item that this crate does not know. A stream calls this when the item ends.
+    ///
+    /// Without any content, the item stays in the answer as an unknown content.
     fn unknown_item(&self, _item: &Value) -> Vec<Content> {
         Vec::new()
     }

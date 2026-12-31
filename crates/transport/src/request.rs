@@ -35,15 +35,41 @@ impl TransportRequest {
     }
 }
 
-/// The body can hold data of people, so only its size is shown.
+/// The body can hold data of people, and a header or a query can hold a credential. So only sizes and names are shown.
 impl fmt::Debug for TransportRequest {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("TransportRequest")
             .field("method", &self.method)
-            .field("path", &self.path)
+            .field("path", &without_query(&self.path))
+            .field("headers", &HeaderNames(&self.headers))
             .field("body_bytes", &self.body.len())
             .field("call", &self.call)
             .finish_non_exhaustive()
+    }
+}
+
+/// The path up to its query.
+fn without_query(path: &str) -> String {
+    match path.find(['?', '#']) {
+        Some(end) => format!("{}?***", path.get(..end).unwrap_or_default()),
+        None => path.to_owned(),
+    }
+}
+
+/// Shows the names of headers and not their values: a value can be a credential or a cookie.
+///
+/// ```
+/// # use agent_framework_transport::HeaderNames;
+/// # use http::{HeaderMap, HeaderValue, header::COOKIE};
+/// let headers = HeaderMap::from_iter([(COOKIE, HeaderValue::from_static("session=1"))]);
+/// assert_eq!(format!("{:?}", HeaderNames(&headers)), r#"{"cookie"}"#);
+/// ```
+#[derive(Clone, Copy)]
+pub struct HeaderNames<'a>(pub &'a HeaderMap);
+
+impl fmt::Debug for HeaderNames<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_set().entries(self.0.keys()).finish()
     }
 }
 

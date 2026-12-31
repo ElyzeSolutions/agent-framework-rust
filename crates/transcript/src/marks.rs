@@ -109,13 +109,15 @@ impl GroupMark {
     }
 }
 
+fn read_group(properties: &JsonMap) -> Option<GroupMark> {
+    GroupMark::deserialize(properties.get(GROUP)?).ok()
+}
+
 impl Marks {
     /// Reads the marks in the properties of a stored message. A mark with a wrong form counts as missing.
     #[must_use]
     pub fn read(properties: &JsonMap) -> Self {
-        let mut group: Option<GroupMark> = properties
-            .get(GROUP)
-            .and_then(|value| GroupMark::deserialize(value).ok());
+        let mut group = read_group(properties);
         if let Some(group) = &mut group
             && group.token_count_basis != Some(TOKEN_BASIS)
         {
@@ -133,7 +135,9 @@ impl Marks {
         }
     }
 
-    /// Writes the marks into the properties of a message, for a store. A message without marks does not change.
+    /// Writes the marks into the properties of a message, for a store. A mark that is not there any more goes away.
+    ///
+    /// A value that [`read`](Self::read) does not understand stays: another version can need it.
     pub fn write(&self, properties: &mut JsonMap) {
         if let Some(group) = &self.group {
             let mut group = group.clone();
@@ -141,15 +145,21 @@ impl Marks {
             if let Ok(value) = serde_json::to_value(group) {
                 properties.insert(GROUP.to_owned(), value);
             }
+        } else if read_group(properties).is_some() {
+            properties.remove(GROUP);
         }
         if self.excluded || self.group.is_some() || properties.contains_key(EXCLUDED) {
             properties.insert(EXCLUDED.to_owned(), Value::Bool(self.excluded));
         }
-        if let Some(reason) = &self.exclude_reason {
-            properties.insert(REASON.to_owned(), Value::from(reason.as_ref()));
-        }
-        if let Some(turn) = &self.turn {
-            properties.insert(TURN.to_owned(), Value::from(turn.as_str()));
+        for (key, text) in [
+            (REASON, self.exclude_reason.as_deref()),
+            (TURN, self.turn.as_deref()),
+        ] {
+            if let Some(text) = text {
+                properties.insert(key.to_owned(), Value::from(text));
+            } else if properties.get(key).is_some_and(Value::is_string) {
+                properties.remove(key);
+            }
         }
         for (key, is_set) in [(PINNED, self.pinned), (CACHE_POINT, self.cache_point)] {
             if is_set {

@@ -6,13 +6,13 @@ use std::fmt;
 use agent_framework_types::{Content, Error, ErrorKind};
 
 /// Why arguments are wrong. It names the place and the rule, and never the value.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct ArgumentError {
     /// The place, for example `address.city`. A name that the schema does not know is `*`.
     pub path: String,
     /// The rule, for example `is required`.
     pub rule: String,
-    /// The whole text of the check. It can hold a value of the model.
+    /// The whole text of the check. It can hold a value of the model, so `Debug` leaves it out.
     pub detail: String,
 }
 
@@ -34,6 +34,15 @@ impl ArgumentError {
 impl From<&serde_json::Error> for ArgumentError {
     fn from(error: &serde_json::Error) -> Self {
         Self::new("*", "has the wrong type", error.to_string())
+    }
+}
+
+impl fmt::Debug for ArgumentError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ArgumentError")
+            .field("path", &self.path)
+            .field("rule", &self.rule)
+            .finish_non_exhaustive()
     }
 }
 

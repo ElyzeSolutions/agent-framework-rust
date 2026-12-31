@@ -286,7 +286,8 @@ fn a_finished_message_brings_all_its_parts() {
     let read = stream(&[done(&item)]);
     let contents = read.contents();
     let texts: Vec<_> = contents.iter().map(Content::as_text).collect();
-    assert_eq!(texts, [Some("one "), Some("two")]);
+    // The part that nobody knows has no text, and it keeps its place.
+    assert_eq!(texts, [Some("one "), None, Some("two")]);
     assert_eq!(read.updates[0].place.as_ref().unwrap().part, 2);
 }
 

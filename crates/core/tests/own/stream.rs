@@ -75,6 +75,75 @@ async fn several_senders_share_one_stream() {
     assert_eq!(all, (1..=20).collect::<Vec<_>>());
 }
 
+/// The timer is in another task than the reader, so it cannot wake the reader by chance.
+async fn within_a_second<T: Send + 'static>(work: impl Future<Output = T> + Send + 'static) -> T {
+    let mut work = tokio::spawn(work);
+    let end = tokio::time::timeout(Duration::from_secs(1), &mut work).await;
+    work.abort();
+    end.expect("nobody woke the task").unwrap()
+}
+
+#[tokio::test]
+async fn a_sender_in_another_task_wakes_the_reader() {
+    let stream: Numbers = ResponseStream::generate(|out| async move {
+        let sends = (1..=3).map(|number| {
+            let out = out.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+                out.send(number).await;
+                out.send(number * 10).await;
+            })
+        });
+        futures_util::future::join_all(sends).await;
+        Ok(0)
+    });
+    let read = async move {
+        let mut stream = stream;
+        read_all(&mut stream).await
+    };
+    let mut all = within_a_second(read).await;
+    all.sort_unstable();
+    assert_eq!(all, [1, 2, 3, 10, 20, 30]);
+}
+
+#[tokio::test]
+async fn a_sender_in_another_task_ends_when_nobody_reads() {
+    for is_stopped in [false, true] {
+        let (tell, told) = tokio::sync::oneshot::channel();
+        let mut stream: Numbers = ResponseStream::generate(|out| async move {
+            tokio::spawn(async move {
+                let mut number = 0;
+                while !out.is_closed() {
+                    number += 1;
+                    out.send(number).await;
+                }
+                tell.send(number).unwrap();
+            });
+            std::future::pending().await
+        });
+        assert_eq!(stream.next().await.unwrap().unwrap(), 1);
+        if is_stopped {
+            stream.close().await.unwrap();
+            assert!((1..=2).contains(&within_a_second(told).await.unwrap()));
+        } else {
+            drop(stream);
+            assert!((1..=2).contains(&within_a_second(told).await.unwrap()));
+        }
+    }
+    // The function ended, and the task that it left behind sends one more.
+    let (tell, told) = tokio::sync::oneshot::channel();
+    let stream: Numbers = ResponseStream::generate(|out| async move {
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+            out.send(1).await;
+            tell.send(()).unwrap();
+        });
+        Ok(7)
+    });
+    assert_eq!(stream.finish().await.unwrap(), 7);
+    within_a_second(told).await.unwrap();
+}
+
 /// Tells when it is dropped.
 struct Guard(Arc<AtomicUsize>);
 
@@ -266,6 +335,26 @@ async fn a_change_of_a_held_answer_can_be_stopped() {
     close.await.unwrap().unwrap();
     let error = stream.finish().await.unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Cancelled);
+}
+
+#[tokio::test]
+async fn updates_that_were_held_back_can_be_stopped() {
+    // After the first update, and after the last one: a stopped stream never gives an answer.
+    for (read, changes) in [(1, false), (1, true), (3, false), (3, true)] {
+        let stream = numbers(&Arc::default());
+        let mut stream = if changes {
+            stream.hold_and_change(|_| async { Ok(None) }, |sum| vec![*sum])
+        } else {
+            stream.hold(|_| Ok(()))
+        };
+        for number in 1..=read {
+            assert_eq!(stream.next().await.unwrap().unwrap(), number);
+        }
+        stream.stop_token().stop("the person pressed stop");
+        let error = stream.next().await.unwrap().unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Cancelled);
+        assert!(stream.finish().await.is_err());
+    }
 }
 
 #[tokio::test]

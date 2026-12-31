@@ -92,6 +92,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-evaluation"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-core",
+ "futures-util",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "agent-framework-rust-harness"
 version = "0.1.0"
 dependencies = [

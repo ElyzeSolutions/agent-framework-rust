@@ -5,6 +5,7 @@ mod format;
 mod instructions;
 
 use std::collections::BTreeMap;
+use std::fmt;
 
 use agent_framework_types::{ContinuationToken, Error, ErrorKind, JsonMap, Result};
 
@@ -13,6 +14,7 @@ pub use format::{JsonSchemaFormat, ResponseFormat};
 pub use instructions::Instructions;
 
 use crate::Tool;
+use crate::values::Names;
 
 /// Options of a model request, of a run or of an agent.
 ///
@@ -27,7 +29,7 @@ use crate::Tool;
 /// };
 /// # assert!(options.validate().is_ok());
 /// ```
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct ChatOptions {
     /// The model.
     pub model: Option<String>,
@@ -71,6 +73,27 @@ pub struct ChatOptions {
     pub extra: JsonMap,
     /// JSON of the program. It is never sent.
     pub additional_properties: JsonMap,
+}
+
+/// The open options can hold headers with a credential, so only their names are shown.
+impl fmt::Debug for ChatOptions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        macro_rules! show {
+            ($($name:ident)*) => {{
+                // Without `..`, so that nobody forgets a new field.
+                let Self { $($name,)* extra, additional_properties } = self;
+                f.debug_struct("ChatOptions")
+                    $(.field(stringify!($name), $name))*
+                    .field("extra", &Names(extra))
+                    .field("additional_properties", &Names(additional_properties))
+                    .finish()
+            }};
+        }
+        show! {
+            model instructions tools tool_choice allow_multiple_tool_calls response_format temperature top_p max_tokens stop seed
+            logit_bias frequency_penalty presence_penalty metadata user store conversation_id continuation_token
+        }
+    }
 }
 
 impl ChatOptions {

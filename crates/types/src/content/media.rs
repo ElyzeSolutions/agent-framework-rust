@@ -1,14 +1,16 @@
 //! Files, and what a caller can ask about them.
 
+use std::fmt;
+
 use base64::Engine as _;
 use serde::Serialize;
 
 use super::{Content, ContentKind};
 use crate::media_type::BASE64;
-use crate::{DataUri, Error, ErrorKind, Result};
+use crate::{DataUri, Error, ErrorKind, Result, ShownUri};
 
 /// A file inside the message or on a server.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize)]
 pub struct MediaContent {
     /// `data:image/png;base64,...` for the bytes themselves, or the address of the file.
     pub uri: String,
@@ -21,6 +23,23 @@ pub struct MediaContent {
     /// The id of the file at the provider.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file_id: Option<String>,
+}
+
+impl fmt::Debug for MediaContent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            uri,
+            media_type,
+            name,
+            file_id,
+        } = self;
+        f.debug_struct("MediaContent")
+            .field("uri", &ShownUri(uri))
+            .field("media_type", media_type)
+            .field("name", name)
+            .field("file_id", file_id)
+            .finish()
+    }
 }
 
 /// A file at the provider.

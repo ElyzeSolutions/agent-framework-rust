@@ -1,3 +1,5 @@
+use std::fmt;
+
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::Value;
 
@@ -62,7 +64,7 @@ impl From<JsonMap> for Arguments {
 }
 
 /// The model calls a function.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Clone, Default, PartialEq, Serialize)]
 pub struct FunctionCall {
     /// The id of the provider that links the call with its result. It can be empty, and a later call can use it again.
     pub call_id: String,
@@ -71,7 +73,7 @@ pub struct FunctionCall {
     /// The arguments.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub arguments: Option<Arguments>,
-    /// Why the call cannot run. JSON has a fixed text in its place.
+    /// Why the call cannot run. JSON and `Debug` have a fixed text in its place.
     #[serde(skip_serializing_if = "Option::is_none", serialize_with = "hidden")]
     pub exception: Option<String>,
     /// The call tells what happened. Nobody must run it.
@@ -112,12 +114,40 @@ impl FunctionCall {
     }
 }
 
+impl fmt::Debug for FunctionCall {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Without `..`, so that nobody forgets a new field.
+        let Self {
+            call_id,
+            name,
+            arguments,
+            exception,
+            informational_only,
+            server_name,
+            status,
+            hosted,
+            id,
+        } = self;
+        f.debug_struct("FunctionCall")
+            .field("call_id", call_id)
+            .field("name", name)
+            .field("arguments", arguments)
+            .field("exception", &exception.as_ref().map(|_| HIDDEN_ERROR))
+            .field("informational_only", informational_only)
+            .field("server_name", server_name)
+            .field("status", status)
+            .field("hosted", hosted)
+            .field("id", id)
+            .finish()
+    }
+}
+
 /// The answer to a call.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Clone, Default, PartialEq, Serialize)]
 pub struct FunctionResult {
     /// The id of the provider for the call.
     pub call_id: String,
-    /// The real error when the function failed. JSON has a fixed text in its place.
+    /// The real error when the function failed. JSON and `Debug` have a fixed text in its place.
     #[serde(skip_serializing_if = "Option::is_none", serialize_with = "hidden")]
     pub exception: Option<String>,
     /// The texts of the items, one per line. Data from another program can hold any JSON here.
@@ -132,6 +162,27 @@ pub struct FunctionResult {
     /// The id of the framework for the call that this result answers.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
+}
+
+impl fmt::Debug for FunctionResult {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            call_id,
+            exception,
+            result,
+            items,
+            status,
+            id,
+        } = self;
+        f.debug_struct("FunctionResult")
+            .field("call_id", call_id)
+            .field("exception", &exception.as_ref().map(|_| HIDDEN_ERROR))
+            .field("result", result)
+            .field("items", items)
+            .field("status", status)
+            .field("id", id)
+            .finish()
+    }
 }
 
 impl FunctionResult {

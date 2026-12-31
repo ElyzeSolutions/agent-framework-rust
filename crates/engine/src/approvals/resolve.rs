@@ -8,10 +8,10 @@ use agent_framework_core::types::{ChatResponse, Content, ContentKind, Message, R
 use agent_framework_core::{Session, keys};
 
 use super::Start;
-use super::correlate::{Correlation, correlate};
+use super::correlate::{Correlation, Place, correlate};
 use super::decide::{Decision, decide};
-use super::mixed::Answer;
-use super::rewrite::{Rewrite, parts};
+use super::mixed::{Answer, is_same};
+use super::rewrite::{Rewrite, at, parts};
 use super::state::{Approvals, CallRef, ItemKind, call_in, look};
 use super::store::keep_input;
 use crate::RunEnd;
@@ -113,12 +113,24 @@ impl Run {
                 .is_some_and(|id| found.with_id(id).is_some())
         });
         let shown: HashSet<&str> = shown.filter_map(|call| call.call_id.as_deref()).collect();
+        let entries = self.conversation.entries();
         let mut owners = HashMap::new();
         for call in &found.occurrences {
-            owners.extend(call.results.iter().map(|place| (*place, call.id)));
+            let first = call.results.first();
+            let first = first.and_then(|place| Some((*place, at(entries, *place)?.1)));
+            let mut calls = call.calls.iter().filter_map(|place| at(entries, *place));
+            let is_in_input = calls.any(|(entry, _)| entry.origin == Origin::Input);
+            // The call has a result already. The caller can send both again. Without the call, or with another text, the second result
+            // is for the call that waits.
+            let is_second = |place: Place| {
+                let (first, known) = first?;
+                let (_, content) = at(entries, place)?;
+                (place != first).then(|| !is_in_input || !is_same(known, content))
+            };
+            let owned = call.results.iter();
+            owners.extend(owned.map(|place| (*place, (call.id, is_second(*place) == Some(true)))));
         }
-        let input = parts(self.conversation.entries())
-            .filter(|(_, entry, _)| entry.origin == Origin::Input);
+        let input = parts(entries).filter(|(_, entry, _)| entry.origin == Origin::Input);
         input
             .filter_map(|(place, _, content)| {
                 let can_be_new = match &content.kind {
@@ -128,10 +140,15 @@ impl Run {
                         return None;
                     }
                     ContentKind::ApprovalResponse(_) | ContentKind::ComputerResult(_) => true,
-                    ContentKind::FunctionResult(result) => match owners.get(&place) {
-                        Some(owner) => owner.is_none_or(|id| ids.contains(id)),
-                        None => !shown.contains(result.call_id.as_str()),
-                    },
+                    ContentKind::FunctionResult(result) => {
+                        let is_shown = shown.contains(result.call_id.as_str());
+                        match owners.get(&place) {
+                            Some((owner, is_second)) => {
+                                owner.is_none_or(|id| ids.contains(id)) || *is_second && !is_shown
+                            }
+                            None => !is_shown,
+                        }
+                    }
                     _ => return None,
                 };
                 Some(Answer {

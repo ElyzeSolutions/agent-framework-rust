@@ -3,6 +3,7 @@
 use agent_framework_types::{Error, ErrorKind, Result};
 
 use super::{ResponseStream, StreamWatch};
+use crate::telemetry::log_text;
 use crate::{BoxFuture, StopToken};
 
 struct Cleanup {
@@ -44,7 +45,7 @@ impl<U: Send + 'static, F: Send + 'static> StreamWatch<U, F> for Cleanup {
 
 /// Logs an error that must not take the place of the first one.
 pub(super) fn log_second(error: &Error) {
-    tracing::warn!(%error, "the cleanup of a stream failed after another error");
+    tracing::warn!(error = %log_text(error), "the cleanup of a stream failed after another error");
 }
 
 impl<U: Send + 'static, F: Send + 'static> ResponseStream<U, F> {

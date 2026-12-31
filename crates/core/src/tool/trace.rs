@@ -66,6 +66,7 @@ impl Trace {
         span.in_scope(|| {
             info!("Function name: {name}");
             if let Some(arguments) = &shown {
+                // Safe in a log: `arguments` is here only when the switch for private data is on.
                 debug!("Function arguments: {arguments}");
             }
         });
@@ -96,6 +97,7 @@ impl Trace {
                 self.span.in_scope(|| {
                     info!("Function {name} succeeded.");
                     if let Some(text) = &text {
+                        // Safe in a log: `text` is here only when the switch for private data is on.
                         debug!("Function result: {text}");
                     }
                 });
@@ -112,6 +114,7 @@ impl Trace {
                 self.telemetry.fail(&self.span, &kind, &text);
                 self.span.in_scope(|| {
                     if self.telemetry.is_sensitive() {
+                        // Safe in a log: `text` is here only when the switch for private data is on.
                         error!("Function failed. Error: {text}");
                     } else {
                         error!("Function failed: {name} ({kind}).");

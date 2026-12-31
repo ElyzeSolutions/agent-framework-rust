@@ -6,14 +6,14 @@ mod run;
 use std::sync::Arc;
 
 use agent_framework_transcript::Tokenizer;
-use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message};
+use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message, Result};
 
 pub use input::IntoMessages;
 pub use run::{AgentExt, Run};
 
 use crate::{
-    ChatOptions, CompactionStrategy, Delivery, MessageSource, MiddlewareSet, ResponseStream,
-    RunLimits, RunObserver, Session, StopToken, Tool, Values,
+    ChatOptions, CompactionStrategy, Delivery, InnerLease, MessageSource, MiddlewareSet,
+    ResponseStream, RunLease, RunLimits, RunObserver, Session, StopToken, Tool, Values,
 };
 
 /// The answer of an agent: updates, and one final answer.
@@ -63,6 +63,12 @@ pub trait Agent: Send + Sync {
         Vec::new()
     }
 
+    /// True when the agent itself remembers something between two runs, outside of the session. A workflow does. One such agent is for
+    /// one conversation, so a server must not use it for all people. An agent that wraps another one passes this on.
+    fn keeps_state(&self) -> bool {
+        false
+    }
+
     /// The keys of a session in which this agent keeps the messages. A host that saves the messages itself leaves them out.
     fn history_keys(&self) -> Vec<String> {
         Vec::new()
@@ -109,6 +115,23 @@ impl RunRequest {
             input: input.into_messages(),
             ..Self::default()
         }
+    }
+
+    /// Takes the session for this run, when it has one. The session is free again when the lease is dropped.
+    ///
+    /// When an agent around this one holds the session and passed its right on with [`RunLease::for_inner`], both work under it.
+    ///
+    /// # Errors
+    ///
+    /// Another run uses the session.
+    pub fn take_session(&mut self) -> Result<Option<RunLease>> {
+        // It is for this run only. A tool of the run can start other agents.
+        let outer = self.values.typed_mut().remove::<InnerLease>();
+        let Some(session) = &self.session else {
+            return Ok(None);
+        };
+        let shared = outer.and_then(|outer| outer.of(session));
+        shared.map_or_else(|| session.begin_run(), Ok).map(Some)
     }
 }
 

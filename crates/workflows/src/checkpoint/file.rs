@@ -6,6 +6,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, Weak};
 
 use agent_framework_core::BoxFuture;
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Error, Result};
 use tokio::sync::{Mutex as Turn, OwnedMutexGuard};
 use tracing::{debug, warn};
@@ -110,7 +111,10 @@ impl<T> Drop for Outcome<T> {
     fn drop(&mut self) {
         if let Some(Err(error)) = &self.result {
             tracing::dispatcher::with_default(&self.log, || {
-                warn!("The work with a checkpoint file failed after its caller went away: {error}");
+                warn!(
+                    "The work with a checkpoint file failed after its caller went away: {}",
+                    log_text(error)
+                );
             });
         }
     }
@@ -151,9 +155,11 @@ fn write(path: &Path, json: &[u8]) -> std::io::Result<()> {
     if result.is_err()
         && let Err(error) = std::fs::remove_file(&draft)
     {
+        // Safe in a log: `draft` is a file of the program.
         debug!(
-            "Failed to remove checkpoint temp file {}: {error}",
-            draft.display()
+            "Failed to remove checkpoint temp file {}: {}",
+            draft.display(),
+            log_text(&error)
         );
     }
     result?;
@@ -253,7 +259,12 @@ impl CheckpointStorage for FileCheckpointStorage {
                     Ok(checkpoint) if checkpoint.workflow_name == name => found.push(checkpoint),
                     Ok(_) => {}
                     Err(error) => {
-                        warn!("Failed to read checkpoint file {}: {error}", path.display());
+                        // Safe in a log: `path` is a file of the program, and its name is the id of the checkpoint.
+                        warn!(
+                            "Failed to read checkpoint file {}: {}",
+                            path.display(),
+                            log_text(&error)
+                        );
                     }
                 }
             }

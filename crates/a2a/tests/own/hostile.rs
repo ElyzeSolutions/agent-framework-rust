@@ -64,9 +64,14 @@ async fn the_log_has_no_message() {
     assert!(
         lines
             .iter()
-            .any(|(_, line)| line.contains("The model is away"))
+            .any(|(_, line)| line.split_whitespace().any(|word| word == "Agent"))
     );
-    assert!(lines.iter().all(|(_, line)| !line.contains("secret")));
+    let private = ["secret", "The model is away"];
+    assert!(
+        lines
+            .iter()
+            .all(|(_, line)| !private.iter().any(|text| line.contains(text)))
+    );
 }
 
 /// Each part waits for the next one, so a writer with marks holds only one.

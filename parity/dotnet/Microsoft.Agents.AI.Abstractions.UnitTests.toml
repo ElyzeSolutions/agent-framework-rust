@@ -115,6 +115,67 @@ new = [
   "FeatureUsageTests.cs::FeatureUsageTests::ApplyToUserAgent_Excluded_StripsOnlyValidFeatureComments",
   # tracing: if there is no token to send, a header without a valid old token stays: other comments, and text that only looks like a token. Two rows follow Python: spaces around the value are cut, and a token with text directly after it is removed (`app/1.0suffix`).
   "FeatureUsageTests.cs::FeatureUsageTests::ApplyToUserAgent_NoToken_PreservesHeaderWithoutValidFeatureCommentByteForByte",
+  # agents: a program chooses which messages one provider sees, before the run and after it (`FilteredProvider`). The model, the history and the other providers see the same as before.
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokingCoreAsync_UsesCustomProvideInputFilterAsync",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokedCoreAsync_UsesCustomStoreInputFilterAsync",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokedCoreAsync_UsesCustomResponseFilterAsync",
+  "AIContextProviderTests.cs::AIContextProviderTests::InvokedCoreAsync_RequestAndResponseFiltersOperateIndependentlyAsync",
+  "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingAsync_FiltersInputToExternalOnlyByDefaultAsync",
+  "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::InvokingAsync_UsesCustomProvideInputFilterAsync",
+  # agents: a history has filters for what it saves and for what the model gets from it (`History::filter_input`, `filter_answers`, `filter_loaded`).
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokedCoreAsync_UsesCustomStoreInputFilterAsync",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokingCoreAsync_AppliesProvideOutputFilterWhenProvidedAsync",
+  "ChatHistoryProviderTests.cs::ChatHistoryProviderTests::InvokingCoreAsync_ReturnsEmptyHistoryByDefaultAsync",
+  "InMemoryChatHistoryProviderTests.cs::InMemoryChatHistoryProviderTests::InvokingAsync_OutputFilter_FiltersOutputMessagesAsync",
+  # agents: each message of a run has its origin: the caller, a history or another provider, with the id. The properties of a message cannot change it.
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithAIContextProviderSourceType_ReturnsAIContextProvider",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithChatHistorySourceType_ReturnsChatHistory",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithCustomSourceType_ReturnsCustomSourceType",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithEmptyAdditionalProperties_ReturnsExternal",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithExternalSourceType_ReturnsExternal",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithMultipleProperties_ReturnsCorrectSourceType",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithNoAdditionalProperties_ReturnsExternal",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithNullAdditionalProperties_ReturnsExternal",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithNullAttributionValue_ReturnsExternal",
+  "ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::GetAgentRequestMessageSourceType_WithWrongAttributionType_ReturnsExternal",
+  # agents: a store gives the saved session for the whole key, or a new one that is not in the store yet.
+  "AgentSessionStoreTests.cs::AgentSessionStoreTests::GetOrCreateSessionAsync_MissingSession_CreatesSessionAsync",
+  "AgentSessionStoreTests.cs::AgentSessionStoreTests::GetOrCreateSessionAsync_StoredSession_ReturnsStoredSessionAsync",
+  # agents: an agent around another one passes on its name, the message, the session, the answer and each update.
+  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::Id_DelegatesToInnerAgent",
+  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::Name_DelegatesToInnerAgent",
+  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::Description_DelegatesToInnerAgent",
+  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::RunAsyncDefaultsToInnerAgentAsync",
+  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::RunStreamingAsyncDefaultsToInnerAgentAsync",
+  # agents: the continuation token and the open options of a run survive JSON, and the client gets them.
+  "AgentRunOptionsTests.cs::AgentRunOptionsTests::JsonSerializationRoundtrips",
+  # types: the answer and the updates of an agent take the form of a model without a loss: ids, date, reason, usage, properties, token and the raw value.
+  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponseUpdate_WithRawRepresentationAsChatResponseUpdate_ReturnsSameInstance",
+  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponseUpdate_WithRawRepresentationExistingMessageId_PreservesOriginal",
+  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponseUpdate_WithRawRepresentationNullMessageId_ReturnsRawDirectly",
+  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponseUpdate_WithoutRawRepresentation_CreatesNewChatResponseUpdate",
+  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponseUpdatesAsync_ConvertsUpdatesAsync",
+  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponse_WithRawRepresentationAsChatResponse_ReturnsSameInstance",
+  "AgentResponseUpdateExtensionsTests.cs::AgentResponseUpdateExtensionsTests::AsChatResponse_WithoutRawRepresentation_CreatesNewChatResponse",
+  # tools: only a full path names a program, also on Windows, and relative entries of `PATH` never count. A program that must be there is checked too.
+  "PathValidationTests.cs::PathValidationTests::IsFullyQualifiedPath_ReturnsFalseForPartialPaths",
+  "PathValidationTests.cs::PathValidationTests::IsFullyQualifiedPath_ReturnsTrueForWindowsFullPaths",
+  "PathValidationTests.cs::PathValidationTests::IsFullyQualifiedPath_RootedUnixPath_IsFullOnlyOffWindows",
+  "PathValidationTests.cs::PathValidationTests::IsFullyQualifiedPath_ReturnsTrueForTempPath",
+  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedPath_PartialPath_ThrowsArgumentException",
+  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedPath_MissingFullPath_DoesNotThrow",
+  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedExecutablePath_NoExtension_ThrowsOnWindowsOnly",
+  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedExecutablePath_TrailingDot_ThrowsOnWindows",
+  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedExecutablePath_WithExtension_DoesNotThrow",
+  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedPathToExistingExecutable_PartialPath_ThrowsArgumentException",
+  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedPathToExistingExecutable_ExistingFileWithoutExtension_ThrowsOnWindows",
+  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedPathToExistingExecutable_MissingFile_ThrowsFileNotFoundException",
+  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedPathToExistingExecutable_Directory_ThrowsFileNotFoundException",
+  "PathValidationTests.cs::PathValidationTests::ValidateFullyQualifiedPathToExistingExecutable_ExistingFile_DoesNotThrow",
+  "PathValidationTests.cs::PathValidationTests::TryFindOnPath_SkipsRelativeEntries",
+  "PathValidationTests.cs::PathValidationTests::TryFindOnPath_EmptyPath_ReturnsFalse",
+  "PathValidationTests.cs::PathValidationTests::RemoveRelativePathEntries_KeepsOnlyFullPathsInOrder",
+  "PathValidationTests.cs::PathValidationTests::RemoveRelativePathEntries_NoFullPaths_ReturnsEmpty",
 ]
 
 # The Python test with the same behavior.
@@ -734,4 +795,36 @@ reason = "C# only: the test looks at object identity of a cached text, or at C# 
 tests = [
   "FeatureUsageTests.cs::FeatureUsageTests::GetToken_UnchangedMask_ReturnsCachedTokenInstance",
   "FeatureUsageTests.cs::FeatureUsageTests::PublicSurface_IsHiddenAndExperimental",
+]
+
+[[skip]]
+reason = "C# only: a value type around a text, with a handwritten default value, text form and comparison. In Rust the origin of a message is an enum (`Origin`), and the id of a provider is the open part of it."
+tests = [
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::Default_HasDefaultSourceTypeAndNullSourceId",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::ToString_Default_ReturnsExternalOnly",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::ToString_WithNullSourceId_ReturnsTypeOnly",
+  "AgentRequestMessageSourceAttributionTests.cs::AgentRequestMessageSourceAttributionTests::ToString_WithSourceId_ReturnsTypeColonId",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::AIContextProvider_ReturnsInstanceWithAIContextProviderValue",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::ChatHistory_ReturnsInstanceWithChatHistoryValue",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::Constructor_WithEmptyValue_Throws",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::Constructor_WithValue_SetsValueProperty",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::Default_DefaultsToExternal",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::External_ReturnsInstanceWithExternalValue",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::StaticProperties_ReturnEqualValuesOnMultipleCalls",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::ToString_Default_ReturnsExternal",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::ToString_ReturnsValue",
+  "AgentRequestMessageSourceTypeTests.cs::AgentRequestMessageSourceTypeTests::ToString_StaticExternal_ReturnsExternal",
+]
+
+[[skip]]
+reason = "C# only: a property of the base class gives the object that the constructor got. A Rust agent around another one holds it in a field of its own."
+tests = [
+  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::Constructor_WithValidInnerAgent_SetsInnerAgent",
+]
+
+[[skip]]
+reason = "A session is a plain value in Python and in Rust, and the program makes it or reads it from JSON itself. No agent makes one, so there is nothing to pass on."
+tests = [
+  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::CreateSessionAsync_DelegatesToInnerAgentAsync",
+  "DelegatingAIAgentTests.cs::DelegatingAIAgentTests::DeserializeSessionAsync_DelegatesToInnerAgentAsync",
 ]

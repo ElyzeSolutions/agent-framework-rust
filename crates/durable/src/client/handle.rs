@@ -77,6 +77,7 @@ impl RunHandle {
                 Err(_) => tracing::warn!("the scheduler does not answer"),
             }
         }
+        // Safe in a log: `reads` is a number.
         tracing::warn!(reads, turn = %self.correlation_id, "no answer of a durable agent in time");
         RunAnswer::of(timed_out(reads, self.now()))
     }

@@ -6,8 +6,9 @@ use agent_framework_core::telemetry::Origin;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Secret, Settings};
 use http::{HeaderMap, HeaderName, HeaderValue};
+use opentelemetry_sdk::metrics::Temporality;
 
-use super::{Compression, Protocol, Signal, Target};
+use super::{Compression, Identity, Protocol, Signal, Target, Tls, is_encrypted};
 use crate::pairs;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -20,6 +21,7 @@ pub(crate) struct Options {
     pub headers: Option<Vec<(String, Secret)>>,
     pub timeout: Option<Duration>,
     pub compression: Option<Compression>,
+    pub tls: Tls,
 }
 
 impl Options {
@@ -42,6 +44,11 @@ impl Options {
                 (None, Some(base)) => base.clone(),
             };
             let endpoint = variable.address(endpoint, protocol)?;
+            let tls = if is_encrypted(&endpoint) {
+                variable.tls(&self.tls)?
+            } else {
+                Tls::default()
+            };
             targets.push(Target {
                 signal,
                 protocol,
@@ -49,6 +56,8 @@ impl Options {
                 endpoint,
                 timeout: variable.timeout(self.timeout)?,
                 compression: variable.compression(self.compression)?,
+                tls,
+                temporality: temporality(settings)?,
             });
         }
         Ok(targets)
@@ -125,6 +134,44 @@ impl Variables<'_> {
         Ok(compression.unwrap_or_default())
     }
 
+    /// The certificates of the program, or the ones in the files that the variables name.
+    fn tls(&self, given: &Tls) -> Result<Tls> {
+        let trusted = match &given.trusted {
+            Some(text) => Some(text.clone()),
+            None => self.file("CERTIFICATE")?,
+        };
+        let identity = match &given.identity {
+            Some(own) => Some(own.clone()),
+            None => self.identity()?,
+        };
+        Ok(Tls { trusted, identity })
+    }
+
+    fn identity(&self) -> Result<Option<Identity>> {
+        match (self.file("CLIENT_CERTIFICATE")?, self.file("CLIENT_KEY")?) {
+            (None, None) => Ok(None),
+            (Some(certificate), Some(key)) => Ok(Some(Identity { certificate, key })),
+            _ => {
+                let text = "A certificate of the program needs both variables, \
+                            OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE and OTEL_EXPORTER_OTLP_CLIENT_KEY.";
+                Err(Error::new(ErrorKind::InvalidValue, text))
+            }
+        }
+    }
+
+    /// The content of the file that a variable names.
+    fn file(&self, what: &str) -> Result<Option<Vec<u8>>> {
+        let name = self.either(what);
+        let Some(path) = self.settings.text(&name) else {
+            return Ok(None);
+        };
+        let content = std::fs::read(path).map_err(|error| {
+            let text = format!("The file that the variable {name} names cannot be read.");
+            Error::new(ErrorKind::InvalidValue, text).with_source(error)
+        })?;
+        Ok(Some(content))
+    }
+
     /// Checks an address. gRPC also takes one without a scheme, and it is safe without another word of the program.
     fn address(&self, address: String, protocol: Protocol) -> Result<String> {
         let address = if protocol == Protocol::Grpc && !address.contains("://") {
@@ -142,6 +189,17 @@ impl Variables<'_> {
         let text = format!("The address for the {signal} is not one with `http` or `https`.");
         Err(Error::new(ErrorKind::InvalidValue, text))
     }
+}
+
+fn temporality(settings: &Settings) -> Result<Temporality> {
+    let name = "OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE";
+    let Some(text) = settings.text(name) else {
+        return Ok(Temporality::default());
+    };
+    text.trim().to_ascii_lowercase().parse().map_err(|()| {
+        let text = format!("The variable {name} is not `cumulative`, `delta` or `lowmemory`.");
+        Error::new(ErrorKind::InvalidValue, text)
+    })
 }
 
 fn add(headers: &mut HeaderMap, name: &str, value: &str) -> Result<()> {

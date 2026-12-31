@@ -117,6 +117,7 @@ pub(super) fn continuation(messages: &[Message], has_loss: bool) -> Option<Vec<V
         .iter()
         .try_for_each(|message| add_groups(&mut out, message));
     if !left_out.is_empty() || written.is_err() {
+        // Safe in a log: `join` gives names of types.
         tracing::warn!(
             "Anthropic pause_turn content cannot be replayed faithfully; returning the paused response. Unsupported content \
              types: {}",

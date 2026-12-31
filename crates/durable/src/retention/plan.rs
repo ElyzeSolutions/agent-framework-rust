@@ -66,6 +66,7 @@ pub(super) fn enforce(
         entries: entries - state.history().len(),
     };
     tell(Finding::Staged, bytes, gone);
+    // Safe in a log: `removed`, `bytes` and `budget` are numbers.
     tracing::warn!(
         removed,
         bytes,

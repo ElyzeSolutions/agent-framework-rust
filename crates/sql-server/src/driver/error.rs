@@ -3,7 +3,7 @@
 use std::fmt;
 
 use agent_framework_sql::driver_error;
-use agent_framework_types::Error;
+use agent_framework_types::{Error, ServiceFacts};
 use tiberius::{ColumnData, Row};
 
 /// The numbers of the errors whose texts have names and limits, but never a value of a record.
@@ -56,7 +56,8 @@ fn error_of(number: u32, state: u8, message: &str) -> Error {
         state,
         message,
     };
-    driver_error("SQL Server", error)
+    let facts = ServiceFacts::default().with_code(Some(&number.to_string()));
+    driver_error("SQL Server", error).with_detail(facts)
 }
 
 /// The error for a caller.

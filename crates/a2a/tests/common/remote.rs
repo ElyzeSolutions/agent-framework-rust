@@ -1,5 +1,6 @@
 //! Another agent without a network. It gives prepared answers and remembers what it got.
 
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -20,6 +21,9 @@ type Answer<T> = Result<T, A2AError>;
 struct State {
     calls: Vec<&'static str>,
     items: Vec<Answer<StreamResponse>>,
+    /// The answers after the next one.
+    later: VecDeque<Vec<Answer<StreamResponse>>>,
+    messages: Vec<Message>,
     task: Option<Answer<Task>>,
     refuses_streams: bool,
     request: Option<SendMessageRequest>,
@@ -38,6 +42,12 @@ impl Remote {
     /// Adds an item of the next answer.
     pub fn add(&self, item: impl Into<Item>) {
         self.change(|state| state.items.push(Ok(item.into().0)));
+    }
+
+    /// Adds a whole answer. Each call gets one of them.
+    pub fn answer(&self, items: Vec<Item>) {
+        let items = items.into_iter().map(|item| Ok(item.0)).collect();
+        self.change(|state| state.later.push_back(items));
     }
 
     /// The next answer fails after the items before it.
@@ -75,6 +85,11 @@ impl Remote {
         self.request().message
     }
 
+    /// All messages, the oldest first.
+    pub fn messages(&self) -> Vec<Message> {
+        self.change(|state| state.messages.clone())
+    }
+
     /// The settings of an agent that talks to this one.
     pub fn builder(&self) -> A2AAgentBuilder {
         let transport: Box<dyn Transport> = Box::new(self.clone());
@@ -93,8 +108,21 @@ impl Remote {
         if self.change(|state| state.refuses_streams) {
             return Err(A2AError::unsupported_operation("no streams"));
         }
-        let items = self.change(|state| std::mem::take(&mut state.items));
-        Ok(stream::iter(items).boxed())
+        Ok(stream::iter(self.take_items()).boxed())
+    }
+
+    fn take_items(&self) -> Vec<Answer<StreamResponse>> {
+        self.change(|state| match state.later.pop_front() {
+            Some(items) => items,
+            None => std::mem::take(&mut state.items),
+        })
+    }
+
+    fn remember(&self, request: &SendMessageRequest) {
+        self.change(|state| {
+            state.messages.push(request.message.clone());
+            state.request = Some(request.clone());
+        });
     }
 
     fn call(&self, name: &'static str) {
@@ -110,8 +138,8 @@ impl Transport for Remote {
         request: &SendMessageRequest,
     ) -> Answer<SendMessageResponse> {
         self.call("send");
-        self.change(|state| state.request = Some(request.clone()));
-        let items = self.change(|state| std::mem::take(&mut state.items));
+        self.remember(request);
+        let items = self.take_items();
         let mut items = items.into_iter();
         let first = items.next().expect("no answer is prepared");
         assert!(items.next().is_none(), "a whole answer has one item");
@@ -128,7 +156,7 @@ impl Transport for Remote {
         request: &SendMessageRequest,
     ) -> Answer<BoxStream<'static, Answer<StreamResponse>>> {
         self.call("stream");
-        self.change(|state| state.request = Some(request.clone()));
+        self.remember(request);
         self.stream()
     }
 
@@ -385,7 +413,7 @@ pub async fn streamed(
 }
 
 /// No test waits longer than this.
-pub async fn in_time<T>(work: impl Future<Output = T>) -> T {
+pub async fn in_time<F: IntoFuture>(work: F) -> F::Output {
     let limit = Duration::from_secs(20);
     tokio::time::timeout(limit, work).await.expect("too slow")
 }

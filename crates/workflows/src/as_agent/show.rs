@@ -21,6 +21,8 @@ pub(super) struct Show {
     roles: HashMap<Option<String>, Role>,
     answer: Answer,
     ask: fn(&RequestInfo) -> Content,
+    /// The reader wants to know when a step begins and ends.
+    pub(super) steps: bool,
 }
 
 enum Answer {
@@ -52,6 +54,7 @@ impl Show {
             roles: HashMap::new(),
             answer,
             ask,
+            steps: false,
         }
     }
 
@@ -64,6 +67,14 @@ impl Show {
             }
             WorkflowEvent::Intermediate { executor_id, data } => {
                 self.output(executor_id, Output::read(data)?, "Intermediate")
+            }
+            WorkflowEvent::ExecutorInvoked { .. }
+            | WorkflowEvent::ExecutorCompleted { .. }
+            | WorkflowEvent::ExecutorFailed { .. }
+                if self.steps =>
+            {
+                // Only for the reader: the answer does not have it.
+                return Ok(vec![self.step(event)]);
             }
             _ => Vec::new(),
         };
@@ -81,6 +92,15 @@ impl Show {
             Answer::Joined(joiner) => joiner.finish(),
             Answer::Whole(_, Some(error)) => Err(error),
             Answer::Whole(answer, None) => Ok(answer),
+        }
+    }
+
+    fn step(&self, event: &WorkflowEvent) -> AgentResponseUpdate {
+        AgentResponseUpdate {
+            response_id: Some(self.response_id.clone()),
+            created_at: Some(time::now()),
+            raw: Raw::new(event.clone()),
+            ..AgentResponseUpdate::new(Vec::new())
         }
     }
 

@@ -38,6 +38,7 @@ use crate::run::Run;
 use crate::{RunEnd, RunSession};
 
 pub(crate) use budget::saved_budget;
+pub(crate) use rewrite::clean;
 pub(crate) use state::CallRef;
 pub(crate) use store::Held;
 
@@ -56,11 +57,5 @@ impl Run {
             RunSession::Caller(session) => Some(session),
             _ => None,
         }
-    }
-
-    /// Before the first model call: requests that have an answer are nothing for the model, and open ones would be calls without
-    /// a result.
-    pub(crate) fn drop_answered_requests(&mut self) {
-        rewrite::clean(&mut self.conversation);
     }
 }

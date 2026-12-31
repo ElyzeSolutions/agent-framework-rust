@@ -8,7 +8,8 @@ use agent_framework_transcript::MessageList;
 use agent_framework_types::Result;
 
 pub use history::{
-    Checkpoint, History, HistoryBudget, HistoryStore, LoadedHistory, SaveContext, SkipHistories,
+    Checkpoint, History, HistoryBudget, HistoryStore, LoadedHistory, MessageFilter, SaveContext,
+    SkipHistories,
 };
 pub use stored::stored_json;
 pub use turn::{FinishedTurn, Turn};

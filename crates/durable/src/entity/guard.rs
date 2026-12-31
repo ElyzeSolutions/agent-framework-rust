@@ -19,8 +19,6 @@ pub(super) struct Progress {
     answered: AtomicBool,
     used_tool: AtomicBool,
     streamed: AtomicBool,
-    /// The service must not keep the conversation.
-    unstored: AtomicBool,
     inputs: Mutex<Inputs>,
 }
 
@@ -29,8 +27,8 @@ pub(super) struct Progress {
 struct Inputs {
     /// They go out with the call that runs now.
     sent: BTreeSet<usize>,
-    /// They went out with a call that the model answered.
-    arrived: BTreeSet<usize>,
+    /// They went out with a call that the model answered. Each has the id that the conversation got at the service.
+    arrived: Vec<(Option<String>, BTreeSet<usize>)>,
 }
 
 impl Progress {
@@ -38,15 +36,34 @@ impl Progress {
         self.streamed.store(true, Ordering::Release);
     }
 
-    /// The service can have the conversation.
-    pub(super) fn is_stored(&self) -> bool {
-        !self.unstored.load(Ordering::Acquire)
+    fn has_answer(&self, conversation_id: Option<&str>) {
+        self.answered.store(true, Ordering::Release);
+        let mut inputs = self.inputs.lock().unwrap_or_else(PoisonError::into_inner);
+        let sent = std::mem::take(&mut inputs.sent);
+        let id = conversation_id.map(str::to_owned);
+        inputs.arrived.push((id, sent));
     }
 
     /// The input messages that the model got. Middleware can take one away, and then the caller must be able to send it again.
     pub(super) fn arrived(&self) -> BTreeSet<usize> {
         let inputs = self.inputs.lock().unwrap_or_else(PoisonError::into_inner);
-        inputs.arrived.clone()
+        let arrived = inputs.arrived.iter().flat_map(|(_, sent)| sent);
+        arrived.copied().collect()
+    }
+
+    /// The input messages in the conversation with this id at the service. After a failed run the next one goes on from there, so the
+    /// caller must send again what an answer after it had.
+    pub(super) fn arrived_until(&self, conversation_id: Option<&str>) -> BTreeSet<usize> {
+        let inputs = self.inputs.lock().unwrap_or_else(PoisonError::into_inner);
+        let is_last =
+            |(id, _): &(Option<String>, _)| id.is_some() && id.as_deref() == conversation_id;
+        let count = inputs
+            .arrived
+            .iter()
+            .rposition(is_last)
+            .map_or(0, |last| last + 1);
+        let arrived = inputs.arrived.iter().take(count);
+        arrived.flat_map(|(_, sent)| sent).copied().collect()
     }
 
     /// The run asked the model once, and nothing came back.
@@ -58,19 +75,21 @@ impl Progress {
 
 impl RunObserver for Progress {
     fn event<'a>(&'a self, event: &'a RunEvent) -> BoxFuture<'a, Verdict> {
+        if let RunEvent::ModelCallEnded {
+            is_answered: true,
+            conversation_id,
+            ..
+        } = event
+        {
+            self.has_answer(conversation_id.as_deref());
+        }
         let flag = match event {
             RunEvent::ModelCallStarted { .. } => Some(&self.asked),
-            RunEvent::ModelCallEnded { .. } => Some(&self.answered),
             RunEvent::ToolStarted { .. } => Some(&self.used_tool),
             _ => None,
         };
         if let Some(flag) = flag {
             flag.store(true, Ordering::Release);
-        }
-        if matches!(event, RunEvent::ModelCallEnded { .. }) {
-            let mut inputs = self.inputs.lock().unwrap_or_else(PoisonError::into_inner);
-            let mut sent = std::mem::take(&mut inputs.sent);
-            inputs.arrived.append(&mut sent);
         }
         Box::pin(std::future::ready(Verdict::Continue))
     }
@@ -86,8 +105,6 @@ impl Middleware<ChatContext> for SeenInputs {
         call: &'a mut ChatContext,
         next: Next<'a, ChatContext>,
     ) -> MiddlewareFuture<'a, ChatContext> {
-        let is_unstored = call.request.options.store == Some(false);
-        self.0.unstored.store(is_unstored, Ordering::Release);
         let sent = call.request.messages.visible().filter_map(input_number);
         let sent = sent.collect();
         let mut inputs = self.0.inputs.lock().unwrap_or_else(PoisonError::into_inner);

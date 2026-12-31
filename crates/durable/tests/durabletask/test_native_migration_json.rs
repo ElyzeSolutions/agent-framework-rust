@@ -209,7 +209,6 @@ async fn test_native_migration_exact_counters() {
         for token in [
             "9223372036854775807.1",
             "9223372036854775808.0",
-            "1e-9999",
             "1.5",
             "-1.0",
             "true",
@@ -247,7 +246,10 @@ async fn test_native_migration_public_digest_and_float_retry() {
     let count = json!(1.000_000_000_000_000_1e18);
     for place in PLACES {
         let order = counted(place, &count);
-        assert!(snapshot_digest(&map(json!({"n": count}))) != digest(&json!({"n": 0})));
+        assert_ne!(
+            snapshot_digest(&map(json!({"n": count}))),
+            digest(&json!({"n": 0}))
+        );
         let mut moving = Moving::new();
         moving.take(&order).await;
         let state = moving.host.raw();

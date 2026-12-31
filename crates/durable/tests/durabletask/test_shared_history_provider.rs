@@ -4,7 +4,7 @@ use agent_framework_agent::SessionHistory;
 use agent_framework_core::types::Result;
 use agent_framework_core::{BoxFuture, ContextProvider, History, Tool, Turn};
 use agent_framework_durable::SessionState;
-use agent_framework_testkit::{FakeClient, Reply, results, say, tool};
+use agent_framework_testkit::{FakeClient, Reply, describe, results, say, tool};
 use serde_json::json;
 
 use crate::history::{loaded, loaded_texts, names, rows, work};
@@ -112,6 +112,7 @@ impl ContextProvider for ToolSource {
     }
 }
 
+/// Python writes the result into the history when the turn ends. Here the session keeps it, and the next turn sends and saves it.
 #[tokio::test]
 async fn test_tool_loop_failure_finalizes_the_pending_tool_result_once_before_manual_persist() {
     for is_per_call in [false, true] {
@@ -130,8 +131,18 @@ async fn test_tool_loop_failure_finalizes_the_pending_tool_result_once_before_ma
         );
         let state = host.state();
         let mut messages = loaded(&state);
-        assert_eq!(results(&messages).len(), usize::from(is_per_call));
+
         messages.retain(|message| message.text() == "question");
         assert_eq!(messages.len(), usize::from(is_per_call));
+        host.say("next", "c1").await;
+        let sent = client.requests().pop().unwrap();
+        let next = [
+            "user:text:question",
+            "assistant:function_call:call-1",
+            "tool:function_result:call-1",
+            "user:text:next",
+        ];
+        assert_eq!(describe(sent.messages.visible()), next, "{is_per_call}");
+        assert_eq!(results(&loaded(&host.state())).len(), 1);
     }
 }

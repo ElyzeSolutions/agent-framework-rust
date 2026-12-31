@@ -151,8 +151,10 @@ pub fn data(source: &Value, migration: &Migration) -> Value {
     json!(apply(source, migration).unwrap().json())["data"].clone()
 }
 
+#[track_caller]
 pub fn refused(source: &Value, migration: &Migration) -> String {
-    apply(source, migration).unwrap_err().to_string()
+    let error = apply(source, migration).err();
+    error.expect("nobody refused it").to_string()
 }
 
 /// The notes about the messages that the agent took.

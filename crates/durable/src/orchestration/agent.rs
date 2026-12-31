@@ -14,6 +14,7 @@ use crate::invalid;
 use crate::names::{AddressVersion, AgentSessionId};
 use crate::request::RunRequest;
 use crate::session::DurableSession;
+use crate::state::has_types;
 
 /// A durable agent as a step of an orchestration.
 ///
@@ -160,7 +161,11 @@ pub(super) fn now(context: &Orchestration<'_, '_>) -> anyhow::Result<DateTime<Ut
 }
 
 /// The errors do not show the text. A newer program can name a version, and then this program does not guess.
-pub(crate) fn read(answer: Value) -> Result<RunAnswer> {
+pub(crate) fn read(mut answer: Value) -> Result<RunAnswer> {
+    let no_answer = || invalid("The durable agent gave something that is not an answer.");
+    if !answer.is_object() {
+        return Err(no_answer());
+    }
     if answer
         .get("type")
         .is_some_and(|kind| kind != "agent_response")
@@ -174,8 +179,16 @@ pub(crate) fn read(answer: Value) -> Result<RunAnswer> {
         return Err(invalid("Unsupported durable response version."));
     }
     let value = answer.get("value").cloned();
-    let response = AgentResponse::deserialize(answer)
-        .map_err(|_| invalid("The durable agent gave something that is not an answer."))?;
+    let messages = answer.get_mut("messages").and_then(Value::as_array_mut);
+    for message in messages.into_iter().flatten() {
+        let message = message.as_object_mut().ok_or_else(no_answer)?;
+        // Python does not look at this field.
+        message.remove("type");
+        if !has_types(message) {
+            return Err(no_answer());
+        }
+    }
+    let response = AgentResponse::deserialize(answer).map_err(|_| no_answer())?;
     Ok(RunAnswer {
         value,
         ..RunAnswer::of(response)

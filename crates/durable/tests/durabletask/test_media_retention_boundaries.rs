@@ -15,7 +15,7 @@ use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
-use crate::history::{loaded, plain, rows};
+use crate::history::{plain, rows};
 use crate::host::{Host, chat};
 use crate::service::{builder, durable};
 use crate::state::map;
@@ -233,8 +233,10 @@ async fn check(kind: &str, seed: &Value, follows: bool, is_tight: bool) {
     let count = host.raw()["data"]["truncation"]["evictedMessageCount"].as_u64();
     assert_eq!(count.unwrap_or(0), removed as u64);
 
-    // Every message that is left has all of its parts.
-    let messages = loaded(&host.state());
+    // Every message that is left has all of its parts, also the reasoning that the model does not get again.
+    let state = host.state();
+    let entries = state.entries();
+    let messages: Vec<_> = entries.flat_map(|one| one.messages().unwrap()).collect();
     for original in &current {
         let id = original["message_id"].as_str();
         let saved = messages.iter().find(|one| one.message_id.as_deref() == id);

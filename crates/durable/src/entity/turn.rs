@@ -229,6 +229,7 @@ impl Settings {
             request: open.request,
             input,
             session: session.clone(),
+            saved_session: open.state.session(),
             info,
             observer: &observer,
         };

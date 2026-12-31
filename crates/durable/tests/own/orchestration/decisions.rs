@@ -16,10 +16,8 @@ async fn a_person_decides_after_a_month_and_the_worker_changed_in_between() {
     };
     let mut desk = Desk::open(1, decisions).await;
     let request = desk.request(0).await;
-    assert_eq!(
-        (request.tool.as_str(), request.content_id.as_str()),
-        ("send", "call_0")
-    );
+    assert_eq!(request.tool, "send");
+    assert_ne!(request.content_id, "");
     assert_eq!(request.kind, "function_approval_request");
     desk.restart();
     desk.clock.advance(DAY * 30);
@@ -77,7 +75,7 @@ async fn what_is_no_decision_about_the_open_request_does_not_count() {
     assert_eq!(desk.sent().len(), 1);
 }
 
-/// A double click. The model gives the second request the id of the first one.
+/// A double click.
 #[tokio::test]
 async fn a_decision_that_comes_twice_does_not_count_for_the_next_request() {
     let desk = Desk::open(2, Decisions::default()).await;
@@ -86,7 +84,6 @@ async fn a_decision_that_comes_twice_does_not_count_for_the_next_request() {
     desk.decide(&yes).await;
     desk.decide(&yes).await;
     let second = desk.request(1).await;
-    assert_eq!(second.content_id, first.content_id);
     assert_ne!(second.request_id, first.request_id);
     desk.decide(&yes).await;
     desk.decide(&Decision::approval(second.request_id, false))

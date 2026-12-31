@@ -182,6 +182,7 @@ impl Mem0Client {
 mod ready {
     use std::time::Duration;
 
+    use agent_framework_core::{Secret, Settings};
     use agent_framework_transport::HttpTransport;
     use http::header::AUTHORIZATION;
     use http::{HeaderMap, HeaderName};
@@ -199,6 +200,17 @@ mod ready {
         /// The key is empty or has letters that a header cannot have.
         pub fn platform(api_key: &str) -> Result<Self> {
             Self::platform_at(PLATFORM_ADDRESS, api_key)
+        }
+
+        /// Talks to the platform of Mem0 with the key of the setting `api_key`. With the prefix `MEM0_` it is `MEM0_API_KEY`, as in
+        /// the library of Mem0.
+        ///
+        /// # Errors
+        ///
+        /// The key is missing or not possible.
+        pub fn from_settings(settings: &Settings) -> Result<Self> {
+            let key: Secret = settings.required("api_key", None)?;
+            Self::platform(key.expose())
         }
 
         /// The same as [`platform`](Self::platform), at another address.

@@ -5,7 +5,7 @@
 mod support;
 
 use agent_framework_core::types::{ErrorKind, Message};
-use agent_framework_core::{ContextProvider, Session, Values};
+use agent_framework_core::{ContextProvider, Environment, Session, Settings, Values};
 use agent_framework_mem0::{Mem0Client, MemoryScope};
 use agent_framework_testkit::{FakeTransport, HttpReply, Logs};
 use agent_framework_transport::{TransportError, TransportErrorKind};
@@ -115,4 +115,17 @@ fn a_key_that_no_header_can_have_is_an_error() {
         assert_eq!(error.kind(), kind);
         assert!(!format!("{error:?}").contains("a\\nb"));
     }
+}
+
+#[test]
+fn the_key_can_come_from_the_environment() {
+    let settings = |environment| Settings::new("MEM0_").with_environment(environment);
+    let empty = settings(Environment::empty());
+    let error = Mem0Client::from_settings(&empty).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::SettingNotFound);
+    assert!(error.to_string().contains("MEM0_API_KEY"), "{error}");
+
+    let full = settings(Environment::empty().with("MEM0_API_KEY", "m0-secret"));
+    let client = Mem0Client::from_settings(&full).unwrap();
+    assert!(!format!("{client:?}").contains("m0-secret"));
 }

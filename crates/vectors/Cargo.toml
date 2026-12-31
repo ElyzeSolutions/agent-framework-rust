@@ -1,0 +1,40 @@
+[package]
+name = "agent-framework-rust-vectors"
+description = "Embeddings, vector stores, filters and search as a tool for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_vectors"
+
+[features]
+# The tests that each store runs. A store has it as a dev-dependency.
+conformance = ["dep:tokio"]
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-transcript.workspace = true
+agent-framework-rust-types.workspace = true
+base64.workspace = true
+futures-core.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# The key of the embedding cache. A cache can be a shared service, so a key must not hold the text of a person.
+sha2.workspace = true
+# Only the conformance tests wait.
+tokio = { workspace = true, features = ["time"], optional = true }
+tracing.workspace = true
+# Version 5: the history gives a repeated message the same key.
+uuid = { workspace = true, features = ["serde", "v5"] }
+
+[dev-dependencies]
+agent-framework-rust-vectors = { path = ".", features = ["conformance"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

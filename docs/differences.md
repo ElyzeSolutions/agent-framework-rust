@@ -2101,6 +2101,7 @@ framework, so a .NET program cannot read it.
 - When the host sends work of the scheduler without its history or state, the app asks for all of it. It never starts a conversation
   again from nothing.
 - A program that stops gives its unfinished work back to the scheduler.
+- An answer of an entity that nobody can read ends the call with an error.
 - There is no mode for the deployment. `address_version` says which addresses new conversations get. The app goes on with the
   conversations of an older program when its agents have `with_old_sessions` or `with_old_proofs`.
 - A name of an agent with a sign that has a meaning in a route or an address is an error. So are two functions that differ only in
@@ -2120,6 +2121,12 @@ framework, so a .NET program cannot read it.
 - A blank message in JSON is refused, as a blank text is.
 - `agentResponse` is also there for answers of older states.
 - An entity without a saved text has no answer yet. In Python this is an error.
+
+**Whose conversation**
+
+- `AppSettings::owner` reads who the caller is from the headers of the sign-in, over HTTP and for tools. A conversation then belongs
+  to its caller, and the same id of another person is another conversation. In Python each caller with the key of the function can go
+  on with each conversation whose id it knows. Without the setting it is the same here.
 
 **Addresses and logs**
 

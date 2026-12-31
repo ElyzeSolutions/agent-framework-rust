@@ -5,7 +5,8 @@ use agent_framework_durable::DurableClient;
 use serde_json::json;
 
 use super::AppHandler;
-use super::run::{new_correlation_id, start};
+use super::owner::parts_of_tool;
+use super::run::{random_id, start};
 use crate::McpCall;
 use crate::answer::End;
 
@@ -27,14 +28,16 @@ impl AppHandler {
         let agent = self.0.agents.get(&agent.to_lowercase());
         let agent = agent
             .ok_or_else(|| Error::new(ErrorKind::InvalidValue, "The app has no such agent."))?;
-        let address = self.address(&agent.name, call.session_id.as_deref())?;
+        let id = call.session_id.as_deref();
+        let request = || parts_of_tool(&call.headers);
+        let conversation = self.conversation(&agent.name, id, request)?;
         let request = json!({
             "message": call.query,
             "role": "user",
-            "correlationId": new_correlation_id(),
+            "correlationId": random_id(),
             "request_response_format": "text",
         });
-        let handle = start(client, &address, request).await?;
+        let handle = start(client, &conversation.address, request).await?;
         let answer = handle.answer().await;
         let end = End::of(&answer.response);
         if end.is_success() {

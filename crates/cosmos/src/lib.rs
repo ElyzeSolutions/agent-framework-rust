@@ -30,5 +30,4 @@ pub use rest::{
     AccountKey, COSMOS_SCOPE, Credential, RestClient, SignedTransport, TokenCredential,
 };
 
-/// The name of the framework in requests.
-const PRODUCT: &str = concat!("agent-framework-rust/", env!("CARGO_PKG_VERSION"));
+use agent_framework_core::telemetry::PRODUCT;

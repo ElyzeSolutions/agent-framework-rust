@@ -144,8 +144,6 @@ mod test_agui_chat_client {
 
     #[tokio::test]
     async fn test_streaming_run_error_invalidates_partial_client_tool_call() {
-        use futures_util::StreamExt as _;
-
         let write_value = write_value();
         let question = asks(&client(broken_off())).options(with_tools(&[&write_value]));
         let mut stream = question.stream();

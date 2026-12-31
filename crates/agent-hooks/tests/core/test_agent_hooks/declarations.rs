@@ -11,7 +11,6 @@ use agent_framework_agent_hooks::{DeclaredHooks, HostSession};
 use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_core::{AgentExt, MiddlewareSet};
 use agent_framework_testkit::{FakeClient, Reply, in_time, say, update};
-use futures_util::StreamExt;
 use serde_json::{Value, json};
 
 use crate::guards::{Allow, FULL_TOOL_RUN, PLAIN_RUN, Records, deny, points};

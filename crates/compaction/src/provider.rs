@@ -9,7 +9,7 @@ use agent_framework_core::transcript::{
 };
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Result};
 use agent_framework_core::{
-    BoxFuture, Compaction, CompactionStrategy, ContextProvider, FinishedTurn, Turn, keys,
+    BoxFuture, Compaction, CompactionStrategy, ContextProvider, FinishedTurn, Turn, keys, share,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -50,15 +50,15 @@ impl CompactionProvider {
 
     /// Sets the strategy for the loaded context, before the first model call.
     #[must_use]
-    pub fn with_before(mut self, strategy: Arc<dyn CompactionStrategy>) -> Self {
-        self.before = Some(strategy);
+    pub fn with_before(mut self, strategy: impl CompactionStrategy + 'static) -> Self {
+        self.before = Some(share(strategy, |it| it));
         self
     }
 
     /// Sets the strategy for the stored history, after a run.
     #[must_use]
-    pub fn with_after(mut self, strategy: Arc<dyn CompactionStrategy>) -> Self {
-        self.after = Some(strategy);
+    pub fn with_after(mut self, strategy: impl CompactionStrategy + 'static) -> Self {
+        self.after = Some(share(strategy, |it| it));
         self
     }
 

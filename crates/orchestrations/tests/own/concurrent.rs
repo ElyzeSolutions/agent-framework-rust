@@ -10,7 +10,6 @@ use agent_framework_testkit::{AgentReply, ScriptedAgent, in_time};
 use agent_framework_workflows::{
     AgentExecutorResponse, CheckpointStorage as _, InMemoryCheckpointStorage, RunState, Workflow,
 };
-use futures_util::StreamExt as _;
 
 use crate::common::{done, echo, outputs, pairs, streamed};
 use crate::helpers::all_run;

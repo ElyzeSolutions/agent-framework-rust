@@ -13,7 +13,6 @@ use agent_framework_testkit::{FakeClient, Reply, answer, in_time, restored, say}
 use agent_framework_workflows::{
     CheckpointStorage as _, InMemoryCheckpointStorage, RunCheckpoints, Workflow, WorkflowAgent,
 };
-use futures_util::StreamExt as _;
 
 const END: &str = "The group chat has reached the maximum number of rounds.";
 

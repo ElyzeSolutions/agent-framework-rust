@@ -9,7 +9,6 @@ use agent_framework_core::{Emitter, StopToken, Values};
 use agent_framework_workflows::{
     CheckpointStorage, DataValue, RequestInfo, RunValues, Workflow, WorkflowEvent, WorkflowRun,
 };
-use futures_util::StreamExt;
 
 use super::WorkflowWriter;
 use super::owned::OwnedCheckpoints;

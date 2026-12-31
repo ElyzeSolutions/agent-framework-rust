@@ -11,7 +11,6 @@ use agent_framework_workflows::{
     AgentContext, AgentExecutor, AgentExecutorRequest, AgentHost, CheckpointStorage as _,
     InMemoryCheckpointStorage, Workflow, WorkflowBuilder, WorkflowEvent,
 };
-use futures_util::StreamExt as _;
 
 /// Runs the agent until it says "done". Each other answer goes back to it.
 async fn until_done(host: AgentHost, ctx: AgentContext) -> Result<()> {

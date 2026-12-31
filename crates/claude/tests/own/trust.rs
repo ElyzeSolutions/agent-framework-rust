@@ -3,7 +3,6 @@
 use agent_framework_claude::{ClaudeAgent, ClaudeClient, ClaudeOptions};
 use agent_framework_core::{AgentExt, ChatOptions, Session};
 use agent_framework_testkit::in_time;
-use futures_util::StreamExt;
 use serde_json::{Value, json};
 
 use crate::fake::{FakeClaude, Script, options as settings, text_delta, turn};

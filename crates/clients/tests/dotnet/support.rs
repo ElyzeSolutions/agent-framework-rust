@@ -11,7 +11,6 @@ use agent_framework_core::{
     BoxFuture, ChatClient, ChatOptions, ChatRequest, ChatStream, ClientInfo, Delivery, StopToken,
 };
 use agent_framework_testkit::{FakeClient, in_time, update};
-use futures_util::StreamExt as _;
 
 pub type Shared = Arc<dyn ChatClient>;
 

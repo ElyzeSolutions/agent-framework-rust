@@ -12,7 +12,6 @@ use agent_framework_core::{
 };
 use agent_framework_engine::run_middleware;
 use agent_framework_testkit::in_time;
-use futures_util::StreamExt as _;
 use tokio::sync::Notify;
 
 type Chain = Vec<Arc<dyn Middleware<AgentContext>>>;

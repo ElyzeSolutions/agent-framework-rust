@@ -5,7 +5,6 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseJoiner, AgentResponseUpdate, Error, ErrorKind, Message, Result,
 };
 use agent_framework_core::{AgentInfo, AgentStream, ChatOptions, StopReason, StopToken, Values};
-use futures_util::StreamExt as _;
 use serde_json::json;
 use tracing::field::Empty;
 use tracing::{Instrument as _, Span};

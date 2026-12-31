@@ -9,7 +9,6 @@ use std::process::{Command, Stdio};
 use std::time::Instant;
 
 use agent_framework_core::{AgentExt as _, Session};
-use futures_util::StreamExt as _;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::runtime::Builder;

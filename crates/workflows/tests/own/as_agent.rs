@@ -14,7 +14,6 @@ use agent_framework_workflows::{
     InMemoryCheckpointStorage, RunCheckpoints, RunContext, RunValues, ShowSteps, Workflow,
     WorkflowAgent, WorkflowBuilder, WorkflowEvent,
 };
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 /// Asks whether to go on, and tells the decision.
@@ -194,8 +193,6 @@ async fn values_reach_the_agents_and_checkpoints_do_not() {
 /// A dropped stream ends the workflow, and the session is free again.
 #[tokio::test]
 async fn a_dropped_stream_ends_the_run() {
-    use futures_util::StreamExt as _;
-
     let handler = |_: Vec<Message>, ctx: Context<(), String>| -> BoxFuture<'static, _> {
         Box::pin(async move {
             ctx.output("first".to_owned());

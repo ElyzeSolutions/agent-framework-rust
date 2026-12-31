@@ -11,7 +11,7 @@ use agent_framework_workflows::{
     CheckpointStorage, InMemoryCheckpointStorage, Workflow, WorkflowEvent, WorkflowResult,
     WorkflowRun, latest_checkpoint,
 };
-use futures_util::{Stream, StreamExt as _};
+use futures_util::Stream;
 use tokio::sync::OnceCell;
 
 use crate::shelf::owner_of;

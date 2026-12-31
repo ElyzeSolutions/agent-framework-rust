@@ -5,7 +5,6 @@ use agent_framework_clients::{ChatLayers as _, FailoverClient};
 use agent_framework_core::types::{ChatResponse, Error, ErrorKind, Result};
 use agent_framework_core::{ChatClient as _, ChatOptions, Delivery, StopToken};
 use agent_framework_testkit::{FakeClient, Reply, in_time, say};
-use futures_util::StreamExt as _;
 
 use crate::support::{
     TestRouter, WAYS, failing, failure, part, read, request, say_hi, say_hi_until, shared,

@@ -15,7 +15,6 @@ use agent_framework_harness::looping::{
     ask,
 };
 use agent_framework_testkit::{FakeClient, Reply, in_time, restored, say, update};
-use futures_util::StreamExt as _;
 
 use crate::talk::{Talk, approvals, empty_call, guarded, names, yes};
 

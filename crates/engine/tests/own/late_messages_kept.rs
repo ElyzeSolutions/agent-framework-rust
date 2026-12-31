@@ -10,7 +10,7 @@ use agent_framework_testkit::{
     FakeClient, Reply, TestAgent, answer, describe, in_time, partial, reloaded, saved_history, say,
     update,
 };
-use futures_util::{FutureExt as _, StreamExt as _};
+use futures_util::FutureExt as _;
 
 use super::{call, endless, gives, with_conversation};
 

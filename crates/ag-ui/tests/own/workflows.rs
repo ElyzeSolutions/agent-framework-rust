@@ -8,7 +8,6 @@ use agent_framework_ag_ui::{AgUiAgent, AgUiWorkflow, RunContext};
 use agent_framework_core::types::{Content, Message};
 use agent_framework_testkit::{ManualClock, in_time};
 use agent_framework_workflows::{InMemoryCheckpointStorage, WorkflowData as _};
-use futures_util::StreamExt as _;
 use tokio::sync::Semaphore;
 
 use crate::support::workflow::{self, *};

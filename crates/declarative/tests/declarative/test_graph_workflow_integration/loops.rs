@@ -6,7 +6,6 @@ mod test_graph_workflow_loop_control {
     use agent_framework_workflows::{
         CheckpointStorage as _, InMemoryCheckpointStorage, WorkflowEvent,
     };
-    use futures_util::StreamExt as _;
     use serde_json::{Value, json};
 
     use crate::support::flow::Flow;

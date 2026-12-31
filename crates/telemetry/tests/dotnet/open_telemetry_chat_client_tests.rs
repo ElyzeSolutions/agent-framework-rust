@@ -9,7 +9,6 @@ use agent_framework_core::types::{
 use agent_framework_core::{ChatClient as _, ChatOptions, ClientInfo};
 use agent_framework_telemetry::ObservedClient;
 use agent_framework_testkit::{FakeClient, Measured, Recorder, Reply, answer, say};
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 use crate::support::{ask, record, request, said};

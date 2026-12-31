@@ -5,7 +5,6 @@ use agent_framework_testkit::Recorder;
 use agent_framework_workflows::{
     EventOrigin, FunctionWorkflow, RunContext, RunState, Step, WorkflowEvent,
 };
-use futures_util::StreamExt as _;
 
 use super::{add_one, count, flow, names, only_step};
 use crate::helpers::{named, read, states};

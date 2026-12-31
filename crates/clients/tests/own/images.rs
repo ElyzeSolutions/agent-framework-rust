@@ -13,7 +13,6 @@ use agent_framework_core::{
 use agent_framework_media::ServiceInfo;
 use agent_framework_media::image::{ImageGenerator, ImageRequest, ImageResponse, ImageSize};
 use agent_framework_testkit::{FakeClient, Logs, Reply, answer, in_time, kinds, say, update};
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
 type Answers = dyn Fn(&ImageRequest) -> Result<ImageResponse> + Send + Sync;

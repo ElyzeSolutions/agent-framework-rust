@@ -9,7 +9,6 @@ use agent_framework_core::types::Result;
 use agent_framework_core::{
     BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo, StopToken, Tool, share,
 };
-use futures_util::StreamExt as _;
 
 use call::ChatCall;
 

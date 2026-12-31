@@ -9,7 +9,6 @@ use agent_framework_testkit::{
     FakeClient, Reply, answer, broken_pair, contents, describe, in_time, results, saved_history,
     say, tool, update,
 };
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
 use crate::support::{call, decide, has_decision, last, play, questions, sent};

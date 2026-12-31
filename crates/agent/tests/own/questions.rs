@@ -12,7 +12,6 @@ use agent_framework_testkit::{
     FakeClient, Reply, answer, broken_pair, describe, in_time, reloaded, results, saved_history,
     say, tool, update,
 };
-use futures_util::StreamExt;
 use serde_json::json;
 
 fn call(call_id: &str, name: &str) -> Content {

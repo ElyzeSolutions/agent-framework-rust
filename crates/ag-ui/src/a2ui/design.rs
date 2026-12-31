@@ -9,7 +9,6 @@ use agent_framework_core::types::{
 use agent_framework_core::{
     ChatOptions, ChatRequest, Delivery, Emitter, ModelCallInfo, Tool, ToolChoice, ToolContext,
 };
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
 use super::catalog::Catalog;

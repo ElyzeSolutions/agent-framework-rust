@@ -20,7 +20,6 @@ agent-framework-rust-core.workspace = true
 agent-framework-rust-engine.workspace = true
 agent-framework-rust-harness.workspace = true
 agent-framework-rust-openai.workspace = true
-futures-util.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"] }

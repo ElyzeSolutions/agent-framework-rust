@@ -4,7 +4,6 @@ use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{ChatResponseUpdate, Message, Result};
 use agent_framework_core::{ChatClient, ChatOptions, ChatRequest, Delivery, ResponseStream};
 use agent_framework_testkit::{Recorder, Recording};
-use futures_util::StreamExt as _;
 use tracing::Level;
 
 /// Starts a recorder, with private data or without.

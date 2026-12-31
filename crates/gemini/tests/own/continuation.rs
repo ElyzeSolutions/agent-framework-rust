@@ -1,0 +1,234 @@
+//! Answers in several pieces, and streams that break.
+
+use std::time::{Duration, Instant};
+
+use agent_framework_core::types::{ErrorKind, FinishReason, UsageDetails};
+use agent_framework_core::{ChatClient, ChatOptions, StopToken};
+use agent_framework_transport::TransportErrorKind;
+use http::StatusCode;
+use serde_json::{Value, json};
+
+use crate::service::{
+    Answer, Service, answer, ask, client_of, hello, middle, open, run, send, updates,
+};
+
+/// A piece of an answer. Another one follows, when there is a token.
+fn piece(text: &str, token: Option<&str>, reason: Option<&str>) -> Value {
+    let mut answer = middle(json!([{"text": text}]));
+    let candidate = answer["candidates"][0].as_object_mut().unwrap();
+    if let Some(token) = token {
+        candidate.insert("continuationToken".into(), token.into());
+    }
+    if let Some(reason) = reason {
+        candidate.insert("finishReason".into(), reason.into());
+    }
+    let tokens = json!({"promptTokenCount": 10, "candidatesTokenCount": 2, "totalTokenCount": 12});
+    answer["usageMetadata"] = tokens;
+    answer
+}
+
+fn body(answer: Value) -> Answer {
+    Answer::Body(StatusCode::OK, answer.to_string())
+}
+
+fn broken(events: Vec<Value>) -> Answer {
+    Answer::Events(events, Some(TransportErrorKind::Interrupted))
+}
+
+/// The tokens that the client sent.
+fn tokens(service: &Service) -> Vec<Value> {
+    let bodies = service.bodies().into_iter();
+    bodies
+        .map(|body| body["continuationToken"].clone())
+        .collect()
+}
+
+fn output(usage: Option<UsageDetails>) -> Option<i64> {
+    usage.unwrap().get(UsageDetails::OUTPUT)
+}
+
+#[test]
+fn the_pieces_of_a_whole_answer_become_one_message() {
+    let service = Service::new([
+        body(piece("one ", Some("a"), None)),
+        body(piece("two ", Some("b"), Some("CONTINUATION"))),
+        body(piece("three", None, Some("STOP"))),
+    ]);
+    let answer = ask(&service, ChatOptions::default()).unwrap();
+    assert_eq!(answer.messages.len(), 1);
+    assert_eq!(answer.text(), "one two three");
+    assert_eq!(answer.finish_reason, Some(FinishReason::STOP));
+    assert_eq!(output(answer.usage_details), Some(6));
+    assert_eq!(tokens(&service), [Value::Null, json!("a"), json!("b")]);
+}
+
+#[test]
+fn the_pieces_of_a_stream_become_one_message() {
+    let service = Service::new([
+        Answer::Events(vec![piece("one ", Some("a"), Some("CONTINUATION"))], None),
+        Answer::Events(vec![piece("two", None, Some("STOP"))], None),
+    ]);
+    let (updates, end) = updates(&client_of(&service), hello(ChatOptions::default()));
+    let reasons: Vec<_> = updates
+        .iter()
+        .map(|update| update.finish_reason.clone())
+        .collect();
+    assert_eq!(reasons, [None, Some(FinishReason::STOP)]);
+    let end = end.unwrap();
+    assert_eq!(end.text(), "one two");
+    assert_eq!(output(end.usage_details), Some(4));
+}
+
+#[test]
+fn a_program_can_ask_for_the_first_piece_only() {
+    let service = Service::new([body(piece("one", Some("a"), None))]);
+    let answer = ask(&service, open(json!({"automatic_continuation": false}))).unwrap();
+    assert_eq!(answer.text(), "one");
+    let sent = service.request().body;
+    assert!(!String::from_utf8_lossy(&sent).contains("ontinuation"));
+}
+
+/// The stream goes on after the last text that arrived, and no text comes a second time.
+#[test]
+fn a_broken_stream_goes_on_from_its_last_token() {
+    let service = Service::new([
+        broken(vec![
+            piece("one ", Some("a"), None),
+            piece("two ", Some("b"), None),
+        ]),
+        Answer::Lost,
+        broken(vec![]),
+        Answer::Events(vec![piece("three", None, Some("STOP"))], None),
+    ]);
+    let end = send(&client_of(&service), hello(ChatOptions::default())).unwrap();
+    assert_eq!(end.text(), "one two three");
+    assert_eq!(
+        tokens(&service),
+        [Value::Null, json!("b"), json!("b"), json!("b")]
+    );
+}
+
+#[test]
+fn a_stream_that_breaks_again_and_again_ends_with_the_error() {
+    let mut answers = vec![broken(vec![piece("one", Some("a"), None)])];
+    answers.extend((0..9).map(|_| Answer::Lost));
+    let service = Service::new(answers);
+    let (updates, end) = updates(&client_of(&service), hello(ChatOptions::default()));
+    assert_eq!(updates.len(), 1);
+    assert_eq!(end.unwrap_err().kind(), ErrorKind::ChatClient);
+    assert_eq!(service.requests().len(), 4);
+}
+
+/// A refusal does not change when the client asks again.
+#[test]
+fn a_refusal_ends_a_broken_stream_at_once() {
+    let refusal = json!({"error": {"message": "wrong token"}}).to_string();
+    let service = Service::new([
+        broken(vec![piece("one", Some("a"), None)]),
+        Answer::Body(StatusCode::BAD_REQUEST, refusal),
+    ]);
+    let end = send(&client_of(&service), hello(ChatOptions::default()));
+    assert_eq!(end.unwrap_err().kind(), ErrorKind::ChatClientInvalidRequest);
+    assert_eq!(service.requests().len(), 2);
+}
+
+/// The text after the token would be lost without a word.
+#[test]
+fn a_stream_that_breaks_after_a_text_without_a_token_ends_with_the_error() {
+    let service = Service::new([broken(vec![
+        piece("one ", Some("a"), None),
+        piece("two", None, None),
+    ])]);
+    let end = send(&client_of(&service), hello(ChatOptions::default()));
+    assert_eq!(end.unwrap_err().kind(), ErrorKind::ChatClient);
+    assert_eq!(service.requests().len(), 1);
+}
+
+#[test]
+fn a_stream_that_breaks_after_its_end_is_complete() {
+    let service = Service::new([broken(vec![answer(json!([{"text": "done"}]))])]);
+    let end = send(&client_of(&service), hello(ChatOptions::default())).unwrap();
+    assert_eq!(end.text(), "done");
+}
+
+/// Some gateways answer without a stream.
+#[test]
+fn an_answer_in_one_body_is_read_as_a_stream() {
+    let whole = answer(json!([{"text": "done"}]));
+    let list = json!([
+        middle(json!([{"text": "do"}])),
+        answer(json!([{"text": "ne"}]))
+    ]);
+    for body in [whole, list] {
+        let client = client_of(&Service::whole(body));
+        let end = send(&client, hello(ChatOptions::default())).unwrap();
+        assert_eq!(end.text(), "done");
+        assert_eq!(end.finish_reason, Some(FinishReason::STOP));
+    }
+}
+
+#[test]
+fn hostile_answers_end_with_an_error_or_with_nothing() {
+    for hostile in [
+        json!([]),
+        json!("text"),
+        json!({"candidates": {"0": 1}}),
+        json!({"candidates": [7]}),
+        json!({"candidates": [{"content": []}]}),
+        json!({"candidates": [{"content": {"parts": {"text": "x"}}}]}),
+        json!({"candidates": [{"content": {"parts": [null, 1, "x", {"functionCall": 3}]}}]}),
+        json!({"usageMetadata": "many", "promptFeedback": 1, "modelVersion": 5}),
+    ] {
+        let answer = ask(&Service::whole(hostile.clone()), ChatOptions::default()).unwrap();
+        assert!(answer.text().is_empty(), "{hostile}");
+        let stream = client_of(&Service::stream([hostile]));
+        let (_, end) = updates(&stream, hello(ChatOptions::default()));
+        assert_eq!(end.unwrap().text().len(), 0);
+    }
+    let no_json = Service::new([Answer::Body(StatusCode::OK, "<html>".into())]);
+    let error = ask(&no_json, ChatOptions::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::ChatClientInvalidResponse);
+}
+
+#[test]
+fn a_long_stream_takes_linear_time() {
+    let start = Instant::now();
+    let count = 20_000;
+    let events = (0..count).map(|_| middle(json!([{"text": "word "}])));
+    let events = events.chain([answer(json!([{"text": "end"}]))]);
+    let client = client_of(&Service::stream(events));
+    let end = send(&client, hello(ChatOptions::default())).unwrap();
+    assert_eq!(end.text().len(), count * 5 + 3);
+    assert!(start.elapsed() < Duration::from_secs(15));
+}
+
+/// The service is silent. A stop of the program ends the wait.
+#[test]
+fn a_stop_ends_the_wait_for_the_service() {
+    use agent_framework_transport::{
+        BoxFuture, Transport, TransportError, TransportRequest, TransportResponse,
+    };
+    struct Silent;
+    impl Transport for Silent {
+        fn send(
+            &self,
+            _: TransportRequest,
+        ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
+            Box::pin(std::future::pending())
+        }
+    }
+    let client = crate::service::builder().model("m").transport(Silent);
+    let client = client.build().unwrap();
+    let stop = StopToken::new();
+    let mut request = hello(ChatOptions::default());
+    request.call.stop = stop.clone();
+    run(async {
+        let answer = client.respond(request).finish();
+        let stopper = async {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            stop.stop("enough");
+        };
+        let (answer, ()) = tokio::join!(answer, stopper);
+        answer.unwrap_err();
+    });
+}

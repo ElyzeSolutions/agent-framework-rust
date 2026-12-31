@@ -1,0 +1,58 @@
+//! Turns the answers of Gemini into answers of the framework.
+
+mod answer;
+mod continuation;
+mod parts;
+mod stream;
+
+use std::sync::Arc;
+
+use agent_framework_core::types::{Error, ErrorKind, JsonMap};
+use serde_json::Value;
+
+pub(crate) use answer::Reader;
+pub(crate) use continuation::{Next, Whole};
+pub(crate) use parts::{generated_id, normal_base64};
+pub(crate) use stream::read as read_stream;
+
+use crate::errors::Words;
+
+pub(crate) const CHAT: Words = Words {
+    failed: (ErrorKind::ChatClient, "Gemini chat request failed"),
+    refused_login: (
+        ErrorKind::ChatClientInvalidAuth,
+        "Gemini authentication failed",
+    ),
+    wrong_request: (
+        ErrorKind::ChatClientInvalidRequest,
+        "Invalid Gemini request",
+    ),
+};
+
+/// One part of an answer as Gemini sent it.
+///
+/// It is in the raw value of a content. When the content goes back to Gemini, the fields that the framework does not know go with it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GeminiPart(pub Arc<JsonMap>);
+
+/// An answer, or one event of a stream, as Gemini sent it. It has what the framework has no field for, for example the sources of a
+/// search in `groundingMetadata`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GeminiAnswer(pub Arc<Value>);
+
+/// The service sent something that is not an answer.
+pub(crate) fn unreadable(cause: serde_json::Error) -> Error {
+    let text = format!("Gemini chat request failed: the answer has an unknown form: {cause}");
+    Error::new(ErrorKind::ChatClientInvalidResponse, text).with_source(cause)
+}
+
+/// The first candidate. The client asks for one, so there is no other.
+pub(crate) fn candidate(answer: &Value) -> Option<&Value> {
+    answer.get("candidates")?.get(0)
+}
+
+/// A text field. An empty text counts as missing.
+pub(crate) fn text<'a>(value: &'a Value, name: &str) -> Option<&'a str> {
+    let text = value.get(name)?.as_str()?;
+    Some(text).filter(|text| !text.is_empty())
+}

@@ -1,0 +1,27 @@
+[[exclude]]
+reason = "The test calls the real service and needs a key. Our tests never do that. Other tests check the same requests without the service."
+tests = [
+    "gemini/tests/test_gemini_client.py::test_integration_basic_chat",
+    "gemini/tests/test_gemini_client.py::test_integration_code_execution",
+    "gemini/tests/test_gemini_client.py::test_integration_google_maps_grounding",
+    "gemini/tests/test_gemini_client.py::test_integration_google_search_grounding",
+    "gemini/tests/test_gemini_client.py::test_integration_streaming",
+    "gemini/tests/test_gemini_client.py::test_integration_structured_output",
+    "gemini/tests/test_gemini_client.py::test_integration_thinking_config",
+    "gemini/tests/test_gemini_client.py::test_integration_tool_calling",
+]
+
+[[exclude]]
+reason = "The test is about the settings of the Python tests that call the real service. It does not touch the client."
+tests = [
+    "gemini/tests/test_gemini_client.py::test_enterprise_integration_gate_accepts_either_mode",
+    "gemini/tests/test_gemini_client.py::test_integration_fixture_preserves_enterprise_mode",
+]
+
+[[exclude]]
+reason = "The test gives a text where a yes or a no belongs. In Rust such a program is not built."
+tests = ["gemini/tests/test_gemini_client.py::test_injected_sdk_client_rejects_non_bool_explicit_mode"]
+
+[[exclude]]
+reason = "The test gives a mode for tools that does not exist. In Rust the mode is a fixed list, so such a program is not built."
+tests = ["gemini/tests/test_gemini_client.py::test_unknown_tool_choice_mode_is_ignored"]

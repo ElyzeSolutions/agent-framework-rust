@@ -9,8 +9,11 @@ use uuid::Uuid;
 
 use crate::board::Board;
 use crate::graph::Settings;
-use crate::runner::Engine;
-use crate::{DataType, Designation, Executor, RunState, WorkflowData, WorkflowGraph, WorkflowRun};
+use crate::runner::{Engine, RunnerContext};
+use crate::{
+    DataType, Designation, Executor, RequestInfo, RunState, WorkflowCheckpoint, WorkflowData,
+    WorkflowGraph, WorkflowRun,
+};
 
 /// A checked graph that can run, see [`WorkflowBuilder`](crate::WorkflowBuilder).
 ///
@@ -80,6 +83,34 @@ impl Workflow {
         let last = progress.last_checkpoint.clone();
         let old = last == progress.baseline || last == progress.restored;
         last.filter(|_| !old)
+    }
+
+    /// The requests that wait for an answer.
+    #[must_use]
+    pub fn open_requests(&self) -> Vec<RequestInfo> {
+        self.0.board.requests()
+    }
+
+    fn context(&self) -> RunnerContext {
+        RunnerContext {
+            board: Arc::clone(&self.0.board),
+            ..RunnerContext::default()
+        }
+    }
+
+    /// Everything that the workflow holds, for the checkpoint of an outer workflow.
+    pub(crate) async fn capture(&self) -> Result<WorkflowCheckpoint> {
+        let Inner { name, graph, .. } = &*self.0;
+        let (signature, context) = (&self.0.signature_hash, self.context());
+        let engine = &self.0.engine;
+        engine.capture(name, graph, signature, &context).await
+    }
+
+    /// Takes back what [`Workflow::capture`] gave.
+    pub(crate) async fn apply(&self, checkpoint: WorkflowCheckpoint) -> Result<()> {
+        let Inner { graph, engine, .. } = &*self.0;
+        let (signature, context) = (&self.0.signature_hash, self.context());
+        engine.restore(checkpoint, graph, signature, &context).await
     }
 
     /// The id of this instance. Another process that builds the same workflow gets another id.

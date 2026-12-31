@@ -1,6 +1,6 @@
 mod test_serialization_workflow_classes {
     use agent_framework_workflows::{
-        Condition, Edge, EdgeGroup, Executor, Selection, SwitchCase, WorkflowBuilder,
+        Condition, Edge, EdgeGroup, Executor, Selection, SubWorkflow, SwitchCase, WorkflowBuilder,
         internal_source,
     };
     use serde_json::{Value, json};
@@ -117,6 +117,41 @@ mod test_serialization_workflow_classes {
         // The conditions belong to the group, not to its edges.
         let edges = json!([edge("source", "positive"), edge("source", "default")]);
         assert_eq!(data["edges"], edges);
+    }
+
+    #[test]
+    fn test_nested_workflow_executor_serialization() {
+        let inner = text_executor("inner-exec");
+        let inner = WorkflowBuilder::new(inner).max_iterations(10).build();
+        let inner = SubWorkflow::new("inner-workflow-exec", &inner.unwrap());
+        let inner = inner.build().unwrap();
+        let middle = text_executor("middle-exec");
+        let middle = WorkflowBuilder::new(&middle).edge(&middle, inner);
+        let middle = middle.max_iterations(20).build().unwrap();
+        let middle = SubWorkflow::new("middle-workflow-exec", &middle);
+        let middle = middle.build().unwrap();
+        let outer = text_executor("outer-exec");
+        let outer = WorkflowBuilder::new(&outer).edge(&outer, &middle);
+        let outer = outer.max_iterations(30).build().unwrap();
+
+        let data = round(&outer.to_json());
+        assert_eq!(data["start_executor_id"], "outer-exec");
+        assert_eq!(data["max_iterations"], 30);
+        assert_eq!(data["executors"]["outer-exec"]["id"], "outer-exec");
+        let middle_data = &data["executors"]["middle-workflow-exec"];
+        assert_eq!(*middle_data, round(&middle.to_json()));
+        assert_eq!(middle_data["type"], "WorkflowExecutor");
+        assert_eq!(middle_data["id"], "middle-workflow-exec");
+        let workflow = &middle_data["workflow"];
+        assert_eq!(workflow["start_executor_id"], "middle-exec");
+        assert_eq!(workflow["max_iterations"], 20);
+        assert_eq!(workflow["executors"]["middle-exec"]["id"], "middle-exec");
+        let inner_data = &workflow["executors"]["inner-workflow-exec"];
+        assert_eq!(inner_data["type"], "WorkflowExecutor");
+        let workflow = &inner_data["workflow"];
+        assert_eq!(workflow["start_executor_id"], "inner-exec");
+        assert_eq!(workflow["max_iterations"], 10);
+        assert_eq!(workflow["executors"]["inner-exec"]["id"], "inner-exec");
     }
 
     #[test]

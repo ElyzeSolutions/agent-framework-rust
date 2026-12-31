@@ -22,6 +22,7 @@ mod test_runner;
 mod test_serialization;
 mod test_state;
 mod test_strict_mode_event_labeling;
+mod test_sub_workflow;
 mod test_typing_utils;
 mod test_validation;
 mod test_workflow;

@@ -4,6 +4,7 @@ mod build;
 mod context;
 mod handler;
 mod memory;
+mod nested;
 mod scope;
 
 use std::fmt;
@@ -15,7 +16,7 @@ use tokio::sync::Mutex;
 
 use crate::board::{Board, RunFacts};
 use crate::{
-    DataType, DataTypes, DataValue, ErrorDetails, MessageKind, RequestInfo, WorkflowData,
+    DataType, DataTypes, DataValue, ErrorDetails, MessageKind, RequestInfo, Workflow, WorkflowData,
     WorkflowEvent, WorkflowMessage,
 };
 pub use build::ExecutorBuilder;
@@ -23,6 +24,7 @@ pub use context::Context;
 pub(crate) use handler::to_result;
 use handler::{AnswerHandler, Handler};
 pub use memory::Memory;
+pub use nested::{SubWorkflow, SubWorkflowRequest, SubWorkflowResponse};
 use scope::{Open, Scope};
 
 /// Each error that a handler can give.
@@ -61,6 +63,7 @@ struct Inner {
     save: Option<build::Save>,
     restore: Option<build::Restore>,
     cancel: Option<build::Cancel>,
+    nested: Option<Workflow>,
     lock: Mutex<()>,
 }
 
@@ -162,6 +165,21 @@ impl Executor {
             .any(|handler| question.fits(&handler.question) && answer.fits(&handler.answer))
     }
 
+    /// The workflow inside, when the executor is a [`SubWorkflow`].
+    #[must_use]
+    pub fn workflow(&self) -> Option<&Workflow> {
+        self.0.nested.as_ref()
+    }
+
+    fn has_answers(&self) -> bool {
+        !self.0.answers.is_empty()
+    }
+
+    fn takes_answer(&self, question: &DataValue, answer: &DataValue) -> bool {
+        let mut handlers = self.0.answers.iter();
+        handlers.any(|handler| handler.accepts(question, answer))
+    }
+
     fn find_answer(&self, message: &WorkflowMessage) -> Option<(&AnswerHandler, DataValue)> {
         let question = &message.request.as_ref()?.data;
         let mut handlers = self.0.answers.iter();
@@ -172,7 +190,11 @@ impl Executor {
     /// The description of the executor for a person or another program.
     #[must_use]
     pub fn to_json(&self) -> serde_json::Value {
-        json!({"id": self.id(), "type": self.kind()})
+        let mut json = json!({"id": self.id(), "type": self.kind()});
+        if let (Some(workflow), Some(fields)) = (self.workflow(), json.as_object_mut()) {
+            fields.insert("workflow".to_owned(), workflow.to_json());
+        }
+        json
     }
 
     /// Runs the handler for a message. Its messages and events go to the board.

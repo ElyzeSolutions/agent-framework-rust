@@ -23,7 +23,10 @@ pub use checkpoint::{
 };
 pub use data::{Any, At, Carries, DataType, DataTypes, DataValue, Open, WorkflowData};
 pub use event::{ErrorDetails, EventOrigin, RunState, WorkflowEvent};
-pub use executor::{BoxError, Context, Executor, ExecutorBuilder, HandlerResult, Memory};
+pub use executor::{
+    BoxError, Context, Executor, ExecutorBuilder, HandlerResult, Memory, SubWorkflow,
+    SubWorkflowRequest, SubWorkflowResponse,
+};
 pub use graph::{
     Condition, Designation, Edge, EdgeGroup, EdgeGroupKind, GraphProblem, Node, Selection, Switch,
     SwitchCase, WorkflowBuilder, WorkflowGraph, Yielded,

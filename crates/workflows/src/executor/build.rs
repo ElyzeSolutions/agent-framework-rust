@@ -11,7 +11,7 @@ use tokio::sync::Mutex;
 use super::handler::{AnswerHandler, Handler};
 use super::memory::Keep;
 use super::{Context, Executor, HandlerResult, Inner, Memory};
-use crate::{Any, BoxError, DataTypes, RequestInfo, WorkflowData};
+use crate::{Any, BoxError, DataTypes, RequestInfo, Workflow, WorkflowData};
 
 pub(super) type Save = Box<dyn Fn() -> BoxFuture<'static, Result<JsonMap, BoxError>> + Send + Sync>;
 pub(super) type Restore = Box<dyn Fn(JsonMap) -> BoxFuture<'static, HandlerResult> + Send + Sync>;
@@ -41,10 +41,25 @@ impl ExecutorBuilder {
                 save: None,
                 restore: None,
                 cancel: None,
+                nested: None,
                 lock: Mutex::new(()),
             },
             error,
         }
+    }
+
+    /// Adds a handler without the checks for one that an author writes.
+    pub(super) fn add(&mut self, handler: Handler) {
+        self.inner.handlers.push(handler);
+    }
+
+    pub(super) fn add_answer(&mut self, handler: AnswerHandler) {
+        self.inner.answers.push(handler);
+    }
+
+    /// Says that the executor runs this workflow inside.
+    pub(super) fn nest(&mut self, workflow: Workflow) {
+        self.inner.nested = Some(workflow);
     }
 
     fn fail(&mut self, error: Error) {

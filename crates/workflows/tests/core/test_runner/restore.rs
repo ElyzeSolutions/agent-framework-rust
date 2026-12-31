@@ -5,7 +5,7 @@ use std::sync::Arc;
 use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_workflows::{
     CheckpointStorage as _, Context, DataValue, Executor, InMemoryCheckpointStorage, Memory,
-    RunState, Workflow, WorkflowCheckpoint, WorkflowMessage,
+    RunState, SubWorkflow, Workflow, WorkflowBuilder, WorkflowCheckpoint, WorkflowMessage,
 };
 use serde_json::{Value, json};
 
@@ -244,4 +244,23 @@ async fn test_runner_post_resume_checkpoint_chains_to_resumed_checkpoint() {
         assert_eq!(one.previous_checkpoint_id.as_ref(), Some(previous));
         previous = &one.checkpoint_id;
     }
+}
+
+/// The outer workflow takes a checkpoint of the inner one, and the inner one goes on as if nobody looked.
+#[tokio::test]
+async fn test_runner_build_checkpoint_do_not_advance_previous_checkpoint_id() {
+    let storage = Arc::new(InMemoryCheckpointStorage::new());
+    let inner = only(&passes("executor_a"));
+    let outer = SubWorkflow::new("inner", &inner).build().unwrap();
+    let outer = WorkflowBuilder::new(outer).build().unwrap();
+    let run = outer.run(number(1)).storage(shared(&storage));
+    run.await.unwrap();
+    let all = storage.list(outer.name()).await.unwrap();
+    assert!(all.len() > 1);
+    for saved in all {
+        let inner = &saved.state["_executor_state"]["inner"]["sub_workflow_checkpoint"];
+        assert_eq!(inner["previous_checkpoint_id"], Value::Null);
+        assert!(inner["checkpoint_id"].is_string());
+    }
+    assert_eq!(inner.last_checkpoint_id(), None);
 }

@@ -103,6 +103,13 @@ impl<S, Y> Context<S, Y> {
         });
     }
 
+    /// Shows an output of an inner workflow as progress of this executor.
+    pub(super) fn show_progress(&self, data: DataValue) {
+        let executor_id = self.scope.shared_id();
+        self.scope
+            .emit(WorkflowEvent::Intermediate { executor_id, data });
+    }
+
     /// Asks the outside, for example a person. The answer goes to the handler for the types `Q` and `A` of this executor. The
     /// workflow can end and run again in another process before the answer comes. Returns the id of the request.
     pub fn ask<Q: WorkflowData, A: WorkflowData>(&self, question: Q) -> String {

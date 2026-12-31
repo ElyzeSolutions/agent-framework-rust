@@ -8,15 +8,25 @@ use agent_framework_core::types::{Error, Result};
 
 use super::scope::Scope;
 use super::{Context, HandlerResult};
-use crate::{DataType, DataTypes, DataValue, WorkflowData};
+use crate::{Any, DataType, DataTypes, DataValue, WorkflowData};
 
 type Run<Input> = Arc<dyn Fn(Input, Arc<Scope>) -> BoxFuture<'static, HandlerResult> + Send + Sync>;
+type Check = Box<dyn Fn(&DataValue) -> bool + Send + Sync>;
+type CheckAnswer = Box<dyn Fn(&DataValue, &DataValue) -> bool + Send + Sync>;
+
+/// What a handler sends and yields, when only the run time knows it.
+#[derive(Default)]
+pub(super) struct Types {
+    pub(super) sends: Vec<DataType>,
+    pub(super) yields: Vec<DataType>,
+}
 
 /// A handler for messages of one type.
 pub(super) struct Handler {
     pub(super) input: DataType,
-    pub(super) type_id: TypeId,
-    accepts: fn(&DataValue) -> bool,
+    /// `None` when only the run time knows the type.
+    pub(super) type_id: Option<TypeId>,
+    accepts: Check,
     pub(super) sends: Vec<DataType>,
     pub(super) yields: Vec<DataType>,
     run: Run<DataValue>,
@@ -33,14 +43,35 @@ impl Handler {
     {
         Self {
             input: M::data_type(),
-            type_id: TypeId::of::<M>(),
-            accepts: DataValue::is::<M>,
+            type_id: Some(TypeId::of::<M>()),
+            accepts: Box::new(DataValue::is::<M>),
             sends: S::data_types(),
             yields: Y::data_types(),
             run: Arc::new(move |data, scope| match data.get::<M>() {
                 Some(message) => Box::pin(handler(message, Context::new(scope))),
                 None => unreadable(&data, &M::data_type()),
             }),
+        }
+    }
+
+    /// A handler whose types are known only at run time.
+    pub(super) fn untyped<F, R>(
+        input: DataType,
+        types: &Types,
+        accepts: impl Fn(&DataValue) -> bool + Send + Sync + 'static,
+        handler: F,
+    ) -> Self
+    where
+        F: Fn(DataValue, Context<Any, Any>) -> R + Send + Sync + 'static,
+        R: Future<Output = HandlerResult> + Send + 'static,
+    {
+        Self {
+            input,
+            type_id: None,
+            accepts: Box::new(accepts),
+            sends: types.sends.clone(),
+            yields: types.yields.clone(),
+            run: Arc::new(move |data, scope| Box::pin(handler(data, Context::new(scope)))),
         }
     }
 
@@ -61,8 +92,8 @@ impl Handler {
 pub(super) struct AnswerHandler {
     pub(super) question: DataType,
     pub(super) answer: DataType,
-    pub(super) types: (TypeId, TypeId),
-    accepts: fn(&DataValue, &DataValue) -> bool,
+    pub(super) types: Option<(TypeId, TypeId)>,
+    accepts: CheckAnswer,
     pub(super) sends: Vec<DataType>,
     pub(super) yields: Vec<DataType>,
     run: Run<(DataValue, DataValue)>,
@@ -81,8 +112,8 @@ impl AnswerHandler {
         Self {
             question: Q::data_type(),
             answer: A::data_type(),
-            types: (TypeId::of::<Q>(), TypeId::of::<A>()),
-            accepts: |question, answer| question.is::<Q>() && answer.is::<A>(),
+            types: Some((TypeId::of::<Q>(), TypeId::of::<A>())),
+            accepts: Box::new(|question, answer| question.is::<Q>() && answer.is::<A>()),
             sends: S::data_types(),
             yields: Y::data_types(),
             run: Arc::new(move |(question, answer), scope| {
@@ -92,6 +123,29 @@ impl AnswerHandler {
                 let Some(answer) = answer.get::<A>() else {
                     return unreadable(&answer, &A::data_type());
                 };
+                Box::pin(handler(question, answer, Context::new(scope)))
+            }),
+        }
+    }
+
+    /// A handler for all questions and answers that `accepts` takes.
+    pub(super) fn untyped<F, R>(
+        types: &Types,
+        accepts: impl Fn(&DataValue, &DataValue) -> bool + Send + Sync + 'static,
+        handler: F,
+    ) -> Self
+    where
+        F: Fn(DataValue, DataValue, Context<Any, Any>) -> R + Send + Sync + 'static,
+        R: Future<Output = HandlerResult> + Send + 'static,
+    {
+        Self {
+            question: DataType::Any,
+            answer: DataType::Any,
+            types: None,
+            accepts: Box::new(accepts),
+            sends: types.sends.clone(),
+            yields: types.yields.clone(),
+            run: Arc::new(move |(question, answer), scope| {
                 Box::pin(handler(question, answer, Context::new(scope)))
             }),
         }

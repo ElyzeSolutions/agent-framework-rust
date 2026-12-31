@@ -28,7 +28,12 @@ impl WorkflowGraph {
 }
 
 fn executor_signature(executor: &Executor) -> Value {
-    executor.kind().into()
+    match executor.workflow() {
+        Some(inner) => {
+            json!({"type": executor.kind(), "sub_workflow": inner.graph().signature()})
+        }
+        None => executor.kind().into(),
+    }
 }
 
 fn group_signature(group: &EdgeGroup) -> Value {

@@ -185,3 +185,41 @@ pub fn legacy_start(request: &Request) -> Option<Response> {
     };
     Some(request.result(result))
 }
+
+/// Starts a server that speaks one protocol. `answer` gives the results of all methods after the start of the connection.
+pub async fn speak(
+    is_legacy: bool,
+    capabilities: Value,
+    answer: impl Fn(&Request) -> Value + Send + Sync + 'static,
+) -> HttpServer {
+    HttpServer::start(move |request| {
+        if is_legacy {
+            let mut start = legacy_start(request);
+            if let Some(response) = &mut start
+                && request.rpc() == "initialize"
+            {
+                *response = request.result(json!({
+                    "protocolVersion": "2025-11-25",
+                    "capabilities": capabilities,
+                    "serverInfo": {"name": "test", "version": "1"},
+                }));
+            }
+            return start.unwrap_or_else(|| request.result(answer(request)));
+        }
+        if request.rpc() == "server/discover" {
+            return request.result(json!({
+                "resultType": "complete",
+                "supportedVersions": ["2026-07-28"],
+                "capabilities": capabilities,
+                "ttlMs": 0,
+                "cacheScope": "private",
+            }));
+        }
+        let mut result = answer(request);
+        if result.get("resultType").is_none() {
+            result["resultType"] = "complete".into();
+        }
+        request.result(result)
+    })
+    .await
+}

@@ -23,6 +23,8 @@ pub(crate) struct Open {
     pub(crate) has_no_ping: AtomicBool,
     /// Nobody used the link yet, so a `ping` would be a waste.
     pub(crate) is_new: AtomicBool,
+    /// Each call holds it for reading. So an end in order waits for the calls that are open.
+    pub(crate) in_use: tokio::sync::RwLock<()>,
 }
 
 pub(crate) struct Connection {
@@ -144,12 +146,13 @@ impl Connection {
         }
     }
 
-    /// Ends the link. The lists stay, so a program can still show them.
+    /// Ends the link after its open calls. The lists stay, so a program can still show them.
     pub(crate) async fn close(&self) {
         self.closes.fetch_add(1, Ordering::AcqRel);
         self.stop_work();
         let open = self.open.lock().await.take();
         if let Some(open) = open {
+            let _no_call = open.in_use.write().await;
             open.link.close().await;
         }
         // The server can have told something while the link closed.

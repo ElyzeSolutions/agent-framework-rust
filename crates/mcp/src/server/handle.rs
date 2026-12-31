@@ -134,7 +134,9 @@ impl McpServer {
         Ok(self.core().connection(values).await?.is_open())
     }
 
-    /// Ends all connections. The next use opens a new one.
+    /// Ends all connections, each after its open calls. The next use opens a new one.
+    ///
+    /// Do not wait for it inside of a call of this server, for example in the approval of a sampling request.
     pub async fn close(&self) {
         for connection in self.core().pool.all() {
             connection.close().await;

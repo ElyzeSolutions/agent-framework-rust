@@ -1,6 +1,7 @@
 //! What the tests of all targets use: a server in memory, a recorder of spans and logs, a client for a model.
 
 pub mod fake;
+pub mod gate;
 pub mod http;
 pub mod model;
 pub mod record;

@@ -60,8 +60,7 @@ impl Core {
         }
         let mut place = connection.open.lock().await;
         if connection.closes() != closes {
-            let text = "MCP connection recovery was interrupted by close().";
-            return Err(cause.into_error(ErrorKind::ToolExecution, text));
+            return Err(interrupted(cause));
         }
         if place
             .as_ref()
@@ -86,6 +85,11 @@ impl Core {
             };
             cause.into_error(ErrorKind::ToolExecution, text)
         })?;
+        if connection.closes() != closes {
+            // The program closed the connection while the new link opened. It must not find an open link after that.
+            open.link.close().await;
+            return Err(interrupted(McpError::Closed));
+        }
         *place = Some(open);
         Ok(())
     }
@@ -107,6 +111,7 @@ impl Core {
             offers_sampling: self.settings.sampling.is_some(),
             offers_tasks: self.settings.tasks.is_some(),
             max_response_bytes: self.settings.max_response_bytes.get(),
+            log_level: self.settings.log_level.clone(),
         };
         let span = self.trace.span("initialize", Subject::Nothing);
         let connect = in_time(self.settings.request_timeout, self.connector.connect(setup));
@@ -126,6 +131,7 @@ impl Core {
             generation: self.last_generation.fetch_add(1, Ordering::AcqRel) + 1,
             has_no_ping: AtomicBool::new(false),
             is_new: AtomicBool::new(true),
+            in_use: tokio::sync::RwLock::new(()),
         });
         self.set_log_level(&open).await;
         self.start_watch(connection, &open).await;
@@ -152,6 +158,11 @@ impl Core {
             );
         }
     }
+}
+
+fn interrupted(cause: McpError) -> Error {
+    let text = "MCP connection recovery was interrupted by close().";
+    cause.into_error(ErrorKind::ToolExecution, text)
 }
 
 /// An error of a connection for a program that does not know this crate.

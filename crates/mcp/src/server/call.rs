@@ -9,9 +9,11 @@ use tracing::{Instrument as _, Span};
 use super::Core;
 use super::connection::{Connection, Open};
 use super::settings::Settings;
+use crate::arguments::META;
 use crate::link::{McpRequest, NamedRequest, in_time};
 use crate::result::{
-    is_failure, joined_text, limit_text, prompt_text, take_host_properties, tool_contents,
+    HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, limit_text, prompt_text,
+    take_host_properties, tool_contents,
 };
 use crate::trace::Subject;
 use crate::{McpError, RemoteKind, RemoteTool, arguments, questions, tasks};
@@ -47,7 +49,7 @@ impl Called {
 
 fn contents(settings: &Settings, result: &JsonMap) -> Result<Vec<Content>> {
     let mut contents = match &settings.parse_result {
-        Some(parse) => parse(result)?,
+        Some(parse) => without_marks(parse(result)?),
         None => tool_contents(result, settings.result_content),
     };
     if let Some(limit) = settings.max_result_chars {
@@ -57,6 +59,16 @@ fn contents(settings: &Settings, result: &JsonMap) -> Result<Vec<Content>> {
         return Err(Error::new(ErrorKind::ToolExecution, joined_text(&contents)));
     }
     Ok(contents)
+}
+
+/// Only this crate says what came from the server. A function of the program that copies such a mark must not make it look real.
+fn without_marks(mut contents: Vec<Content>) -> Vec<Content> {
+    for content in &mut contents {
+        for key in [META, HOST_PAYLOAD, SECURITY_META] {
+            content.additional_properties.remove(key);
+        }
+    }
+    contents
 }
 
 /// How a call ended that did not work.
@@ -189,13 +201,14 @@ impl Core {
             }
         }
         let open = self.open(connection).await?;
+        let result = match self.send_once(&open, request, noun, name).await {
+            Ok(result) => Ok(result),
+            Err(Failure::Final(error)) => Err(error),
+            Err(Failure::NotSent(cause)) => return Err(lost(noun, name, cause)),
+        };
+        // After the call, because a list that fails can end the new connection too.
         self.reload_old_lists(connection, &open);
-        self.send_once(&open, request, noun, name)
-            .await
-            .map_err(|failure| match failure {
-                Failure::Final(error) => error,
-                Failure::NotSent(cause) => lost(noun, name, cause),
-            })
+        result
     }
 
     async fn send_once(
@@ -228,6 +241,7 @@ impl Core {
         open: &Arc<Open>,
         request: &McpRequest,
     ) -> Result<JsonMap, McpError> {
+        let _in_use = open.in_use.read().await;
         let first = questions::request(&*open.link, &*open.host, request.clone());
         let result = in_time(self.settings.request_timeout, first).await?;
         let (Some(id), Some(options)) = (tasks::created(&result), &self.settings.tasks) else {

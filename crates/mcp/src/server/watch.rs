@@ -58,7 +58,16 @@ impl Core {
     /// Opens the stream of changes of a new server. It opens before the lists load, so no change is lost between them.
     pub(crate) async fn start_watch(self: &Arc<Self>, connection: &Arc<Connection>, open: &Open) {
         let facts = open.link.facts();
-        if facts.is_legacy || !facts.list_changes {
+        if !facts.list_changes {
+            return;
+        }
+        if facts.is_legacy {
+            if self.has_given_link {
+                tracing::warn!(
+                    server = self.settings.name,
+                    "Automatic legacy catalog refresh is unavailable for a caller-owned Client"
+                );
+            }
             return;
         }
         let first = tokio::time::timeout(OPEN_LIMIT, open.link.watch()).await;

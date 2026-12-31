@@ -36,6 +36,9 @@ pub(crate) use self::http::{ConfigureHttp, HttpConnector};
 pub(crate) use self::process::ProcessConnector;
 pub use self::process::ServerCommand;
 
+/// The key for the log level in each request of protocol 2026-07-28.
+const LOG_LEVEL_KEY: &str = "io.modelcontextprotocol/logLevel";
+
 /// How long a connection may take to end in order. After that it is cut.
 const CLOSE_TIME: Duration = Duration::from_secs(5);
 
@@ -44,6 +47,7 @@ type Service = RunningService<RoleClient, HostHandler>;
 /// One open connection of the SDK.
 struct SdkLink {
     facts: LinkFacts,
+    log_level: Option<String>,
     peer: Peer<RoleClient>,
     stop: std::sync::Mutex<Option<RunningServiceCancellationToken>>,
     // `None` after the close.
@@ -67,8 +71,11 @@ where
     let cache = ClientCacheConfig::default().with_serve_stale_on_error(false);
     service.peer().set_response_cache_config(cache).await;
     let facts = service.peer_info().map(|info| facts(&info));
+    let facts = facts.unwrap_or_default();
     Ok(Arc::new(SdkLink {
-        facts: facts.unwrap_or_default(),
+        // An old server gets it with a request of its own.
+        log_level: setup.log_level.clone().filter(|_| !facts.is_legacy),
+        facts,
         peer: service.peer().clone(),
         stop: std::sync::Mutex::new(Some(service.cancellation_token())),
         service: Mutex::new(Some(service)),
@@ -99,12 +106,6 @@ fn facts(info: &ServerPeerInfo) -> LinkFacts {
     }
 }
 
-/// The parameters as the SDK wants them. Our request makes JSON of the protocol, so this fails only for a wrong value.
-fn typed<T: DeserializeOwned>(request: &McpRequest) -> Result<T, McpError> {
-    serde_json::from_value(Value::Object(request.params()))
-        .map_err(|error| McpError::Other(error.to_string()))
-}
-
 fn json(result: impl Serialize) -> Result<JsonMap, McpError> {
     match serde_json::to_value(result) {
         Ok(Value::Object(map)) => Ok(map),
@@ -114,6 +115,20 @@ fn json(result: impl Serialize) -> Result<JsonMap, McpError> {
 }
 
 impl SdkLink {
+    /// The parameters as the SDK wants them. Our request makes JSON of the protocol, so this fails only for a wrong value.
+    fn typed<T: DeserializeOwned>(&self, request: &McpRequest) -> Result<T, McpError> {
+        let mut params = request.params();
+        if let Some(level) = &self.log_level
+            && let Value::Object(meta) = params
+                .entry("_meta")
+                .or_insert_with(|| Value::Object(JsonMap::new()))
+        {
+            meta.insert(LOG_LEVEL_KEY.into(), level.as_str().into());
+        }
+        serde_json::from_value(Value::Object(params))
+            .map_err(|error| McpError::Other(error.to_string()))
+    }
+
     async fn send(&self, request: McpRequest) -> Result<JsonMap, McpError> {
         let peer = &self.peer;
         if peer.is_transport_closed() {
@@ -122,15 +137,15 @@ impl SdkLink {
         let failed = |error| request_error(&error);
         match &request {
             McpRequest::ListTools { .. } => {
-                let params: PaginatedRequestParams = typed(&request)?;
+                let params: PaginatedRequestParams = self.typed(&request)?;
                 json(peer.list_tools(Some(params)).await.map_err(failed)?)
             }
             McpRequest::ListPrompts { .. } => {
-                let params: PaginatedRequestParams = typed(&request)?;
+                let params: PaginatedRequestParams = self.typed(&request)?;
                 json(peer.list_prompts(Some(params)).await.map_err(failed)?)
             }
             McpRequest::CallTool(_) => {
-                let params: CallToolRequestParams = typed(&request)?;
+                let params: CallToolRequestParams = self.typed(&request)?;
                 match peer.call_tool_once(params).await.map_err(failed)? {
                     CallToolResponse::Complete(result) => json(result),
                     CallToolResponse::Task(task) => json(task),
@@ -139,7 +154,7 @@ impl SdkLink {
                 }
             }
             McpRequest::GetPrompt(_) => {
-                let params: GetPromptRequestParams = typed(&request)?;
+                let params: GetPromptRequestParams = self.typed(&request)?;
                 match peer.get_prompt_once(params).await.map_err(failed)? {
                     GetPromptResponse::Complete(result) => json(result),
                     GetPromptResponse::InputRequired(questions) => json(questions),
@@ -147,7 +162,7 @@ impl SdkLink {
                 }
             }
             McpRequest::ReadResource { .. } => {
-                let params: ReadResourceRequestParams = typed(&request)?;
+                let params: ReadResourceRequestParams = self.typed(&request)?;
                 match peer.read_resource_once(params).await.map_err(failed)? {
                     ReadResourceResponse::Complete(result) => json(result),
                     ReadResourceResponse::InputRequired(questions) => json(questions),
@@ -163,18 +178,18 @@ impl SdkLink {
                     deprecated,
                     reason = "servers with an older protocol have no other way"
                 )]
-                let sent = peer.set_level(typed(&request)?).await;
+                let sent = peer.set_level(self.typed(&request)?).await;
                 Self::acknowledged(sent)
             }
             McpRequest::GetTask { .. } => {
-                let params: GetTaskParams = typed(&request)?;
+                let params: GetTaskParams = self.typed(&request)?;
                 json(peer.get_task(params).await.map_err(failed)?)
             }
             McpRequest::UpdateTask { .. } => {
-                Self::acknowledged(peer.update_task(typed(&request)?).await)
+                Self::acknowledged(peer.update_task(self.typed(&request)?).await)
             }
             McpRequest::CancelTask { .. } => {
-                Self::acknowledged(peer.cancel_task(typed(&request)?).await)
+                Self::acknowledged(peer.cancel_task(self.typed(&request)?).await)
             }
         }
     }

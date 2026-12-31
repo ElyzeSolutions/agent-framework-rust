@@ -52,7 +52,8 @@ impl HttpConnector {
         };
         let target = Target::Http {
             origin: parsed.origin().ascii_serialization(),
-            host: host.to_owned(),
+            // An address of IPv6 is in brackets only in a URL.
+            host: host.trim_matches(['[', ']']).to_owned(),
             port,
         };
         let mut builder = reqwest::Client::builder();

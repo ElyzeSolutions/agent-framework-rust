@@ -5,21 +5,21 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::time::Duration;
 
+use agent_framework_core::Tool;
 use agent_framework_core::types::{Content, JsonMap, Result};
-use agent_framework_core::{BoxFuture, Tool};
 use http::HeaderMap;
 
+use super::given::GivenLink;
 use super::pool::Pool;
 use super::settings::Settings;
 use super::{Core, McpServer, OnDemand};
 use crate::credentials::Credentials;
 use crate::error::wrong_setting;
-use crate::link::{LinkSetup, McpConnector, McpLink, Target};
+use crate::link::{McpConnector, McpLink};
 use crate::sdk::{ConfigureHttp, HttpConnector, ProcessConnector};
 use crate::trace::Trace;
 use crate::{
-    Approval, ExtraArguments, McpError, RemoteTool, ResultContent, Sampling, ServerCommand,
-    TaskOptions,
+    Approval, ExtraArguments, RemoteTool, ResultContent, Sampling, ServerCommand, TaskOptions,
 };
 
 enum Source {
@@ -37,21 +37,6 @@ enum Source {
 pub struct McpServerBuilder {
     source: Source,
     settings: Settings,
-}
-
-/// Always gives the same link.
-struct Given {
-    link: Arc<dyn McpLink>,
-}
-
-impl McpConnector for Given {
-    fn target(&self) -> &Target {
-        &Target::Other
-    }
-
-    fn connect(&self, _setup: LinkSetup) -> BoxFuture<'_, Result<Arc<dyn McpLink>, McpError>> {
-        Box::pin(std::future::ready(Ok(Arc::clone(&self.link))))
-    }
 }
 
 impl McpServerBuilder {
@@ -247,7 +232,7 @@ impl McpServerBuilder {
         self
     }
 
-    /// Asks a server with the old protocol for the lines of its log from this level, for example `warning`.
+    /// Asks the server for the lines of its log from this level, for example `warning`.
     pub fn log_level(mut self, level: impl Into<String>) -> Self {
         self.settings.log_level = Some(level.into());
         self
@@ -265,7 +250,7 @@ impl McpServerBuilder {
     ///
     /// A setting has a wrong value, or two settings do not go together.
     pub fn build(self) -> Result<McpServer> {
-        let settings = self.settings;
+        let mut settings = self.settings;
         settings.check()?;
         let has_headers = settings.credentials.is_some() || !settings.headers.is_empty();
         if has_headers && matches!(self.source, Source::Process(_) | Source::Link(_)) {
@@ -277,13 +262,19 @@ impl McpServerBuilder {
             tracing::warn!(server = settings.name, "{warning}");
         }
         let has_given_link = matches!(self.source, Source::Link(_));
+        if has_given_link && settings.sampling.take().is_some() {
+            tracing::warn!(
+                server = settings.name,
+                "sampling options are ignored for a caller-owned connection"
+            );
+        }
         let connector: Arc<dyn McpConnector> = match self.source {
             Source::Http { url, configure } => {
                 Arc::new(HttpConnector::new(&url, configure.as_ref())?)
             }
             Source::Process(command) => Arc::new(ProcessConnector::new(command)),
             Source::Connector(connector) => connector,
-            Source::Link(link) => Arc::new(Given { link }),
+            Source::Link(link) => Arc::new(GivenLink::new(link)),
         };
         Ok(McpServer::new(Core {
             trace: Trace::new(connector.target().clone(), settings.shows_text),

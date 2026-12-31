@@ -14,6 +14,7 @@ use http::HeaderMap;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
+use super::gate::Gate;
 use super::object;
 
 type Answer = Result<Value, McpError>;
@@ -38,6 +39,7 @@ struct State {
     next: Mutex<HashMap<&'static str, VecDeque<Answer>>>,
     connects: AtomicUsize,
     connect_errors: Mutex<VecDeque<McpError>>,
+    connect_gate: Mutex<Option<Gate>>,
     links: Mutex<Vec<Arc<FakeLink>>>,
     setups: Mutex<Vec<LinkSetup>>,
     watch_errors: Mutex<VecDeque<McpError>>,
@@ -205,6 +207,11 @@ impl FakeServer {
         self
     }
 
+    /// Stops the next connections at this door.
+    pub fn stop_connects(&self, gate: &Gate) {
+        *self.0.connect_gate.lock().unwrap() = Some(gate.clone());
+    }
+
     pub fn fail_watch(&self, error: McpError) -> &Self {
         self.0.watch_errors.lock().unwrap().push_back(error);
         self
@@ -330,6 +337,10 @@ impl McpConnector for FakeServer {
         Box::pin(async move {
             // A real connection takes at least one turn of the runtime.
             tokio::task::yield_now().await;
+            let gate = self.0.connect_gate.lock().unwrap().clone();
+            if let Some(gate) = gate {
+                gate.pass().await;
+            }
             let error = self.0.connect_errors.lock().unwrap().pop_front();
             if let Some(error) = error {
                 self.write("connect failed");

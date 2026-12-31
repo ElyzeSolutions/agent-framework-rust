@@ -60,7 +60,7 @@ impl Approval {
     /// A question that the settings leave open.
     pub(crate) fn warning(&self) -> Option<&'static str> {
         match self {
-            Self::Lists(lists) if !lists.never.is_empty() && lists.default.is_none() => Some(
+            Self::Lists(lists) if lists.has_never && lists.default.is_none() => Some(
                 "The approval lists name tools that never need approval, and have no default. A tool in neither list runs \
                  without approval. Set a default to make this choice clear.",
             ),
@@ -91,6 +91,8 @@ impl From<ApprovalLists> for Approval {
 pub struct ApprovalLists {
     always: BTreeSet<String>,
     never: BTreeSet<String>,
+    /// The program gave the list `never`, also when it is empty.
+    has_never: bool,
     default: Option<bool>,
 }
 
@@ -111,6 +113,7 @@ impl ApprovalLists {
     /// These tools need none.
     #[must_use]
     pub fn never<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Self {
+        self.has_never = true;
         self.never.extend(names.into_iter().map(Into::into));
         self
     }

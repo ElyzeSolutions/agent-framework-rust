@@ -121,6 +121,8 @@ pub struct LinkSetup {
     pub offers_tasks: bool,
     /// The most bytes of one answer.
     pub max_response_bytes: usize,
+    /// Which lines of its log the server sends, for example `warning`. A server with protocol 2026-07-28 wants it in each request.
+    pub log_level: Option<String>,
 }
 
 impl LinkSetup {
@@ -133,6 +135,7 @@ impl LinkSetup {
             offers_sampling: false,
             offers_tasks: false,
             max_response_bytes: 16 * 1024 * 1024,
+            log_level: None,
         }
     }
 }

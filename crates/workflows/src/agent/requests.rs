@@ -25,6 +25,7 @@ fn id_of(question: &Content) -> Option<&str> {
     let id = match &question.kind {
         ContentKind::ApprovalRequest(request) => Some(request.id.as_str()),
         ContentKind::ComputerCall(call) => Some(call.id.as_str()),
+        ContentKind::ConsentRequest(request) => request.id.as_deref(),
         ContentKind::FunctionCall(call) => call.id.as_deref(),
         ContentKind::Other(other) => other.fields.get("id").and_then(|id| id.as_str()),
         _ => None,

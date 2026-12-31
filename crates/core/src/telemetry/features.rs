@@ -50,6 +50,16 @@ features! {
     ORCHESTRATION_CONCURRENT = 33, "orchestration.concurrent";
     /// A group chat was built.
     ORCHESTRATION_GROUP_CHAT = 34, "orchestration.group_chat";
+    /// A client for the models of Microsoft Foundry sent a request.
+    FOUNDRY_CHAT_CLIENT = 48, "foundry.chat_client";
+    /// A client for an agent of Microsoft Foundry sent a request.
+    FOUNDRY_AGENT = 49, "foundry.agent";
+    /// The memory of Microsoft Foundry took part in a run.
+    FOUNDRY_MEMORY = 50, "foundry.memory";
+    /// A client for embeddings of Microsoft Foundry sent a request.
+    FOUNDRY_EMBEDDING = 51, "foundry.embedding";
+    /// Microsoft Foundry evaluated answers.
+    FOUNDRY_EVALS = 52, "foundry.evals";
     /// A client of `OpenAI` or Azure `OpenAI` sent a request.
     OPENAI = 56, "openai";
     /// A client of Anthropic sent a request.
@@ -62,6 +72,12 @@ features! {
     MISTRAL = 60, "mistral";
     /// A client of Ollama sent a request.
     OLLAMA = 61, "ollama";
+    /// An agent of Claude Code ran.
+    CLAUDE = 62, "claude";
+    /// An agent of Copilot Studio ran.
+    COPILOTSTUDIO = 63, "copilotstudio";
+    /// An agent of GitHub Copilot ran.
+    GITHUB_COPILOT = 64, "github_copilot";
     /// A store in Azure Cosmos DB was used.
     AZURE_COSMOS = 66, "azure_cosmos";
     /// The provider of Azure Content Understanding took part in a run.
@@ -70,6 +86,8 @@ features! {
     MEM0 = 69, "mem0";
     /// The client of Microsoft Purview was used.
     PURVIEW = 70, "purview";
+    /// An agent answered a screen through AG-UI.
+    AG_UI = 72, "ag_ui";
     /// A shell tool ran a command.
     TOOLS_SHELL = 79, "tools.shell";
     /// The memory in Azure Cosmos DB took part in a run.

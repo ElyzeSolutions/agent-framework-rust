@@ -24,7 +24,8 @@ struct Marker {
     /// The answer from the marked updates. The client joins its own copies, which have no ids. With two calls under one `call_id`
     /// it cannot keep them apart.
     joiner: ChatResponseJoiner,
-    has_calls: bool,
+    /// A call got its id here. When the client gave all ids itself, its own answer has them too and stays as it is.
+    has_new_ids: bool,
     is_broken: bool,
 }
 
@@ -56,7 +57,7 @@ impl StreamWatch<ChatResponseUpdate, ChatResponse> for Marker {
 
     fn end(&mut self, end: Result<ChatResponse>) -> BoxFuture<'_, Result<ChatResponse>> {
         let joiner = std::mem::take(&mut self.joiner);
-        let is_joined = self.has_calls && !self.is_broken;
+        let is_joined = self.has_new_ids && !self.is_broken;
         let end = end.map(|mut response| {
             if is_joined && let Ok(joined) = joiner.finish() {
                 response.messages = joined.messages;
@@ -71,8 +72,8 @@ impl StreamWatch<ChatResponseUpdate, ChatResponse> for Marker {
 impl Marker {
     /// Finds the call that a fragment belongs to, or starts a new one. An id that the provider gave always stays.
     fn mark(&mut self, call: &mut FunctionCall) {
-        self.has_calls = true;
         let had_id = call.id.is_some();
+        self.has_new_ids |= !had_id;
         let known = self.find(call);
         let is_new = known.is_none();
         let known = known.unwrap_or_else(|| {

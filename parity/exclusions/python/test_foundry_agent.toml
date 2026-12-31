@@ -1,0 +1,40 @@
+[[exclude]]
+reason = "Python has two classes for the client and two for the agent, and compares their parameters. In Rust there is one of each, with one builder."
+tests = [
+    "foundry/tests/foundry/test_foundry_agent.py::test_raw_foundry_agent_chat_client_init_uses_explicit_parameters",
+    "foundry/tests/foundry/test_foundry_agent.py::test_raw_foundry_agent_chat_client_as_agent_uses_explicit_parameters",
+    "foundry/tests/foundry/test_foundry_agent.py::test_foundry_agent_chat_client_init_uses_explicit_parameters",
+    "foundry/tests/foundry/test_foundry_agent.py::test_raw_foundry_agent_init_uses_explicit_parameters",
+    "foundry/tests/foundry/test_foundry_agent.py::test_foundry_agent_init_uses_explicit_parameters",
+]
+
+[[exclude]]
+reason = "The tests give the agent a Python class of a client that the agent then makes. In Rust the program makes its client first and the types of the compiler decide what fits."
+tests = [
+    "foundry/tests/foundry/test_foundry_agent.py::test_raw_foundry_agent_init_with_custom_client_type",
+    "foundry/tests/foundry/test_foundry_agent.py::test_raw_foundry_agent_init_rejects_invalid_client_type",
+    "foundry/tests/foundry/test_foundry_agent.py::test_raw_foundry_agent_chat_client_rejects_model_keyword_arg",
+]
+
+[[exclude]]
+reason = "A Python program must close its connections in the right order. In Rust the last owner of a connection closes it by itself."
+tests = [
+    "foundry/tests/foundry/test_foundry_agent.py::test_foundry_chat_client_context_ownership",
+    "foundry/tests/foundry/test_foundry_agent.py::test_foundry_chat_client_closes_project_when_openai_close_fails",
+]
+
+[[exclude]]
+reason = "The tests replace a Python package of Azure that exports traces, and look at the arguments that it gets. The Rust client only finds the connection string, and the program gives it to the exporter that it uses."
+tests = [
+    "foundry/tests/foundry/test_foundry_agent.py::test_foundry_agent_configure_azure_monitor",
+    "foundry/tests/foundry/test_foundry_agent.py::test_foundry_agent_configure_azure_monitor_import_error",
+]
+
+[[exclude]]
+reason = "The tests need a real project with a real agent. The same steps are tested with recorded answers."
+tests = [
+    "foundry/tests/foundry/test_foundry_agent.py::test_foundry_agent_basic_run",
+    "foundry/tests/foundry/test_foundry_agent.py::test_foundry_agent_ag_ui_service_session_continues_without_history_replay",
+    "foundry/tests/foundry/test_foundry_agent.py::test_foundry_agent_custom_client_run",
+    "foundry/tests/foundry/test_foundry_agent.py::test_foundry_agent_azure_ai_search_streaming_citation_get_url",
+]

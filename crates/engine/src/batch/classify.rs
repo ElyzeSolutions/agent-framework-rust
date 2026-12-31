@@ -3,7 +3,8 @@
 use agent_framework_core::types::{Content, Error, ErrorKind, Result};
 use agent_framework_core::{Tool, ToolRunner};
 
-use super::{Answered, Executable, Step};
+use super::gates::{self, Gated, Look};
+use super::{Executable, Step};
 use crate::approvals::{CallRef, Held};
 use crate::contents::name_of;
 use crate::run::Run;
@@ -31,7 +32,7 @@ pub(crate) struct Sorted {
     pub(crate) held: Held,
 }
 
-/// Sorts the calls of one answer.
+/// Sorts the calls of one answer that waited.
 ///
 /// With a session that holds approvals, a call that could run waits beside a call that must wait. Then all results come in the
 /// order of the model, and the caller sees no request for it. Without such a session nobody could release it later: it needs an
@@ -41,7 +42,7 @@ pub(crate) struct Sorted {
 ///
 /// A call has an unknown name, and the settings say that this stops the run. It wins over all pauses.
 pub(crate) fn classify(calls: Vec<Content>, run: &Run) -> Result<Sorted> {
-    let answers = calls.iter().map(|_| None).collect();
+    let answers = gates::ask(&calls, run, Look::Released);
     sort(calls, answers, run)
 }
 
@@ -51,18 +52,19 @@ pub(crate) fn classify(calls: Vec<Content>, run: &Run) -> Result<Sorted> {
 ///
 /// See [`classify`].
 pub(crate) fn classify_new(calls: Vec<Content>, run: &Run) -> Result<Sorted> {
-    let answers = super::gates::ask(&calls, run);
+    let answers = gates::ask(&calls, run, Look::New);
     sort(calls, answers, run)
 }
 
-fn sort(calls: Vec<Content>, answers: Vec<Option<Answered>>, run: &Run) -> Result<Sorted> {
+fn sort(calls: Vec<Content>, answers: Vec<Option<Gated>>, run: &Run) -> Result<Sorted> {
     let tools = run.tools.snapshot();
     let config = &run.setup.config;
     let owners: Vec<Owner> = calls
         .iter()
         .zip(&answers)
         .map(|(call, answer)| match answer {
-            Some(_) => Owner::Gate,
+            Some(Gated::Answered(_)) => Owner::Gate,
+            Some(Gated::Ask(_)) => Owner::Person,
             None => owner(call, &tools, &config.host_tools),
         })
         .collect();
@@ -84,8 +86,8 @@ fn sort(calls: Vec<Content>, answers: Vec<Option<Answered>>, run: &Run) -> Resul
         sorted.held.order = calls.iter().map(CallRef::of).collect();
     }
     for ((call, owner), answer) in calls.into_iter().zip(owners).zip(answers) {
-        if let Some(answered) = answer {
-            sorted.steps.push(Step::Answered(Box::new(answered)));
+        if let Some(answer) = answer {
+            sorted.steps.push(answer.into());
             continue;
         }
         sorted.steps.push(match owner {
@@ -110,6 +112,11 @@ fn sort(calls: Vec<Content>, answers: Vec<Option<Answered>>, run: &Run) -> Resul
     Ok(sorted)
 }
 
+/// True when the caller runs the calls of this tool.
+pub(super) fn is_for_host(tool: Option<&Tool>, host_tool: Option<&Tool>) -> bool {
+    host_tool.is_some() || tool.is_some_and(|tool| matches!(tool.runner(), ToolRunner::Host))
+}
+
 fn owner(call: &Content, tools: &[Tool], host_tools: &[Tool]) -> Owner {
     let name = name_of(call);
     let (tool, host_tool) = (find(name, tools), find(name, host_tools));
@@ -118,13 +125,13 @@ fn owner(call: &Content, tools: &[Tool], host_tools: &[Tool]) -> Owner {
     if needs_approval(&tool) || needs_approval(&host_tool) {
         return Owner::Person;
     }
-    if host_tool.is_some() {
+    if is_for_host(tool.as_ref(), host_tool.as_ref()) {
         return Owner::Host;
     }
-    match tool.as_ref().map(Tool::runner) {
-        Some(ToolRunner::Host) => Owner::Host,
-        Some(_) => Owner::Loop,
-        None => Owner::Nobody,
+    if tool.is_some() {
+        Owner::Loop
+    } else {
+        Owner::Nobody
     }
 }
 

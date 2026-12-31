@@ -73,6 +73,13 @@ pub trait Agent: Send + Sync {
         false
     }
 
+    /// True when the chat and tool middleware and the gates of a request work in this agent. An agent whose model and tools run in another
+    /// place cannot do it. Middleware can protect something, so who brings some must ask first. An agent that wraps another one passes
+    /// this on.
+    fn runs_middleware(&self) -> bool {
+        false
+    }
+
     /// The keys of a session in which this agent keeps the messages. A host that saves the messages itself leaves them out.
     fn history_keys(&self) -> Vec<String> {
         Vec::new()

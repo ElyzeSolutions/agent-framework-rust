@@ -12,8 +12,6 @@ use crate::claim::{self, SECURITY_LABEL};
 use crate::policy::{ACCEPTS_UNTRUSTED, CONFIDENTIALITY, MAX_CONFIDENTIALITY, SOURCE_INTEGRITY};
 use crate::{Confidentiality, Integrity, Label, PRINCIPALS, Principals, Security, combine};
 
-/// The name of a tool on its server, in the properties of the tool.
-const REMOTE_NAME: &str = "_mcp_remote_name";
 const SERVER_POLICY: &str = "_mcp_server_ifc_policy";
 const META: &str = "_meta";
 
@@ -217,13 +215,10 @@ pub(crate) fn with_persons(label: Label, content: &Content) -> Label {
 }
 
 /// True when the call is one of this tool, and not of a tool of the program that asks the server while it works.
-fn is_own(security: &Security, remote: Option<&RemoteTool>) -> bool {
+fn is_own(security: &Security, answer: &ServerAnswer<'_>) -> bool {
     let tool = &security.tool;
-    match remote {
-        Some(remote) => {
-            let name = tool.spec().additional_properties.get(REMOTE_NAME);
-            name.and_then(Value::as_str) == Some(remote.remote_name())
-        }
+    match answer.remote {
+        Some(_) => answer.is_from(tool),
         None => [LOAD_SKILL, READ_SKILL_RESOURCE].contains(&tool.name()),
     }
 }
@@ -254,7 +249,7 @@ impl ServerGuard for McpLabels {
     fn answer(&self, answer: ServerAnswer<'_>, contents: &mut Result<Vec<Content>>) {
         let (label, is_authority) = self.label(answer);
         let security = answer.context.and_then(Security::of);
-        let is_own = security.is_some_and(|security| is_own(security, answer.remote));
+        let is_own = security.is_some_and(|security| is_own(security, &answer));
         // A tool of the program gives its own label to what it makes of this answer. But it cannot know the persons.
         let is_for_persons = label.confidentiality == Confidentiality::UserIdentity;
         let persons = is_for_persons.then(|| Label {
@@ -273,7 +268,7 @@ impl ServerGuard for McpLabels {
                 claim.map_or_else(|| label.clone(), |claim| claim::restrict(&label, &claim));
             properties.insert(SECURITY_LABEL.to_owned(), json!(label));
             if let Some(security) = security.filter(|_| is_own && is_authority) {
-                security.labels.set_foreign(content, label);
+                security.labels.set(content, label);
             }
         }
         let Some(security) = security else { return };

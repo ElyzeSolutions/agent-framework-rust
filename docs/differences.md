@@ -369,7 +369,14 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - The text of an error of an untrusted tool, or of a tool with hidden arguments, is replaced before the model can get it. The first error is
   the cause of the new one. The text of a trusted error counts as read, also when a middleware around the tracker tries the call again.
 - A conversation that the service keeps goes on only while the session has its label. Python can make a lost label again from a local history.
-- Work that the service did with its own tools makes the conversation untrusted.
+- Work that the service did with its own tools makes the conversation untrusted and private. The default labels for the tools of the program
+  do not change that.
+- A label on a message that a chat middleware adds counts. Without a label, such a message changes nothing, as in Python.
+- `SecureAgent` on an agent that has no place for its middleware is an error: a workflow, the A2A agent and the Copilot agent. Python runs a
+  workflow without the protection.
+- The policy decides about a tool that the caller runs before the caller gets the call: it blocks the call or asks a person, as for each other
+  tool. Python gives such a call to the caller without a check.
+- An answer that a gate gives in the place of a tool gets the label of a result of this tool. Python has no gates.
 - A result with two trackers, or a tracker and a policy with two different states, is an error.
 - Only the model of the own tracker reads hidden contents. Python has one more for the whole process.
 
@@ -974,6 +981,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   from the .NET version.
 - The ready HTTP client follows no redirects and keeps no cookies, so no key reaches another host.
 - An error shows no user and no query of an address.
+- A context provider that brings middleware is an error, because the other agent runs the model and the tools. Python does not use the
+  middleware and says nothing.
 - A run that is not a stream uses the call for a whole answer. When an agent refuses a stream, it gets the message one more time as a
   whole call.
 - The session has the ids of the task before the reader sees the item. A reader that stops can go on later.

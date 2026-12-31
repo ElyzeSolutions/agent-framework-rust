@@ -104,8 +104,7 @@ async fn prepare<W: Hosted>(
     agent: WorkflowAgent<W>,
     mut request: RunRequest,
 ) -> Result<(Work<W>, Turn, Providers)> {
-    let middleware = &request.middleware;
-    if !(middleware.agent.is_empty() && middleware.chat.is_empty() && middleware.tool.is_empty()) {
+    if !request.middleware.is_empty() {
         return Err(Error::new(
             ErrorKind::AgentInvalidRequest,
             "A workflow has no place for the middleware of a run. Give it to the agents of the workflow.",
@@ -161,12 +160,18 @@ async fn prepare<W: Hosted>(
         talk.count(&turn);
     }
     work.tools.append(&mut turn.tools);
-    let middleware = turn.take_middleware();
-    if !(turn.instructions.is_empty() && middleware.chat.is_empty() && middleware.tool.is_empty()) {
+    // Middleware can protect something, so a run without it must not start.
+    if !turn.take_middleware().is_empty() {
+        return Err(Error::new(
+            ErrorKind::Middleware,
+            "A workflow has no place for the middleware of a context provider. Give the provider to the agents of the workflow.",
+        ));
+    }
+    if !turn.instructions.is_empty() {
         // Safe in a log: `title` is the name of the workflow.
         warn!(
             workflow = work.agent.workflow().title(),
-            "A context provider of a workflow added instructions or middleware. They are not used."
+            "A context provider of a workflow added instructions. They are not used."
         );
     }
     Ok((work, turn, providers))

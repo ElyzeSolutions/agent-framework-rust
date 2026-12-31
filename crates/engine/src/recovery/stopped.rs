@@ -103,9 +103,12 @@ impl StoppedRun {
     }
 
     /// The run ended before it could ask the model. Answers of a person and results of the caller are not kept: the session still
-    /// waits for them.
+    /// waits for them. A client cannot say that its message is the answer of a stopped run.
     pub fn keep_question(&self, session: &Session, input: &[Message]) {
-        let input = without_answers(input.iter().cloned(), true);
+        let mut input = without_answers(input.iter().cloned(), true);
+        for message in &mut input {
+            message.additional_properties.remove(STOPPED_ANSWER);
+        }
         self.set(Note {
             session: session.clone(),
             input,

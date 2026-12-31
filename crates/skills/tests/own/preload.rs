@@ -161,3 +161,25 @@ fn only_a_good_load_counts_as_loaded() {
     let messages = [read, wrong_name, failed, good, again].concat();
     assert_eq!(loaded_skills(&messages), ["good"]);
 }
+
+/// The provider gave both calls the same id. The framework ids say which one loaded the skill.
+#[test]
+fn a_load_beside_a_call_with_the_same_id_counts() {
+    let part = |id: &str, tool: &str, text: &str, skill: &str| {
+        let [mut call, mut result] = finished("x", tool, text, Some(skill));
+        call.contents[0].as_function_call_mut().unwrap().id = Some(id.to_owned());
+        let body = result.contents[0].as_function_result_mut().unwrap();
+        body.id = Some(id.to_owned());
+        [call, result].map(|message| message.contents)
+    };
+    let [load, text] = part("1", "load_skill", "Text 1", "one");
+    let [read, resource] = part("2", "read_skill_resource", "A file", "two");
+    for calls in [[&load, &read], [&read, &load]] {
+        let calls = calls.map(Clone::clone).concat();
+        let messages = [
+            Message::new(Role::ASSISTANT, calls),
+            Message::tool([text.clone(), resource.clone()].concat()),
+        ];
+        assert_eq!(loaded_skills(&messages), ["one"]);
+    }
+}

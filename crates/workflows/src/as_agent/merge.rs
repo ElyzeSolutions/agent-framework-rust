@@ -64,6 +64,8 @@ impl WorkflowAgent {
         response_id: impl Into<String>,
     ) -> Result<AgentResponse> {
         let mut calls: HashMap<String, String> = HashMap::new();
+        // Two agents can have calls with the same `call_id`. The framework id says which one a result answers.
+        let mut own_calls: HashMap<String, String> = HashMap::new();
         for update in &updates {
             let Some(id) = update.response_id.as_ref().filter(|id| !id.is_empty()) else {
                 continue;
@@ -74,6 +76,7 @@ impl WorkflowAgent {
                 .filter_map(|one| one.as_function_call())
             {
                 calls.insert(call.call_id.clone(), id.clone());
+                own_calls.extend(call.id.clone().map(|own| (own, id.clone())));
             }
         }
         let mut groups: Vec<Group> = Vec::new();
@@ -86,7 +89,10 @@ impl WorkflowAgent {
                     .contents
                     .iter()
                     .find_map(|content| match &content.kind {
-                        ContentKind::FunctionResult(result) => calls.get(&result.call_id).cloned(),
+                        ContentKind::FunctionResult(result) => {
+                            let own = result.id.as_ref().and_then(|own| own_calls.get(own));
+                            own.or_else(|| calls.get(&result.call_id)).cloned()
+                        }
                         _ => None,
                     })
             };

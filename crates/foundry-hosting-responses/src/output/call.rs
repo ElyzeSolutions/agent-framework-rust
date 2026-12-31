@@ -28,6 +28,8 @@ pub(super) struct OpenCall {
     index: usize,
     id: String,
     call_id: String,
+    /// The framework id. Two calls can have the same `call_id`.
+    own: Option<String>,
     name: String,
     arguments: String,
 }
@@ -85,8 +87,12 @@ impl Output {
             // The agent says again that the caller must run this tool.
             return Ok(());
         }
+        let is_same = |open: &OpenCall| {
+            let is_other = open.own.is_some() && call.id.is_some() && open.own != call.id;
+            open.call_id == call.call_id && !is_other
+        };
         let mut open = match self.open.take() {
-            Some(Open::Call(open)) if open.call_id == call.call_id => open,
+            Some(Open::Call(open)) if is_same(&open) => open,
             other => {
                 self.open = other;
                 self.close(false);
@@ -116,6 +122,7 @@ impl Output {
             index: 0,
             id: self.answer.new_id("fc"),
             call_id: call.call_id.clone(),
+            own: call.id.clone(),
             name: call.name.clone(),
             arguments: String::new(),
         };

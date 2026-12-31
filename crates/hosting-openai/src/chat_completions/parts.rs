@@ -148,12 +148,19 @@ fn set(piece: &mut JsonMap, key: &str, text: &str) {
 /// The calls that the caller must run. The agent ran the other ones itself, and the caller does not need to know them.
 pub(super) fn open_calls(answer: &AgentResponse) -> Result<Vec<Value>> {
     let contents = || answer.messages.iter().flat_map(|message| &message.contents);
-    let done: HashSet<&str> = contents()
-        .filter_map(|content| match &content.kind {
-            ContentKind::FunctionResult(result) => Some(result.call_id.as_str()),
-            _ => None,
-        })
+    let known: HashSet<&str> = contents()
+        .filter_map(|content| content.as_function_call()?.id.as_deref())
         .collect();
+    // Two calls can have the same id of the provider. So a result closes the call with its framework id. Only without such a call it
+    // closes the ones with the id of the provider.
+    let mut done = HashSet::new();
+    let mut done_by_call_id = HashSet::new();
+    for result in contents().filter_map(Content::as_function_result) {
+        match result.id.as_deref().filter(|id| known.contains(id)) {
+            Some(id) => done.insert(id),
+            None => done_by_call_id.insert(result.call_id.as_str()),
+        };
+    }
     let mut calls = Vec::new();
     for content in contents().filter(|content| is_local_call(content)) {
         let ContentKind::FunctionCall(call) = &content.kind else {
@@ -161,7 +168,9 @@ pub(super) fn open_calls(answer: &AgentResponse) -> Result<Vec<Value>> {
                 "The agent wants to use a computer, and Chat Completions has no form for it.",
             ));
         };
-        if !done.contains(call.call_id.as_str()) {
+        let is_done = call.id.as_deref().is_some_and(|id| done.contains(id))
+            || done_by_call_id.contains(call.call_id.as_str());
+        if !is_done {
             calls.push(tool_call(call));
         }
     }

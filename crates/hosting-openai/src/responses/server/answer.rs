@@ -11,9 +11,10 @@ use serde_json::Value;
 use tokio::sync::OwnedSemaphorePermit;
 use tracing::Instrument as _;
 
+use super::approvals::{self, Origins};
 use super::job::{Job, Place, Reader};
 use super::kept::{EndAtDrop, Kept, Record};
-use super::{ResponseReader, ResponsesReply, ResponsesServer, approvals, failed};
+use super::{ResponseReader, ResponsesReply, ResponsesServer, failed};
 use crate::responses::{ResponseEvent, ResponseEvents};
 
 /// The events of a journal. When the reader is so slow that events are gone, the stream ends without a last event, and the reader can
@@ -42,14 +43,6 @@ impl Answer {
     /// Opens the session and checks what the run needs from it.
     async fn open(&self, job: &mut Job) -> HostResult<OpenSession> {
         let failed = |error: Error| HostError::from_run(&error);
-        // The answers to questions close the questions of the older answer. Until then no other branch can read it.
-        let older = match &job.place {
-            Place::After(older) if approvals::has_answers(&mut job.messages) => {
-                let older = job.agent.open_known(older, &job.stop).await;
-                older.map_err(failed)?
-            }
-            _ => None,
-        };
         let session = job.open().await.map_err(failed)?;
         let Some(session) = session else {
             approvals::check_without_session(&mut job.messages)?;
@@ -58,12 +51,33 @@ impl Answer {
                 .with_code("previous_response_not_found")
                 .with_param("previous_response_id"));
         };
-        approvals::bind(session.session(), &mut job.messages)?;
-        if let Some(older) = older {
-            approvals::close(older.session(), &mut job.messages).map_err(failed)?;
-            older.save().await.map_err(failed)?;
-        }
+        let older = match &job.place {
+            Place::After(older) => Some(older.session_id()),
+            Place::New | Place::Conversation => None,
+        };
+        let origins = approvals::bind(session.session(), &mut job.messages, older)?;
+        self.close(job, origins).await?;
         Ok(session)
+    }
+
+    /// Closes the questions that this request answers, for all branches at once.
+    async fn close(&self, job: &Job, origins: Origins) -> HostResult<()> {
+        let failed = |error: Error| HostError::from_run(&error);
+        let mut sessions = Vec::new();
+        // All requests take the sessions in the order of their ids, so no two of them wait for each other.
+        for (from, ids) in origins {
+            let key = job.agent.key(&self.owner, &from).map_err(failed)?;
+            let session = job.agent.open_known(&key, &job.stop).await;
+            let Some(session) = session.map_err(failed)? else {
+                return Err(approvals::gone(&ids));
+            };
+            approvals::close(session.session(), ids)?;
+            sessions.push(session);
+        }
+        for session in &sessions {
+            session.save().await.map_err(failed)?;
+        }
+        Ok(())
     }
 
     fn keep(&self, agent: &str, record: Arc<Record>, input: Vec<Value>) {

@@ -1253,8 +1253,10 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - A question goes out as `mcp_approval_request` and its answer comes in as `mcp_approval_response`, as in the API of OpenAI. .NET has events of its
   own, which official clients do not know.
-- An answer counts only for a question that is open in the session of the caller, and one time, also when two requests go on after the same
-  older answer. The call comes from the session and never from the request.
+- An answer counts only for a question that is open in the session of the caller, and one time, also when several requests go on after the
+  same older answer. The call comes from the session and never from the request.
+- The answer that asked knows which of its questions are closed. When it is deleted, or when the store of the sessions dropped it, its open
+  questions are closed too.
 - An agent cannot ask again with the id of an open question.
 
 **Responses API: what the caller reads**

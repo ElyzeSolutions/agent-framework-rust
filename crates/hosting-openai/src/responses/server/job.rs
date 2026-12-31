@@ -106,8 +106,9 @@ impl Job {
         };
         let agent = self.agent.agent().await?;
         let (talk, input) = (self.talk.as_ref(), self.input);
+        let from = self.key.session_id();
         let read = async |run: AgentStream| {
-            let ending = follow(run, session.session(), events, reader).await?;
+            let ending = follow(run, session.session(), from, events, reader).await?;
             if let Some(talk) = talk {
                 write(talk, session.session(), input, &ending).await?;
             }
@@ -156,17 +157,18 @@ impl Job {
 async fn follow(
     mut run: AgentStream,
     session: &Session,
+    from: &str,
     events: &mut ResponseEvents,
     reader: &Reader,
 ) -> Result<Ending> {
     while let Some(update) = run.next().await {
         let update = update?;
-        remember(session, &update.contents)?;
+        remember(session, from, &update.contents)?;
         reader.tell(events.update(&update)?).await;
     }
     let answer = run.finish().await?;
     for message in &answer.messages {
-        remember(session, &message.contents)?;
+        remember(session, from, &message.contents)?;
     }
     events.conclude(&answer)
 }

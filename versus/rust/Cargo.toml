@@ -39,6 +39,7 @@ tracing-subscriber.workspace = true
 versus = { path = ".." }
 
 [dev-dependencies]
+agent-framework-rust-testkit = { path = "../../crates/testkit" }
 tempfile = "3"
 # The log lines as a program writes them.
 tracing-subscriber = { workspace = true, features = ["fmt"] }

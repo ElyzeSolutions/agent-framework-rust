@@ -148,6 +148,12 @@ impl Acting {
         }
     }
 
+    /// An agent inside a workflow needs a name or an id.
+    pub fn with_id(mut self, id: &str) -> Self {
+        self.info.id = id.into();
+        self
+    }
+
     /// Declares keys of the session that belong to the model service.
     pub fn session_keys(mut self, keys: &[&str]) -> Self {
         self.session_keys = keys.iter().map(|key| (*key).to_owned()).collect();

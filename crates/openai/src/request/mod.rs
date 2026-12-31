@@ -18,6 +18,7 @@ mod raw_cache;
 mod reasoning;
 mod search;
 mod shell;
+mod strict;
 mod tools;
 
 use std::collections::BTreeMap;
@@ -29,8 +30,8 @@ use serde_json::Value;
 
 pub use dialect::{Dialect, OpenAi};
 pub use hosted::{
-    CodeInterpreter, FileSearch, ImageGeneration, McpApproval, McpServer, OpenAiTool, UserLocation,
-    WebSearch, computer, hosted_shell, local_shell,
+    CodeInterpreter, FileSearch, ImageGeneration, McpApproval, McpServer, UserLocation, WebSearch,
+    computer, hosted_shell, local_shell,
 };
 pub(crate) use options::stored_conversation;
 pub use raw_cache::RawJson;

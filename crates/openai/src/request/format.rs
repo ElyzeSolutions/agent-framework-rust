@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use super::item::{Item, is_set};
 use super::search::wrong;
+use super::strict;
 
 /// Puts the form of the answer into `text`.
 pub(super) fn write(text: Option<Value>, format: Option<Value>) -> Result<Option<JsonMap>> {
@@ -35,17 +36,18 @@ pub(super) fn typed(format: &ResponseFormat) -> Result<Value> {
 }
 
 fn schema(format: &JsonSchemaFormat) -> Value {
-    let mut schema = Value::clone(&format.schema);
-    if let (true, Value::Object(schema)) = (format.strict, &mut schema) {
-        close(schema);
-    }
+    let schema = if format.strict {
+        strict::schema(&format.schema)
+    } else {
+        Value::clone(&format.schema)
+    };
     let name = if format.name.is_empty() {
         "response"
     } else {
         &format.name
     };
     Item::new("json_schema")
-        .with("name", name)
+        .with("name", strict::name(name))
         .with("schema", schema)
         .with("strict", format.strict)
         .maybe("description", format.description.as_deref())

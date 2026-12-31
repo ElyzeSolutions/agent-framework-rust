@@ -10,3 +10,4 @@ mod python_requests;
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod requests;
 mod tools;
+mod typed_answers;

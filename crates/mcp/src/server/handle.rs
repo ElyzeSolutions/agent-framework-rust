@@ -10,7 +10,7 @@ use super::catalog::{Catalog, Entry};
 use super::connection::Connection;
 use super::{Core, McpServerBuilder};
 use crate::link::{LinkFacts, McpConnector, McpLink, Target};
-use crate::{RemoteKind, RemoteTool, ServerCommand, on_demand};
+use crate::{RemoteKind, RemoteTool, ServerAnswer, ServerCommand, on_demand};
 
 const BOTH: [RemoteKind; 2] = [RemoteKind::Tool, RemoteKind::Prompt];
 
@@ -227,8 +227,21 @@ impl McpServer {
         arguments: JsonMap,
         values: &Values,
     ) -> Result<Vec<Content>> {
-        let result = self.core().call_tool(name, None, arguments, values).await?;
-        result.into_plain_contents(&self.core().settings)
+        let core = self.core();
+        let called = core.call_tool(name, None, arguments, values).await?;
+        let label = called.label();
+        let contents = called.into_plain_contents(&core.settings);
+        if core.settings.guard.is_none() {
+            return contents;
+        }
+        let catalog = core.connection(values).await?.catalog();
+        let remote = catalog.find(RemoteKind::Tool, name);
+        let answer = ServerAnswer {
+            context: None,
+            remote: remote.as_deref(),
+            label: label.as_ref(),
+        };
+        core.settings.guarded(answer, contents)
     }
 
     /// Calls a tool and gives the whole result as JSON of the protocol, also when the tool failed.
@@ -257,7 +270,7 @@ impl McpServer {
         arguments: JsonMap,
         values: &Values,
     ) -> Result<String> {
-        self.core().get_prompt(name, arguments, values).await
+        self.core().get_prompt(name, arguments, values).await?.0
     }
 
     /// Reads a resource. The result is JSON of the protocol.

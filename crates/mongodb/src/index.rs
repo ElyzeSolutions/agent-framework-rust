@@ -193,12 +193,14 @@ impl<'a> VectorIndex<'a> {
     pub(crate) async fn wait(&self, patience: Patience) -> Result<()> {
         let name = self.name;
         let end = Instant::now().checked_add(patience.timeout);
+        let mut last = "unknown".to_owned();
         loop {
             if let Some(index) = self.find().await? {
                 if self.check(&index)? && index.get_bool("queryable").unwrap_or(false) {
                     return Ok(());
                 }
                 let status = index.get_str("status").unwrap_or_default();
+                status.clone_into(&mut last);
                 let mut failures = ["FAILED", "DELETING"].into_iter();
                 if let Some(status) = failures.find(|known| status.eq_ignore_ascii_case(known)) {
                     let text = format!(
@@ -210,7 +212,7 @@ impl<'a> VectorIndex<'a> {
             let rest = end.map(|end| end.saturating_duration_since(Instant::now()));
             if rest == Some(Duration::ZERO) {
                 let text = format!(
-                    "MongoDB vector search index '{name}' was not queryable within {} seconds.",
+                    "MongoDB vector search index '{name}' was not queryable within {} seconds. Its last status was '{last}'.",
                     patience.seconds
                 );
                 return Err(Error::new(ErrorKind::TimedOut, text));

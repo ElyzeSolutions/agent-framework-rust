@@ -105,6 +105,7 @@ async fn test_index_readiness_timeout_is_bounded() {
     let error = ensure(&table, options).await.unwrap_err();
     assert_eq!(error.kind(), ErrorKind::TimedOut);
     assert!(error.to_string().contains("not queryable"), "{error}");
+    assert!(error.to_string().contains("'BUILDING'"), "{error}");
 }
 
 #[tokio::test]

@@ -3,6 +3,7 @@
 use std::process::Command;
 use std::time::Duration;
 
+use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_tools::shell::{DockerShellOptions, ShellExecutor};
 
 use crate::docker::{Docker, tool};
@@ -139,4 +140,15 @@ async fn a_dropped_run_removes_a_container_that_comes_late() {
     tool.close().await.unwrap();
     assert_eq!(docker.commands(), ["run", "rm", "rm"]);
     assert_eq!(docker.containers(), 0);
+}
+
+#[tokio::test]
+async fn a_command_in_a_container_marks_the_use_of_the_shell_tools() {
+    let process = FreshProcess::start();
+    let docker = Docker::new();
+    let tool = tool(docker.persistent());
+    assert_eq!(process.token(), None);
+    tool.run("true", None).await.unwrap();
+    // The bit 79 of the public list.
+    assert_eq!(process.token().as_deref(), Some("v1.80000000000000000000"));
 }

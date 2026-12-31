@@ -13,7 +13,8 @@ new = [
   "ApprovalPropagationTests.cs::ApprovalPropagationTests::LocalExecuteCodeFunction_WithGatedTool_ExposesApprovalRequiredService",
   "ApprovalPropagationTests.cs::ApprovalPropagationTests::LocalExecuteCodeFunction_AlwaysRequire_ExposesApprovalRequiredService",
   "ApprovalPropagationTests.cs::ApprovalPropagationTests::LocalExecuteCodeFunction_WithoutGatedTool_DoesNotExposeApprovalRequiredService",
-  # tracing: a run with local code marks its bit in the feature mask. It is open until the framework has this mask.
+  # tracing: a run with local code marks its bit in the feature mask. It is open because the public list of Python, which this framework
+  # uses, has no number for local code. The number 72 of .NET means `ag_ui` there.
   "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::InvokingAsync_MarksFeatureUsageAsync",
   # New and changed files of a writable mount come back with their type and path, within three limits.
   "FileMountHelperTests.cs::FileMountHelperTests::Normalize_RetainsFileMountSettings",

@@ -8,6 +8,7 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::{BoxFuture, Tool};
 use tokio::time::timeout;
 use uuid::Uuid;
@@ -298,6 +299,7 @@ impl ShellExecutor for DockerShellTool {
         timeout: Option<Duration>,
     ) -> BoxFuture<'a, Result<ShellResult, ShellError>> {
         Box::pin(async move {
+            mark_feature_used(features::TOOLS_SHELL);
             let options = &self.options;
             let hook = options.on_command.as_ref();
             let workdir = Some(options.workdir.clone());

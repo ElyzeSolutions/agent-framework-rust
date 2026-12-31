@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::{BoxFuture, Tool};
 
 use super::buffer::OutputLimits;
@@ -363,6 +364,7 @@ impl ShellExecutor for LocalShellTool {
         timeout: Option<Duration>,
     ) -> BoxFuture<'a, Result<ShellResult, ShellError>> {
         Box::pin(async move {
+            mark_feature_used(features::TOOLS_SHELL);
             let options = &self.options;
             let hook = options.on_command.as_ref();
             admit(

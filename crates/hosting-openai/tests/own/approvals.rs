@@ -1,10 +1,10 @@
 //! Approvals over the Responses API.
 
 use agent_framework_agent::ChatAgent;
-use agent_framework_core::types::{Content, SET_BY_THE_PROGRAM};
+use agent_framework_core::types::{AgentResponse, Content, Message, Role, SET_BY_THE_PROGRAM};
 use agent_framework_hosting::AgentState;
 use agent_framework_hosting_openai::responses::ResponsesServer;
-use agent_framework_testkit::{FakeClient, answer, say, tool};
+use agent_framework_testkit::{Act, ActingAgent, FakeClient, answer, say, tool};
 use serde_json::{Value, json};
 
 use crate::site::Site;
@@ -82,4 +82,104 @@ async fn a_question_says_which_arguments_the_program_sets() {
     let done = site.post("/responses", &body).await.json();
     assert!(done.to_string().contains("t-2"), "{done}");
     assert_eq!(weather.call_count(), 1);
+}
+
+/// An agent that keeps no record of its questions: only the server knows which ones are open. The first run asks both.
+struct Asking {
+    agent: ActingAgent,
+    site: Site,
+    answer: String,
+    questions: Vec<String>,
+}
+
+impl Asking {
+    async fn new() -> Self {
+        let question = |id: &str| {
+            let call = Content::function_call(id, "delete_file", "{}");
+            Content::approval_request(id, call)
+        };
+        let both = Message::new(Role::ASSISTANT, vec![question("a"), question("b")]);
+        let act = Act::Say(Box::new(AgentResponse::new(vec![both])));
+        let agent = ActingAgent::new(act).then(Act::say("Done"));
+        let server = ResponsesServer::new(AgentState::new(agent.clone()));
+        let site = Site::new(|rule, limits| server.router(rule, limits));
+        let asked = site.post("/responses", &json!({"input": "Clean up"})).await;
+        let asked = asked.json();
+        let output = asked["output"].as_array().unwrap().iter();
+        let questions = output.filter(|item| item["type"] == "mcp_approval_request");
+        let questions = questions.map(|item| item["id"].as_str().unwrap().to_owned());
+        Self {
+            agent,
+            site,
+            answer: asked["id"].as_str().unwrap().to_owned(),
+            questions: questions.collect(),
+        }
+    }
+
+    /// Says yes to a question after this answer. The id of the new answer, or nothing when the server refuses it.
+    async fn allow(&self, question: usize, after: &str) -> Option<String> {
+        let decision = json!([{
+            "type": "mcp_approval_response",
+            "approval_request_id": self.questions[question],
+            "approve": true,
+        }]);
+        let body = json!({"input": decision, "previous_response_id": after});
+        let reply = self.site.post("/responses", &body).await;
+        if reply.status == 200 {
+            return Some(reply.json()["id"].as_str().unwrap().to_owned());
+        }
+        reply.error(400);
+        None
+    }
+
+    /// Which questions the agent got an answer to.
+    fn allowed(&self) -> Vec<String> {
+        let requests = self.agent.requests();
+        let messages = requests.iter().flat_map(|request| &request.input);
+        let contents = messages.flat_map(|message| &message.contents);
+        let answers = contents.filter_map(Content::as_approval_response);
+        answers.map(|answer| answer.id.clone()).collect()
+    }
+}
+
+/// Two answers go on after the older one. Neither of them, nor what comes after them, can use the question of the other one again.
+#[tokio::test]
+async fn an_approval_counts_one_time_in_all_branches() {
+    let talk = Asking::new().await;
+    let first = talk.allow(0, &talk.answer).await.unwrap();
+    let second = talk.allow(1, &talk.answer).await.unwrap();
+
+    assert_eq!(talk.allow(0, &second).await, None);
+    assert_eq!(talk.allow(1, &first).await, None);
+    let body = json!({"input": "And now?", "previous_response_id": second});
+    let later = talk.site.post("/responses", &body).await.json();
+    assert_eq!(talk.allow(0, later["id"].as_str().unwrap()).await, None);
+    assert_eq!(talk.allowed(), ["a", "b"]);
+}
+
+/// The usual way: one question after the other.
+#[tokio::test]
+async fn a_later_answer_can_still_close_an_open_question() {
+    let talk = Asking::new().await;
+    let first = talk.allow(0, &talk.answer).await.unwrap();
+    let second = talk.allow(1, &first).await.unwrap();
+
+    for after in [&talk.answer, &first, &second] {
+        for question in [0, 1] {
+            assert_eq!(talk.allow(question, after).await, None);
+        }
+    }
+    assert_eq!(talk.allowed(), ["a", "b"]);
+}
+
+/// Without the answer that asked, nobody can say if another branch used the question.
+#[tokio::test]
+async fn a_question_goes_away_with_its_answer() {
+    let talk = Asking::new().await;
+    let first = talk.allow(0, &talk.answer).await.unwrap();
+    let path = format!("/responses/{}", talk.answer);
+    assert_eq!(talk.site.send("DELETE", &path, "").await.status, 200);
+
+    assert_eq!(talk.allow(1, &first).await, None);
+    assert_eq!(talk.allowed(), ["a"]);
 }

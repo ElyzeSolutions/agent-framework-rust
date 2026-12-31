@@ -44,7 +44,7 @@ use agent_framework_mcp::McpServer;
 
 pub use builder::FoundryToolboxBuilder;
 pub use caller::HostedRequest;
-pub use consent::{ConsentNeed, ConsentNeeded};
+pub use consent::{ConsentNeed, ConsentNeeded, consent_requests};
 pub use links::ConsentOrigins;
 pub use policy::metadata_needs_approval;
 pub use set::{ToolboxAnswer, ToolboxSet};

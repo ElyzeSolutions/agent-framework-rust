@@ -1,19 +1,20 @@
 //! Starts a new answer: for a caller who waits, or in the background.
 
+use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 
 use agent_framework_core::StopToken;
-use agent_framework_core::types::{Error, ErrorKind, JsonMap};
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_hosting::{HostError, HostResult, Journal, OpenSession, Owner, Work};
-use futures_util::StreamExt as _;
-use futures_util::stream;
+use futures_util::{FutureExt as _, StreamExt as _, stream};
 use serde_json::Value;
 use tokio::sync::OwnedSemaphorePermit;
 use tracing::Instrument as _;
 
+use super::approvals::{self, Origins};
 use super::job::{Job, Place, Reader};
 use super::kept::{EndAtDrop, Kept, Record};
-use super::{ResponseReader, ResponsesReply, ResponsesServer, approvals, failed};
+use super::{ResponseReader, ResponsesReply, ResponsesServer, failed};
 use crate::responses::{ResponseEvent, ResponseEvents};
 
 /// The events of a journal. When the reader is so slow that events are gone, the stream ends without a last event, and the reader can
@@ -29,6 +30,17 @@ pub(super) fn replay(journal: &Journal<ResponseEvent>, from: u64) -> ResponseRea
     ResponseReader(events.boxed())
 }
 
+/// Makes an error of a panic, so the caller gets the same last event as after each other failure.
+///
+/// The session and the events are not used for another run after it. The panic itself is on the error output of the program.
+async fn caught<T>(work: impl Future<Output = Result<T>>) -> Result<T> {
+    let end = AssertUnwindSafe(work).catch_unwind().await;
+    end.unwrap_or_else(|_| {
+        let text = "The agent stopped in the middle of its work.";
+        Err(Error::new(ErrorKind::Agent, text))
+    })
+}
+
 /// A new answer that is about to run.
 pub(super) struct Answer {
     pub(super) server: ResponsesServer,
@@ -42,14 +54,6 @@ impl Answer {
     /// Opens the session and checks what the run needs from it.
     async fn open(&self, job: &mut Job) -> HostResult<OpenSession> {
         let failed = |error: Error| HostError::from_run(&error);
-        // The answers to questions close the questions of the older answer. Until then no other branch can read it.
-        let older = match &job.place {
-            Place::After(older) if approvals::has_answers(&mut job.messages) => {
-                let older = job.agent.open_known(older, &job.stop).await;
-                older.map_err(failed)?
-            }
-            _ => None,
-        };
         let session = job.open().await.map_err(failed)?;
         let Some(session) = session else {
             approvals::check_without_session(&mut job.messages)?;
@@ -58,12 +62,33 @@ impl Answer {
                 .with_code("previous_response_not_found")
                 .with_param("previous_response_id"));
         };
-        approvals::bind(session.session(), &mut job.messages)?;
-        if let Some(older) = older {
-            approvals::close(older.session(), &mut job.messages).map_err(failed)?;
-            older.save().await.map_err(failed)?;
-        }
+        let older = match &job.place {
+            Place::After(older) => Some(older.session_id()),
+            Place::New | Place::Conversation => None,
+        };
+        let origins = approvals::bind(session.session(), &mut job.messages, older)?;
+        self.close(job, origins).await?;
         Ok(session)
+    }
+
+    /// Closes the questions that this request answers, for all branches at once.
+    async fn close(&self, job: &Job, origins: Origins) -> HostResult<()> {
+        let failed = |error: Error| HostError::from_run(&error);
+        let mut sessions = Vec::new();
+        // All requests take the sessions in the order of their ids, so no two of them wait for each other.
+        for (from, ids) in origins {
+            let key = job.agent.key(&self.owner, &from).map_err(failed)?;
+            let session = job.agent.open_known(&key, &job.stop).await;
+            let Some(session) = session.map_err(failed)? else {
+                return Err(approvals::gone(&ids));
+            };
+            approvals::close(session.session(), ids)?;
+            sessions.push(session);
+        }
+        for session in &sessions {
+            session.save().await.map_err(failed)?;
+        }
+        Ok(())
     }
 
     fn keep(&self, agent: &str, record: Arc<Record>, input: Vec<Value>) {
@@ -90,7 +115,7 @@ impl Answer {
         let work = Work::start(self.stop.clone(), |out| async move {
             let reader = Reader::Caller(out);
             reader.tell(events.start()).await;
-            let end = job.run(&session, &mut events, &reader).await;
+            let end = caught(Box::pin(job.run(&session, &mut events, &reader))).await;
             // The next request can go on now.
             drop(session);
             let error = end.as_ref().err().filter(|_| !streams).map(failed);
@@ -109,7 +134,6 @@ impl Answer {
             reader.tell(last).await;
         });
         if streams {
-            // A panic ends the stream without a last event. The log has it.
             let events = work.filter_map(|event| std::future::ready(event.ok()));
             return Ok(ResponsesReply::Events(ResponseReader(events.boxed())));
         }
@@ -142,22 +166,26 @@ impl Answer {
         let input = std::mem::take(&mut self.input);
         self.keep(job.agent.name(), Arc::clone(&record), input);
         let task = async move {
-            let _permit = permit;
             let end = EndAtDrop(Arc::clone(&record));
             let reader = Reader::Record(record);
-            let session = match early {
-                Some(session) => Ok(session),
-                None => self.open(&mut job).await,
+            let run = async {
+                let session = match early {
+                    Some(session) => Ok(session),
+                    None => self.open(&mut job).await,
+                };
+                let wrong =
+                    |error: HostError| Error::new(ErrorKind::AgentInvalidRequest, error.message);
+                let session = session.map_err(wrong)?;
+                job.run(&session, &mut events, &reader).await
             };
-            let result = match session {
-                Ok(session) => job.run(&session, &mut events, &reader).await,
-                Err(error) => Err(Error::new(ErrorKind::AgentInvalidRequest, error.message)),
-            };
+            let result = caught(Box::pin(run)).await;
             let last = if result.is_err() && self.stop.is_stopped() {
                 events.cancel()
             } else {
                 events.finish_with(result)
             };
+            // Who sees the end can start the next answer.
+            drop(permit);
             reader.tell(last).await;
             drop(end);
         };

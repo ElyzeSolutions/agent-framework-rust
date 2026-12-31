@@ -1,0 +1,46 @@
+[[exclude]]
+reason = "An output becomes JSON before the host sees it, and JSON cannot contain itself or have a wrong type inside."
+tests = [
+  "foundry_hosting_invocations/tests/foundry_hosting_invocations/test_invocations_workflow.py::TestWorkflowOutput::test_rejects_circular_output",
+  "foundry_hosting_invocations/tests/foundry_hosting_invocations/test_invocations_workflow.py::TestWorkflowOutput::test_rejects_invalid_nested_framework_data",
+]
+
+[[exclude]]
+reason = "Each type has one way to JSON, its own, and both hosts use it. So a date cannot have two forms."
+tests = [
+  "foundry_hosting_invocations/tests/foundry_hosting_invocations/test_invocations_workflow.py::TestWorkflowDateOutput::test_dates_encode_as_the_same_iso_text_on_both_workflow_hosts",
+]
+
+[[exclude]]
+reason = "The compiler checks that a host has one function that builds a workflow and one parser. A workflow that is already built does not fit."
+tests = [
+  "foundry_hosting_invocations/tests/foundry_hosting_invocations/test_invocations_workflow.py::TestNativeWorkflowConfiguration::test_requires_one_source_and_an_explicit_parser",
+  "foundry_hosting_invocations/tests/foundry_hosting_invocations/test_invocations_workflow.py::TestNativeWorkflowConfiguration::test_built_workflow_is_rejected_before_execution_or_state_access",
+  "foundry_hosting_invocations/tests/foundry_hosting_invocations/test_invocations_workflow.py::TestNativeWorkflowAgentExecutors::test_borrowed_raw_workflow_is_rejected_at_construction",
+]
+
+[[exclude]]
+reason = "Python saves values of the program as pickle and needs a list of allowed classes. A checkpoint in Rust is JSON, so there is no such list."
+tests = [
+  "foundry_hosting_invocations/tests/foundry_hosting_invocations/test_invocations_workflow.py::TestNativeWorkflowTurns::test_checkpoint_allowlist_failure_happens_before_claim_and_dispatch",
+  "foundry_hosting_invocations/tests/foundry_hosting_invocations/test_invocations_workflow.py::TestNativeWorkflowPendingReplies::test_unallowlisted_reply_batch_is_rejected_before_claim_and_valid_retry_succeeds",
+]
+
+[[exclude]]
+reason = "An agent in Rust has no functions that open and close it, so the host has nothing to open before a turn."
+tests = [
+  "foundry_hosting_invocations/tests/foundry_hosting_invocations/test_invocations_workflow.py::TestNativeWorkflowAgentEntry::test_failed_agent_entry_leaves_the_lineage_unclaimed",
+  "foundry_hosting_invocations/tests/foundry_hosting_invocations/test_invocations_workflow.py::TestNativeWorkflowAgentEntry::test_failed_claim_closes_the_entered_agent",
+]
+
+[[exclude]]
+reason = "An agent keeps nothing outside of its session, so several workflows can use the same one."
+tests = [
+  "foundry_hosting_invocations/tests/foundry_hosting_invocations/test_invocations_workflow.py::TestNativeWorkflowAgentExecutors::test_registry_backed_agent_resources_are_owned_and_reuse_is_rejected",
+]
+
+[[exclude]]
+reason = "Each agent in Rust takes options for a run, and the host turns the storage at the provider off with them. So no default of an agent is unsafe."
+tests = [
+  "foundry_hosting_invocations/tests/foundry_hosting_invocations/test_invocations_workflow.py::TestNativeWorkflowAgentExecutors::test_raw_factory_rejects_unsafe_or_unmaterialized_defaults_before_resources_and_dispatch",
+]

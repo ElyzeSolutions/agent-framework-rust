@@ -118,6 +118,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - Spaces at the ends of a file name stay, as in .NET. Python takes them away, so ` report.txt` in a list leads to `report.txt`.
 - A name on the disk that a path cannot reach, for example one with a `\` on Unix, is not in a list and not in a search. In Python its path
   leads to another file.
+- A file is opened folder by folder, and no step follows a link, so nobody can exchange a folder in the middle of a call. On Windows the
+  folders on the way stay open for that. Only an empty folder can become a junction there while it is open. Python checks the path and
+  then opens it.
 
 ## Mem0
 
@@ -478,6 +481,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - A call that runs at the provider never matches a rule for a tool of the program, also when the provider does not name its server.
 - Two requests with one id are an error before the caller sees one of them.
 - A request goes out of the queue only when the caller gets it. When a run stops before it used the answers, they stay in the session.
+- What a person writes beside an answer, or in the place of one, waits in the session while another request is open: text, files and whole
+  messages. The model gets it one time, behind the results and in the written order. Python loses it.
 - A second run of a session that has an active run is an error. It cannot take the answers of the first one.
 - The tokens of the answer are the ones of all automatic runs, also when the run is not streamed. Python gives only the last ones.
 - The history has each approval request that the model caused, also one that a rule approved or that waits in the queue. Python leaves
@@ -862,6 +867,10 @@ is not finished, and a new version can change it.
 
 - On Windows, a path that ends with a dot names no program, as in .NET. Windows drops the dot, and then another file can start. Python
   accepts the path.
+- On Windows, the programs of Claude Code and GitHub Copilot are found only as an `.exe`. Python also finds the script `.cmd` that npm
+  makes. Windows runs such a script with `cmd`, which reads some letters of an argument as a command. The path of the program can be given.
+- On Windows, a stop ends such a program and all that it started at once, because there is no signal that asks it to end. They are in
+  one job, so nothing stays when the first program has ended already.
 
 **Answers and updates**
 
@@ -1287,6 +1296,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **Connections and errors**
 
 - A run stops when its caller goes away. The reader sets the pace: at most 16 events wait for a slow one.
+- A stop also ends a function of the program that makes the agent. Without that, a cancelled answer waits as long as the function.
 - A run gives its thread back regularly, also when its agent never waits. So a fast agent cannot block a server with one thread.
 - The caller gets a general text for a failure of the agent. The log has its kind, and the reason only when the program allows private data.
 - A stream that is silent for 15 seconds sends a comment, so that no proxy closes it. Clients skip comments.
@@ -1307,8 +1317,10 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - A question goes out as `mcp_approval_request` and its answer comes in as `mcp_approval_response`, as in the API of OpenAI. .NET has events of its
   own, which official clients do not know.
-- An answer counts only for a question that is open in the session of the caller, and one time, also when two requests go on after the same
-  older answer. The call comes from the session and never from the request.
+- An answer counts only for a question that is open in the session of the caller, and one time, also when several requests go on after the
+  same older answer. The call comes from the session and never from the request.
+- The answer that asked knows which of its questions are closed. When it is deleted, or when the store of the sessions dropped it, its open
+  questions are closed too.
 - An agent cannot ask again with the id of an open question.
 
 **Responses API: what the caller reads**
@@ -1323,7 +1335,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   measured with 0, because official clients need all of them. The functions leave them out.
 - The JSON of a provider is read only when a client kept it as JSON. A call or a thought never comes from there.
 - An error in the answer of an agent is a text. .NET shows it as a refusal of the model.
-- A failed run has the status 500 for a caller who waits, and `response.failed` in a stream.
+- A failed run has the status 500 for a caller who waits, and `response.failed` in a stream, also when the agent panics.
 
 **Responses API: background and streams**
 
@@ -1334,7 +1346,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **Conversations API**
 
 - Python has none. As in .NET, a program can keep conversations with their items. The store of the program is behind `ConversationStore`.
-- A conversation belongs to its owner. Items that somebody adds between two runs reach the agent with the next one.
+- A conversation belongs to its owner. Items that somebody adds between two runs or during one reach the agent with the next one, one time,
+  also when somebody deleted items in front of them.
 - An answer in a conversation needs one that exists, when the server has a store.
 
 **Chat Completions API**
@@ -1554,8 +1567,9 @@ framework, so a .NET program cannot read it.
 - Each id of a call has a connection of its own. Python has one connection, and a request with another id waits until the others are done.
 - A tool that ran without an approval does not run any more after the toolbox changed its rule, or after its list could not be loaded.
   Python does the same.
-- A failure of a list or of a call is a request for a consent when each source failed for that reason, whatever its type and the code of
-  the error are. Python accepts only the code `-32006` and two types. One link that is not allowed makes the whole failure an error.
+- A failure of a list or of a call is a request for a consent when each source failed for that reason, whatever the code of the error
+  is. Python accepts only the code `-32006`. A source can be without a type; with a type it must be `mcp` or
+  `a2a_preview`, as in Python. .NET takes each type. One link that is not allowed makes the whole failure an error.
 - The pages for a consent are the two domains of Foundry. .NET allows each `https` address. A program can give its own list, also with
   `https://*.example.com`.
 - An error about a consent never has the link in its text or its causes. It names the sources that failed.
@@ -1566,6 +1580,40 @@ framework, so a .NET program cannot read it.
 - The skills are kept for the last caller only, as in Python. A skill always reads with the sign-in of the run that found it. In Python it
   reads for the caller of now, and refuses another person.
 - A prompt of a toolbox runs with the sign-in of the person who uses it. A tool of another person does not run at all.
+
+**The hosts for the Invocations protocol**
+
+- A host in the service needs its state store. Without one it does not start.
+- The session comes only from the address of the request and from the settings of the container. Each other id of a local caller gets a
+  session of its own.
+- Before a run for an approval, the host saves that the question has its answer. So after a crash the same answer cannot run the tool
+  again.
+- A turn that nobody reads any more, or that the end of the server stops, still saves its session.
+- The caller gets a general text when a session cannot be saved. The log has the reason.
+- A panic in an agent or in a workflow is a failure of the turn, as each other error.
+- The place `/invocations_ws` for a WebSocket is not there.
+- A number that JSON does not have, for example an endless one, is `null` in the output of a workflow. A key of a map that is a whole
+  number becomes a text. Python refuses both.
+- The error for an output without a JSON form names its type. Python names the place in the value.
+- The frames of a workflow never have the state of an open operation at the provider (`_operation_state`), as they never have its token.
+
+**The hosts for the A2A protocol**
+
+- Each write of a task names the version that the host read. So only one container goes on with a task that waited, and an answer to a
+  question counts one time in all of them. In Python two containers can do it at the same time.
+- An owner has a store of its own, with JSON inside. A list of tasks says how many are on its page, not how many there are.
+- All methods check who asks, also the ones for one task. A task of another person is not found.
+- A wish for notifications is refused before the task exists. Python makes the task first.
+- A request has at most 10 MiB.
+- A task whose container ended in the middle stays in the state "working". A new message in its conversation starts the next task. Python
+  can end such a task after a time.
+- When the function of the program refuses a request with `InvalidHostedRequest`, the caller reads its text.
+- A program can give a store of its own for the tasks. It has no versions, so all messages of a task must then go to the same container.
+- A list of small numbers and bytes are the same type for a workflow, so it takes both forms.
+- When the first executor has several types of input, the caller gets a general error, and the log says what the program must change.
+- A message that does not fit the input of a workflow leaves a failed task in the list, because the A2A library makes the task first.
+  The caller still gets the reason as the error of its request.
+- A token of the provider never leaves the host, also when the answer of an agent is deep inside of an output. Python shows it there.
 
 **Memory**
 

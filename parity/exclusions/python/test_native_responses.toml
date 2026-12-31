@@ -1,0 +1,13 @@
+[[exclude]]
+reason = "Python reads a checkpoint with pickle, so it needs a list of allowed types. The Rust checkpoints are plain JSON, and each type reads only its own fields."
+tests = [
+  "foundry_hosting_responses/tests/foundry_hosting_responses/test_native_responses.py::test_default_checkpoint_provider_rejects_unallowlisted_typed_input_before_claim",
+  "foundry_hosting_responses/tests/foundry_hosting_responses/test_native_responses.py::test_unallowlisted_reply_is_rejected_before_claim_and_valid_retry_succeeds",
+]
+
+[[exclude]]
+reason = "A Rust agent is not entered and left. It opens its connections when it needs them and closes them when it is dropped."
+tests = [
+  "foundry_hosting_responses/tests/foundry_hosting_responses/test_native_responses.py::test_factory_agents_are_entered_only_for_a_validated_turn",
+  "foundry_hosting_responses/tests/foundry_hosting_responses/test_native_responses.py::test_failed_agent_entry_does_not_claim_the_conversation",
+]

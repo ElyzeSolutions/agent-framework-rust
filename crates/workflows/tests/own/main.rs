@@ -7,6 +7,7 @@ mod drawing;
 mod evaluations;
 mod function_agent;
 mod functions;
+mod host;
 mod questions;
 mod runs;
 #[path = "../common/evaluations.rs"]

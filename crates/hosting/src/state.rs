@@ -141,7 +141,7 @@ impl AgentState {
         self.0.has_name.then(|| self.name())
     }
 
-    /// The agent.
+    /// The agent. This waits as long as the function of the program: see [`unless_stopped`].
     ///
     /// # Errors
     ///
@@ -300,7 +300,15 @@ impl AgentState {
     }
 }
 
-pub(crate) async fn unless_stopped<T>(
+/// Does this work, or ends with an error of the kind `Cancelled` when somebody stops the token before. The work is dropped then.
+///
+/// It is for steps before the run that know no token, for example [`AgentState::agent`]: the function of the program can wait for
+/// another server.
+///
+/// # Errors
+///
+/// The work failed, or somebody stopped it.
+pub async fn unless_stopped<T>(
     stop: &StopToken,
     work: impl Future<Output = Result<T>>,
 ) -> Result<T> {

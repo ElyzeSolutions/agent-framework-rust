@@ -2,6 +2,7 @@
 
 mod input;
 mod run;
+mod setup;
 #[cfg(feature = "schema")]
 mod typed;
 
@@ -12,6 +13,7 @@ use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message, Result}
 
 pub use input::IntoMessages;
 pub use run::{AgentExt, Run};
+pub use setup::{AgentSetup, HistorySetup};
 #[cfg(feature = "schema")]
 pub use typed::{TypedAnswer, TypedRun};
 
@@ -85,10 +87,16 @@ pub trait Agent: Send + Sync {
         Vec::new()
     }
 
+    /// Who keeps the messages of this agent. Nothing means that nobody can say it, for example for an agent on another machine. A
+    /// host that must keep the messages itself then refuses the agent.
+    fn setup(&self) -> Option<AgentSetup> {
+        None
+    }
+
     /// Whether the model service keeps the conversation of a run with these options. `None`: the agent does not know. A host that has
     /// the conversation itself reads it, so that a run does not go on with an old conversation of the service.
-    fn service_keeps(&self, _options: &ChatOptions) -> Option<bool> {
-        None
+    fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
+        self.setup().map(|setup| setup.service_keeps(options))
     }
 }
 

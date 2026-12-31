@@ -6,12 +6,14 @@ use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{ClientInfo, Environment, Secret, Settings};
-use agent_framework_transport::{TokenCredential, Transport, TransportError};
+use agent_framework_transport::{
+    PRODUCT_SWITCH, TokenCredential, Transport, TransportError, name_product,
+};
 use http::HeaderMap;
 
 use super::credential::Key;
 use super::route::Route;
-use super::wire::{Login, Wire, add_product};
+use super::wire::{Login, Wire};
 use super::{AnthropicClient, Inner, Service};
 
 /// Opens the connection to an address.
@@ -178,7 +180,8 @@ impl Common {
         let (transport, url) = if let Some(transport) = self.given.take() {
             (transport, None)
         } else {
-            add_product(&mut self.headers, sources);
+            let switch = sources.text(PRODUCT_SWITCH);
+            name_product(&mut self.headers, switch.as_deref());
             let connect = self.connector.take();
             let connect = connect.unwrap_or_else(|| Box::new(open(self.timeout)));
             let inner = connect(&found.address).map_err(not_open)?;

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::Result;
 use agent_framework_core::{Secret, Settings};
-use agent_framework_transport::TokenCredential;
+use agent_framework_transport::{TokenCredential, encoded};
 
 use super::AnthropicClient;
 use super::builder::{
@@ -12,7 +12,7 @@ use super::builder::{
 };
 use super::credential::Key;
 use super::route::Route;
-use super::wire::{Login, encoded};
+use super::wire::Login;
 
 /// The version of the API that this client knows.
 const VERSION: &str = "2026-10-21";

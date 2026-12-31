@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::Result;
 use agent_framework_core::{Secret, Settings};
+use agent_framework_transport::encoded;
 
 pub use keys::{AwsCredentials, AwsKeys, aws_keys_from};
 pub(super) use keys::{AwsLogin, Signer};
@@ -16,7 +17,7 @@ use super::AnthropicClient;
 use super::builder::{AnthropicClientBuilder, Found, filled, filled_secret, missing, with_slash};
 use super::credential::Key;
 use super::route::Route;
-use super::wire::{Login, encoded};
+use super::wire::Login;
 use profile::Profile;
 
 /// The version for Bedrock. Older models there know no other one.

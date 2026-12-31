@@ -13,3 +13,4 @@ mod saved_calls;
 mod saving;
 mod stores;
 mod support;
+mod telemetry;

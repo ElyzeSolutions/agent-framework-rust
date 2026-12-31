@@ -1,8 +1,9 @@
-//! The clients for images, speech, files and vector stores.
+//! The clients for images, speech, live sessions, files and vector stores.
 //!
 //! - [`OpenAiImageGenerator`] makes and changes images.
 //! - [`OpenAiSpeechToTextClient`] writes down what somebody says, or translates it to English.
 //! - [`OpenAiTextToSpeechClient`] reads a text aloud.
+//! - [`OpenAiRealtimeClient`] opens live sessions with speech.
 //! - [`OpenAiFileClient`] keeps files, also in a container of the code interpreter.
 //! - [`OpenAiVectorStoreClient`] makes files ready for the file search.
 //!
@@ -17,6 +18,7 @@ mod form;
 mod images;
 mod listen;
 mod pages;
+mod realtime;
 mod speak;
 mod start;
 mod stores;
@@ -25,6 +27,7 @@ mod usage;
 pub use files::{FilesApi, OpenAiFileClient, OpenAiFileClientBuilder};
 pub use images::{ImagesApi, OpenAiImageGenerator, OpenAiImageGeneratorBuilder};
 pub use listen::{OpenAiSpeechToTextClient, OpenAiSpeechToTextClientBuilder, SpeechToTextApi};
+pub use realtime::{OpenAiRealtimeClient, OpenAiRealtimeClientBuilder, RealtimeApi};
 pub use speak::{OpenAiTextToSpeechClient, OpenAiTextToSpeechClientBuilder, TextToSpeechApi};
 pub use stores::{OpenAiVectorStoreClient, OpenAiVectorStoreClientBuilder, VectorStoresApi};
 

@@ -22,7 +22,7 @@ fn with(item: &Arc<Value>, content: impl Into<Content>, props: JsonMap) -> Conte
 ///
 /// `local_shell` is the name of the tool that runs shell commands here. Only a real shell item may start it, so a plain call with
 /// its name never runs.
-pub(super) fn function_call(item: &Arc<Value>, local_shell: Option<&str>) -> Content {
+pub(crate) fn function_call(item: &Arc<Value>, local_shell: Option<&str>) -> Content {
     let name = item.text("name").unwrap_or_default();
     let call = FunctionCall {
         call_id: item.text("call_id").unwrap_or_default().to_owned(),
@@ -94,7 +94,7 @@ pub(super) fn found_tools(item: &Arc<Value>, call_id: String) -> Content {
 }
 
 /// The service asks if it may call a tool of an MCP server.
-pub(super) fn approval_request(item: &Arc<Value>) -> Content {
+pub(crate) fn approval_request(item: &Arc<Value>) -> Content {
     let id = item.text("id").unwrap_or_default();
     let server = item.text("server_label");
     let call = FunctionCall {
@@ -113,7 +113,7 @@ pub(super) fn approval_request(item: &Arc<Value>) -> Content {
     .into()
 }
 
-pub(super) fn mcp_call(item: &Arc<Value>) -> Content {
+pub(crate) fn mcp_call(item: &Arc<Value>) -> Content {
     let call = McpCall {
         call_id: item.item_or_call_id(),
         arguments: arguments(item.field("arguments")),
@@ -124,7 +124,7 @@ pub(super) fn mcp_call(item: &Arc<Value>) -> Content {
 }
 
 /// The result of an MCP tool. It has no output when the tool failed or gave none; the item in the raw value has the error.
-pub(super) fn mcp_result(item: &Arc<Value>) -> Content {
+pub(crate) fn mcp_result(item: &Arc<Value>) -> Content {
     let output = item.text("output").map(Content::text);
     let result = McpResult {
         call_id: item.item_or_call_id(),

@@ -14,7 +14,7 @@ use http::Method;
 use serde_json::{Value, json};
 
 use super::client;
-use super::connection::{Call, Connection, Found, fields, part, wrong};
+use super::connection::{Call, Connection, Found, fields, part, until_stop, wrong};
 use super::files::is_deleted;
 use super::pages::Pages;
 use crate::client::Api;
@@ -135,7 +135,7 @@ impl VectorStoreClient for OpenAiVectorStoreClient {
     ) -> BoxFuture<'_, Result<VectorStore>> {
         Box::pin(async move {
             let work = self.0.create(store, about(&options));
-            options.call.stop.guard(work).await
+            until_stop(&options.call.stop, work).await
         })
     }
 
@@ -146,7 +146,7 @@ impl VectorStoreClient for OpenAiVectorStoreClient {
     ) -> BoxFuture<'a, Result<Option<VectorStore>>> {
         Box::pin(async move {
             let work = self.0.at(Method::GET, path(id), about(&options));
-            Ok(options.call.stop.guard(work).await?.and_then(read))
+            Ok(until_stop(&options.call.stop, work).await?.and_then(read))
         })
     }
 
@@ -158,7 +158,7 @@ impl VectorStoreClient for OpenAiVectorStoreClient {
     fn delete<'a>(&'a self, id: &'a str, options: StoreOptions) -> BoxFuture<'a, Result<bool>> {
         Box::pin(async move {
             let work = self.0.delete(path(id), about(&options));
-            options.call.stop.guard(work).await
+            until_stop(&options.call.stop, work).await
         })
     }
 
@@ -170,7 +170,7 @@ impl VectorStoreClient for OpenAiVectorStoreClient {
     ) -> BoxFuture<'a, Result<StoredFile>> {
         Box::pin(async move {
             let work = self.0.add_file(id, file, about(&options));
-            options.call.stop.guard(work).await
+            until_stop(&options.call.stop, work).await
         })
     }
 
@@ -188,7 +188,7 @@ impl VectorStoreClient for OpenAiVectorStoreClient {
         Box::pin(async move {
             let path = path(id).and_then(|path| Ok(format!("{path}/files/{}", part(file_id)?)));
             let work = self.0.delete(path, about(&options));
-            options.call.stop.guard(work).await
+            until_stop(&options.call.stop, work).await
         })
     }
 }

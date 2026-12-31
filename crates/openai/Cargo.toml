@@ -1,6 +1,6 @@
 [package]
 name = "agent-framework-rust-openai"
-description = "The clients of the OpenAI APIs for Agent Framework for Rust: Responses, Chat Completions, embeddings, images, speech, files and vector stores"
+description = "The clients of the OpenAI APIs for Agent Framework for Rust: Responses, Chat Completions, embeddings, images, speech, live sessions, files and vector stores"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,9 +12,11 @@ repository.workspace = true
 name = "agent_framework_openai"
 
 [features]
-default = ["reqwest"]
+default = ["realtime", "reqwest"]
 # Make a client with the ready transport, from a key or from settings.
 reqwest = ["agent-framework-rust-transport/reqwest"]
+# The ready transport opens web sockets too, for live sessions.
+realtime = ["agent-framework-rust-transport/websocket"]
 
 [dependencies]
 agent-framework-rust-core = { workspace = true }

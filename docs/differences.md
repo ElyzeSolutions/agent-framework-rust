@@ -474,6 +474,21 @@ These clients come from Microsoft.Extensions.AI for .NET. Python has only the im
 - The name of a downloaded file comes from the service, so only its last part counts, and a download never replaces a file.
 - A download into memory has a limit that the program names.
 
+## Live sessions
+
+Python has no live sessions. The contract follows .NET; these parts are different:
+
+- A session is connected when the program gets it. .NET can hand out a session that is not connected yet.
+- The options of a session change when the program sends new ones and when the service confirms them. .NET waits for the
+  confirmation, so a tool that the program just sent is unknown for a moment.
+- One reader at a time. A second one gets an error, and a later one goes on where the first one stopped. In .NET two readers take
+  messages from each other.
+- The end of the connection in order ends the stream. A broken connection is an error, so the program knows that the answer is cut.
+- The web socket belongs to the transport of the program. So the proxy, the certificates, the sign-in and the headers of a run are
+  the same as for each other request, and a test needs no network. A transport without web sockets says so.
+- The text of an event that is no JSON is in no error, because it can be private.
+- The older names of the events are read too, because other services with the same API still send them.
+
 ## Agent, session and stream
 
 `versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.

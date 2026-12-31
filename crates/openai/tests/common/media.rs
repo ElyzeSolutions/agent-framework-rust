@@ -3,8 +3,8 @@
 use agent_framework_core::types::Result;
 use agent_framework_openai::client::{ClientBuilder, Environment};
 use agent_framework_openai::media::{
-    OpenAiFileClient, OpenAiImageGenerator, OpenAiSpeechToTextClient, OpenAiTextToSpeechClient,
-    OpenAiVectorStoreClient,
+    OpenAiFileClient, OpenAiImageGenerator, OpenAiRealtimeClient, OpenAiSpeechToTextClient,
+    OpenAiTextToSpeechClient, OpenAiVectorStoreClient,
 };
 use agent_framework_testkit::FakeTransport;
 use agent_framework_transport::TransportRequest;
@@ -39,6 +39,13 @@ pub fn files(service: &FakeTransport) -> OpenAiFileClient {
 
 pub fn stores(service: &FakeTransport) -> OpenAiVectorStoreClient {
     let builder = of(OpenAiVectorStoreClient::builder(), service);
+    builder.build().unwrap()
+}
+
+/// A client whose service answers with this live session.
+pub fn live(service: &FakeTransport) -> OpenAiRealtimeClient {
+    let builder = of(OpenAiRealtimeClient::builder(), service);
+    let builder = builder.model("gpt-realtime");
     builder.build().unwrap()
 }
 

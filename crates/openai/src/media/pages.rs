@@ -8,7 +8,7 @@ use futures_util::stream::{self, BoxStream, StreamExt as _, TryStreamExt as _};
 use http::Method;
 use serde_json::Value;
 
-use super::connection::{Call, Connection};
+use super::connection::{Call, Connection, until_stop};
 use crate::response::json::Fields as _;
 
 /// What to ask for.
@@ -70,7 +70,7 @@ impl Pages {
         let about = Call::new(&self.extra, &self.call);
         let request = self.connection.ask(Method::GET, path, query, about)?;
         let work = self.connection.json::<Value>(request);
-        let page = self.call.stop.guard(work).await?;
+        let page = until_stop(&self.call.stop, work).await?;
         let items = page.list("data").to_vec();
         let last = page.name("last_id");
         let last = last.or_else(|| items.last()?.name("id"));

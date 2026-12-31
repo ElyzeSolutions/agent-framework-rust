@@ -11,7 +11,7 @@ use agent_framework_media::{FileData, ServiceInfo, extension_of};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::connection::{Call, Connection, fields, wrong};
+use super::connection::{Call, Connection, fields, until_stop, wrong};
 use super::form::Form;
 use super::{client, usage};
 use crate::client::Api;
@@ -74,7 +74,7 @@ impl ImageGenerator for OpenAiImageGenerator {
     fn generate(&self, request: ImageRequest) -> BoxFuture<'_, Result<ImageResponse>> {
         Box::pin(async move {
             let stop = request.call.stop.clone();
-            stop.guard(self.0.images(request)).await
+            until_stop(&stop, self.0.images(request)).await
         })
     }
 }

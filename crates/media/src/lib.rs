@@ -6,6 +6,7 @@
 //! - [`speech`]: a [`SpeechToTextClient`](speech::SpeechToTextClient) writes down what somebody says, and a
 //!   [`TextToSpeechClient`](speech::TextToSpeechClient) reads a text aloud.
 //! - [`files`]: a [`FileClient`](files::FileClient) keeps files at the provider, for example for its code interpreter.
+//! - [`realtime`]: a [`RealtimeClient`](realtime::RealtimeClient) opens live sessions with speech.
 //! - [`stores`]: a [`VectorStoreClient`](stores::VectorStoreClient) makes files ready for the search tool of the provider.
 //!
 //! A request is one value with its options. Drop a future or a stream to stop the work.
@@ -17,6 +18,7 @@ mod info;
 mod layers;
 mod media_types;
 mod names;
+pub mod realtime;
 pub mod speech;
 pub mod stores;
 

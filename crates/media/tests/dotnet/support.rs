@@ -7,6 +7,10 @@ use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Content, JsonMap, Result};
 use agent_framework_media::files::{FileClient, FileDownload, FileInfo, FileList, FileOptions};
 use agent_framework_media::image::{ImageGenerator, ImageRequest, ImageResponse};
+use agent_framework_media::realtime::{
+    ClientMessage, RealtimeClient, RealtimeOptions, RealtimeRequest, RealtimeSession,
+    RealtimeStream, ServerMessage,
+};
 use agent_framework_media::speech::{
     SpeechToTextClient, SpeechToTextRequest, SpeechToTextStream, TextToSpeechClient,
     TextToSpeechRequest, TextToSpeechStream,
@@ -197,4 +201,71 @@ pub fn split(lines: Vec<(Level, String)>) -> (Vec<String>, Vec<String>) {
         .partition::<Vec<_>, _>(|(level, _)| *level == Level::TRACE);
     let texts = |lines: Vec<(_, String)>| lines.into_iter().map(|(_, text)| text).collect();
     (texts(with_content), texts(without))
+}
+
+/// A live session that says the same to each reader.
+#[derive(Clone, Default)]
+pub struct FakeSession {
+    messages: Vec<ServerMessage>,
+    error: Option<agent_framework_core::types::Error>,
+}
+
+impl FakeSession {
+    pub fn saying<const N: usize>(messages: [ServerMessage; N]) -> Self {
+        Self {
+            messages: messages.into(),
+            error: None,
+        }
+    }
+
+    pub fn failing(error: agent_framework_core::types::Error) -> Self {
+        Self {
+            messages: Vec::new(),
+            error: Some(error),
+        }
+    }
+}
+
+impl RealtimeSession for FakeSession {
+    fn options(&self) -> Option<Arc<RealtimeOptions>> {
+        None
+    }
+
+    fn send(&self, _: ClientMessage) -> BoxFuture<'_, Result<()>> {
+        Box::pin(std::future::ready(self.error.clone().map_or(Ok(()), Err)))
+    }
+
+    fn receive(&self) -> RealtimeStream {
+        let Self { messages, error } = self.clone();
+        RealtimeStream::generate(|out| async move {
+            for message in messages {
+                out.send(message).await;
+            }
+            error.map_or(Ok(()), Err)
+        })
+    }
+
+    fn close(&self) -> BoxFuture<'_, Result<()>> {
+        Box::pin(std::future::ready(Ok(())))
+    }
+}
+
+/// Opens the same session each time.
+pub struct FakeRealtime(ServiceInfo, FakeSession);
+
+impl FakeRealtime {
+    pub fn new(session: FakeSession) -> Self {
+        Self(ServiceInfo::default(), session)
+    }
+}
+
+impl RealtimeClient for FakeRealtime {
+    fn info(&self) -> &ServiceInfo {
+        &self.0
+    }
+
+    fn open(&self, _: RealtimeRequest) -> BoxFuture<'_, Result<Arc<dyn RealtimeSession>>> {
+        let session: Arc<dyn RealtimeSession> = Arc::new(self.1.clone());
+        Box::pin(std::future::ready(Ok(session)))
+    }
 }

@@ -33,6 +33,8 @@ mod other_service;
 mod prompt_cache;
 mod python_completions;
 mod python_requests;
+mod realtime;
+mod realtime_events;
 #[path = "../common/requests.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod requests;

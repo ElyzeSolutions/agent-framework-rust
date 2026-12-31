@@ -7,7 +7,8 @@ use agent_framework_core::telemetry::mark_feature_used;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{ChatRequest, ClientInfo, Delivery, ModelCallInfo};
 use agent_framework_transport::{
-    CallOptions, ExtraHeaders, Transport, TransportRequest, TransportResponse, encoded,
+    CallOptions, ExtraHeaders, Socket, SocketAnswer, Transport, TransportRequest,
+    TransportResponse, encoded,
 };
 use bytes::Bytes;
 use http::Method;
@@ -106,9 +107,23 @@ impl Sender {
         if answer.status.is_success() {
             return Ok(answer);
         }
+        Err(self.refusal(answer).await)
+    }
+
+    /// Opens a web socket.
+    pub(crate) async fn connect(&self, request: TransportRequest) -> Result<Socket> {
+        mark_feature_used(self.feature);
+        let answer = self.transport.connect(request).await;
+        match answer.map_err(|error| self.explain(no_answer(error)))? {
+            SocketAnswer::Open(socket) => Ok(socket),
+            SocketAnswer::Refused(answer) => Err(self.refusal(answer).await),
+        }
+    }
+
+    async fn refusal(&self, answer: TransportResponse) -> Error {
         // The status says enough when the body breaks.
         let body = answer.body.read(LONGEST_ERROR).await.unwrap_or_default();
-        Err(self.explain(service_error(answer.status, &answer.headers, &body)))
+        self.explain(service_error(answer.status, &answer.headers, &body))
     }
 
     /// Reads the whole body of an answer.

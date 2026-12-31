@@ -1,7 +1,9 @@
 //! The way from a client of this module to the service.
 
-use agent_framework_core::ModelCallInfo;
+use std::future;
+
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_core::{ModelCallInfo, StopToken};
 use agent_framework_media::ServiceInfo;
 use agent_framework_transport::{TransportError, TransportRequest, TransportResponse};
 use http::header::{CONTENT_TYPE, HeaderValue};
@@ -169,6 +171,17 @@ impl Connection {
 fn is_missing(error: &Error) -> bool {
     let cause = error.downcast_ref::<ServiceError>();
     cause.and_then(|cause| cause.status) == Some(StatusCode::NOT_FOUND)
+}
+
+/// Works until the stop. After the stop, nothing begins: a file that nobody wants to delete any more stays.
+pub(super) async fn until_stop<T>(
+    stop: &StopToken,
+    work: impl Future<Output = Result<T>>,
+) -> Result<T> {
+    if stop.is_stopped() {
+        return stop.guard(future::pending()).await;
+    }
+    stop.guard(work).await
 }
 
 /// The caller asked for something that cannot be.

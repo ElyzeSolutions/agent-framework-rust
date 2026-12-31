@@ -12,7 +12,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::client;
-use super::connection::{Call, Connection, Found, fields, part};
+use super::connection::{Call, Connection, Found, fields, part, until_stop};
 use super::form::Form;
 use super::pages::Pages;
 use crate::client::Api;
@@ -155,7 +155,7 @@ impl FileClient for OpenAiFileClient {
     fn upload(&self, file: FileData, options: FileOptions) -> BoxFuture<'_, Result<FileInfo>> {
         Box::pin(async move {
             let work = self.upload(file, &options);
-            options.call.stop.guard(work).await
+            until_stop(&options.call.stop, work).await
         })
     }
 
@@ -166,7 +166,7 @@ impl FileClient for OpenAiFileClient {
     ) -> BoxFuture<'a, Result<FileDownload>> {
         Box::pin(async move {
             let work = self.download(id, &options);
-            options.call.stop.guard(work).await
+            until_stop(&options.call.stop, work).await
         })
     }
 
@@ -177,7 +177,7 @@ impl FileClient for OpenAiFileClient {
     ) -> BoxFuture<'a, Result<Option<FileInfo>>> {
         Box::pin(async move {
             let work = self.find(id, &options);
-            options.call.stop.guard(work).await
+            until_stop(&options.call.stop, work).await
         })
     }
 
@@ -200,7 +200,7 @@ impl FileClient for OpenAiFileClient {
     fn delete<'a>(&'a self, id: &'a str, options: FileOptions) -> BoxFuture<'a, Result<bool>> {
         Box::pin(async move {
             let work = self.delete(id, &options);
-            options.call.stop.guard(work).await
+            until_stop(&options.call.stop, work).await
         })
     }
 }

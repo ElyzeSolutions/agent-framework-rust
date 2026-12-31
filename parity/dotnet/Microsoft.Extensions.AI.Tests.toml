@@ -247,6 +247,17 @@ new = [
   "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::GetStreamingResponseAsync_WithFunctionCallContent_ReplacesWithImageGenerationToolCallContent",
   "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::GetResponseAsync_FunctionCallContent_SurroundingContentPreservedInOrder",
   "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::GetStreamingResponseAsync_FunctionCallContent_SurroundingContentPreservedInOrder",
+  # live sessions: the log names each message, its end and the kind of an error, and never the content or the text of the error.
+  "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::GetStreamingResponseAsync_LogsCancellation",
+  "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::GetStreamingResponseAsync_LogsErrors",
+  "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::GetStreamingResponseAsync_LogsMessagesReceived",
+  "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::SendAsync_LogsInvocationAndCompletion",
+  "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::SendAsync_SessionUpdateMessage_LogsCancellation",
+  "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::SendAsync_SessionUpdateMessage_LogsErrors",
+  "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::SendAsync_SessionUpdateMessage_LogsInvocationAndCompletion",
+  # live sessions: the last layer is the outer one, and no layer changes nothing.
+  "Realtime/RealtimeClientBuilderTests.cs::RealtimeClientBuilderTests::Build_PipelineOrder_FirstAddedIsOutermost",
+  "Realtime/RealtimeClientBuilderTests.cs::RealtimeClientBuilderTests::Build_WithNoMiddleware_ReturnsInnerClient",
 ]
 
 # The Python test with the same behavior.
@@ -896,4 +907,60 @@ reason = "Python behaves differently: a strategy keeps the call of a tool togeth
 tests = [
   "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::ReduceAsync_IgnoresFunctionCallsAndResults",
   "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::ReduceAsync_HandlesOnlyFunctionMessages",
+]
+
+[[skip]]
+reason = "C# only: `GetService` finds a type inside of layers, and null checks of arguments. The compiler does both."
+tests = [
+  "Realtime/RealtimeClientSessionExtensionsTests.cs::RealtimeClientSessionExtensionsTests::GetService_NullSession_Throws",
+  "Realtime/RealtimeClientSessionExtensionsTests.cs::RealtimeClientSessionExtensionsTests::GetService_ReturnsMatchingService",
+  "Realtime/RealtimeClientSessionExtensionsTests.cs::RealtimeClientSessionExtensionsTests::GetService_ReturnsNullForNonMatchingType",
+  "Realtime/RealtimeClientSessionExtensionsTests.cs::RealtimeClientSessionExtensionsTests::GetService_WithServiceKey_ReturnsNull",
+  "Realtime/RealtimeClientSessionExtensionsTests.cs::RealtimeClientSessionExtensionsTests::GetService_ReturnsInterfaceType",
+  "Realtime/RealtimeClientSessionExtensionsTests.cs::RealtimeClientSessionExtensionsTests::GetRequiredService_NullSession_Throws",
+  "Realtime/RealtimeClientSessionExtensionsTests.cs::RealtimeClientSessionExtensionsTests::GetRequiredService_NullServiceType_Throws",
+  "Realtime/RealtimeClientSessionExtensionsTests.cs::RealtimeClientSessionExtensionsTests::GetRequiredService_ReturnsMatchingService",
+  "Realtime/RealtimeClientSessionExtensionsTests.cs::RealtimeClientSessionExtensionsTests::GetRequiredService_ReturnsInterfaceType",
+  "Realtime/RealtimeClientSessionExtensionsTests.cs::RealtimeClientSessionExtensionsTests::GetRequiredService_NonGeneric_ReturnsMatchingService",
+  "Realtime/RealtimeClientSessionExtensionsTests.cs::RealtimeClientSessionExtensionsTests::GetRequiredService_ThrowsForNonMatchingType",
+  "Realtime/RealtimeClientSessionExtensionsTests.cs::RealtimeClientSessionExtensionsTests::GetRequiredService_NonGeneric_ThrowsForNonMatchingType",
+  "Realtime/RealtimeClientSessionExtensionsTests.cs::RealtimeClientSessionExtensionsTests::GetRequiredService_WithServiceKey_ThrowsForNonMatchingKey",
+  "Realtime/RealtimeClientExtensionsTests.cs::RealtimeClientExtensionsTests::GetService_NullClient_Throws",
+  "Realtime/RealtimeClientExtensionsTests.cs::RealtimeClientExtensionsTests::GetService_ReturnsMatchingService",
+  "Realtime/RealtimeClientExtensionsTests.cs::RealtimeClientExtensionsTests::GetService_ReturnsNullForNonMatchingType",
+  "Realtime/RealtimeClientExtensionsTests.cs::RealtimeClientExtensionsTests::GetService_WithServiceKey_ReturnsNull",
+  "Realtime/RealtimeClientExtensionsTests.cs::RealtimeClientExtensionsTests::GetService_ReturnsInterfaceType",
+  "Realtime/RealtimeClientExtensionsTests.cs::RealtimeClientExtensionsTests::GetRequiredService_NullClient_Throws",
+  "Realtime/RealtimeClientExtensionsTests.cs::RealtimeClientExtensionsTests::GetRequiredService_NullServiceType_Throws",
+  "Realtime/RealtimeClientExtensionsTests.cs::RealtimeClientExtensionsTests::GetRequiredService_ReturnsMatchingService",
+  "Realtime/RealtimeClientExtensionsTests.cs::RealtimeClientExtensionsTests::GetRequiredService_ReturnsInterfaceType",
+  "Realtime/RealtimeClientExtensionsTests.cs::RealtimeClientExtensionsTests::GetRequiredService_NonGeneric_ReturnsMatchingService",
+  "Realtime/RealtimeClientExtensionsTests.cs::RealtimeClientExtensionsTests::GetRequiredService_ThrowsForNonMatchingType",
+  "Realtime/RealtimeClientExtensionsTests.cs::RealtimeClientExtensionsTests::GetRequiredService_NonGeneric_ThrowsForNonMatchingType",
+  "Realtime/RealtimeClientExtensionsTests.cs::RealtimeClientExtensionsTests::GetRequiredService_WithServiceKey_ThrowsForNonMatchingKey",
+  "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::LoggingRealtimeClient_InvalidArgs_Throws",
+  "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::GetService_ReturnsLoggingClientWhenRequested",
+  "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::JsonSerializerOptions_NullValue_Throws",
+  "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::JsonSerializerOptions_Roundtrip",
+  "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::UseLogging_NullBuilder_Throws",
+  "Realtime/RealtimeClientBuilderTests.cs::RealtimeClientBuilderTests::Ctor_NullClient_Throws",
+  "Realtime/RealtimeClientBuilderTests.cs::RealtimeClientBuilderTests::Ctor_NullFactory_Throws",
+  "Realtime/RealtimeClientBuilderTests.cs::RealtimeClientBuilderTests::Use_NullClientFactory_Throws",
+  "Realtime/RealtimeClientBuilderTests.cs::RealtimeClientBuilderTests::AsBuilder_NullClient_Throws",
+  "Realtime/RealtimeClientBuilderTests.cs::RealtimeClientBuilderTests::AsBuilder_ReturnsBuilder",
+]
+
+[[skip]]
+reason = "The .NET builder has a service provider and makes the layers late. The Rust layers are values, and a program gives them what they need."
+tests = [
+  "Realtime/RealtimeClientBuilderTests.cs::RealtimeClientBuilderTests::Build_WithFactory_UsesFactory",
+  "Realtime/RealtimeClientBuilderTests.cs::RealtimeClientBuilderTests::Build_WithServiceProvider_PassesToFactory",
+  "Realtime/RealtimeClientBuilderTests.cs::RealtimeClientBuilderTests::Build_NullServiceProvider_UsesEmptyProvider",
+  "Realtime/RealtimeClientBuilderTests.cs::RealtimeClientBuilderTests::Use_ReturnsSameBuilder_ForChaining",
+]
+
+[[skip]]
+reason = "An optimization of the .NET builder for a logger that is off. `tracing` decides that at the place of the line."
+tests = [
+  "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::UseLogging_AvoidsInjectingNopSession",
 ]

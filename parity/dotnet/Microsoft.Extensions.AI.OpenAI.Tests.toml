@@ -176,6 +176,13 @@ new = [
   "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_WithScope_Success_ReturnsTrue",
   "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_WithScope_NotFound_ReturnsFalse",
   "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::DefaultScope_IsUsedWhenNoScopeInOptions",
+  # live sessions of OpenAI: no options before the program sends some, nothing goes out after a stop or after the end, and a second close does nothing.
+  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::DisposeAsync_CanBeCalledMultipleTimes",
+  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::Options_InitiallyNull",
+  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::SendAsync_CancelledToken_ThrowsOperationCanceledException",
+  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::SendAsync_NotConnected_ThrowsInvalidOperationException",
+  # live sessions of OpenAI: a stopped run opens no connection.
+  "OpenAIRealtimeClientTests.cs::OpenAIRealtimeClientTests::CreateSessionAsync_Cancelled_Throws",
 ]
 
 # The Python test with the same behavior.
@@ -692,4 +699,23 @@ tests = [
   "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::CodeInterpreter_ProducesDownloadableOutputs",
   "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::CodeInterpreter_Upload_ProcessedByCodeInterpreter",
   "OpenAITextToSpeechClientIntegrationTests.cs::OpenAITextToSpeechClientIntegrationTests::GetStreamingAudioAsync_StreamingModel_ReturnsMultipleUpdatesWithUsage",
+]
+
+[[skip]]
+reason = "C# only: `GetService` finds a type inside of layers, and null checks of arguments. The compiler does both."
+tests = [
+  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::GetService_ReturnsExpectedServices",
+  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::GetService_NullServiceType_Throws",
+  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::SessionUpdateMessage_NullOptions_Throws",
+  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::SendAsync_NullMessage_Throws",
+  "OpenAIRealtimeClientTests.cs::OpenAIRealtimeClientTests::Ctor_InvalidArgs_Throws",
+  "OpenAIRealtimeClientTests.cs::OpenAIRealtimeClientTests::GetService_ReturnsExpectedServices",
+  "OpenAIRealtimeClientTests.cs::OpenAIRealtimeClientTests::GetService_NullServiceType_Throws",
+  "OpenAIRealtimeClientTests.cs::OpenAIRealtimeClientTests::Dispose_CanBeCalledMultipleTimes",
+]
+
+[[skip]]
+reason = "A session in Rust is connected when the program gets it. The same stop is tested where the client opens it."
+tests = [
+  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::ConnectAsync_CancelledToken_Throws",
 ]

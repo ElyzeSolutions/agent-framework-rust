@@ -117,7 +117,7 @@ pub(super) fn found_tools(content: &Content, result: &FunctionResult) -> Option<
 }
 
 /// The item for a result. The text of an exception never goes to the model, only the text of the result.
-pub(super) fn result(content: &Content, result: &FunctionResult, is_rich: bool) -> Result<Value> {
+pub(crate) fn result(content: &Content, result: &FunctionResult, is_rich: bool) -> Result<Value> {
     if let Some(item) = shell::local_output(content, result) {
         return Ok(item);
     }

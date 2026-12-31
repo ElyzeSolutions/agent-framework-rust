@@ -31,6 +31,8 @@ mod open_ai_conversion_tests;
 mod open_ai_embedding_generator_tests;
 mod open_ai_hosted_file_client_tests;
 mod open_ai_image_generator_tests;
+mod open_ai_realtime_client_session_tests;
+mod open_ai_realtime_client_tests;
 mod open_ai_request_policies_tests;
 mod open_ai_response_client_extensions_tests;
 mod open_ai_response_client_tests;

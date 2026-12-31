@@ -9,8 +9,7 @@ use agent_framework_core::{BoxFuture, Environment};
 use agent_framework_openai::client::AZURE_SCOPE;
 use agent_framework_openai::embeddings::OpenAiEmbeddingClient;
 use agent_framework_transport::{
-    HttpTransport, Login, ScopedToken, Transport, TransportError, TransportRequest,
-    TransportResponse,
+    Login, ScopedToken, Transport, TransportError, TransportRequest, TransportResponse, open,
 };
 use http::{HeaderMap, Uri};
 
@@ -69,9 +68,9 @@ impl FoundryEmbedder {
         let (Some(scheme), Some(host)) = (address.scheme(), address.authority()) else {
             return Err(wrong());
         };
-        let transport = HttpTransport::new(&format!("{scheme}://{host}"))
+        let transport = open(&format!("{scheme}://{host}"), None)
             .map_err(|error| wrong().with_source(error))?;
-        Ok(Self::over(Arc::new(transport), model, credential))
+        Ok(Self::over(transport, model, credential))
     }
 
     /// Uses a transport of the program. Its address is the resource, without a path.

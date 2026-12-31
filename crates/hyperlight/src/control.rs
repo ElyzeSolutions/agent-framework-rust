@@ -9,6 +9,8 @@ use super::{HyperlightError, Interrupt, RunResult, Sandbox, SandboxError};
 
 /// How long to wait until a run that could not be ended is asked again.
 const AGAIN: Duration = Duration::from_millis(10);
+/// How long the caller waits for a run that does not end. This computer can work for the code, and then nobody can stop the sandbox.
+const PATIENCE: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Default)]
 struct State {
@@ -65,11 +67,12 @@ impl Control {
         Ok(())
     }
 
-    /// Runs code and ends it when its time is over.
+    /// Runs code and ends it when its time is over. `give_up` runs once when the code still does not end a moment later.
     pub(super) fn run(
         &self,
         sandbox: &mut dyn Sandbox,
         code: &str,
+        give_up: &(dyn Fn() + Sync),
     ) -> Result<RunResult, SandboxError> {
         self.check().map_err(|_| SandboxError::Interrupted)?;
         self.state().is_done = false;
@@ -79,7 +82,7 @@ impl Control {
             let done = Done(self);
             let name = "hyperlight-watch".to_owned();
             let watcher = thread::Builder::new().name(name);
-            let watcher = watcher.spawn_scoped(scope, || self.watch(&*handle));
+            let watcher = watcher.spawn_scoped(scope, || self.watch(&*handle, give_up));
             let watcher = watcher.map_err(|error| SandboxError::Failed(error.to_string()))?;
             let result = sandbox.run(code);
             drop(done);
@@ -94,7 +97,9 @@ impl Control {
         result
     }
 
-    fn watch(&self, handle: &dyn Interrupt) {
+    fn watch(&self, handle: &dyn Interrupt, give_up: &dyn Fn()) {
+        let mut asked: Option<Instant> = None;
+        let mut has_given_up = false;
         let mut state = self.state();
         while !state.is_done {
             let left = state
@@ -104,6 +109,11 @@ impl Control {
                 drop(state);
                 if handle.kill() {
                     return;
+                }
+                let asked = asked.get_or_insert_with(Instant::now);
+                if !has_given_up && asked.elapsed() >= PATIENCE {
+                    has_given_up = true;
+                    give_up();
                 }
                 state = self.state();
                 Some(AGAIN)

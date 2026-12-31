@@ -1,6 +1,6 @@
 //! Runs the agent and turns its updates into events.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use agent_framework_core::telemetry::log_text;
@@ -9,18 +9,18 @@ use agent_framework_core::types::{
     JsonMap, Message, Result,
 };
 use agent_framework_core::{
-    ChatContext, ChatOptions, Halt, MiddlewareSet, RunRequest, StopToken, Tool, Values, from_fn,
+    Agent, ChatContext, ChatOptions, Halt, MiddlewareSet, RunRequest, StopToken, Tool, from_fn,
     keys,
 };
-use agent_framework_telemetry::TelemetryConversation;
 use futures_util::StreamExt;
 use serde_json::Value;
 
-use super::context::{RunContext, RunFacts};
+use super::context::{RunContext, run_values};
 use super::payload::canonical;
 use super::permits::{Permits, Settled};
 use super::session::RunSession;
 use super::start::{put_results, replace_answers, runs_here};
+use super::watch::Watch;
 use super::work::{Work, join_questions, result_event};
 use super::{finish, record, shared_state};
 use crate::approvals::{ApprovalOwner, ApprovalThread, NewApproval};
@@ -32,6 +32,7 @@ const DISABLED: &str =
 
 /// The work for the agent.
 pub(super) struct Task {
+    pub(super) agent: Arc<dyn Agent>,
     pub(super) messages: Vec<Message>,
     /// The tools that the client runs.
     pub(super) tools: Vec<Tool>,
@@ -60,13 +61,15 @@ pub(super) struct Live {
     pub(super) permits: Permits,
     pub(super) before: Vec<JsonMap>,
     pub(super) questions: Vec<JsonMap>,
-    server_tools: Vec<Tool>,
+    pub(super) server_tools: Vec<Tool>,
     /// The events before the first one of the agent.
     opening: Vec<Event>,
     /// The id of the conversation at the model service.
     service_id: ServiceId,
     /// Events that wait until the store has the questions in them.
     held: Vec<Event>,
+    /// The ids of the calls that the agent showed in this run.
+    calls: HashSet<String>,
 }
 
 #[derive(Clone, Default)]
@@ -90,7 +93,7 @@ impl ServiceId {
     /// With `needs_service` the service must keep the conversation, or the next run knows nothing.
     fn middleware(&self, needs_service: bool) -> MiddlewareSet {
         let id = self.clone();
-        MiddlewareSet::new().with_chat(from_fn(move |context: &mut ChatContext, next| {
+        MiddlewareSet::new().with_chat(Watch(from_fn(move |context: &mut ChatContext, next| {
             let id = id.clone();
             Box::pin(async move {
                 if needs_service && context.request.options.store == Some(false) {
@@ -109,17 +112,18 @@ impl ServiceId {
                 });
                 Ok(())
             })
-        }))
+        })))
     }
 }
 
 pub(super) async fn run(work: Work, task: Task) -> Result<()> {
     let options = &work.agent.0.options;
-    let agent = Arc::clone(&work.agent.0.agent);
+    let agent = task.agent;
     let writer = EventWriter::new()
         .state_at_start(task.state.clone())
         .predict(options.predictions.iter().cloned())
         .confirm(options.confirms)
+        .of_workflow(work.keeps_questions())
         .hide_text(options.has_structured_answer);
     let has_state = !options.state_schema.is_empty() && !task.state.is_empty();
     let mut opening: Vec<Event> = shared_state::rules_event(&options.predictions)
@@ -128,8 +132,12 @@ pub(super) async fn run(work: Work, task: Task) -> Result<()> {
     opening.extend(has_state.then(|| writer.state_event()));
     opening.extend(task.kept_results.iter().filter_map(result_event));
     let service_id = ServiceId::default();
-    let mut middleware = task.permits.middleware();
-    middleware.extend(service_id.middleware(work.agent.has_service()));
+    let mut middleware = MiddlewareSet::new();
+    // A workflow runs its agents itself, and it has no place for this middleware.
+    if agent.own_state().is_none() {
+        middleware.extend(task.permits.middleware());
+        middleware.extend(service_id.middleware(work.agent.has_service()));
+    }
     let mut live = Live {
         writer,
         session: task.session,
@@ -140,18 +148,13 @@ pub(super) async fn run(work: Work, task: Task) -> Result<()> {
         opening,
         service_id,
         held: Vec::new(),
+        calls: HashSet::new(),
         work,
     };
     if live.work.has_thread_id && live.work.has_run_id {
         live.open(None).await;
     }
-    let facts = RunFacts {
-        thread_id: live.work.thread_id.clone(),
-        run_id: live.work.run_id.clone(),
-        forwarded_props: task.facts.forwarded_props,
-        context: task.facts.context.unwrap_or_default(),
-        state: task.state,
-    };
+    let facts = live.work.facts(&task.facts, task.state);
     let request = RunRequest {
         input: task.messages,
         session: Some(live.session.session.clone()),
@@ -159,7 +162,7 @@ pub(super) async fn run(work: Work, task: Task) -> Result<()> {
             tools: task.tools,
             ..ChatOptions::default()
         },
-        values: named(task.context.values.with(facts), &live.work),
+        values: run_values(task.context.values, facts, live.work.has_thread_id),
         middleware,
         stop: task.stop,
         ..RunRequest::default()
@@ -181,14 +184,6 @@ pub(super) async fn run(work: Work, task: Task) -> Result<()> {
         }
         Err(error) => Err(error),
     }
-}
-
-/// The spans of the run get the id of the thread when the client gave one. The id of the service changes with each answer.
-fn named(values: Values, work: &Work) -> Values {
-    if !work.has_thread_id || values.get::<TelemetryConversation>().is_some() {
-        return values;
-    }
-    values.with(TelemetryConversation::new(work.thread_id.clone()))
 }
 
 impl Live {
@@ -263,6 +258,11 @@ impl Live {
                     is_safe = true;
                     events.extend(self.writer.write(content));
                 }
+                ContentKind::FunctionCall(call) => {
+                    self.calls.extend(call.id.clone());
+                    self.calls.insert(call.call_id.clone());
+                    events.extend(self.writer.write(content));
+                }
                 _ => events.extend(self.writer.write(content)),
             }
         }
@@ -284,6 +284,9 @@ impl Live {
     fn write_result(&mut self, content: &Content, events: &mut Vec<Event>) {
         let response = self.permits.response_to(content);
         let settled = self.permits.settle(content);
+        if settled.is_none() && self.is_from_before(content) {
+            self.permits.keep_beside(content);
+        }
         if let (Some(Settled::Approved(_)), Some(response)) = (settled, response) {
             let call = response
                 .as_approval_response()
@@ -304,6 +307,14 @@ impl Live {
         } else {
             events.extend(written);
         }
+    }
+
+    /// Did an earlier run ask for the call of this result?
+    fn is_from_before(&self, content: &Content) -> bool {
+        let id = content
+            .as_function_result()
+            .map(|result| result.id.as_ref().unwrap_or(&result.call_id));
+        id.is_some_and(|id| !self.calls.contains(id))
     }
 
     /// Writes a question of the agent into the store. Only then an answer can count.
@@ -343,6 +354,8 @@ impl Live {
             &call.name,
             &arguments,
         );
+        let forced = content.forced_arguments().map(str::to_owned);
+        question.forced_arguments = forced.collect();
         question.threads.extend(self.service_thread());
         question.occurrence_id.clone_from(&call.id);
         question.request_id = Some(request.id.clone());
@@ -376,7 +389,7 @@ impl Live {
             .any(|tool| tool.name() == name && runs_here(tool))
         {
             ApprovalOwner::Local
-        } else if self.session.session.contains(keys::APPROVALS) {
+        } else if self.work.keeps_questions() || self.session.session.contains(keys::APPROVALS) {
             ApprovalOwner::Deferred
         } else {
             ApprovalOwner::Unavailable

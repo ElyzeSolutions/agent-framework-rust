@@ -99,7 +99,7 @@ tuples! {
 ///
 /// # Errors
 ///
-/// Two different tools have the same name. Then `list` does not change.
+/// Two different tools have the same name, or the schema of a tool is not an object. Then `list` does not change.
 pub fn join_tools(list: &mut Vec<Tool>, more: &[Tool]) -> Result<()> {
     let start = list.len();
     for tool in more {
@@ -108,6 +108,13 @@ pub fn join_tools(list: &mut Vec<Tool>, more: &[Tool]) -> Result<()> {
         if !is_known && !name.is_empty() && list.iter().any(|known| known.name() == name) {
             list.truncate(start);
             let text = format!("Duplicate tool name '{name}'. Tool names must be unique.");
+            return Err(Error::new(ErrorKind::InvalidValue, text));
+        }
+        // No service takes such a request. Without a schema it is `null`.
+        let schema = &*tool.spec().parameters;
+        if !is_known && !schema.is_object() && !schema.is_null() {
+            list.truncate(start);
+            let text = format!("The schema of the tool '{name}' must be a JSON object.");
             return Err(Error::new(ErrorKind::InvalidValue, text));
         }
         if !is_known {

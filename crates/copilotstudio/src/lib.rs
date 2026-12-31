@@ -36,3 +36,8 @@ pub use connection::{AgentType, ConnectionSettings, PowerPlatformCloud};
 pub use sign_in::{
     Account, DEFAULT_SCOPE, SignIn, SignInApp, SignInError, TokenRequest, acquire_token,
 };
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

@@ -1,5 +1,6 @@
 //! One field of a record.
 
+use agent_framework_core::share;
 use std::fmt;
 use std::sync::Arc;
 
@@ -194,7 +195,7 @@ impl Field {
     /// The client that makes the vectors of this field. Only for a vector.
     #[must_use]
     pub fn embedder(self, client: impl EmbeddingClient + 'static) -> Self {
-        self.change_vector(|vector| vector.embedder = Some(Arc::new(client)))
+        self.change_vector(|vector| vector.embedder = Some(share(client, |it| it)))
     }
 
     fn change_vector(mut self, change: impl FnOnce(&mut VectorField)) -> Self {

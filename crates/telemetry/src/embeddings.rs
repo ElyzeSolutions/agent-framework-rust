@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::BoxFuture;
 use agent_framework_core::embedding::{
     EmbeddingClient, EmbeddingClientInfo, EmbeddingOptions, Embeddings,
 };
 use agent_framework_core::telemetry::{Telemetry, names};
 use agent_framework_core::types::{Content, JsonMap, Result, UsageDetails};
+use agent_framework_core::{BoxFuture, share};
 use serde_json::Value;
 use tracing::Instrument as _;
 
@@ -27,12 +27,7 @@ pub struct ObservedEmbeddingClient {
 impl ObservedEmbeddingClient {
     /// Tells about this client, with the switches of the process.
     pub fn new(next: impl EmbeddingClient + 'static) -> Self {
-        Self::from_shared(Arc::new(next))
-    }
-
-    /// The same for a client that others use too.
-    #[must_use]
-    pub fn from_shared(next: Arc<dyn EmbeddingClient>) -> Self {
+        let next: Arc<dyn EmbeddingClient> = share(next, |it| it);
         Self {
             next,
             telemetry: None,
@@ -56,6 +51,7 @@ impl ObservedEmbeddingClient {
                 provider: info.provider.as_deref().unwrap_or_default(),
                 model: model.or(info.default_model.as_deref()),
                 address: info.url.as_deref(),
+                ..Start::default()
             },
         );
         let dimensions = options.dimensions.or(info.default_dimensions);
@@ -133,12 +129,7 @@ pub struct LoggedEmbeddingClient {
 impl LoggedEmbeddingClient {
     /// Writes about this client, with the switches of the process.
     pub fn new(next: impl EmbeddingClient + 'static) -> Self {
-        Self::from_shared(Arc::new(next))
-    }
-
-    /// The same for a client that others use too.
-    #[must_use]
-    pub fn from_shared(next: Arc<dyn EmbeddingClient>) -> Self {
+        let next: Arc<dyn EmbeddingClient> = share(next, |it| it);
         Self {
             next,
             telemetry: None,

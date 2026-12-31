@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-foundry-hosting-responses"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "azure", "server"]
+categories = ["artificial-intelligence", "web-programming::http-server"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_foundry_hosting_responses"
@@ -45,11 +50,13 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-ag-ui = { path = "../ag-ui", version = "0.1.0", default-features = false }
-agent-framework-rust-core = { workspace = true, features = ["testkit"] }
+agent-framework-rust-ag-ui = { path = "../ag-ui", default-features = false }
+agent-framework-rust-compaction = { path = "../compaction" }
+agent-framework-rust-core = { path = "../core", features = ["testkit"] }
+agent-framework-rust-foundry = { path = "../foundry", default-features = false, features = ["reqwest", "toolbox"] }
 agent-framework-rust-foundry-hosting-responses = { path = ".", features = ["testkit"] }
-agent-framework-rust-openai.workspace = true
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-openai = { path = "../openai" }
+agent-framework-rust-testkit = { path = "../testkit" }
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util", "time"] }
 # Sends requests to the router without a port.

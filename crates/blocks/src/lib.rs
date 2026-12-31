@@ -45,3 +45,8 @@ pub use answer::{
 pub use cutter::Cutter;
 pub use op::{End, Kind, Op, Rules};
 pub use pace::{Pace, Timing};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

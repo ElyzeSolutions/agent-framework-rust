@@ -78,6 +78,13 @@ impl HostError {
         Self::new(StatusCode::PAYLOAD_TOO_LARGE, INVALID, text).with_code("request_too_large")
     }
 
+    /// The session is larger than the server allows. The code is the one that clients of OpenAI know for it.
+    #[must_use]
+    pub fn too_long() -> Self {
+        let text = "This conversation is too long for the server. Start a new one.";
+        Self::invalid(text).with_code("context_length_exceeded")
+    }
+
     /// The server has too much work now.
     pub fn busy(message: impl Into<Cow<'static, str>>) -> Self {
         Self::new(StatusCode::TOO_MANY_REQUESTS, "rate_limit_error", message)
@@ -111,8 +118,14 @@ impl HostError {
 
     /// The error of a run or of a store. The reason can have an address or a part of a request, so the caller does not get it, and the
     /// log has it only when the program allows private data.
+    ///
+    /// A `HostError` in the chain of causes is meant for the caller, so the caller gets it.
     #[must_use]
     pub fn from_run(error: &Error) -> Self {
+        if let Some(own) = error.downcast_ref::<Self>() {
+            tracing::debug!(kind = %error_name(error), "a run was refused");
+            return own.clone();
+        }
         if error.kind() == ErrorKind::Cancelled {
             tracing::debug!("a run was stopped");
         } else if Telemetry::process().is_sensitive() {

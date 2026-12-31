@@ -27,9 +27,11 @@ futures-util.workspace = true
 opentelemetry.workspace = true
 # The stores in memory: a scenario reads what an exporter would get.
 opentelemetry_sdk = { workspace = true, features = ["testing"] }
+# The time of the processor.
+rustix = { version = "1", default-features = false, features = ["std", "time"] }
 serde.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"] }
+tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
 # The rules of the comparison are a file that a person writes.
 toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
 tracing.workspace = true
@@ -38,6 +40,8 @@ versus = { path = ".." }
 
 [dev-dependencies]
 tempfile = "3"
+# The log lines as a program writes them.
+tracing-subscriber = { workspace = true, features = ["fmt"] }
 
 [lints]
 workspace = true

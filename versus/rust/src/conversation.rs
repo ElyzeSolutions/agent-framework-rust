@@ -74,7 +74,7 @@ impl<'a> Conversation<'a> {
         };
         let leaves = self.log.begin_turn(leave_at);
         let agent = Arc::clone(&self.agent);
-        let mut run = agent.run(messages).options(chat_options(&turn.options)?);
+        let mut run = (*agent).run(messages).options(chat_options(&turn.options)?);
         if let Some(session) = self.session.as_ref().filter(|_| !turn.without_session) {
             run = run.session(session);
         }

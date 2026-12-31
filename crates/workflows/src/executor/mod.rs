@@ -10,10 +10,9 @@ mod scope;
 
 use std::fmt;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
-use agent_framework_core::Agent;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_core::{Agent, Owner, StateId};
 use serde_json::json;
 use tokio::sync::Mutex;
 use tracing::Span;
@@ -71,9 +70,14 @@ struct Inner {
     nested: Option<Workflow>,
     forget: Vec<build::Forget>,
     agent: Option<Arc<dyn Agent>>,
+    held_agents: Vec<Arc<dyn Agent>>,
+    held_state: Vec<StateId>,
+    session: Option<build::FindSession>,
+    /// To whom the conversation of the agent belongs.
+    owner: Owner,
     lock: Mutex<()>,
-    /// A host has it for one request.
-    is_reserved: AtomicBool,
+    /// Names what the executor remembers between its runs.
+    state: StateId,
 }
 
 /// One message on its way into a handler.
@@ -186,9 +190,31 @@ impl Executor {
         self.0.agent.as_ref()
     }
 
-    /// Takes the executor for one request. False when somebody has it already.
-    pub(crate) fn reserve(&self) -> bool {
-        !self.0.is_reserved.swap(true, Ordering::AcqRel)
+    /// All agents that the executor starts, with the ones that its author named with [`ExecutorBuilder::holds_agents`]. The agents of a
+    /// workflow inside are not here.
+    pub fn agents(&self) -> impl Iterator<Item = &Arc<dyn Agent>> {
+        self.0.agent.iter().chain(&self.0.held_agents)
+    }
+
+    /// The memories that a run of the executor uses: its own, the ones of its agents, and the ones of a workflow inside. See
+    /// [`Agent::state_ids`].
+    #[must_use]
+    pub fn state_ids(&self) -> Vec<StateId> {
+        let mut all = vec![self.0.state.clone()];
+        all.extend_from_slice(&self.0.held_state);
+        all.extend(self.agents().flat_map(Agent::state_ids));
+        all.extend(self.workflow().map_or_default(Workflow::state_ids));
+        // Two executors can have one session, and it has the whole conversation.
+        let session = self.0.session.as_ref();
+        all.extend(session.map(|find| find().owner().state_id()));
+        all
+    }
+
+    /// The marks of what an agent executor keeps: its own memory, and its session, which others can have too.
+    pub(crate) fn owners(&self) -> Vec<Owner> {
+        let session = self.0.session.as_ref().map(|find| find().owner().clone());
+        let own = self.0.agent.is_some().then(|| self.0.owner.clone());
+        own.into_iter().chain(session).collect()
     }
 
     /// Asks the executor about an answer to one of its requests, see [`ExecutorBuilder::check_answers`].

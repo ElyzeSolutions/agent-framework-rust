@@ -5,12 +5,13 @@
 //! - `open_batch`: the calls that run now, for a program that crashes and a reader that drops the stream.
 //! - `abort`: gives each call of a stopped batch a result.
 //! - `each_call`: chat middleware that loads and saves the history around each model call.
-//! - `gate`: holds saves back until a check allowed the output.
+//! - `gate`: holds saves back until a check allowed the output. `answer` has what the saves write, and changes it after a check.
 //! - `stopped`: the question and the half answer of a run that a person stopped. `cut` takes the part that a service accepts.
 //! - `taken`: late messages that a run took, until an answer carries them.
 //! - `settle`: sends results to a conversation that the service keeps.
 
 mod abort;
+mod answer;
 mod cut;
 mod digest;
 mod each_call;
@@ -31,10 +32,11 @@ use serde_json::Value;
 
 use crate::run::Run;
 
+pub use answer::HeldAnswer;
 pub(crate) use digest::Counted;
 pub use digest::RequestKeys;
 pub use each_call::{CallHistory, NamedMessages, SaveEachCall, SavedCall};
-pub use gate::{HeldAnswer, HeldSaves, SaveGate};
+pub use gate::{HeldSaves, SaveGate};
 pub(crate) use record::Kept;
 pub(crate) use settle::has_waiting;
 pub use start::{RunInput, run_saved};

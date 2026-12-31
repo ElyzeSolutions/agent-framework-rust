@@ -3,11 +3,13 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::ErrorKind;
+use agent_framework_testkit::in_time;
 use agent_framework_workflows::{
     CheckpointStorage, Context, DataValue, Executor, FileCheckpointStorage, FunctionWorkflow,
     InMemoryCheckpointStorage, RunContext, RunState, Step, Workflow, WorkflowBuilder,
-    WorkflowCheckpoint,
+    WorkflowCheckpoint, WorkflowEvent,
 };
+use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
 /// Asks two questions, and gives each answer and each request that is taken back as an output.
@@ -161,4 +163,86 @@ async fn a_storage_gives_numbers_back_unchanged() {
         let loaded = storage.load(&id).await.unwrap();
         assert_eq!(loaded.state, checkpoint.state);
     }
+}
+
+/// An agent waits until the reader has each part of its answer. It also speaks after a request was taken back, and the first step of the
+/// workflow comes only after that. So these parts must reach the reader before any step.
+#[tokio::test]
+async fn a_handler_can_wait_for_the_reader_while_a_request_is_taken_back() {
+    let build = Executor::builder("asker").on(|_: String, ctx: Context<(), String>| async move {
+        ctx.ask_with_id::<_, String>("a", "first?".to_owned());
+        Ok(())
+    });
+    let build = build.on_cancel(|_, ctx| async move {
+        for part in ["one", "two"] {
+            ctx.output(DataValue::new(part.to_owned()));
+            ctx.flush().await;
+        }
+        Ok(())
+    });
+    let workflow = WorkflowBuilder::new(build.build().unwrap())
+        .build()
+        .unwrap();
+    workflow.run("go".to_owned()).await.unwrap();
+    let stream = workflow.resume().cancel(["a"]).stream();
+    let result = in_time(stream.finish()).await.unwrap();
+    assert_eq!(result.outputs::<String>(), ["one", "two"]);
+}
+
+/// The reader went away between two steps. The message for the next step still waits, so a new message has no place, until the host says
+/// that nobody wants the old one.
+#[tokio::test]
+async fn the_rest_of_a_dropped_run_can_be_forgotten() {
+    let first = Executor::function("first", |text: String, ctx: Context<String>| async move {
+        ctx.send(text);
+        Ok(())
+    });
+    let last = Executor::function(
+        "last",
+        |text: String, ctx: Context<(), String>| async move {
+            ctx.output(text);
+            Ok(())
+        },
+    );
+    let (first, last) = (first.unwrap(), last.unwrap());
+    let workflow = WorkflowBuilder::new(&first).edge(&first, &last).build();
+    let workflow = workflow.unwrap();
+    let mut stream = workflow.run("old".to_owned()).stream();
+    let until_the_first_step_ends = async {
+        while let Some(event) = stream.next().await {
+            let event = event.unwrap();
+            if matches!(event, WorkflowEvent::SuperstepCompleted { iteration: 1 }) {
+                return;
+            }
+        }
+        panic!("the first step has no end");
+    };
+    in_time(until_the_first_step_ends).await;
+    assert_eq!(
+        workflow.forget_messages().unwrap_err().kind(),
+        ErrorKind::Workflow
+    );
+    drop(stream);
+    let error = workflow.run("new".to_owned()).await.unwrap_err();
+    assert!(error.message().contains("in-flight"), "{error}");
+    workflow.forget_messages().unwrap();
+    let result = in_time(workflow.run("new".to_owned())).await.unwrap();
+    assert_eq!(result.outputs::<String>(), ["new"]);
+}
+
+/// A host can ask before a run whether an answer fits. The question stays open.
+#[tokio::test]
+async fn an_answer_can_be_tried() {
+    let workflow = two_questions();
+    workflow.run("go".to_owned()).await.unwrap();
+    let open = workflow.open_requests();
+    let good = DataValue::new("yes".to_owned());
+    let bad = DataValue::new(7_i64);
+    assert!(
+        open.iter()
+            .all(|one| workflow.try_answer(one, &good).is_ok())
+    );
+    let error = workflow.try_answer(&open[0], &bad).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    assert_eq!(workflow.open_requests().len(), 2);
 }

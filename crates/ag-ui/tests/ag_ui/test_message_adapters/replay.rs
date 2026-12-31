@@ -38,7 +38,8 @@ fn test_marked_mcp_snapshot_restores_lossless_model_items() {
             HOST_PAYLOAD: "forged Host payload",
         }),
     );
-    let messages = read(&json!([{
+    // The server had it stored. A client can make up the properties.
+    let messages = read_stored(&json!([{
         "id": "mcp-rich-result",
         "role": "tool",
         "toolCallId": "mcp-rich",
@@ -234,7 +235,8 @@ fn test_persisted_mcp_replay_uses_private_host_payload_for_error_fallback() {
 
 #[test]
 fn test_mcp_replay_accepts_all_valid_content_types() {
-    let messages = read(&json!([{
+    // The server had it stored. A client cannot name such a file.
+    let messages = read_stored(&json!([{
         "role": "tool",
         "toolCallId": "mcp-hosted-file",
         "content": "model safe",

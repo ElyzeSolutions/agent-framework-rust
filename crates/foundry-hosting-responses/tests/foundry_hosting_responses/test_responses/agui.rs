@@ -84,7 +84,7 @@ impl Screen {
         let agent = ChatAgent::builder(client).options(options).build().unwrap();
         let store = Arc::new(MemorySnapshots::new());
         let shared: Arc<dyn SnapshotStore> = Arc::<MemorySnapshots>::clone(&store);
-        let agent = AgUiAgent::with_options(agent, settings.shared_snapshots(shared));
+        let agent = AgUiAgent::with_options(agent, settings.snapshots(shared));
         Self {
             way,
             far,

@@ -104,7 +104,11 @@ pub(super) async fn one_call(
     let (ended, status) = run_call(&scope, executable, &track.progress).await;
     let abort = match &ended.after {
         After::Abort(error) => Some(error.clone()),
-        _ => None,
+        After::End => {
+            scope.context.control.mark_ending();
+            None
+        }
+        After::Next => None,
     };
     let kept = setup.keep_result(&call, &ended);
     track.end(ended);

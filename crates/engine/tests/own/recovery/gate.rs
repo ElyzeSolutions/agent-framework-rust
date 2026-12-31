@@ -208,6 +208,25 @@ async fn a_change_reaches_each_save_of_the_same_answer() {
     assert_eq!(*saved.lock().unwrap(), ["clean", "clean"]);
 }
 
+/// One save has the whole answer, and another one a part of it. The refused text must not stay in the part.
+#[tokio::test]
+async fn a_part_does_not_keep_what_the_whole_answer_lost() {
+    let gate = SaveGate::new();
+    let mut held = gate.hold().unwrap();
+    let seen = vec![Message::assistant("private"), Message::assistant("public")];
+    let part = HeldAnswer::new(seen[..1].to_vec());
+    let whole = HeldAnswer::new(seen.clone());
+    for answer in [&part, &whole] {
+        let save = std::future::ready(Ok(()));
+        gate.save_answer(answer.clone(), save).await.unwrap();
+    }
+    held.release_changed(&seen, seen[1..].to_vec())
+        .await
+        .unwrap();
+    assert_eq!(whole.messages(), seen[1..]);
+    assert_eq!(part.messages(), []);
+}
+
 #[tokio::test]
 async fn a_gate_inside_of_another_one_waits_for_both() {
     let outer = SaveGate::new();

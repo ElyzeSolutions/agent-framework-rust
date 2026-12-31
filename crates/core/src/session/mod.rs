@@ -14,6 +14,7 @@ use agent_framework_types::{Error, ErrorKind, JsonMap, Result};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
+use crate::Owner;
 use state::State;
 pub use state::StateValue;
 
@@ -33,6 +34,7 @@ struct Inner {
     id: String,
     data: Mutex<Data>,
     is_busy: AtomicBool,
+    owner: Owner,
 }
 
 #[derive(Default)]
@@ -73,6 +75,7 @@ impl Session {
             id,
             data: Mutex::new(data),
             is_busy: AtomicBool::new(false),
+            owner: Owner::new(),
         }))
     }
 
@@ -183,6 +186,12 @@ impl Session {
     #[must_use]
     pub fn revision(&self) -> u64 {
         self.lock().state.revision()
+    }
+
+    /// To whom the session belongs, for a host that serves several people. It is not in the JSON form.
+    #[must_use]
+    pub fn owner(&self) -> &Owner {
+        &self.0.owner
     }
 
     /// What a store wrote about its copy of this session, for example the version that it loaded. `place` names the copy.

@@ -357,3 +357,11 @@ async fn a_session_has_one_run_at_a_time() {
     whole(&agent, within(&session, "third")).await;
     assert!(session.begin_run().is_ok());
 }
+
+#[tokio::test]
+async fn middleware_that_has_no_place_gives_one_warning() {
+    let remote = Remote::default();
+    remote.answer(vec![says("m-1", "One").into()]);
+    remote.answer(vec![says("m-2", "Two").into()]);
+    agent_framework_testkit::check_left_out(&remote.agent().await, &Session::new()).await;
+}

@@ -86,8 +86,35 @@ async fn a_text_beside_a_result_of_the_host_leaves_a_valid_conversation() {
     let host = Tool::declaration("host", "", json!({"type": "object"}));
     let calls = vec![call("h1", "host"), call("l1", "local")];
     let reply = |request: &Content| answer_to(request, "host result").unwrap();
+    goes_on(&[local.clone(), host.clone()], calls.clone(), reply).await;
+    assert_eq!(local.call_count(), 8);
+    let local = gives("local", "ok").immediate();
     goes_on(&[local.clone(), host], calls, reply).await;
     assert_eq!(local.call_count(), 8);
+}
+
+/// The usual tool waits for the host. An immediate one runs, and the caller sees its result before the host answers.
+#[tokio::test]
+async fn an_immediate_tool_does_not_wait_for_the_host() {
+    let host = Tool::declaration("host", "", json!({"type": "object"}));
+    for is_immediate in [false, true] {
+        let local = gives("local", "ok");
+        let local = if is_immediate {
+            local.immediate()
+        } else {
+            local
+        };
+        let calls = vec![call("h1", "host"), call("l1", "local")];
+        let client = FakeClient::new([answer(calls), say("done")]);
+        let agent = FakeAgent::new(&client, &[local.clone(), host.clone()]);
+        let played = agent.play("go", &Session::new(), true).await;
+        let messages = played.response().messages.iter();
+        let mut contents = messages.flat_map(|message| &message.contents);
+        let has_result = contents.any(|content| content.as_function_result().is_some());
+        assert_eq!(has_result, is_immediate);
+        assert_eq!(local.call_count(), u32::from(is_immediate));
+        assert_eq!(client.calls(), 1);
+    }
 }
 
 /// The service has no streams, so the model could not answer after the tool. The person can still go on with a whole answer.

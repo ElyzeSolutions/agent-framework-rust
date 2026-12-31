@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "The test gives a session or an executor of a class that says itself what is equal. In Rust both are fixed types, and a mark in them says whose they are."
+tests = [
+    "ag-ui/tests/ag_ui/test_workflow_scope_ownership.py::test_shared_workflow_with_an_unhashable_session_serves_only_the_first_authorization_scope",
+    "ag-ui/tests/ag_ui/test_workflow_scope_ownership.py::test_shared_workflow_with_an_unhashable_executor_serves_only_the_first_authorization_scope",
+    "ag-ui/tests/ag_ui/test_workflow_scope_ownership.py::test_claim_binds_an_agent_executor_subclass_that_is_unhashable",
+]

@@ -5,7 +5,8 @@ use http::header::{AUTHORIZATION, HeaderName};
 use http::{HeaderMap, HeaderValue};
 
 use crate::{
-    BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest, TransportResponse,
+    BoxFuture, SocketAnswer, Transport, TransportError, TransportErrorKind, TransportRequest,
+    TransportResponse,
 };
 
 /// Gives the bearer token for each request. Keep a token until it is old, so that this is fast.
@@ -84,31 +85,44 @@ impl Login {
     }
 }
 
+impl Login {
+    async fn sign(
+        &self,
+        mut request: TransportRequest,
+    ) -> Result<TransportRequest, TransportError> {
+        let mut headers = self.headers.clone();
+        headers.extend(std::mem::take(&mut request.headers));
+        if let Some((place, key)) = &self.key
+            && !place.names().iter().any(|name| headers.contains_key(name))
+        {
+            let key = key.token().await;
+            let key = key.map_err(|error| failed("there is no access token").with_source(error))?;
+            let value = match place {
+                Place::Bearer => secret_header(&format!("Bearer {key}"))?,
+                Place::Headers(_) => secret_header(&key)?,
+            };
+            for name in place.names() {
+                headers.insert(name, value.clone());
+            }
+        }
+        request.headers = headers;
+        Ok(request)
+    }
+}
+
 impl Transport for Login {
     fn send(
         &self,
-        mut request: TransportRequest,
+        request: TransportRequest,
     ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
-        Box::pin(async move {
-            let mut headers = self.headers.clone();
-            headers.extend(std::mem::take(&mut request.headers));
-            if let Some((place, key)) = &self.key
-                && !place.names().iter().any(|name| headers.contains_key(name))
-            {
-                let key = key.token().await;
-                let key =
-                    key.map_err(|error| failed("there is no access token").with_source(error))?;
-                let value = match place {
-                    Place::Bearer => secret_header(&format!("Bearer {key}"))?,
-                    Place::Headers(_) => secret_header(&key)?,
-                };
-                for name in place.names() {
-                    headers.insert(name, value.clone());
-                }
-            }
-            request.headers = headers;
-            self.inner.send(request).await
-        })
+        Box::pin(async move { self.inner.send(self.sign(request).await?).await })
+    }
+
+    fn connect(
+        &self,
+        request: TransportRequest,
+    ) -> BoxFuture<'_, Result<SocketAnswer, TransportError>> {
+        Box::pin(async move { self.inner.connect(self.sign(request).await?).await })
     }
 
     fn server_address(&self) -> Option<&str> {

@@ -45,7 +45,8 @@ reads the source, so it does not see a test that a macro writes. It accepts `#[t
 Two tests of Microsoft with the same Rust name are an error. A Rust test that does not come from Microsoft lives in a target with
 another name. The tool does not look at it.
 
-An ignored test needs a reason: `#[ignore = "reason"]`. It counts as open, because it proves nothing.
+An ignored test needs a reason: `#[ignore = "reason"]`. It counts as open, because it proves nothing. With saved results it counts
+as written when it ran, for example with `cargo test -- --include-ignored` on a machine with the database that it needs.
 
 A test below `#[cfg(...)]`, or with `#[cfg_attr(..., ignore = "reason")]`, counts as conditional: the source does not show if it
 runs. With saved results it counts as written when it ran. `#[cfg(test)]` is no condition.
@@ -110,6 +111,15 @@ names the word, and it stands above the line or inside of it.
 
 An attribute `#[instrument]` needs `skip_all`, and it has neither `err` nor `ret`: they write arguments, errors and results.
 
+## Agents around agents
+
+Most functions of the trait `Agent` have a default. A type that wraps an agent and forgets one hides the answer of the inner agent, and the
+compiler says nothing. So `check` finds each `impl Agent` below `crates/*/src` that holds an agent or calls the same function of something
+else, and names every function of the trait that is not there. A new function of the trait counts at once.
+
+`check` sees only that the function is there. `agent_framework_testkit::check_passes_on` proves that it gives the answer of the inner agent:
+call it in a test of each type that can wrap any agent.
+
 ## The report
 
 ```bash
@@ -127,6 +137,23 @@ Save both outputs of `cargo test`, because the names of the test targets are in 
 `--results`, because only results prove that a test ran.
 
 The numbers are not reliable while `check` finds a problem. The report says so on standard error, in Markdown and in JSON.
+
+## Take a new version of Microsoft
+
+```bash
+cargo run -p parity -- news
+```
+
+It asks the repositories in `sources.toml` for their newest version and shows in Markdown which tests are new or gone, and which
+packages are new. It fails when there is news. The workflow `Upstream` does this each week and writes one issue.
+
+1. Set `tag` and `revision` in `sources.toml`, and write a new package into `packages` or into a comment.
+2. Update the lists, as below.
+3. Run `check`. It shows each answer in `exclusions/` and `dotnet/` that has no test any more.
+4. Run `report --list` and port the open tests.
+5. Change the revision in `NOTICE`.
+
+A project without versions has a branch as its `tag`. `revision` always decides what we compare with.
 
 ## Update the lists
 

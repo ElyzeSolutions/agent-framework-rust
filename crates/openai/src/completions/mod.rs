@@ -36,8 +36,8 @@ use tools::Functions;
 
 /// The settings of the Chat Completions API.
 static COMPLETIONS: Api = Api {
-    openai_models: ["OPENAI_CHAT_COMPLETION_MODEL", "OPENAI_MODEL"],
-    azure_models: ["AZURE_OPENAI_CHAT_COMPLETION_MODEL", "AZURE_OPENAI_MODEL"],
+    openai_models: &["OPENAI_CHAT_COMPLETION_MODEL", "OPENAI_MODEL"],
+    azure_models: &["AZURE_OPENAI_CHAT_COMPLETION_MODEL", "AZURE_OPENAI_MODEL"],
     azure_version: "2024-12-01-preview",
     by_deployment: true,
 };

@@ -163,40 +163,46 @@ impl Run<'_> {
         let has_input = !answers.messages.is_empty() || answers.decisions.is_empty();
         let stop = request.stop.clone();
         let turn = self.prepare(request, &answers).await?;
-        // Copilot goes on with the questions that wait. When there is none, it starts clean.
-        let goes_on = !answers.decisions.is_empty();
-        let (resumes, client) = (conversation.map(|id| (id, goes_on)), connection);
-        let mut line = self.open(&turn, resumes, client, locks, stop).await?;
-        let message = has_input.then(|| self.message(&turn));
+        let played = async {
+            // Copilot goes on with the questions that wait. When there is none, it starts clean.
+            let goes_on = !answers.decisions.is_empty();
+            let (resumes, client) = (conversation.map(|id| (id, goes_on)), connection);
+            let mut line = self.open(&turn, resumes, client, locks, stop).await?;
+            let message = has_input.then(|| self.message(&turn));
 
-        let mut work = Work {
-            session: &self.session,
-            out: self.is_streamed.then_some(self.out),
-            answer: Answer::new(
-                &self.agent.info,
-                self.is_streamed,
-                self.settings.schema.is_some(),
-            ),
-            watch: Watch::new(answers.left),
-        };
-        let all = work.all(&mut line, answers.decisions, message);
-        if self.is_streamed {
-            all.await?;
-        } else {
-            let limit = self.settings.timeout;
-            let late = |_| {
-                let text = format!(
-                    "GitHub Copilot request failed: no answer after {} seconds",
-                    limit.as_secs_f64()
-                );
-                Error::new(ErrorKind::TimedOut, text)
+            let mut work = Work {
+                session: &self.session,
+                out: self.is_streamed.then_some(self.out),
+                answer: Answer::new(
+                    &self.agent.info,
+                    self.is_streamed,
+                    self.settings.schema.is_some(),
+                ),
+                watch: Watch::new(answers.left),
             };
-            tokio::time::timeout(limit, all).await.map_err(late)??;
-        }
-        // The next run of this conversation waits until the providers have saved this one.
-        let _locks = line.open.close().await;
-        let turn = turn.finish(work.answer.finish()?);
-        finish_run(&self.agent.providers, turn).await
+            let all = work.all(&mut line, answers.decisions, message);
+            if self.is_streamed {
+                all.await?;
+            } else {
+                let limit = self.settings.timeout;
+                let late = |_| {
+                    let text = format!(
+                        "GitHub Copilot request failed: no answer after {} seconds",
+                        limit.as_secs_f64()
+                    );
+                    Error::new(ErrorKind::TimedOut, text)
+                };
+                tokio::time::timeout(limit, all).await.map_err(late)??;
+            }
+            // The next run of this conversation waits until the providers have saved this one.
+            let locks = line.open.close().await;
+            Ok((work.answer.finish()?, locks))
+        };
+        let (answer, _locks) = match played.await {
+            Ok((answer, locks)) => (Ok(answer), Some(locks)),
+            Err(error) => (Err(error), None),
+        };
+        finish_run(&self.agent.providers, turn, answer).await
     }
 
     /// Runs the providers.

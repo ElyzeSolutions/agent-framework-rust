@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "The test checks how a Python sample names its keys in Redis and its task hub, not a part of the library."
+tests = [
+  "durabletask/tests/test_sample_deployment_boundaries.py::test_factory_separates_hubs_for_the_same_session",
+  "durabletask/tests/test_sample_deployment_boundaries.py::test_namespace_cannot_be_confused_with_a_session_suffix",
+  "durabletask/tests/test_sample_deployment_boundaries.py::test_factory_restores_the_same_keys_without_rereading_taskhub",
+  "durabletask/tests/test_sample_deployment_boundaries.py::test_worker_and_registration_share_the_resolved_hub",
+  "durabletask/tests/test_sample_deployment_boundaries.py::test_worker_entrypoint_keeps_the_resolved_hub_during_setup",
+  "durabletask/tests/test_sample_deployment_boundaries.py::test_combined_entrypoint_uses_one_hub_for_worker_history_and_client",
+  "durabletask/tests/test_sample_deployment_boundaries.py::test_plain_provider_keeps_generic_default_and_supports_explicit_prefix",
+]

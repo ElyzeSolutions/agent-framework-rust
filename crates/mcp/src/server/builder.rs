@@ -211,6 +211,26 @@ impl McpServerBuilder {
         self
     }
 
+    /// The same as [`force_values`](Self::force_values) for one argument, with a value that is the same in each call. A value of the run
+    /// with this name does not count.
+    pub fn force_value(
+        mut self,
+        name: impl Into<String>,
+        value: impl Into<serde_json::Value>,
+    ) -> Self {
+        let name = name.into();
+        let rules = &mut self.settings.arguments;
+        rules.fixed.insert(name.clone(), value.into());
+        rules.forced.insert(name);
+        self
+    }
+
+    /// The names of [`force_values`](Self::force_values) and [`force_value`](Self::force_value), in order. A tool gets a value for each
+    /// one that it declares.
+    pub fn forced_values(&self) -> impl Iterator<Item = &str> {
+        self.settings.arguments.forced_names()
+    }
+
     /// Lets the server ask for messages of a model.
     pub fn sampling(mut self, sampling: Sampling) -> Self {
         self.settings.sampling = Some(sampling);

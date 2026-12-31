@@ -80,7 +80,7 @@ impl Endpoint<ChatContext> for ModelEnd<'_> {
             let client = Arc::clone(&self.setup.client);
             let mut reply = if self.setup.config.observes_requests {
                 // Compaction is done, so the telemetry shows what the service really gets.
-                ObservedClient::from_shared(client).respond(request)
+                ObservedClient::new(client).respond(request)
             } else {
                 client.respond(request)
             };

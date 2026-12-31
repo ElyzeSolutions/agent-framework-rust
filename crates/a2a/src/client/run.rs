@@ -58,17 +58,20 @@ pub(super) async fn run(
         tasks: HashMap::new(),
         questions: HashSet::new(),
     };
-    let mut joiner = AgentResponseJoiner::new();
     let can_stream = is_streamed && agent.can_stream;
-    let mut items = Items::open(&agent.client, call, can_stream, background).await?;
-    while let Some(item) = items.next(&agent.client).await? {
-        for update in answer.read(item)? {
-            joiner.push(update.clone())?;
-            out.send(update).await;
+    let played = async {
+        let mut joiner = AgentResponseJoiner::new();
+        let mut items = Items::open(&agent.client, call, can_stream, background).await?;
+        while let Some(item) = items.next(&agent.client).await? {
+            for update in answer.read(item)? {
+                joiner.push(update.clone())?;
+                out.send(update).await;
+            }
         }
-    }
-    let turn = turn.finish(joiner.finish()?);
-    finish_run(providers, turn).await
+        joiner.finish()
+    };
+    let end = played.await;
+    finish_run(providers, turn, end).await
 }
 
 /// The call of a run, and what stands for the id of a question that has none.

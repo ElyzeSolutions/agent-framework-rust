@@ -257,6 +257,7 @@ impl Answer {
         self.events.truncate(held.events);
     }
 
+    #[cfg(feature = "testkit")]
     pub(crate) fn id(&self) -> &str {
         &self.head.id
     }

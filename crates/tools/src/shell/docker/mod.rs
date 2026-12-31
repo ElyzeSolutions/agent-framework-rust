@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
-use agent_framework_core::{BoxFuture, Tool};
+use agent_framework_core::{BoxFuture, StateId, Tool};
 use tokio::time::timeout;
 use uuid::Uuid;
 
@@ -52,6 +52,8 @@ pub struct DockerShellTool {
     lifecycle: tokio::sync::Mutex<()>,
     state: Mutex<State>,
     removal: Removal,
+    /// Names what a session keeps between two commands.
+    memory: StateId,
 }
 
 #[derive(Debug, Default)]
@@ -88,6 +90,7 @@ impl DockerShellTool {
             lifecycle: tokio::sync::Mutex::default(),
             state: Mutex::default(),
             removal: Removal::default(),
+            memory: StateId::new(),
         })
     }
 
@@ -281,6 +284,13 @@ impl DockerShellTool {
 }
 
 impl ShellExecutor for DockerShellTool {
+    fn state_ids(&self) -> Vec<StateId> {
+        match self.options.mode {
+            ShellMode::Persistent => vec![self.memory.clone()],
+            ShellMode::Stateless => Vec::new(),
+        }
+    }
+
     /// Always a shell of Linux, also on Windows.
     fn family(&self) -> ShellFamily {
         ShellFamily::Posix

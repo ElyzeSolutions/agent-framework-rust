@@ -1,5 +1,6 @@
 //! The fake model server: it plays the scripted answers and records each request.
 
+mod endless;
 mod http;
 mod mcp;
 mod script;
@@ -12,6 +13,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+pub use endless::{Answers, EndlessServer, Served};
 pub use script::Script;
 use script::{Played, Shared};
 
@@ -142,6 +144,7 @@ fn answer_connection(mut connection: TcpStream, shared: &Shared) {
             status,
             &answer_headers(None),
             &json!({}),
+            http::After::Close,
         ));
         return;
     }
@@ -152,6 +155,7 @@ fn answer_connection(mut connection: TcpStream, shared: &Shared) {
             status,
             &answer_headers(None),
             &body,
+            http::After::Close,
         ));
         return;
     }
@@ -168,6 +172,7 @@ fn answer_connection(mut connection: TcpStream, shared: &Shared) {
             400,
             &answer_headers(None),
             &body,
+            http::After::Close,
         ));
         return;
     };
@@ -190,7 +195,13 @@ fn play_whole(connection: &mut TcpStream, shared: &Shared, played: &Played, requ
     if played.answer.break_after_events.is_some() {
         drop(http::send_half(connection, status, &headers, &body));
     } else {
-        drop(http::send(connection, status, &headers, &body));
+        drop(http::send(
+            connection,
+            status,
+            &headers,
+            &body,
+            http::After::Close,
+        ));
     }
 }
 
@@ -199,7 +210,13 @@ fn play_stream(connection: &mut TcpStream, shared: &Shared, played: &Played, req
     let events = match wire::stream(&played.answer, played.number, request) {
         Ok(events) => events,
         Err((status, body)) => {
-            drop(http::send(connection, status, &headers, &body));
+            drop(http::send(
+                connection,
+                status,
+                &headers,
+                &body,
+                http::After::Close,
+            ));
             return;
         }
     };

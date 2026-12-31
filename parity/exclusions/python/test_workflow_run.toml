@@ -1,0 +1,66 @@
+[[exclude]]
+reason = "Python has an old name `data` for an output in the middle. The Rust workflow has only the new one."
+tests = [
+    "ag-ui/tests/ag_ui/test_workflow_run.py::test_workflow_run_maps_data_alias_text_to_reasoning_events",
+]
+
+[[exclude]]
+reason = "Python takes any object with a method `run` as a workflow. In Rust the type says what a workflow has."
+tests = [
+    "ag-ui/tests/ag_ui/test_workflow_run.py::test_workflow_run_drops_fwd_kwargs_when_run_lacks_param",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestPendingRequestEvents::test_no_runner_context",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestPendingRequestEvents::test_runner_context_missing_get_pending",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestPendingRequestEvents::test_get_pending_returns_non_dict",
+]
+
+[[exclude]]
+reason = "Python calls the helper with an object of the program. In Rust an answer is always the JSON of a client."
+tests = [
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestCoerceContent::test_already_content",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestCoerceMessageContent::test_already_content_object",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestCoerceMessage::test_already_message",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestCoerceResponseForRequest::test_unknown_type_match",
+]
+
+[[exclude]]
+reason = "Each request of a Rust workflow has a type for its answer, and the type `Any` has its own test."
+tests = [
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestCoerceResponseForRequest::test_response_type_none",
+]
+
+[[exclude]]
+reason = "No code of the Python package calls this helper any more. The strict reader took its place, and it has its own tests."
+tests = [
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestSinglePendingResponseFromValue::test_missing_request_id",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestSinglePendingResponseFromValue::test_multiple_pending_returns_empty",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestCoerceResponsesForPendingRequests::test_failed_coercion_skipped",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestCoerceResponsesForPendingRequests::test_unknown_request_id_preserved",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestCoerceResponsesForPendingRequests::test_empty_responses",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestLatestUserText::test_only_assistant_messages",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestLatestUserText::test_user_with_non_text_content",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestLatestUserText::test_user_with_empty_text",
+]
+
+[[exclude]]
+reason = "A role in Rust is one type. Python can have a text or an enum there."
+tests = [
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestMessageRoleValue::test_string_role",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestMessageRoleValue::test_enum_role",
+]
+
+[[exclude]]
+reason = "Python reads the fields of an unknown object. In Rust an own event always has its data, and a failure always has its details."
+tests = [
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestCustomEventValue::test_event_without_data",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestDetailsMessage::test_none_details",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestDetailsMessage::test_details_with_empty_message",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestDetailsMessage::test_details_without_message",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestDetailsCode::test_none_details",
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestDetailsCode::test_details_without_error_type",
+]
+
+[[exclude]]
+reason = "No message of the protocol has the result of a call and a decision at the same time."
+tests = [
+    "ag-ui/tests/ag_ui/test_workflow_run.py::TestExtractResponsesFromMessages::test_mixed_result_and_approval_same_message",
+]

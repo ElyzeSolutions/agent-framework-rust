@@ -54,6 +54,8 @@ pub(crate) struct Run {
     pub(crate) contract: Arc<Contract>,
     /// The program opened the session, and it closes it. Then the run has no event for its start and its end.
     pub(crate) is_host_owned: bool,
+    /// The saves that wait for `output`.
+    pub(crate) gate: SaveGate,
     /// The gate of a check around the hooks. The saves of each model call wait for it too.
     pub(crate) outer_gate: Option<SaveGate>,
 }

@@ -133,3 +133,12 @@ async fn a_program_that_keeps_the_mode_is_not_used_again() {
         assert_eq!(count.count(), 1, "{end:?}");
     }
 }
+
+#[tokio::test]
+async fn middleware_that_has_no_place_gives_one_warning() {
+    let turns = [turn("One.", "s-1"), turn("Two.", "s-1")];
+    let fake = FakeClaude::default().then(Script::new(turns));
+    let client = fake.client();
+    agent_framework_testkit::check_left_out(&agent_of(&fake, &client), &Session::new()).await;
+    client.disconnect().await;
+}

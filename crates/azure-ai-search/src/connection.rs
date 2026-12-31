@@ -3,7 +3,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use agent_framework_transport::{BearerToken, HttpTransport, Transport, secret_header};
+use agent_framework_transport::{BearerToken, Login, Transport, open, secret_header};
 use agent_framework_types::{Error, ErrorKind, Result};
 use agent_framework_vectors::store::http::{Call, CallError, JsonService, Reply};
 use http::{HeaderMap, HeaderName, HeaderValue, Method};
@@ -52,7 +52,7 @@ fn wrong(text: &str) -> Error {
     Error::new(ErrorKind::InvalidValue, text)
 }
 
-fn address(settings: &AzureSearchSettings) -> Result<HttpTransport> {
+fn address(settings: &AzureSearchSettings) -> Result<Arc<dyn Transport>> {
     let missing = || {
         Error::new(
             ErrorKind::SettingNotFound,
@@ -66,7 +66,7 @@ fn address(settings: &AzureSearchSettings) -> Result<HttpTransport> {
     if !endpoint.starts_with("https://") && !endpoint.starts_with("http://") {
         return Err(wrong("The endpoint of Azure AI Search is not a URL."));
     }
-    HttpTransport::new(endpoint)
+    open(endpoint, None)
         .map_err(|error| wrong("The Azure AI Search service cannot be used.").with_source(error))
 }
 
@@ -89,7 +89,7 @@ impl SearchConnection {
                 .with_source(error)
         })?;
         let headers = HeaderMap::from_iter([(HeaderName::from_static("api-key"), key)]);
-        Ok(Self::over(transport.with_headers(headers)))
+        Ok(Self::over(Login::new(transport, headers)))
     }
 
     /// Connects with tokens of Microsoft Entra for the scope [`SEARCH_SCOPE`]. A key in the settings is not used. It sends nothing yet.
@@ -101,7 +101,8 @@ impl SearchConnection {
         settings: &AzureSearchSettings,
         token: impl BearerToken + 'static,
     ) -> Result<Self> {
-        Ok(Self::over(address(settings)?.with_token(token)))
+        let login = Login::new(address(settings)?, HeaderMap::new());
+        Ok(Self::over(login.with_token(Arc::new(token))))
     }
 
     /// Uses a transport of the program. It knows the address and the credential.

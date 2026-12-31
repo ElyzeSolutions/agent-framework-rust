@@ -16,3 +16,8 @@ pub use list::{Change, MessageList};
 pub use marks::{GroupKind, GroupMark, Marks};
 pub use tokens::{CharacterEstimate, Tokenizer};
 pub use transcript::Transcript;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

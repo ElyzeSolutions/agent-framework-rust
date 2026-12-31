@@ -84,6 +84,7 @@ impl Orchestrator {
     pub(super) fn executor(self, id: &str) -> Result<Executor> {
         let build = Executor::builder(id)
             .kind("MagenticOrchestrator")
+            .holds_agents(self.manager.get().agents())
             .keep("magentic", &self.memory);
         let one = Arc::new(self);
         let (saved, restored) = (Arc::clone(&one), Arc::clone(&one));

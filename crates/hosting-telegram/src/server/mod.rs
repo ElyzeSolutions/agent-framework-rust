@@ -3,7 +3,6 @@
 mod answer;
 mod builder;
 mod origin;
-mod queue;
 mod seen;
 #[cfg(feature = "axum")]
 mod web;
@@ -15,7 +14,7 @@ use std::time::Duration;
 
 use agent_framework_core::types::Result;
 use agent_framework_core::{Secret, StopToken};
-use agent_framework_hosting::{AgentState, HostError, HostResult};
+use agent_framework_hosting::{AgentState, HostError, HostResult, Seats};
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 use tokio::sync::{Semaphore, oneshot};
@@ -28,7 +27,6 @@ pub use seen::{RecentUpdates, SeenUpdates};
 use crate::TelegramBot;
 use answer::Reply;
 use builder::CommandRule;
-use queue::Queue;
 
 /// The header in which Telegram sends the secret of a webhook.
 pub const SECRET_HEADER: &str = "x-telegram-bot-api-secret-token";
@@ -77,7 +75,8 @@ struct Site {
     /// One for each run.
     places: Arc<Semaphore>,
     runs: u32,
-    queue: Queue,
+    /// The messages of each person.
+    people: Seats,
     stop: StopToken,
 }
 
@@ -151,10 +150,11 @@ impl TelegramServer {
         let place = places.try_acquire_owned();
         let place = place.map_err(|_| HostError::busy("The bot has too much work now."))?;
         let key = site.key(&origin).map_err(|error| hidden(&error))?;
-        let Some(waiting) = site.queue.enter(&key, site.limits.waiting) else {
-            tracing::warn!(
-                "a message was ignored, because its conversation has too many open ones"
-            );
+        let person = origin
+            .person(site.bot.id())
+            .map_err(|error| hidden(&error))?;
+        let Some(waiting) = site.people.take(&person) else {
+            tracing::warn!("a message was ignored, because its person has too many open ones");
             return Ok(());
         };
         let (told, hears) = oneshot::channel();

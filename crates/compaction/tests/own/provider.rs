@@ -1,13 +1,16 @@
 //! The history that a session stores.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
-use agent_framework_compaction::{CompactionProvider, SlidingWindowStrategy};
+use agent_framework_compaction::{
+    CompactionProvider, SlidingWindowStrategy, SummarizationStrategy,
+};
 use agent_framework_core::transcript::MessageList;
 use agent_framework_core::types::{AgentResponse, ErrorKind, Message, Result};
 use agent_framework_core::{BoxFuture, CompactionStrategy, ContextProvider, Session, Turn};
 use serde_json::{Value, json};
 
+use crate::client::FakeClient;
 use crate::logs::logs_of;
 
 /// Changes the session while it works, as a second run can do it, and then works like a window.
@@ -205,4 +208,42 @@ async fn a_summary_names_its_first_originals_also_after_two_steps() {
     assert_eq!(first(&turn), ("note".to_owned(), Some(Vec::new())));
     digest(&mut turn, "compaction-4", "all", true).await;
     assert_eq!(first(&turn), ("all".to_owned(), Some(Vec::new())));
+}
+
+/// The summaries that a listener hears of after a run, each one with the texts of the messages that it takes the place of.
+async fn heard(session: &Session) -> Vec<(String, Vec<String>)> {
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&heard);
+    let mut turn = Turn::default();
+    turn.session = session.clone();
+    turn.on_stored_summary(move |_, summary, originals| {
+        let originals = originals.iter().map(|one| one.text()).collect();
+        seen.lock().unwrap().push((summary.text(), originals));
+        Ok(())
+    });
+    let strategy = SummarizationStrategy::new(FakeClient::saying("digest"));
+    let strategy = strategy.with_target_count(1).unwrap().with_threshold(0);
+    let provider = CompactionProvider::new().with_after(Arc::new(strategy));
+    let turn = turn.finish(AgentResponse::default());
+    provider.after_run(&turn).await.unwrap();
+    heard.lock().unwrap().clone()
+}
+
+/// Somebody else can write into a store that a message is a summary of others. Nobody hears of it.
+#[tokio::test]
+async fn only_a_new_summary_is_told() {
+    let session = session();
+    let told = heard(&session).await;
+    let [(summary, originals)] = &told[..] else {
+        panic!("not one summary: {told:?}");
+    };
+    assert!(summary.contains("digest"), "{summary}");
+    assert_eq!(originals, &["a"]);
+    // The next run finds this summary in the store, with all its marks.
+    let told = heard(&session).await;
+    assert!(
+        told.iter()
+            .all(|(_, originals)| !originals.contains(&"a".to_owned())),
+        "{told:?}"
+    );
 }

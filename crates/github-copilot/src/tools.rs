@@ -3,10 +3,8 @@
 use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 
-use agent_framework_core::types::{
-    Content, ContentKind, Error, ErrorKind, FunctionCall, JsonMap, Result,
-};
-use agent_framework_core::{Tool, ToolError, ToolRunner};
+use agent_framework_core::types::{Content, ContentKind, Error, ErrorKind, JsonMap, Result};
+use agent_framework_core::{ApprovalQuestion, Tool, ToolError, ToolRunner};
 use async_trait::async_trait;
 use copilot_sdk::tool::{ToolHandler, try_tool_parameters};
 use copilot_sdk::{SessionId, ToolInvocation, ToolResult, ToolResultExpanded};
@@ -134,12 +132,9 @@ impl OwnTool {
             }
             Guard::Callback(callback) => callback,
         };
-        let call = FunctionCall::new(
-            format!("af-copilot-approval::{name}"),
-            name,
-            arguments.clone(),
-        );
-        let answer = AssertUnwindSafe(async { callback(call).await })
+        let id = format!("af-copilot-approval::{name}");
+        let question = ApprovalQuestion::new(self.tool.spec(), id, arguments.clone());
+        let answer = AssertUnwindSafe(async { callback(question).await })
             .catch_unwind()
             .await;
         if !matches!(answer, Ok(Ok(_))) {

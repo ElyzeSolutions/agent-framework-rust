@@ -1,7 +1,9 @@
-//! The log lines of the local shell. They never have the command, its output or the reason of the policy in them.
+//! The log lines of the local shell. They never have the command, its output or the reason of the policy in them, and a
+//! folder that the model chose only when the process allows private data.
 
 use std::time::Duration;
 
+use agent_framework_core::telemetry::log_private;
 use tracing::Level;
 
 use crate::shell::{ShellDecision, ShellError, ShellResult};
@@ -23,6 +25,8 @@ pub(super) struct Execution {
     pub(super) enabled: bool,
     /// Where the command started, when that is sure.
     pub(super) workdir: Option<String>,
+    /// The folder in which the program starts commands. The model chooses each other one with `cd`, and its name can say something.
+    pub(super) start: Option<String>,
     finished: bool,
 }
 
@@ -31,6 +35,7 @@ impl Execution {
         Self {
             enabled: tracing::enabled!(target: TARGET, Level::INFO),
             workdir: None,
+            start: None,
             finished: false,
         }
     }
@@ -52,7 +57,15 @@ impl Execution {
         }
         let error_type = result.err().flatten().map(ShellError::name);
         let result = result.ok();
-        // Safe in a log: `map` gives numbers, and `workdir` is a folder that the program chose.
+        let workdir = self.workdir.as_ref().map(|workdir| {
+            let shown = log_private(workdir);
+            if self.is_start(workdir) {
+                shown.shown_when(true)
+            } else {
+                shown
+            }
+        });
+        // Safe in a log: `map` gives numbers, and `workdir` is the folder of the program or a `log_private`.
         tracing::info!(
             target: TARGET,
             outcome,
@@ -60,9 +73,20 @@ impl Execution {
             timed_out = result.is_some_and(|result| result.timed_out),
             duration_ms = result.map(|result| milliseconds(result.duration)),
             error_type,
-            workdir = self.workdir.as_deref(),
+            workdir = workdir.map(tracing::field::display),
             "shell.execution"
         );
+    }
+}
+
+impl Execution {
+    /// A shell can write the path of the same folder in another way.
+    fn is_start(&self, workdir: &str) -> bool {
+        let real = |path: &str| std::fs::canonicalize(path).ok();
+        let start = self.start.as_deref();
+        start.is_some_and(|start| {
+            start == workdir || real(start).is_some_and(|start| real(workdir) == Some(start))
+        })
     }
 }
 

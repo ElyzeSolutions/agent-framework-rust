@@ -13,7 +13,7 @@ async fn main() -> Result<()> {
 }
 
 async fn ask(client: Arc<dyn ChatClient>) -> Result<String> {
-    let agent = ChatAgent::builder_with(client)
+    let agent = ChatAgent::builder(client)
         .name("HelloAgent")
         .instructions("You are a friendly assistant. Keep your answers brief.")
         .build()?;

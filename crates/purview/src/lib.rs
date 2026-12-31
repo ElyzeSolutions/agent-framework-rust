@@ -44,3 +44,8 @@ pub use middleware::{PurviewChatPolicyMiddleware, PurviewPolicyMiddleware};
 pub use processor::{PolicyCheck, PurviewProcessor, Verdict};
 pub use settings::{PurviewAppLocation, PurviewLocationType, PurviewSettings};
 pub use token::TokenInfo;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

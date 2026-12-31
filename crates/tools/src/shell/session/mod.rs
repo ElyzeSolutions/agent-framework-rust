@@ -27,7 +27,8 @@ use live::Live;
 
 pub use feed::{SessionOutput, Stream};
 pub use output::{CommandOutput, parse_status};
-pub use script::{Dialect, command_script, dialect_script};
+use script::dialect_script;
+pub use script::{Dialect, command_script};
 
 /// The files that a shell reads at its start run before the first answer.
 const DIALECT_TIME: Duration = Duration::from_secs(30);

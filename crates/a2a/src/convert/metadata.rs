@@ -31,8 +31,14 @@ pub(crate) fn properties(metadata: JsonMap) -> Option<JsonMap> {
     Some(properties)
 }
 
+/// The open properties of a message of a caller.
+#[cfg(feature = "server")]
+pub(crate) fn message_properties(metadata: &Wire) -> JsonMap {
+    properties(joined([metadata])).unwrap_or_default()
+}
+
 /// Metadata for the protocol. An empty object is left out.
-pub(super) fn to_wire(metadata: &JsonMap) -> Wire {
+pub(crate) fn to_wire(metadata: &JsonMap) -> Wire {
     let all = metadata.iter();
     let all: HashMap<_, _> = all
         .map(|(key, value)| (key.clone(), value.clone()))

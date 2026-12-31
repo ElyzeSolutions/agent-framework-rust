@@ -1,6 +1,7 @@
 //! The own address of an agent, and the user of a session.
 
-use agent_framework_core::{AgentExt as _, Session};
+use agent_framework_agent::SessionHistory;
+use agent_framework_core::{Agent as _, AgentExt as _, History, Session};
 use agent_framework_foundry::agent::{AgentEndpoint, HostedSession, USER_IDENTITY_KEY};
 use agent_framework_foundry::tools::{OpenApi, OpenApiLogin};
 use agent_framework_testkit::Logs;
@@ -153,4 +154,15 @@ fn an_api_can_have_each_login() {
         auth(OpenApiLogin::ManagedIdentity("api://a".to_owned())),
         json!({"type": "managed_identity", "security_scheme": {"audience": "api://a"}})
     );
+}
+
+/// A host asks for them, and it must not let a screen write the state of a provider.
+#[test]
+fn a_host_finds_the_keys_of_the_inner_agent() {
+    let client = Script::new([]).client();
+    let agent = client
+        .as_agent(|agent| agent.provider(History::new(SessionHistory::new())))
+        .unwrap();
+    assert_eq!(agent.provider_keys(), ["in_memory"]);
+    assert_eq!(agent.history_keys(), ["in_memory"]);
 }

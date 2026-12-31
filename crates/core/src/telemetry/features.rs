@@ -68,6 +68,12 @@ features! {
     MISTRAL = 60, "mistral";
     /// A client of Ollama sent a request.
     OLLAMA = 61, "ollama";
+    /// An agent of Claude Code ran.
+    CLAUDE = 62, "claude";
+    /// An agent of Copilot Studio ran.
+    COPILOTSTUDIO = 63, "copilotstudio";
+    /// An agent of GitHub Copilot ran.
+    GITHUB_COPILOT = 64, "github_copilot";
     /// A store in Azure Cosmos DB was used.
     AZURE_COSMOS = 66, "azure_cosmos";
     /// The provider of Azure Content Understanding took part in a run.
@@ -76,6 +82,8 @@ features! {
     MEM0 = 69, "mem0";
     /// The client of Microsoft Purview was used.
     PURVIEW = 70, "purview";
+    /// An agent answered a screen through AG-UI.
+    AG_UI = 72, "ag_ui";
     /// A shell tool ran a command.
     TOOLS_SHELL = 79, "tools.shell";
     /// The memory in Azure Cosmos DB took part in a run.

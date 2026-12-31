@@ -1,6 +1,7 @@
 //! `test_orchestration_intermediate_vs_terminal.py`
 
 mod concurrent;
+mod group_chat;
 mod sequential;
 mod validation;
 

@@ -4,4 +4,5 @@
 #[path = "../common/mod.rs"]
 mod common;
 mod concurrent;
+mod group_chat;
 mod sequential;

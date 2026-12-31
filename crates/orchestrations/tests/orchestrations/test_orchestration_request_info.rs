@@ -5,8 +5,8 @@ use std::sync::Arc;
 use agent_framework_core::Agent;
 use agent_framework_core::types::{Message, Role};
 use agent_framework_orchestrations::{
-    AgentApproval, AgentRequestInfoResponse, ConcurrentBuilder, ParticipantName, SequentialBuilder,
-    request_info_executor,
+    AgentApproval, AgentRequestInfoResponse, ConcurrentBuilder, GroupChatBuilder, ParticipantName,
+    SequentialBuilder, request_info_executor,
 };
 use agent_framework_testkit::ScriptedAgent;
 use agent_framework_workflows::{
@@ -15,6 +15,7 @@ use agent_framework_workflows::{
 };
 
 use crate::common::{done, echo};
+use crate::test_group_chat::each_once;
 
 fn named(name: &str) -> Arc<dyn Agent> {
     echo(name)
@@ -247,9 +248,11 @@ mod test_request_info_filter_validation {
         let agents = [named("drafter"), named("publisher")];
         let sequential = SequentialBuilder::new(&agents);
         let concurrent = ConcurrentBuilder::new(&agents);
+        let chat = GroupChatBuilder::new(&agents).select(each_once);
         vec![
             sequential.with_request_info_for([agent]).build(),
             concurrent.with_request_info_for([agent]).build(),
+            chat.with_request_info_for([agent]).build(),
         ]
     }
 

@@ -5,6 +5,7 @@
 mod common;
 mod helpers;
 mod test_concurrent;
+mod test_group_chat;
 mod test_orchestration_intermediate_vs_terminal;
 mod test_orchestration_request_info;
 mod test_sequential;

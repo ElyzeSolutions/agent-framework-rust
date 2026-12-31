@@ -2,6 +2,7 @@
 //!
 //! - [`SequentialBuilder`]: the agents work one after the other on the same conversation.
 //! - [`ConcurrentBuilder`]: the agents work at the same time, and an aggregator joins their answers.
+//! - [`GroupChatBuilder`]: the agents talk with each other, and an orchestrator says who speaks next.
 //!
 //! Each builder takes agents and own executors as [`Participant`]s and gives a normal
 //! [`Workflow`](agent_framework_workflows::Workflow): it can stream, stop, save checkpoints, ask a person, and be an agent itself.
@@ -23,15 +24,29 @@
 
 mod approval;
 mod concurrent;
+mod conversation;
+mod fences;
+mod group_chat;
 mod input;
 mod participant;
 mod sequential;
 mod settings;
+mod team;
 
 pub use approval::{AgentApproval, AgentRequestInfoResponse, request_info_executor};
 pub use concurrent::ConcurrentBuilder;
+pub use conversation::clean_conversation;
+pub use fences::fence_bodies;
+pub use group_chat::{
+    AgentManager, AgentOrchestrationOutput, GroupChatBuilder, GroupChatDecision, GroupChatManager,
+    GroupChatState, RoundRobinManager,
+};
 pub use participant::{Participant, ParticipantName};
 pub use sequential::SequentialBuilder;
+pub use team::{
+    GROUP_CHAT_EVENT, GroupChatEvent, GroupChatParticipantMessage, GroupChatRequestMessage,
+    GroupChatResponseMessage, TeamMember,
+};
 
 use agent_framework_core::types::{Error, ErrorKind};
 

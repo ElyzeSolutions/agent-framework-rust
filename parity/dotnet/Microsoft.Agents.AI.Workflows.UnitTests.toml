@@ -81,6 +81,17 @@ new = [
   "ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::Test_ConcurrentWorkflowBuilder_WithDescriptionPropagatesToWorkflow",
   "SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_AgentsRunInOrderAsync",
   "SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_WithDescriptionPropagatesToWorkflow",
+  # group chat
+  "GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::BuildGroupChat_AgentsRunInOrderAsync",
+  "GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::GroupChatManager_MaximumIterationCount_Invalid_Throws",
+  "GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::BuildGroupChat_BroadcastsDeltaAndTargetsTurnTokenToSpeakerOnlyAsync",
+  "GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::BuildGroupChat_UpdateHistoryAsync_FiltersBroadcastPayloadAsync",
+  "GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::BuildGroupChat_CheckpointResumeMidConversation_PreservesIterationCursorAndBroadcastExclusionAsync",
+  "RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_Reset_ResetsIterationCountAndAgentIndexAsync",
+  "RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_RestoreWithoutCheckpoint_DefaultsToZeroStateAsync",
+  "GroupChatOrchestrationTests.cs::GroupChatOrchestrationTests::GroupChat_ToolApproval_JsonCheckpointResume_PreservesFunctionCallContentAndInvokesToolAsync",
+  "GroupChatOrchestrationTests.cs::GroupChatOrchestrationTests::GroupChat_ToolApproval_Response_ConversationContinuesAsync",
+  "GroupChatOrchestrationTests.cs::GroupChatOrchestrationTests::GroupChat_FunctionCall_ExternallyResolved_ConversationContinuesAsync",
 ]
 
 # The behavior of these tests is already covered by a Python test.
@@ -250,6 +261,17 @@ new = [
 "SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_DesignationForNonParticipantThrows" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_participant_output_config_validation"
 "SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::Test_SequentialWorkflowBuilder_WithNamePropagatesToWorkflow" = "orchestrations/tests/test_sequential.py::test_sequential_builder_uses_stable_default_and_custom_name"
 "SequentialWorkflowBuilderTests.cs::SequentialWorkflowBuilderTests::AsAgentForwarding::Test_SequentialWorkflowBuilder_AsAgent_OnlyTerminalDesignationSurfacesAsync" = "orchestrations/tests/test_sequential.py::test_sequential_as_agent_returns_only_last_agent_response"
+# group chat
+"GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::BuildGroupChat_WithNameAndDescription_SetsWorkflowNameAndDescription" = "orchestrations/tests/test_group_chat.py::test_group_chat_builder_uses_stable_default_and_custom_name"
+"GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::BuildGroupChat_WithNameOnly_SetsWorkflowName" = "orchestrations/tests/test_group_chat.py::test_group_chat_builder_uses_stable_default_and_custom_name"
+"GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::BuildGroupChat_WithoutNameOrDescription_DefaultsToNull" = "orchestrations/tests/test_group_chat.py::test_group_chat_builder_uses_stable_default_and_custom_name"
+"GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::Test_GroupChatWorkflowBuilder_DefaultDesignationsMatchSpec" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_group_chat_default_only_orchestrator_is_output"
+"GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::Test_GroupChatWorkflowBuilder_ExplicitDesignationsReplaceDefaults" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_group_chat_intermediate_output_from_surface_as_intermediate"
+"GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::Test_GroupChatWorkflowBuilder_DesignationForNonParticipantThrows" = "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_participant_output_config_validation"
+"RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_ShouldTerminate_DefaultBehaviorTerminatesAtMaxIterationsAsync" = "orchestrations/tests/test_group_chat.py::TestGroupChatWorkflow::test_max_rounds_enforcement"
+"RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_ShouldTerminate_CustomFuncTerminatesEarlyAsync" = "orchestrations/tests/test_group_chat.py::TestGroupChatWorkflow::test_termination_condition_halts_conversation"
+"RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_ShouldTerminate_CustomFuncDoesNotTerminateWhenNotMetAsync" = "orchestrations/tests/test_group_chat.py::TestGroupChatWorkflow::test_termination_condition_halts_conversation"
+"RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_Constructor_ThrowsOnEmptyAgents" = "orchestrations/tests/test_group_chat.py::TestGroupChatBuilder::test_empty_participants_raises_error"
 
 [[skip]]
 reason = "C# only: the test gives a null argument or an empty list. The Rust compiler refuses the first one, and `test_source_edge_group_invalid_number_of_targets` and `test_switch_case_edge_group_invalid_number_of_cases` cover the second one."
@@ -772,4 +794,27 @@ tests = [
 reason = "In .NET a chosen output replaces the output of the aggregator. In Python the aggregator of a concurrent team always gives an output, and `test_concurrent_output_from_designates_workflow_output_participants` checks it."
 tests = [
   "ConcurrentWorkflowBuilderTests.cs::ConcurrentWorkflowBuilderTests::AsAgentForwarding::Test_ConcurrentWorkflowBuilder_AsAgent_OnlyTerminalDesignationSurfacesAsync",
+]
+
+[[skip]]
+reason = "The behavior is a part of `BuildGroupChat_AgentsRunInOrderAsync` and `BuildGroupChat_CheckpointResumeMidConversation_PreservesIterationCursorAndBroadcastExclusionAsync`, which use the manager in a whole chat."
+tests = [
+  "RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_SelectNextAgent_CyclesInOrderAsync",
+  "RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_SelectNextAgent_WrapsAroundAsync",
+  "RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_CheckpointRoundTrip_PreservesIterationCountAndCursorAsync",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_GroupChatManagerState_JsonRoundtrip",
+  "JsonSerializationTests.cs::JsonSerializationTests::Test_RoundRobinGroupChatManagerState_JsonRoundtrip",
+]
+
+[[skip]]
+reason = "C# only: a null argument. The Rust compiler refuses it."
+tests = [
+  "GroupChatWorkflowBuilderTests.cs::GroupChatWorkflowBuilderTests::BuildGroupChat_InvalidArguments_Throws",
+  "RoundRobinGroupChatManagerTests.cs::RoundRobinGroupChatManagerTests::RoundRobinGroupChat_Constructor_ThrowsOnNullAgents",
+]
+
+[[skip]]
+reason = "In .NET a manager and its host write into the same place, so the keys need a prefix. In Rust the state of the manager is one value in the state of the orchestrator."
+tests = [
+  "GroupChatCheckpointContextTests.cs::GroupChatCheckpointContextTests::ManagerState_InitializesAndClearsWithoutChangingHostStateAsync",
 ]

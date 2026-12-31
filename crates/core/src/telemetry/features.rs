@@ -48,6 +48,8 @@ features! {
     ORCHESTRATION_SEQUENTIAL = 32, "orchestration.sequential";
     /// A concurrent orchestration was built.
     ORCHESTRATION_CONCURRENT = 33, "orchestration.concurrent";
+    /// A group chat was built.
+    ORCHESTRATION_GROUP_CHAT = 34, "orchestration.group_chat";
     /// A client of `OpenAI` or Azure `OpenAI` sent a request.
     OPENAI = 56, "openai";
     /// A client of Anthropic sent a request.

@@ -136,3 +136,10 @@ debug = "line-tables-only"
 # Its tests cut megabytes of text.
 [profile.dev.package.agent-framework-rust-blocks]
 opt-level = 2
+
+# The tests play thousands of conversations with compaction. These two small crates do most of that work.
+[profile.dev.package.agent-framework-rust-compaction]
+opt-level = 2
+
+[profile.dev.package.agent-framework-rust-transcript]
+opt-level = 2

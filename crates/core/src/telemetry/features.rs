@@ -64,6 +64,8 @@ features! {
     FOUNDRY_EMBEDDING = 51, "foundry.embedding";
     /// Microsoft Foundry evaluated answers.
     FOUNDRY_EVALS = 52, "foundry.evals";
+    /// A program connected to a toolbox of Microsoft Foundry.
+    FOUNDRY_TOOLBOX = 53, "foundry.toolbox";
     /// A client of `OpenAI` or Azure `OpenAI` sent a request.
     OPENAI = 56, "openai";
     /// A client of Anthropic sent a request.

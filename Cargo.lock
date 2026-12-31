@@ -467,7 +467,9 @@ dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-evaluation",
+ "agent-framework-rust-mcp",
  "agent-framework-rust-openai",
+ "agent-framework-rust-skills",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
  "agent-framework-rust-workflows",
@@ -480,7 +482,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
- "uuid",
 ]
 
 [[package]]
@@ -908,6 +909,7 @@ dependencies = [
  "reqwest",
  "serde_json",
  "tokio",
+ "uuid",
 ]
 
 [[package]]

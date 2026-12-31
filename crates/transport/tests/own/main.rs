@@ -1,6 +1,8 @@
 //! What `Debug` shows of a request and of an answer.
 #![cfg(test)]
 
+mod form;
+
 use agent_framework_transport::{Body, TransportRequest, TransportResponse};
 use http::header::{AUTHORIZATION, SET_COOKIE};
 use http::{HeaderMap, HeaderValue, Method, StatusCode};

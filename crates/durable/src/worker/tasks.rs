@@ -1,0 +1,103 @@
+//! The names that a worker knows, with their code.
+
+use std::fmt;
+use std::sync::Arc;
+
+use agent_framework_core::types::{Error, ErrorKind, Result};
+use durabletask::task_registry::{Orchestration, TaskRegistry};
+use serde_json::Value;
+
+use super::{ActivityHandler, EntityHandler};
+use crate::sdk_gaps::{async_handlers, names};
+
+/// The names that a worker knows, with their code. Names are compared without case.
+#[derive(Default)]
+pub struct Tasks(TaskRegistry);
+
+impl Tasks {
+    /// No names.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds the code of an entity.
+    ///
+    /// # Errors
+    /// The name is empty, has an `@`, or is there already.
+    pub fn entity(&mut self, name: &str, handler: impl EntityHandler + 'static) -> Result<()> {
+        let added = self
+            .0
+            .add_entity(name, Some(async_handlers::entity(Arc::new(handler))));
+        added.map_err(|_| refused("entity", name))
+    }
+
+    /// Adds the code of a step. An empty version is for calls without a version.
+    ///
+    /// # Errors
+    /// The name is empty, or the name with this version is there already.
+    pub fn activity(
+        &mut self,
+        name: &str,
+        version: &str,
+        handler: impl ActivityHandler + 'static,
+    ) -> Result<()> {
+        let handler = async_handlers::activity(Arc::new(handler));
+        let added = self.0.add_activity(name, version, Some(handler));
+        added.map_err(|_| refused("activity", name))
+    }
+
+    /// Adds the code of an orchestration, with the names of all steps that it calls.
+    ///
+    /// The code runs again from its start after each step. So it reads no clock, no random value, no file and no network, and it gives
+    /// an error of the context back at once.
+    ///
+    /// # Errors
+    /// The name is empty, or the name with this version is there already.
+    pub fn orchestration(
+        &mut self,
+        name: &str,
+        version: &str,
+        activities: impl IntoIterator<Item = String>,
+        code: impl Fn(&mut Orchestration<'_, '_>, Value) -> anyhow::Result<Value>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Result<()> {
+        // A second registration must not keep its names for ever.
+        if self.0.has_orchestrator(name, version) || name.is_empty() {
+            return Err(refused("orchestration", name));
+        }
+        let activities = names::for_ever(activities);
+        let code = async_handlers::orchestration(code);
+        let added = self
+            .0
+            .add_orchestrator(name, version, activities, Some(code));
+        added.map_err(|_| refused("orchestration", name))
+    }
+
+    pub(crate) const fn registry(&self) -> &TaskRegistry {
+        &self.0
+    }
+}
+
+impl fmt::Debug for Tasks {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let names = self.0.snapshot();
+        let of = |list: &[durabletask::task_registry::Registration]| -> Vec<String> {
+            list.iter().map(|one| one.name.clone()).collect()
+        };
+        f.debug_struct("Tasks")
+            .field("entities", &names.entities)
+            .field("activities", &of(&names.activities))
+            .field("orchestrations", &of(&names.orchestrators))
+            .finish()
+    }
+}
+
+fn refused(kind: &str, name: &str) -> Error {
+    Error::new(
+        ErrorKind::InvalidValue,
+        format!("The {kind} '{name}' has a wrong name, or it is there already."),
+    )
+}

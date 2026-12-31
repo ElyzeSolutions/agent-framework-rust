@@ -4,18 +4,31 @@
 //! - [`DurableSession`]: a session that knows its address.
 //! - [`RunRequest`]: what a caller sends to a durable agent.
 //! - [`state`]: what the program saves for one conversation.
+//! - [`Backend`]: the scheduler, or [`MemoryHub`] inside of this process.
+//! - [`Journal`]: notes about a turn that is not finished, so that no finished step runs again.
+//! - [`worker`]: the program that does the work.
 //! - [`names`]: the names that the scheduler knows. They stay the same after a restart.
 
+pub mod backend;
+pub mod journal;
 pub mod names;
 mod request;
+mod sdk_gaps;
 mod session;
 pub mod state;
 mod time;
+pub mod worker;
 
+pub use backend::{Backend, MemoryHub, Scheduler};
+pub use journal::{FileJournal, Journal, MemoryJournal};
 pub use names::{AddressVersion, AgentSessionId};
 pub use request::RunRequest;
 pub use session::DurableSession;
 pub use state::{SavedState, SessionState};
+pub use worker::{RunningWorker, Tasks, Worker};
+
+/// The SDK of the scheduler, for its types in this interface.
+pub use durabletask;
 
 use agent_framework_core::types::{Error, ErrorKind};
 

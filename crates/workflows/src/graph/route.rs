@@ -61,6 +61,28 @@ impl Condition {
         }
     }
 
+    /// True for each message that a handler for this type can take.
+    #[must_use]
+    pub fn takes<T: WorkflowData>() -> Self {
+        Self::on_type::<T>("is", true)
+    }
+
+    /// True for each message that a handler for this type cannot take.
+    #[must_use]
+    pub fn refuses<T: WorkflowData>() -> Self {
+        Self::on_type::<T>("is not", false)
+    }
+
+    fn on_type<T: WorkflowData>(word: &str, wanted: bool) -> Self {
+        let test = move |data: DataValue| -> BoxFuture<'static, Result<bool>> {
+            Box::pin(std::future::ready(Ok(data.is::<T>() == wanted)))
+        };
+        Self {
+            name: format!("{word} {}", T::data_type()).into(),
+            test: Arc::new(test),
+        }
+    }
+
     /// The name.
     #[must_use]
     pub fn name(&self) -> &str {
@@ -123,6 +145,18 @@ impl Selection {
                 let text = format!("Selection '{own_name}' reads {wanted}, not {found}");
                 let error = Error::new(ErrorKind::InvalidType, text);
                 Box::pin(std::future::ready(Err(error)))
+            }),
+        }
+    }
+
+    /// All targets when the condition is true, and no target when it is false.
+    #[must_use]
+    pub fn all_when(condition: Condition) -> Self {
+        Self {
+            name: Arc::clone(&condition.name),
+            choose: Arc::new(move |data, targets| {
+                let answer = (condition.test)(data);
+                Box::pin(async move { Ok(if answer.await? { targets } else { Vec::new() }) })
             }),
         }
     }

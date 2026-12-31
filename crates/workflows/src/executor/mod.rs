@@ -1,5 +1,6 @@
 //! Executors: the nodes of a workflow.
 
+mod aggregate;
 mod build;
 mod context;
 mod handler;

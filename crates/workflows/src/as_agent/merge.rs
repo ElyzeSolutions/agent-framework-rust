@@ -119,6 +119,9 @@ impl WorkflowAgent {
 
 fn add(answer: &mut AgentResponse, response: AgentResponse) {
     answer.messages.extend(response.messages);
+    if response.finish_reason.is_some() {
+        answer.finish_reason = response.finish_reason;
+    }
     if let Some(usage) = &response.usage_details {
         let total = answer.usage_details.get_or_insert_default();
         total.add_tracked(usage, &mut answer.unmeasured_usage_counts);

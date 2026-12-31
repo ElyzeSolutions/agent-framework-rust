@@ -339,3 +339,22 @@ async fn the_newest_messages_never_start_with_a_result_without_its_call() {
     store.save(&session, &messages).await.unwrap();
     assert_eq!(store.count(&session).await.unwrap(), 4);
 }
+
+#[tokio::test(start_paused = true)]
+#[ignore = "finding 1"]
+async fn changed_tail_after_lost_ack_is_not_discarded() {
+    let fake = Fake::new();
+    let session = Session::with_id("s1");
+    fake.trouble(Seen::is_batch, Trouble::LostAnswer);
+    fake.trouble(
+        |seen| seen.is_query() && seen.query().contains("c.id = @id"),
+        Trouble::Status(403, vec![]),
+    );
+    let first = [Message::user("status"), Message::assistant("pending")];
+    store(&fake).save(&session, &first).await.unwrap_err();
+    assert_eq!(stored(&fake).await, ["status", "pending"]);
+
+    let next = [Message::user("status"), Message::assistant("complete")];
+    second(&fake).save(&session, &next).await.unwrap();
+    assert_eq!(stored(&fake).await.last().unwrap(), "complete");
+}

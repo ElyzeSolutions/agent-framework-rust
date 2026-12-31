@@ -22,25 +22,37 @@
 //! **Trust.** A server is a stranger. Its texts and hints go to the model or to the program, but they decide nothing: approval,
 //! allowed names and limits come from the settings. Only arguments that a tool declares go to the server.
 //!
+//! **Questions.** A server can ask the person something. It gets a no, except when the program takes such questions with
+//! [`McpServerBuilder::elicitation`].
+//!
 //! **Sign-in.** [`Credentials`] gives the headers of the person before each call. They never go into a session, a span or a log. A
-//! sign-in that ended is [`McpError::SignInNeeded`] in the chain of causes of the error.
+//! sign-in that ended is [`McpError::SignInNeeded`] in the chain of causes of the error. With the feature `oauth`, the module `oauth` has the
+//! complete sign-in of a person at the authorization server of an MCP server.
 //!
 //! **Logs.** The SDK below, the crate `rmcp`, writes each whole message at the level `trace`: arguments, results and errors. Keep that
 //! level off for the target `rmcp` where the log must not have private data.
 
 mod approval;
 mod arguments;
+mod challenge;
+mod completion;
 mod credentials;
+mod elicitation;
 mod error;
 mod guard;
 mod link;
 mod names;
+#[cfg(feature = "oauth")]
+pub mod oauth;
 mod on_demand;
+mod progress;
 mod questions;
 mod remote;
 mod result;
 mod sampling;
+mod schema_check;
 mod sdk;
+mod secrets;
 mod server;
 #[cfg(feature = "skills")]
 mod skills;
@@ -50,7 +62,13 @@ mod trace;
 
 pub use approval::{Approval, ApprovalLists};
 pub use arguments::ExtraArguments;
+pub use challenge::{Refusal, RefusalKind};
+pub use completion::{Completion, CompletionRequest, CompletionTarget};
 pub use credentials::{CallHeaders, Credentials};
+pub use elicitation::{
+    Elicitation, ElicitationAddress, ElicitationAnswer, ElicitationHandler, ElicitationRequest,
+    ElicitationWants,
+};
 pub use error::McpError;
 pub use guard::{ServerAnswer, ServerGuard};
 pub use link::{
@@ -58,8 +76,11 @@ pub use link::{
     NamedRequest, Notice, SharedHeaders, Target,
 };
 pub use names::{normalize_name, prefixed_name};
+pub use progress::CallProgress;
 pub use remote::{RemoteKind, RemoteTool};
-pub use result::{HOST_PAYLOAD, ResultContent, SECURITY_META, prompt_text, tool_contents};
+pub use result::{
+    FailedResult, HOST_PAYLOAD, ResultContent, SECURITY_META, prompt_text, tool_contents,
+};
 pub use sampling::{Sampling, SamplingApproval, message_blocks};
 pub use sdk::ServerCommand;
 pub use server::{McpServer, McpServerBuilder, OnDemand};

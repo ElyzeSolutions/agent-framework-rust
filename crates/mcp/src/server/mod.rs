@@ -8,9 +8,12 @@ mod connection;
 mod discovery;
 mod given;
 mod handle;
+mod host;
 mod open;
+mod pauses;
 mod pool;
 mod settings;
+mod sign_in;
 mod source;
 mod watch;
 
@@ -21,6 +24,9 @@ pub(crate) use body::until_stopped;
 pub use builder::McpServerBuilder;
 pub(crate) use catalog::{Entry, keys};
 pub use handle::McpServer;
+pub(crate) use host::Host;
+#[cfg(feature = "skills")]
+pub(crate) use pauses::Pauses;
 pub use settings::OnDemand;
 
 use crate::link::McpConnector;

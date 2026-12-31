@@ -4,6 +4,12 @@ Code of a model in small virtual machines of Hyperlight: the tool `execute_code`
 memory. The program brings the machine as a `SandboxRuntime`, or the feature `wasm` does: [how to build and test
 it](https://github.com/ElyzeSolutions/agent-framework-rust/blob/main/docs/hyperlight.md). Without a machine, the code does not run.
 
+> **Known problems in `wasmtime`.** The feature `wasm` brings versions of `wasmtime` with known security problems. On your computer, version
+> 44.0.3 only sends the HTTP requests of the code. Inside of the virtual machine, version 36.0.18 runs the guest. A version of
+> `hyperlight-sandbox` after 0.10.0 can end this, but on 31 December 2026 there is none. Until then, do not run code of strangers with this
+> feature, unless you accept these problems. [More about
+> them](https://github.com/ElyzeSolutions/agent-framework-rust/blob/main/docs/hyperlight.md#the-known-problems)
+
 ```rust,no_run
 use std::sync::Arc;
 

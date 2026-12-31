@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::JsonMap;
 use agent_framework_mcp::{
-    LinkFacts, LinkSetup, ListWatch, McpConnector, McpError, McpHost, McpLink, McpRequest,
-    McpServer, McpServerBuilder, Notice, Target,
+    CallProgress, LinkFacts, LinkSetup, ListWatch, McpConnector, McpError, McpHost, McpLink,
+    McpRequest, McpServer, McpServerBuilder, Notice, Target,
 };
 use http::HeaderMap;
 use serde_json::{Value, json};
@@ -44,6 +44,7 @@ struct State {
     setups: Mutex<Vec<LinkSetup>>,
     watch_errors: Mutex<VecDeque<McpError>>,
     watches: Mutex<Vec<mpsc::UnboundedSender<Notice>>>,
+    progress: Mutex<Vec<CallProgress>>,
     /// What happened, in order: connect, watch, watch closed, closed.
     log: Mutex<Vec<String>>,
 }
@@ -225,6 +226,16 @@ impl FakeServer {
         self.0.log.lock().unwrap().clone()
     }
 
+    /// Who listens to the newest call that has a listener.
+    pub fn listener(&self) -> CallProgress {
+        let listeners = self.0.progress.lock().unwrap();
+        listeners.last().expect("nobody listens").clone()
+    }
+
+    pub fn count_listeners(&self) -> usize {
+        self.0.progress.lock().unwrap().len()
+    }
+
     fn write(&self, line: impl Into<String>) {
         self.0.log.lock().unwrap().push(line.into());
     }
@@ -344,6 +355,7 @@ impl McpConnector for FakeServer {
             let error = self.0.connect_errors.lock().unwrap().pop_front();
             if let Some(error) = error {
                 self.write("connect failed");
+                self.0.setups.lock().unwrap().push(setup);
                 return Err(error);
             }
             let link: Arc<dyn McpLink> = self.open(setup);
@@ -388,6 +400,15 @@ impl McpLink for FakeLink {
             }
             answer.map(object)
         })
+    }
+
+    fn request_with_progress(
+        &self,
+        request: McpRequest,
+        progress: CallProgress,
+    ) -> BoxFuture<'_, Result<JsonMap, McpError>> {
+        self.server.0.progress.lock().unwrap().push(progress);
+        self.request(request)
     }
 
     fn watch(&self) -> BoxFuture<'_, Result<Box<dyn ListWatch>, McpError>> {

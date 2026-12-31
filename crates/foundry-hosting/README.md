@@ -16,6 +16,11 @@ async fn serve(protocol: impl Protocol) -> Result<()> {
 
 - `reqwest`: the ready way to reach the state store of the service. On by default.
 
+## Logs
+
+The library `rmcp` writes whole messages of the servers behind a toolbox at the level `trace`, and some at `debug`: arguments, results, and
+links with a code for a sign-in. Keep the target `rmcp` at `info` in production, for example with `RUST_LOG=debug,rmcp=info`.
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

@@ -74,7 +74,7 @@ async fn a_released_process_goes_on() {
 #[tokio::test]
 async fn a_program_that_starts_others_all_the_time_ends() {
     let folder = tempdir().unwrap();
-    let script = "trap '' TERM; for i in $(seq 300); do sh -c 'trap \"\" TERM; echo $$ >> all; sleep 30' & \
+    let script = "trap '' TERM; i=0; while [ $i -lt 300 ]; do i=$((i + 1)); sh -c 'trap \"\" TERM; echo $$ >> all; sleep 30' & \
                   sleep 0.02; done";
     let process = start(script, folder.path());
     let file = folder.path().join("all");
@@ -108,7 +108,7 @@ async fn output_during_a_kill_does_not_block_it() {
     let folder = tempdir().unwrap();
     // The answer to the request to end is larger than a pipe.
     let script = "trap 'head -c 300000 /dev/zero | tr \"\\0\" x; exit 5' TERM; \
-                  echo ready; for i in $(seq 200); do sleep 0.05; done";
+                  echo ready; i=0; while [ $i -lt 200 ]; do i=$((i + 1)); sleep 0.05; done";
     let options = StatelessOptions {
         workdir: Some(folder.path().to_owned()),
         timeout: Some(Duration::from_millis(300)),

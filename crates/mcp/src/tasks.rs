@@ -9,8 +9,8 @@ use serde_json::Value;
 
 use crate::McpError;
 use crate::error::wrong_setting;
-use crate::link::{McpHost, McpLink, McpRequest, in_time};
-use crate::questions;
+use crate::link::{McpLink, McpRequest};
+use crate::questions::Asker;
 
 /// The time between two polls when the server names none.
 const DEFAULT_INTERVAL: i64 = 1000;
@@ -102,10 +102,14 @@ impl TaskOptions {
     }
 }
 
-/// The id of a task, when the result says that the server runs the call as one.
+/// True when the result says that the server runs the call as a task.
+pub(crate) fn is_task(result: &JsonMap) -> bool {
+    result.get("resultType").and_then(Value::as_str) == Some("task")
+}
+
+/// The id of the task that the server started.
 pub(crate) fn created(result: &JsonMap) -> Option<&str> {
-    let is_task = result.get("resultType").and_then(Value::as_str) == Some("task");
-    result.get("taskId").filter(|_| is_task)?.as_str()
+    result.get("taskId")?.as_str()
 }
 
 /// Cancels the task on the server when nobody waits for it any more.
@@ -141,14 +145,13 @@ impl Drop for RemoteTask<'_> {
 
 /// Asks until the task ends. The first poll comes at once.
 ///
-/// Each request has the time limit `limit`, and all together have the one of the options: a server can say `working` for ever.
+/// Each request has the time limit of `asker`, and all together have the one of the options: a server can say `working` for ever.
 pub(crate) async fn follow(
     link: &Arc<dyn McpLink>,
-    host: &dyn McpHost,
+    asker: Asker<'_>,
     options: &TaskOptions,
     created: &JsonMap,
     id: &str,
-    limit: Option<Duration>,
 ) -> Result<JsonMap, McpError> {
     let mut task = RemoteTask {
         link,
@@ -158,7 +161,7 @@ pub(crate) async fn follow(
         has_failed: false,
     };
     let longest = options.max_time;
-    let work = poll(&mut task, host, created, limit);
+    let work = poll(&mut task, asker, created);
     let result = tokio::time::timeout(longest, work).await;
     let result = result.unwrap_or(Err(McpError::TaskTimedOut(longest)));
     task.has_failed = result.is_err();
@@ -167,14 +170,18 @@ pub(crate) async fn follow(
 
 async fn poll(
     task: &mut RemoteTask<'_>,
-    host: &dyn McpHost,
+    asker: Asker<'_>,
     created: &JsonMap,
-    limit: Option<Duration>,
 ) -> Result<JsonMap, McpError> {
     let id = task.id;
     let options = task.options;
     let link = task.link;
-    let send = |request| in_time(limit, link.request(request));
+    let send = |request| {
+        asker
+            .host
+            .pauses
+            .in_time(asker.limit, link.request(request))
+    };
     let (low, high) = options.range();
     let mut interval = interval(created).unwrap_or(DEFAULT_INTERVAL.clamp(low, high));
     let mut asked: HashSet<String> = HashSet::new();
@@ -238,7 +245,7 @@ async fn poll(
                 }
                 stuck = 0;
                 asked.extend(questions.keys().cloned());
-                let responses = questions::answer(host, questions).await?;
+                let responses = asker.answer(questions).await?;
                 let id = id.to_owned();
                 send(McpRequest::UpdateTask { id, responses }).await?;
             }

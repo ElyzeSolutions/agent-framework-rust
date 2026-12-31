@@ -8,6 +8,7 @@ mod endpoint;
 mod forced_arguments;
 mod ids;
 mod limits;
+mod notes;
 mod outside;
 mod owner;
 mod results;
@@ -16,4 +17,5 @@ mod runs;
 #[expect(dead_code, unused_imports, reason = "the other tests use more of it")]
 mod support;
 mod trust;
+mod turns;
 mod workflows;

@@ -6,12 +6,15 @@ use std::sync::Arc;
 use agent_framework_transcript::{MessageList, Tokenizer};
 use agent_framework_types::{Content, Error, Result};
 
+use crate::decision::{
+    DecisionClient, DecisionClientInfo, DecisionOptions, DecisionRequest, DecisionResponse,
+};
 use crate::embedding::{EmbeddingClient, EmbeddingClientInfo, EmbeddingOptions, Embeddings};
 use crate::{
     Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatClient, ChatOptions, ChatRequest,
     ChatStream, ClientInfo, CompactionContext, CompactionStrategy, ContextProvider, FinishedTurn,
-    History, OwnState, PreparedCompaction, RunRequest, Session, StateId, Tool, ToolSource, Turn,
-    Values,
+    History, HostNote, OwnState, PreparedCompaction, RunRequest, Session, StateId, Tool,
+    ToolSource, Turn, Values,
 };
 
 /// Puts a value into an `Arc`. An `Arc` of the wanted type stays the same one and gets no second one around it.
@@ -114,6 +117,10 @@ macro_rules! pass_on {
             fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
                 (**self).service_keeps(options)
             }
+
+            fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+                (**self).note(session, note)
+            }
         }
 
         #[deny(clippy::missing_trait_methods)]
@@ -140,6 +147,10 @@ macro_rules! pass_on {
                 error: &'a Error,
             ) -> BoxFuture<'a, ()> {
                 (**self).run_failed(turn, error)
+            }
+
+            fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+                (**self).note(session, note)
             }
 
             fn once_per_turn(&self) -> bool {
@@ -232,6 +243,21 @@ macro_rules! pass_on {
             }
 
             fn info(&self) -> EmbeddingClientInfo {
+                (**self).info()
+            }
+        }
+
+        #[deny(clippy::missing_trait_methods)]
+        impl<T: DecisionClient + ?Sized> DecisionClient for $pointer<T> {
+            fn decide<'a>(
+                &'a self,
+                request: &'a DecisionRequest,
+                options: &'a DecisionOptions,
+            ) -> BoxFuture<'a, Result<DecisionResponse>> {
+                (**self).decide(request, options)
+            }
+
+            fn info(&self) -> DecisionClientInfo {
                 (**self).info()
             }
         }

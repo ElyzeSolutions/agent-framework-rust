@@ -14,12 +14,20 @@ use super::open::failed;
 use super::settings::{Settings, ToolsFor};
 use crate::arguments::META;
 use crate::link::{McpRequest, NamedRequest, in_time};
+use crate::questions::{Asker, Run};
 use crate::result::{
-    Budget, HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, label_of, limit_text,
-    prompt_text, take_host_properties, tool_contents,
+    Budget, FailedResult, HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, label_of,
+    limit_text, prompt_text, take_host_properties, tool_contents,
 };
 use crate::trace::Subject;
-use crate::{Approval, McpError, RemoteKind, RemoteTool, arguments, questions, tasks};
+use crate::{
+    Approval, Completion, CompletionRequest, McpError, RemoteKind, RemoteTool, arguments,
+    questions, tasks,
+};
+
+/// What a person must know about the error of [`may_need_old_task`].
+const OLD_TASK: &str = " (A server with protocol 2025-11-25 answers so when the tool runs only as a task of that protocol. This client \
+                        cannot start such a task.)";
 
 /// The result of a tool as the server gave it.
 pub(crate) struct Called(JsonMap);
@@ -45,7 +53,7 @@ impl Called {
         {
             keep(key, value);
         }
-        contents(settings, &result)
+        contents(settings, result)
     }
 
     pub(crate) fn into_json(self) -> JsonMap {
@@ -54,20 +62,21 @@ impl Called {
 
     /// The contents for a program that calls the tool itself.
     pub(crate) fn into_plain_contents(self, settings: &Settings) -> Result<Vec<Content>> {
-        contents(settings, &self.0)
+        contents(settings, self.0)
     }
 }
 
-fn contents(settings: &Settings, result: &JsonMap) -> Result<Vec<Content>> {
+fn contents(settings: &Settings, result: JsonMap) -> Result<Vec<Content>> {
     let mut contents = match &settings.parse_result {
-        Some(parse) => without_marks(parse(result)?),
-        None => tool_contents(result, settings.result_content),
+        Some(parse) => without_marks(parse(&result)?),
+        None => tool_contents(&result, settings.result_content),
     };
     if let Some(limit) = settings.max_result_chars {
         limit_text(&mut contents, limit.get());
     }
-    if is_failure(result) {
-        return Err(Error::new(ErrorKind::ToolExecution, joined_text(&contents)));
+    if is_failure(&result) {
+        let error = Error::new(ErrorKind::ToolExecution, joined_text(&contents));
+        return Err(error.with_detail(FailedResult::new(result)));
     }
     Ok(contents)
 }
@@ -104,8 +113,9 @@ impl Core {
         name: &str,
         listed: Option<Listed<'_>>,
         given: JsonMap,
-        values: &Values,
+        run: Run<'_>,
     ) -> Result<Called> {
+        let values = run.values;
         if !self.settings.load_tools {
             return Err(Error::new(
                 ErrorKind::ToolExecution,
@@ -113,7 +123,8 @@ impl Core {
             ));
         }
         let span = self.trace.span("tools/call", Subject::Tool(name));
-        let call = async {
+        // In a box, so that the future of the program stays small.
+        let call = Box::pin(async {
             let connection = self.connection(values).await?;
             let mut known = None;
             if let Some(listed) = listed {
@@ -132,8 +143,19 @@ impl Core {
                 answers: None,
             };
             let request = McpRequest::CallTool(request);
-            self.send_twice(&connection, &request, "tool", name).await
-        };
+            let result = self
+                .send_twice(&connection, &request, "tool", name, run)
+                .await?;
+            // The newest list says what a result must be, also for a run that has the tool from an older one.
+            let now = connection.catalog().find(RemoteKind::Tool, name);
+            if let Some(remote) = now.as_deref().or(remote).filter(|_| !is_failure(&result)) {
+                let check = remote.check_result(&result);
+                in_time(self.settings.request_timeout, check)
+                    .await
+                    .map_err(|cause| self.failed("tool", name, cause))?;
+            }
+            Ok(result)
+        });
         let result = self.traced(values, &span, call).await?;
         if is_failure(&result) {
             let text = joined_text(&tool_contents(&result, self.settings.result_content));
@@ -194,7 +216,7 @@ impl Core {
             ));
         }
         let span = self.trace.span("prompts/get", Subject::Prompt(name));
-        let call = async {
+        let call = Box::pin(async {
             let connection = self.connection(values).await?;
             let rules = &self.settings.arguments;
             let mut known = None;
@@ -211,8 +233,9 @@ impl Core {
                 meta: None,
                 answers: None,
             });
-            self.send_twice(&connection, &request, "prompt", name).await
-        };
+            self.send_twice(&connection, &request, "prompt", name, Run::new(values))
+                .await
+        });
         let result = self.traced(values, &span, call).await?;
         let text = match &self.settings.parse_prompt {
             Some(parse) => parse(&result),
@@ -245,6 +268,20 @@ impl Core {
         self.send(&request, "resource", uri, values).await
     }
 
+    /// Asks for values of an argument.
+    pub(crate) async fn complete(
+        self: &Arc<Self>,
+        request: &CompletionRequest,
+        values: &Values,
+    ) -> Result<Completion> {
+        let argument = request.argument.as_str();
+        let request = McpRequest::Complete(request.clone());
+        let result = self
+            .send(&request, "completion of", argument, values)
+            .await?;
+        Ok(Completion::read(result))
+    }
+
     /// Sends a request that is no call of a tool or a prompt. The words are for errors.
     pub(crate) async fn send(
         self: &Arc<Self>,
@@ -255,10 +292,11 @@ impl Core {
     ) -> Result<JsonMap> {
         // The name is not in the span: an address can have an id of a customer.
         let span = self.trace.span(request.method(), Subject::Nothing);
-        let call = async {
+        let call = Box::pin(async {
             let connection = self.connection(values).await?;
-            self.send_twice(&connection, request, noun, name).await
-        };
+            self.send_twice(&connection, request, noun, name, Run::new(values))
+                .await
+        });
         self.traced(values, &span, call).await
     }
 
@@ -282,11 +320,12 @@ impl Core {
         request: &McpRequest,
         noun: &str,
         name: &str,
+        run: Run<'_>,
     ) -> Result<JsonMap> {
         let closes = connection.closes();
         let open = self.open(connection).await?;
         self.reload_old_lists(connection, &open);
-        match self.send_once(&open, request, noun, name).await {
+        match self.send_once(&open, request, noun, name, run).await {
             Ok(result) => return Ok(result),
             Err(Failure::Final(error)) => return Err(error),
             Err(Failure::NotSent(cause)) => {
@@ -296,7 +335,7 @@ impl Core {
             }
         }
         let open = self.open(connection).await?;
-        let result = match self.send_once(&open, request, noun, name).await {
+        let result = match self.send_once(&open, request, noun, name, run).await {
             Ok(result) => Ok(result),
             Err(Failure::Final(error)) => Err(error),
             Err(Failure::NotSent(cause)) => return Err(lost(noun, name, cause)),
@@ -312,22 +351,28 @@ impl Core {
         request: &McpRequest,
         noun: &str,
         name: &str,
+        run: Run<'_>,
     ) -> Result<JsonMap, Failure> {
-        let result = self.send_and_follow(open, request).await;
+        let result = self.send_and_follow(open, request, run).await;
         result.map_err(|cause| match cause {
             McpError::Closed => Failure::NotSent(cause),
             // The server can have done the work. Only the program knows whether a second call is safe.
             McpError::Lost => Failure::Final(lost(noun, name, cause)),
             // The server wrote this text for the caller.
             McpError::Rpc { ref message, .. } => {
-                let message = self.limited(message.clone());
+                let mut message = self.limited(message.clone());
+                if matches!(request, McpRequest::CallTool(_)) && may_need_old_task(open, &cause) {
+                    message.push_str(OLD_TASK);
+                }
                 Failure::Final(self.explained(cause, ErrorKind::ToolExecution, message))
             }
-            cause => {
-                let text = self.limited(format!("Failed to call {noun} '{name}': {cause}."));
-                Failure::Final(cause.into_error(ErrorKind::ToolExecution, text))
-            }
+            cause => Failure::Final(self.failed(noun, name, cause)),
         })
+    }
+
+    fn failed(&self, noun: &str, name: &str, cause: McpError) -> Error {
+        let text = self.limited(format!("Failed to call {noun} '{name}': {cause}."));
+        cause.into_error(ErrorKind::ToolExecution, text)
     }
 
     /// Sends a request and waits for its end, also when the server runs it as a task.
@@ -335,17 +380,32 @@ impl Core {
         &self,
         open: &Arc<Open>,
         request: &McpRequest,
+        run: Run<'_>,
     ) -> Result<JsonMap, McpError> {
         let _in_use = open.in_use.read().await;
-        let first = questions::request(&*open.link, &*open.host, request.clone());
-        let result = in_time(self.settings.request_timeout, first).await?;
-        let (Some(id), Some(options)) = (tasks::created(&result), &self.settings.tasks) else {
-            return Ok(result);
+        let asker = Asker {
+            host: &open.host,
+            run,
+            limit: self.settings.request_timeout,
         };
-        let limit = self.settings.request_timeout;
-        let end = tasks::follow(&open.link, &*open.host, options, &result, id, limit).await;
+        let result = questions::request(&*open.link, asker, request.clone()).await?;
+        if !tasks::is_task(&result) {
+            return Ok(result);
+        }
+        let (Some(id), Some(options)) = (tasks::created(&result), &self.settings.tasks) else {
+            let text = "The server started a task that this client did not offer or cannot follow";
+            return Err(McpError::Other(text.into()));
+        };
+        let end = tasks::follow(&open.link, asker, options, &result, id).await;
         end.map_err(McpError::after_start)
     }
+}
+
+/// Protocol 2025-11-25 has tools that run only as a task of that protocol. Its servers refuse another call of such a tool with the code
+/// for an unknown method. The SDK does not tell from the list which tools these are.
+fn may_need_old_task(open: &Open, cause: &McpError) -> bool {
+    let version = open.link.facts().protocol_version.as_deref();
+    version == Some("2025-11-25") && cause.is_unknown_method()
 }
 
 fn lost(noun: &str, name: &str, cause: McpError) -> Error {

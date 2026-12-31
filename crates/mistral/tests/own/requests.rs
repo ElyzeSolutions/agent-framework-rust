@@ -183,3 +183,45 @@ fn the_name_of_the_product_goes_out_when_nobody_forbids_it() {
         assert_eq!(headers.contains_key("user-agent"), is_named, "{switch}");
     }
 }
+
+/// Mistral refuses a request when the results do not follow directly behind their calls.
+#[test]
+fn calls_in_several_messages_go_out_as_one() {
+    let ids = ["aaaaaaaa1", "aaaaaaaa2"];
+    let call = |id: &str| assistant(vec![Content::function_call(id, "look", "{}")]);
+    let result = |id: &str| Message::tool(vec![Content::function_result(id, "found")]);
+    let sent = |between: Vec<Message>| {
+        let mut all = vec![Message::user("Look."), call(ids[0])];
+        all.extend(between);
+        all.extend([call(ids[1]), result(ids[0]), result(ids[1])]);
+        all.extend(["Done.", "Really."].map(Message::assistant));
+        messages(all)
+    };
+    for (between, text) in [
+        (vec![], Value::Null),
+        (vec![Message::assistant("One more.")], json!("One more.")),
+        (
+            ["One", "more."].map(Message::assistant).to_vec(),
+            json!("One\nmore."),
+        ),
+    ] {
+        let sent = sent(between);
+        let roles: Vec<_> = sent.iter().map(|it| it["role"].as_str().unwrap()).collect();
+        assert_eq!(
+            roles,
+            [
+                "user",
+                "assistant",
+                "tool",
+                "tool",
+                "assistant",
+                "assistant"
+            ]
+        );
+        assert_eq!(sent[1]["content"], text);
+        let calls = sent[1]["tool_calls"].as_array().unwrap();
+        let called: Vec<_> = calls.iter().map(|call| &call["id"]).collect();
+        assert_eq!(called, ids);
+        assert_eq!([&sent[2], &sent[3]].map(|it| &it["tool_call_id"]), ids);
+    }
+}

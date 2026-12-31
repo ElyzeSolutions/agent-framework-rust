@@ -30,6 +30,8 @@ required-features = ["skills"]
 
 [features]
 default = ["skills"]
+# The complete sign-in at the authorization server of a server.
+oauth = ["dep:sha2", "dep:uuid"]
 # Skills that a server has.
 skills = [
   "dep:agent-framework-rust-skills",
@@ -46,6 +48,7 @@ base64.workspace = true
 flate2 = { version = "1.2", default-features = false, features = ["rust_backend"], optional = true }
 futures-util.workspace = true
 http.workspace = true
+jsonschema.workspace = true
 rawzip = { version = "0.5.3", optional = true }
 reqwest.workspace = true
 rmcp.workspace = true
@@ -57,6 +60,7 @@ sse-stream.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["process", "rt", "sync", "time"] }
 tracing.workspace = true
+uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
 agent-framework-rust-agent = { path = "../agent" }

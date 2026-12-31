@@ -1,19 +1,20 @@
 //! The connection of one person to one server.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use agent_framework_core::BoxFuture;
-use agent_framework_core::types::{Error, JsonMap};
+use agent_framework_core::types::Error;
 use futures_util::future::join_all;
 use tokio::task::JoinHandle;
 use tokio::time::{Duration, Instant};
 
-use super::Core;
 use super::catalog::Catalog;
-use crate::link::{McpHost, McpLink, Notice, SharedHeaders};
-use crate::sampling::Sampler;
-use crate::{McpError, RemoteKind};
+use super::host::Host;
+use super::pauses::Pauses;
+use super::sign_in::Visits;
+use crate::RemoteKind;
+use crate::credentials::Identity;
+use crate::link::{McpLink, SharedHeaders};
 
 /// One open link with its number. A new link has a larger number.
 pub(crate) struct Open {
@@ -29,9 +30,15 @@ pub(crate) struct Open {
 }
 
 pub(crate) struct Connection {
+    pub(crate) identity: Identity,
     /// The person of the connection, when the credentials name one.
     pub(crate) principal: Option<String>,
     pub(crate) headers: SharedHeaders,
+    /// Who uses the connection now.
+    pub(crate) visits: Visits,
+    /// The lock is held while the program gets new headers.
+    pub(crate) renewing: tokio::sync::Mutex<()>,
+    pub(crate) pauses: Arc<Pauses>,
     /// The lock is held while a link opens. So several calls open only one.
     pub(crate) open: tokio::sync::Mutex<Option<Arc<Open>>>,
     /// Links that the program closed and that still wait for their calls.
@@ -55,10 +62,18 @@ struct Work {
 }
 
 impl Connection {
-    pub(crate) fn new(principal: Option<String>, headers: SharedHeaders) -> Self {
+    pub(crate) fn new(
+        identity: Identity,
+        principal: Option<String>,
+        headers: SharedHeaders,
+    ) -> Self {
         Self {
+            identity,
             principal,
             headers,
+            visits: Visits::default(),
+            renewing: tokio::sync::Mutex::new(()),
+            pauses: Arc::default(),
             open: tokio::sync::Mutex::new(None),
             closing: Mutex::default(),
             loading: tokio::sync::Mutex::new(()),
@@ -179,7 +194,8 @@ impl Connection {
             let mut place = self.open.lock().await;
             let mut closing = self.closing();
             if let Some(open) = place.take() {
-                open.host.is_over.store(true, Ordering::Release);
+                // The calls that are open can still have questions.
+                open.host.stop_notices();
                 closing.push(open);
             }
             // The server can have told something since the first stop. From now on nobody listens to this link, and the work of a link
@@ -197,6 +213,7 @@ impl Connection {
         let is_waiting = self.closing().iter().any(is_same);
         if is_waiting {
             open.link.close().await;
+            open.host.end();
             self.closing().retain(|other| !is_same(other));
         }
     }
@@ -206,118 +223,4 @@ impl Drop for Connection {
     fn drop(&mut self) {
         self.stop_work();
     }
-}
-
-/// This program, for one link.
-pub(crate) struct Host {
-    pub(crate) core: Weak<Core>,
-    pub(crate) connection: Weak<Connection>,
-    pub(crate) sampler: Sampler,
-    pub(crate) server: String,
-    /// The program closed the link. What the server says about its lists does not count any more.
-    pub(crate) is_over: AtomicBool,
-    pub(crate) lines: LineLimit,
-}
-
-/// The most lines of a server in the log of this program in one minute.
-const MAX_LINES: u32 = 600;
-
-/// Counts the lines of a server. A server can write without being asked, and it must not fill the log.
-#[derive(Default)]
-pub(crate) struct LineLimit(Mutex<Option<(Instant, u32)>>);
-
-impl LineLimit {
-    /// The number of this line in its minute, from 1.
-    fn next(&self) -> u32 {
-        let now = Instant::now();
-        let mut minute = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let (start, count) = minute
-            .filter(|(start, _)| now.duration_since(*start) < Duration::from_mins(1))
-            .unwrap_or((now, 0));
-        let count = count.saturating_add(1);
-        *minute = Some((start, count));
-        count
-    }
-}
-
-impl McpHost for Host {
-    fn sample(&self, request: JsonMap) -> BoxFuture<'_, Result<JsonMap, McpError>> {
-        let answer = self.sampler.answer(request);
-        Box::pin(async { answer.await.map_err(|failure| failure.for_server()) })
-    }
-
-    fn sample_for_call(&self, request: JsonMap) -> BoxFuture<'_, Result<JsonMap, McpError>> {
-        let answer = self.sampler.answer(request);
-        Box::pin(async { answer.await.map_err(|failure| failure.for_program()) })
-    }
-
-    fn notice(&self, notice: Notice) {
-        let kind = match notice {
-            Notice::ToolsChanged => RemoteKind::Tool,
-            Notice::PromptsChanged => RemoteKind::Prompt,
-            Notice::Log { level, data } => return self.log(&level, &data),
-        };
-        if self.is_over.load(Ordering::Acquire) {
-            return;
-        }
-        if let (Some(core), Some(connection)) = (self.core.upgrade(), self.connection.upgrade()) {
-            core.reload_later(&connection, kind);
-        }
-    }
-}
-
-/// The most characters of one line of a server in the log of this program.
-const MAX_LINE: usize = 2000;
-
-impl Host {
-    /// Writes a line of the server into the log of this program. The server can repeat what it got, so the values of the headers are
-    /// taken out.
-    fn log(&self, level: &str, data: &serde_json::Value) {
-        let count = self.lines.next();
-        if count > MAX_LINES {
-            if count == MAX_LINES + 1 {
-                let server = self.server.as_str();
-                tracing::warn!(
-                    server,
-                    "an MCP server writes too many lines, the next ones of this minute are left out"
-                );
-            }
-            return;
-        }
-        let text = data
-            .as_str()
-            .map_or_else(|| data.to_string(), str::to_owned);
-        let Some(core) = self.core.upgrade() else {
-            return;
-        };
-        let trace = &core.trace;
-        let headers = self.connection.upgrade();
-        let headers = headers.map(|connection| connection.headers.get());
-        let text = headers.map_or_else(|| text.clone(), |headers| without_values(&text, &headers));
-        let text: String = text.chars().take(MAX_LINE).collect();
-        let server = self.server.as_str();
-        match level {
-            "debug" => tracing::debug!(server, "{}", trace.log_private(&text)),
-            "info" | "notice" => tracing::info!(server, "{}", trace.log_private(&text)),
-            "warning" => tracing::warn!(server, "{}", trace.log_private(&text)),
-            _ => tracing::error!(server, "{}", trace.log_private(&text)),
-        }
-    }
-}
-
-/// The text with a mark in place of each part of a header, for example of the token after `Bearer` and of each value of a cookie.
-fn without_values(text: &str, headers: &http::HeaderMap) -> String {
-    let values = headers.values().filter_map(|value| value.to_str().ok());
-    let words = values.flat_map(|value| value.split([' ', '\t', ';', ',', '"']));
-    let parts = words.flat_map(|word| {
-        let value = word.split_once('=').map(|(_, value)| value);
-        [Some(word), value].into_iter().flatten()
-    });
-    // A short value, for example `1`, is no secret, and to take it out would spoil the text. The same is true for the name of a scheme.
-    let is_secret = |part: &&str| part.len() >= 6 && !part.eq_ignore_ascii_case("bearer");
-    let mut secrets: Vec<&str> = parts.filter(is_secret).collect();
-    // A long one can have a short one in it, and must not stay as a rest.
-    secrets.sort_by_key(|secret| std::cmp::Reverse(secret.len()));
-    let secrets = secrets.into_iter();
-    secrets.fold(text.to_owned(), |text, secret| text.replace(secret, "***"))
 }

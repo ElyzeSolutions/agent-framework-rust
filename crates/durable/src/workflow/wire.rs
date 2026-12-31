@@ -201,9 +201,9 @@ impl InnerResult {
             .map_err(|_| invalid("The result of an inner workflow is not JSON."))?;
         let is_ours = result.get(INNER_RESULT) == Some(&Value::Bool(true));
         if is_ours {
-            return serde_json::from_value(result).map_err(|error| {
-                invalid("The result of an inner workflow has a wrong form.").with_source(error)
-            });
+            // The error of the reader can have a part of the data. So it is in no error of this file.
+            return serde_json::from_value(result)
+                .map_err(|_| invalid("The result of an inner workflow has a wrong form."));
         }
         let outputs = match result {
             Value::Null => Vec::new(),
@@ -257,9 +257,7 @@ impl StepOutput {
         // A list would be read as the fields in their order, so an empty list would be a step that did nothing.
         let fields: Result<JsonMap, _> = serde_json::from_str(result.unwrap_or("null"));
         let output = fields.and_then(|fields| serde_json::from_value(Value::Object(fields)));
-        output.map_err(|error| {
-            invalid("The result of a workflow step has a wrong form.").with_source(error)
-        })
+        output.map_err(|_| invalid("The result of a workflow step has a wrong form."))
     }
 
     /// Puts the changes into the shared state.
@@ -338,7 +336,7 @@ pub(super) fn outputs(output: Option<Value>) -> Result<Vec<DataValue>> {
         return Ok(Vec::new());
     };
     serde_json::from_value(output)
-        .map_err(|error| invalid("The output of the workflow has a wrong form.").with_source(error))
+        .map_err(|_| invalid("The output of the workflow has a wrong form."))
 }
 
 /// The inner workflows that run now: executor, number, instance.

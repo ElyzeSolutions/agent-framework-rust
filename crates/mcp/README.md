@@ -1,6 +1,6 @@
 # agent-framework-rust-mcp
 
-Tools, prompts, skills and sampling of servers of the Model Context Protocol, over HTTP and as child processes.
+Tools, prompts, skills, sampling and questions of servers of the Model Context Protocol, over HTTP and as child processes.
 
 ```rust,no_run
 use agent_framework_core::types::Result;
@@ -17,6 +17,12 @@ fn docs() -> Result<McpServer> {
 ## Features
 
 - `skills`: the skills of a server. On by default.
+- `oauth`: the complete sign-in of a person at the authorization server of an MCP server.
+
+## Logs
+
+The library `rmcp` writes whole messages of a server at the level `trace`, and some at `debug`: arguments, results, and links with a code
+for a sign-in. Keep the target `rmcp` at `info` in production, for example with `RUST_LOG=debug,rmcp=info`.
 
 ## More
 

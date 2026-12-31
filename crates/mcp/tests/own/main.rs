@@ -15,13 +15,22 @@ mod support;
 
 mod agent;
 mod cache;
+mod elicitation;
+mod failures;
 mod flood;
 mod limits;
+#[cfg(feature = "oauth")]
+mod oauth;
 mod persons;
 mod policy;
 mod process;
+mod progress;
+mod protocol;
+mod replaced;
+mod resources;
 mod sampling;
 mod secrets;
+mod sign_in;
 mod skills;
 mod slow;
 mod spans;

@@ -66,12 +66,18 @@ impl State {
         })
     }
 
-    /// Keeps what stands beside a new answer.
-    pub(super) fn keep_input(&self, mut input: Vec<Message>) -> Result<()> {
+    /// Keeps what stands beside a new answer, or in the place of everything that waits.
+    pub(super) fn keep_input(&self, mut input: Vec<Message>, replaces: bool) -> Result<()> {
         if input.is_empty() {
             return Ok(());
         }
-        self.change(|saved| saved.waiting_input.append(&mut input))
+        self.change(|saved| {
+            if replaces {
+                saved.waiting_input = input;
+            } else {
+                saved.waiting_input.append(&mut input);
+            }
+        })
     }
 
     /// The messages without the ones that wait here already. A caller sends the same request again when it did not get an answer.

@@ -1,0 +1,51 @@
+{
+  "input": [
+    {
+      "type": "message",
+      "role": "user",
+      "content": [
+        { "type": "input_json", "data": [{ "ticket": "My package never arrived." }] },
+        { "type": "input_text", "text": "Evaluate the ticket and the photo." },
+        { "type": "input_image", "image_url": "data:image/png;base64,iVBORw==" },
+        { "type": "input_image", "image_url": "https://example.com/photo.png", "detail": "low" }
+      ]
+    }
+  ],
+  "model": "gpt-6-luna",
+  "questions": [
+    {
+      "type": "predicate",
+      "instructions": [
+        { "type": "input_text", "text": "The photo shows a damaged package." },
+        { "type": "input_text", "text": "If true: " },
+        { "type": "input_text", "text": "Damage is visible." },
+        { "type": "input_text", "text": "If false: " },
+        { "type": "input_text", "text": "No damage is visible." }
+      ],
+      "name": "damaged"
+    },
+    {
+      "type": "choice",
+      "choices": [
+        { "value": "billing", "description": "Payments and invoices." },
+        { "value": "shipping", "description": "Delivery and tracking." },
+        { "value": "other", "description": "Anything else." }
+      ],
+      "instructions": [
+        { "type": "input_text", "text": "Which category best describes the ticket?" },
+        { "type": "input_image", "image_url": "https://example.com/reference.png", "detail": "high" }
+      ],
+      "name": "category"
+    },
+    {
+      "type": "score",
+      "instructions": [{ "type": "input_text", "text": "How urgent is the ticket?" }],
+      "levels": [
+        { "label": "low", "description": "Can wait." },
+        { "label": "medium", "description": "Soon." },
+        { "label": "high", "description": "Immediately." }
+      ],
+      "name": "urgency"
+    }
+  ]
+}

@@ -8,9 +8,12 @@ use std::cell::Cell;
 use std::cmp::Ordering;
 
 use super::Names;
+use super::clock::FormulaClock;
 use super::convert;
 use super::error::{FormulaError, FormulaErrorKind};
+use super::format;
 use super::functions::Call;
+use super::options;
 use super::syntax::{Expr, ExprKind, Operator};
 use crate::value::{Number, Record, Value};
 
@@ -29,6 +32,7 @@ pub(super) struct Context<'v> {
     is_lenient: bool,
     row: Option<&'v Row<'v>>,
     work: &'v Cell<usize>,
+    pub(super) clock: &'v FormulaClock,
 }
 
 /// The current row of `ForAll` and its friends.
@@ -41,6 +45,7 @@ pub(super) fn evaluate(
     expr: &Expr,
     names: &dyn Names,
     is_lenient: bool,
+    clock: &FormulaClock,
 ) -> Result<Value, FormulaError> {
     let work = Cell::new(0);
     let context = Context {
@@ -48,9 +53,17 @@ pub(super) fn evaluate(
         is_lenient,
         row: None,
         work: &work,
+        clock,
     };
     let value = context.eval(expr)?;
-    context.own(value, expr.at)
+    // A value of the program has no dates, so only a calculated one is searched for them.
+    let is_calculated = matches!(value, Cow::Owned(_));
+    let value = context.own(value, expr.at)?;
+    Ok(if is_calculated {
+        value.without_dates()
+    } else {
+        value
+    })
 }
 
 /// The size of a value: itself, its parts and its characters.
@@ -117,6 +130,9 @@ impl<'v> Context<'v> {
                 None => self.missing(name, expr.at),
             },
             ExprKind::Field(target, name) => {
+                if let Some(option) = self.option(target, name, expr.at)? {
+                    return Ok(Cow::Owned(option.into()));
+                }
                 let target = self.eval(target)?;
                 self.field(target, name, expr.at)
             }
@@ -124,7 +140,10 @@ impl<'v> Context<'v> {
                 let is_true = self.boolean(inner)?;
                 Ok(Cow::Owned(Value::Boolean(!is_true)))
             }
-            ExprKind::Negative(inner) => Ok(Cow::Owned(self.number(inner)?.negated().into())),
+            ExprKind::Negative(inner) => {
+                let value = self.eval(inner)?;
+                result(self.operand(&value, expr.at)?.negated(), expr.at)
+            }
             ExprKind::Percent(inner) => {
                 let hundred = Number::from(100);
                 let value = self
@@ -174,6 +193,37 @@ impl<'v> Context<'v> {
     pub(super) fn text(self, expr: &'v Expr) -> Result<Cow<'v, str>, FormulaError> {
         let value = self.eval(expr)?;
         convert::text(value).map_err(|reason| FormulaError::value(expr.at, reason))
+    }
+
+    /// A number for an operator. A text with a date in the form of ISO 8601 is this date, because each date leaves a formula as one.
+    pub(super) fn operand(self, value: &Value, at: usize) -> Result<Number, FormulaError> {
+        self.read(value, at)?;
+        let date = value
+            .as_text()
+            .and_then(|text| format::of_iso(text, self.clock));
+        match date {
+            Some(moment) => Ok(moment.into()),
+            None => convert::number(value).map_err(|reason| FormulaError::value(at, reason)),
+        }
+    }
+
+    /// `TimeUnit.Days` and its friends. A name of the author wins.
+    fn option(
+        self,
+        list: &Expr,
+        name: &str,
+        at: usize,
+    ) -> Result<Option<&'static str>, FormulaError> {
+        let ExprKind::Name(list) = &list.kind else {
+            return Ok(None);
+        };
+        let Some(names) = options::of(list).filter(|_| self.find(list).is_none()) else {
+            return Ok(None);
+        };
+        let found = names.iter().find(|known| **known == name);
+        found
+            .map(|name| Some(*name))
+            .ok_or_else(|| FormulaError::value(at, format!("'{list}' has no '{name}'")))
     }
 
     fn find(self, name: &str) -> Option<&'v Value> {
@@ -264,27 +314,30 @@ impl<'v> Context<'v> {
         self.read(left, at)?;
         self.read(right, at)?;
         let fail = |reason| FormulaError::value(at, reason);
+        let numbers = || Ok((self.operand(left, at)?, self.operand(right, at)?));
         let ordered = |fits: fn(Ordering) -> bool| {
-            convert::compare(left, right).map(|order| Value::Boolean(fits(order)))
+            let (left, right) = numbers()?;
+            let order = left.partial_cmp(&right).unwrap_or(Ordering::Equal);
+            Ok(Cow::Owned(Value::Boolean(fits(order))))
         };
-        let numbers = || Ok((convert::number(left)?, convert::number(right)?));
         let value = match operator {
-            Operator::Equal => convert::equal(left, right).map(Value::Boolean),
-            Operator::NotEqual => convert::equal(left, right).map(|is| Value::Boolean(!is)),
-            Operator::Less => ordered(Ordering::is_lt),
-            Operator::LessOrEqual => ordered(Ordering::is_le),
-            Operator::Greater => ordered(Ordering::is_gt),
-            Operator::GreaterOrEqual => ordered(Ordering::is_ge),
+            Operator::Equal => self.equal(left, right, at).map(Value::Boolean),
+            Operator::NotEqual => self.equal(left, right, at).map(|is| Value::Boolean(!is)),
+            Operator::Less => return ordered(Ordering::is_lt),
+            Operator::LessOrEqual => return ordered(Ordering::is_le),
+            Operator::Greater => return ordered(Ordering::is_gt),
+            Operator::GreaterOrEqual => return ordered(Ordering::is_ge),
             Operator::In | Operator::ExactIn => {
                 self.spend(size(left).saturating_add(size(right)), at)?;
-                is_in(left, right, operator == Operator::ExactIn).map(Value::Boolean)
+                self.is_in(left, right, operator == Operator::ExactIn, at)
+                    .map(Value::Boolean)
             }
             Operator::Calculate(operation) => {
-                let (left, right) = numbers().map_err(fail)?;
+                let (left, right) = numbers()?;
                 return result(left.calculate(operation, right), at);
             }
             Operator::Power => {
-                let (left, right) = numbers().map_err(fail)?;
+                let (left, right) = numbers()?;
                 return result(super::functions::power(left, right), at);
             }
             // `chain` handles them.
@@ -292,7 +345,60 @@ impl<'v> Context<'v> {
                 return Err(fail("The operator is at a wrong place".to_owned()));
             }
         };
-        value.map(Cow::Owned).map_err(fail)
+        value.map(Cow::Owned)
+    }
+
+    /// As [`convert::equal`], and a date is equal to the text with the same date.
+    pub(super) fn equal(
+        self,
+        left: &Value,
+        right: &Value,
+        at: usize,
+    ) -> Result<bool, FormulaError> {
+        let is_date = |value: &Value| {
+            value
+                .as_number()
+                .is_some_and(|one| one.as_moment().is_some())
+        };
+        let is_both = match (left, right) {
+            (Value::Text(_), date) | (date, Value::Text(_)) => is_date(date),
+            _ => false,
+        };
+        if is_both {
+            return Ok(self.operand(left, at)? == self.operand(right, at)?);
+        }
+        convert::equal(left, right).map_err(|reason| FormulaError::value(at, reason))
+    }
+
+    /// A text in a text, or a value in a table.
+    fn is_in(
+        self,
+        left: &Value,
+        right: &Value,
+        is_exact: bool,
+        at: usize,
+    ) -> Result<bool, FormulaError> {
+        let fold = |text: &str| {
+            if is_exact {
+                text.to_owned()
+            } else {
+                text.to_lowercase()
+            }
+        };
+        if let Value::Table(rows) = right {
+            let wanted = left.as_text().map(fold);
+            return Ok(rows
+                .iter()
+                .map(convert::single)
+                .any(|row| match (&wanted, row) {
+                    (Some(wanted), Value::Text(text)) => *wanted == fold(text),
+                    _ => self.equal(left, row, at).unwrap_or(false),
+                }));
+        }
+        let text = |value| {
+            convert::text(Cow::Borrowed(value)).map_err(|reason| FormulaError::value(at, reason))
+        };
+        Ok(fold(&text(right)?).contains(&fold(&text(left)?)))
     }
 
     fn join(self, parts: impl Iterator<Item = &'v Expr>) -> Evaluated<'v> {
@@ -304,30 +410,6 @@ impl<'v> Context<'v> {
         }
         Ok(Cow::Owned(Value::Text(text)))
     }
-}
-
-/// A text in a text, or a value in a table.
-fn is_in(left: &Value, right: &Value, is_exact: bool) -> Result<bool, String> {
-    let fold = |text: &str| {
-        if is_exact {
-            text.to_owned()
-        } else {
-            text.to_lowercase()
-        }
-    };
-    if let Value::Table(rows) = right {
-        let wanted = left.as_text().map(fold);
-        return Ok(rows
-            .iter()
-            .map(convert::single)
-            .any(|row| match (&wanted, row) {
-                (Some(wanted), Value::Text(text)) => *wanted == fold(text),
-                _ => convert::equal(left, row).unwrap_or(false),
-            }));
-    }
-    let needle = convert::text(Cow::Borrowed(left))?;
-    let text = convert::text(Cow::Borrowed(right))?;
-    Ok(fold(&text).contains(&fold(&needle)))
 }
 
 /// A calculated number. None: the calculation has no result.

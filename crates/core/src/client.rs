@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use agent_framework_transcript::MessageList;
-use agent_framework_types::{ChatResponse, ChatResponseUpdate, Result};
+use agent_framework_types::{ChatResponse, ChatResponseUpdate, Error, ErrorKind, Result};
 
 use crate::{BoxFuture, ChatOptions, ModelCallInfo, ResponseStream, StateId, Tool};
 
@@ -72,6 +72,53 @@ pub struct ClientInfo {
     /// The memories behind the client that all its requests share, see [`Agent::state_ids`](crate::Agent::state_ids). Only a client that
     /// is an agent, or that is bound to one conversation, has some.
     pub state_ids: Vec<StateId>,
+}
+
+type Names = &'static [&'static str];
+
+impl ClientInfo {
+    /// The facts about several clients that work as one, for example behind a router.
+    ///
+    /// The provider, the model and the host are there when all clients have the same one. When one client keeps conversations by
+    /// default, all are treated so. When one client has no streams, all count as clients without them.
+    ///
+    /// # Errors
+    ///
+    /// The clients keep different handles in the session, or continue a conversation with different options. One list must have the
+    /// names of all others: a name that is missing there could reach a wrong agent.
+    pub fn common<'a>(infos: impl IntoIterator<Item = &'a Self>) -> Result<Self> {
+        let infos: Vec<&Self> = infos.into_iter().collect();
+        let Some((first, others)) = infos.split_first() else {
+            return Ok(Self::default());
+        };
+        let is_same = |has: fn(&Self, &Self) -> bool| others.iter().all(|it| has(first, it));
+        let mut info = (*first).clone();
+        if !is_same(|one, two| one.provider == two.provider) {
+            info.provider = "".into();
+        }
+        if !is_same(|one, two| one.model == two.model) {
+            info.model = None;
+        }
+        if !is_same(|one, two| one.server_address == two.server_address) {
+            info.server_address = None;
+        }
+        info.stores_by_default = infos.iter().any(|info| info.stores_by_default);
+        info.has_no_streams = infos.iter().any(|info| info.has_no_streams);
+        info.session_keys = widest(infos.iter().map(|info| info.session_keys))?;
+        info.continuation_options = widest(infos.iter().map(|info| info.continuation_options))?;
+        Ok(info)
+    }
+}
+
+/// The list that has the names of all others.
+fn widest(lists: impl Iterator<Item = Names> + Clone) -> Result<Names> {
+    let widest = lists.clone().max_by_key(|names| names.len());
+    let widest = widest.unwrap_or_default();
+    if lists.flatten().all(|name| widest.contains(name)) {
+        return Ok(widest);
+    }
+    let text = "The clients keep different names in the session, so they cannot work as one. Use an agent for each of them.";
+    Err(Error::new(ErrorKind::InvalidValue, text))
 }
 
 /// Talks to a model.

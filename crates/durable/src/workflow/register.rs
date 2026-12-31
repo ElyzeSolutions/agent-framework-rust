@@ -36,7 +36,8 @@ pub struct DurableWorkflow {
 
 impl DurableWorkflow {
     /// A workflow that `make` builds. It runs here one time, and again before each step: so an executor keeps nothing of one run for
-    /// another one. Make only the workflow there, and take large things like a client from outside.
+    /// another one. Make only the workflow there, and take large things like a client from outside. A step refuses a
+    /// clone of a workflow that another step had: its executors would show the values of one person to the next one.
     ///
     /// # Errors
     ///
@@ -73,7 +74,8 @@ impl DurableWorkflow {
         self
     }
 
-    /// Changes the settings of the agents, for example their journal or how long a conversation stays.
+    /// Changes the settings of the agents, for example their journal or how long a conversation stays. Their address and their old
+    /// sessions are no such settings: they are a part of the workflow.
     ///
     /// Two versions of a workflow share the entity of an agent, and so do two workflows with the same one inside. Their settings must be
     /// the same. For that, make a journal and a listener outside of `adapt`, and give clones of them.
@@ -123,8 +125,7 @@ impl DurableWorkflow {
                 let id = scoped_executor_id(&name, executor.id());
                 let agent = DurableAgent::named(id, Arc::clone(agent))?;
                 let agent = self.adapt.iter().fold(agent, |agent, adapt| adapt(agent));
-                // The address is a part of the workflow, and no setting of an agent.
-                agents.push(agent.with_version(self.address));
+                agents.push(agent.inside_workflow(self.address));
             } else {
                 let step = ExecutorStep {
                     make: Arc::clone(&self.make),

@@ -153,6 +153,7 @@ impl<'a> Planner<'a> {
             id: &id,
             kind,
             record: action,
+            limits: self.services.formulas,
         };
         self.graph
             .add(action::make(fields, self.shared, self.services)?);
@@ -188,6 +189,7 @@ impl<'a> Planner<'a> {
             id: &id,
             kind,
             record: action,
+            limits: self.services.formulas,
         };
         let is_if = kind == "If";
         let conditions = if is_if {
@@ -258,6 +260,7 @@ impl<'a> Planner<'a> {
             id: &id,
             kind: "Foreach",
             record: action,
+            limits: self.services.formulas,
         };
         let start = self.ids.free(&format!("{id}_init"));
         let the_loop = Loop::read(fields, &start)?;

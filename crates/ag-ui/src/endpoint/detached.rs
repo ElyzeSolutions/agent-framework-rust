@@ -14,7 +14,7 @@ use tokio::time::{Instant, sleep_until, timeout};
 use tracing::Instrument as _;
 
 use super::frames::{Encoder, Frame};
-use super::{Frames, Refusal};
+use super::{BUSY, Frames, Refusal};
 use crate::run::EventStream;
 
 /// How many events wait for a slow reader.
@@ -105,8 +105,7 @@ impl DetachedRuns {
         let own = active.scopes.get(&scope);
         let is_busy = |own: &InScope| thread.as_ref().is_some_and(|it| own.threads.contains(it));
         if own.is_some_and(is_busy) {
-            let text = "An AG-UI run is already active for this scoped thread.";
-            return Err(Refusal::new(StatusCode::CONFLICT, text));
+            return Err(Refusal::new(StatusCode::CONFLICT, BUSY));
         }
         if active.count >= self.max {
             let text = "AG-UI detached run capacity is exhausted.";

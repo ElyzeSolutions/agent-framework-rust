@@ -174,6 +174,14 @@ pub(super) fn choice(options: &ChatOptions, written: &Written) -> Result<Option<
     Ok(Some(item.maybe("disable_parallel_tool_use", serial).into()))
 }
 
+/// True when the program itself runs a tool with this name.
+pub(crate) fn has_tool(tools: &[Tool], name: &str) -> bool {
+    let is_here = |tool: &Tool| !matches!(tool.runner(), ToolRunner::Service(_));
+    tools
+        .iter()
+        .any(|tool| tool.name() == name && is_here(tool))
+}
+
 /// The name of the tool of this program that runs shell commands.
 pub(crate) fn shell_name(tools: &[Tool]) -> Option<&str> {
     let is_shell = |tool: &&Tool| {

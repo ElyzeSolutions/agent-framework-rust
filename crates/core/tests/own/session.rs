@@ -151,3 +151,16 @@ fn a_number_that_json_cannot_hold_is_an_error_with_its_place() {
 fn waiting_messages_have_the_name_of_python() {
     assert_eq!(keys::LATE_MESSAGES, "message_injection.pending_messages");
 }
+
+/// Another agent gets only the values of the program, so each name in `keys.rs` must be known as one of the framework.
+#[test]
+fn no_value_of_the_framework_is_one_of_the_program() {
+    let source = include_str!("../../src/session/keys.rs");
+    let lines = source.lines().filter(|line| line.starts_with("pub const "));
+    let names: Vec<&str> = lines.filter_map(|line| line.split('"').nth(1)).collect();
+    assert!(names.contains(&keys::APPROVALS));
+    let open = names.into_iter().filter(|name| keys::is_of_program(name));
+    assert_eq!(open.collect::<Vec<_>>(), [""; 0]);
+    assert!(keys::is_of_program("customer"));
+    assert!(!keys::is_of_program("_of_a_later_version"));
+}

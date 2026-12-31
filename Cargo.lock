@@ -182,8 +182,10 @@ dependencies = [
 name = "agent-framework-rust-agent"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust-compaction",
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
+ "agent-framework-rust-skills",
  "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",
  "futures-util",
@@ -458,6 +460,8 @@ name = "agent-framework-rust-evaluation"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-workflows",
  "futures-util",
  "serde_json",
  "tokio",
@@ -493,6 +497,7 @@ dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
+ "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
  "agent-framework-rust-vectors",
  "aws-lc-rs",
@@ -599,6 +604,7 @@ dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
+ "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
  "bytes",
  "futures-util",
@@ -633,6 +639,7 @@ dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
+ "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
  "base64 0.22.1",
  "bytes",
@@ -650,6 +657,8 @@ dependencies = [
 name = "agent-framework-rust-openai"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-compaction",
  "agent-framework-rust-core",
  "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",
@@ -895,6 +904,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
  "tokio",
  "tracing",
  "uuid",

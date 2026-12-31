@@ -257,3 +257,29 @@ fn a_host_can_ask_for_the_keys_that_belong_to_the_agent() {
     assert_eq!(agent.provider_keys(), ["notes", "in_memory"]);
     assert_eq!(agent.history_keys(), ["in_memory"]);
 }
+
+#[tokio::test]
+async fn delegated_run_cannot_consume_parent_recovery_messages() {
+    use agent_framework_core::{keys, types::Message};
+    let client = FakeClient::new([say("done")]);
+    let tool = with_history(&client)
+        .as_tool()
+        .shares_session()
+        .build()
+        .unwrap();
+    let outer = Session::new();
+    let taken = json!([{"id":"late", "message":Message::user("parent only")}]);
+    outer.set(keys::TAKEN_MESSAGES, taken.clone());
+    let context = ToolContext {
+        session: Some(outer.clone()),
+        values: agent_framework_core::Values::new().with(OwnKeys::default()),
+        ..ToolContext::default()
+    };
+    let task = json!({"task":"delegate"}).as_object().unwrap().clone();
+    tool.invoke(task, context).await.unwrap();
+    assert_eq!(texts(&client, 0), ["delegate"]);
+    assert_eq!(
+        outer.state().unwrap().get(keys::TAKEN_MESSAGES),
+        Some(&taken)
+    );
+}

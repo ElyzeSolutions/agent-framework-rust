@@ -61,18 +61,36 @@ async fn a_new_message_starts_again_while_a_question_is_open() {
 }
 
 #[tokio::test]
+async fn another_session_cannot_answer_a_question_of_a_function() {
+    let agent = asking().as_agent().build().unwrap();
+    let owner = Session::new();
+    let asked = run(&agent, "first", &owner).await.unwrap();
+    let foreign = run(&agent, approve(&asked), &Session::new()).await;
+    assert_eq!(foreign.unwrap_err().kind(), ErrorKind::AgentInvalidRequest);
+    let answer = run(&agent, approve(&asked), &owner).await.unwrap();
+    assert_eq!(answer[0].text(), "1 messages, true");
+}
+
+#[tokio::test]
 async fn another_process_answers_from_a_checkpoint() {
     let storage = Arc::new(InMemoryCheckpointStorage::new());
     let agent = || {
         let storage = Arc::<InMemoryCheckpointStorage>::clone(&storage);
         asking().as_agent().checkpoints(storage).build().unwrap()
     };
-    let asked = run(&agent(), "first", &Session::new()).await.unwrap();
+    let session = Session::new();
+    let asked = run(&agent(), "first", &session).await.unwrap();
     let last = storage.latest("asking").await.unwrap().unwrap();
-    let checkpoint = RunCheckpoints::from(last.checkpoint_id);
-    let agent = agent();
-    let go_on = agent.run(Message::from(approve(&asked))).value(checkpoint);
-    let answer = in_time(go_on.into_future()).await.unwrap();
+    let go_on = |session: &Session| {
+        let agent = agent();
+        let run = agent.run(Message::from(approve(&asked)));
+        let checkpoint = RunCheckpoints::from(&*last.checkpoint_id);
+        let run = run.value(checkpoint).session(session).into_future();
+        async move { in_time(run).await }
+    };
+    let error = go_on(&Session::new()).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::AgentInvalidRequest, "{error}");
+    let answer = go_on(&Session::with_id(session.id())).await.unwrap();
     assert_eq!(answer.text(), "1 messages, true");
 }
 

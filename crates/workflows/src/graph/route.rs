@@ -1,5 +1,6 @@
 //! Code on edges: conditions and selections. Each one has a name, because the name is a part of the graph.
 
+use std::collections::HashSet;
 use std::fmt;
 use std::sync::Arc;
 
@@ -174,7 +175,8 @@ impl Selection {
     /// The code of the selection failed, or it chose something that is no target.
     pub async fn choose(&self, data: &DataValue, targets: &[String]) -> Result<Vec<String>> {
         let chosen = (self.choose)(data.clone(), targets.to_vec()).await?;
-        if chosen.iter().any(|one| !targets.contains(one)) {
+        let known: HashSet<&String> = targets.iter().collect();
+        if chosen.iter().any(|one| !known.contains(one)) {
             let text = format!(
                 "Invalid selection result: {}. Expected selections to be a subset of valid target executor IDs: {}.",
                 super::list(&chosen),
@@ -182,13 +184,9 @@ impl Selection {
             );
             return Err(Error::new(ErrorKind::Workflow, text));
         }
-        let mut unique: Vec<String> = Vec::with_capacity(chosen.len());
-        for one in chosen {
-            if !unique.contains(&one) {
-                unique.push(one);
-            }
-        }
-        Ok(unique)
+        let mut seen = HashSet::new();
+        let unique = chosen.into_iter().filter(|one| seen.insert(one.clone()));
+        Ok(unique.collect())
     }
 }
 

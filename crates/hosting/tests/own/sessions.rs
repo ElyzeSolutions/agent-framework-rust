@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{AgentStream, RunRequest, StopToken};
-use agent_framework_hosting::{AgentState, HostError, Owner, RecentSessions, ShelfLimits};
+use agent_framework_hosting::{
+    AgentState, HostError, OpenSession, Owner, RecentSessions, ShelfLimits,
+};
 use agent_framework_testkit::{Act, ActingAgent, in_time};
 
 fn owner(name: &str) -> Owner {
@@ -268,4 +270,106 @@ async fn a_session_that_is_too_large_takes_no_new_run() {
     // The caller can start again.
     state.session_store().delete(&key).await.unwrap();
     assert_eq!(run(&state, "ana", "long").await.unwrap(), 1);
+}
+
+/// Opens a session and saves this many bytes in it.
+async fn fill(state: &AgentState, name: &str, id: &str, bytes: usize) -> OpenSession {
+    let key = state.key(&owner(name), id).unwrap();
+    let session = state.open(&key, &StopToken::new()).await.unwrap();
+    session.session().set("note", "x".repeat(bytes));
+    session.save().await.unwrap();
+    session
+}
+
+async fn is_known(state: &AgentState, name: &str, id: &str) -> bool {
+    let key = state.key(&owner(name), id).unwrap();
+    let store = state.session_store();
+    store.load(&key).await.unwrap().is_some()
+}
+
+fn state_with(store: &Arc<RecentSessions>) -> AgentState {
+    AgentState::new(ActingAgent::saying("ok")).sessions(Arc::<RecentSessions>::clone(store) as _)
+}
+
+#[tokio::test]
+async fn one_person_who_fills_the_store_loses_only_own_sessions() {
+    let store = Arc::new(RecentSessions::default().total_bytes(20_000));
+    let state = state_with(&store);
+    let others: Vec<_> = (0..10).map(|at| format!("person-{at}")).collect();
+    for name in &others {
+        drop(fill(&state, name, "chat", 500).await);
+    }
+    for at in 0..20 {
+        drop(fill(&state, "ana", &format!("{at}"), 3000).await);
+    }
+
+    for name in &others {
+        assert!(
+            is_known(&state, name, "chat").await,
+            "{name} lost a session"
+        );
+    }
+    assert!(is_known(&state, "ana", "19").await);
+    assert!(!is_known(&state, "ana", "0").await);
+    // It was dropped for room, so its next run starts a new one, without an error.
+    assert_eq!(run(&state, "ana", "0").await.unwrap(), 1);
+}
+
+#[tokio::test]
+async fn many_people_fill_the_store_and_the_oldest_session_goes() {
+    let store = Arc::new(RecentSessions::default().total_bytes(20_000));
+    let state = state_with(&store);
+    for at in 0..50 {
+        drop(fill(&state, &format!("person-{at}"), "chat", 3000).await);
+    }
+
+    assert!((4..=6).contains(&store.len()), "{} are here", store.len());
+    assert!(is_known(&state, "person-49", "chat").await);
+    assert!(!is_known(&state, "person-0", "chat").await);
+}
+
+#[tokio::test]
+async fn a_session_with_a_run_is_never_dropped_for_room() {
+    let limits = ShelfLimits {
+        entries: 3,
+        idle: None,
+    };
+    let store = Arc::new(RecentSessions::new(limits).total_bytes(10_000));
+    let state = state_with(&store);
+    drop(fill(&state, "ana", "loaded", 3000).await);
+    let key = state.key(&owner("ana"), "loaded").unwrap();
+    let loaded = state.open(&key, &StopToken::new()).await.unwrap();
+    let saved = fill(&state, "ana", "saved", 3000).await;
+    // An agent that keeps the session longer than its run does not keep the place.
+    let clone = loaded.session().clone();
+    for at in 0..10 {
+        drop(fill(&state, "ana", &format!("{at}"), 3000).await);
+        drop(fill(&state, "ben", &format!("{at}"), 3000).await);
+    }
+
+    assert!(is_known(&state, "ana", "loaded").await);
+    assert!(is_known(&state, "ana", "saved").await);
+    drop((loaded, saved));
+    for at in 0..3 {
+        drop(fill(&state, "ana", &format!("new-{at}"), 3000).await);
+    }
+    assert!(!is_known(&state, "ana", "loaded").await);
+    assert!(!is_known(&state, "ana", "saved").await);
+    drop(clone);
+}
+
+#[tokio::test]
+async fn one_session_cannot_be_larger_than_the_whole_store() {
+    let store = Arc::new(RecentSessions::default().total_bytes(2000));
+    let state = state_with(&store);
+    drop(fill(&state, "ben", "chat", 500).await);
+    drop(fill(&state, "ana", "long", 3000).await);
+    for at in 0..10 {
+        drop(fill(&state, "ana", &format!("{at}"), 1000).await);
+    }
+
+    // The mark needs no room, so the error stays clear.
+    let error = run(&state, "ana", "long").await.unwrap_err();
+    assert_eq!(HostError::from_run(&error).status, 400);
+    assert!(is_known(&state, "ben", "chat").await);
 }

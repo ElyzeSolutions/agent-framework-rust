@@ -1494,6 +1494,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The store without a setting keeps the 1000 sessions that were used last. In Python it grows without end.
 - A session in memory has at most 32 MiB, and a program can change it. The run that makes it larger ends well. The next one gets an error
   that says that the conversation is too long. In Python it grows without end.
+- All sessions in memory have at most 1 GiB together, and a program can change it. Above it, the owner with the most bytes loses the session
+  that was not used for the longest time. A session with a run stays. In Python they grow without end.
 - All that a server keeps in memory has one limit for all owners. A busy owner loses the own old values, and not the ones of others.
 
 **Connections and errors**
@@ -1589,7 +1591,10 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   that makes a new one for each request. Here this is allowed, because nothing is shared.
 - A workflow of a server needs a name, because its checkpoints belong to the name.
 - Only the newest checkpoint of a conversation stays.
-- After a failed turn the conversation is as before it. A stopped turn is finished at the next turn. A tool of the lost round can run again.
+- After a failed turn the conversation is as before it. A stopped turn is finished at the next turn. A tool of the lost round can run again,
+  as in Python: this is a known limit, because the record of the started tools is in the session of the agent, and a checkpoint has it only
+  at the end of a round. A possible correction has two steps: `workflows` gives out the record of each agent and puts it back after the
+  restore, and `WorkflowState` saves it beside the checkpoint, whose format Python and .NET share.
 - An input that the workflow cannot take is an error. .NET goes on without it and writes a warning.
 - `WorkflowMcpTool` gets the type of the input from the program and compares it with the workflow. Python reads it from the workflow.
 - Messages in a list are texts in the result of the tool. Python writes their JSON.

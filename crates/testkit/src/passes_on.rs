@@ -3,9 +3,25 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::AgentResponse;
-use agent_framework_core::{Agent, AgentInfo, AgentStream, ChatOptions, RunRequest, Tool};
+use agent_framework_core::{
+    Agent, AgentInfo, AgentSetup, AgentStream, ChatOptions, HistorySetup, OwnState, Owner,
+    RunRequest, Tool,
+};
 
 use crate::tool;
+
+/// Something that an agent keeps itself.
+struct Kept;
+
+impl OwnState for Kept {
+    fn owners(&self) -> Vec<Owner> {
+        vec![Owner::new()]
+    }
+
+    fn agents(&self) -> Vec<Arc<dyn Agent>> {
+        Vec::new()
+    }
+}
 
 /// An agent with an own answer to each question.
 struct Known {
@@ -50,6 +66,20 @@ impl Agent for Known {
         self.is_yes
     }
 
+    fn own_state(&self) -> Option<&dyn OwnState> {
+        self.is_yes.then_some(&Kept)
+    }
+
+    fn setup(&self) -> Option<AgentSetup> {
+        self.is_yes.then(|| AgentSetup {
+            histories: vec![HistorySetup {
+                id: "inner_history".to_owned(),
+                ..HistorySetup::default()
+            }],
+            ..AgentSetup::default()
+        })
+    }
+
     fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
         options.store
     }
@@ -92,6 +122,12 @@ pub fn check_passes_on<A: Agent + 'static>(wrap: impl Fn(Arc<dyn Agent>) -> A) {
         }
         assert_eq!(agent.keeps_state(), is_yes, "keeps_state");
         assert_eq!(agent.runs_middleware(), is_yes, "runs_middleware");
+        let owners = agent.own_state().map(|state| state.owners().len());
+        assert_eq!(owners, is_yes.then_some(1), "own_state");
+        let histories = agent.setup().map(|setup| setup.histories);
+        let ids = histories.map(|all| all.into_iter().map(|one| one.id).collect::<Vec<_>>());
+        let expected = is_yes.then(|| vec!["inner_history".to_owned()]);
+        assert_eq!(ids, expected, "setup");
         for store in [None, Some(false), Some(true)] {
             let options = ChatOptions {
                 store,

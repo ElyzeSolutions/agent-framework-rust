@@ -1,20 +1,36 @@
 //! What stays when a run fails, so that no tool runs a second time.
 //!
-//! - `settle` sends results to a conversation that the service keeps. It works.
-//! - `abort` gives each call of a stopped batch a result. It works.
-//! - `record` has the places where the session gets the record of a run. They do nothing yet: the recovery part fills them.
+//! - `start`: before a run, what failed runs left comes back, and an input that is there already does not come a second time.
+//! - `record`: the places where a run writes into the session. `settlement` is the record itself, `digest` has its marks.
+//! - `open_batch`: the calls that run now, for a program that crashes and a reader that drops the stream.
+//! - `abort`: gives each call of a stopped batch a result.
+//! - `each_call`: chat middleware that loads and saves the history around each model call.
+//! - `gate`: holds saves back until a check allowed the output.
+//! - `settle`: sends results to a conversation that the service keeps.
 
 mod abort;
+mod digest;
+mod each_call;
+mod gate;
+mod open_batch;
 mod record;
 mod settle;
+mod settlement;
+mod start;
 
 use std::sync::Arc;
 
 use agent_framework_core::Session;
-use agent_framework_core::types::{ChatResponse, Content, ContentKind, Message};
+use agent_framework_core::types::{ChatResponse, Content, ContentKind, Message, Role};
 use serde_json::Value;
 
 use crate::run::Run;
+
+pub use digest::RequestKeys;
+pub use each_call::{CallHistory, NamedMessages, SaveEachCall, SavedCall};
+pub use gate::{HeldSaves, SaveGate};
+pub(crate) use record::Kept;
+pub use start::{RunInput, run_saved};
 
 /// The conversation id that says: the history of the program has this answer. The loop then sends only new messages.
 ///
@@ -46,12 +62,18 @@ pub(crate) fn next_input(response: &ChatResponse, messages: &[Arc<Message>]) -> 
     let local = crate::contents::all(before).filter(is_local);
     let local: Vec<Content> = local.cloned().collect();
     let local = (!local.is_empty()).then(|| Arc::new(Message::tool(local)));
-    local.into_iter().chain([Arc::clone(last)]).collect()
+    // The model wrote the last message itself when no tool ran.
+    let last = (last.role != Role::ASSISTANT).then(|| Arc::clone(last));
+    local.into_iter().chain(last).collect()
 }
 
 impl Run {
     /// The next request continues the conversation of this answer. An answer without a conversation id changes nothing.
     pub(crate) fn follow_service(&mut self, response: &ChatResponse) {
+        if response.continuation_token.is_none() {
+            // The work behind the token is finished. A request with it would get the same answer again, and not send the results.
+            self.options.continuation_token = None;
+        }
         let Some(id) = &response.conversation_id else {
             return;
         };

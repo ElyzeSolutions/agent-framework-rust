@@ -5,11 +5,14 @@ use std::sync::{Arc, Mutex};
 
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
-use tracing::{Event, Metadata, Subscriber};
+use tracing::{Dispatch, Event, Metadata, Subscriber};
 
 /// Runs `work` and returns its value with one text for each log line: the level, then the message and its fields.
 pub fn logs_of<T>(work: impl FnOnce() -> T) -> (T, Vec<String>) {
     let lines = Arc::new(Mutex::new(Vec::new()));
+    // With only one subscriber, `tracing` asks the thread that logs a line first, and other tests have none: then the line is off for
+    // everybody. A second one makes it ask all subscribers.
+    let _second = Dispatch::new(Catch(Arc::default()));
     let value = tracing::subscriber::with_default(Catch(Arc::clone(&lines)), work);
     let lines = lines.lock().unwrap().clone();
     (value, lines)

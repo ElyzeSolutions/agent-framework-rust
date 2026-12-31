@@ -14,7 +14,7 @@ mod reqwest_transport;
 
 pub use credential::{CredentialError, TokenCredential, token_from};
 pub use error::{TransportError, TransportErrorKind};
-pub use request::{CallInfo, TransportRequest};
+pub use request::{CallInfo, HeaderNames, TransportRequest};
 pub use response::{Body, TransportResponse};
 
 #[cfg(feature = "reqwest")]

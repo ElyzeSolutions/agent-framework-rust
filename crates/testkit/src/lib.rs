@@ -4,9 +4,12 @@
 //! Nothing here calls a network. The package is not published.
 
 mod client;
+mod faults;
 mod logs;
 mod play;
 mod run;
+mod session;
+mod small_agent;
 mod tools;
 mod transport;
 
@@ -16,9 +19,12 @@ use agent_framework_core::types::{
 };
 
 pub use client::{BROKE_OUT, FakeClient, Reply};
+pub use faults::{Fault, Requests, StrictPairs, broken_pair};
 pub use logs::Logs;
 pub use play::{Play, Played, in_time, options};
 pub use run::{Events, Inbox, ManualClock};
+pub use session::{SessionLog, describe, recorded, recorded_results, reloaded, saved_history};
+pub use small_agent::TestAgent;
 pub use tools::{failing_tool, tool};
 pub use transport::{FakeTransport, HttpReply};
 

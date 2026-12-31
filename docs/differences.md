@@ -67,3 +67,48 @@ This file lists what this version does in another way on purpose.
 - The framework calls itself `agent-framework-rust` with its version. The list of features and their numbers are the ones of Python.
 - A name of a host that is not a normal part of a header is refused with a warning. Python writes it.
 - The mark of the memory in files is missing, because the list of Python has no number for it.
+
+## Approvals in the tool loop
+
+- An answer always runs the call that the session recorded, and only after the framework id of the call fits. This check cannot be
+  turned off.
+- An answer together with a tool result or a text is checked against the record of the session in a strict order. Python looks at the
+  messages too, and can take the result of an older call with the same call id.
+- An approved call of a tool that no longer exists gets an error result. When this tool is in a batch, all calls of the batch get a
+  result.
+- When a resumed run stops or its reader goes away, each call still gets a result. Python loses the call of the approval that is used up.
+- With a conversation at the service, results beside a new request wait in the session until all calls have a result. Python gives them
+  only to the caller, and then the service refuses each later request.
+- A text beside an answer to a part of the requests is kept, and goes to the service once, behind the results.
+- A message with a result of the caller and a text becomes two messages, so that the result is directly behind its call.
+- A result that belongs to no call does not go to the model.
+- A call that was hidden from the caller and needs an approval asks again.
+- An id that the caller wrote is short and without line ends in the log.
+
+## Anthropic client
+
+**Contents and answers**
+
+- A block of an unknown type stays in its place as an unknown content, and the next request sends it back. Python leaves it out.
+- The code that the sandbox of the service runs is also in a streamed answer. It comes when its block ends, and it is JSON. Python
+  drops it from a stream, and writes it in the form of a Python dictionary in a whole answer.
+- The arguments of a tool of an MCP server are in the final answer of a stream. Python drops them.
+- When the service pauses an answer that has a part of an unknown type, the caller gets the paused answer. The client cannot send back
+  all that the service wrote.
+- An error of the editor in the sandbox shows its text, or its code when there is no text.
+- A message without any content that the service can read is left out. Python sends an empty message, and the service refuses it.
+- A stream that is cut is an error, also when it has only text. Python gives the part that came as a complete answer. A stream without its
+  last event is complete when the service said why the answer ended.
+- An error inside of a stream has the kind that its type names, for example for a wrong key.
+
+**Requests**
+
+- One client serves the Claude API, Microsoft Foundry, Amazon Bedrock and Google Vertex AI. Python has a class for each.
+- At Bedrock and Vertex AI, the beta feature of the MCP connector is only in a request with an MCP server. These platforms refuse beta
+  features that they do not know.
+- All nested objects of the schema of an answer are closed. Python closes only the outer one, and the service refuses the request. An
+  inner object that is open on purpose is an error that names the place.
+- When there are more than four marks for the prompt cache, the last cache points of the messages count.
+- When a tool is hidden until the model searches for it, the client adds the search of the service.
+- Options that the service does not have give a warning.
+- Without credentials for Amazon or Google, the first request fails. The client does not start the login of another program.

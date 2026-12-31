@@ -13,6 +13,9 @@ name = "agent_framework_agent"
 
 [dependencies]
 agent-framework-rust-core.workspace = true
+agent-framework-rust-engine.workspace = true
+agent-framework-rust-telemetry.workspace = true
+futures-util.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # The names of files with a long id are the ones of the Python version: a SHA-256.
@@ -22,8 +25,10 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-core = { workspace = true, features = ["testkit"] }
+agent-framework-rust-core = { workspace = true, features = ["schema", "testkit"] }
+agent-framework-rust-testkit.workspace = true
 futures-util.workspace = true
+schemars.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 

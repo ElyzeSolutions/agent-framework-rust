@@ -1,6 +1,8 @@
 //! What a session has after a run that failed, and what the next run does with it. The tests are in modules by topic.
 
 mod aborted_batch;
+mod aborted_replay;
+mod host_results;
 mod invalidation;
 mod local_record;
 mod pairing;
@@ -9,11 +11,18 @@ mod retry_input;
 mod service_abort;
 mod service_failure;
 mod termination;
+mod used_approvals;
 
-use agent_framework_core::types::{ChatResponse, Content, Error, ErrorKind, Message};
+use agent_framework_core::types::{ChatResponse, Content, Error, ErrorKind, Message, Role};
 use agent_framework_core::{ChatRequest, ClientInfo, Session, Tool, ToolChoice, ToolError};
-use agent_framework_testkit::{FakeClient, Played, Requests, TestAgent, answer, contents, tool};
+use agent_framework_engine::answer_to;
+use agent_framework_testkit::{
+    FakeClient, Played, Requests, TestAgent, answer, contents, results, tool,
+};
 use serde_json::json;
+
+/// The text of a call that a person refused.
+const REJECTED: &str = "Error: Tool call invocation was rejected by user.";
 
 const ABORT_RESULT: &str =
     "Error: Tool execution was aborted by middleware before a result was produced.";
@@ -55,6 +64,53 @@ fn gives(name: &str, text: &'static str) -> Tool {
 /// The tool of most tests.
 fn lookup() -> Tool {
     gives("lookup", "found")
+}
+
+/// The tool of the caller.
+fn host_tool() -> Tool {
+    Tool::declaration("host_tool", "", json!({"type": "object"}))
+}
+
+/// The answers of a person to all requests of a run, in one message.
+fn decide(paused: &Played, is_yes: bool) -> Message {
+    let contents = contents(&paused.response().messages).into_iter();
+    let answers = contents.filter_map(|content| content.to_approval_response(is_yes).ok());
+    let answers: Vec<_> = answers.collect();
+    assert_ne!(answers.len(), 0);
+    Message::new(Role::USER, answers)
+}
+
+/// The result of the caller for each call that a run left to it.
+fn host_answer(paused: &Played) -> Message {
+    let contents = contents(&paused.response().messages).into_iter();
+    let calls = contents
+        .filter(|content| content.user_input_request && content.as_function_call().is_some());
+    let results: Vec<_> = calls
+        .filter_map(|call| answer_to(call, "host result"))
+        .collect();
+    assert_ne!(results.len(), 0);
+    Message::tool(results)
+}
+
+/// Each result in a request: its `call_id` and its text.
+fn sent_results(request: &ChatRequest) -> Vec<(String, String)> {
+    let results = results(request.messages.visible()).into_iter();
+    let owned = results.map(|(call_id, text)| (call_id.to_owned(), text.to_owned()));
+    owned.collect()
+}
+
+/// A result as the record of the session has it.
+fn real(call_id: &str, text: &str) -> (String, String, Option<String>) {
+    (call_id.to_owned(), text.to_owned(), None)
+}
+
+/// The result of a call that a stop of its batch ended.
+fn aborted(call_id: &str) -> (String, String, Option<String>) {
+    (
+        call_id.to_owned(),
+        ABORT_RESULT.to_owned(),
+        Some(IN_JSON.to_owned()),
+    )
 }
 
 /// A tool that ends with this signal.

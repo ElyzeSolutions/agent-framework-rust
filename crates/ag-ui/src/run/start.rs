@@ -67,7 +67,7 @@ pub(super) async fn run(
         }
     };
     // From here on, each way out gives the permissions back.
-    let (permits, mut responses) = hold(&work, &answered);
+    let (permits, mut responses) = hold(&work, &answered)?;
     let others = other_answers(answers.as_ref(), &answered.handled);
     if !answered.results.is_empty() && responses.is_empty() && others.is_empty() {
         // The same answer came a second time. The call has run, so only its result goes out again.
@@ -205,19 +205,13 @@ fn take_answers(
 }
 
 /// Holds the permissions of these answers and of the decisions that the agent kept. Gives the new decisions for the agent.
-fn hold(work: &Work, answered: &Answered) -> (Permits, Vec<Content>) {
+///
+/// # Errors
+///
+/// A decision that the agent kept is too old. Then the new ones go back too.
+fn hold(work: &Work, answered: &Answered) -> Result<(Permits, Vec<Content>)> {
     let store = &work.agent.0.approvals;
     let permits = Permits::new(store);
-    for (permit, approval) in store.claim_retained(&work.thread) {
-        let arguments = serde_json::from_str(&permit.arguments).unwrap_or_default();
-        let verdict = Verdict {
-            approval,
-            is_yes: true,
-            arguments,
-        };
-        let response = record::response(&verdict);
-        permits.hold(permit, &verdict.approval, response, true);
-    }
     let mut responses = Vec::new();
     for verdict in &answered.verdicts {
         let response = record::response(verdict);
@@ -230,7 +224,17 @@ fn hold(work: &Work, answered: &Answered) -> (Permits, Vec<Content>) {
         }
         responses.push(response);
     }
-    (permits, responses)
+    for (permit, approval) in store.claim_retained(&work.thread)? {
+        let arguments = serde_json::from_str(&permit.arguments).unwrap_or_default();
+        let verdict = Verdict {
+            approval,
+            is_yes: true,
+            arguments,
+        };
+        let response = record::response(&verdict);
+        permits.hold(permit, &verdict.approval, response, true);
+    }
+    Ok((permits, responses))
 }
 
 /// The ids of the calls that a person or the agent still works on.

@@ -7,6 +7,7 @@
 
 mod batch;
 mod book;
+mod kept;
 mod model;
 
 use std::fmt;
@@ -17,6 +18,7 @@ use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{Clock, SystemClock};
 
 use book::Book;
+pub(crate) use kept::has_answer;
 pub use model::{
     Approval, ApprovalError, ApprovalId, ApprovalOutcome, ApprovalOwner, ApprovalStatus,
     ApprovalThread, Decided, Decision, NewApproval, Permit, QuestionState,

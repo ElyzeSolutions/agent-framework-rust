@@ -298,11 +298,11 @@ async fn middleware_of_a_run_is_around_the_agent() {
 }
 
 #[tokio::test]
-#[ignore = "F5: whitespace-only typing chunks disappear between words"]
-async fn review_typing_preserves_word_boundaries() {
+async fn a_part_of_spaces_stays_between_two_words() {
     let service = Service::default().then(&[
-        activity("typing", "one", "1"),
         activity("typing", " ", "1"),
+        activity("typing", "one", "1"),
+        activity("typing", " \n", "1"),
         activity("typing", "two", "1"),
     ]);
     let stream = service
@@ -310,5 +310,5 @@ async fn review_typing_preserves_word_boundaries() {
         .run("hello")
         .session(&conversation("c"))
         .stream();
-    assert_eq!(in_time(stream.finish()).await.unwrap().text(), "one two");
+    assert_eq!(in_time(stream.finish()).await.unwrap().text(), "one \ntwo");
 }

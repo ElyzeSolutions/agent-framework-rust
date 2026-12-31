@@ -74,8 +74,8 @@ pub trait Agent: Send + Sync {
     }
 
     /// True when the chat and tool middleware and the gates of a request work in this agent. An agent whose model and tools run in another
-    /// place cannot do it. Middleware can protect something, so who brings some must ask first. An agent that wraps another one passes
-    /// this on.
+    /// place cannot do it: it leaves them out and writes a warning, or refuses the run. Middleware can protect something, so a part that
+    /// brings some of its own must ask first. An agent that wraps another one passes this on.
     fn runs_middleware(&self) -> bool {
         false
     }

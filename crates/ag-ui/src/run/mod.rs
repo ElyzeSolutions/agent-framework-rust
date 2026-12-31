@@ -20,6 +20,7 @@ mod record;
 mod session;
 mod shared_state;
 mod start;
+mod watch;
 mod work;
 
 use std::sync::Arc;

@@ -21,6 +21,7 @@ use super::payload::canonical;
 use super::permits::{Permits, Settled};
 use super::session::RunSession;
 use super::start::{put_results, replace_answers, runs_here};
+use super::watch::Watch;
 use super::work::{Work, join_questions, result_event};
 use super::{finish, record, shared_state};
 use crate::approvals::{ApprovalOwner, ApprovalThread, NewApproval};
@@ -90,7 +91,7 @@ impl ServiceId {
     /// With `needs_service` the service must keep the conversation, or the next run knows nothing.
     fn middleware(&self, needs_service: bool) -> MiddlewareSet {
         let id = self.clone();
-        MiddlewareSet::new().with_chat(from_fn(move |context: &mut ChatContext, next| {
+        MiddlewareSet::new().with_chat(Watch(from_fn(move |context: &mut ChatContext, next| {
             let id = id.clone();
             Box::pin(async move {
                 if needs_service && context.request.options.store == Some(false) {
@@ -109,7 +110,7 @@ impl ServiceId {
                 });
                 Ok(())
             })
-        }))
+        })))
     }
 }
 

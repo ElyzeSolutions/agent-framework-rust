@@ -153,8 +153,8 @@ fn echo(body: &JsonMap, allowed: &AllowedOptions) -> JsonMap {
         ("user", "user"),
     ] {
         let given = body.get(field).filter(|value| !value.is_null());
-        if let Some(value) = given.filter(|_| allowed.allows(option)) {
-            echo.insert(field.to_owned(), value.clone());
+        if let Some(value) = given.and_then(|value| allowed.shown(option, value)) {
+            echo.insert(field.to_owned(), value);
         }
     }
     echo

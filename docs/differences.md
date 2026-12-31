@@ -806,6 +806,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When a program scores only the agents, the results of the workflow have no counts. Python adds the numbers of the agents.
 - A streamed answer is joined before it is scored. Python scores only its last part.
 - `WorkflowEvaluation::new_for_each_run` keeps the questions apart. In Python a question can see the conversations of the ones before it.
+
 ## Agents behind a server
 
 **Owner and session**

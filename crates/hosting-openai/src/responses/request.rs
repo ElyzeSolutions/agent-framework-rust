@@ -1,5 +1,6 @@
 //! A request as a run.
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{JsonMap, Message};
 use agent_framework_core::{ChatOptions, RunRequest};
 use agent_framework_hosting::{HostResult, new_id};
@@ -37,6 +38,7 @@ impl From<ResponsesRun> for RunRequest {
 ///
 /// The input, an option or the id of an older answer has a wrong form.
 pub fn responses_to_run(body: &JsonMap, allowed: &AllowedOptions) -> HostResult<ResponsesRun> {
+    mark_feature_used(features::HOSTING_RESPONSES);
     session::read(body)?;
     Ok(ResponsesRun {
         messages: messages_from_responses_input(body.get("input").unwrap_or(&Value::Null))?,

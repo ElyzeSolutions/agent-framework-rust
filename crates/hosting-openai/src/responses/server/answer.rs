@@ -41,7 +41,16 @@ pub(super) struct Answer {
 impl Answer {
     /// Opens the session and checks what the run needs from it.
     async fn open(&self, job: &mut Job) -> HostResult<OpenSession> {
-        let session = job.open().await.map_err(|error| failed(&error))?;
+        let failed = |error: Error| HostError::from_run(&error);
+        // The answers to questions close the questions of the older answer. Until then no other branch can read it.
+        let older = match &job.place {
+            Place::After(older) if approvals::has_answers(&mut job.messages) => {
+                let older = job.agent.open_known(older, &job.stop).await;
+                older.map_err(failed)?
+            }
+            _ => None,
+        };
+        let session = job.open().await.map_err(failed)?;
         let Some(session) = session else {
             approvals::check_without_session(&mut job.messages)?;
             let text = "The response of `previous_response_id` was not found.";
@@ -50,6 +59,10 @@ impl Answer {
                 .with_param("previous_response_id"));
         };
         approvals::bind(session.session(), &mut job.messages)?;
+        if let Some(older) = older {
+            approvals::close(older.session(), &mut job.messages).map_err(failed)?;
+            older.save().await.map_err(failed)?;
+        }
         Ok(session)
     }
 

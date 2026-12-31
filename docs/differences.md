@@ -796,7 +796,6 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The caller gets a general text for a failure of the agent, and the log has the reason.
 - A stream that is silent for 15 seconds sends a comment, so that no proxy closes it. Clients skip comments.
 
-
 ## Microsoft Foundry
 
 **Connection**

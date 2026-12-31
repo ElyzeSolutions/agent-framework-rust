@@ -270,7 +270,8 @@ impl Writer {
             "type": "mcp_approval_request",
             "server_label": server.unwrap_or("agent_framework"),
             "name": or_tool(name),
-            "arguments": arguments_text(arguments),
+            // A person reads them, so nothing is an empty object as in the documents of the API.
+            "arguments": or_empty(arguments_text(arguments)),
         });
         self.put(item);
     }
@@ -283,6 +284,14 @@ impl Writer {
             "approve": response.approved,
         });
         self.put(item);
+    }
+}
+
+fn or_empty(arguments: String) -> String {
+    if arguments.trim().is_empty() {
+        "{}".to_owned()
+    } else {
+        arguments
     }
 }
 

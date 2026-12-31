@@ -68,7 +68,11 @@ const KNOWN: [&str; 45] = [
 
 /// The options of a request that reach the run. The names are the ones of the framework, for example `max_tokens`.
 ///
-/// Without a setting only [`GENERATION_OPTIONS`] go through, and each known option that is left out gives one warning in the log.
+/// Without a setting only [`GENERATION_OPTIONS`] go through, and each known option that is left out gives one warning in the log. With
+/// [`refuse_others`](Self::refuse_others) the caller gets an error instead.
+///
+/// The name `function_tools` allows only the functions in `tools`. The caller runs them, and not the server. The name `tools` allows
+/// also the tools that the service of the model runs.
 ///
 /// ```
 /// use agent_framework_hosting_openai::AllowedOptions;
@@ -78,7 +82,10 @@ const KNOWN: [&str; 45] = [
 /// assert!(!allowed.allows("tools"));
 /// ```
 #[derive(Debug, Clone, Default)]
-pub struct AllowedOptions(Rule);
+pub struct AllowedOptions {
+    rule: Rule,
+    refuses: bool,
+}
 
 #[derive(Debug, Clone)]
 enum Rule {
@@ -94,11 +101,32 @@ impl Default for Rule {
     }
 }
 
+impl From<Rule> for AllowedOptions {
+    fn from(rule: Rule) -> Self {
+        Self {
+            rule,
+            refuses: false,
+        }
+    }
+}
+
+/// The functions of the caller, without the tools of the service.
+const FUNCTIONS: &str = "function_tools";
+
+/// The fields that the server uses itself. They are no mistake of the caller when they do not reach the run.
+const FOR_THE_SERVER: [&str; 5] = [
+    "background",
+    "conversation_id",
+    "metadata",
+    "model",
+    "store",
+];
+
 impl AllowedOptions {
     /// Only these options.
     pub fn only<N: Into<String>>(names: impl IntoIterator<Item = N>) -> Self {
         let names = names.into_iter().map(Into::into).collect();
-        Self(Rule::Only(Arc::new(names)))
+        Rule::Only(Arc::new(names)).into()
     }
 
     /// The [`GENERATION_OPTIONS`] and these ones.
@@ -110,17 +138,34 @@ impl AllowedOptions {
     /// Each option, also the model, the tools and the instructions. Use it only for callers that you trust as yourself.
     #[must_use]
     pub fn all() -> Self {
-        Self(Rule::All)
+        Rule::All.into()
+    }
+
+    /// Refuses a request with another option, so the caller learns that the option has no effect.
+    #[must_use]
+    pub fn refuse_others(mut self) -> Self {
+        self.refuses = true;
+        self
     }
 
     /// Whether this option reaches the run.
     #[must_use]
     pub fn allows(&self, name: &str) -> bool {
-        match &self.0 {
+        match &self.rule {
             Rule::Generation(_) => GENERATION_OPTIONS.contains(&name),
             Rule::Only(names) => names.contains(name),
             Rule::All => true,
         }
+    }
+
+    /// What of a field reaches the run, for an answer that repeats it.
+    pub(crate) fn shown(&self, name: &str, value: &Value) -> Option<Value> {
+        if self.allows(name) {
+            return Some(value.clone());
+        }
+        let tools = value.as_array().filter(|_| name == "tools" && self.allows(FUNCTIONS))?;
+        let functions = tools.iter().filter(|tool| tool_name(tool).is_some());
+        Some(functions.cloned().collect())
     }
 
     /// Makes the options of the run. `rename` gives the name of a field in the framework, and `None` for a field that is no option.
@@ -135,20 +180,35 @@ impl AllowedOptions {
             let Some(name) = rename(field) else {
                 continue;
             };
+            let is_own = |tool: &Value| tool_name(tool).is_some();
+            let has_functions = name == "tools" && self.allows(FUNCTIONS);
             if self.allows(name) {
                 set(&mut options, name, value).map_err(|text| {
                     HostError::invalid(format!("`{field}` {text}")).with_param(field.clone())
                 })?;
-            } else {
-                dropped.push(name);
+                continue;
             }
+            if let Some(tools) = value.as_array().filter(|_| has_functions) {
+                let functions = tools.iter().filter(|tool| is_own(tool));
+                options.tools = functions.filter_map(|json| tool(json).ok()).collect();
+                if tools.iter().all(is_own) {
+                    continue;
+                }
+            }
+            if self.refuses && !FOR_THE_SERVER.contains(&name) {
+                let text = format!("`{field}` is not supported by this server");
+                return Err(HostError::invalid(text)
+                    .with_code("unsupported_parameter")
+                    .with_param(field.clone()));
+            }
+            dropped.push(name);
         }
         self.report(&dropped);
         Ok(options)
     }
 
     fn report(&self, dropped: &[&str]) {
-        let Rule::Generation(warned) = &self.0 else {
+        let Rule::Generation(warned) = &self.rule else {
             if !dropped.is_empty() {
                 tracing::debug!("dropped {} request option(s)", dropped.len());
             }
@@ -248,15 +308,20 @@ fn stops(value: &Value) -> Read<Vec<String>> {
         .collect()
 }
 
+/// The name of a function. `None`: this is no function.
+fn tool_name(json: &Value) -> Option<&str> {
+    json.get("type").filter(|kind| *kind == "function")?;
+    let name = json.get("function").unwrap_or(json).get("name")?.as_str();
+    name.filter(|name| !name.is_empty())
+}
+
 /// A tool of the caller. A function becomes a declaration: the caller runs it, never the server. Other tools go to the model as they are.
 fn tool(json: &Value) -> Read<Tool> {
     let fields = json.as_object().ok_or("must be a list of objects")?;
     // Chat Completions puts the function one level deeper.
     let function = fields.get("function").and_then(Value::as_object);
     let function = function.unwrap_or(fields);
-    let name = function.get("name").and_then(Value::as_str);
-    let is_function = fields.get("type").and_then(Value::as_str) == Some("function");
-    let Some(name) = name.filter(|name| is_function && !name.is_empty()) else {
+    let Some(name) = tool_name(json) else {
         return Ok(Tool::service(fields.clone()));
     };
     let description = function.get("description").and_then(Value::as_str);

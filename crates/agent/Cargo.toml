@@ -1,0 +1,30 @@
+[package]
+name = "agent-framework-rust-agent"
+description = "Agents of Agent Framework for Rust: sessions and where they are kept, the history of a conversation, context providers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_agent"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# The names of files with a long id are the ones of the Python version: a SHA-256.
+sha2.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

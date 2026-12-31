@@ -203,8 +203,7 @@ in = [
   "tests/core/test_harness_file_access.py",
   "tests/core/test_harness_file_memory.py",
   "tests/core/test_harness_loop.py",
-  "tests/core/test_harness_memory.py",
-  "tests/core/test_harness_mode.py",
+    "tests/core/test_harness_mode.py",
   "tests/core/test_harness_todo.py",
   "tests/core/test_harness_tool_approval.py",
   "tests/core/test_in_memory.py",
@@ -270,6 +269,12 @@ in = [
   "tests/workflow/test_workflow_observability.py",
   "tests/workflow/test_workflow_states.py",
   "tests/workflow/test_workflow_status.py",
+]
+
+[[core.out]]
+reason = "Python removes this memory provider after 31 December 2026. File memory replaces it."
+files = [
+  "tests/core/test_harness_memory.py",
 ]
 
 [[core.out]]

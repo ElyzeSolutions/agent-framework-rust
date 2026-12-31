@@ -35,3 +35,4 @@
 - Context for an agent from an index or a knowledge base of Azure AI Search.
 - Redis and Valkey: a chat history that keeps calls and results together under a limit, a memory with a search for words and meanings, and a vector store with hashes or JSON documents.
 - Graph workflows: typed executors and edges that are checked before the run, rounds with checkpoints as JSON, questions to a person, workflows in workflows, agents as executors, a workflow as an agent, workflows as one async function, and drawings with Graphviz and Mermaid. The crate `evaluation` scores the agents and the output of a workflow.
+- A screen for developers on the own computer (DevUI): it runs the agents and workflows of a program or of a folder with YAML files, and shows events, traces, checkpoints, questions and approvals. With the program `devui`, a token, checks against foreign web pages, and one screen for several agent servers.

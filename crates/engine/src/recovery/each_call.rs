@@ -13,7 +13,7 @@ use agent_framework_core::{
 
 use super::digest::results_of;
 use super::gate::SaveGate;
-use super::{LOCAL_HISTORY_CONVERSATION, settlement};
+use super::{LOCAL_HISTORY_CONVERSATION, settlement, taken};
 
 const REAL_ID: &str = "require_per_service_call_history_persistence cannot be used when the chat client returns a real conversation_id.";
 const REAL_CONVERSATION: &str = "require_per_service_call_history_persistence cannot be used with an existing service-managed conversation.";
@@ -348,6 +348,7 @@ impl Shared {
     /// Saves in all histories, and then marks the results as saved. A result that one history does not have stays in the record.
     async fn save_now(&self, call: &SavedCall) -> Result<()> {
         self.history.save(&self.session, call).await?;
+        taken::forget_saved(&self.session, &call.input)?;
         let mut progress = self.progress();
         let messages = call.input.iter().chain(&call.response.messages);
         progress.results.extend(results_of(messages));

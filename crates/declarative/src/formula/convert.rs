@@ -8,10 +8,11 @@ use crate::value::{Number, Value};
 /// A reason without a place. The caller knows the place.
 pub(super) type Reason = String;
 
-/// Blank is zero, and a text with a number is this number.
+/// Blank and an empty text are zero, and a text with a number is this number.
 pub(super) fn number(value: &Value) -> Result<Number, Reason> {
     match value {
         Value::Blank => Ok(Number::default()),
+        Value::Text(text) if text.is_empty() => Ok(Number::default()),
         Value::Boolean(value) => Ok(i32::from(*value).into()),
         Value::Number(number) => Ok(*number),
         Value::Text(text) => {

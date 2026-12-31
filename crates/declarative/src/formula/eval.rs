@@ -7,20 +7,23 @@ use std::borrow::Cow;
 use std::cell::Cell;
 use std::cmp::Ordering;
 
-use super::Names;
-use super::clock::FormulaClock;
 use super::convert;
-use super::error::{FormulaError, FormulaErrorKind};
+use super::error::{FormulaError, FormulaErrorKind, code};
 use super::format;
 use super::functions::Call;
 use super::options;
 use super::syntax::{Expr, ExprKind, Operator};
-use crate::value::{Number, Record, Value};
+use super::{Names, Sources};
+use crate::value::{Number, Operation, Record, Value};
 
 /// The most steps, values and characters together.
 const MAX_WORK: usize = 32 * 1024 * 1024;
 
-static BLANK: Value = Value::Blank;
+/// The work of a value that gets a place in a table or a record. It needs memory there, much more than the step that makes it, so the limit
+/// of work is also a limit of memory: about 250 MB for a table of small records.
+pub(super) const PLACE: usize = 16;
+
+pub(super) static BLANK: Value = Value::Blank;
 
 pub(super) type Evaluated<'v> = Result<Cow<'v, Value>, FormulaError>;
 
@@ -32,20 +35,32 @@ pub(super) struct Context<'v> {
     is_lenient: bool,
     row: Option<&'v Row<'v>>,
     work: &'v Cell<usize>,
-    pub(super) clock: &'v FormulaClock,
+    pub(super) sources: Sources<'v>,
 }
 
 /// The current row of `ForAll` and its friends.
 struct Row<'v> {
     value: &'v Value,
+    scope: Scope<'v>,
     outer: Option<&'v Self>,
+}
+
+/// Which names a row gives to a formula.
+#[derive(Clone, Copy)]
+pub(super) enum Scope<'v> {
+    /// Its fields, and `ThisRecord` for the row itself.
+    Fields,
+    /// Only this name, for the row itself: `Local.orders As Order`.
+    Named(&'v str),
+    /// Only its fields. It is no row of the author, but holds names such as `FirstError`.
+    Names,
 }
 
 pub(super) fn evaluate(
     expr: &Expr,
     names: &dyn Names,
     is_lenient: bool,
-    clock: &FormulaClock,
+    sources: Sources<'_>,
 ) -> Result<Value, FormulaError> {
     let work = Cell::new(0);
     let context = Context {
@@ -53,7 +68,7 @@ pub(super) fn evaluate(
         is_lenient,
         row: None,
         work: &work,
-        clock,
+        sources,
     };
     let value = context.eval(expr)?;
     // A value of the program has no dates, so only a calculated one is searched for them.
@@ -66,15 +81,15 @@ pub(super) fn evaluate(
     })
 }
 
-/// The size of a value: itself, its parts and its characters.
-fn size(value: &Value) -> usize {
-    1 + match value {
+/// The size of a value: its characters, and this number for itself and for each part.
+fn size(value: &Value, each: usize) -> usize {
+    each + match value {
         Value::Text(text) => text.len(),
         Value::Record(record) => record
             .iter()
-            .map(|(name, value)| name.len() + size(value))
+            .map(|(name, value)| each + name.len() + size(value, each))
             .sum(),
-        Value::Table(rows) => rows.iter().map(size).sum(),
+        Value::Table(rows) => rows.iter().map(|row| size(row, each)).sum(),
         _ => 0,
     }
 }
@@ -102,17 +117,23 @@ impl<'v> Context<'v> {
     pub(super) fn own(self, value: Cow<'_, Value>, at: usize) -> Result<Value, FormulaError> {
         match value {
             Cow::Borrowed(value) => {
-                self.spend(size(value), at)?;
+                self.spend(size(value, PLACE), at)?;
                 Ok(value.clone())
             }
             Cow::Owned(value) => Ok(value),
         }
     }
 
-    /// Runs with one row more. Its fields hide the names of the rows around it.
-    pub(super) fn in_row<T>(self, value: &Value, run: impl FnOnce(Context<'_>) -> T) -> T {
+    /// Runs with one row more. Its names hide the ones of the rows around it.
+    pub(super) fn in_row<T>(
+        self,
+        value: &Value,
+        scope: Scope<'_>,
+        run: impl FnOnce(Context<'_>) -> T,
+    ) -> T {
         let row = Row {
             value,
+            scope,
             outer: self.row,
         };
         run(Context {
@@ -129,48 +150,56 @@ impl<'v> Context<'v> {
                 Some(value) => Ok(Cow::Borrowed(value)),
                 None => self.missing(name, expr.at),
             },
-            ExprKind::Field(target, name) => {
-                if let Some(option) = self.option(target, name, expr.at)? {
-                    return Ok(Cow::Owned(option.into()));
-                }
-                let target = self.eval(target)?;
-                self.field(target, name, expr.at)
-            }
+            ExprKind::Field(target, name) => match self.option(target, name, expr.at)? {
+                Some(option) => Ok(Cow::Owned(option)),
+                None => self.field(self.eval(target)?, name, expr.at),
+            },
             ExprKind::Not(inner) => {
                 let is_true = self.boolean(inner)?;
                 Ok(Cow::Owned(Value::Boolean(!is_true)))
             }
-            ExprKind::Negative(inner) => {
-                let value = self.eval(inner)?;
-                result(self.operand(&value, expr.at)?.negated(), expr.at)
-            }
-            ExprKind::Percent(inner) => {
-                let hundred = Number::from(100);
-                let value = self
-                    .number(inner)?
-                    .calculate(crate::value::Operation::Divide, hundred);
-                result(value, expr.at)
-            }
+            ExprKind::Negative(inner) => self.negative(inner, expr.at),
+            ExprKind::Percent(inner) => self.percent(inner),
+            // The function around it reads the name.
+            ExprKind::As(inner, _) => self.eval(inner),
             ExprKind::Chain(first, rest) => self.chain(first, rest),
-            ExprKind::Call(function, arguments) => (function.run)(Call {
+            ExprKind::Call(function, arguments) => function.start(Call {
                 context: self,
                 arguments,
+                given: None,
                 at: expr.at,
             }),
-            ExprKind::Record(fields) => {
-                let mut record = Record::new();
-                for (name, value) in fields {
-                    self.spend(name.len(), expr.at)?;
-                    record.insert(name.as_str(), self.owned(value)?);
-                }
-                Ok(Cow::Owned(record.into()))
-            }
-            ExprKind::Table(items) => {
-                let rows: Result<Vec<_>, _> = items.iter().map(|item| self.owned(item)).collect();
-                Ok(Cow::Owned(Value::Table(rows?)))
-            }
+            ExprKind::Record(fields) => self.record(fields, expr.at),
+            ExprKind::Table(items) => self.table(items, expr.at),
             ExprKind::Template(parts) => self.join(parts.iter()),
         }
+    }
+
+    fn negative(self, inner: &'v Expr, at: usize) -> Evaluated<'v> {
+        let value = self.eval(inner)?;
+        result(self.operand(&value, at)?.negated(), at)
+    }
+
+    fn percent(self, inner: &'v Expr) -> Evaluated<'v> {
+        let value = self.eval(inner)?;
+        let number = self.to_number(&value, inner.at)?;
+        result(number.calculate(Operation::Divide, 100.into()), inner.at)
+    }
+
+    fn record(self, fields: &[(String, Expr)], at: usize) -> Evaluated<'v> {
+        let mut record = Record::new();
+        self.spend(PLACE, at)?;
+        for (name, value) in fields {
+            self.spend(2 * PLACE + name.len(), at)?;
+            record.insert(name.as_str(), self.owned(value)?);
+        }
+        Ok(Cow::Owned(record.into()))
+    }
+
+    fn table(self, items: &[Expr], at: usize) -> Evaluated<'v> {
+        self.spend(items.len() * PLACE, at)?;
+        let rows: Result<Vec<_>, _> = items.iter().map(|item| self.owned(item)).collect();
+        Ok(Cow::Owned(Value::Table(rows?)))
     }
 
     pub(super) fn owned(self, expr: &Expr) -> Result<Value, FormulaError> {
@@ -180,19 +209,17 @@ impl<'v> Context<'v> {
 
     pub(super) fn boolean(self, expr: &Expr) -> Result<bool, FormulaError> {
         let value = self.eval(expr)?;
-        self.read(&value, expr.at)?;
-        convert::boolean(&value).map_err(|reason| FormulaError::value(expr.at, reason))
+        self.to_boolean(&value, expr.at)
     }
 
-    pub(super) fn number(self, expr: &Expr) -> Result<Number, FormulaError> {
-        let value = self.eval(expr)?;
-        self.read(&value, expr.at)?;
-        convert::number(&value).map_err(|reason| FormulaError::value(expr.at, reason))
+    pub(super) fn to_boolean(self, value: &Value, at: usize) -> Result<bool, FormulaError> {
+        self.read(value, at)?;
+        convert::boolean(value).map_err(|reason| FormulaError::value(at, reason))
     }
 
-    pub(super) fn text(self, expr: &'v Expr) -> Result<Cow<'v, str>, FormulaError> {
-        let value = self.eval(expr)?;
-        convert::text(value).map_err(|reason| FormulaError::value(expr.at, reason))
+    pub(super) fn to_number(self, value: &Value, at: usize) -> Result<Number, FormulaError> {
+        self.read(value, at)?;
+        convert::number(value).map_err(|reason| FormulaError::value(at, reason))
     }
 
     /// A number for an operator. A text with a date in the form of ISO 8601 is this date, because each date leaves a formula as one.
@@ -200,7 +227,7 @@ impl<'v> Context<'v> {
         self.read(value, at)?;
         let date = value
             .as_text()
-            .and_then(|text| format::of_iso(text, self.clock));
+            .and_then(|text| format::of_iso(text, self.sources.clock));
         match date {
             Some(moment) => Ok(moment.into()),
             None => convert::number(value).map_err(|reason| FormulaError::value(at, reason)),
@@ -208,38 +235,39 @@ impl<'v> Context<'v> {
     }
 
     /// `TimeUnit.Days` and its friends. A name of the author wins.
-    fn option(
-        self,
-        list: &Expr,
-        name: &str,
-        at: usize,
-    ) -> Result<Option<&'static str>, FormulaError> {
+    fn option(self, list: &Expr, name: &str, at: usize) -> Result<Option<Value>, FormulaError> {
         let ExprKind::Name(list) = &list.kind else {
             return Ok(None);
         };
-        let Some(names) = options::of(list).filter(|_| self.find(list).is_none()) else {
+        if options::of(list).is_none() || self.find(list).is_some() {
             return Ok(None);
-        };
-        let found = names.iter().find(|known| **known == name);
-        found
-            .map(|name| Some(*name))
+        }
+        let value = options::value(list, name);
+        value
+            .map(Some)
             .ok_or_else(|| FormulaError::value(at, format!("'{list}' has no '{name}'")))
     }
 
     fn find(self, name: &str) -> Option<&'v Value> {
         let mut next = self.row;
         while let Some(row) = next {
-            match (row.value, name) {
-                (value, "ThisRecord") => return Some(value),
-                (Value::Record(record), _) => {
-                    if let Some(value) = record.get(name) {
-                        return Some(value);
+            next = row.outer;
+            let field = row.value.get(name);
+            let found = match row.scope {
+                Scope::Named(known) => (known == name).then_some(row.value),
+                Scope::Names => field,
+                Scope::Fields => {
+                    let is_single = name == "Value" && row.value.as_record().is_none();
+                    if is_single || name == "ThisRecord" {
+                        Some(row.value)
+                    } else {
+                        field
                     }
                 }
-                (value, "Value") => return Some(value),
-                _ => {}
+            };
+            if found.is_some() {
+                return found;
             }
-            next = row.outer;
         }
         self.names.find(name)
     }
@@ -266,6 +294,7 @@ impl<'v> Context<'v> {
             target => match &*target {
                 Value::Blank => Ok(Cow::Borrowed(&BLANK)),
                 Value::Table(rows) => {
+                    self.spend(rows.len() * PLACE, at)?;
                     let column = rows.iter().map(|row| match row {
                         Value::Record(record) => {
                             let value = record.get(name).unwrap_or(&BLANK);
@@ -328,12 +357,15 @@ impl<'v> Context<'v> {
             Operator::Greater => return ordered(Ordering::is_gt),
             Operator::GreaterOrEqual => return ordered(Ordering::is_ge),
             Operator::In | Operator::ExactIn => {
-                self.spend(size(left).saturating_add(size(right)), at)?;
+                self.spend(size(left, 1).saturating_add(size(right, 1)), at)?;
                 self.is_in(left, right, operator == Operator::ExactIn, at)
                     .map(Value::Boolean)
             }
             Operator::Calculate(operation) => {
                 let (left, right) = numbers()?;
+                if operation == Operation::Divide && right.is_zero() {
+                    return Err(FormulaError::division(at));
+                }
                 return result(left.calculate(operation, right), at);
             }
             Operator::Power => {
@@ -404,7 +436,7 @@ impl<'v> Context<'v> {
     fn join(self, parts: impl Iterator<Item = &'v Expr>) -> Evaluated<'v> {
         let mut text = String::new();
         for part in parts {
-            let next = self.text(part)?;
+            let next = to_text(self.eval(part)?, part.at)?;
             self.spend(next.len(), part.at)?;
             text.push_str(&next);
         }
@@ -416,5 +448,12 @@ impl<'v> Context<'v> {
 pub(super) fn result<'v>(value: Option<Number>, at: usize) -> Evaluated<'v> {
     value
         .map(|number| Cow::Owned(number.into()))
-        .ok_or_else(|| FormulaError::value(at, "The calculation has no result or a too large one"))
+        .ok_or_else(|| {
+            let message = "The calculation has no result or a too large one";
+            FormulaError::coded(at, code::NUMERIC, message)
+        })
+}
+
+pub(super) fn to_text(value: Cow<'_, Value>, at: usize) -> Result<Cow<'_, str>, FormulaError> {
+    convert::text(value).map_err(|reason| FormulaError::value(at, reason))
 }

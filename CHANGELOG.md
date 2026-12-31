@@ -68,4 +68,10 @@
 - Workflows from YAML: `formula_limits` of a `WorkflowFactory` sets the most characters and levels of a formula.
 - Formulas of YAML: dates and times (`Now`, `Date`, `DateAdd`, `DateDiff`, `Weekday` and others), formats for dates and numbers in `Text`,
   and languages in `Text`, `Value` and `DateValue`. `FormulaClock` sets the clock and the time zone.
+- Formulas of YAML: `AddColumns`, `DropColumns`, `ShowColumns`, `RenameColumns`, `SortByColumns`, `Summarize`, `Patch`, `Column`,
+  `ColumnNames`, names for a row (`Local.orders As Order`), trigonometry, logarithms, `StdevP`, `VarP`, `Dec2Hex`, `Hex2Dec`, `UniChar`,
+  `EncodeUrl`, `EncodeHTML`, `PlainText`, `IsNumeric`, `IsBlankOrError`, `Error` with `FirstError` and `AllErrors`, `GUID`, `Rand`,
+  `RandBetween` and `Shuffle`. `FormulaRandom` sets the random numbers, and a restart does not choose again.
+- Formulas of YAML count as the engine of Microsoft: a blank argument does not count in `Average` or `Min`, an empty text is zero in a
+  calculation, `Sort` puts `é` next to `e`, and functions such as `Abs` and `Concatenate` take a table and give one.
 - Hosts in Microsoft Foundry: one server can have several protocols for one agent, and refuses a second agent. `bind_hosted_user` binds a session to the first user of it, and refuses it for another one.

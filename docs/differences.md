@@ -2223,8 +2223,10 @@ framework, so a .NET program cannot read it.
 
 **Formulas**
 
-- There is no engine of Microsoft for Rust. This one has the syntax of PowerFx and the functions that the samples and tests of Python and
-  .NET use. Each other function is an error with its name and its place, never a wrong value.
+- There is no engine of Microsoft for Rust. This one has the syntax of PowerFx and the functions that the engine of Microsoft has in Python
+  and .NET, with a few exceptions. `Trace` and `Refresh` are not there: the engine of Microsoft refuses them in a formula, too. `AsType` is
+  not there: it needs a table of a connected data source. `RGBA`, `ColorValue`, `ColorFade` and `Color` are not there: a color cannot leave
+  a formula in Python, and no action takes one. An unknown function is an error with its name and its place, never a wrong value.
 - A name that nobody set is blank, also in the middle of a formula.
 - The result of a formula with a date is a text in the form of ISO 8601: `2024-01-05`, `2024-01-05T14:30:00` or `14:30:00`. Python gives a
   `datetime`. Each function, operator and format also takes such a text as the date, so a formula after a restart gives the same value.
@@ -2234,7 +2236,17 @@ framework, so a .NET program cannot read it.
 - Formats, names of months and signs of numbers are the ones of .NET for English, German, French, Italian, Spanish, Portuguese and Dutch.
   Another language is an error. Microsoft writes English then. Before `AM` and `PM` there is a normal space.
 - A text that is no time, such as `TimeValue("25:00")`, is an error. The engine of Microsoft makes `01:00` of it.
-- `crates/declarative/tests/own/powerfx/` has about 1,000 formulas with the value of the engine of Microsoft, and the ones that differ.
+- `Rand`, `RandBetween`, `Shuffle` and `GUID` get their numbers from the state of the run. A step that runs again after a restart chooses the
+  same values, and `formula_random` sets the source for a test. In Python and .NET each evaluation chooses again.
+- The kinds of values are known only when a formula runs, because the state comes from data. So `Column` and `ColumnNames` read each record,
+  `Patch` can change the kind of a field, a column can miss in some rows, and the name of a column can also be a text: `"age"`. A column that
+  is in no row is an error.
+- `ErrorKind.Div0` is the number 13, and `Text(ErrorKind.Div0)` is `13`. `FirstError.Message` has the text of this crate for its own errors.
+  `Source`, `Observed` and `Details` are blank.
+- An error in one row of `ForAll` is the error of the whole function. The engine of Microsoft keeps it in the row.
+- A character counts as one, also an emoji. .NET counts two for it.
+- The new values of a table and a record count for the limit of work of a formula, so a formula cannot fill the memory.
+- `crates/declarative/tests/own/powerfx/` has about 2,400 formulas with the value of the engine of Microsoft, and the ones that differ.
 - Numbers have 28 digits and are exact: `0.1 + 0.2` is `0.3`. They stay exact in a checkpoint.
 - The message functions give records with `role` and `text`.
 - A formula that cannot be read gives a warning at the build, and an error when an action gets there, as in Python.

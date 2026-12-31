@@ -133,10 +133,9 @@ impl ElicitationRequest {
             text.push_str(&plain(line));
         }
         if let ElicitationWants::Address(address) = &self.wants {
-            text.push_str(&format!(
-                "\nIt wants you to open an address of '{}': {}",
-                address.host, address.url
-            ));
+            let (host, url) = (&address.host, &address.url);
+            let link = format!("\nIt wants you to open an address of '{host}': {url}");
+            text.push_str(&link);
             if address.has_foreign_letters() {
                 text.push_str(
                     "\nThe name of this host has foreign letters. They can look like the ones of a name that you know.",

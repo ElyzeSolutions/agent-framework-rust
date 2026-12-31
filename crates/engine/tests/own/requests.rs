@@ -15,7 +15,7 @@ use futures_util::StreamExt as _;
 use serde_json::json;
 use tokio::sync::Notify;
 
-use super::{call, gives};
+use super::{call, gives, with_conversation};
 
 type Log = Arc<Mutex<Vec<String>>>;
 
@@ -193,5 +193,22 @@ async fn the_conversation_of_a_broken_answer_is_not_kept() {
             in_time(stream.finish()).await.unwrap_err();
         }
         assert_eq!(session.service_id(), Some(json!("before")));
+    }
+}
+
+/// The next run must continue the conversation of the service, also when a program runs the calls itself.
+#[tokio::test]
+async fn the_session_follows_the_service_without_the_loop() {
+    for is_streamed in [false, true] {
+        let session = Session::new();
+        session.set_service_id(Some("resp_1".into()));
+        let client = FakeClient::new([with_conversation(say("hi"), "resp_2"), say("bye")]);
+        for _ in 0..2 {
+            let play = Play::new(&client, options(&[])).session(&session);
+            let play = play.config(|config| config.is_enabled = false);
+            play.run(is_streamed).await.end.unwrap();
+            // An answer that names no conversation changes nothing.
+            assert_eq!(session.service_id(), Some(json!("resp_2")));
+        }
     }
 }

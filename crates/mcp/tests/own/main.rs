@@ -18,6 +18,7 @@ mod secrets;
 mod skills;
 mod stops;
 mod toolset;
+mod trust;
 
 use std::sync::Arc;
 

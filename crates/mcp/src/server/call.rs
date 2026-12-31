@@ -109,7 +109,14 @@ impl Core {
             let extra = &self.settings.extra_arguments;
             let request = NamedRequest {
                 name: name.to_owned(),
-                arguments: arguments::for_server(name, remote, extra, values, given),
+                arguments: arguments::for_server(
+                    name,
+                    remote,
+                    extra,
+                    &self.settings.forwarded_values,
+                    values,
+                    given,
+                ),
                 meta: arguments::meta(values, self.settings.trace_context.as_ref(), remote)?,
                 answers: None,
             };

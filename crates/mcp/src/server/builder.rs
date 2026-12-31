@@ -169,6 +169,17 @@ impl McpServerBuilder {
         self
     }
 
+    /// The JSON values of the program that a tool gets when it declares an argument with the same name. The default is none, and a
+    /// second call adds names.
+    ///
+    /// The server chooses the names in its schema. So never give the name of a value that is not for this server, for example of a
+    /// token for another one. The model sees the argument too, and what it gives comes before the value of the program.
+    pub fn forward_values<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Self {
+        let names = names.into_iter().map(Into::into);
+        self.settings.forwarded_values.extend(names);
+        self
+    }
+
     /// Lets the server ask for messages of a model.
     pub fn sampling(mut self, sampling: Sampling) -> Self {
         self.settings.sampling = Some(sampling);

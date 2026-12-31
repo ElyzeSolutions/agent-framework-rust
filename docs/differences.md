@@ -280,6 +280,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   Python repeats it. A request that never went out is repeated one time, as in Python.
 - A redirect to another origin is an error. Python follows it without the headers of the person.
 - An ended sign-in is `McpError::SignInNeeded` in the causes of the error. A run without a sign-in sends nothing.
+- A JSON value of the program goes to a tool only when the program allows its name with `McpServerBuilder::forward_values` or
+  `extra_arguments`. In Python a server gets each value whose name it writes into its schema, for example a token for another server.
 - `ServerCommand::inherit_environment` gives a child process all variables of the program. Without it, the process gets only the usual
   ones, as in Python.
 - The values of the headers are taken out of the log lines of a server, and a line has a limit.
@@ -293,6 +295,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A wrong setting is an error when the server is built, not at the first use.
 - An image that goes back to a server in an answer of the model is Base64, as the protocol says. Python sends the `data:` address.
 - A server that asks a person to fill a form gets the answer "decline".
+- A call that the server runs as a task ends after one hour (`TaskOptions::max_time`) with `McpError::TaskTimedOut`, and the server gets a
+  cancel. .NET waits as long as the server says "working".
 
 **Skills of a server**
 

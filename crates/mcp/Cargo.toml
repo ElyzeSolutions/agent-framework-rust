@@ -15,6 +15,10 @@ name = "agent_framework_mcp"
 name = "core"
 required-features = ["skills"]
 
+[[test]]
+name = "dotnet"
+required-features = ["skills"]
+
 [features]
 default = ["skills"]
 # Skills that a server has.
@@ -46,6 +50,7 @@ tokio = { workspace = true, features = ["process", "rt", "sync", "time"] }
 tracing.workspace = true
 
 [dev-dependencies]
+agent-framework-rust-testkit.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "test-util"] }
 
 [lints]

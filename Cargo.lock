@@ -117,6 +117,7 @@ version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
  "agent-framework-rust-skills",
+ "agent-framework-rust-testkit",
  "base64 0.22.1",
  "flate2",
  "futures-util",

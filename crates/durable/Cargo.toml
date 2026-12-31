@@ -14,6 +14,7 @@ name = "agent_framework_durable"
 [dependencies]
 agent-framework-rust-compaction.workspace = true
 agent-framework-rust-core.workspace = true
+agent-framework-rust-workflows.workspace = true
 # The SDK of the scheduler uses it for the results of all handlers.
 anyhow = "1"
 base64.workspace = true

@@ -4,15 +4,18 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
+use anyhow::bail;
 use durabletask::task_registry::{Orchestration, TaskRegistry};
+use durabletask::wire::{OrchestratorRequest, OrchestratorResponse};
 use serde_json::Value;
 
+use super::replayed::{Replayed, Replays};
 use super::{ActivityHandler, EntityHandler};
 use crate::sdk_gaps::{async_handlers, names};
 
 /// The names that a worker knows, with their code. Names are compared without case.
 #[derive(Default)]
-pub struct Tasks(TaskRegistry);
+pub struct Tasks(TaskRegistry, Replays);
 
 impl Tasks {
     /// No names.
@@ -74,6 +77,41 @@ impl Tasks {
             .0
             .add_orchestrator(name, version, activities, Some(code));
         added.map_err(|_| refused("orchestration", name))
+    }
+
+    /// Adds an orchestration that reads its history itself. `signature` names its form.
+    pub(crate) fn replayed(
+        &mut self,
+        name: &str,
+        version: &str,
+        signature: String,
+        code: impl Fn(OrchestratorRequest) -> anyhow::Result<OrchestratorResponse>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Result<()> {
+        // The scheduler asks the registry which names this worker knows.
+        self.orchestration(name, version, [], |_, _| {
+            bail!("a workflow has its own code")
+        })?;
+        self.1.add(name, version, signature, Arc::new(code));
+        Ok(())
+    }
+
+    /// True when the same workflow is there already. Another one with the name is an error.
+    pub(crate) fn has_same(&self, name: &str, version: &str, signature: &str) -> Result<bool> {
+        self.1.has_same(name, version, signature)
+    }
+
+    /// The own code of an orchestration, if it has one.
+    pub(crate) fn find_replayed(&self, request: &OrchestratorRequest) -> Option<Replayed> {
+        self.1.find(request)
+    }
+
+    /// True when an entity has this name.
+    pub(crate) fn has_entity(&self, name: &str) -> bool {
+        let names = self.0.snapshot().entities;
+        names.iter().any(|known| known.eq_ignore_ascii_case(name))
     }
 
     pub(crate) const fn registry(&self) -> &TaskRegistry {

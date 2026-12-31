@@ -174,6 +174,24 @@ pub struct RunState {
 }
 
 /// Status and result are private.
+impl RunState {
+    /// The state of an orchestration. All that it does not say is empty.
+    pub fn new(id: impl Into<String>, name: impl Into<String>, phase: RunPhase) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            version: String::new(),
+            phase,
+            status: None,
+            output: None,
+            failure: None,
+            parent: None,
+            created: None,
+            updated: None,
+        }
+    }
+}
+
 impl fmt::Debug for RunState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("RunState")

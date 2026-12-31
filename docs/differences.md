@@ -412,3 +412,56 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - The skills of a card are only the ones that the program names. Python takes them from the providers of the agent.
 - A schema with references is followed to find the types of an input.
+
+## Workflows
+
+**Checkpoints and state**
+
+- A checkpoint is JSON without code and without names of classes. It names the types of messages in words that the program chose. Python
+  stores other values as pickle with a list of allowed classes. A checkpoint of Python that has pickle in it is refused.
+- A value that the program stores under a name of the runner cannot damage a checkpoint.
+- A checkpoint that cannot be read is always the same kind of error, and it has the reason.
+- When a file is deleted, the deletion waits for the writes to the same file that came before.
+
+**Requests and answers**
+
+- When one answer of several is wrong, none of them is used. A wrong answer of a sub-workflow is refused before anything runs.
+- The error of a sub-workflow that fails keeps its kind in the outer workflow. Python makes a new general error with the text.
+
+**Graph**
+
+- A condition for one type is false for a value of another type. In Python the function gets the value and can fail.
+- `Condition::takes`, `Condition::refuses`, `Selection::all_when` and `Executor::aggregate` come from .NET. So do the texts at edges.
+
+**Agents in a workflow**
+
+- There is one set of values for the agents of a run. The part that is JSON is in the checkpoints. Values of the program
+  (`WorkflowRun::value`) never are. Python has separate values for tools and for clients.
+- A new message without values clears the values of the run before.
+- The mark that holds back results of tools next to a call for a computer goes away with the run, also when the run is dropped.
+
+**A workflow as an agent**
+
+- Only the new input answers open requests. Python also reads old messages of the session.
+- The outputs of a restored run reach the caller. A restore without input shows the open requests again.
+- A whole answer has the id of the agent, the finish reason, the token to continue and the properties, as a stream has.
+- When the first executor does not take text, a text that is JSON is read as its type.
+- An output `null` gives no message.
+- Middleware for one run is refused, because no single agent gets it.
+
+**Workflow functions**
+
+- A step has a name and a version that the program gives. Python finds a step by its code, so a small change of the code loses the
+  progress. Two different steps with the same name are an error.
+- A function can ask several questions at the same time. Answers of earlier runs stay known.
+- Events reach the reader while the function works.
+- Work outside of a step stops at a pause. What must happen one time belongs into a step.
+- A checkpoint that cannot be saved is an error, because a step with an effect could run again.
+- The function as an agent uses its context providers. Python only stores them.
+
+**Drawing**
+
+- Names and texts are escaped, so they cannot change the drawing. Python writes them as they are.
+- Nested workflows with the same names stay apart.
+- Words of Mermaid, for example `end`, get another name inside of the drawing.
+- A picture needs a path and the program `dot`. There is no library for it.

@@ -1,0 +1,35 @@
+[[exclude]]
+reason = "A Rust function keeps its signature, because no decorator wraps it."
+tests = [
+    "core/tests/workflow/test_request_info_mixin.py::TestRequestInfoMixin::test_response_handler_preserves_signature",
+]
+
+[[exclude]]
+reason = "Rust has no class inheritance, so an executor cannot get handlers from a parent class."
+tests = [
+    "core/tests/workflow/test_request_info_mixin.py::TestRequestInfoMixin::test_inheritance_with_response_handlers",
+    "core/tests/workflow/test_request_info_mixin.py::TestRequestInfoMixin::test_is_request_supported_with_inheritance",
+]
+
+[[exclude]]
+reason = "An executor in Rust gets its handlers from its builder. There is no later search for handlers in a class."
+tests = [
+    "core/tests/workflow/test_request_info_mixin.py::TestRequestInfoMixin::test_multiple_discovery_calls_raise_error",
+    "core/tests/workflow/test_request_info_mixin.py::TestRequestInfoMixin::test_non_callable_attributes_ignored",
+    "core/tests/workflow/test_request_info_mixin.py::TestRequestInfoMixin::test_is_request_supported_before_discovery",
+    "core/tests/workflow/test_request_info_mixin.py::TestRequestInfoMixin::test_executor_output_types_before_discovery",
+]
+
+[[exclude]]
+reason = "The types of a handler are Rust types, so there is no type name in a text."
+tests = [
+    "core/tests/workflow/test_request_info_mixin.py::TestResponseHandlerExplicitTypes::test_response_handler_with_string_forward_references",
+]
+
+[[exclude]]
+reason = "The compiler refuses a handler without the type of its question or of its answer."
+tests = [
+    "core/tests/workflow/test_request_info_mixin.py::TestResponseHandlerExplicitTypes::test_response_handler_explicit_missing_request_raises_error",
+    "core/tests/workflow/test_request_info_mixin.py::TestResponseHandlerExplicitTypes::test_response_handler_explicit_missing_response_raises_error",
+    "core/tests/workflow/test_request_info_mixin.py::TestResponseHandlerExplicitTypes::test_response_handler_explicit_only_output_raises_error",
+]

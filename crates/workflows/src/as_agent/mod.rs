@@ -22,7 +22,6 @@ mod talk;
 
 use std::collections::BTreeSet;
 use std::fmt;
-use std::iter;
 use std::sync::Arc;
 
 use agent_framework_agent::Providers;
@@ -94,24 +93,20 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
         run::start(self.clone(), request)
     }
 
-    /// The tools belong to the agents inside. A caller cannot use them.
-    fn tools(&self) -> Vec<Tool> {
-        Vec::new()
-    }
-
-    /// With the ones of the agents inside, as in all functions for keys: a workflow can give its session to them, and a host cannot see
-    /// them.
-    fn session_keys(&self) -> Vec<String> {
-        self.with_inner(iter::empty(), |agent| agent.session_keys())
-    }
-
-    fn approval_keys(&self) -> Vec<String> {
-        self.with_inner(iter::empty(), |agent| agent.approval_keys())
-    }
-
+    /// With the ones of the agents inside: a workflow can give its session to them, and a host cannot see them.
     fn provider_keys(&self) -> Vec<String> {
         let own = self.0.providers.iter().map(|one| one.id().to_owned());
         self.with_inner(own, |agent| agent.provider_keys())
+    }
+
+    /// The approvals of the agents inside. The workflow keeps its own questions in its state.
+    fn approval_keys(&self) -> Vec<String> {
+        self.with_inner(std::iter::empty(), |agent| agent.approval_keys())
+    }
+
+    /// The handles of the services of the agents inside.
+    fn session_keys(&self) -> Vec<String> {
+        self.with_inner(std::iter::empty(), |agent| agent.session_keys())
     }
 
     fn history_keys(&self) -> Vec<String> {
@@ -126,24 +121,30 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
         all
     }
 
-    fn own_state(&self) -> Option<&dyn OwnState> {
-        Some(self.workflow())
-    }
-
     fn keeps_state(&self) -> bool {
         true
     }
 
-    /// A run with middleware is an error.
+    fn own_state(&self) -> Option<&dyn OwnState> {
+        Some(self.workflow())
+    }
+
+    /// Nothing. Each agent inside has its own tools, and which of them run is known only in a run.
+    fn tools(&self) -> Vec<Tool> {
+        Vec::new()
+    }
+
+    /// False. The middleware of a request has no place between the agents inside.
     fn runs_middleware(&self) -> bool {
         false
     }
 
-    /// Each agent inside can have another place for its messages.
+    /// Nothing. The agents inside can keep their messages in different places.
     fn setup(&self) -> Option<AgentSetup> {
         None
     }
 
+    /// Not known, for the same reason as [`setup`](Agent::setup).
     fn service_keeps(&self, _: &ChatOptions) -> Option<bool> {
         None
     }

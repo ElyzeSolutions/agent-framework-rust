@@ -3,10 +3,12 @@
 use std::sync::Arc;
 
 use agent_framework_agent::{ChatAgent, SessionHistory};
-use agent_framework_core::types::{Content, Error, ErrorKind, FunctionResult, Message, Result};
+use agent_framework_core::types::{
+    AgentResponse, Content, Error, ErrorKind, FunctionResult, Message, Result,
+};
 use agent_framework_core::{
-    Agent, AgentExt as _, AgentInfo, AgentStream, BoxFuture, ContextProvider, History, Middleware,
-    MiddlewareFuture, MiddlewareSet, Next, RunRequest, Session, ToolCall, Turn, from_fn,
+    Agent, AgentExt as _, AgentInfo, AgentStream, BoxFuture, ContextProvider, History,
+    MiddlewareSet, RunRequest, Session, ToolCall, Turn, from_fn,
 };
 use agent_framework_testkit::{Ears, FakeClient, in_time, saved_history};
 use agent_framework_workflows::{
@@ -163,10 +165,7 @@ impl Agent for Mirror {
             values.get::<RunCheckpoints>().is_some() || values.get::<RunValues>().is_some(),
         );
         let answer = Message::assistant(text).into();
-        AgentStream::from_response_with(
-            answer,
-            |answer: &agent_framework_core::types::AgentResponse| answer.to_updates(),
-        )
+        AgentStream::from_response_with(answer, |answer: &AgentResponse| answer.to_updates())
     }
 }
 
@@ -380,30 +379,10 @@ impl ContextProvider for Memory {
     }
 }
 
-/// Keeps in the session what a person said yes to.
-struct Approvals;
-
-impl Middleware<ToolCall> for Approvals {
-    fn handle<'a>(
-        &'a self,
-        call: &'a mut ToolCall,
-        next: Next<'a, ToolCall>,
-    ) -> MiddlewareFuture<'a, ToolCall> {
-        Box::pin(async move { next.run(call).await })
-    }
-
-    fn session_keys(&self) -> Vec<String> {
-        vec!["inner approvals".to_owned()]
-    }
-}
-
 /// `AG-UI` writes the state of a screen into each key that the agent does not name. The agents inside can share the session.
 #[test]
-fn an_agent_of_a_workflow_names_all_keys_of_the_agents_inside() {
+fn an_agent_of_a_workflow_names_the_keys_of_all_providers() {
     let writer = ChatAgent::builder(FakeClient::default()).name("writer");
-    let writer = writer
-        .session_key("inner service")
-        .middleware(MiddlewareSet::new().with_tool(Approvals));
     let writer = writer.provider(Memory("inner memory"));
     let writer = writer.provider(History::new(SessionHistory::with_id("inner notes")));
     let writer: Arc<dyn Agent> = Arc::new(writer.build().unwrap());
@@ -416,9 +395,44 @@ fn an_agent_of_a_workflow_names_all_keys_of_the_agents_inside() {
         assert!(keys.contains(&key.to_owned()), "{keys:?}");
     }
     assert_eq!(agent.history_keys(), ["inner notes", "notes"]);
-    assert_eq!(agent.approval_keys(), ["inner approvals"]);
-    let keys = agent.session_keys();
-    assert!(keys.contains(&"inner service".to_owned()), "{keys:?}");
+}
+
+/// An agent with approvals and the handle of a service in the session.
+#[derive(Default)]
+struct Holds(AgentInfo);
+
+impl Agent for Holds {
+    fn info(&self) -> &AgentInfo {
+        &self.0
+    }
+
+    fn respond(&self, _: RunRequest) -> AgentStream {
+        AgentStream::from_response(AgentResponse::default())
+    }
+
+    fn session_keys(&self) -> Vec<String> {
+        vec!["service handle".to_owned()]
+    }
+
+    fn approval_keys(&self) -> Vec<String> {
+        vec!["approvals".to_owned()]
+    }
+}
+
+/// With them, a screen could write an approval of a person, or choose the conversation of the service. Also from an inner workflow.
+#[test]
+fn an_agent_of_a_workflow_names_the_approvals_and_handles_inside() {
+    let holds: Arc<dyn Agent> = Arc::new(Holds::default());
+    let agent = WorkflowBuilder::new(&holds).build().unwrap().as_agent();
+    let agent = agent.build().unwrap();
+    assert_eq!(agent.approval_keys(), ["approvals"]);
+    assert_eq!(agent.session_keys(), ["service handle"]);
+
+    let inner: Arc<dyn Agent> = Arc::new(agent);
+    let outer = WorkflowBuilder::new(&inner).build().unwrap().as_agent();
+    let outer = outer.build().unwrap();
+    assert_eq!(outer.approval_keys(), ["approvals"]);
+    assert_eq!(outer.session_keys(), ["service handle"]);
 }
 
 #[tokio::test]

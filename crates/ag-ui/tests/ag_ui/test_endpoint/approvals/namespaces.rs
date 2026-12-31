@@ -99,9 +99,9 @@ impl Harness {
             .middleware(middleware)
             .provider(watch);
         let store = Arc::new(MemorySnapshots::new());
-        let options = options.shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+        let options = options.snapshots(Arc::<MemorySnapshots>::clone(&store));
         let agent = wrap(agent.build().expect("an agent"), wrapper);
-        let agent = AgUiAgent::shared(agent, options, Arc::default());
+        let agent = AgUiAgent::new(agent, options, Arc::default());
         Self {
             talk: Talk::scoped(agent, THREAD),
             ran,

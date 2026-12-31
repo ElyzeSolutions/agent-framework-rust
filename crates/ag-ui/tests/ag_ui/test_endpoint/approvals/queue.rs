@@ -98,7 +98,7 @@ fn call_id_of(message: &Value) -> Value {
 async fn test_endpoint_queued_approval_snapshot_retains_every_released_result() {
     let store = Arc::new(MemorySnapshots::new());
     let (agent, client, ran) = queue();
-    let options = unconfirmed().shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+    let options = unconfirmed().snapshots(Arc::<MemorySnapshots>::clone(&store));
     let thread = "thread-queued-snapshot";
     let talk = Talk::scoped(AgUiAgent::with_options(agent, options), thread);
     let first = talk.ask("Run both tools").await[0]["id"].clone();
@@ -172,7 +172,7 @@ async fn test_endpoint_approval_snapshot_pairs_result_with_later_turn_reusing_ca
     ]);
     let tools = vec![lookup.needs_approval()];
     let agent = asks_one_by_one(&client, tools, ToolApproval::new());
-    let options = unconfirmed().shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+    let options = unconfirmed().snapshots(Arc::<MemorySnapshots>::clone(&store));
     let thread = "thread-reused-call-id-across-turns";
     let talk = Talk::scoped(AgUiAgent::with_options(agent, options), thread);
     let mut events = Value::Null;
@@ -260,7 +260,7 @@ async fn test_endpoint_collected_approval_preserves_original_expiration() {
         let (agent, _, ran) = queue();
         let store = ApprovalStore::new().pending_for(secs(30)).unwrap();
         let (store, clock) = with_clock(store.finished_for(secs(1)).unwrap());
-        let agent = AgUiAgent::shared(Arc::new(agent), unconfirmed(), Arc::new(store));
+        let agent = AgUiAgent::new(Arc::new(agent), unconfirmed(), Arc::new(store));
         let talk = Talk::new(agent, "queue-expiration");
         let first = talk.ask("Act").await[0]["id"].clone();
         clock.advance(secs(20));
@@ -313,7 +313,7 @@ async fn test_endpoint_agent_approval_cancel_clears_queued_state_when_visible_en
     let thread = "thread-queued-cancel-evicted";
     let open = || {
         let store = Arc::new(ApprovalStore::new());
-        AgUiAgent::shared(Arc::clone(&agent), unconfirmed(), store)
+        AgUiAgent::new(Arc::clone(&agent), unconfirmed(), store)
     };
     let before = open();
     let talk = Talk::new(before.clone(), thread);

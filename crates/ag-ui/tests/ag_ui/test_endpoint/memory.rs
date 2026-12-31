@@ -82,7 +82,7 @@ impl World {
             .unwrap();
         let mut options = AgUiOptions::new();
         if let Some(store) = snapshots {
-            options = options.shared_snapshots(Arc::<MemorySnapshots>::clone(store));
+            options = options.snapshots(Arc::<MemorySnapshots>::clone(store));
         }
         let member_of = Arc::new(Mutex::new(vec!["workspace-a", "workspace-b"]));
         let known = Arc::clone(&member_of);

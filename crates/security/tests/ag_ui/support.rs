@@ -126,7 +126,7 @@ impl Host {
 
     pub fn with(agent: impl Agent + 'static, options: AgUiOptions, thread: &str) -> Self {
         let store = Arc::new(MemorySnapshots::new());
-        let options = options.shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+        let options = options.snapshots(Arc::<MemorySnapshots>::clone(&store));
         let agent = AgUiAgent::with_options(agent, options);
         let endpoint = Endpoint::builder(agent.clone()).keepalive(None);
         let endpoint = endpoint.scope(|_| async { Ok(RunContext::scoped(SCOPE)) });

@@ -126,7 +126,7 @@ impl Question {
             ),
         ]);
         Ok(Self {
-            text: text(fields, "question", "text", "prompt")?,
+            text: text(fields, "question", "text", "prompt"),
             request_type: "question".to_owned(),
             metadata,
             target,
@@ -157,7 +157,7 @@ impl Question {
         }
         let request_type = fields.text("requestType").unwrap_or("external");
         Ok(Self {
-            text: text(fields, "prompt", "message", "message")?,
+            text: text(fields, "prompt", "message", "message"),
             request_type: request_type.to_owned(),
             metadata,
             target,
@@ -184,19 +184,18 @@ fn text(
     first: &'static str,
     second: &'static str,
     template: &'static str,
-) -> Result<Prose> {
+) -> Prose {
     for name in [first, second] {
         let Some(value) = fields.get(name) else {
             continue;
         };
         let text = value.get("text").unwrap_or(value);
         if text.as_text().is_some() {
-            let term = Term::read(text).map_err(|error| fields.error(error))?;
-            return Ok(Prose::Term(term));
+            return Prose::Term(Term::read(text));
         }
     }
-    let text = fields.prose(&[template])?;
-    Ok(text.unwrap_or(Prose::Template(String::new())))
+    let text = fields.prose(&[template]);
+    text.unwrap_or(Prose::Template(String::new()))
 }
 
 fn target(fields: Fields<'_>, default: &str) -> Result<String> {

@@ -7,6 +7,7 @@ mod store;
 mod talk;
 mod template;
 
+use std::borrow::Cow;
 use std::fmt;
 
 use agent_framework_core::types::Result;
@@ -15,6 +16,7 @@ use crate::definition::AllowedValues;
 use crate::formula::{Formula, Names};
 use crate::value::{Record, Value};
 use size::Size;
+use template::Slot;
 
 pub use size::StateLimits;
 
@@ -275,19 +277,23 @@ impl WorkflowState {
         })
     }
 
-    /// Puts the value of each `{Local.name}` into a text. Nothing is empty, a record or a table is JSON.
+    /// Puts the value of each `{Local.name}` and of each call of a known function, as `{MessageText(Local.answer)}`, into a text.
+    /// Nothing is empty, a record or a table is JSON.
     ///
     /// Braces with other contents stay as they are, and a value is never read as a template.
     ///
     /// # Errors
     ///
-    /// The text gets longer than the limit for texts.
+    /// The text gets longer than the limit for texts, or a function fails.
     pub fn interpolate(&self, template: &str) -> Result<String> {
         let limit = template.len().max(self.limits.max_characters());
-        let text = template::fill(template, limit, |path| {
-            self.get(path).map_or_default(Value::to_text)
+        let text = template::fill(template, limit, |slot| {
+            Ok(match slot {
+                Slot::Path(path) => self.get(path).map_or_default(Value::to_text),
+                Slot::Call(call) => Cow::Owned(self.eval_formula(&call)?.to_text().into_owned()),
+            })
         });
-        text.ok_or_else(|| path::invalid("The text of a template exceeds the text size budget"))
+        text?.ok_or_else(|| path::invalid("The text of a template exceeds the text size budget"))
     }
 
     /// Everything that a formula can read, without `Env`.

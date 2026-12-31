@@ -33,8 +33,8 @@ pub(super) fn create(fields: Fields<'_>) -> Result<Work> {
 struct Conversation(Option<Term>);
 
 impl Conversation {
-    fn read(fields: Fields<'_>) -> Result<Self> {
-        Ok(Self(fields.term("conversationId")?))
+    fn read(fields: Fields<'_>) -> Self {
+        Self(fields.term("conversationId"))
     }
 
     /// The id. Without a field, or with a blank one, it is the conversation of the workflow.
@@ -62,10 +62,10 @@ fn add(state: &mut WorkflowState, id: &str, message: &Value) -> Result<()> {
 
 /// `AddConversationMessage`: adds a message with `role` and `content`, and keeps it in the variable `message`.
 pub(super) fn add_message(fields: Fields<'_>) -> Result<Work> {
-    let conversation = Conversation::read(fields)?;
+    let conversation = Conversation::read(fields);
     let target = fields.variable("message")?;
     let role = fields.text("role").unwrap_or("user").to_lowercase();
-    let metadata = fields.term("metadata")?;
+    let metadata = fields.term("metadata");
     let mut parts = Vec::new();
     match fields.get("content") {
         Some(Value::Table(rows)) => {
@@ -123,7 +123,7 @@ impl Part {
             _ => return Err(fields.error(format!("the content type '{kind}' is not supported"))),
         };
         let text = value.get("value").unwrap_or(value);
-        let value = Prose::read(text).map_err(|error| fields.error(error))?;
+        let value = Prose::read(text);
         let media_type = media_type.and_then(Value::as_text).map(str::to_owned);
         Ok(Self {
             kind,
@@ -145,10 +145,10 @@ impl Part {
 }
 
 /// `CopyConversationMessages`: adds messages to a conversation.
-pub(super) fn copy_messages(fields: Fields<'_>) -> Result<Work> {
-    let conversation = Conversation::read(fields)?;
-    let messages = fields.term_or_blank("messages")?;
-    Ok(Box::new(move |call| {
+pub(super) fn copy_messages(fields: Fields<'_>) -> Work {
+    let conversation = Conversation::read(fields);
+    let messages = fields.term_or_blank("messages");
+    Box::new(move |call| {
         let id = conversation.id(&call.state)?;
         let messages = match messages.value(&call.state)? {
             Value::Table(rows) => rows,
@@ -160,14 +160,14 @@ pub(super) fn copy_messages(fields: Fields<'_>) -> Result<Work> {
             add(&mut call.state, &id, &message)?;
         }
         Ok(())
-    }))
+    })
 }
 
 /// `RetrieveConversationMessage`: keeps one message in the variable `message`.
 pub(super) fn get_message(fields: Fields<'_>) -> Result<Work> {
-    let conversation = Conversation::read(fields)?;
+    let conversation = Conversation::read(fields);
     let target = fields.target(&["message"])?;
-    let wanted = fields.term_or_blank("messageId")?;
+    let wanted = fields.term_or_blank("messageId");
     Ok(Box::new(move |call| {
         let id = conversation.id(&call.state)?;
         let wanted = wanted.text(&call.state)?;
@@ -180,12 +180,12 @@ pub(super) fn get_message(fields: Fields<'_>) -> Result<Work> {
 
 /// `RetrieveConversationMessages`: keeps messages in the variable `messages`, at most 100.
 pub(super) fn get_messages(fields: Fields<'_>) -> Result<Work> {
-    let conversation = Conversation::read(fields)?;
+    let conversation = Conversation::read(fields);
     let target = fields.target(&["messages"])?;
-    let limit = fields.term_or_blank("limit")?;
-    let after = fields.term("messageAfter")?;
-    let before = fields.term("messageBefore")?;
-    let order = fields.term_or_blank("sortOrder")?;
+    let limit = fields.term_or_blank("limit");
+    let after = fields.term("messageAfter");
+    let before = fields.term("messageBefore");
+    let order = fields.term_or_blank("sortOrder");
     Ok(Box::new(move |call| {
         let state = &call.state;
         let id = conversation.id(state)?;

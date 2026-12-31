@@ -23,7 +23,7 @@ impl Loop {
     /// Reads `source` with `itemName` and `indexName`, or `items` with `value` and `index`, which name whole variables.
     pub(crate) fn read(fields: Fields<'_>, id: &str) -> Result<Arc<Self>> {
         let source = match fields.first(&["source", "items"]) {
-            Some((name, _)) => fields.term_or_blank(name)?,
+            Some((name, _)) => fields.term_or_blank(name),
             None => Term::Fixed(Value::Blank),
         };
         let local = |name: &str| {

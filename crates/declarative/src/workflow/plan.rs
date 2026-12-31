@@ -181,7 +181,7 @@ impl<'a> Planner<'a> {
         };
         let is_if = kind == "If";
         let conditions = if is_if {
-            Conditions::of_if(fields)?
+            Conditions::of_if(fields)
         } else {
             let cases = action.get("conditions").and_then(Value::as_table);
             Conditions::of_group(fields, cases.unwrap_or_default())?

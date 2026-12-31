@@ -52,22 +52,43 @@ impl<'f> Fields<'f> {
     }
 
     /// A value with formulas.
-    pub(crate) fn term(&self, name: &str) -> Result<Option<Term>> {
-        let term = self.get(name).map(Term::read).transpose();
-        term.map_err(self.about(name))
+    pub(crate) fn term(&self, name: &str) -> Option<Term> {
+        let term = Term::read(self.get(name)?);
+        self.check(name, &term);
+        Some(term)
+    }
+
+    /// Tells about a formula that cannot be read. The workflow fails only when it gets there.
+    fn check(&self, name: &str, term: &Term) {
+        if let Some(error) = term.broken() {
+            let error = self.about(name)(error.clone().into());
+            tracing::warn!("{error}. The workflow fails when it gets to this action.");
+        }
     }
 
     /// A value with formulas. Without the field it is blank.
-    pub(crate) fn term_or_blank(&self, name: &str) -> Result<Term> {
-        Ok(self.term(name)?.unwrap_or(Term::Fixed(Value::Blank)))
+    pub(crate) fn term_or_blank(&self, name: &str) -> Term {
+        self.term(name).unwrap_or(Term::Fixed(Value::Blank))
     }
 
     /// A text for a person from the first of these fields.
-    pub(crate) fn prose(&self, names: &[&'static str]) -> Result<Option<Prose>> {
-        let Some((name, value)) = self.first(names) else {
-            return Ok(None);
+    pub(crate) fn prose(&self, names: &[&'static str]) -> Option<Prose> {
+        let (name, value) = self.first(names)?;
+        let prose = Prose::read(value);
+        if let Prose::Term(term) = &prose {
+            self.check(name, term);
+        }
+        Some(prose)
+    }
+
+    /// A condition, which is a formula also without the `=`.
+    pub(crate) fn condition(&self, name: &str) -> Option<Term> {
+        let term = match self.text(name) {
+            Some(text) if !text.starts_with('=') => Term::parse(text),
+            _ => return self.term(name),
         };
-        Prose::read(value).map(Some).map_err(self.about(name))
+        self.check(name, &term);
+        Some(term)
     }
 
     /// The variable that a field names: a text, or a record with `path`.

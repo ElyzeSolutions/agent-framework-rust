@@ -38,7 +38,7 @@ impl Output {
                 Some(path) => Some(path),
                 None => fields.variable("resultProperty")?,
             },
-            auto_send: auto_send(output)?,
+            auto_send: auto_send(output),
         })
     }
 
@@ -98,14 +98,10 @@ fn object_of(text: &str) -> Value {
 }
 
 /// `autoSend` is true without the field, and false when it is empty.
-pub(in crate::action) fn auto_send(output: Option<Fields<'_>>) -> Result<Term> {
-    match output.and_then(|output| output.record.get("autoSend")) {
-        None => Ok(Term::Fixed(true.into())),
-        Some(Value::Blank) => Ok(Term::Fixed(false.into())),
-        Some(_) => output.map_or(Ok(Term::Fixed(true.into())), |output| {
-            output.term_or_blank("autoSend")
-        }),
-    }
+pub(in crate::action) fn auto_send(output: Option<Fields<'_>>) -> Term {
+    let is_there = output.is_some_and(|output| output.record.get("autoSend").is_some());
+    let term = output.and_then(|output| output.term("autoSend"));
+    term.unwrap_or(Term::Fixed((!is_there).into()))
 }
 
 /// The calls of an answer that have no result in it.

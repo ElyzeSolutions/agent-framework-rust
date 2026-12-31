@@ -51,12 +51,12 @@ impl Body {
         match kind.to_text().as_ref() {
             "none" | "NoRequestContent" => Ok(Self::None),
             "json" | "JsonRequestContent" => {
-                let content = body.term("content")?;
+                let content = body.term("content");
                 Ok(content.map_or(Self::None, Self::Json))
             }
             "raw" | "RawRequestContent" => Ok(Self::Raw(
-                body.term_or_blank("content")?,
-                body.term_or_blank("contentType")?,
+                body.term_or_blank("content"),
+                body.term_or_blank("contentType"),
             )),
             other => Err(fields.error(format!(
                 "the field 'body.kind' has the unsupported value '{other}'. Use json, raw, JsonRequestContent, RawRequestContent or NoRequestContent"
@@ -86,7 +86,7 @@ impl Body {
 
 /// The fields of a map. Each one can be a formula.
 pub(super) fn pairs(fields: Fields<'_>, name: &str) -> Result<Vec<(String, Term)>> {
-    match fields.term(name)? {
+    match fields.term(name) {
         None => Ok(Vec::new()),
         Some(Term::Record(pairs)) => Ok(pairs),
         Some(_) => Err(fields.error(format!("the field '{name}' must be a map"))),
@@ -111,10 +111,10 @@ pub(super) fn optional(term: &Term, call: &Call) -> Result<Option<String>> {
 }
 
 /// The name of `connection`, or a term without a value.
-pub(super) fn connection(fields: Fields<'_>) -> Result<Term> {
+pub(super) fn connection(fields: Fields<'_>) -> Term {
     match fields.inner("connection") {
         Some(connection) => connection.term_or_blank("name"),
-        None => Ok(Term::Fixed(Value::Blank)),
+        None => Term::Fixed(Value::Blank),
     }
 }
 
@@ -130,14 +130,14 @@ impl SendRequest {
         })?;
         Ok(Self {
             handler: Arc::clone(handler),
-            method: fields.term_or_blank("method")?,
-            url: fields.term_or_blank("url")?,
+            method: fields.term_or_blank("method"),
+            url: fields.term_or_blank("url"),
             headers: pairs(fields, "headers")?,
             query: pairs(fields, "queryParameters")?,
             body: Body::read(fields)?,
-            timeout: fields.term_or_blank("requestTimeoutInMilliseconds")?,
-            conversation: fields.term_or_blank("conversationId")?,
-            connection: connection(fields)?,
+            timeout: fields.term_or_blank("requestTimeoutInMilliseconds"),
+            conversation: fields.term_or_blank("conversationId"),
+            connection: connection(fields),
             response: fields.variable("response")?,
             response_headers: fields.variable("responseHeaders")?,
         })

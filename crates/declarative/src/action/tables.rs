@@ -61,19 +61,19 @@ pub(super) fn edit(fields: Fields<'_>) -> Result<Work> {
     }
     let operation = operation(fields);
     let row = || fields.term_or_blank("value");
-    let index = fields.term("index")?;
+    let index = fields.term("index");
     let change = match (operation.as_str(), index) {
-        ("add" | "insert", index) => Change::Add { row: row()?, index },
+        ("add" | "insert", index) => Change::Add { row: row(), index },
         ("remove", None) => Change::Remove {
-            row: row()?,
+            row: row(),
             key: None,
         },
-        ("remove", Some(index)) => match fields.term("value")? {
+        ("remove", Some(index)) => match fields.term("value") {
             Some(row) => Change::Remove { row, key: None },
             None => Change::RemoveAt { index },
         },
         ("clear", _) => Change::Clear,
-        ("set" | "update", Some(index)) => Change::Replace { row: row()?, index },
+        ("set" | "update", Some(index)) => Change::Replace { row: row(), index },
         ("set" | "update", None) => {
             return Err(fields.error(format!("the operation '{operation}' needs an 'index'")));
         }
@@ -101,12 +101,12 @@ pub(super) fn edit_records(fields: Fields<'_>) -> Result<Work> {
         return work(fields, change_of(change, name)?, result);
     }
     let operation = operation(fields);
-    let row = match fields.term("item")? {
+    let row = match fields.term("item") {
         Some(item) => Some(item),
-        None => fields.term("value")?,
+        None => fields.term("value"),
     };
     let key = fields.text("key").map(str::to_owned);
-    let index = fields.term("index")?;
+    let index = fields.term("index");
     let blank = Term::Fixed(Value::Blank);
     let change = match (operation.as_str(), row, index, key) {
         ("add", row, index, _) => Change::Add {
@@ -153,7 +153,7 @@ fn unknown(fields: Fields<'_>, name: &str) -> agent_framework_core::types::Error
 
 fn change_of(fields: Fields<'_>, name: &str) -> Result<Change> {
     let value = || {
-        let value = fields.term("value")?;
+        let value = fields.term("value");
         value.ok_or_else(|| fields.error(format!("the change '{name}' needs a 'value'")))
     };
     Ok(match name.to_lowercase().as_str() {

@@ -10,7 +10,7 @@ use crate::value::Value;
 /// `SetVariable` and `SetValue`: evaluates `value` and keeps it.
 pub(super) fn set(fields: Fields<'_>, names: &[&'static str]) -> Result<Work> {
     let path = fields.target(names)?;
-    let value = fields.term_or_blank("value")?;
+    let value = fields.term_or_blank("value");
     Ok(Box::new(move |call| {
         let value = value.value(&call.state)?;
         call.state.set(&path, value)
@@ -20,9 +20,9 @@ pub(super) fn set(fields: Fields<'_>, names: &[&'static str]) -> Result<Work> {
 /// `SetTextVariable`: keeps the value as a text. `text` is a formula or a fixed text, `value` can also have `{Local.name}` in it.
 pub(super) fn set_text(fields: Fields<'_>) -> Result<Work> {
     let path = fields.target(&["variable", "path"])?;
-    let text = match fields.term("text")? {
+    let text = match fields.term("text") {
         Some(term) => Prose::Term(term),
-        None => match fields.prose(&["value"])? {
+        None => match fields.prose(&["value"]) {
             Some(text) => text,
             None => Prose::Template(String::new()),
         },
@@ -47,7 +47,7 @@ pub(super) fn set_all(fields: Fields<'_>) -> Result<Work> {
         };
         let assignment = Fields { record, ..fields };
         let path = assignment.target(&["variable", "path"])?;
-        all.push((path, assignment.term_or_blank("value")?));
+        all.push((path, assignment.term_or_blank("value")));
     }
     Ok(Box::new(move |call| {
         for (path, value) in &all {
@@ -67,9 +67,9 @@ pub(super) fn reset(fields: Fields<'_>) -> Result<Work> {
 /// `ClearAllVariables`: forgets the variables of the author.
 ///
 /// Only `ConversationScopedVariables` is known: the other scopes of this field do not exist in a workflow.
-pub(super) fn clear(fields: Fields<'_>) -> Result<Work> {
-    let scope = fields.term("variables")?;
-    Ok(Box::new(move |call| {
+pub(super) fn clear(fields: Fields<'_>) -> Work {
+    let scope = fields.term("variables");
+    Box::new(move |call| {
         let scope = match &scope {
             Some(scope) => scope.text(&call.state)?,
             None => String::new(),
@@ -81,5 +81,5 @@ pub(super) fn clear(fields: Fields<'_>) -> Result<Work> {
             "ClearAllVariables does nothing for this scope: only ConversationScopedVariables exists"
         );
         Ok(())
-    }))
+    })
 }

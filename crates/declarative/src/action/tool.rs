@@ -62,12 +62,12 @@ impl CallTool {
         Ok(Self {
             id: fields.id.to_owned(),
             tools: Arc::clone(&services.tools),
-            name: fields.term_or_blank("functionName")?,
-            arguments: arguments(fields)?,
-            needs_approval: fields.term_or_blank("requireApproval")?,
+            name: fields.term_or_blank("functionName"),
+            arguments: arguments(fields),
+            needs_approval: fields.term_or_blank("requireApproval"),
             messages: read("messages")?,
             result: read("result")?,
-            auto_send: auto_send(output)?,
+            auto_send: auto_send(output),
         })
     }
 
@@ -125,22 +125,22 @@ impl CallTool {
 }
 
 /// The arguments of a tool. A value that is no map gives none, as in Python.
-pub(super) fn arguments(fields: Fields<'_>) -> Result<Vec<(String, Term)>> {
+pub(super) fn arguments(fields: Fields<'_>) -> Vec<(String, Term)> {
     match fields.get("arguments") {
-        None => return Ok(Vec::new()),
+        None => return Vec::new(),
         Some(Value::Record(_)) => {}
         Some(_) => {
             tracing::warn!(
                 action = fields.id,
                 "'arguments' must be a map, so it has no effect"
             );
-            return Ok(Vec::new());
+            return Vec::new();
         }
     }
-    Ok(match fields.term("arguments")? {
+    match fields.term("arguments") {
         Some(Term::Record(arguments)) => arguments,
         _ => Vec::new(),
-    })
+    }
 }
 
 /// The values of the arguments now.

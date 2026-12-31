@@ -32,7 +32,7 @@ impl Output {
         Ok(Self {
             messages: output.short_variable("messages")?,
             result: output.short_variable("result")?,
-            auto_send: output.term("autoSend")?,
+            auto_send: output.term("autoSend"),
         })
     }
 

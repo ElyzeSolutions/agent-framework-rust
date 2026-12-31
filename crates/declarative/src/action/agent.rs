@@ -41,10 +41,10 @@ impl CallAgent {
     /// Reads `agent` or `agentName`, `conversationId`, `input` and `output`.
     pub(super) fn read(fields: Fields<'_>, services: &Services) -> Result<Self> {
         let agent = fields.inner("agent");
-        let name = match agent.map(|agent| agent.term("name")).transpose()?.flatten() {
+        let name = match agent.and_then(|agent| agent.term("name")) {
             Some(name) => Some(name),
-            None if agent.is_some() => fields.term("agentName")?,
-            None => fields.term("agent")?.or(fields.term("agentName")?),
+            None if agent.is_some() => fields.term("agentName"),
+            None => fields.term("agent").or(fields.term("agentName")),
         };
         let repeat = fields
             .inner("input")
@@ -59,13 +59,10 @@ impl CallAgent {
         Ok(Self {
             agents: Arc::clone(&services.agents),
             name,
-            conversation: fields.term_or_blank("conversationId")?,
+            conversation: fields.term_or_blank("conversationId"),
             input: Input::read(fields)?,
             output: Output::read(fields)?,
-            when: repeat
-                .map(|repeat| repeat.term("when"))
-                .transpose()?
-                .flatten(),
+            when: repeat.and_then(|repeat| repeat.term("when")),
             max_rounds,
         })
     }

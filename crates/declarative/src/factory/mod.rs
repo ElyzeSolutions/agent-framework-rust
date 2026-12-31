@@ -11,6 +11,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use agent_framework_agent::{ChatAgent, ChatAgentBuilder};
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{ChatClient, Tool};
 
@@ -227,6 +228,7 @@ impl AgentFactory {
         if let Some(instructions) = &definition.instructions {
             agent = agent.instructions(instructions.as_str());
         }
+        mark_feature_used(features::DECLARATIVE_AGENT);
         Ok(agent)
     }
 }

@@ -2,22 +2,38 @@
 
 use std::borrow::Cow;
 
-/// Puts a value at the place of each `{Path.of.a.value}`. Other braces stay as they are, and a value is never read as a template.
+use agent_framework_core::types::Result;
+
+use crate::formula::Formula;
+
+/// The longest function call in a text, in bytes. So the search for its end is short, also when a text has many braces.
+const LONGEST_CALL: usize = 1_000;
+
+/// What stands between two braces.
+pub(super) enum Slot<'t> {
+    /// `{Local.name}`
+    Path(&'t str),
+    /// `{Upper(Local.name)}`
+    Call(Box<Formula>),
+}
+
+/// Puts a value at the place of each `{Path.of.a.value}` and of each function call. Other braces stay as they are, and a value is never
+/// read as a template.
 ///
 /// None: the text gets longer than `limit`. A short template can name a long value many times.
 pub(super) fn fill<'v>(
     template: &str,
     limit: usize,
-    mut value: impl FnMut(&str) -> Cow<'v, str>,
-) -> Option<String> {
+    mut value: impl FnMut(Slot<'_>) -> Result<Cow<'v, str>>,
+) -> Result<Option<String>> {
     let mut text = String::with_capacity(template.len());
     let mut rest = template;
     while let Some((before, after)) = rest.split_once('{') {
         text.push_str(before);
-        if let Some((path, after)) = path_at_start(after) {
-            text.push_str(&value(path));
+        if let Some((slot, after)) = path_at_start(after).or_else(|| call_at_start(after)) {
+            text.push_str(&value(slot)?);
             if text.len() > limit {
-                return None;
+                return Ok(None);
             }
             rest = after;
         } else {
@@ -26,19 +42,33 @@ pub(super) fn fill<'v>(
         }
     }
     text.push_str(rest);
-    Some(text)
+    Ok(Some(text))
 }
 
 /// The path of `path}...`, and the text after the brace.
-fn path_at_start(text: &str) -> Option<(&str, &str)> {
+fn path_at_start(text: &str) -> Option<(Slot<'_>, &str)> {
     let end = text.find(|sign: char| matches!(sign, '{' | '}') || sign.is_whitespace())?;
     let path = text.get(..end)?;
     let after = text.get(end..)?.strip_prefix('}')?;
     let mut segments = path.split('.');
     let first = segments.next()?;
-    let is_name = first.starts_with(|sign: char| sign.is_ascii_alphabetic())
-        && first
-            .chars()
-            .all(|sign| sign.is_ascii_alphanumeric() || sign == '_');
-    (is_name && segments.all(|segment| !segment.is_empty())).then_some((path, after))
+    let is_path = is_name(first) && segments.all(|segment| !segment.is_empty());
+    is_path.then_some((Slot::Path(path), after))
+}
+
+/// The call of `Name(...)}...`, and the text after the brace. Only a formula that can be read is a call, so other text stays.
+fn call_at_start(text: &str) -> Option<(Slot<'_>, &str)> {
+    let end = text.len().min(LONGEST_CALL);
+    let near = text.get(..text.floor_char_boundary(end))?;
+    let (name, _) = near.split_once('(')?;
+    let (call, _) = near.split_once(")}").filter(|_| is_name(name))?;
+    let formula = Formula::parse(text.get(..=call.len())?).ok()?;
+    let after = text.get(call.len() + 2..)?;
+    Some((Slot::Call(Box::new(formula)), after))
+}
+
+fn is_name(text: &str) -> bool {
+    let mut signs = text.chars();
+    signs.next().is_some_and(|sign| sign.is_ascii_alphabetic())
+        && signs.all(|sign| sign.is_ascii_alphanumeric() || sign == '_')
 }

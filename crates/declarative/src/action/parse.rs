@@ -18,7 +18,7 @@ enum Kind {
 /// Evaluates `value`, makes it a `valueType` and keeps it. Without a type it keeps the value as it is.
 pub(super) fn parse(fields: Fields<'_>) -> Result<Work> {
     let path = fields.target(&["variable", "path"])?;
-    let Some(value) = fields.term("value")? else {
+    let Some(value) = fields.term("value") else {
         // Python leaves the variable alone when the definition gives no value.
         return Ok(Box::new(|_| Ok(())));
     };

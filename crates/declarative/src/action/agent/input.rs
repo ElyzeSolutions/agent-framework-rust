@@ -19,18 +19,18 @@ impl Input {
     /// Reads `input.arguments` and `input.messages`. An input that is no map is the message itself.
     pub(super) fn read(fields: Fields<'_>) -> Result<Self> {
         let Some(input) = fields.inner("input") else {
-            let messages = fields.term("input")?;
+            let messages = fields.term("input");
             return Ok(Self {
                 messages,
                 ..Self::default()
             });
         };
-        let arguments = match input.term("arguments")? {
+        let arguments = match input.term("arguments") {
             None => Vec::new(),
             Some(Term::Record(arguments)) => arguments,
             Some(_) => return Err(fields.error("the field 'input.arguments' must be a map")),
         };
-        let messages = input.term("messages")?;
+        let messages = input.term("messages");
         Ok(Self {
             arguments,
             messages,

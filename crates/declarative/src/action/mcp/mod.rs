@@ -83,14 +83,14 @@ impl CallServer {
         })?;
         Ok(Self {
             handler: Arc::clone(handler),
-            server_url: fields.term_or_blank("serverUrl")?,
-            tool_name: fields.term_or_blank("toolName")?,
-            server_label: fields.term_or_blank("serverLabel")?,
-            arguments: arguments(fields)?,
+            server_url: fields.term_or_blank("serverUrl"),
+            tool_name: fields.term_or_blank("toolName"),
+            server_label: fields.term_or_blank("serverLabel"),
+            arguments: arguments(fields),
             headers: pairs(fields, "headers")?,
-            connection: connection(fields)?,
-            needs_approval: fields.term_or_blank("requireApproval")?,
-            conversation: fields.term_or_blank("conversationId")?,
+            connection: connection(fields),
+            needs_approval: fields.term_or_blank("requireApproval"),
+            conversation: fields.term_or_blank("conversationId"),
             output: Output::read(fields)?,
         })
     }

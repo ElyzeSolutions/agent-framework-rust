@@ -4,7 +4,6 @@ use agent_framework_core::types::Result;
 
 use super::fields::Fields;
 use super::term::Term;
-use crate::formula::Formula;
 use crate::value::Value;
 use crate::workflow::{Call, Step};
 
@@ -13,9 +12,9 @@ pub(crate) struct Conditions(Vec<(usize, Term)>);
 
 impl Conditions {
     /// The one condition of an `If`. Without a condition it is true.
-    pub(crate) fn of_if(fields: Fields<'_>) -> Result<Self> {
-        let condition = read(fields)?.unwrap_or(Term::Fixed(true.into()));
-        Ok(Self(vec![(0, condition)]))
+    pub(crate) fn of_if(fields: Fields<'_>) -> Self {
+        let condition = fields.condition("condition");
+        Self(vec![(0, condition.unwrap_or(Term::Fixed(true.into())))])
     }
 
     /// The conditions of a `ConditionGroup`. A branch without a condition is never taken.
@@ -25,22 +24,11 @@ impl Conditions {
             let record = branch.as_record();
             let record =
                 record.ok_or_else(|| fields.error("each entry of 'conditions' must be a map"))?;
-            if let Some(condition) = read(Fields { record, ..fields })? {
+            if let Some(condition) = (Fields { record, ..fields }).condition("condition") {
                 conditions.push((index, condition));
             }
         }
         Ok(Self(conditions))
-    }
-}
-
-/// A condition is a formula also without the `=`.
-fn read(fields: Fields<'_>) -> Result<Option<Term>> {
-    match fields.text("condition") {
-        Some(text) if !text.starts_with('=') => match Formula::parse(text) {
-            Ok(formula) => Ok(Some(Term::Formula(formula))),
-            Err(error) => Err(fields.error(format!("the condition is no formula: {error}"))),
-        },
-        _ => fields.term("condition"),
     }
 }
 

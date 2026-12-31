@@ -105,10 +105,7 @@ impl Table {
         etag: String,
         parts: usize,
     ) {
-        // The service keeps numbers with 53 bits.
-        if let Some(number) = document["sort_key"].as_f64() {
-            document["sort_key"] = json!(format!("{number:.0}").parse::<i64>().unwrap());
-        }
+        as_kept(&mut document);
         document["_etag"] = etag.into();
         self.writes += 1;
         let text = json!(partition).to_string();
@@ -118,6 +115,23 @@ impl Table {
             document,
             part,
         });
+    }
+}
+
+/// The service keeps numbers with 53 bits, and it writes a whole number without a point.
+fn as_kept(value: &mut Value) {
+    match value {
+        Value::Number(number) => {
+            let number = number.as_f64().unwrap();
+            let whole = format!("{number:.0}").parse::<i64>().ok();
+            *value = match whole {
+                Some(whole) if number.fract() == 0.0 => json!(whole),
+                _ => json!(number),
+            };
+        }
+        Value::Array(list) => list.iter_mut().for_each(as_kept),
+        Value::Object(map) => map.values_mut().for_each(as_kept),
+        _ => {}
     }
 }
 
@@ -208,7 +222,7 @@ impl State {
             };
             let (status, body) = match (operation["operationType"].as_str().unwrap(), place) {
                 ("Create", Some(_)) => (409, None),
-                ("Create", None) => {
+                ("Create" | "Upsert", None) => {
                     assert_eq!(
                         table.key_of(body),
                         partition,
@@ -224,8 +238,9 @@ impl State {
                     table.documents.remove(place);
                     (204, None)
                 }
-                ("Replace", Some(place)) => {
+                ("Replace" | "Upsert", Some(place)) => {
                     let mut body = body.clone();
+                    as_kept(&mut body);
                     body["_etag"] = etag.clone().into();
                     table.documents[place].document = body;
                     table.writes += 1;

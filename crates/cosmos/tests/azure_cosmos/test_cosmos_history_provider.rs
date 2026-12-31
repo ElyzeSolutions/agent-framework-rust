@@ -7,9 +7,9 @@ use serde_json::{Value, json};
 
 use crate::support::{Fake, Seen};
 
-const ENDPOINT: &str = "https://account.documents.azure.com:443/";
+pub const ENDPOINT: &str = "https://account.documents.azure.com:443/";
 /// "key-123" in base64. The service gives only such keys.
-const KEY: &str = "a2V5LTEyMw==";
+pub const KEY: &str = "a2V5LTEyMw==";
 
 fn mem(fake: &Fake) -> CosmosHistory {
     let builder = CosmosHistory::builder().source_id("mem");
@@ -180,7 +180,7 @@ mod test_cosmos_history_provider_get_messages {
         assert_asks_for(query, "s1");
         assert_eq!(
             query.query(),
-            "SELECT c.message FROM c \
+            "SELECT c.message, c.exact_numbers FROM c \
              WHERE c.session_id = @session_id AND c.source_id = @source_id \
              ORDER BY c.sort_key ASC"
         );

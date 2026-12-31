@@ -133,6 +133,8 @@ impl Query {
 pub enum Operation {
     /// Adds a document. It fails when the partition has its id.
     Create(JsonMap),
+    /// Adds a document, or writes over the one with its id.
+    Upsert(JsonMap),
     /// Writes over a document.
     Replace {
         /// The id.

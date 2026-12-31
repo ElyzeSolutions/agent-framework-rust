@@ -83,6 +83,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A save puts its messages behind all others of a vector history, also when a clock does not go or is behind. In Python two saves in one
   tick of the clock can change places.
 - After an unclear answer, the history in Azure Cosmos DB compares all messages of the batch and not only the first one.
+- Azure Cosmos DB keeps numbers with 53 bits and writes `1.0` as `1`. The history has the exact text of such numbers of a message in the
+  field `exact_numbers`, so they come back as they were. In Python they change. Python can read these documents.
 
 ## Todo lists and files of the harness
 
@@ -808,6 +810,21 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When a program scores only the agents, the results of the workflow have no counts. Python adds the numbers of the agents.
 - A streamed answer is joined before it is scored. Python scores only its last part.
 - `WorkflowEvaluation::new_for_each_run` keeps the questions apart. In Python a question can see the conversations of the ones before it.
+
+**Checkpoints in Azure Cosmos DB**
+
+- A storage can have an owner, a tenant and a person. Then the partition key has three levels, and each query names the owner, so an id of
+  another person finds nothing. Python has only the name of the workflow: everybody who can use the storage can read each checkpoint by
+  its id.
+- Numbers come back as they were. Azure Cosmos DB keeps numbers with 53 bits and writes `1.0` as `1`, so the document has the exact text
+  of such numbers in a second place (`exact_numbers`). In Python they change.
+- A checkpoint above 2 MB, or one that nobody could read again, is refused before the first request. Python finds a large one only in the
+  answer of the service.
+- The name of a workflow can have a `/` or another letter that the service does not take in an id. Then the id of the document is a hash.
+  Python fails.
+- A save or a delete whose answer is lost is sent again.
+- When two workflows have a checkpoint with the same id, `delete` is an error. Python deletes one of the two.
+- `ids_after` lists the checkpoints that follow another one, as in .NET.
 
 ## Microsoft Foundry
 

@@ -246,6 +246,9 @@ fn operation_json(operation: &Operation) -> Value {
         Operation::Create(document) => {
             json!({ "operationType": "Create", "resourceBody": document })
         }
+        Operation::Upsert(document) => {
+            json!({ "operationType": "Upsert", "resourceBody": document })
+        }
         Operation::Replace {
             id,
             document,

@@ -23,8 +23,10 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   there for information (`informational_only`), also in the updates, and nobody runs them.
 - A call in an answer of the Responses API that still runs in the background is only there for information. The complete answer brings
   it again.
-- An AG-UI server confirms a call with the end of the run (`RUN_FINISHED`). When an answer has several runs, the run of the call counts.
-  Python refuses a call only after `RUN_ERROR`, and runs it when the stream was cut.
+- An AG-UI server confirms a call with the end of the run (`RUN_FINISHED`). When an answer has several runs, the run of the call
+  counts, and each later run must end too. Python refuses a call only after `RUN_ERROR`, and runs it when the stream was cut.
+- When an answer of an AG-UI server has several runs, their messages and calls stay apart also when the server uses an id again. The open
+  questions, the result and the finish reason are those of the last run. Python keeps the old ones.
 
 ## OpenAI client
 
@@ -644,6 +646,56 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - The skills of a card are only the ones that the program names. Python takes them from the providers of the agent.
 - A schema with references is followed to find the types of an input.
+
+## Telemetry
+
+**What a span says**
+
+- `error.type` is the kind of the error, for example `TimedOut`. Rust has no name of a class.
+- The status and the event `exception` have the text of an error only when the program allows private data. There is no stack trace.
+- A question for a person and an early end of a loop are no errors of the tool.
+- The arguments of a call without arguments are `{}`. Python writes `None`.
+- `server.address` is the host. The address has no user, no password and no path.
+- A list of texts, for example the reasons of the end, is a text with JSON, because `tracing` has no lists.
+- The settings of a request are also on the span `chat`, as in .NET. Python has them only on the span of the agent.
+- The tool definitions have the tools of the run too. The work of a compaction is not inside the span `chat`.
+- A stream that the program drops counts as closed early: the span has what is known, and the time is measured without an error.
+- The sum of a run has the tokens of its last request too, when the run ends early.
+
+**What a program does**
+
+- A wrong value of a switch in the environment of the process counts as off, with a warning. It does not stop the program.
+- An embedding client tells nothing by itself. The program puts an `ObservedEmbeddingClient` around it.
+- `observes_requests` in the settings of the tool loop switches off the spans of the requests, for a client with spans of its own.
+  It comes from .NET.
+- `LoggedClient` and `LoggedAgent` come from .NET. They write private data only when the program allows it, also on the level "trace".
+- The time until the first part of a stream and between two parts is measured, as in .NET.
+
+**Workflows**
+
+- One run has one span. .NET also has a span for the session around it.
+- `error.type` is the kind of the Rust error. The text of an error follows the switch for private data.
+- A blank name of a workflow and a blank id of a conversation are left out, as in .NET.
+- The build of a workflow counts as a used feature only when it works, as in .NET. Python counts it before the checks.
+- A message carries the trace context of its sender, also in a checkpoint. It has the id of the span inside, so there is no second
+  list with ids. Python stores both.
+- Links between spans need a place that knows the numbers of a trace, for example the crate `agent-framework-rust-opentelemetry`.
+- A message that a task of an executor sends belongs to the span of the executor.
+- A run that is stopped or dropped is no error on its span.
+- The texts of errors in the events of a run follow the telemetry switch, until the program decides with `sensitive_data`.
+- `hide_span` leaves out one kind of span. It comes from .NET.
+
+**Exporters**
+
+- The set-up gives a layer for `tracing`. The program adds it to its subscriber, because a process has only one.
+- `OTEL_EXPORTER_OTLP_TIMEOUT` counts milliseconds, as the specification says. Python counts seconds.
+- The values in `OTEL_EXPORTER_OTLP_HEADERS` and `OTEL_RESOURCE_ATTRIBUTES` can have escaped letters such as `%20`, as the specification
+  says. Python sends `%20` as it is.
+- A wrong protocol, compression, time or address is an error at the start. The compression `deflate` is not there.
+- The extension of VS Code gets no headers. Python sends it the ones of the environment.
+- No request follows a redirect, so a header with a key stays with its service.
+- The crate `opentelemetry-otlp` has no variables for own certificates (`OTEL_EXPORTER_OTLP_CERTIFICATE`). Give the set-up an own
+  exporter for them.
 
 ## Workflows
 

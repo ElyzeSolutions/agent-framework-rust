@@ -10,3 +10,4 @@ mod questions;
 mod runs;
 #[path = "../common/evaluations.rs"]
 mod scored;
+mod spans;

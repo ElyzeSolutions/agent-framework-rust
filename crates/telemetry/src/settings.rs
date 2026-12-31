@@ -17,19 +17,24 @@ pub(crate) fn write(span: &Span, options: &ChatOptions) {
     ];
     for (name, value) in numbers {
         if let Some(value) = value {
+            // Safe in a span: `value` is a number.
             span.record(name, value);
         }
     }
     if let Some(seed) = options.seed {
+        // Safe in a span: `seed` is a number.
         span.record(names::SEED, seed);
     }
     if let Some(limit) = options.max_tokens {
-        span.record(names::MAX_TOKENS, limit);
+        // `OpenTelemetry` has only numbers with a sign. Another one becomes a text.
+        span.record(names::MAX_TOKENS, i64::from(limit));
     }
     if let Some(top_k) = extra(options, "top_k").and_then(Value::as_i64) {
+        // Safe in a span: `top_k` is a number.
         span.record(names::TOP_K, top_k);
     }
     if let Some(stop) = &options.stop {
+        // Safe in a span: `json` is a setting of the program.
         span.record(names::STOP_SEQUENCES, json!(stop).to_string());
     }
 }

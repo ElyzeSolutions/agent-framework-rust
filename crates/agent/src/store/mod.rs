@@ -38,6 +38,7 @@ pub trait SessionStore: Send + Sync {
 }
 
 /// A shared store is a store too. A store around it can change one call and pass the others on.
+#[deny(clippy::missing_trait_methods)]
 impl<S: SessionStore + ?Sized> SessionStore for Arc<S> {
     fn load<'a>(&'a self, key: &'a SessionKey) -> BoxFuture<'a, Result<Option<Session>>> {
         (**self).load(key)

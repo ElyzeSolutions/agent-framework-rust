@@ -181,6 +181,7 @@ pub trait VectorStoreClientExt: VectorStoreClient {
 
 impl<T: VectorStoreClient + ?Sized> VectorStoreClientExt for T {}
 
+#[deny(clippy::missing_trait_methods)]
 impl<T: VectorStoreClient + ?Sized> VectorStoreClient for Arc<T> {
     fn info(&self) -> &ServiceInfo {
         (**self).info()

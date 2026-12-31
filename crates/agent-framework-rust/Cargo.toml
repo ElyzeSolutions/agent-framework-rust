@@ -131,7 +131,7 @@ documentdb = ["dep:agent-framework-rust-documentdb"]
 duckdb = ["dep:agent-framework-rust-duckdb"]
 
 # Durable agents on the Durable Task Scheduler.
-durable = ["dep:agent-framework-rust-durable"]
+durable = ["dep:agent-framework-rust-durable", "agent-framework-rust-cosmos?/journal"]
 
 # Checks of the answers of agents.
 evaluation = ["dep:agent-framework-rust-evaluation", "agent-framework-rust-workflows?/evaluation"]

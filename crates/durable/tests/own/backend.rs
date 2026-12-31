@@ -1,6 +1,6 @@
 //! The scheduler in memory, the worker, and the same work on an emulator.
 
-mod emulator;
+pub mod emulator;
 mod entities;
 mod orchestrations;
 

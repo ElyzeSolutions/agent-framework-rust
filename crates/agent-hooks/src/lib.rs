@@ -29,6 +29,8 @@
 //!   that is saved after each model call, `post_model_call` decides about the question and about each answer with calls for tools: they
 //!   are saved before the tools start. The last text waits for `output` too. When `output` refuses it, or when the program ends before,
 //!   the history has everything up to this text.
+//! - A loop between the hooks and the agent works as without hooks: each round reads the rounds before it, also while their save waits.
+//!   Nobody else reads them, and after a no they are gone.
 //! - All events of a session come one after the other, also when several tools run at once. Each run has exactly one `agent_startup`
 //!   and one `agent_shutdown`, also when its caller drops it.
 //! - A change can add at most 1 MiB to a value, and a reason that the model reads has at most 1024 bytes.

@@ -2,6 +2,7 @@
 //! the difference for all scenarios, and it shows how a runner in Rust joins the comparison.
 
 use std::collections::BTreeMap;
+use std::net::TcpStream;
 
 use serde_json::{Value, from_value, json, to_value};
 use versus::{
@@ -21,6 +22,9 @@ impl Runner for Replay {
         let mut outcome: Outcome = from_value(saved).unwrap();
         for (number, turn) in outcome.turns.iter_mut().enumerate() {
             client::begin_turn(url, number);
+            for call in std::mem::take(&mut turn.mcp) {
+                client::read(call_tool(url, &call));
+            }
             for request in std::mem::take(&mut turn.requests) {
                 let open = client::send(url, &request.path, &request.headers, &request.body);
                 if request.client_closed {
@@ -32,6 +36,18 @@ impl Runner for Replay {
         }
         Ok(outcome.turns)
     }
+}
+
+/// Sends a recorded call of an MCP tool again. The record has only the form of its place in the trace.
+fn call_tool(url: &str, recorded: &Value) -> TcpStream {
+    let mut call = recorded["call"].clone();
+    if let Some(place) = call.pointer_mut("/_meta/traceparent") {
+        assert_eq!(*place, true);
+        *place = format!("00-{}-{}-01", "a".repeat(32), "b".repeat(16)).into();
+    }
+    let path = format!("/mcp/{}", recorded["server"].as_str().unwrap());
+    let body = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": call});
+    client::send(url, &path, &BTreeMap::new(), &body)
 }
 
 /// The differences of all modes of a scenario, after `change` changed the saved results that the runner uses.

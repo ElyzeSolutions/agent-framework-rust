@@ -2,10 +2,11 @@
 
 use std::fmt;
 
-use agent_framework_core::types::{ErrorKind, Result};
+use agent_framework_core::types::{Error, ErrorKind, Result};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::handle::READ;
 use super::{DurableClient, RemoteAgent, RunHandle};
 use crate::backend::{RunFailure, RunPhase, RunStart, RunState};
 use crate::invalid;
@@ -156,7 +157,11 @@ impl DecidedHandle {
         let mut last = Ok(None);
         for pause in self.client.polling.pauses() {
             tokio::time::sleep(pause).await;
-            last = self.look().await;
+            let look = tokio::time::timeout(READ, self.look()).await;
+            last = look.unwrap_or_else(|_| {
+                let text = "The scheduler does not answer.";
+                Err(Error::new(ErrorKind::TimedOut, text))
+            });
             let is_news = match &last {
                 Ok(Some(DecidedState::Running(status))) => {
                     !status.requests.is_empty() && Some(status) != known

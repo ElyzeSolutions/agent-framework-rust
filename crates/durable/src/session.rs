@@ -125,7 +125,8 @@ impl TryFrom<JsonMap> for DurableSession {
                 .ok_or_else(|| invalid("Unsupported serialized durable_entity_version."))?,
         };
         let session = Session::deserialize(Value::Object(map))
-            .map_err(|error| invalid("The saved session has a wrong form.").with_source(error))?;
+            // The text of the error can have a part of the session.
+            .map_err(|_| invalid("The saved session has a wrong form."))?;
         if session.service_id().is_some_and(|id| !id.is_string()) {
             return Err(invalid(
                 "durable sessions require service_session_id to be a string when present",

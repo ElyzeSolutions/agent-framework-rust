@@ -94,7 +94,8 @@ impl fmt::Debug for AgUiWorkflow {
 impl AgUiWorkflow {
     /// One instance for all requests. It has one run at a time, and all threads share its state.
     ///
-    /// A workflow with agents keeps their conversations. So it works only for the first scope that runs it. For more people use
+    /// A workflow with agents keeps their conversations. So it works only for the first scope that runs it. An executor of your own that
+    /// keeps something of a person says it with `ExecutorBuilder::remembers_caller`. For more people use
     /// [`per_thread`](Self::per_thread).
     pub fn new(workflow: Workflow) -> Self {
         Self::of(Source::One(Arc::new(Served::new(workflow))))

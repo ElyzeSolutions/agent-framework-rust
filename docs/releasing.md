@@ -14,8 +14,9 @@ repository (`publish = false`).
    ```
 
 2. Rename `## Unreleased` in `CHANGELOG.md` to `## 0.2.0`, and add a new empty `## Unreleased` above it.
-3. Merge the change into `main` and wait for the workflow `CI`.
-4. Start the workflow `Release` by hand on `main` with the version, and without `publish`. It builds each package as a user gets it and
+3. Look at [what was never proven for real](development.md#never-proven-for-real), and test what you can.
+4. Merge the change into `main` and wait for the workflow `CI`.
+5. Start the workflow `Release` by hand on `main` with the version, and without `publish`. It builds each package as a user gets it and
    shows what crates.io has already. It changes nothing.
 
 ## The first release

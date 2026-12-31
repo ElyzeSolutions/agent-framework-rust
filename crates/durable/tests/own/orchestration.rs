@@ -3,6 +3,7 @@
 mod decisions;
 mod emulator;
 mod ready;
+mod silent;
 mod together;
 
 use std::sync::{Arc, Mutex};

@@ -164,8 +164,9 @@ impl NewMessages {
     /// A message has no form that this program can read.
     pub fn messages(&self) -> Result<Vec<Message>> {
         let read = |message: &JsonMap| {
-            Message::deserialize(Value::Object(message.clone())).map_err(|error| {
-                invalid("A message of the request has a wrong form.").with_source(error)
+            Message::deserialize(Value::Object(message.clone())).map_err(|_| {
+                // The text of the error can have a part of the message.
+                invalid("A message of the request has a wrong form.")
             })
         };
         self.messages.iter().map(read).collect()

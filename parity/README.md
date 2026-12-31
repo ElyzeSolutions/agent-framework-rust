@@ -4,8 +4,8 @@ This folder compares our tests with the tests of Microsoft Agent Framework. Each
 reason why it does not apply. The tool shows what is missing.
 
 ```bash
-cargo run -p parity -- check     # find mistakes: wrong names, reasons without a test, ignored tests without a reason, private log lines
-cargo run -p parity -- report    # show each file: total, out of scope, excluded, written, conditional, open
+cargo run -p parity -- check     # find mistakes: wrong names, reasons without a test, ignored tests without a reason, private log lines and spans
+cargo run -p parity -- report    # show each file: total, out of scope, excluded, written, by hand, conditional, open
 ```
 
 Both commands only read files. They do not build or run our tests.
@@ -45,8 +45,9 @@ reads the source, so it does not see a test that a macro writes. It accepts `#[t
 Two tests of Microsoft with the same Rust name are an error. A Rust test that does not come from Microsoft lives in a target with
 another name. The tool does not look at it.
 
-An ignored test needs a reason: `#[ignore = "reason"]`. It counts as open, because it proves nothing. With saved results it counts
-as written when it ran, for example with `cargo test -- --include-ignored` on a machine with the database that it needs.
+An ignored test needs a reason: `#[ignore = "reason"]`. It counts as open, because it proves nothing. When somebody ran it with what it
+needs, for example a database, and it passed, it counts as `by hand`. This is a number of its own with the date of the run, because the
+test is not a part of each check. "Tests by hand" below shows how to save the result.
 
 A test below `#[cfg(...)]`, or with `#[cfg_attr(..., ignore = "reason")]`, counts as conditional: the source does not show if it
 runs. With saved results it counts as written when it ran. `#[cfg(test)]` is no condition.
@@ -60,6 +61,7 @@ runs. With saved results it counts as written when it ran. `#[cfg(test)]` is no 
 | `scope.toml` | The Python files that belong to version 1, and those that do not, with a reason |
 | `exclusions/python/<file>.toml` | Python tests in the scope that have no meaning in Rust |
 | `dotnet/<project>.toml` | One answer for each .NET test |
+| `results/<date>.txt` | The results of ignored tests that somebody ran on this day |
 
 A test in `exclusions/` and `dotnet/` starts with the name of its Python package:
 
@@ -86,7 +88,7 @@ files = ["EmbeddingTests.cs"]
 tests = ["AgentTests.cs::AgentTests::Method_WithNull_Throws"]
 ```
 
-## Log lines
+## Log lines and spans
 
 `check` also reads the log lines of all crates: `trace!`, `debug!`, `info!`, `warn!`, `error!` and `event!` below `crates/*/src`. The text
 of an error can repeat what a person, a model, a tool or a service wrote, so a line has it only when the program allows private data.
@@ -108,6 +110,9 @@ info!(left, "the request is smaller now");
 A value needs nothing when its own name shows that it is a fact, for example `count`, `status`, `kind`, `tool`, `run_id`, `is_new` or
 `items.len()`. The lists are in `src/log_lines/value.rs`. Everything else is a problem until a comment says why it is safe. The comment
 names the word, and it stands above the line or inside of it.
+
+The values of a span follow the same rule: `info_span!` and its sisters, and each `span.record(name, value)`. A comment there can start with
+`// Safe in a span:`. A value that can be private goes on a span only below a question for the switch, and the comment says so.
 
 An attribute `#[instrument]` needs `skip_all`, and it has neither `err` nor `ret`: they write arguments, errors and results.
 
@@ -135,6 +140,17 @@ Save both outputs of `cargo test`, because the names of the test targets are in 
 
 `--complete` fails while a test is open, has no answer, failed or did not run, and while `check` finds a problem. It needs
 `--results`, because only results prove that a test ran.
+
+### Tests by hand
+
+1. Start what the test needs. The reason of its `#[ignore]` names it.
+2. Run `cargo test -p <crate> --no-fail-fast -- --ignored`.
+3. Copy the lines `Running tests/<target>/main.rs` and `test ... ok` or `test ... FAILED` into `results/<date>.txt`, for example
+   `results/2026-12-31.txt`. Leave out the folder in brackets, addresses and passwords. A line with `#` can name the version of the server.
+
+The report reads these files each time, and the newest result of a test counts. A failure there keeps the test open. The files say
+nothing about a test without `#[ignore]`. Nothing checks that the code is still the same, so run a test again when you change what it
+covers.
 
 The numbers are not reliable while `check` finds a problem. The report says so on standard error, in Markdown and in JSON.
 

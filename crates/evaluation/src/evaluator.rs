@@ -24,6 +24,7 @@ pub trait Evaluator: Send + Sync {
     ) -> BoxFuture<'a, Result<EvalResults>>;
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<E: Evaluator + ?Sized> Evaluator for Arc<E> {
     fn name(&self) -> &str {
         self.as_ref().name()

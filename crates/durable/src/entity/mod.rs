@@ -233,6 +233,8 @@ impl DurableAgent {
     /// Deletes a conversation that had no turn for this time. Without it a conversation stays for ever, as in Python. .NET takes 14
     /// days when nobody sets a time.
     ///
+    /// Take a longer time than the one that a person has for a [decision](crate::orchestration::Decisions).
+    ///
     /// With the conversation, the proof goes away that its turns finished. A request that comes again after that runs again.
     #[must_use]
     pub fn with_time_to_live(self, time: Duration) -> Self {

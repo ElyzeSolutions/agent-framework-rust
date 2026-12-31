@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use agent_framework_core::Values;
+use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
 use tracing::{Instrument as _, Span};
 
@@ -127,16 +128,17 @@ impl Core {
             let request = NamedRequest {
                 name: name.to_owned(),
                 arguments: rules.for_tool(name, remote, values, given)?,
-                meta: arguments::meta(values, self.settings.trace_context.as_ref(), remote)?,
+                meta: arguments::meta(values, self.settings.trace_context.as_ref(), &span, remote)?,
                 answers: None,
             };
             let request = McpRequest::CallTool(request);
             self.send_twice(&connection, &request, "tool", name).await
         };
-        let result = self.traced(&span, call).await?;
+        let result = self.traced(values, &span, call).await?;
         if is_failure(&result) {
             let text = joined_text(&tool_contents(&result, self.settings.result_content));
-            self.trace.fail(&span, "tool_error", &text);
+            let telemetry = Telemetry::of(values);
+            self.trace.fail(telemetry, &span, "tool_error", &text);
         }
         Ok(Called(result))
     }
@@ -211,7 +213,7 @@ impl Core {
             });
             self.send_twice(&connection, &request, "prompt", name).await
         };
-        let result = self.traced(&span, call).await?;
+        let result = self.traced(values, &span, call).await?;
         let text = match &self.settings.parse_prompt {
             Some(parse) => parse(&result),
             None => Ok(prompt_text(&result)),
@@ -257,13 +259,18 @@ impl Core {
             let connection = self.connection(values).await?;
             self.send_twice(&connection, request, noun, name).await
         };
-        self.traced(&span, call).await
+        self.traced(values, &span, call).await
     }
 
-    async fn traced<T>(&self, span: &Span, work: impl Future<Output = Result<T>>) -> Result<T> {
+    async fn traced<T>(
+        &self,
+        values: &Values,
+        span: &Span,
+        work: impl Future<Output = Result<T>>,
+    ) -> Result<T> {
         let result = work.instrument(span.clone()).await;
         if let Err(error) = &result {
-            self.trace.fail_with(span, error);
+            self.trace.fail_with(Telemetry::of(values), span, error);
         }
         result
     }

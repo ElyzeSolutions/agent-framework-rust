@@ -312,6 +312,9 @@ impl McpServerBuilder {
     }
 
     /// Gives the trace context of now as pairs of a key and a text, for example `traceparent`. It goes to the server with each call.
+    ///
+    /// Without this function, the server gets the place of the span of the call when the telemetry of the run knows it. The crate
+    /// `agent-framework-rust-opentelemetry` does.
     pub fn trace_context(
         mut self,
         context: impl Fn() -> Vec<(String, String)> + Send + Sync + 'static,

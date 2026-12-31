@@ -6,12 +6,12 @@ use agent_framework_foundry::FoundryToolbox;
 use agent_framework_foundry::toolbox::ToolboxSet;
 use agent_framework_foundry_hosting::FoundryServer;
 use agent_framework_foundry_hosting_responses::ResponsesHost;
-use agent_framework_testkit::{FakeClient, answer, in_time, say};
+use agent_framework_testkit::{Act, FakeClient, answer, in_time, say};
 use serde_json::json;
 
 use crate::support::models::shared;
 use crate::support::sessions::until;
-use crate::support::{Caller, call, host_of, hosted, local};
+use crate::support::{Caller, agent, call, host as host_for, host_of, hosted, local};
 use crate::toolboxes::{CALL_ID, Remote};
 
 fn asks(id: &str) -> ChatResponse {
@@ -75,6 +75,21 @@ async fn two_answers_for_one_call_have_their_own_connections() {
     assert_eq!(used.len(), 2);
     assert_ne!(used[0], used[1]);
     until(|| remote.ends() == 2).await;
+}
+
+/// The agent of a program can panic. Its connection still ends, and the caller gets a general text.
+#[tokio::test]
+async fn a_panic_ends_the_connection_too() {
+    let remote = Remote::start().await;
+    let agent = agent(Act::decide(|_| panic!("secret of the program")));
+    let host = host_for(&agent).offer_toolboxes([remote.toolbox()]);
+    let server = FoundryServer::from(hosted("sandbox-1")).with(host);
+    let caller = Caller::of(server.unwrap()).as_user("user-1");
+    let caller = caller.with_header(CALL_ID, "call-1");
+    let reply = caller.say("How is the weather?", false).await;
+    assert_eq!(reply.answer()["status"], "failed", "{reply:?}");
+    assert!(!reply.body.contains("secret"), "{reply:?}");
+    assert_eq!(remote.ends(), 1);
 }
 
 /// On your own machine all requests share a connection. It ends with the server.

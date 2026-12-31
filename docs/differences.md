@@ -1119,6 +1119,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   (`WorkflowRun::value`) never are. Python has separate values for tools and for clients.
 - A new message without values clears the values of the run before.
 - The mark that holds back results of tools next to a call for a computer goes away with the run, also when the run is dropped.
+- An answer is always the word of the agent. An agent on another machine can write a message with the role of the system or of a user. In
+  Python the other agents get it with this role.
 
 **A workflow as an agent**
 
@@ -1135,11 +1137,6 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   grows twice. A workflow of the program does the same here, until it says something else. The ready teams never do it, see
   **All teams**.
 - In a stream, the reader gets the answer of an agent that sends no updates. In Python the reader sees nothing of it.
-
-**Agents in a workflow**
-
-- An answer is always the word of the agent. An agent on another machine can write a message with the role of the system or of a user. In
-  Python the other agents get it with this role.
 
 **Workflow functions**
 

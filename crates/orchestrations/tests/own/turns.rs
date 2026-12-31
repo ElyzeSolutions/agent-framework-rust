@@ -13,6 +13,7 @@ use agent_framework_testkit::{FakeClient, Reply, answer, in_time, restored, say}
 use agent_framework_workflows::{
     CheckpointStorage as _, InMemoryCheckpointStorage, RunCheckpoints, Workflow, WorkflowAgent,
 };
+use futures_util::StreamExt as _;
 
 const END: &str = "The group chat has reached the maximum number of rounds.";
 
@@ -164,7 +165,8 @@ async fn a_checkpoint_knows_what_its_state_has() {
     // The first checkpoint misses the second turn. The other one misses nothing.
     for (call, id) in [first, second].into_iter().enumerate() {
         assert!(storage.load(&id).await.is_ok());
-        let run = build().0.run("q3").session(&restored(&session));
+        let (team, _) = build();
+        let run = team.run("q3").session(&restored(&session));
         in_time(run.value(RunCheckpoints::from(id))).await.unwrap();
         assert_eq!(seen(&a, 2 + call), third);
     }
@@ -183,12 +185,39 @@ async fn another_session_starts_with_a_clean_team() {
     assert_eq!(seen(&a, 2), ["mine", "a1", "b1", END, "again"]);
 }
 
+/// The second session comes while the team works for the first one. It is refused, and changes nothing.
+#[tokio::test]
+async fn a_session_cannot_take_a_team_that_works() {
+    let (a, b) = (model("a"), model("b"));
+    let workflow = chat(&a, &b).build().unwrap();
+    let team = hosted(&workflow);
+    let (one, other) = (Session::new(), Session::new());
+    talk(&team, &one, &["q1"]).await;
+    let mut stream = team.run("q2").session(&one).stream();
+    let mut parts = 0;
+    while let Some(part) = in_time(stream.next()).await {
+        part.unwrap();
+        parts += 1;
+        let error = ask(&team, &other, "yours").await.unwrap_err();
+        assert!(error.message().contains("already running"));
+        let direct = in_time(workflow.run("mine".to_owned())).await;
+        assert!(direct.is_err());
+    }
+    assert!(parts > 1);
+    drop(stream);
+    talk(&team, &one, &["q3"]).await;
+    let third = ["q1", "a1", "b1", END, "q2", "a2", "b2", END, "q3"];
+    assert_eq!(seen(&a, 2), third);
+    talk(&team, &other, &["yours"]).await;
+    assert_eq!(seen(&a, 3), ["yours"]);
+}
+
 /// The first agent gives each question to the second one.
 #[tokio::test]
 async fn a_team_with_handoffs_gets_only_the_new_messages() {
     let hand = |number: usize| {
         let id = format!("call-{number}");
-        let call = Content::function_call(id.as_str(), &handoff_tool_name("b"), "{}");
+        let call = Content::function_call(id.as_str(), handoff_tool_name("b"), "{}");
         Reply::from(answer(vec![call]))
     };
     let a = FakeClient::new((1..=5).map(hand));

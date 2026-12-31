@@ -9,7 +9,7 @@ use tracing::debug;
 use uuid::Uuid;
 
 use super::{WorkflowAgent, answers, request};
-use crate::run::Runs;
+use crate::run::{Hold, Runs};
 use crate::{
     Conversation, DataType, DataValue, Executor, FunctionWorkflow, RequestInfo, RunState,
     RunValues, State, Workflow, WorkflowData as _, WorkflowRun,
@@ -44,6 +44,11 @@ pub trait Hosted: Runs {
 
     /// Starts a new run. The context is the history and the messages of context providers.
     fn begin(&self, context: Vec<Message>, input: Vec<Message>) -> Result<WorkflowRun<Self>>;
+
+    /// Keeps every other run away while an agent works. A function has nothing that an agent looks at between runs.
+    fn hold(&self) -> Result<Option<Hold>> {
+        Ok(None)
+    }
 
     /// Who remembers the conversation.
     fn conversation(&self) -> Conversation {
@@ -109,6 +114,10 @@ impl Hosted for Workflow {
     fn begin(&self, mut context: Vec<Message>, input: Vec<Message>) -> Result<WorkflowRun<Self>> {
         context.extend(input);
         Ok(self.run(context))
+    }
+
+    fn hold(&self) -> Result<Option<Hold>> {
+        Hold::take(self).map(Some)
     }
 
     fn conversation(&self) -> Conversation {

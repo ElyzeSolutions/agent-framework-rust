@@ -75,6 +75,7 @@ pub(super) fn start<W: Hosted>(agent: WorkflowAgent<W>, request: RunRequest) -> 
         let is_streamed = request.delivery == Delivery::Streamed;
         let lease = request.session.as_ref().map(Session::begin_run);
         let _lease = lease.transpose()?;
+        let _hold = agent.workflow().hold()?;
         let (mut work, turn, providers) = prepare(agent, request).await?;
         let mut show = Show::new(&turn.agent, is_streamed, W::ask);
         show.steps = work.shows_steps;
@@ -217,12 +218,11 @@ impl<W: Hosted> Work<W> {
                 .into_iter()
                 .fold(run, |run, (id, answer)| run.answer(id, answer))
         } else {
-            let context = match talk {
-                Some(talk) => talk.before_input(&workflow, turn, restored)?,
-                None => {
-                    let context = turn.context().iter().flat_map(|(_, messages)| messages);
-                    context.cloned().collect()
-                }
+            let context = if let Some(talk) = talk {
+                talk.before_input(&workflow, turn, restored)?
+            } else {
+                let context = turn.context().iter().flat_map(|(_, messages)| messages);
+                context.cloned().collect()
             };
             workflow.begin(context, turn.input.clone())?
         };

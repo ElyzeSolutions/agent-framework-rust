@@ -585,7 +585,10 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 **Two things that look equal**
 
 - A result closes the call that its framework id names. Python looks only at the `call_id`, so with two calls under one `call_id` it can
-  run the finished one again.
+  run the finished one again. The compaction, the history filter for approvals, the skills, the handoffs and the clients for Gemini and
+  Ollama use the framework id too. Without it they follow the `call_id`.
+- A result that a middleware or a tool gives with the end of the run gets the ids of its own call. Python keeps the ids that it has, so it
+  can become the second result of another call.
 - Arguments behind complete arguments are a second call, also when the name, the `call_id` and the arguments are equal. Python makes
   one call of both. A finished call that a service says again stays one call: its part has `MergeMode::Replace` or the same framework
   id, or it repeats arguments that came in several parts.

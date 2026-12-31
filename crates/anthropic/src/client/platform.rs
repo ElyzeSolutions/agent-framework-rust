@@ -4,12 +4,13 @@ use std::sync::Arc;
 
 use agent_framework_core::types::Result;
 use agent_framework_core::{Secret, Settings};
+use agent_framework_transport::TokenCredential;
 
 use super::AnthropicClient;
 use super::builder::{
     AnthropicClientBuilder, Common, Found, excluded, filled, filled_secret, missing, with_slash,
 };
-use super::credential::{Key, TokenCredential};
+use super::credential::Key;
 use super::route::Route;
 use super::wire::{Login, encoded};
 

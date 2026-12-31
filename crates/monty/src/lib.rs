@@ -9,6 +9,8 @@
 //!
 //! The interpreter itself is behind the trait [`MontyRuntime`]. It must run in a process of its own, because an error in it must not end this
 //! program. There is no way to run the code without it: a provider needs a runtime, and a runtime that does not start is an error.
+//!
+//! The feature `pool` brings the runtime `PoolRuntime`. It starts the program `monty`, which `cargo install monty-runtime` puts on a computer.
 
 mod bridge;
 mod capture;
@@ -19,6 +21,8 @@ mod limits;
 mod mounts;
 mod options;
 mod output;
+#[cfg(feature = "pool")]
+mod pool;
 mod provider;
 mod runtime;
 mod stubs;
@@ -29,6 +33,8 @@ pub use function::execute_code;
 pub use limits::ResourceLimits;
 pub use mounts::{FileMount, MountMode, WORKSPACE_PATH};
 pub use options::MontyOptions;
+#[cfg(feature = "pool")]
+pub use pool::PoolRuntime;
 pub use provider::MontyCodeActProvider;
 pub use runtime::{Answer, CallAnswer, MontyRuntime, MontySession, Program, Started, Step};
 

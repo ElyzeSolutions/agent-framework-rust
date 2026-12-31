@@ -39,7 +39,13 @@ impl Piece {
         })
     }
 
+    fn keys(&self) -> impl Iterator<Item = Key> + use<> {
+        let keys = [self.index.map(Key::Index), self.id.clone().map(Key::Id)];
+        keys.into_iter().flatten()
+    }
+
     fn add(&mut self, piece: Self) {
+        self.index = self.index.or(piece.index);
         if piece.id.is_some() {
             self.id = piece.id;
         }
@@ -86,13 +92,15 @@ impl OpenCalls {
     pub(super) fn add(&mut self, value: &Value) -> Option<Content> {
         let piece = Piece::read(value)?;
         let place = self.place(&piece);
-        let open = place.and_then(|place| self.calls.get_mut(&place));
+        let open = place.and_then(|place| Some((place, self.calls.get_mut(&place)?)));
         let is_same = |open: &Piece| {
             let ids = open.id.as_ref().zip(piece.id.as_ref());
             ids.is_none_or(|(one, other)| one == other)
         };
         match open {
-            Some(open) if is_same(open) => {
+            Some((place, open)) if is_same(open) => {
+                // The id or the number can come late, and the next piece can have only this one.
+                self.places.extend(piece.keys().map(|key| (key, place)));
                 open.add(piece);
                 None
             }
@@ -112,20 +120,24 @@ impl OpenCalls {
     }
 
     fn place(&self, piece: &Piece) -> Option<u64> {
-        let key = match (piece.index, &piece.id) {
-            (Some(index), _) => Key::Index(index),
-            (None, Some(id)) => Key::Id(id.clone()),
+        let by_id = || self.places.get(&Key::Id(piece.id.clone()?)).copied();
+        match piece.index {
+            // A call that has no number yet can get it now. Two calls with different numbers stay two, also with one id.
+            Some(index) => self.places.get(&Key::Index(index)).copied().or_else(|| {
+                let has_no_index =
+                    |place: &u64| self.calls.get(place).is_some_and(|it| it.index.is_none());
+                by_id().filter(has_no_index)
+            }),
+            None if piece.id.is_some() => by_id(),
             // Without both it can only belong to the last call.
-            (None, None) => return self.calls.last_key_value().map(|(place, _)| *place),
-        };
-        self.places.get(&key).copied()
+            None => self.calls.last_key_value().map(|(place, _)| *place),
+        }
     }
 
     fn begin(&mut self, piece: Piece) {
         self.count += 1;
-        let keys = [piece.index.map(Key::Index), piece.id.clone().map(Key::Id)];
-        let keys = keys.into_iter().flatten();
-        self.places.extend(keys.map(|key| (key, self.count)));
+        self.places
+            .extend(piece.keys().map(|key| (key, self.count)));
         self.calls.insert(self.count, piece);
     }
 }

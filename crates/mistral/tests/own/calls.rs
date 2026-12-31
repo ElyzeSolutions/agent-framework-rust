@@ -100,7 +100,6 @@ fn many_calls_and_many_pieces_take_linear_time() {
 }
 
 #[test]
-#[ignore = "finding 15"]
 fn late_id_identifies_following_argument_fragments() {
     let result = answer(vec![
         call("send", json!("{"), None, Some(0)),
@@ -110,4 +109,38 @@ fn late_id_identifies_following_argument_fragments() {
     let calls = calls(&result);
     assert_eq!(calls.len(), 1);
     assert_eq!(text(calls[0]), ("send", r#"{"n":1}"#.to_owned()));
+}
+
+#[test]
+fn a_late_number_finds_its_call() {
+    let result = answer(vec![
+        call("send", json!("{"), Some("aaaaaaaa1"), None),
+        call("", json!(r#""n":"#), Some("aaaaaaaa1"), Some(0)),
+        call("", json!("1}"), None, Some(0)),
+    ]);
+    let found = calls(&result);
+    assert_eq!(found.len(), 1);
+    assert_eq!(text(found[0]), ("send", r#"{"n":1}"#.to_owned()));
+}
+
+/// The number wins, also when a service gives two calls one id.
+#[test]
+fn calls_with_different_numbers_do_not_mix() {
+    let pieces = [
+        call("a", json!("{"), Some("aaaaaaaa1"), Some(0)),
+        call("b", json!("["), Some("aaaaaaaa1"), Some(1)),
+        call("", json!("}"), None, Some(0)),
+        call("", json!("]"), None, Some(1)),
+    ];
+    let pieces = pieces.map(|piece| event(json!({"tool_calls": [piece]}), None));
+    let events = pieces
+        .into_iter()
+        .chain([event(json!({}), Some("tool_calls"))]);
+    let updates = stream_of(events).0;
+    let contents = updates.iter().flat_map(|update| &update.contents);
+    let calls = contents.filter_map(|content| content.as_function_call());
+    let calls: Vec<_> = calls
+        .map(|call| (&*call.name, call.arguments.clone().unwrap()))
+        .collect();
+    assert_eq!(calls, [("a", "{}".into()), ("b", "[]".into())]);
 }

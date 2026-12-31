@@ -5,6 +5,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_core::finite_json;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_workflows::{DataValue, EventOrigin, RequestInfo, WorkflowEvent};
 use futures_util::Stream;
@@ -109,7 +110,7 @@ impl WorkflowClient {
     /// As for [`start`](Self::start), and when the id is not allowed or in use.
     pub async fn start_as(&self, id: &str, input: impl Serialize) -> Result<()> {
         check_instance_id(id)?;
-        let input = serde_json::to_value(input)?;
+        let input = finite_json(&input)?;
         // The input can come from a stranger. Only an outer workflow may start an inner one.
         let input = wire::wrap(wire::without_marks(input));
         let name = orchestration_name(&self.workflow, self.address)?;
@@ -227,7 +228,7 @@ impl WorkflowClient {
     /// The run ended or belongs to another workflow, the request is in an inner workflow that does not run, or the answer has no JSON
     /// form.
     pub async fn answer(&self, id: &str, request: &str, answer: impl Serialize) -> Result<()> {
-        let answer = serde_json::to_value(answer)?;
+        let answer = finite_json(&answer)?;
         let mut state = self.known(id).await?;
         let mut rest = request;
         loop {

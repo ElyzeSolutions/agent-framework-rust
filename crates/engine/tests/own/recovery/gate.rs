@@ -169,6 +169,45 @@ async fn a_changed_answer_is_saved_in_its_new_form() {
     assert_eq!(saved.lock().unwrap()[3..], ["fourth", "***"]);
 }
 
+/// A loop gives the answers of its rounds as one. The check did not say which round an allowed message belongs to.
+#[tokio::test]
+async fn a_change_of_a_sum_reaches_the_saves_of_its_runs() {
+    let gate = SaveGate::new();
+    let saved = Arc::default();
+    let say = |texts: &[&str]| texts.iter().copied().map(Message::assistant).collect();
+    let rounds: [Vec<Message>; 3] = [say(&["left"]), say(&["secret", "more"]), say(&["end"])];
+    let sum: Vec<Message> = rounds[1..].concat();
+    let mut held = gate.hold().unwrap();
+    let answers = rounds.map(HeldAnswer::new).into_iter();
+    for answer in answers.chain([HeldAnswer::sum(sum.clone())]) {
+        let work = write_down(&answer, &saved);
+        gate.save_answer(answer, work).await.unwrap();
+    }
+    held.release_changed(&sum, say(&["clean", "end"]))
+        .await
+        .unwrap();
+    // A middleware threw the first answer away, and the check never saw it.
+    let texts = ["left", "clean", "end", "clean", "end"];
+    assert_eq!(*saved.lock().unwrap(), texts);
+}
+
+/// Two tries can give the same answer. The refused text must not stay because of the other one.
+#[tokio::test]
+async fn a_change_reaches_each_save_of_the_same_answer() {
+    let gate = SaveGate::new();
+    let saved = Arc::default();
+    let mut held = gate.hold().unwrap();
+    for _ in 0..2 {
+        let answer = HeldAnswer::new(vec![Message::assistant("raw")]);
+        let work = write_down(&answer, &saved);
+        gate.save_answer(answer, work).await.unwrap();
+    }
+    let allowed = vec![Message::assistant("clean")];
+    let seen = [Message::assistant("raw")];
+    held.release_changed(&seen, allowed).await.unwrap();
+    assert_eq!(*saved.lock().unwrap(), ["clean", "clean"]);
+}
+
 #[tokio::test]
 async fn a_gate_inside_of_another_one_waits_for_both() {
     let outer = SaveGate::new();

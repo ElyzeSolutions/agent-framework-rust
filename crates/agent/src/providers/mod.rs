@@ -7,6 +7,7 @@ use std::sync::Arc;
 use agent_framework_core::transcript::{MessageList, Origin, Transcript};
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{ContextProvider, FinishedTurn, History, Session, Turn, keys};
+use agent_framework_engine::{HeldAnswer, SaveGate};
 
 pub use save::SavedPart;
 
@@ -196,6 +197,40 @@ impl Providers {
             }
         }
         Ok(())
+    }
+
+    /// The same as [`after_run`](Self::after_run) for a run that no store has yet, when a middleware can hold the saves back. Behind a
+    /// closed gate the providers wait for the decision. Without a yes they never see the answer, and after a change they get only the
+    /// changed one.
+    ///
+    /// # Errors
+    ///
+    /// A provider failed. The error of one that waited goes to the middleware.
+    pub async fn finish(
+        &self,
+        mut turn: FinishedTurn,
+        end: RunEnd,
+        gate: Option<&SaveGate>,
+    ) -> Result<()> {
+        let input_saved = || Ok(());
+        let mode = HistoryMode::AtEnd;
+        let Some(gate) = gate else {
+            return self.after_run(&turn, mode, end, &input_saved).await;
+        };
+        let messages = turn.answer.messages.clone();
+        let held = if end == RunEnd::Turn {
+            HeldAnswer::sum(messages)
+        } else {
+            HeldAnswer::new(messages)
+        };
+        let (allowed, providers) = (held.clone(), self.clone());
+        let work = async move {
+            if let Some(messages) = allowed.changed() {
+                turn.answer.messages = messages;
+            }
+            providers.after_run(&turn, mode, end, &input_saved).await
+        };
+        gate.save_answer(held, work).await
     }
 
     /// The list of messages for the loop: first the ones of the providers, then the input. Each message knows where it comes from, so

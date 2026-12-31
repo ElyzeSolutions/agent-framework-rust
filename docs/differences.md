@@ -83,6 +83,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A save puts its messages behind all others of a vector history, also when a clock does not go or is behind. In Python two saves in one
   tick of the clock can change places.
 - After an unclear answer, the history in Azure Cosmos DB compares all messages of the batch and not only the first one.
+- Azure Cosmos DB keeps numbers with 53 bits and writes `1.0` as `1`. The history has the exact text of such numbers of a message in the
+  field `exact_numbers`, so they come back as they were. In Python they change. Python can read these documents.
 
 ## Todo lists and files of the harness
 
@@ -407,6 +409,74 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - `ToolContext::progress` shows the reader how far a tool is. The model and the session never get it.
 - A `ToolGate` looks at each new call before a person is asked, before the caller gets it and before it runs. It can refuse or answer the
   call. It cannot approve one. `SkillsProvider::require_skill` uses it.
+
+## Approvals of the harness
+
+- The first answer to a request counts. "Always" makes a rule only together with this answer.
+- An answer for a request that still waits in the queue, and that the caller did not see, has no effect. Python uses it, and also makes the
+  rule of an "always".
+- The scope "always" of an approval comes only from the caller. When the service of the model writes it into its request, it is removed.
+  In Python a plain yes copies it, and then it is a yes for all later calls.
+- A call that runs at the provider never matches a rule for a tool of the program, also when the provider does not name its server.
+- Two requests with one id are an error before the caller sees one of them.
+- A request goes out of the queue only when the caller gets it. When a run stops before it used the answers, they stay in the session.
+- A second run of a session that has an active run is an error. It cannot take the answers of the first one.
+- The tokens of the answer are the ones of all automatic runs, also when the run is not streamed. Python gives only the last ones.
+- The history has each approval request that the model caused, also one that a rule approved or that waits in the queue. Python leaves
+  these out of the history when the run is not streamed.
+
+## Loop of the harness
+
+- The conditions that are ready give the next input themselves: the judge what is missing, the marker its word, the todo list its open items. In Python the program must give a second function with the same settings, and without it the model hears only "continue".
+- A loop can have several conditions. They are asked in order, and the first one that wants a round wins (.NET).
+- The loop also ends when the answer waits for a call of the host or for a consent. Python looks only for approvals and would run the agent again with an open call.
+- The caller sees only what the loop wrote. Python also shows the first input again in each round of a fresh context, and an input that is used again.
+- In a stream, a message of the loop comes with the first part of its round and has a message id and the response id of this round (.NET).
+- A round without a note does not send the last note again. Python does, and the model reads an old note as a new one.
+- A fresh context takes the session back directly before the next round. When the time is over in between, the session keeps the round that ended. Late messages of a person
+  stay, and so do approvals: Python gives a standing approval back that the person took away during the loop.
+- A fresh context waits for no other run: when another run works with the session, the loop fails and changes nothing.
+- A verdict in JSON counts also when the client of the judge ignores the asked form. Python reads only the words `VERDICT: DONE` then.
+- The time limit has no effect inside of a round that is not streamed, as in Python. A reader that comes back too late gets the error of the time limit.
+- A condition cannot change the answer. It gives properties for it with `Decision::with_property`.
+- The turn of a loop inside of a loop ends one time, at the end of the outer one.
+- `count_all_rounds` gives the tokens of all rounds also when the answer has only the last one (.NET). Without it, the count is the one of Python.
+- A budget with a negative number, two kinds of prices or a price without a default cannot be written. The types refuse it.
+- The condition for background agents looks if a task really runs, as in .NET. Python believes the entry in the session, and after a
+  restart it would go on without end. With a fresh context the running tasks stay in the session.
+
+## Background agents
+
+- A task that asks for an approval or another answer of a person has failed, and the error says which tool. Python gives the text of such an
+  answer, which is mostly empty, so nobody knows why.
+- A release writes into the session how each task ended (.NET). In Python the tasks are "lost" after it, also the ones with an answer.
+- A second release waits for the first one (.NET). When the caller of a release goes away, the release comes to its end.
+- A task that does not stop in time is aborted. In Python and .NET it works on without an owner.
+- The tasks also stop when nobody has the provider any more. A program that builds its agents for each request keeps the tasks in a
+  `BackgroundTasks` of its own.
+- When another agent with the same session, but without the task, wrote "lost" into the session, the agent with the task corrects it.
+- A panic of an agent is a failed task.
+- The program can limit how many tasks run at the same time, give each task limits of its own, and give the values of the run to the tasks.
+  Without that, a task gets only its text, as in Python.
+- The span of a task has a link to the call that started it. In Python it is a child of it, also when the call ended long before.
+
+## Agent of the harness
+
+- **One provider for skills.** Python makes one provider for `skills_provider` and a second one for `skills_paths`. Both have the same
+  tools, so the model sees each name two times, and services refuse that. Rust joins the skills in one provider. Of two skills with the same
+  name, the first one stays.
+- **Settings of the agent come through the usual builder.** Python repeats the options of the agent in `create_harness_agent`. In Rust
+  `HarnessBuilder::agent` gives the `ChatAgentBuilder`, so each option of an agent works there. Its tools, providers and middleware stand
+  behind the ones of the harness.
+- **The shell is a tool and a provider.** Python takes an executor and makes both from it. `HarnessBuilder::shell` takes the finished tool,
+  with its approval rule, and the provider that tells the model about the system.
+- **No warnings about parts that can change.** Python warns at the first use of some parts. Rust has no such stage.
+- **The mark for the telemetry comes at the run.** Python sets it when the program makes the agent. In Rust, as in .NET, an agent that never
+  runs marks nothing.
+- **Skills only from places that the program names.** .NET also looks into the working directory. Python and Rust do not, because a file
+  that somebody puts there could give orders to the model.
+- **The search on the web is on when the service has one.** This is as in Python. The model can then send words of the conversation to the
+  search service. `without_web_search` switches it off.
 
 ## Vector stores in SQL databases
 
@@ -993,6 +1063,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When a file is deleted, the deletion waits for the writes to the same file that came before.
 - A checkpoint with a value that is too deep for the reader (more than 127 lists and objects inside of each other) is refused when it is
   saved. The checkpoint before it stays the last good one.
+- A saved checkpoint file is on the disk when the save is done, so a power failure does not take it away. Python leaves the time to the
+  system.
 - `Debug` shows the types of values, not the values. Python writes the data of an event into its text.
 
 **Requests and answers**
@@ -1059,6 +1131,21 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When a program scores only the agents, the results of the workflow have no counts. Python adds the numbers of the agents.
 - A streamed answer is joined before it is scored. Python scores only its last part.
 - `WorkflowEvaluation::new_for_each_run` keeps the questions apart. In Python a question can see the conversations of the ones before it.
+
+**Checkpoints in Azure Cosmos DB**
+
+- A storage can have an owner, a tenant and a person. Then the partition key has three levels, and each query names the owner, so an id of
+  another person finds nothing. Python has only the name of the workflow: everybody who can use the storage can read each checkpoint by
+  its id.
+- Numbers come back as they were. Azure Cosmos DB keeps numbers with 53 bits and writes `1.0` as `1`, so the document has the exact text
+  of such numbers in a second place (`exact_numbers`). In Python they change.
+- A checkpoint above 2 MB, or one that nobody could read again, is refused before the first request. Python finds a large one only in the
+  answer of the service.
+- The name of a workflow can have a `/` or another letter that the service does not take in an id. Then the id of the document is a hash.
+  Python fails.
+- A save or a delete whose answer is lost is sent again.
+- When two workflows have a checkpoint with the same id, `delete` is an error. Python deletes one of the two.
+- `ids_after` lists the checkpoints that follow another one, as in .NET.
 
 ## Orchestrations
 
@@ -1195,3 +1282,83 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - `extra_parameters` cannot contain `input`.
 - Headers are not saved with the settings, because they can hold a secret. Python saves them.
 - Pictures go to `CohereEmbeddingClient::foundry()`.
+
+## Agents and workflows from YAML
+
+**What a definition can reach**
+
+- A definition names a client, an agent, a tool, a file or a value of the environment. It gets only what the program registered or allowed
+  under this name. Nothing falls back to the whole environment of the process.
+- `file:` of an agent works with a text of the program (`agent_file`), or with a folder that the program allows (`agent_folder`). A path
+  or a link that leaves the folder is an error. Python reads each path relative to the workflow file.
+- The program names the servers for HTTP and MCP actions (`to`), or allows all of them by name (`to_any_server`). Python reaches each
+  server that a definition names. The addresses of redirects count, too: the own HTTP client follows none, and an MCP server can only
+  redirect to itself.
+- The headers `Host`, `Transfer-Encoding` and a wrong `Content-Length` of a definition are refused. An address that a parser would have
+  to repair is refused.
+- A document has at most 4 MiB, 64 levels and 100,000 values, a workflow 32 levels and 10,000 actions, a formula 10,000 characters and a limit of work.
+  A key that comes twice in YAML is an error. `12:30` stays a text.
+
+**Agents**
+
+- A provider that the program did not register is an error, also when there is a default client. A model without a provider goes to the
+  default client with its name.
+- An unknown field gives a warning. In Python it is an error of the class.
+- A connection with a key or an address that no registered provider reads is an error. An anonymous connection to an MCP server needs an
+  address.
+- `specify` for the approval of tools works from YAML. Numbers and booleans can be formulas.
+- A tool of the definition without `bindings` finds the function of the program by its own name. It keeps the description and the schema of
+  the program when the definition gives none.
+- `strict` of an output schema is not in the JSON schema of the model, and `examples` only when there are some.
+- `template` and `additionalInstructions` have no effect and give a warning.
+
+**Formulas**
+
+- There is no engine of Microsoft for Rust. This one has the syntax of PowerFx and the functions that the samples and tests of Python and
+  .NET use. Each other function is an error with its name and its place, never a wrong value.
+- A name that nobody set is blank, also in the middle of a formula.
+- Numbers have 28 digits and are exact: `0.1 + 0.2` is `0.3`. They stay exact in a checkpoint.
+- The message functions give records with `role` and `text`.
+- A formula that cannot be read gives a warning at the build, and an error when an action gets there, as in Python.
+- A field of a text (`=Local.Text.Field`) is an error.
+- A formula with `: ` in it needs quotation marks in YAML, as in Python. .NET takes it without them.
+- Calls of functions in a text are formulas: `{Upper(Local.name)}`. Python leaves them as they are. `{1 + 1}` stays a text.
+- A list, a record or a boolean in a text is JSON. Python writes its own notation.
+
+**Workflows**
+
+- An unknown kind of action, a value type or an operation that does not exist, and a missing name, target, variable or index are errors
+  of the build, with the id of the action. Python finds some of them only when the action runs.
+- An action that nothing reaches is left out with a warning.
+- A branch without actions goes on after the condition. In Python the workflow stops there.
+- `Goto` can go to `If`, `ConditionGroup` and `Foreach`, too.
+- `Foreach` over a text or a record gives one item.
+- `SendActivity` also sends `0` and `false`.
+- `disabled: true` skips an action. `ClearAllVariables` clears the scope that it names. The checks, `skipQuestionMode` and `autoSend` of a
+  question work. `requireApproval` can be a formula. Python ignores these fields.
+- The forms of .NET work: `EditTable` with `changeType`, `EditTableV2`, records as value types, `Topic` for `Local`, kinds in any case,
+  `CancelWorkflow`, messages with typed parts, `conversationId` of a function.
+- `agent.version` has no effect and gives a warning.
+- An answer with an error content fails the action. Python goes on with an empty text.
+- When a tool of an agent waits for a person, the workflow asks the outside. Python drops the question.
+- A tool that the host runs, for example a browser, asks the outside for the result.
+- Function results and messages of an external answer reach the agent. Python passes on only the text.
+- The state does not get the field `Agent.error`: the run fails with the error.
+- A message that an action cannot read is an error. .NET leaves it out.
+- The order of the fields of a record in the state is sorted after a restart.
+
+**Warning: a workflow as an agent**
+
+- The variables stay between the runs of one workflow, as in Python, and all sessions see them. Make one workflow for each conversation.
+  .NET keeps the variables of each session apart.
+
+**HTTP and MCP actions**
+
+- Errors and `Debug` show an address without its password and without the values of its query.
+- The error of a request says the status and never the body. .NET shows a part of the body.
+- The shorter time of the client and of the action counts.
+- When the headers of an MCP call changed since the question, the workflow asks the person again. .NET uses the headers of the question.
+- `tools/list` gives the name, the description and both schemas of a tool. .NET also gives annotations.
+- One limit counts for a body and for an event of an MCP server, 16 MiB without a setting. .NET has 4 MiB for an event.
+- A dropped call ends its MCP session in the background.
+- The error of a tool of the program has no name of a class in front. The log has only the names of the action and of the tool.

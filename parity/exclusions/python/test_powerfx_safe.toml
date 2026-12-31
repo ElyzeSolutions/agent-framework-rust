@@ -1,0 +1,26 @@
+[[exclude]]
+reason = "Python must turn its enum objects into plain values for the formula engine. The Rust state holds only plain values."
+tests = [
+  "declarative/tests/test_powerfx_safe.py::test_str_subclass_enum_reduces_to_str",
+  "declarative/tests/test_powerfx_safe.py::test_int_subclass_enum_reduces_to_int",
+  "declarative/tests/test_powerfx_safe.py::test_plain_enum_reduces_to_underlying_value",
+  "declarative/tests/test_powerfx_safe.py::test_enum_inside_dict_is_coerced",
+  "declarative/tests/test_powerfx_safe.py::test_enum_inside_list_is_coerced",
+]
+
+[[exclude]]
+reason = "A Python object can contain itself. A Rust value cannot."
+tests = [
+  "declarative/tests/test_powerfx_safe.py::test_cycles_are_rejected",
+]
+
+[[exclude]]
+reason = "Python copies the whole state for each formula and must limit this copy. Rust reads the state where it is. Other tests cover the limits of the state and of the work."
+tests = [
+  "declarative/tests/test_powerfx_safe.py::test_configuration_is_checked_before_snapshotting",
+  "declarative/tests/test_powerfx_safe.py::test_converted_strings_consume_one_aggregate_budget",
+  "declarative/tests/test_powerfx_safe.py::test_symbol_aliases_share_the_output_budget",
+  "declarative/tests/test_powerfx_safe.py::test_message_text_cleanup_after_symbol_budget_failure",
+  "declarative/tests/test_powerfx_safe.py::test_rejected_temporary_binding_preserves_state",
+  "declarative/tests/test_powerfx_safe.py::test_legacy_budget_failure_does_not_fall_back",
+]

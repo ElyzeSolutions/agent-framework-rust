@@ -195,7 +195,8 @@ impl Run {
                 run_id: Arc::clone(&self.setup.id),
                 index: self.calls,
                 purpose: ask.purpose,
-                deadline: self.deadline(),
+                // A limit never stops the answer that ends the run, and the time of this one can be over.
+                deadline: self.deadline().filter(|_| ask.purpose == CallPurpose::Turn),
                 values,
                 stop: self.setup.stop.clone(),
             },

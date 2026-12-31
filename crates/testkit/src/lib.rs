@@ -24,7 +24,7 @@ use agent_framework_core::types::{
     ChatResponse, ChatResponseUpdate, Content, Error, Message, Role,
 };
 
-pub use agent::{AgentPlayed, FakeAgent, history, restored};
+pub use agent::{AgentPlayed, FakeAgent, history, play_agent, restored};
 pub use client::{BROKE_OUT, FakeClient, Reply};
 pub use confirm::check_no_local_call;
 pub use faults::{Fault, Requests, StrictPairs, broken_pair};

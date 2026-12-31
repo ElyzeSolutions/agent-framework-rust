@@ -114,6 +114,18 @@ reason = "The session has no count of the bytes of MCP results. The limit starts
 
 [[scenario]]
 names = [
+  "approvals/approve_after_the_time_limit",
+  "approvals/standing_for_a_tool",
+  "approvals/standing_for_arguments",
+  "approvals/standing_questions_one_by_one",
+  "approvals/standing_rule",
+  "stop/live_through_standing_approvals",
+]
+group = "wanted"
+reason = "The tokens are the ones of all automatic rounds, and the saved budget works in another process too. The history has each request in both modes. Python leaves out the ones that a rule approved when the run is not streamed."
+
+[[scenario]]
+names = [
   "basics/hosted_tools",
 ]
 group = "wanted"
@@ -276,16 +288,3 @@ names = [
 ]
 group = "wanted"
 reason = "A run that its caller left saves no history. The session keeps the finished and the stopped tools, and the next run goes on with them."
-
-[[scenario]]
-names = [
-  "approvals/approve_after_the_time_limit",
-  "approvals/standing_for_a_tool",
-  "approvals/standing_for_arguments",
-  "approvals/standing_questions_one_by_one",
-  "approvals/standing_rule",
-  "stop/live_through_standing_approvals",
-]
-group = "missing"
-fails_with = "missing: standing approvals"
-reason = "The middleware for standing approvals is a part of the crate `harness`, which is in work."

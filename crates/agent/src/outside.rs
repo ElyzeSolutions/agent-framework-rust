@@ -1,13 +1,15 @@
 //! Help for an agent whose work happens in another program or service.
 
+use std::sync::Arc;
+
 use agent_framework_core::types::{AgentResponse, Result};
 use agent_framework_core::{
     Agent, AgentContext, AgentInfo, AgentStream, Endpoint, FinishedTurn, Halt, MiddlewareFuture,
     Next, RunRequest,
 };
-use agent_framework_engine::{HeldAnswer, SaveGate};
+use agent_framework_engine::SaveGate;
 
-use crate::{HistoryMode, OwnKeys, Providers, RunEnd};
+use crate::{OwnKeys, Providers, RunEnd};
 
 /// Runs the middleware of a request around `start`, which makes the stream of one run.
 ///
@@ -47,7 +49,7 @@ where
     let start = Start {
         info: info.clone(),
         keys,
-        start,
+        start: Arc::new(start),
     };
     let mut stream = if request.middleware.agent.is_empty() {
         start.run(request)
@@ -55,6 +57,7 @@ where
         AgentStream::from_future(async move {
             let chain = request.middleware.agent.clone();
             let mut context = AgentContext::new(info, request).with_tools(tools);
+            context.metadata.typed_mut().insert(start.keys.clone());
             match Next::new(&chain, &start).run(&mut context).await {
                 Ok(()) | Err(Halt::Stop) => {}
                 Err(Halt::Fail(error)) => return Err(error),
@@ -77,22 +80,10 @@ where
 ///
 /// A provider failed. The error of a provider that waited goes to the middleware.
 pub async fn finish_run(providers: &Providers, mut turn: FinishedTurn) -> Result<AgentResponse> {
-    let nothing = || Ok(());
-    let (mode, end) = (HistoryMode::AtEnd, RunEnd::Run);
-    let Some(RunSaves(Some(gate))) = turn.values.typed_mut().remove() else {
-        providers.after_run(&turn, mode, end, &nothing).await?;
-        return Ok(turn.answer);
-    };
+    let gate = turn.values.typed_mut().remove::<RunSaves>();
+    let gate = gate.and_then(|saves| saves.0);
     let answer = turn.answer.clone();
-    let held = HeldAnswer::new(answer.messages.clone());
-    let (allowed, providers) = (held.clone(), providers.clone());
-    let work = async move {
-        if let Some(messages) = allowed.changed() {
-            turn.answer.messages = messages;
-        }
-        providers.after_run(&turn, mode, end, &nothing).await
-    };
-    gate.save_answer(held, work).await?;
+    providers.finish(turn, RunEnd::Run, gate.as_ref()).await?;
     Ok(answer)
 }
 
@@ -104,7 +95,7 @@ struct RunSaves(Option<SaveGate>);
 struct Start<S> {
     info: AgentInfo,
     keys: OwnKeys,
-    start: S,
+    start: Arc<S>,
 }
 
 impl<S: Fn(RunRequest) -> AgentStream> Start<S> {
@@ -118,10 +109,19 @@ impl<S: Fn(RunRequest) -> AgentStream> Start<S> {
 
 impl<S> Endpoint<AgentContext> for Start<S>
 where
-    S: Fn(RunRequest) -> AgentStream + Send + Sync,
+    S: Fn(RunRequest) -> AgentStream + Send + Sync + 'static,
 {
     fn call<'a>(&'a self, context: &'a mut AgentContext) -> MiddlewareFuture<'a, AgentContext> {
         context.reply = Some(self.run(context.request.clone()));
         Box::pin(std::future::ready(Ok(())))
+    }
+
+    /// A middleware that works in the stream of its answer starts the agent from there, for example a loop.
+    fn shared(&self) -> Option<Arc<dyn Endpoint<AgentContext>>> {
+        Some(Arc::new(Self {
+            info: self.info.clone(),
+            keys: self.keys.clone(),
+            start: Arc::clone(&self.start),
+        }))
     }
 }

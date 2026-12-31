@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use agent_framework_transcript::MessageList;
 use agent_framework_types::{ChatResponse, ChatResponseUpdate, Result};
 
-use crate::{BoxFuture, ChatOptions, ModelCallInfo, ResponseStream};
+use crate::{BoxFuture, ChatOptions, ModelCallInfo, ResponseStream, Tool};
 
 /// The answer of a model: updates, and one final answer.
 pub type ChatStream = ResponseStream<ChatResponseUpdate, ChatResponse>;
@@ -85,6 +85,22 @@ pub trait ChatClient: Send + Sync {
     /// A caller runs the calls of a complete answer. So a client gives a call for this program only after its provider confirmed the end
     /// of the answer. [`confirm_answer`](crate::confirm_answer) checks it.
     fn respond(&self, request: ChatRequest) -> ChatStream;
+
+    /// The search on the web that the service has, as a tool. `None`: the service has none, or this client does not know it.
+    fn web_search_tool(&self) -> Option<Tool> {
+        None
+    }
+
+    /// Makes a tool of this program the shell that the model knows from its service. The commands still run in this program. `None`:
+    /// the service has no such shell.
+    ///
+    /// # Errors
+    ///
+    /// The tool cannot be a shell, for example because it has no code.
+    fn shell_tool(&self, tool: Tool) -> Result<Option<Tool>> {
+        drop(tool);
+        Ok(None)
+    }
 
     /// Ends what the client holds for all requests, and says when that fails. A dropped client ends it without a word, so most
     /// programs need no `close`. A second call does nothing, and the default does nothing at all.

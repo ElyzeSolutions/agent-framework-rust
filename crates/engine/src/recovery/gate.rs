@@ -64,15 +64,28 @@ pub struct HeldAnswer(Arc<Mutex<Answer>>);
 struct Answer {
     messages: Vec<Message>,
     is_changed: bool,
+    /// The answers of several runs together. Each of these runs has a save of its own.
+    is_sum: bool,
 }
 
 impl HeldAnswer {
     /// An answer that nobody checked yet.
     #[must_use]
     pub fn new(messages: Vec<Message>) -> Self {
+        Self::make(messages, false)
+    }
+
+    /// The final answer of several runs, for a loop. The answers of the runs wait behind the gate too.
+    #[must_use]
+    pub fn sum(messages: Vec<Message>) -> Self {
+        Self::make(messages, true)
+    }
+
+    fn make(messages: Vec<Message>, is_sum: bool) -> Self {
         Self(Arc::new(Mutex::new(Answer {
             messages,
             is_changed: false,
+            is_sum,
         })))
     }
 
@@ -90,10 +103,19 @@ impl HeldAnswer {
     }
 
     fn change(&self, messages: Vec<Message>) {
-        *self.lock() = Answer {
-            messages,
-            is_changed: true,
-        };
+        let mut answer = self.lock();
+        answer.messages = messages;
+        answer.is_changed = true;
+    }
+
+    fn is(&self, messages: &[Message]) -> bool {
+        self.lock().messages == messages
+    }
+
+    /// True when these messages have the answer in one piece.
+    fn is_part_of(&self, messages: &[Message]) -> bool {
+        let part = &self.lock().messages;
+        !part.is_empty() && messages.windows(part.len()).any(|piece| piece == part)
     }
 
     fn lock(&self) -> MutexGuard<'_, Answer> {
@@ -246,27 +268,24 @@ impl HeldSaves {
         Ok(())
     }
 
-    /// The same as [`release`](Self::release), after a check that changed the answer: the save of the answer that the check has
-    /// `seen` writes the `allowed` messages. When no save has exactly these messages, it is the last answer: what was refused is never
-    /// saved.
+    /// The same as [`release`](Self::release), after a check that changed the answer: each save of the answer that the check has
+    /// `seen` writes the `allowed` messages. What was refused is never saved:
+    ///
+    /// - When the check saw the answers of several runs together, the last of these runs saves all allowed messages, and the ones before
+    ///   it save no answer. Nobody knows which run an allowed message belongs to.
+    /// - When no save has something of what the check saw, the last answer is the one.
     ///
     /// # Errors
     ///
     /// The same as for [`release`](Self::release).
     pub async fn release_changed(&mut self, seen: &[Message], allowed: Vec<Message>) -> Result<()> {
         self.open();
-        if let Some(answer) = self.answer(seen) {
-            answer.change(allowed);
+        let answers = self.saves.iter().filter_map(|save| save.answer.as_ref());
+        let (sums, runs): (Vec<_>, Vec<_>) = answers.partition(|one| one.lock().is_sum);
+        for answers in [sums, runs] {
+            change_all(&answers, seen, &allowed);
         }
         self.release().await
-    }
-
-    /// The answer with these messages, or else the last one.
-    fn answer(&self, messages: &[Message]) -> Option<&HeldAnswer> {
-        let answers = self.saves.iter().rev();
-        let mut answers = answers.filter_map(|save| save.answer.as_ref());
-        let same = answers.clone().find(|one| one.lock().messages == messages);
-        same.or_else(|| answers.next())
     }
 
     /// Opens the gate, and takes its saves. When another value holds the gate already, nothing changes: its saves are not allowed.
@@ -276,6 +295,24 @@ impl HeldSaves {
             state.holder = None;
             self.saves.append(&mut state.waiting);
         }
+    }
+}
+
+/// Puts the allowed messages in place of the ones that the check has seen.
+fn change_all(answers: &[&HeldAnswer], seen: &[Message], allowed: &[Message]) {
+    let same: Vec<_> = answers.iter().filter(|one| one.is(seen)).collect();
+    if !same.is_empty() {
+        for answer in same {
+            answer.change(allowed.to_vec());
+        }
+        return;
+    }
+    let parts: Vec<_> = answers.iter().filter(|one| one.is_part_of(seen)).collect();
+    for part in &parts {
+        part.change(Vec::new());
+    }
+    if let Some(last) = parts.last().copied().or(answers.last()) {
+        last.change(allowed.to_vec());
     }
 }
 

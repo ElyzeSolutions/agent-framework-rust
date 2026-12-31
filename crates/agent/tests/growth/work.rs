@@ -100,7 +100,7 @@ impl Work {
 struct Facts;
 
 impl ContextProvider for Facts {
-    fn id(&self) -> &str {
+    fn id(&self) -> &'static str {
         "facts"
     }
 
@@ -128,7 +128,7 @@ fn older(count: usize) -> Vec<Message> {
 }
 
 /// The allocations of one run.
-pub(crate) fn count(work: Work) -> u64 {
+pub(crate) fn count(work: &Work) -> u64 {
     let runtime = Builder::new_current_thread().enable_all().build().unwrap();
     let (agent, session) = (work.agent(), Session::new());
     let store = SessionHistory::new();

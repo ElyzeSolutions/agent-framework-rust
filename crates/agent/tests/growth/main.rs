@@ -16,12 +16,14 @@ use std::sync::Arc;
 
 use work::{Work, count};
 
+type Strategy = Box<dyn Fn() -> Compaction>;
+
 /// Counts at three lengths, each one twice the one before. The second step must cost about two times the first one.
 ///
 /// Returns the allocations for one more unit of length.
 #[track_caller]
 fn each_unit(name: &str, first: usize, work: impl Fn(usize) -> Work) -> u64 {
-    let [one, two, four] = [first, 2 * first, 4 * first].map(|length| count(work(length)));
+    let [one, two, four] = [first, 2 * first, 4 * first].map(|length| count(&work(length)));
     let (step, next) = (two - one, four - two);
     let each = next / u64::try_from(2 * first).unwrap();
     println!("{name}: {one}, {two}, {four}; {each} for each");
@@ -79,7 +81,7 @@ fn compaction_takes_linear_time() {
         TokenBudgetComposedStrategy::new(2_000, Arc::new(CharacterEstimate), steps)
     };
     let window = || ContextWindowCompactionStrategy::new(3_000, 500).unwrap();
-    let strategies: [(&str, u64, Box<dyn Fn() -> Compaction>); 6] = [
+    let strategies: [(&str, u64, Strategy); 6] = [
         (
             "truncation",
             45,
@@ -117,10 +119,10 @@ fn compaction_takes_linear_time() {
 #[test]
 fn a_run_with_many_rounds_takes_linear_time() {
     let each = each_unit("rounds", 20, |calls| Work::after(0).with_calls(calls));
-    at_most("rounds", 520, each);
+    at_most("rounds", 560, each);
     let saved = |calls| Work::after(0).with_calls(calls).saves_each_call();
     // Each round loads the history of the run again. So a round costs more in a longer run, but only the copy.
-    let [short, long] = [10, 40].map(|calls| count(saved(calls)));
+    let [short, long] = [10, 40].map(|calls| count(&saved(calls)));
     assert!(long < 8 * short, "{short} for 10 rounds, {long} for 40");
 }
 

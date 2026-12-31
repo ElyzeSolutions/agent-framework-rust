@@ -1,0 +1,13 @@
+[[exclude]]
+reason = "Python looks for a credential under several attribute names of the model client and closes it. In Rust the client owns its credential, and the end of the client closes it."
+tests = [
+  "devui/tests/devui/test_server.py::test_credential_cleanup",
+  "devui/tests/devui/test_server.py::test_credential_cleanup_error_handling",
+  "devui/tests/devui/test_server.py::test_multiple_credential_attributes",
+]
+
+[[exclude]]
+reason = "A Python executor can be an object without a list of its input types. In Rust the compiler makes this list from the handlers."
+tests = [
+  "devui/tests/devui/test_server.py::test_extract_executor_message_types_falls_back_to_handlers",
+]

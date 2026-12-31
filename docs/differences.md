@@ -1393,6 +1393,70 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   workflow can add an error content to the update of the failed step, and the caller reads its text.
 - A step in the input of a request is left out, as in .NET, so a caller can send a whole answer back.
 
+## The screen for developers (DevUI)
+
+**Who may use it**
+
+- A server on the own computer answers only requests with the name of this computer in `Host`, only callers of this computer, and no
+  page of another site that wants to change something. Python checks `Host`, .NET checks all three. The answer to a wrong `Host` has
+  the status 400 as in Python, and not 403 as in .NET.
+- `::1` is an address of the own computer too. Python asks for a token there.
+- The token that the server makes itself goes to the terminal and never into the log.
+- `/meta` needs the token as in Python. In .NET it does not, and in .NET the files of the screen do.
+- A program can put the routes into its own server. The rules of the screen apply to these routes and to no other one.
+
+**Agents and workflows**
+
+- A folder holds definitions in YAML and not Python modules. The kind of a flat file is known before it is loaded. A name of a file
+  never leaves the folder, also not through a link.
+- A definition that names the address of a service must bring its own key. The key of the environment stays with its own service. A
+  definition reads only the variables that its `.env` file has or that `--env` allows.
+- The page of an agent names its context providers, but no middleware, which has no name in Rust.
+- There is no `--reload`. The button of the screen reads a changed definition again.
+
+**Runs**
+
+- Each run of a workflow begins fresh, or from the checkpoint that the request names. In Python a workflow keeps its state from run
+  to run. A second run of the same workflow waits for the first one; in Python it fails.
+- A run that failed ends with `response.failed`. Python sends `response.completed` after some errors.
+- The screen can read a response again from any event, also after a lost connection: the server keeps the events of open responses
+  and of the last 20 ended ones, up to 4 MiB for each. A run stops when nobody reads it.
+- The name and the arguments of an approved call come from the question that the server kept. An answer counts one time, only in its
+  conversation, and only when the whole request is valid. Python does this for agents. For a question of a workflow it takes what
+  the screen sent, also another call. It also lets a conversation answer a question from outside of a conversation.
+- An answer to a question of a workflow counts for the newest checkpoint. A developer who names an older checkpoint goes back in time
+  and can answer its question again, as in Python.
+- A caller gives a workflow words and files. A call or a result in its input is a text there.
+- The event for the end of an executor has a place of its own in the output, and its result is always a list.
+- An output with the answer of an agent is shown as its text. Python shows the object.
+- An agent that gives its answer only at the end, without parts, is shown too. Python shows nothing.
+- The schema for a form has each part at its place. Python sends a `$ref` for an enum, and the screen does not follow it.
+- The start page says `"runtime": "rust"`.
+
+**Conversations and checkpoints**
+
+- The messages of the runs and the items that somebody added are one list, and an item has the same ID in each answer. In Python these
+  are two lists, and an added item gets another ID when it is listed.
+- There are limits, so a server can stay open for days: 1000 conversations, 1000 checkpoints in each, 2000 traces, 10 000 open
+  questions, 1000 deployments. The oldest one goes.
+
+**Errors**
+
+- The developer reads the whole error on the screen, and in the mode `user` nobody does. The log has only its kind.
+- An error of the service of OpenAI behind the proxy keeps its status. In Python it is always 500.
+
+**Deployment**
+
+- The container is built for a Rust program. A `Dockerfile` of the developer stays as it is. Python writes over it.
+- A deployment stops when the page that shows it is closed.
+- Names and addresses go to `az` as arguments. No shell reads them.
+
+**One screen for several servers**
+
+- .NET has it as a part of Aspire, and here it is `Gather` for each program. Python does not have it.
+- It needs a token by default. A server behind it gets neither this token nor the cookies of the browser, and its own rules for foreign
+  pages do not reach the browser.
+- A path with a `..` in it is refused. The name of a server can have a slash, and then the longest name counts.
 ## Orchestrations
 
 **All teams**

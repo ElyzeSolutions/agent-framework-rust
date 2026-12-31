@@ -64,6 +64,7 @@ mod test_validate_filters {
 
 mod test_build_search_kwargs {
     use agent_framework_core::Values;
+    use agent_framework_core::telemetry::FreshProcess;
     use agent_framework_core::types::{JsonMap, Message};
     use agent_framework_mem0::{Mem0Client, Mem0Service, MemoryScope};
     use agent_framework_testkit::{FakeTransport, HttpReply};
@@ -139,7 +140,9 @@ mod test_build_search_kwargs {
             .store_for(application.clone())
             .search_for(application);
         let text = "Retrieve systemic fallback memory traces";
+        let process = FreshProcess::start();
         let turn = before(&provider, vec![Message::user(text)]).await.unwrap();
+        assert_eq!(process.token(), Some(format!("v1.{:x}", 1_u128 << 69)));
         let expected = json!({"query": text, "filters": {"app_id": "app_fallback_test"}});
         assert_eq!(service.bodies(), [expected]);
         assert_eq!(added(&turn, "mem0").len(), 1);

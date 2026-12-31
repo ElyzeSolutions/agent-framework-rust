@@ -652,6 +652,15 @@ new = [
   "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::CoreProviders_ActivateTheirAssignedFeaturesAsync",
   # tracing: a file source and an in-memory source of skills set their bit when the skills are loaded (14 and 15 in Python). Python has no number for a single inline skill or class skill.
   "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::SkillSourcesAndProgrammaticSkills_ActivateOnLoadOrUseAsync",
+  # tracing: an agent that writes log lines: one at the start and one at the end, at level debug without content. With level trace and the switch for private data, they have the messages and each part of a stream. A cancelled run and a failed run have their own last line.
+  "LoggingAgentTests.cs::LoggingAgentTests::RunAsync_LogsAtDebugLevelAsync",
+  "LoggingAgentTests.cs::LoggingAgentTests::RunAsync_LogsAtTraceLevel_IncludesSensitiveDataAsync",
+  "LoggingAgentTests.cs::LoggingAgentTests::RunAsync_OnCancellation_LogsCanceledAsync",
+  "LoggingAgentTests.cs::LoggingAgentTests::RunAsync_OnException_LogsFailedAsync",
+  "LoggingAgentTests.cs::LoggingAgentTests::RunStreamingAsync_LogsAtDebugLevelAsync",
+  "LoggingAgentTests.cs::LoggingAgentTests::RunStreamingAsync_LogsUpdatesAtTraceLevelAsync",
+  "LoggingAgentTests.cs::LoggingAgentTests::RunStreamingAsync_OnCancellation_LogsCanceledAsync",
+  "LoggingAgentTests.cs::LoggingAgentTests::RunStreamingAsync_OnException_LogsFailedAsync",
   # tracing: without the switch for sensitive data, the agent span has no input messages, no output messages and no instructions; with it, they are there as exact JSON with calls and results. Whole and streamed. The name is `invoke_agent {name}`. As in Python, this span has no server address and never the unknown properties of the answer.
   "OpenTelemetryAgentTests.cs::OpenTelemetryAgentTests::WithoutChatOptions_ExpectedInformationLogged_Async",
   # tracing: the agent span has the options of the run: model, temperature, top_p, top_k, max tokens, seed, stop, both penalties, tool definitions. An unknown option never gets into the span. Without a listener nothing is recorded. Python gives the full tool definition also without the sensitive switch.
@@ -3155,6 +3164,12 @@ tests = [
   "AnonymousDelegatingAIAgentTests.cs::AnonymousDelegatingAIAgentTests::Constructor_WithValidRunFunc_Succeeds",
   "AnonymousDelegatingAIAgentTests.cs::AnonymousDelegatingAIAgentTests::Constructor_WithValidRunStreamingFunc_Succeeds",
   "AnonymousDelegatingAIAgentTests.cs::AnonymousDelegatingAIAgentTests::Constructor_WithBothRunAndStreamingFunc_Succeeds",
+  "LoggingAgentBuilderExtensionsTests.cs::LoggingAgentBuilderExtensionsTests::UseLogging_WithLoggerFactory_ReturnsLoggingAgent",
+  "LoggingAgentBuilderExtensionsTests.cs::LoggingAgentBuilderExtensionsTests::UseLogging_WithNullLoggerFactory_ReturnsInnerAgent",
+  "LoggingAgentBuilderExtensionsTests.cs::LoggingAgentBuilderExtensionsTests::UseLogging_WithConfigureAction_CallsConfigureAction",
+  "LoggingAgentBuilderExtensionsTests.cs::LoggingAgentBuilderExtensionsTests::UseLogging_ReturnsBuilderForChaining",
+  "LoggingAgentBuilderExtensionsTests.cs::LoggingAgentBuilderExtensionsTests::UseLogging_WithAllParameters_WorksCorrectly",
+  "LoggingAgentBuilderExtensionsTests.cs::LoggingAgentBuilderExtensionsTests::UseLogging_ConfigureJsonSerializerOptions_WorksCorrectly",
   "OpenTelemetryAgentBuilderExtensionsTests.cs::OpenTelemetryAgentBuilderExtensionsTests::UseOpenTelemetry_ReturnsBuilderForChaining",
   "OpenTelemetryAgentBuilderExtensionsTests.cs::OpenTelemetryAgentBuilderExtensionsTests::UseOpenTelemetry_WithAllParameters_WorksCorrectly",
   "OpenTelemetryAgentBuilderExtensionsTests.cs::OpenTelemetryAgentBuilderExtensionsTests::UseOpenTelemetry_WithConfigureAction_CallsConfigureAction",
@@ -3163,7 +3178,7 @@ tests = [
 ]
 
 [[skip]]
-reason = "Trivial property test: a value comes back as it was set, or a wrapper shows the name of the agent inside. Rust has no wrapper agent for logging or tracing."
+reason = "Trivial property test: a value comes back as it was set, or a wrapper shows the name of the agent inside. The wrapper for logging gives the information of the agent inside, and tracing is a part of each agent."
 tests = [
   "LoggingAgentTests.cs::LoggingAgentTests::Properties_DelegateToInnerAgent",
   "LoggingAgentTests.cs::LoggingAgentTests::JsonSerializerOptions_Roundtrips",

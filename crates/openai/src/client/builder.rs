@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_core::telemetry::features;
 use agent_framework_core::types::Result;
 use agent_framework_core::{Environment, Secret};
 use agent_framework_transport::{TokenCredential, Transport, TransportError};
@@ -42,6 +43,7 @@ pub struct ClientBuilder<A> {
     connector: Option<Connector>,
     timeout: Option<Duration>,
     provider: Option<&'static str>,
+    feature: Option<u8>,
     pub(super) is_other: bool,
     /// What only this API has.
     pub(crate) own: A,
@@ -167,6 +169,14 @@ impl<A> ClientBuilder<A> {
         self
     }
 
+    /// The number that says which client a process used, for a client that is built on this one. It is a number of
+    /// [`features`](agent_framework_core::telemetry::features).
+    #[must_use]
+    pub fn feature(mut self, number: u8) -> Self {
+        self.feature = Some(number);
+        self
+    }
+
     /// Goes to another service with the same API, for example `other_service("ollama", "http://localhost:11434/v1")`.
     ///
     /// Then no variable for `OpenAI` or Azure counts, so no key and no organization goes to a wrong place. Give the model and the key
@@ -194,6 +204,7 @@ impl<A> ClientBuilder<A> {
             connector: self.connector,
             timeout: self.timeout,
             provider: self.provider,
+            feature: self.feature,
             is_other: self.is_other,
             own: (),
         };
@@ -204,6 +215,7 @@ impl<A> ClientBuilder<A> {
     pub(crate) fn connect(mut self, api: &'static Api) -> Result<(Sender, A)> {
         let (connector, timeout) = (self.connector.take(), self.timeout.take());
         let provider = self.provider.take();
+        let feature = self.feature.unwrap_or(features::OPENAI);
         let (mut found, own) = settings::resolve(self, api)?;
         found.service.provider = provider.unwrap_or(found.service.provider);
         let transport = match found.connection {
@@ -219,6 +231,7 @@ impl<A> ClientBuilder<A> {
             query: found.query,
             by_deployment: found.by_deployment,
             idle_timeout: timeout,
+            feature,
         };
         Ok((sender, own))
     }

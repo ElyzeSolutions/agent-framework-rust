@@ -13,6 +13,7 @@ name = "agent_framework_engine"
 
 [dependencies]
 agent-framework-rust-core.workspace = true
+agent-framework-rust-telemetry.workspace = true
 futures-util.workspace = true
 serde.workspace = true
 serde_json.workspace = true

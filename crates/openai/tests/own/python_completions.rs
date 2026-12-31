@@ -224,14 +224,26 @@ fn shown(response: &ChatResponse) -> Value {
 #[test]
 fn reads_the_same_answer_as_python() {
     let mut wrong = Wrong::default();
-    for case in cases().answers {
+    let mut dropped_calls = 0;
+    for mut case in cases().answers {
         let mut own = shown(&read(&case.body).unwrap());
+        // Python drops the call, and nobody can answer it.
+        if case.why == "a tool of another kind" {
+            let call = json!({"id": "c2", "type": "custom", "custom": {"name": "g", "input": "x"}});
+            let contents = case.answer["messages"][0]["contents"].as_array_mut();
+            contents.unwrap().push(json!({
+                "type": "custom",
+                "additional_properties": {"openai": {"tool_call": call}},
+            }));
+            dropped_calls += 1;
+        }
         // Python gives a message its id only in a stream.
         for message in own["messages"].as_array_mut().unwrap() {
             message["message_id"] = Value::Null;
         }
         wrong.compare(&case.why, &own, &case.answer);
     }
+    assert_eq!(dropped_calls, 1);
 }
 
 #[test]

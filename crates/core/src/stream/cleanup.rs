@@ -2,7 +2,7 @@
 
 use agent_framework_types::{Error, ErrorKind, Result};
 
-use super::{CLOSED, ResponseStream, StreamWatch};
+use super::{ResponseStream, StreamWatch};
 use crate::{BoxFuture, StopToken};
 
 struct Cleanup {
@@ -14,10 +14,7 @@ impl Cleanup {
     /// True when the stream has this error only because its reader closed it. For the reader that is no error.
     fn is_closed(&self, error: &Error) -> bool {
         error.kind() == ErrorKind::Cancelled
-            && self
-                .stop
-                .reason()
-                .is_some_and(|reason| reason.as_str() == CLOSED)
+            && self.stop.reason().is_some_and(|reason| reason.is_closed())
     }
 }
 

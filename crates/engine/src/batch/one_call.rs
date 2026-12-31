@@ -30,22 +30,31 @@ pub(super) struct Scope {
 pub(super) struct Track {
     ended: Mutex<Option<Ended>>,
     /// The observer knows the start of the call and not its end.
-    is_open: AtomicBool,
+    is_announced: AtomicBool,
+    /// The tool works, or a middleware around it.
+    is_working: AtomicBool,
     /// What the tool says about its work.
     pub(super) progress: Progress,
 }
 
 impl Track {
-    /// The end of the call, and whether the call started and has no end.
-    pub(super) fn take(&self) -> (Option<Ended>, bool) {
+    /// The end of the call. A call that started and has no end has the status that the observer must hear.
+    pub(super) fn take(&self) -> (Option<Ended>, Option<ToolStatus>) {
         let mut ended = self.ended.lock().unwrap_or_else(PoisonError::into_inner);
-        (ended.take(), self.is_open.load(Ordering::Acquire))
+        let open = if self.is_working.load(Ordering::Acquire) {
+            Some(ToolStatus::Uncertain)
+        } else {
+            let is_announced = self.is_announced.load(Ordering::Acquire);
+            is_announced.then_some(ToolStatus::Refused)
+        };
+        (ended.take(), open)
     }
 
     fn end(&self, ended: Ended) {
         *self.ended.lock().unwrap_or_else(PoisonError::into_inner) = Some(ended);
         self.progress.close();
-        self.is_open.store(false, Ordering::Release);
+        self.is_working.store(false, Ordering::Release);
+        self.is_announced.store(false, Ordering::Release);
     }
 }
 
@@ -87,10 +96,11 @@ pub(super) async fn one_call(
     }
     let event = started_event(&executable.call);
     // The tool waits for the observer. Without a saved start, nobody knows after a crash that the tool ran.
+    track.is_announced.store(true, Ordering::Release);
     if let Err(error) = setup.observe(event).await {
         return Some(error);
     }
-    track.is_open.store(true, Ordering::Release);
+    track.is_working.store(true, Ordering::Release);
     let id = crate::contents::id_of(&call).map(str::to_owned);
     let (ended, status) = run_call(&scope, executable, &track.progress).await;
     let abort = match &ended.after {

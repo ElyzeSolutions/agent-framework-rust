@@ -1287,6 +1287,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **Connections and errors**
 
 - A run stops when its caller goes away. The reader sets the pace: at most 16 events wait for a slow one.
+- A stop also ends a function of the program that makes the agent. Without that, a cancelled answer waits as long as the function.
 - A run gives its thread back regularly, also when its agent never waits. So a fast agent cannot block a server with one thread.
 - The caller gets a general text for a failure of the agent. The log has its kind, and the reason only when the program allows private data.
 - A stream that is silent for 15 seconds sends a comment, so that no proxy closes it. Clients skip comments.
@@ -1307,8 +1308,10 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - A question goes out as `mcp_approval_request` and its answer comes in as `mcp_approval_response`, as in the API of OpenAI. .NET has events of its
   own, which official clients do not know.
-- An answer counts only for a question that is open in the session of the caller, and one time, also when two requests go on after the same
-  older answer. The call comes from the session and never from the request.
+- An answer counts only for a question that is open in the session of the caller, and one time, also when several requests go on after the
+  same older answer. The call comes from the session and never from the request.
+- The answer that asked knows which of its questions are closed. When it is deleted, or when the store of the sessions dropped it, its open
+  questions are closed too.
 - An agent cannot ask again with the id of an open question.
 
 **Responses API: what the caller reads**
@@ -1323,7 +1326,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   measured with 0, because official clients need all of them. The functions leave them out.
 - The JSON of a provider is read only when a client kept it as JSON. A call or a thought never comes from there.
 - An error in the answer of an agent is a text. .NET shows it as a refusal of the model.
-- A failed run has the status 500 for a caller who waits, and `response.failed` in a stream.
+- A failed run has the status 500 for a caller who waits, and `response.failed` in a stream, also when the agent panics.
 
 **Responses API: background and streams**
 
@@ -1334,7 +1337,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **Conversations API**
 
 - Python has none. As in .NET, a program can keep conversations with their items. The store of the program is behind `ConversationStore`.
-- A conversation belongs to its owner. Items that somebody adds between two runs reach the agent with the next one.
+- A conversation belongs to its owner. Items that somebody adds between two runs or during one reach the agent with the next one, one time,
+  also when somebody deleted items in front of them.
 - An answer in a conversation needs one that exists, when the server has a store.
 
 **Chat Completions API**

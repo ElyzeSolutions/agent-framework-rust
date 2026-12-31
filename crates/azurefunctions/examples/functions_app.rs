@@ -1,8 +1,8 @@
 //! A Functions app with one agent and one orchestration. It needs no model: the agent counts the messages that it gets.
 //!
 //! `functions_app write <folder>` writes the files for the host into a folder. Copy this program into it as `app`, and start a
-//! Functions host there with the settings `FUNCTIONS_WORKER_RUNTIME=custom`, `TASKHUB_NAME` and
-//! `DURABLE_TASK_SCHEDULER_CONNECTION_STRING`.
+//! Functions host there with the settings `FUNCTIONS_WORKER_RUNTIME=custom`, `TASKHUB_NAME`,
+//! `DURABLE_TASK_SCHEDULER_CONNECTION_STRING`, and `AzureWebJobsStorage` for the tools.
 
 use std::error::Error;
 use std::path::Path;

@@ -19,7 +19,8 @@ pub struct AppSettings {
     pub health_check: bool,
     /// Each agent has the route `agents/{name}/run`.
     pub http_endpoints: bool,
-    /// Each agent is a tool of the MCP server of the app.
+    /// Each agent is a tool of the MCP server of the app. The host then needs a storage account in `AzureWebJobsStorage`, also on the
+    /// machine of a developer.
     pub mcp_tools: bool,
     /// How long a caller waits for an answer, and how often the app looks for it. The host and the network in front of it end a request
     /// after some minutes, so a long time is no help.

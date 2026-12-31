@@ -1,0 +1,217 @@
+//! A workflow as an agent: what the tests of Microsoft do not cover.
+
+use std::sync::Arc;
+
+use agent_framework_core::types::{Content, ErrorKind, FunctionResult, Message, Result};
+use agent_framework_core::{
+    Agent, AgentExt as _, AgentInfo, AgentStream, BoxFuture, MiddlewareSet, RunRequest, Session,
+};
+use agent_framework_testkit::{in_time, saved_history};
+use agent_framework_workflows::{
+    CheckpointStorage as _, Context, Executor, InMemoryCheckpointStorage, RunCheckpoints,
+    RunValues, Workflow, WorkflowAgent, WorkflowBuilder,
+};
+use serde_json::json;
+
+/// Asks whether to go on, and tells the decision.
+fn asking() -> Workflow {
+    let build = Executor::builder("asks").on(|messages: Vec<Message>, ctx: Context| async move {
+        ctx.ask_with_id::<_, bool>("go-on", messages.len().to_string());
+        Ok(())
+    });
+    let build = build.on_answer(
+        |seen: String, yes: bool, ctx: Context<(), String>| async move {
+            ctx.output(format!("{seen} messages, {yes}"));
+            Ok(())
+        },
+    );
+    let start = build.build().unwrap();
+    WorkflowBuilder::new(&start).name("asking").build().unwrap()
+}
+
+/// The answer of a person is often only a text.
+fn yes() -> Content {
+    FunctionResult::new("go-on", vec![Content::text("true")]).into()
+}
+
+async fn run(
+    agent: &WorkflowAgent,
+    input: impl Into<Message>,
+    session: &Session,
+) -> Result<String> {
+    let input: Message = input.into();
+    let run = agent.run(input).session(session);
+    Ok(in_time(run.into_future()).await?.text())
+}
+
+/// The history of the session is not a part of the answer to a request.
+#[tokio::test]
+async fn a_conversation_goes_on_after_a_request() {
+    let agent = asking().as_agent().build().unwrap();
+    let session = Session::new();
+    run(&agent, "first", &session).await.unwrap();
+    let answer = run(&agent, yes(), &session).await.unwrap();
+    assert_eq!(answer, "1 messages, true");
+    assert_eq!(saved_history(&session).len(), 4);
+    run(&agent, "second", &session).await.unwrap();
+    let answer = run(&agent, yes(), &session).await.unwrap();
+    assert_eq!(answer, "5 messages, true");
+}
+
+#[tokio::test]
+async fn a_wrong_answer_leaves_the_request_and_the_history() {
+    let agent = asking().as_agent().build().unwrap();
+    let session = Session::new();
+    run(&agent, "first", &session).await.unwrap();
+    let error = run(&agent, "yes, please", &session).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::AgentInvalidResponse);
+    let unknown = FunctionResult::new("other", vec![Content::text("true")]);
+    let error = run(&agent, Content::from(unknown), &session).await;
+    assert!(error.unwrap_err().message().contains("other"));
+    assert_eq!(saved_history(&session).len(), 2);
+    let answer = run(&agent, yes(), &session).await.unwrap();
+    assert_eq!(answer, "1 messages, true");
+}
+
+#[tokio::test]
+async fn another_process_answers_from_a_checkpoint() {
+    let storage = Arc::new(InMemoryCheckpointStorage::new());
+    let build = || {
+        let storage = Arc::<InMemoryCheckpointStorage>::clone(&storage);
+        asking().as_agent().checkpoints(storage).build().unwrap()
+    };
+    in_time(build().run("first").into_future()).await.unwrap();
+    let last = storage.latest("asking").await.unwrap().unwrap();
+    let from = || RunCheckpoints::from(&*last.checkpoint_id);
+
+    // Without an answer, the caller gets the open request again.
+    let paused = in_time(build().run(()).value(from()).into_future()).await;
+    let paused = paused.unwrap();
+    let call = paused.messages[0].contents[0].as_function_call().unwrap();
+    assert_eq!(call.call_id, "go-on");
+
+    let resumed = in_time(build().run(yes()).value(from()).into_future()).await;
+    let resumed = resumed.unwrap();
+    assert_eq!(resumed.messages.len(), 1);
+    assert_eq!(resumed.text(), "1 messages, true");
+}
+
+#[tokio::test]
+async fn a_checkpoint_needs_a_storage() {
+    let agent = asking().as_agent().build().unwrap();
+    let run = agent.run("first").value(RunCheckpoints::from("some"));
+    let error = in_time(run.into_future()).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::AgentInvalidRequest);
+    assert!(error.message().contains("storage"));
+}
+
+#[tokio::test]
+async fn a_failed_workflow_says_that_it_cannot_go_on() {
+    let handler = |_: Vec<Message>, _: Context| async { Err("broken".into()) };
+    let start = Executor::function("fails", handler).unwrap();
+    let workflow = WorkflowBuilder::new(&start).build().unwrap();
+    let agent = workflow.as_agent().build().unwrap();
+    let session = Session::new();
+    run(&agent, "first", &session).await.unwrap_err();
+    assert_eq!(saved_history(&session), []);
+    let error = run(&agent, "second", &session).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Agent);
+    assert!(error.message().contains("invalid state to restart"));
+}
+
+#[tokio::test]
+async fn middleware_of_a_run_is_refused() {
+    use agent_framework_core::{ChatContext, Middleware, MiddlewareFuture, Next};
+
+    struct Guard;
+    impl Middleware<ChatContext> for Guard {
+        fn handle<'a>(
+            &'a self,
+            context: &'a mut ChatContext,
+            next: Next<'a, ChatContext>,
+        ) -> MiddlewareFuture<'a, ChatContext> {
+            Box::pin(async move { next.run(context).await })
+        }
+    }
+
+    let agent = asking().as_agent().build().unwrap();
+    let mut middleware = MiddlewareSet::new();
+    middleware.chat.push(Arc::new(Guard));
+    let run = agent.run("first").middleware(middleware);
+    let error = in_time(run.into_future()).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::AgentInvalidRequest);
+}
+
+/// Shows the values that it gets.
+struct Mirror(AgentInfo);
+
+impl Agent for Mirror {
+    fn info(&self) -> &AgentInfo {
+        &self.0
+    }
+
+    fn respond(&self, request: RunRequest) -> AgentStream {
+        let values = &request.values;
+        let text = format!(
+            "{} {:?} {}",
+            json!(values.all_json()),
+            values.get::<u8>(),
+            values.get::<RunCheckpoints>().is_some() || values.get::<RunValues>().is_some(),
+        );
+        let answer = Message::assistant(text).into();
+        AgentStream::from_response_with(
+            answer,
+            |answer: &agent_framework_core::types::AgentResponse| answer.to_updates(),
+        )
+    }
+}
+
+/// The checkpoints of the outer agent are not for a workflow inside of it.
+#[tokio::test]
+async fn values_reach_the_agents_and_checkpoints_do_not() {
+    let name = Some("mirror".into());
+    let mirror = Arc::new(Mirror(AgentInfo {
+        id: "m".into(),
+        name,
+        description: None,
+    }));
+    let inner = WorkflowBuilder::new(&mirror).name("inner").build().unwrap();
+    let inner = Arc::new(inner.as_agent().build().unwrap());
+    let outer = WorkflowBuilder::new(&inner).name("outer").build().unwrap();
+    let agent = outer.as_agent().build().unwrap();
+    let storage = Arc::new(InMemoryCheckpointStorage::new());
+    let checkpoints = RunCheckpoints::default().storage(storage);
+    let values = RunValues::new().with("tenant", "north");
+    let run = agent.run("Hi").value(checkpoints).value(values).value(7_u8);
+    let answer = in_time(run.into_future()).await.unwrap();
+    assert_eq!(answer.text(), r#"{"tenant":"north"} Some(7) false"#);
+}
+
+/// A dropped stream ends the workflow, and the session is free again.
+#[tokio::test]
+async fn a_dropped_stream_ends_the_run() {
+    use futures_util::StreamExt as _;
+
+    let handler = |_: Vec<Message>, ctx: Context<(), String>| -> BoxFuture<'static, _> {
+        Box::pin(async move {
+            ctx.output("first".to_owned());
+            ctx.flush().await;
+            std::future::pending::<()>().await;
+            Ok(())
+        })
+    };
+    let start = Executor::function("waits", handler).unwrap();
+    let workflow = WorkflowBuilder::new(&start).build().unwrap();
+    let agent = workflow.as_agent().build().unwrap();
+    let session = Session::new();
+    let mut stream = agent.run("Hi").session(&session).stream();
+    let update = in_time(stream.next()).await.unwrap().unwrap();
+    assert_eq!(update.text(), "first");
+    drop(stream);
+    assert_eq!(
+        workflow.status(),
+        agent_framework_workflows::RunState::Cancelled
+    );
+    assert!(session.begin_run().is_ok());
+    assert_eq!(saved_history(&session), []);
+}

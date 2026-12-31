@@ -294,6 +294,57 @@ This file lists what this version does in another way on purpose.
 - A `ToolGate` looks at each new call before a person is asked, before the caller gets it and before it runs. It can refuse or answer the
   call. It cannot approve one. `SkillsProvider::require_skill` uses it.
 
+## Vector stores in SQL databases
+
+**All stores**
+
+- A number of a filter is compared exactly. A column of whole numbers can be asked for `> 2.5`, and a float for a big integer. Python
+  rounds the number or gives an error.
+- When a call has a record two times, the last one is written, and the key comes back two times. Python writes both.
+- The records of a call are written in the order of their keys. So two calls with the same records do not wait for each other forever.
+- Records with the same distance or the same place in an order come in the order of their keys.
+- An error has the number of the server, and its text only when it cannot quote a record.
+- A caller that stops closes its connection, and the server takes the open changes back.
+
+**PostgreSQL**
+
+- `sslmode=require` checks the certificate of the server.
+- NUL in a text, and a number that is too big for a `halfvec`, are errors before the statement is sent.
+- A filter for the items of a list works for texts, numbers, flags and JSON. For dates, times, UUIDs and decimals it is an error, because
+  JSON does not know when two of them are equal.
+- Two callers can create the same table at the same time.
+
+**SQL Server**
+
+- The driver is pure Rust and needs no ODBC. It signs in with a name and a password, or with a token of Microsoft Entra that the program
+  gives. `Authentication=...` in the address is an error.
+- One statement changes a record or inserts it. Python asks first and then writes.
+- A statement ends after 30 seconds without a sign of the server, if the program chooses no other limit.
+- A program can use the store with its own database connection.
+
+**DuckDB**
+
+- The library of DuckDB is a feature that is off. The program chooses if it compiles the library or links one that is there. It can also
+  give its own driver.
+- When a caller stops in the middle of a write, nothing of the write stays. Python finishes it.
+- A vector has numbers of 32 bits without another choice. Python takes 64 bits.
+- The database that a program gives has its own transactions. Python writes into an open transaction of the program.
+
+**Oracle**
+
+- The driver is the one of Oracle for Rust. It has only beta versions until now. It needs no client library, so the store has no feature.
+- The builder has a method for each option that the store uses. A program that needs another option of the driver opens the connections
+  itself.
+- Connections open when an operation needs them, so `ORACLE_MIN` and the other settings for a pool of the driver mean nothing.
+  `ORACLE_MAX` is the limit.
+- `ORACLE_ACCESS_TOKEN` does not count when the program gives a password. In Python the driver gets both.
+- When two callers make the same new record at the same time, the second write starts again and replaces the record. In Python it is an
+  error.
+- Texts are compared byte by byte, also when the database has another setting. So a write to the key `a` never changes the record `A`.
+- A text that is no UUID in a filter on a field of UUIDs is an error. In Python no record is equal to it.
+- A filter like `> 2.5` on a column of whole numbers is an error, as in Python. The other stores here can answer it.
+- The error of the server has its number. Its text is there only for kinds that cannot have a value of a record in it.
+
 ## Anthropic client
 
 **Contents and answers**
@@ -452,3 +503,56 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - The skills of a card are only the ones that the program names. Python takes them from the providers of the agent.
 - A schema with references is followed to find the types of an input.
+
+## Workflows
+
+**Checkpoints and state**
+
+- A checkpoint is JSON without code and without names of classes. It names the types of messages in words that the program chose. Python
+  stores other values as pickle with a list of allowed classes. A checkpoint of Python that has pickle in it is refused.
+- A value that the program stores under a name of the runner cannot damage a checkpoint.
+- A checkpoint that cannot be read is always the same kind of error, and it has the reason.
+- When a file is deleted, the deletion waits for the writes to the same file that came before.
+
+**Requests and answers**
+
+- When one answer of several is wrong, none of them is used. A wrong answer of a sub-workflow is refused before anything runs.
+- The error of a sub-workflow that fails keeps its kind in the outer workflow. Python makes a new general error with the text.
+
+**Graph**
+
+- A condition for one type is false for a value of another type. In Python the function gets the value and can fail.
+- `Condition::takes`, `Condition::refuses`, `Selection::all_when` and `Executor::aggregate` come from .NET. So do the texts at edges.
+
+**Agents in a workflow**
+
+- There is one set of values for the agents of a run. The part that is JSON is in the checkpoints. Values of the program
+  (`WorkflowRun::value`) never are. Python has separate values for tools and for clients.
+- A new message without values clears the values of the run before.
+- The mark that holds back results of tools next to a call for a computer goes away with the run, also when the run is dropped.
+
+**A workflow as an agent**
+
+- Only the new input answers open requests. Python also reads old messages of the session.
+- The outputs of a restored run reach the caller. A restore without input shows the open requests again.
+- A whole answer has the id of the agent, the finish reason, the token to continue and the properties, as a stream has.
+- When the first executor does not take text, a text that is JSON is read as its type.
+- An output `null` gives no message.
+- Middleware for one run is refused, because no single agent gets it.
+
+**Workflow functions**
+
+- A step has a name and a version that the program gives. Python finds a step by its code, so a small change of the code loses the
+  progress. Two different steps with the same name are an error.
+- A function can ask several questions at the same time. Answers of earlier runs stay known.
+- Events reach the reader while the function works.
+- Work outside of a step stops at a pause. What must happen one time belongs into a step.
+- A checkpoint that cannot be saved is an error, because a step with an effect could run again.
+- The function as an agent uses its context providers. Python only stores them.
+
+**Drawing**
+
+- Names and texts are escaped, so they cannot change the drawing. Python writes them as they are.
+- Nested workflows with the same names stay apart.
+- Words of Mermaid, for example `end`, get another name inside of the drawing.
+- A picture needs a path and the program `dot`. There is no library for it.

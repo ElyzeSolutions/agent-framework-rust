@@ -146,6 +146,7 @@ pub enum EdgeGroupKind {
 #[derive(Debug, Clone)]
 pub struct EdgeGroup {
     id: String,
+    label: Option<String>,
     kind: EdgeGroupKind,
     edges: Vec<Edge>,
 }
@@ -154,6 +155,7 @@ impl EdgeGroup {
     fn new(kind: EdgeGroupKind, edges: Vec<Edge>) -> Self {
         let mut group = Self {
             id: String::new(),
+            label: None,
             kind,
             edges,
         };
@@ -318,7 +320,20 @@ impl EdgeGroup {
                 EdgeGroupKind::Single | EdgeGroupKind::FanIn | EdgeGroupKind::Internal => {}
             }
         }
+        if let (Some(label), Value::Object(fields)) = (&self.label, &mut json) {
+            fields.insert("label".to_owned(), label.as_str().into());
+        }
         json
+    }
+
+    /// The text at the edges in a drawing.
+    #[must_use]
+    pub fn label(&self) -> Option<&str> {
+        self.label.as_deref()
+    }
+
+    pub(super) fn set_label(&mut self, label: String) {
+        self.label = Some(label);
     }
 }
 

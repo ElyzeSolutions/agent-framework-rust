@@ -6,8 +6,8 @@ use agent_framework_core::types::{Error, ErrorKind, Result};
 
 use super::designation::Choice;
 use super::{
-    Condition, Designation, EdgeGroup, GraphProblem, Node, Selection, SwitchCase, WorkflowGraph,
-    list,
+    Condition, Designation, EdgeGroup, EdgeGroupKind, GraphProblem, Node, Selection, SwitchCase,
+    WorkflowGraph, list,
 };
 use crate::{CheckpointStorage, Executor, Workflow};
 
@@ -201,6 +201,20 @@ impl WorkflowBuilder {
         }
         for (source, target) in ids.iter().zip(ids.iter().skip(1)) {
             self.add_group(EdgeGroup::single(source, target, None));
+        }
+        self
+    }
+
+    /// Writes a text at the edges that the last call added, in a drawing of the workflow. After a [`chain`](Self::chain), it is only at
+    /// the last edge.
+    pub fn label(mut self, text: impl Into<String>) -> Self {
+        let mut groups = self.groups.iter_mut().rev();
+        let last = groups.find(|group| !matches!(group.kind(), EdgeGroupKind::Internal));
+        if let Some(group) = last {
+            group.set_label(text.into());
+        } else {
+            let text = "A label needs an edge. Add the edge first.";
+            self.fail(Error::new(ErrorKind::InvalidValue, text));
         }
         self
     }

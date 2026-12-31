@@ -280,6 +280,7 @@ dependencies = [
  "agent-framework-rust-core",
  "agent-framework-rust-testkit",
  "futures-util",
+ "regex",
  "serde",
  "serde_json",
  "sha2",

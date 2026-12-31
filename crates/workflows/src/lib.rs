@@ -5,6 +5,7 @@
 //! - [`WorkflowBuilder`]: connects executors. It checks the types at each edge before anything runs.
 //! - [`Workflow`]: the checked graph.
 //! - [`WorkflowAgent`]: a workflow that other parts use like an agent.
+//! - [`WorkflowDrawing`]: a workflow as a drawing.
 //! - [`FunctionWorkflow`]: the other way to write a workflow, as one async function with [`Step`]s.
 //! - [`WorkflowData`]: what can travel. Plain JSON (`serde_json::Value`) can, too.
 
@@ -13,6 +14,7 @@ mod as_agent;
 mod board;
 mod checkpoint;
 mod data;
+mod drawing;
 mod event;
 mod executor;
 mod function;
@@ -30,6 +32,7 @@ pub use checkpoint::{
     latest_checkpoint,
 };
 pub use data::{Any, At, Carries, DataType, DataTypes, DataValue, Open, WorkflowData};
+pub use drawing::{DrawingFormat, WorkflowDrawing};
 pub use event::{ErrorDetails, EventOrigin, RunState, WorkflowEvent};
 pub use executor::{
     BoxError, Context, Executor, ExecutorBuilder, HandlerResult, Memory, SubWorkflow,

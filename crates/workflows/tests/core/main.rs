@@ -31,6 +31,7 @@ mod test_strict_mode_event_labeling;
 mod test_sub_workflow;
 mod test_typing_utils;
 mod test_validation;
+mod test_viz;
 mod test_workflow;
 mod test_workflow_agent;
 mod test_workflow_agent_intermediate;

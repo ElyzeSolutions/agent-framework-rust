@@ -11,7 +11,7 @@ use agent_framework_core::{Session, keys};
 use serde_json::{Value, json};
 
 use super::decision::Verdict;
-use crate::approvals::{Approval, ApprovalStatus, ApprovalStore, ApprovalThread};
+use crate::approvals::{Approval, ApprovalStatus, ApprovalStore, ApprovalThread, has_answer};
 use crate::json::{first, first_text};
 
 const PENDING: &str = "pending_approval_requests";
@@ -204,26 +204,7 @@ pub(super) fn siblings(session: &Session, request_id: &str) -> Vec<JsonMap> {
 /// Does the agent keep a decision about this call until the others are there?
 pub(super) fn is_collected(session: &Session, occurrence: &str) -> bool {
     let record = session.get::<JsonMap>(keys::APPROVALS).ok().flatten();
-    let is_answer_to = |response: &Value| {
-        let call = response.get("function_call");
-        response
-            .get("type")
-            .is_some_and(|kind| kind == "function_approval_response")
-            && call
-                .and_then(|call| call.get("id"))
-                .is_some_and(|id| id == occurrence)
-    };
-    record.is_some_and(|record| any(&Value::Object(record), &is_answer_to))
-}
-
-/// Is there such a value, or one inside of it?
-fn any(value: &Value, test: &impl Fn(&Value) -> bool) -> bool {
-    test(value)
-        || match value {
-            Value::Array(items) => items.iter().any(|item| any(item, test)),
-            Value::Object(fields) => fields.values().any(|item| any(item, test)),
-            _ => false,
-        }
+    record.is_some_and(|record| has_answer(&record, occurrence))
 }
 
 /// Brings the record of the last run back.

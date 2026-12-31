@@ -9,8 +9,8 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{
     Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatClient, ChatOptions, ChatRequest,
-    ChatStream, ClientInfo, OwnState, ResponseStream, RunRequest, StateId, StreamWatch, Tool,
-    share,
+    ChatStream, ClientInfo, HostNote, OwnState, ResponseStream, RunRequest, Session, StateId,
+    StreamWatch, Tool, share,
 };
 use serde_json::Value;
 use tracing::{Level, debug, error, trace};
@@ -103,6 +103,10 @@ impl Agent for LoggedAgent {
 
     fn history_keys(&self) -> Vec<String> {
         self.0.history_keys()
+    }
+
+    fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        self.0.note(session, note)
     }
 
     fn own_state(&self) -> Option<&dyn OwnState> {

@@ -7,11 +7,12 @@ use agent_framework_core::types::{Content, JsonMap, Result};
 use agent_framework_core::{Agent, Emitter, StopToken, Tool, ToolRunner};
 use serde_json::Value;
 
-use super::close::{Confirmation, cancel_requests, close_questions, confirm_change};
+use super::close::{cancel_requests, close_questions, confirm_change};
 use super::decision::{Answered, Desk, Verdict};
 use super::follow::Task;
 use super::history::{Kind, Turn, approval_questions};
 use super::input::{other_answers, read_turn};
+use super::notes::{tell_added, tell_known};
 use super::permits::Permits;
 use super::session::RunSession;
 use super::work::{Work, join_questions, open_thread, result_event, result_message};
@@ -74,7 +75,7 @@ pub(super) async fn run(
         }
     };
     // From here on, each way out gives the permissions back.
-    let (permits, mut responses) = hold(&work, &answered);
+    let (permits, mut responses) = hold(&work, &answered)?;
     cancel_requests(&work, &answered, &input, &context, &state, &tools, &stop).await?;
     let others = other_answers(answers.as_ref(), &answered.handled);
     if !answered.results.is_empty() && responses.is_empty() && others.is_empty() {
@@ -87,15 +88,16 @@ pub(super) async fn run(
     }
     let waiting = open_calls(&work, &answered);
     let repairs = !(agent.has_service() && work.snapshots.stored().is_some());
-    let (mut messages, mut before) = read_turn(turn, &waiting, repairs)?;
+    let mut read = read_turn(turn, &waiting, repairs)?;
 
     let only_closed = answered.is_only_cancelled();
-    if messages.is_empty() && responses.is_empty() && !only_closed {
+    if read.messages.is_empty() && responses.is_empty() && !only_closed {
         tracing::warn!("No messages provided in AG-UI input");
         work.finish(&[]).await;
         return Ok(());
     }
     let session = open_session(&work, &input, &context, &state).await?;
+    tell_known(&work, &session, &read, &answered)?;
     if only_closed {
         close_questions(&mut work, &session, &answered).await;
         return Ok(());
@@ -106,24 +108,20 @@ pub(super) async fn run(
         return Ok(());
     }
 
-    put_results(&mut before, &answered.results);
+    put_results(&mut read.before, &answered.results);
     let gone = answered_questions(answers.as_ref(), &answered);
     let questions = open_questions(&work, &gone);
-    if let Some(answer) = confirm::confirmed(&messages) {
-        let end = Confirmation {
-            answer: &answer,
-            question: confirm::question(&messages),
-            before,
-            state: &state,
-        };
-        confirm_change(&mut work, &session, end).await;
-        return Ok(());
+    if let Some(answer) = confirm::confirmed(&read.messages) {
+        return confirm_change(&mut work, &session, &answer, read, &state).await;
     }
     if work.has_safe_points() && (!answered.results.is_empty() || !gone.is_empty()) {
         let questions = join_questions(&questions, &unused_questions(&work, &permits));
-        work.save(&session, before.clone(), &state, questions).await;
+        tell_added(&work, &session, &read)?;
+        work.save(&session, read.before.clone(), &state, questions)
+            .await;
     }
     responses.extend(write_answers(&work, &session, &answered, &permits)?);
+    let mut messages = read.messages;
     messages.extend(record::answer_message(responses));
     let task = Task {
         agent: runner,
@@ -134,7 +132,7 @@ pub(super) async fn run(
         closed: answered.over,
         facts: input,
         context,
-        before,
+        before: read.before,
         questions,
         state,
         session,
@@ -263,20 +261,14 @@ fn take_answers(
 }
 
 /// Holds the permissions of these answers and of the decisions that the agent kept. Gives the new decisions for the agent.
-fn hold(work: &Work, answered: &Answered) -> (Permits, Vec<Content>) {
+///
+/// # Errors
+///
+/// A decision that the agent kept is too old. Then the new ones go back too.
+fn hold(work: &Work, answered: &Answered) -> Result<(Permits, Vec<Content>)> {
     let store = &work.agent.0.approvals;
     let permits = Permits::new(store);
     let keeps_questions = work.keeps_questions();
-    for (permit, approval) in store.claim_retained(&work.thread) {
-        let arguments = serde_json::from_str(&permit.arguments).unwrap_or_default();
-        let verdict = Verdict {
-            approval,
-            is_yes: true,
-            arguments,
-        };
-        let response = record::response(&verdict, keeps_questions);
-        permits.hold(permit, &verdict.approval, response, true);
-    }
     let mut responses = Vec::new();
     for verdict in &answered.verdicts {
         let response = record::response(verdict, keeps_questions);
@@ -289,7 +281,17 @@ fn hold(work: &Work, answered: &Answered) -> (Permits, Vec<Content>) {
         }
         responses.push(response);
     }
-    (permits, responses)
+    for (permit, approval) in store.claim_retained(&work.thread)? {
+        let arguments = serde_json::from_str(&permit.arguments).unwrap_or_default();
+        let verdict = Verdict {
+            approval,
+            is_yes: true,
+            arguments,
+        };
+        let response = record::response(&verdict, keeps_questions);
+        permits.hold(permit, &verdict.approval, response, true);
+    }
+    Ok((permits, responses))
 }
 
 /// The ids of the calls that a person or the agent still works on.

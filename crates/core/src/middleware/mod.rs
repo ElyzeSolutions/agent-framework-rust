@@ -80,12 +80,28 @@ pub trait Middleware<C: Stage>: Send + Sync {
 pub trait Endpoint<C: Stage>: Send + Sync {
     /// Does the work.
     fn call<'a>(&'a self, context: &'a mut C) -> MiddlewareFuture<'a, C>;
+
+    /// The same step as a value that lives on its own, see [`Next::detach`]. `None`: this step works only in its place.
+    fn shared(&self) -> Option<Arc<dyn Endpoint<C>>> {
+        None
+    }
+
+    /// True while the step works and ends in order by itself after a stop. Then nobody may drop it because of the stop.
+    fn hears_stop(&self) -> bool {
+        false
+    }
 }
 
 /// The rest of a chain.
 pub struct Next<'a, C> {
     rest: &'a [Arc<dyn Middleware<C>>],
     end: &'a dyn Endpoint<C>,
+}
+
+/// The rest of a chain, for a middleware that runs it several times inside the stream that it gives back.
+pub struct DetachedNext<C> {
+    rest: Vec<Arc<dyn Middleware<C>>>,
+    end: Arc<dyn Endpoint<C>>,
 }
 
 impl<'a, C: Stage> Next<'a, C> {
@@ -105,6 +121,29 @@ impl<'a, C: Stage> Next<'a, C> {
             end: self.end,
         };
         first.handle(context, next)
+    }
+
+    /// Takes the rest of the chain out of this call, so that a stream can own it. `None`: the stage does not allow it.
+    #[must_use]
+    pub fn detach(&self) -> Option<DetachedNext<C>> {
+        Some(DetachedNext {
+            rest: self.rest.to_vec(),
+            end: self.end.shared()?,
+        })
+    }
+
+    /// True while the stage works and ends in order by itself after a stop.
+    #[must_use]
+    pub fn hears_stop(&self) -> bool {
+        self.end.hears_stop()
+    }
+}
+
+impl<C: Stage> DetachedNext<C> {
+    /// The rest of the chain, as the middleware got it.
+    #[must_use]
+    pub fn next(&self) -> Next<'_, C> {
+        Next::new(&self.rest, &*self.end)
     }
 }
 

@@ -150,16 +150,20 @@ impl<R: Send + Sync + 'static> AgentSource<R> {
     ///
     /// # Errors
     ///
-    /// The agent is a workflow. The hosts for workflows also keep its saved states and its open questions.
+    /// The agent is a workflow, or it has one behind a tool, see [`Agent::state_ids`]. All requests would share its memory. The hosts for
+    /// workflows also keep its saved states and its open questions.
     pub fn new<A: Agent + 'static>(agent: A) -> Result<Self> {
-        refuse_workflow(&agent)?;
-        Ok(Self(Kind::Ready(Arc::new(agent))))
+        Self::from_shared(Arc::new(agent))
     }
 
     /// The same as [`new`](Self::new), for an agent that others use too.
-    #[must_use]
-    pub fn from_shared(agent: Arc<dyn Agent>) -> Self {
-        Self(Kind::Ready(agent))
+    ///
+    /// # Errors
+    ///
+    /// The same as for [`new`](Self::new).
+    pub fn from_shared(agent: Arc<dyn Agent>) -> Result<Self> {
+        refuse_workflow(&*agent)?;
+        Ok(Self(Kind::Ready(agent)))
     }
 
     /// A new agent for each request, for example with tools that have the rights of its user.
@@ -205,8 +209,8 @@ impl<R: Send + Sync + 'static> AgentSource<R> {
 fn refuse_workflow(agent: &dyn Agent) -> Result<()> {
     if agent.keeps_state() {
         return Err(wrong(
-            "Agent hosts do not support WorkflowAgent. Use ResponsesWorkflowHost or InvocationsWorkflowHost with a function that \
-             gives a new Workflow.",
+            "Agent hosts do not support WorkflowAgent, also not behind a tool of the agent, and no other agent that keeps the state of its \
+             conversation itself. Use ResponsesWorkflowHost or InvocationsWorkflowHost with a function that gives a new Workflow.",
         ));
     }
     Ok(())

@@ -9,7 +9,9 @@ use agent_framework_core::types::{AgentResponse, ChatResponse, Content, Function
 use agent_framework_durable::durabletask::EntityId;
 use agent_framework_durable::worker::{EntityCall, EntityHandler, EntityReply, StateWrite};
 use agent_framework_durable::{DurableAgent, Journal, MemoryJournal};
-use agent_framework_testkit::{FakeClient, ManualClock, answer, in_time, results, say, tool};
+use agent_framework_testkit::{
+    ActingAgent, FakeClient, ManualClock, answer, in_time, results, say, tool,
+};
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
@@ -108,4 +110,12 @@ async fn a_finished_turn_whose_state_got_lost_is_not_done_again() {
     assert_eq!(states[0], states[1]);
     assert_eq!(note.call_count(), 1);
     assert_eq!(client.calls(), 2);
+}
+
+/// All conversations would share its memory, and a new worker would not have it.
+#[test]
+fn an_agent_that_remembers_something_itself_is_refused() {
+    let agent = Arc::new(ActingAgent::saying("ok").remembering());
+    let error = DurableAgent::named("agent", agent).err().unwrap();
+    assert!(error.message().contains("would share it"), "{error}");
 }

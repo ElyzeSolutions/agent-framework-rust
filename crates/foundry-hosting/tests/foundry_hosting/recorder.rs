@@ -8,16 +8,41 @@ use agent_framework_foundry_hosting::{
     CallId, KeyPage, MemoryStateStores, StateItem, StateStore, StateStores, StoreResult, WriteRule,
 };
 
+/// Runs after each read and before each change. It gets the line for the log.
+type Hook = Arc<dyn Fn(String) -> BoxFuture<'static, StoreResult<()>> + Send + Sync>;
+
 /// State stores with a list of all requests to them.
 #[derive(Clone, Default)]
 pub(crate) struct Recorder {
     inner: MemoryStateStores,
     log: Arc<Mutex<Vec<String>>>,
+    hook: Arc<Mutex<Option<Hook>>>,
 }
 
 impl Recorder {
     pub(crate) fn log(&self) -> Vec<String> {
         self.log.lock().unwrap().clone()
+    }
+
+    /// Runs this function at each request to a store. An error of it is the error of the request.
+    pub(crate) fn hook<F>(&self, hook: impl Fn(String) -> F + Send + Sync + 'static)
+    where
+        F: Future<Output = StoreResult<()>> + Send + 'static,
+    {
+        let hook: Hook = Arc::new(move |line| Box::pin(hook(line)));
+        *self.hook.lock().unwrap() = Some(hook);
+    }
+
+    pub(crate) fn unhook(&self) {
+        *self.hook.lock().unwrap() = None;
+    }
+
+    async fn run_hook(&self, line: String) -> StoreResult<()> {
+        let hook = self.hook.lock().unwrap().clone();
+        match hook {
+            Some(hook) => hook(line).await,
+            None => Ok(()),
+        }
     }
 
     fn write(&self, line: &str, call: Option<&CallId>) {
@@ -52,8 +77,13 @@ impl StateStore for Recorded {
         key: &'a str,
         call: Option<&'a CallId>,
     ) -> BoxFuture<'a, StoreResult<Option<StateItem>>> {
-        self.all.write(&format!("get {key}"), call);
-        self.store.get(key, call)
+        Box::pin(async move {
+            let line = format!("get {key}");
+            self.all.write(&line, call);
+            let item = self.store.get(key, call).await?;
+            self.all.run_hook(line).await?;
+            Ok(item)
+        })
     }
 
     fn put<'a>(
@@ -68,8 +98,12 @@ impl StateStore for Recorded {
             WriteRule::New => "create",
             WriteRule::Same(_) => "replace",
         };
-        self.all.write(&format!("{kind} {key}"), call);
-        self.store.put(key, value, rule, call)
+        Box::pin(async move {
+            let line = format!("{kind} {key}");
+            self.all.write(&line, call);
+            self.all.run_hook(line).await?;
+            self.store.put(key, value, rule, call).await
+        })
     }
 
     fn delete<'a>(
@@ -78,8 +112,12 @@ impl StateStore for Recorded {
         etag: Option<&'a str>,
         call: Option<&'a CallId>,
     ) -> BoxFuture<'a, StoreResult<bool>> {
-        self.all.write(&format!("delete {key}"), call);
-        self.store.delete(key, etag, call)
+        Box::pin(async move {
+            let line = format!("delete {key}");
+            self.all.write(&line, call);
+            self.all.run_hook(line).await?;
+            self.store.delete(key, etag, call).await
+        })
     }
 
     fn keys<'a>(

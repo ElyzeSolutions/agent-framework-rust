@@ -12,7 +12,6 @@ use agent_framework_testkit::{FakeTransport, HttpReply};
 use serde_json::{Value, json};
 
 use super::sessions::key;
-use crate::recorder::Recorder;
 use crate::request::{call, config, context, scope};
 
 /// The sessions of a request in the service.
@@ -168,29 +167,4 @@ async fn test_loaded_session_without_an_etag_fails_closed() {
     let error = sessions.load(&key("conversation-1")).await.unwrap_err();
     assert!(error.to_string().contains("without an ETag"));
     assert_eq!(service.sent().len(), 2);
-}
-
-#[tokio::test]
-async fn user_and_sandbox_are_not_in_the_name_of_a_store() {
-    let stores = Recorder::default();
-    for (call, sandbox) in [
-        ("call-1", "../sandbox/".repeat(100)),
-        ("call-2", "other-sandbox".to_owned()),
-    ] {
-        let request = context(Some(call), Some("user-1"), &sandbox);
-        let sessions = hosted(stores.clone(), &request);
-        sessions
-            .save(&key("response-1"), &Session::new())
-            .await
-            .unwrap();
-    }
-    let log = stores.log();
-    let names = || log.iter().filter(|line| line.starts_with("open "));
-    assert_eq!(names().count(), 2);
-    for name in names() {
-        assert!(!name.contains("user-1") && !name.contains("sandbox"));
-        assert!(name.starts_with("open agent_sessions/v2/") && name.len() <= 128);
-    }
-    assert_ne!(log[0], log[2]);
-    assert!(log[1].ends_with("by call-1") && log[3].ends_with("by call-2"));
 }

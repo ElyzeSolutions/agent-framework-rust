@@ -8,6 +8,7 @@
 //! - [`RequestContext`] and [`RequestScope`]: who asks. Both come from headers that only the service writes, never from the body.
 //! - [`StateStores`]: the state store of the project, or files on your own machine.
 //! - [`FoundrySessions`]: the sessions of an agent in this store. Two requests at the same time never mix.
+//! - [`WorkflowSource`], [`WorkflowStates`] and [`HostedWorkflowRun`]: a workflow for each request, and its saved state between them.
 //! - [`issue_approvals`] and [`bind_approvals`]: a question to the user, which one answer closes.
 //!
 //! On your own machine the same program runs with files and without a sign-in.
@@ -25,6 +26,7 @@ mod sessions;
 mod shutdown;
 mod store;
 mod uri;
+mod workflow;
 
 pub use agent::{AgentSource, ExtraFields, ParsedAgentRequest};
 pub use approvals::{
@@ -45,3 +47,8 @@ pub use store::{
     StateStores, StoreError, StoreErrorKind, StoreResult, WriteRule,
 };
 pub use uri::{Disallowed, UriPolicy};
+pub use workflow::{
+    CheckpointStores, ConflictKind, FoundryCheckpointStore, FoundryCheckpoints, HostedWorkflowRun,
+    TurnAction, TurnRequest, WorkflowConflict, WorkflowEvents, WorkflowSource, WorkflowStates,
+    WorkflowTurn,
+};

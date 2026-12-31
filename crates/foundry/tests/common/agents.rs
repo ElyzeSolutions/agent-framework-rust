@@ -96,9 +96,12 @@ impl Script {
     }
 
     pub fn client(&self) -> FoundryAgentClient {
-        let project = FoundryProject::from_transport(self.clone());
-        let client = builder().project(project).agent_name("test-agent");
+        let client = builder().project(self.project()).agent_name("test-agent");
         client.build().unwrap()
+    }
+
+    pub fn project(&self) -> FoundryProject {
+        FoundryProject::from_transport(self.clone())
     }
 
     pub fn requests(&self) -> Vec<TransportRequest> {

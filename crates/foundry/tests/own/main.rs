@@ -11,6 +11,7 @@ mod agents;
 #[path = "../../../openai/tests/common/answers.rs"]
 #[expect(dead_code, reason = "the tests of the crate openai use more of it")]
 mod answers;
+mod binding;
 mod connection;
 mod consent;
 mod definition;

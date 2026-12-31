@@ -13,8 +13,9 @@ use http::HeaderMap;
 
 use super::dialect::Bound;
 use super::hook::AgentHook;
-use super::{FoundryAgentClient, HOSTED_SESSION_KEY, Inner};
+use super::{AgentEndpoint, FoundryAgentClient, HOSTED_SESSION_KEY, Inner, USER_IDENTITY_KEY};
 use crate::chat::{FOLDER, PROVIDER};
+use crate::definition::{AgentDefinition, AgentVersion};
 use crate::project::{FoundryProject, FoundryProjectBuilder, Route, setting, settings, wrong};
 
 /// Makes a [`FoundryAgentClient`].
@@ -26,6 +27,8 @@ pub struct FoundryAgentClientBuilder {
     name: Option<String>,
     version: Option<String>,
     is_preview: bool,
+    endpoint: Option<String>,
+    definition: Option<AgentDefinition>,
     given: Option<FoundryProject>,
     project: FoundryProjectBuilder,
     headers: HeaderMap,
@@ -51,6 +54,24 @@ impl FoundryAgentClientBuilder {
     #[must_use]
     pub fn allow_preview(mut self, is_allowed: bool) -> Self {
         self.is_preview = is_allowed;
+        self
+    }
+
+    /// The own address of the agent, as the portal shows it: `{project}/agents/{name}/endpoint/protocols/openai`. It gives the project and
+    /// the name, and the requests go to it, see [`allow_preview`](Self::allow_preview).
+    #[must_use]
+    pub fn agent_endpoint(mut self, address: impl Into<String>) -> Self {
+        self.endpoint = Some(address.into());
+        self
+    }
+
+    /// Takes the name and the version from an agent that the program has published or read, see [`FoundryProject::agent_version`]. The
+    /// client keeps the definition: traces have its model, and [`FoundryAgentClient::as_agent`] finds a function that is missing.
+    #[must_use]
+    pub fn published(mut self, version: AgentVersion) -> Self {
+        self.name = Some(version.name);
+        self.version = Some(version.version);
+        self.definition = Some(version.definition);
         self
     }
 
@@ -124,16 +145,22 @@ impl FoundryAgentClientBuilder {
     ///
     /// # Errors
     ///
-    /// The name of the agent, the address or the credential is missing, or no agent can have this name.
-    pub fn build(self) -> Result<FoundryAgentClient> {
+    /// The name of the agent, the address or the credential is missing, no agent can have this name, or the address of the agent does not fit
+    /// the project.
+    pub fn build(mut self) -> Result<FoundryAgentClient> {
         let settings = settings(self.project.env_file.as_deref(), &self.project.environment)?;
-        let name = setting(self.name, &settings, "FOUNDRY_AGENT_NAME");
-        let name = name.filter(|name| !name.is_empty()).ok_or_else(|| {
-            wrong(
-                "Agent name is required. Set via 'agent_name' parameter or 'FOUNDRY_AGENT_NAME' environment variable.",
-            )
-        })?;
-        check_name(&name)?;
+        let name = if let Some(address) = self.endpoint.take() {
+            self.go_to(&address)?
+        } else {
+            let name = setting(self.name, &settings, "FOUNDRY_AGENT_NAME");
+            let name = name.filter(|name| !name.is_empty()).ok_or_else(|| {
+                wrong(
+                    "Agent name is required. Set via 'agent_name' parameter or 'FOUNDRY_AGENT_NAME' environment variable.",
+                )
+            })?;
+            check_name(&name)?;
+            name
+        };
         let version = setting(self.version, &settings, "FOUNDRY_AGENT_VERSION");
         let version = version.filter(|version| !version.is_empty());
         let timeout = self.project.timeout;
@@ -164,8 +191,10 @@ impl FoundryAgentClientBuilder {
             client = client.timeout(silence);
         }
         let client = client.build()?;
+        let model = self.definition.as_ref().and_then(AgentDefinition::model);
         let info = ClientInfo {
-            session_keys: &[HOSTED_SESSION_KEY],
+            session_keys: &[HOSTED_SESSION_KEY, USER_IDENTITY_KEY],
+            model: model.map(Into::into),
             ..client.info().clone()
         };
         Ok(FoundryAgentClient(Arc::new(Inner {
@@ -177,7 +206,30 @@ impl FoundryAgentClientBuilder {
             name,
             version,
             is_preview: self.is_preview,
+            definition: self.definition,
         })))
+    }
+
+    /// Uses the own address of an agent, and gives its name.
+    fn go_to(&mut self, address: &str) -> Result<String> {
+        let AgentEndpoint { project, agent } = AgentEndpoint::parse(address)?;
+        if self.name.as_ref().is_some_and(|name| *name != agent) {
+            return Err(wrong(
+                "The endpoint of the agent has another name than 'agent_name'.",
+            ));
+        }
+        // Else the messages would go to an agent of another project.
+        let known = self.given.as_ref().map(FoundryProject::endpoint);
+        let known = known.unwrap_or(self.project.endpoint.as_deref());
+        let is_same = |known: &str| known.trim_end_matches('/').eq_ignore_ascii_case(&project);
+        if known.is_some_and(|known| !is_same(known)) {
+            return Err(wrong(
+                "The endpoint of the agent belongs to another project than the one of this client.",
+            ));
+        }
+        self.is_preview = true;
+        self.project.endpoint = Some(project);
+        Ok(agent)
     }
 }
 

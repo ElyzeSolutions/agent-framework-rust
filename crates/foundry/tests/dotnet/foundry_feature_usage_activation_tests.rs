@@ -3,11 +3,14 @@
 use agent_framework_core::{
     AgentExt as _, ChatClient as _, ChatOptions, ContextProvider as _, Turn,
 };
-use agent_framework_foundry::{FoundryChatClient, FoundryMemory, FoundryProject};
+use agent_framework_foundry::{FoundryChatClient, FoundryEvals, FoundryMemory, FoundryProject};
 use agent_framework_transport::usage::FeatureMask;
 use futures_util::StreamExt as _;
+use http::StatusCode;
+use serde_json::json;
 
 use crate::agents::builder;
+use crate::evals::{evaluate, item};
 use crate::foundry::{ENDPOINT, own, own_mask, send};
 use crate::requests::{Service, hello, run};
 
@@ -90,4 +93,18 @@ fn foundry_chat_client_streaming_marks_at_enumeration_async() {
         let _ = stream.next().await;
     });
     assert_eq!(mask.token().as_deref(), Some("v1.1000000000000"));
+}
+
+#[test]
+fn foundry_evals_first_evaluation_marks_feature_async() {
+    let mask = own_mask();
+    let service = Service::with(StatusCode::INTERNAL_SERVER_ERROR, &json!({}));
+    let project = own(&service).usage(mask).build().unwrap();
+    let evals = FoundryEvals::builder()
+        .project(project)
+        .model("gpt-4o-mini");
+    let evals = evals.build().unwrap();
+    assert_eq!(mask.token(), None);
+    evaluate(&evals, &[item()]).unwrap_err();
+    assert_eq!(mask.token().as_deref(), Some("v1.10000000000000"));
 }

@@ -3,6 +3,8 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_core::AgentExt as _;
+use agent_framework_core::types::ErrorKind;
+use agent_framework_foundry::agent::AgentEndpoint;
 use agent_framework_foundry::{FoundryAgent, FoundryProject};
 use agent_framework_transport::{
     BoxFuture, Transport, TransportError, TransportRequest, TransportResponse,
@@ -116,4 +118,73 @@ fn agent_endpoint_constructor_passes_through_caller_policy_on_per_agent_pipeline
     }
     let seen = seen.lock().unwrap();
     assert!(seen.iter().all(|it| it == HOSTED), "{seen:?}");
+}
+
+/// The project and the name behind the address of an agent.
+fn parts(address: &str) -> (String, String) {
+    let parts = AgentEndpoint::parse(address).unwrap();
+    (parts.project, parts.agent)
+}
+
+fn is_refused(address: &str) {
+    let error = AgentEndpoint::parse(address).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    let text = error.message();
+    assert!(text.contains("endpoint of the agent"), "{text}");
+    assert!(!text.contains("h.example.com"), "{text}");
+}
+
+const PROJECT: &str = "https://h.example.com/api/projects/p1";
+
+#[test]
+fn parse_agent_endpoint_standard_shape_parses() {
+    let found = parts(&format!("{PROJECT}/agents/a1/endpoint/protocols/openai"));
+    assert_eq!(found, (PROJECT.to_owned(), "a1".to_owned()));
+}
+
+#[test]
+fn parse_agent_endpoint_trailing_slash_parses() {
+    let found = parts(&format!("{PROJECT}/agents/a1/endpoint/protocols/openai/"));
+    assert_eq!(found, (PROJECT.to_owned(), "a1".to_owned()));
+}
+
+#[test]
+fn parse_agent_endpoint_uppercase_agents_segment_parses() {
+    let found = parts(&format!("{PROJECT}/Agents/a1/endpoint/protocols/OpenAI"));
+    assert_eq!(found, (PROJECT.to_owned(), "a1".to_owned()));
+}
+
+#[test]
+fn parse_agent_endpoint_special_chars_in_name_parses() {
+    let address = format!("{PROJECT}/agents/it-happy_path-1/endpoint/protocols/openai");
+    assert_eq!(parts(&address).1, "it-happy_path-1");
+}
+
+#[test]
+fn parse_agent_endpoint_query_and_fragment_stripped() {
+    let address = format!("{PROJECT}/agents/a/endpoint/protocols/openai?x=1#frag");
+    assert_eq!(parts(&address), (PROJECT.to_owned(), "a".to_owned()));
+}
+
+#[test]
+fn parse_agent_endpoint_sovereign_cloud_host_no_api_prefix_parses() {
+    let project = "https://h.cognitive.microsoft.us/projects/p";
+    let found = parts(&format!("{project}/agents/a1/endpoint/protocols/openai"));
+    assert_eq!(found, (project.to_owned(), "a1".to_owned()));
+}
+
+#[test]
+fn parse_agent_endpoint_missing_agents_segment_throws() {
+    is_refused(&format!("{PROJECT}/openai/v1"));
+    is_refused(&format!("{PROJECT}/anyseg/a1/endpoint/protocols/openai"));
+}
+
+#[test]
+fn parse_agent_endpoint_wrong_suffix_throws() {
+    is_refused(&format!("{PROJECT}/agents/a1/openai/v1"));
+}
+
+#[test]
+fn parse_agent_endpoint_empty_agent_name_throws() {
+    is_refused(&format!("{PROJECT}/agents//endpoint/protocols/openai"));
 }

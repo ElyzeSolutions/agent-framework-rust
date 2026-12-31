@@ -2,12 +2,15 @@ use std::time::Duration;
 
 use agent_framework_core::types::ErrorKind;
 use agent_framework_core::{ChatClient as _, ChatOptions};
-use agent_framework_foundry::agent::HOSTED_SESSION_KEY;
+use agent_framework_foundry::agent::{HOSTED_SESSION_KEY, USER_IDENTITY_KEY};
 use http::{HeaderMap, HeaderValue};
 
 use crate::agents::{agent_client, builder, named};
 use crate::foundry::{ENDPOINT, Tokens, given, own_mask, send};
 use crate::requests::{Service, hello};
+
+/// The keys of a session that nobody outside of the program may set.
+const KEYS: [&str; 2] = [HOSTED_SESSION_KEY, USER_IDENTITY_KEY];
 
 fn header(service: &Service, name: &str) -> String {
     let request = service.request();
@@ -131,8 +134,8 @@ fn test_foundry_agent_chat_client_init_propagates_timeout() {
 fn test_foundry_agents_declare_hosted_agent_session_id_as_server_owned() {
     use agent_framework_core::Agent as _;
     let client = agent_client(&Service::new());
-    assert_eq!(client.info().session_keys, [HOSTED_SESSION_KEY]);
+    assert_eq!(client.info().session_keys, KEYS);
     let agent = client.as_agent(|agent| agent).unwrap();
-    assert_eq!(agent.session_keys(), [HOSTED_SESSION_KEY]);
-    assert_eq!(agent.chat_agent().session_keys(), [HOSTED_SESSION_KEY]);
+    assert_eq!(agent.session_keys(), KEYS);
+    assert_eq!(agent.chat_agent().session_keys(), KEYS);
 }

@@ -1,12 +1,14 @@
 //! `FoundryChatClientTests.cs`: how a client is made, and what goes over the wire.
 
+use std::sync::{Arc, Mutex};
+
 use agent_framework_core::{AgentExt as _, ChatClient as _, ChatOptions, Session};
 use agent_framework_foundry::FoundryChatClient;
 use serde_json::{Value, json};
 
 use crate::agents::{Script, answered, builder, named, reference};
-use crate::foundry::{ENDPOINT, Tokens, given};
-use crate::requests::{Service, open, run};
+use crate::foundry::{ENDPOINT, Tokens, given, own_mask, send};
+use crate::requests::{Service, hello, open, run};
 
 #[test]
 fn mode1_responses_agent_stamps_foundry_provider_name() {
@@ -115,4 +117,38 @@ fn end_to_end_agent_reference_uses_previous_response_id_when_conversation_is_not
     assert_eq!(body["previous_response_id"], "resp_0888a");
     assert_eq!(body.get("conversation"), None);
     assert_eq!(kept, Some(json!("resp_new")));
+}
+
+const AGENT: &str =
+    "https://example.com/api/projects/myproj/agents/myagent/endpoint/protocols/openai";
+
+#[test]
+fn mode3_agent_endpoint_parses_agent_name_from_url() {
+    let client = builder().agent_endpoint(AGENT);
+    let client = client.project(given(&Service::new())).build().unwrap();
+    assert_eq!(client.agent_name(), "myagent");
+    assert!(client.is_preview());
+}
+
+#[test]
+fn mode3_agent_endpoint_materialized_ai_project_client_targets_parsed_project_root() {
+    let addresses = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&addresses);
+    let service = Service::new();
+    let transport = service.clone();
+    let client = builder()
+        .agent_endpoint(AGENT)
+        .credential(Tokens::default())
+        .usage(own_mask())
+        .connect_with(move |address| {
+            seen.lock().unwrap().push(address.to_owned());
+            Ok(transport.clone())
+        });
+    let client = client.build().unwrap();
+    let project = "https://example.com/api/projects/myproj";
+    assert_eq!(client.project().endpoint(), Some(project));
+    assert_eq!(*addresses.lock().unwrap(), [project]);
+    send(&client, hello(ChatOptions::default())).unwrap();
+    let path = "agents/myagent/endpoint/protocols/openai/responses?api-version=v1";
+    assert_eq!(service.request().path, path);
 }

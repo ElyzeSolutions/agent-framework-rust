@@ -214,3 +214,12 @@ fn delete_vector_store_async_mode2_calls_delete_async() {
     let shelf = Shelf::default();
     deletes_store(&of_agent(&shelf), &shelf);
 }
+
+#[test]
+fn upload_file_async_mode3_uploads_via_materialized_project_client_async() {
+    let shelf = Shelf::default();
+    let address = "https://example.com/api/projects/p/agents/a/endpoint/protocols/openai";
+    let client = builder().project(shelf.project()).agent_endpoint(address);
+    // The files belong to the project and not to the address of the agent.
+    uploads(client.build().unwrap().project(), &shelf);
+}

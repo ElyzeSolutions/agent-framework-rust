@@ -1,5 +1,6 @@
 //! The agent for a program, and the way of the hosted handle between its session and the service.
 
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use agent_framework_agent::{AgentTool, ChatAgent, ChatAgentBuilder};
@@ -10,7 +11,8 @@ use agent_framework_core::{
 };
 use serde_json::Value;
 
-use super::{FoundryAgentClient, HOSTED_SESSION, HOSTED_SESSION_KEY};
+use super::{FoundryAgentClient, HOSTED_SESSION, HOSTED_SESSION_KEY, identity};
+use crate::project::wrong;
 
 const BODY: &str = "extra_body";
 
@@ -33,6 +35,7 @@ impl FoundryAgent {
     ) -> Result<Self> {
         let builder = ChatAgent::builder(client.clone()).name(client.agent_name());
         let agent = change(builder).build()?;
+        check_functions(&agent, &client)?;
         Ok(Self { agent, client })
     }
 
@@ -71,6 +74,34 @@ impl FoundryAgent {
     pub async fn create_conversation_with_id(&self, id: impl Into<String>) -> Result<Session> {
         self.client.create_conversation_with_id(id).await
     }
+}
+
+/// A program that gives some functions of the definition wants to run them all, so a missing one is a mistake. A program without functions
+/// gets the calls and answers them itself.
+fn check_functions(agent: &ChatAgent, client: &FoundryAgentClient) -> Result<()> {
+    let (Some(definition), true) = (client.known_definition(), agent.tool_sources().is_empty())
+    else {
+        return Ok(());
+    };
+    let own = agent.tools();
+    if own.is_empty() {
+        return Ok(());
+    }
+    let own: HashSet<_> = own.iter().map(Tool::name).collect();
+    let is_function = |tool: &&Value| tool.get("type").is_some_and(|kind| kind == "function");
+    let names = definition.tools().iter().filter(is_function);
+    let names = names.filter_map(|tool| tool.get("name")?.as_str());
+    let missing: Vec<_> = names
+        .filter(|name| !own.contains(name))
+        .map(|name| format!("Function tool: {name}"))
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(wrong(format!(
+        "The following prompt agent definition required tools were not provided: {}",
+        missing.join(", ")
+    )))
 }
 
 impl Agent for FoundryAgent {
@@ -155,6 +186,7 @@ impl Middleware<ChatContext> for Hosted {
     ) -> MiddlewareFuture<'a, ChatContext> {
         Box::pin(async move {
             self.write(context)?;
+            identity::write(context)?;
             next.run(context).await?;
             let watch = Keep {
                 handle: self.clone(),

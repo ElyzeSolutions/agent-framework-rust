@@ -5,7 +5,7 @@ use agent_framework_core::types::ErrorKind;
 use agent_framework_foundry::tools::{
     A2aAgent, AzureAiSearch, BingCustomSearch, BingGrounding, BingSettings, CodeInterpreter,
     ComputerUse, FileSearch, ImageGeneration, McpApproval, McpServer, MemorySearch, UserLocation,
-    WebSearch, browser_automation, computer, fabric, sharepoint,
+    WebSearch, browser_automation_preview, computer, fabric, sharepoint,
 };
 use serde_json::{Value, json};
 
@@ -411,7 +411,7 @@ fn test_get_browser_automation_tool() {
         "type": "browser_automation_preview",
         "browser_automation_preview": {"connection": connection},
     });
-    check(browser_automation("playwright-conn"), expected);
+    check(browser_automation_preview("playwright-conn"), expected);
 }
 
 #[test]

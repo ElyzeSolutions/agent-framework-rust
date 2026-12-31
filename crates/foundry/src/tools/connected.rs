@@ -57,12 +57,23 @@ pub fn fabric(connection_id: impl Into<String>) -> Tool {
     with_connection("fabric_dataagent_preview", connection_id)
 }
 
-/// Uses a browser of an Azure Playwright resource. The tool is a preview.
+/// Uses a browser of a Playwright workspace. An answer can have the address of a live view: everybody who has it can use the browser, so
+/// treat it as a secret.
 #[must_use]
 pub fn browser_automation(connection_id: impl Into<String>) -> Tool {
+    browser("browser_automation", connection_id)
+}
+
+/// The preview of [`browser_automation`]. The package for Python has only this one.
+#[must_use]
+pub fn browser_automation_preview(connection_id: impl Into<String>) -> Tool {
+    browser("browser_automation_preview", connection_id)
+}
+
+fn browser(kind: &str, connection_id: impl Into<String>) -> Tool {
     Fields::new(JsonMap::new())
         .with("connection", connection(connection_id))
-        .nested("browser_automation_preview")
+        .nested(kind)
 }
 
 /// Remembers facts about a person in a memory store of the project. The tool is a preview.

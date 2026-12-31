@@ -90,12 +90,15 @@ impl FoundryProject {
 }
 
 impl FoundryAgentClient {
-    /// Reads the definition of this agent from the project: the one of its version, or the newest one.
+    /// The definition of this agent. When the program gave none, the project gives the one of the version, or the newest one.
     ///
     /// # Errors
     ///
     /// The project does not answer, or it has no such agent.
     pub async fn definition(&self) -> Result<AgentDefinition> {
+        if let Some(known) = self.known_definition() {
+            return Ok(known.clone());
+        }
         let found = self
             .project()
             .agent_version(self.agent_name(), self.agent_version());

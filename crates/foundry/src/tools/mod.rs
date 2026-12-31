@@ -7,6 +7,7 @@ mod bing;
 mod connected;
 mod files;
 mod mcp;
+mod openapi;
 
 use agent_framework_core::Tool;
 use agent_framework_core::types::JsonMap;
@@ -17,10 +18,12 @@ pub use agent_framework_openai::request::{
 };
 pub use bing::{BingCustomSearch, BingGrounding, BingSettings, WebSearch};
 pub use connected::{
-    A2aAgent, AzureAiSearch, ComputerUse, MemorySearch, browser_automation, fabric, sharepoint,
+    A2aAgent, AzureAiSearch, ComputerUse, MemorySearch, browser_automation,
+    browser_automation_preview, fabric, sharepoint,
 };
 pub use files::{CodeInterpreter, FileId, FileSearch};
 pub use mcp::McpServer;
+pub use openapi::{OpenApi, OpenApiLogin, StructuredOutput};
 
 /// The settings of a tool. A setting without a value is left out.
 struct Fields(JsonMap);

@@ -8,8 +8,10 @@
 
 mod builder;
 mod dialect;
+mod endpoint;
 mod hook;
 mod hosted;
+mod identity;
 
 use std::fmt;
 use std::sync::Arc;
@@ -25,14 +27,21 @@ use serde_json::Value;
 
 pub use builder::FoundryAgentClientBuilder;
 pub(crate) use builder::check_name;
+pub use endpoint::AgentEndpoint;
 pub use hosted::FoundryAgent;
+pub use identity::HostedSession;
 
+use crate::definition::AgentDefinition;
 use crate::features;
 use crate::project::{FoundryProject, call};
 
 /// The key of a session with the handle of a hosted agent. The handle names a machine of the service with files on it, so only the
 /// service may give it. Never take it from a request of a user.
 pub const HOSTED_SESSION_KEY: &str = "foundry_hosted_agent_session_id";
+
+/// The key of a session with the user for whom a hosted agent works, see [`HostedSession`]. The service trusts it, so only your program may
+/// set it. Never take it from a request of a user.
+pub const USER_IDENTITY_KEY: &str = "foundry_hosted_agent_user_identity";
 
 /// The field of a request and of an answer with the same handle.
 const HOSTED_SESSION: &str = "agent_session_id";
@@ -68,6 +77,8 @@ struct Inner {
     name: String,
     version: Option<String>,
     is_preview: bool,
+    /// The definition of the agent, when the program has read it already.
+    definition: Option<AgentDefinition>,
 }
 
 impl FoundryAgentClient {
@@ -95,6 +106,12 @@ impl FoundryAgentClient {
         self.0.is_preview
     }
 
+    /// The definition that the program gave, see [`FoundryAgentClientBuilder::published`].
+    #[must_use]
+    pub fn known_definition(&self) -> Option<&AgentDefinition> {
+        self.0.definition.as_ref()
+    }
+
     /// The project of this client. Other clients can use it too.
     #[must_use]
     pub fn project(&self) -> &FoundryProject {
@@ -115,7 +132,8 @@ impl FoundryAgentClient {
     ///
     /// # Errors
     ///
-    /// The settings do not fit together, see [`ChatAgentBuilder::build`].
+    /// The settings do not fit together, see [`ChatAgentBuilder::build`]. Or the client knows the definition of the agent, and `change`
+    /// gives some of its functions but not all.
     pub fn as_agent(
         &self,
         change: impl FnOnce(ChatAgentBuilder) -> ChatAgentBuilder,
@@ -167,6 +185,9 @@ impl FoundryAgentClient {
 
     /// Takes out what an agent of the service cannot have.
     fn clean(&self, request: &mut ChatRequest) {
+        // The framework puts the model of this client into a request. The service knows it already.
+        let known = self.0.info.model.as_ref();
+        request.options.model.take_if(|model| known == Some(model));
         // The service refuses these messages for an agent: its own instructions count.
         let entries = request.messages.entries_mut();
         let before = entries.len();

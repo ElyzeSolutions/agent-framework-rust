@@ -2,12 +2,12 @@
 
 use agent_framework_core::types::ContentKind;
 use agent_framework_core::{ChatOptions, Delivery};
-use agent_framework_foundry::tools::{ImageGeneration, computer};
+use agent_framework_foundry::tools::{ImageGeneration, browser_automation, computer};
 use http::StatusCode;
 use serde_json::{Value, json};
 
 use crate::answers::body;
-use crate::foundry::{client_of, read, send};
+use crate::foundry::{client_of, read, send, sent_tool};
 use crate::requests::{Service, hello, with_tools};
 
 #[test]
@@ -58,4 +58,15 @@ fn hosted_image_generation_tool_streaming_without_partial_images_yields_final_im
     assert_eq!(result.image_id.as_deref(), Some("img_call_final"));
     let image = json!(result.outputs);
     assert_eq!(image["uri"], "data:image/png;base64,RmluYWw=", "{image}");
+}
+
+#[test]
+fn create_browser_automation_tool_serializes_as_ga_browser_automation_tool() {
+    let connection = json!({"project_connection_id": "browser-connection-id"});
+    let expected = json!({
+        "type": "browser_automation",
+        "browser_automation": {"connection": connection},
+    });
+    let tool = browser_automation("browser-connection-id");
+    assert_eq!(sent_tool(tool).unwrap(), expected);
 }

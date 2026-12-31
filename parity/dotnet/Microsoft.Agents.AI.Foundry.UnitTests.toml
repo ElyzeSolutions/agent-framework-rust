@@ -173,6 +173,45 @@ new = [
   "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::DeleteFileAsync_Forwards_ToInnerFoundryChatClient_Async",
   "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::CreateVectorStoreAsync_Forwards_ToInnerFoundryChatClient_Async",
   "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::DeleteVectorStoreAsync_Forwards_ToInnerFoundryChatClient_Async",
+  # foundry: the own address of an agent, as the portal shows it, gives the project and the name. Python has only the name of the agent and the address of the project.
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_StandardShape_Parses",
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_TrailingSlash_Parses",
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_UppercaseAgentsSegment_Parses",
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_SpecialCharsInName_Parses",
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_QueryAndFragmentStripped",
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_SovereignCloudHostNoApiPrefix_Parses",
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_MissingAgentsSegment_Throws",
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_WrongSuffix_Throws",
+  "FoundryAgentTests.cs::FoundryAgentTests::ParseAgentEndpoint_EmptyAgentName_Throws",
+  "FoundryChatClientTests.cs::FoundryChatClientTests::Mode3_AgentEndpoint_ParsesAgentNameFromUrl",
+  "FoundryChatClientTests.cs::FoundryChatClientTests::Mode3_AgentEndpoint_MaterializedAIProjectClient_TargetsParsedProjectRoot",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_Mode3_UploadsViaMaterializedProjectClientAsync",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentEndpoint_PopulatesNameAndIdFromSlugAndReusesProjectClient",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentEndpoint_ForwardsToolsToInnerChatOptions",
+  # foundry: a session of a hosted agent can have a user. Each model call of the session sends it in the header `x-ms-user-identity`, and a bad value stops the call.
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::CreateFoundryHostedAgentSessionAsync_PinsHostedConversationAndUserIdentityAsync",
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::CreateFoundryHostedAgentSessionAsync_WithoutBindings_LeavesAllEmptyAsync",
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::CreateFoundryHostedAgentSessionAsync_WhitespaceHostedId_ThrowsAsync",
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::CreateFoundryHostedAgentSessionAsync_WhitespaceUserIdentity_ThrowsAsync",
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::CreateFoundryHostedAgentSessionAsync_ProhibitedUserIdentityCharacter_ThrowsAsync",
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::UserIdentity_RoundTripsWithSessionSerializationAsync",
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::UserIdentityPolicy_Process_ProhibitedUserIdentityCharacter_Throws",
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::UserIdentity_SessionValueIsUsedAcrossRunsAsync",
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::UserIdentity_OmittedAfterParent_ClearsAsyncLocalScopeAsync",
+  # foundry: the browser tool that is no preview any more. Python has only the preview.
+  "FoundryAIToolTests.cs::FoundryAIToolTests::CreateBrowserAutomationTool_SerializesAsGaBrowserAutomationTool",
+  # foundry: an agent from a version that the program has read or published: its name, its version, its model, and an error that names each missing function. Python takes only the name and the version.
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentRecord_CreatesValidAgent",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentVersion_CreatesValidAgent",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentRecordAndAdditionalTools_WhenDefinitionHasNoTools_ShouldNotThrow",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_AdditionalAITools_WhenNotInTheDefinitionAreIgnored",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::CreateAIAgentAsync_WithResponseToolsInDefinition_CreatesAgentSuccessfullyAsync",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithFunctionToolsInDefinition_AcceptsDeclarativeFunctionAsync",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithPartialToolSet_ReportsAllMissingFunctionsAsync",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::ChatClientMetadata_WithDeclarativeAgentDefinition_SetsDefaultModelIdFromModel",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithServerHostedTools_AddsToolsToAgentOptions",
+  # foundry: an evaluation counts as used when it runs, and not when it is built.
+  "FoundryFeatureUsageActivationTests.cs::FoundryFeatureUsageActivationTests::FoundryEvals_FirstEvaluationMarksFeatureAsync",
 ]
 
 # The Python test with the same behavior.
@@ -669,4 +708,55 @@ tests = [
 reason = "The same request as `CreateVectorStoreAsync_WithNullExpiresAfter_OmitsExpirationPolicyAsync`, which also makes a store without a file."
 tests = [
   "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_EmptyFilesList_CreatesEmptyStoreAsync",
+]
+
+[[skip]]
+reason = "The same rule as a `ParseAgentEndpoint_...` test in `FoundryAgentTests.cs`, which is in the list of new tests."
+tests = [
+  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_HappyPath_ReturnsAgentNameAndProjectRoot",
+  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_TolerantOfTrailingSlash",
+  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_TolerantOfCaseDifferencesOnAgentsSegment",
+  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_StripsQueryAndFragment",
+  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_ThrowsOnMissingAgentsSegment",
+  "FoundryChatClientTests.cs::FoundryChatClientTests::ParseAgentEndpoint_ThrowsOnWrongSuffix",
+]
+
+[[skip]]
+reason = "The same check as `UserIdentityPolicy_Process_ProhibitedUserIdentityCharacter_Throws`. .NET has a second method for asynchronous calls, and Rust has one."
+tests = [
+  "FoundryHostedRequestTests.cs::FoundryHostedRequestTests::UserIdentityPolicy_ProcessAsync_ProhibitedUserIdentityCharacter_ThrowsAsync",
+]
+
+[[skip]]
+reason = "C# only: the test looks for the class of the tool inside a wrapper. Its JSON is checked by `CreateBrowserAutomationTool_SerializesAsGaBrowserAutomationTool`."
+tests = [
+  "FoundryAIToolTests.cs::FoundryAIToolTests::CreateBrowserAutomationTool_ReturnsGaBrowserAutomationTool",
+]
+
+[[skip]]
+reason = "The same rule as `AsAIAgent_WithFunctionToolsInDefinition_AcceptsDeclarativeFunctionAsync`: the agent can be made although the program has no function for the definition. .NET repeats it for other ways to write the function."
+tests = [
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentVersion_WithRequireInvocableToolsFalse_AllowsDeclarativeFunctions",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithDeclarativeFunctionFromDefinition_AcceptsDeclarativeFunctionAsync",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithDeclarativeFunctionInDefinition_AcceptsDeclarativeFunctionAsync",
+]
+
+[[skip]]
+reason = "The same rule as `ChatClientMetadata_WithDeclarativeAgentDefinition_SetsDefaultModelIdFromModel`, with another C# overload."
+tests = [
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::ChatClientMetadata_WithAgentRecord_IsPopulatedCorrectly",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::ChatClientMetadata_WithAgentVersion_IsPopulatedCorrectly",
+]
+
+[[skip]]
+reason = "C# only: the list of tools can be null there. In Rust an agent without tools has an empty list, and the two `..._CreatesValidAgent` tests and `AsAIAgent_WithAgentEndpoint_PopulatesNameAndIdFromSlugAndReusesProjectClient` have one."
+tests = [
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentRecordAndNullTools_WorksCorrectly",
+  "AIProjectClientExtensionsTests.cs::AIProjectClientExtensionsTests::AsAIAgent_WithAgentEndpoint_WithNullTools_DoesNotThrow",
+]
+
+[[skip]]
+reason = "C# only: a layer around an agent looks at run time whether the client inside can send extra headers. In Rust the client itself reads the option `extra_headers`, so there is no such layer."
+tests = [
+  "ClientHeadersExtensionsTests.cs::ClientHeadersExtensionsTests::UseClientHeaders_OnNonOpenAIClient_IsSilentNoOpAsync",
 ]

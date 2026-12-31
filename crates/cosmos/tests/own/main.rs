@@ -1,6 +1,7 @@
 //! Tests that Microsoft does not have.
 #![cfg(test)]
 
+mod checkpoints;
 mod memory;
 mod python_documents;
 mod rest;

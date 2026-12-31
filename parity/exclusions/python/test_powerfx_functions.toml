@@ -1,0 +1,36 @@
+[[exclude]]
+reason = "The test gives a Python helper a value that a formula cannot give it. The Rust function gets the values of a formula, for which PowerFx has its own rules, and other tests cover them."
+tests = [
+  "declarative/tests/test_powerfx_functions.py::TestMessageText::test_message_text_from_list",
+  "declarative/tests/test_powerfx_functions.py::TestIsBlank::test_is_blank_whitespace",
+  "declarative/tests/test_powerfx_functions.py::TestIsBlank::test_is_blank_empty_list",
+  "declarative/tests/test_powerfx_functions.py::TestMessageTextEdgeCases::test_message_text_list_with_string_items",
+  "declarative/tests/test_powerfx_functions.py::TestMessageTextEdgeCases::test_message_text_list_with_content_objects",
+  "declarative/tests/test_powerfx_functions.py::TestMessageTextEdgeCases::test_message_text_list_with_content_text_attr",
+  "declarative/tests/test_powerfx_functions.py::TestMessageTextEdgeCases::test_message_text_list_with_non_string_content",
+  "declarative/tests/test_powerfx_functions.py::TestIfFunc::test_if_truthy_value",
+  "declarative/tests/test_powerfx_functions.py::TestIfFunc::test_if_falsy_value",
+  "declarative/tests/test_powerfx_functions.py::TestOrFunc::test_or_empty",
+  "declarative/tests/test_powerfx_functions.py::TestAndFunc::test_and_empty",
+  "declarative/tests/test_powerfx_functions.py::TestNotFunc::test_not_truthy",
+  "declarative/tests/test_powerfx_functions.py::TestNotFunc::test_not_falsy",
+  "declarative/tests/test_powerfx_functions.py::TestIsBlankEdgeCases::test_is_blank_empty_dict",
+  "declarative/tests/test_powerfx_functions.py::TestCountRowsEdgeCases::test_count_rows_dict",
+  "declarative/tests/test_powerfx_functions.py::TestCountRowsEdgeCases::test_count_rows_tuple",
+  "declarative/tests/test_powerfx_functions.py::TestCountRowsEdgeCases::test_count_rows_non_iterable",
+  "declarative/tests/test_powerfx_functions.py::TestFirstLastEdgeCases::test_first_tuple",
+  "declarative/tests/test_powerfx_functions.py::TestFirstLastEdgeCases::test_last_tuple",
+  "declarative/tests/test_powerfx_functions.py::TestFindEdgeCases::test_find_none_substring",
+  "declarative/tests/test_powerfx_functions.py::TestFindEdgeCases::test_find_both_none",
+  "declarative/tests/test_powerfx_functions.py::TestConcatStrings::test_concat_strings_empty",
+  "declarative/tests/test_powerfx_functions.py::TestConcatTextEdgeCases::test_concat_text_with_field_attr",
+  "declarative/tests/test_powerfx_functions.py::TestForAll::test_for_all_with_non_list",
+  "declarative/tests/test_powerfx_functions.py::TestSearchTableEdgeCases::test_search_table_non_list",
+  "declarative/tests/test_powerfx_functions.py::TestSearchTableEdgeCases::test_search_table_with_object_attr",
+]
+
+[[exclude]]
+reason = "Python searches for a call with text functions. Rust reads the formula with a parser, which has no such result."
+tests = [
+  "declarative/tests/test_powerfx_functions.py::TestWholeCallArgs::test_empty_arguments_match_with_an_empty_string",
+]

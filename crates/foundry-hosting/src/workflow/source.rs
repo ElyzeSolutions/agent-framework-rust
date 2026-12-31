@@ -13,11 +13,15 @@ type Make<R> = dyn Fn(Arc<R>) -> BoxFuture<'static, Result<Workflow>> + Send + S
 ///
 /// An executor keeps values between its runs, so two requests never share one. The function must build all executors again. It can use
 /// one agent for all workflows: an agent keeps nothing outside of its session. The function must not start any work.
-pub struct WorkflowSource<R>(Arc<Make<R>>);
+pub struct WorkflowSource<R> {
+    make: Arc<Make<R>>,
+    id: Option<Arc<str>>,
+}
 
 impl<R> Clone for WorkflowSource<R> {
     fn clone(&self) -> Self {
-        Self(Arc::clone(&self.0))
+        let (make, id) = (Arc::clone(&self.make), self.id.clone());
+        Self { make, id }
     }
 }
 
@@ -34,7 +38,22 @@ impl<R: Send + Sync + 'static> WorkflowSource<R> {
     where
         F: Future<Output = Result<Workflow>> + Send + 'static,
     {
-        Self(Arc::new(move |request| Box::pin(make(request))))
+        let make: Arc<Make<R>> = Arc::new(move |request| Box::pin(make(request)));
+        Self { make, id: None }
+    }
+
+    /// Names the workflow. A server with several protocols needs it, because it cannot see which workflow a function builds. Give all
+    /// protocols the same id, and only when they serve the same workflow.
+    #[must_use]
+    pub fn with_id(mut self, id: impl Into<Arc<str>>) -> Self {
+        self.id = Some(id.into());
+        self
+    }
+
+    /// The id that [`with_id`](Self::with_id) gave.
+    #[must_use]
+    pub fn id(&self) -> Option<&str> {
+        self.id.as_deref()
     }
 
     /// A new workflow for this request.
@@ -44,7 +63,7 @@ impl<R: Send + Sync + 'static> WorkflowSource<R> {
     /// The function failed, or its workflow is not new: it did run, it has a storage of its own, or another request has one of its
     /// executors.
     pub async fn resolve(&self, request: &Arc<R>) -> Result<Workflow> {
-        let workflow = (self.0)(Arc::clone(request)).await?;
+        let workflow = (self.make)(Arc::clone(request)).await?;
         workflow.reserve()?;
         Ok(workflow)
     }

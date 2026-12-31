@@ -709,6 +709,7 @@ dependencies = [
  "agent-framework-rust-core",
  "agent-framework-rust-foundry",
  "agent-framework-rust-foundry-hosting",
+ "agent-framework-rust-foundry-hosting-invocations",
  "agent-framework-rust-hosting",
  "agent-framework-rust-testkit",
  "agent-framework-rust-workflows",

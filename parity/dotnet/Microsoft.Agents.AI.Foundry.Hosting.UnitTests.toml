@@ -69,6 +69,16 @@ new = [
   "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveCheckpointAsync_PruningLosesARace_DoesNotWarnAsync",
   # foundry-hosting: on an own machine sessions and checkpoints are in files, without a sign-in.
   "FoundryStateStoreLocalFallbackTests.cs::FoundryStateStoreLocalFallbackTests::StoresWithoutCredential_RoundTripThroughTheSdkLocalFallbackAsync",
+  # foundry-hosting: all protocols of a server host one agent (`FoundryServer::serve_agent`, `AgentSource::with_id`).
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SameInstanceFromAnotherProtocol_ReusesTheFirstRegistration",
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SameFactoryAndLifetimeFromAnotherProtocol_ReusesTheFirstRegistration",
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_DifferentInstance_ThrowsAndKeepsTheFirstRegistration",
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_DifferentFactory_Throws",
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_InstanceAndFactory_Throws",
+  # foundry-hosting: a host for agents refuses a workflow also when another agent is around it.
+  "HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_WorkflowAgentBehindAWrapper_IsStillReportedAsync",
+  "HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_WrappedWorkflowWithoutOwnManager_IsUnhealthyAsync",
+  "HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_AgentThatDoesNotRunAWorkflow_IsPassedOverAsync",
   # foundry-hosting: a stored value that nobody can read does not stop new checkpoints.
   "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::CreateCheckpointAsync_UnusableStoredIndex_IndexesNewCheckpointAsync",
   # mcp: a redirect is followed only to the same scheme, host and port.
@@ -275,15 +285,8 @@ tests = [
 ]
 
 [[skip]]
-reason = "C# only: which services the container for dependencies has, and when it disposes an agent. In Rust each host gets its agent or its function from the program, and the last owner drops it."
+reason = "C# only: when the container for dependencies disposes an agent, and a factory that gives null. In Rust the last owner drops the agent, and a function gives an agent or an error."
 tests = [
-  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SameInstanceFromAnotherProtocol_ReusesTheFirstRegistration",
-  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SameFactoryAndLifetimeFromAnotherProtocol_ReusesTheFirstRegistration",
-  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SameMethodGroupFromAnotherProtocol_ReusesTheFirstRegistration",
-  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_DifferentInstance_ThrowsAndKeepsTheFirstRegistration",
-  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_DifferentFactory_Throws",
-  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SameFactoryWithDifferentLifetime_Throws",
-  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_InstanceAndFactory_Throws",
   "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SingletonFactory_DisposesAgentOnlyAtShutdownAsync",
   "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_TransientFactory_DisposesSynchronousAgentOnlyOncePerLeaseAsync",
   "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SingletonFactoryReturningNull_ReportsProtocolAndCanRetryAsync",
@@ -291,11 +294,8 @@ tests = [
 ]
 
 [[skip]]
-reason = "A host for workflows gets a function that builds a workflow, and never an agent around one. It refuses a storage of the workflow in each request, on every machine. So there is no agent to look into."
+reason = "A host for agents refuses each agent that is a workflow, on every machine and with every storage, because the hosts for workflows keep the state of their workflows themselves. So these two cases, in which .NET allows one, do not exist."
 tests = [
-  "HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_WorkflowAgentBehindAWrapper_IsStillReportedAsync",
-  "HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_WrappedWorkflowWithoutOwnManager_IsUnhealthyAsync",
-  "HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_AgentThatDoesNotRunAWorkflow_IsPassedOverAsync",
   "HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_NotInAFoundryContainer_IsHealthyAsync",
   "HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_WorkflowAgentCheckpointedInFoundryBeforeWrapping_IsHealthyAsync",
 ]
@@ -324,4 +324,16 @@ tests = [
   "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::Constructor_RelativeEndpoint_Throws",
   "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::Constructor_EmptyHeaderNames_Throws",
   "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::Constructor_InvalidHeaderName_Throws",
+]
+
+[[skip]]
+reason = "The same rule as `RegisterHostedAgent_SameFactoryAndLifetimeFromAnotherProtocol_ReusesTheFirstRegistration`, with another C# way to write the function."
+tests = [
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SameMethodGroupFromAnotherProtocol_ReusesTheFirstRegistration",
+]
+
+[[skip]]
+reason = "A Rust source has no lifetime to compare: it has one agent for all requests, or a function that makes one for each request. `RegisterHostedAgent_InstanceAndFactory_Throws` covers one of each."
+tests = [
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SameFactoryWithDifferentLifetime_Throws",
 ]

@@ -1512,6 +1512,15 @@ framework, so a .NET program cannot read it.
   reads for the caller of now, and refuses another person.
 - A prompt of a toolbox runs with the sign-in of the person who uses it. A tool of another person does not run at all.
 
+**The Foundry server**
+
+- One server can have several protocols, as in .NET, and all of them serve one agent. Python has one protocol for each server. Two hosts
+  with different agents are refused when the server is built. .NET compares the objects. Here two agents are the same when they have the
+  same id, and a function that makes the agent for a request needs the id with `with_id`.
+- The same protocol a second time is an error. In .NET the second one with the same agent changes nothing.
+- A host for agents refuses a workflow also when another agent is around it. .NET runs it and says with its readiness that the state is
+  not safe.
+
 **What the Foundry hosts keep**
 
 - The names in the state store are the ones of Python, so Python and Rust hosts can share a project. .NET has other names: it hashes the

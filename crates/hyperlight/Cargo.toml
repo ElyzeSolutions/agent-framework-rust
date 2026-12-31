@@ -11,9 +11,22 @@ repository.workspace = true
 [lib]
 name = "agent_framework_hyperlight"
 
+[features]
+# Real virtual machines. The build needs more than usual: read docs/hyperlight.md.
+wasm = [
+    "dep:anyhow",
+    "dep:hyperlight-sandbox",
+    "dep:hyperlight-sandbox-wasm",
+    "tokio/rt-multi-thread",
+    "tokio/time",
+]
+
 [dependencies]
 agent-framework-rust-core.workspace = true
 agent-framework-rust-tools.workspace = true
+anyhow = { version = "1", optional = true }
+hyperlight-sandbox = { version = "0.10", optional = true }
+hyperlight-sandbox-wasm = { version = "0.10", optional = true }
 serde_json.workspace = true
 tempfile = "3"
 thiserror.workspace = true

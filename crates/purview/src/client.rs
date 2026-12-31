@@ -4,6 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, Result};
 use agent_framework_transport::{TokenCredential, Transport, TransportRequest};
 use http::header::{AUTHORIZATION, CONTENT_TYPE, ETAG, IF_NONE_MATCH};
@@ -212,7 +213,9 @@ impl PurviewClient {
             .await
     }
 
+    /// Each piece of work starts here.
     async fn token(&self, tenant_id: Option<&str>) -> Result<String> {
+        mark_feature_used(features::PURVIEW);
         let token = match tenant_id {
             Some(tenant) => self.credential.token_of_tenant(&self.scope, tenant).await,
             None => self.credential.token(&self.scope).await,

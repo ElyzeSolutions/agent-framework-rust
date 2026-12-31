@@ -26,12 +26,10 @@ tests = [
 ]
 
 [[exclude]]
-reason = "Rust has no marks for experimental parts and counts no use of features."
+reason = "Rust has no marks for experimental parts."
 tests = [
   "core/tests/core/test_sessions.py::TestFileHistoryProvider::test_is_marked_experimental",
-  "core/tests/core/test_sessions.py::TestFileSessionStore::test_operations_mark_feature_usage",
   "core/tests/core/test_sessions.py::TestSessionStore::test_is_marked_experimental",
-  "core/tests/core/test_sessions.py::TestSessionStore::test_operations_mark_feature_usage",
 ]
 
 [[exclude]]

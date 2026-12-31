@@ -6,6 +6,7 @@
 mod collection;
 mod definition;
 mod embeddings;
+mod feature_usage;
 mod filters;
 mod history;
 mod null_omission;

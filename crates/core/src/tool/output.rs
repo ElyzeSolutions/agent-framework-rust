@@ -57,7 +57,7 @@ pub(super) fn contents_as_value(contents: &[Content]) -> Value {
 }
 
 /// A content as JSON without the data of the program.
-fn visible_json(content: &Content) -> Value {
+pub(super) fn visible_json(content: &Content) -> Value {
     without_additional_properties(|| Value::Object(content.to_json()))
 }
 

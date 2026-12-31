@@ -867,7 +867,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The agent gets the whole message with its files. Python passes on only the text.
 - The program can keep callers apart. Then each one sees only its own tasks and conversations. The idea comes from the .NET version.
   The pages of a list are made of the tasks of the caller alone. In .NET an empty page with a mark for the next one tells that others
-  have tasks. For a list without a conversation, all pages of the store are read.
+  have tasks. The ready store and each `OwnedTaskStore` read only the tasks of the caller for a list, so its costs do not depend on the
+  tasks of the others. For another store and a list without a conversation, all pages of the store are read.
 - Runs in one conversation with a session store wait for each other, so no run deletes the messages of the other one.
 - A run that the caller cancels, or that nobody reads any more in the mode without tasks, stops the agent. Its session is still saved.
 - A slow reader gets the whole answer, and so does a caller who waits for an answer with many messages. The SDK alone gives an error

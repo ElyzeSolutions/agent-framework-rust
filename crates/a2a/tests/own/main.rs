@@ -23,6 +23,7 @@ mod both;
 mod callers;
 mod client;
 mod hostile;
+mod memory;
 mod sessions;
 mod slow;
 mod stops;

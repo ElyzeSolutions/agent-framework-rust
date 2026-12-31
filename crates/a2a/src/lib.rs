@@ -38,7 +38,7 @@ pub use hosting::{
 #[cfg(feature = "server")]
 pub use serve::{
     A2AExecutor, A2AExecutorBuilder, A2ARequest, A2AServer, A2AServerBuilder, AnswerItem, Answers,
-    ArtifactWriter, EventWriter, IsolatedTaskStore, TaskPlace,
+    ArtifactWriter, EventWriter, IsolatedTaskStore, MemoryTaskStore, OwnedTaskStore, TaskPlace,
 };
 
 /// The key in the metadata of a request that has the forwarded values.

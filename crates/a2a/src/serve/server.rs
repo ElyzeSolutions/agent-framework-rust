@@ -8,15 +8,15 @@ use std::time::{Duration, Instant};
 use a2a::{A2AError, AgentCapabilities, AgentCard, Message, SendMessageRequest, StreamResponse};
 use a2a_server::agent_card::{StaticAgentCard, agent_card_router};
 use a2a_server::{
-    AgentExecutor, DefaultRequestHandler, ExecutorContext, InMemoryTaskStore, ServiceParams,
-    TaskStore, jsonrpc, rest,
+    AgentExecutor, DefaultRequestHandler, ExecutorContext, ServiceParams, TaskStore, jsonrpc, rest,
 };
 use agent_framework_core::BoxFuture;
 use futures_util::stream::BoxStream;
 
 use super::handler::{keeping, reader_of};
 use super::pace::Paces;
-use super::{A2AExecutor, IsolatedTaskStore};
+use super::store::SharedTaskStore;
+use super::{A2AExecutor, IsolatedTaskStore, MemoryTaskStore, OwnedTaskStore};
 
 /// How many tasks that ended the ready store keeps.
 const KEPT_TASKS: usize = 1000;
@@ -108,7 +108,7 @@ pub struct A2AServer(pub(super) Arc<Shared>);
 pub(super) struct Shared {
     pub executor: A2AExecutor,
     pub answers: Answers,
-    store: Arc<dyn TaskStore>,
+    store: SharedTaskStore,
     caller: Option<Arc<Caller>>,
     card: Option<AgentCard>,
     capabilities: AgentCapabilities,
@@ -225,7 +225,7 @@ impl A2AServer {
             runs: Arc::clone(&runs),
             paces: paces.clone(),
         };
-        let store = IsolatedTaskStore::for_caller(Arc::clone(&shared.store), caller.clone());
+        let store = IsolatedTaskStore::for_caller(shared.store.clone(), caller.clone());
         let handler = DefaultRequestHandler::new(executor, store)
             .with_capabilities(shared.capabilities.clone())
             .with_default_input_modes(shared.input_modes.clone());
@@ -275,7 +275,7 @@ impl AgentExecutor for ForCaller {
 pub struct A2AServerBuilder {
     executor: A2AExecutor,
     answers: Answers,
-    store: Option<Arc<dyn TaskStore>>,
+    store: Option<SharedTaskStore>,
     caller: Option<Arc<Caller>>,
     card: Option<AgentCard>,
     capabilities: Option<AgentCapabilities>,
@@ -290,8 +290,17 @@ impl A2AServerBuilder {
     }
 
     /// Where the tasks live. Without this setting they live in memory, and only the last 1000 tasks that ended stay.
+    ///
+    /// With [`isolate_by`](Self::isolate_by), a list without a conversation reads all pages of this store. For a store with many tasks use
+    /// [`owned_task_store`](Self::owned_task_store).
     pub fn task_store(mut self, store: Arc<dyn TaskStore>) -> Self {
-        self.store = Some(store);
+        self.store = Some(SharedTaskStore::Any(store));
+        self
+    }
+
+    /// The same for a store that finds the tasks of one caller by itself.
+    pub fn owned_task_store(mut self, store: Arc<dyn OwnedTaskStore>) -> Self {
+        self.store = Some(SharedTaskStore::Owned(store));
         self
     }
 
@@ -330,7 +339,8 @@ impl A2AServerBuilder {
     #[must_use]
     pub fn build(self) -> A2AServer {
         let store = self.store.unwrap_or_else(|| {
-            Arc::new(InMemoryTaskStore::new().with_terminal_task_limit(KEPT_TASKS))
+            let store = MemoryTaskStore::new().with_ended_limit(KEPT_TASKS);
+            SharedTaskStore::Owned(Arc::new(store))
         });
         let of_card = self.card.as_ref().map(|card| card.capabilities.clone());
         let capabilities = self.capabilities.or(of_card).unwrap_or_default();

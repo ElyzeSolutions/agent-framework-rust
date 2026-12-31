@@ -69,7 +69,7 @@ async fn tools_that_run_at_once_give_one_order_of_events() {
     }
 }
 
-/// The hooks hear of the end of the call. The text of a panic can have a secret, so they get only its name.
+/// The hooks hear of the end of the call. The text of a panic can have a secret, so they get only the name of the error.
 #[tokio::test]
 async fn a_tool_that_panics_has_its_last_event() {
     let guard = Allow::default();
@@ -83,7 +83,7 @@ async fn a_tool_that_panics_has_its_last_event() {
     assert_eq!(events.len(), 1);
     assert_eq!(
         events[0]["tool_result"],
-        json!({"value": "Panic", "is_error": true})
+        json!({"value": "ToolExecution", "is_error": true})
     );
 }
 

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_agent::SessionHistory;
 use agent_framework_core::types::{Error, ErrorKind};
-use agent_framework_core::{Agent, AgentSetup, ChatOptions, History, HistorySetup, Session};
+use agent_framework_core::{AgentSetup, ChatOptions, History, HistorySetup, Session};
 use agent_framework_foundry_hosting::{AgentSource, FoundryServer};
 use agent_framework_foundry_hosting_responses::{
     BackgroundSource, HistorySource, ResponsesHost, ResponsesRequest,

@@ -1,7 +1,5 @@
 //! What a workflow from a definition holds: a server asks for it before two people use it.
 
-use std::sync::Arc;
-
 use agent_framework_agent::AgentTool;
 use agent_framework_core::{Agent as _, StateId};
 use agent_framework_declarative::WorkflowFactory;
@@ -12,8 +10,8 @@ use serde_json::{Value, json};
 fn workflow(agent: &ActingAgent, action: Value) -> Workflow {
     let tool = AgentTool::new(agent.clone()).name("ask").build().unwrap();
     let factory = WorkflowFactory::new()
-        .shared_agent("Brain", Arc::new(agent.clone()))
-        .shared_agent("Other", Arc::new(ActingAgent::saying("ok")))
+        .agent("Brain", agent.clone())
+        .agent("Other", ActingAgent::saying("ok"))
         .tool("ask", tool);
     let definition = json!({"actions": [action]}).to_string();
     factory.workflow_from_yaml(&definition).unwrap()

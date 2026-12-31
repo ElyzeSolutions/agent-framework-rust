@@ -3,7 +3,7 @@
 use agent_framework_core::types::{
     Arguments, Content, ContentKind, Error, ErrorKind, FunctionCall, JsonMap, Message, Result,
 };
-use agent_framework_core::{Agent, OwnState, StateId, Tool, Values};
+use agent_framework_core::{OwnState, StateId, Tool, Values};
 use serde_json::Value;
 use tracing::debug;
 use uuid::Uuid;

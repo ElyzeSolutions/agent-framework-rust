@@ -388,9 +388,7 @@ fn an_agent_of_a_workflow_names_the_keys_of_all_providers() {
     let writer = writer.provider(History::new(SessionHistory::with_id("inner notes")));
     let writer: Arc<dyn Agent> = Arc::new(writer.build().unwrap());
     let workflow = WorkflowBuilder::new(&writer).build().unwrap();
-    let agent = workflow
-        .as_agent()
-        .shared_provider(Arc::new(Memory("memory")));
+    let agent = workflow.as_agent().provider(Memory("memory"));
     let agent = agent.provider(History::new(SessionHistory::with_id("notes")));
     let agent = agent.build().unwrap();
     for key in ["memory", "inner memory"] {

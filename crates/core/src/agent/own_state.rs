@@ -76,6 +76,6 @@ impl fmt::Debug for Owner {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Owner")
             .field("is_claimed", &self.name.get().is_some())
-            .finish()
+            .finish_non_exhaustive()
     }
 }

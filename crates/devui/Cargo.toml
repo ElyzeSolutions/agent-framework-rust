@@ -7,6 +7,12 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-devui"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "devui", "workflow"]
+categories = ["artificial-intelligence", "development-tools::debugging"]
+# As in the workspace, and the web files.
+include = ["/src/**", "/ui/**", "/README.md", "/LICENSE", "/NOTICE", "/licenses/**"]
 
 [lib]
 name = "agent_framework_devui"

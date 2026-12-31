@@ -126,8 +126,13 @@ A feature with the name `hosting-openai` gives the module `agent_framework::host
 | `hosting-openai` | Agents behind the APIs of OpenAI. |
 | `hosting-mcp` | Agents as tools of an MCP server. |
 | `hosting-telegram` | Agents as a bot of Telegram. |
+| `foundry-hosting` | The server for agents that Microsoft Foundry hosts. |
+| `foundry-hosting-responses` | The Responses protocol for hosted agents of Microsoft Foundry. |
+| `foundry-hosting-invocations` | The Invocations protocol for hosted agents of Microsoft Foundry. |
+| `foundry-hosting-a2a` | The A2A protocol for hosted agents of Microsoft Foundry. |
 | `ag-ui` | Agents for a user interface, over the AG-UI protocol. |
 | `chatkit` | Agents behind the chat window of OpenAI ChatKit. |
+| `devui` | A screen for developers: run agents and workflows on your own computer. |
 
 **Safety and quality**
 

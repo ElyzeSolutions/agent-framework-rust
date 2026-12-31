@@ -73,7 +73,7 @@ fn each_package_has_what_crates_io_shows() {
             "repository.workspace = true\n",
             "rust-version.workspace = true\n",
             "license.workspace = true\n",
-            "include.workspace = true\n",
+            "include",
         ] {
             let line = format!("\n{line}");
             assert!(package.manifest.contains(&line), "{name} has no{line}");

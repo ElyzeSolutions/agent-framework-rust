@@ -25,7 +25,9 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_agent::Providers;
-use agent_framework_core::{Agent, AgentInfo, AgentStream, OwnState, RunRequest, StateId};
+use agent_framework_core::{
+    Agent, AgentInfo, AgentSetup, AgentStream, ChatOptions, OwnState, RunRequest, StateId, Tool,
+};
 
 pub use build::WorkflowAgentBuilder;
 use host::Hosted;
@@ -97,6 +99,16 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
         self.with_inner(own, |agent| agent.provider_keys())
     }
 
+    /// The approvals of the agents inside. The workflow keeps its own questions in its state.
+    fn approval_keys(&self) -> Vec<String> {
+        self.with_inner(std::iter::empty(), |agent| agent.approval_keys())
+    }
+
+    /// The handles of the services of the agents inside.
+    fn session_keys(&self) -> Vec<String> {
+        self.with_inner(std::iter::empty(), |agent| agent.session_keys())
+    }
+
     fn history_keys(&self) -> Vec<String> {
         let own = self.0.providers.histories();
         let own = own.map(|history| history.store.id().to_owned());
@@ -109,8 +121,32 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
         all
     }
 
+    fn keeps_state(&self) -> bool {
+        true
+    }
+
     fn own_state(&self) -> Option<&dyn OwnState> {
         Some(self.workflow())
+    }
+
+    /// Nothing. Each agent inside has its own tools, and which of them run is known only in a run.
+    fn tools(&self) -> Vec<Tool> {
+        Vec::new()
+    }
+
+    /// False. The middleware of a request has no place between the agents inside.
+    fn runs_middleware(&self) -> bool {
+        false
+    }
+
+    /// Nothing. The agents inside can keep their messages in different places.
+    fn setup(&self) -> Option<AgentSetup> {
+        None
+    }
+
+    /// Not known, for the same reason as [`setup`](Agent::setup).
+    fn service_keeps(&self, _: &ChatOptions) -> Option<bool> {
+        None
     }
 }
 

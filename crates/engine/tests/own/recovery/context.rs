@@ -1,12 +1,14 @@
 //! What context providers gave a run that saves after each model call. In Python only the first model call has it.
 
+use std::sync::Arc;
+
 use agent_framework_core::types::{Message, Result};
 use agent_framework_core::{
     BoxFuture, ContextProvider, History, SaveContext, Session, ToolCall, Turn, from_fn,
 };
 use agent_framework_engine::SaveGate;
 use agent_framework_testkit::{
-    FakeClient, Logs, SessionLog, TestAgent, answer, describe, saved_history, say,
+    FakeClient, Inbox, Logs, SessionLog, TestAgent, answer, describe, saved_history, say,
 };
 
 use super::{Strict, call, gives};
@@ -97,6 +99,44 @@ async fn a_saved_context_is_not_sent_or_saved_two_times() {
     let sent = describe(client.requests()[2].messages.visible());
     assert_eq!(sent, LAST_REQUEST[2..]);
     assert_eq!(describe(&saved_history(&session))[..6], LAST_REQUEST[2..]);
+}
+
+/// The person said the words of the note in an earlier turn, and says them again while the run works. That is another message.
+#[tokio::test]
+async fn an_equal_message_of_the_person_does_not_take_the_place_of_the_context() {
+    let client = model();
+    let mut agent = TestAgent::with_history(&client, &[gives("lookup", "found")])
+        .provider(Memory)
+        .provider(Strict)
+        .each_call();
+    let inbox = Inbox::new();
+    agent.late_messages = Some(Arc::new(inbox.clone()));
+    let session = Session::new();
+    let messages = [Message::user("a note"), Message::assistant("earlier")];
+    let log = serde_json::json!({ "messages": messages });
+    session.set(agent_framework_core::keys::HISTORY, log);
+    let agent = agent.tool(from_fn(move |call: &mut ToolCall, next| {
+        if call.context.call_id == "1" {
+            inbox.put("a", Message::user("a note"));
+            inbox.put("b", Message::user("go"));
+        }
+        Box::pin(async move { next.run(call).await })
+    }));
+    agent.run(&session, ["go"], false).await.end.unwrap();
+    let last = client.requests().pop().unwrap();
+    let expected = [
+        "user:text:a note",
+        "assistant:text:earlier",
+        "user:text:a note",
+        "user:text:go",
+        "assistant:function_call:1",
+        "tool:function_result:1",
+        "user:text:a note",
+        "user:text:go",
+        "assistant:function_call:2",
+        "tool:function_result:2",
+    ];
+    assert_eq!(describe(last.messages.visible()), expected);
 }
 
 /// A failed run left results of a call that the history has. The context must not go between the call and its result.

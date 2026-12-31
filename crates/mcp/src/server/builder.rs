@@ -14,6 +14,7 @@ use super::pool::Pool;
 use super::settings::{Settings, ToolsFor};
 use super::{Core, McpServer, OnDemand};
 use crate::credentials::Credentials;
+use crate::elicitation::Elicitation;
 use crate::error::wrong_setting;
 use crate::link::{McpConnector, McpLink};
 use crate::sdk::{ConfigureHttp, HttpConnector, ProcessConnector};
@@ -237,6 +238,12 @@ impl McpServerBuilder {
         self
     }
 
+    /// Lets the server ask the person something: the fields of a form, or to open an address. Without it the server gets a no.
+    pub fn elicitation(mut self, elicitation: Elicitation) -> Self {
+        self.settings.elicitation = Some(elicitation);
+        self
+    }
+
     /// The model loads the tools that it needs. This is for a server with many tools.
     pub fn on_demand(mut self, settings: OnDemand) -> Self {
         self.settings.on_demand = Some(settings);
@@ -361,6 +368,12 @@ impl McpServerBuilder {
             tracing::warn!(
                 server = settings.name,
                 "sampling options are ignored for a caller-owned connection"
+            );
+        }
+        if has_given_link && settings.elicitation.take().is_some() {
+            tracing::warn!(
+                server = settings.name,
+                "elicitation options are ignored for a caller-owned connection"
             );
         }
         let connector: Arc<dyn McpConnector> = match self.source {

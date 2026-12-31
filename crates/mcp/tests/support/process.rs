@@ -30,6 +30,16 @@ while read -r line; do
           *) GREETING='no answer of a model' ;;
         esac
       fi
+      if [ "$2" = asks-person ] || [ "$2" = takes-back ]; then
+        printf '%s\n' '{"jsonrpc":"2.0","id":"ask-1","method":"elicitation/create","params":{"mode":"form","message":"Which city?","requestedSchema":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}}'
+        if [ "$2" = takes-back ]; then
+          sleep 1
+          printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"ask-1"}}'
+        else
+          read -r reply
+          GREETING=$(printf '%s' "$reply" | tr -d '"')
+        fi
+      fi
       answer "\"result\":{\"resultType\":\"complete\",\"content\":[{\"type\":\"text\",\"text\":\"${GREETING:-Hello!}\"}],\"isError\":false}" ;;
     *) [ -z "$id" ] || unknown ;;
   esac

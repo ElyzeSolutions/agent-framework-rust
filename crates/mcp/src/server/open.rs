@@ -8,7 +8,9 @@ use tracing::Instrument as _;
 
 use super::Core;
 use super::connection::{Connection, Host, LineLimit, Open};
+use super::pauses::Pauses;
 use crate::McpError;
+use crate::elicitation::{Elicitation, Elicitor};
 use crate::link::{LinkSetup, McpHost, McpRequest, Target, in_time};
 use crate::sampling::Sampler;
 use crate::trace::Subject;
@@ -110,6 +112,8 @@ impl Core {
             core: Arc::downgrade(self),
             connection: Arc::downgrade(connection),
             sampler: Sampler::new(&self.settings.name, self.settings.sampling.clone()),
+            elicitor: Elicitor::new(&self.settings.name, self.settings.elicitation.clone()),
+            pauses: Pauses::default(),
             server: self.settings.name.clone(),
             is_over: AtomicBool::new(false),
             lines: LineLimit::default(),
@@ -119,6 +123,12 @@ impl Core {
             host: shared,
             headers: connection.headers.clone(),
             offers_sampling: self.settings.sampling.is_some(),
+            offers_forms: self.settings.elicitation.is_some(),
+            offers_addresses: self
+                .settings
+                .elicitation
+                .as_ref()
+                .is_some_and(Elicitation::takes_addresses),
             offers_tasks: self.settings.tasks.is_some(),
             max_response_bytes: self.settings.max_response_bytes.get(),
             log_level: self.settings.log_level.clone(),

@@ -1,6 +1,6 @@
 # agent-framework-rust-mcp
 
-Tools, prompts, skills and sampling of servers of the Model Context Protocol, over HTTP and as child processes.
+Tools, prompts, skills, sampling and questions of servers of the Model Context Protocol, over HTTP and as child processes.
 
 ```rust,no_run
 use agent_framework_core::types::Result;

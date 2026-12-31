@@ -2,14 +2,20 @@
 
 use std::sync::Arc;
 
+use agent_framework_core::BoxFuture;
+use agent_framework_core::types::JsonMap;
 use rmcp::model::{
-    ClientCapabilities, ClientConfig, ErrorCode, ErrorData, Implementation, SamplingCapability,
-    TASKS_EXTENSION_ID,
+    ClientCapabilities, ClientConfig, ElicitRequestParams, ElicitResult, ElicitationCapability,
+    ErrorCode, ErrorData, FormElicitationCapability, Implementation, SamplingCapability,
+    TASKS_EXTENSION_ID, UrlElicitationCapability,
 };
 use rmcp::service::{NotificationContext, RequestContext};
 use rmcp::{ClientHandler, RoleClient};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use super::json;
 use crate::McpError;
 use crate::link::{LinkSetup, McpHost, Notice};
 
@@ -29,6 +35,12 @@ impl HostHandler {
             let mut sampling = SamplingCapability::default();
             sampling.tools = Some(serde_json::Map::new());
             capabilities.sampling = Some(sampling);
+        }
+        if setup.offers_forms || setup.offers_addresses {
+            let mut modes = ElicitationCapability::new();
+            modes.form = setup.offers_forms.then(FormElicitationCapability::new);
+            modes.url = setup.offers_addresses.then(UrlElicitationCapability::new);
+            capabilities.elicitation = Some(modes);
         }
         let program = Implementation::new("agent-framework-rust", env!("CARGO_PKG_VERSION"));
         Self {
@@ -52,6 +64,21 @@ fn to_sdk_error(error: McpError) -> ErrorData {
     }
 }
 
+/// Gives the question to our host as JSON, and its answer back. When the server takes the question back, the work for it stops.
+async fn answer<'a, T: DeserializeOwned>(
+    params: impl Serialize,
+    context: &RequestContext<RoleClient>,
+    ask: impl FnOnce(JsonMap) -> BoxFuture<'a, Result<JsonMap, McpError>>,
+) -> Result<T, ErrorData> {
+    let internal = |text: String| ErrorData::internal_error(text, None);
+    let request = json(params).map_err(|error| internal(error.to_string()))?;
+    let answer = tokio::select! {
+        answer = ask(request) => answer.map_err(to_sdk_error)?,
+        () = context.ct.cancelled() => return Err(internal("The question was taken back.".into())),
+    };
+    serde_json::from_value(Value::Object(answer)).map_err(|error| internal(error.to_string()))
+}
+
 #[expect(
     deprecated,
     reason = "servers with an older protocol use sampling and logging"
@@ -60,18 +87,17 @@ impl ClientHandler for HostHandler {
     async fn create_message(
         &self,
         params: rmcp::model::CreateMessageRequestParams,
-        _context: RequestContext<RoleClient>,
+        context: RequestContext<RoleClient>,
     ) -> Result<rmcp::model::CreateMessageResult, ErrorData> {
-        let internal =
-            |error: serde_json::Error| ErrorData::internal_error(error.to_string(), None);
-        let Value::Object(request) = serde_json::to_value(params).map_err(internal)? else {
-            return Err(ErrorData::internal_error(
-                "The request has no fields.",
-                None,
-            ));
-        };
-        let answer = self.host.sample(request).await.map_err(to_sdk_error)?;
-        serde_json::from_value(Value::Object(answer)).map_err(internal)
+        answer(params, &context, |request| self.host.sample(request)).await
+    }
+
+    async fn create_elicitation(
+        &self,
+        params: ElicitRequestParams,
+        context: RequestContext<RoleClient>,
+    ) -> Result<ElicitResult, ErrorData> {
+        answer(params, &context, |request| self.host.elicit(request)).await
     }
 
     async fn on_logging_message(

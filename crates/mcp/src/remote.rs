@@ -6,8 +6,9 @@ use agent_framework_core::canonical_schema;
 use agent_framework_core::types::JsonMap;
 use serde_json::{Value, json};
 
+use crate::McpError;
 use crate::names::Names;
-use crate::output_schema::OutputSchema;
+use crate::schema_check::{Mismatch, SchemaCheck};
 
 /// Whether something of a server is a tool or a prompt. For the model both are tools.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -26,7 +27,8 @@ pub struct RemoteTool {
     pub(crate) description: String,
     pub(crate) schema: Value,
     pub(crate) definition: JsonMap,
-    pub(crate) output: OutputSchema,
+    /// For the schema of its results.
+    pub(crate) output: SchemaCheck,
 }
 
 impl RemoteTool {
@@ -63,7 +65,7 @@ impl RemoteTool {
             description: description.unwrap_or_default().to_owned(),
             schema: canonical_schema(schema),
             definition,
-            output: OutputSchema::default(),
+            output: SchemaCheck::default(),
         })
     }
 
@@ -122,6 +124,30 @@ impl RemoteTool {
             .get("execution")
             .and_then(|execution| execution.get("taskSupport"));
         support.and_then(Value::as_str) == Some("required")
+    }
+
+    /// Checks the structured result of a call that worked against the schema that the server gave for it.
+    pub(crate) async fn check_result(&self, result: &JsonMap) -> Result<(), McpError> {
+        let schema = self.definition.get("outputSchema");
+        let Some(schema) = schema.filter(|schema| !schema.is_null()) else {
+            return Ok(());
+        };
+        let tool = self.remote_name();
+        // `null` is a result, and nothing is none.
+        let Some(structured) = result.get("structuredContent") else {
+            return Err(McpError::Other(format!(
+                "Tool {tool} has an output schema but did not return structured content"
+            )));
+        };
+        let checked = self.output.check(schema, structured.clone()).await;
+        checked.map_err(|problem| {
+            McpError::Other(match problem {
+                Mismatch::Schema(error) => format!("Invalid schema for tool {tool}: {error}"),
+                problem => {
+                    format!("Invalid structured content returned by tool {tool} {problem}")
+                }
+            })
+        })
     }
 
     /// True when an argument with this name is in the schema.

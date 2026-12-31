@@ -13,6 +13,7 @@ use super::open::failed;
 use super::settings::{Settings, ToolsFor};
 use crate::arguments::META;
 use crate::link::{McpRequest, NamedRequest, in_time};
+use crate::questions::Asker;
 use crate::result::{
     Budget, HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, label_of, limit_text,
     prompt_text, take_host_properties, tool_contents,
@@ -135,11 +136,13 @@ impl Core {
                 answers: None,
             };
             let request = McpRequest::CallTool(request);
-            let result = self.send_twice(&connection, &request, "tool", name).await?;
+            let result = self
+                .send_twice(&connection, &request, "tool", name, values)
+                .await?;
             // The newest list says what a result must be, also for a run that has the tool from an older one.
             let now = connection.catalog().find(RemoteKind::Tool, name);
             if let Some(remote) = now.as_deref().or(remote).filter(|_| !is_failure(&result)) {
-                let check = remote.output.check(name, &remote.definition, &result);
+                let check = remote.check_result(&result);
                 in_time(self.settings.request_timeout, check)
                     .await
                     .map_err(|cause| self.failed("tool", name, cause))?;
@@ -222,7 +225,8 @@ impl Core {
                 meta: None,
                 answers: None,
             });
-            self.send_twice(&connection, &request, "prompt", name).await
+            self.send_twice(&connection, &request, "prompt", name, values)
+                .await
         };
         let result = self.traced(&span, call).await?;
         let text = match &self.settings.parse_prompt {
@@ -268,7 +272,8 @@ impl Core {
         let span = self.trace.span(request.method(), Subject::Nothing);
         let call = async {
             let connection = self.connection(values).await?;
-            self.send_twice(&connection, request, noun, name).await
+            self.send_twice(&connection, request, noun, name, values)
+                .await
         };
         self.traced(&span, call).await
     }
@@ -288,11 +293,12 @@ impl Core {
         request: &McpRequest,
         noun: &str,
         name: &str,
+        values: &Values,
     ) -> Result<JsonMap> {
         let closes = connection.closes();
         let open = self.open(connection).await?;
         self.reload_old_lists(connection, &open);
-        match self.send_once(&open, request, noun, name).await {
+        match self.send_once(&open, request, noun, name, values).await {
             Ok(result) => return Ok(result),
             Err(Failure::Final(error)) => return Err(error),
             Err(Failure::NotSent(cause)) => {
@@ -302,7 +308,7 @@ impl Core {
             }
         }
         let open = self.open(connection).await?;
-        let result = match self.send_once(&open, request, noun, name).await {
+        let result = match self.send_once(&open, request, noun, name, values).await {
             Ok(result) => Ok(result),
             Err(Failure::Final(error)) => Err(error),
             Err(Failure::NotSent(cause)) => return Err(lost(noun, name, cause)),
@@ -318,8 +324,9 @@ impl Core {
         request: &McpRequest,
         noun: &str,
         name: &str,
+        values: &Values,
     ) -> Result<JsonMap, Failure> {
-        let result = self.send_and_follow(open, request).await;
+        let result = self.send_and_follow(open, request, values).await;
         result.map_err(|cause| match cause {
             McpError::Closed => Failure::NotSent(cause),
             // The server can have done the work. Only the program knows whether a second call is safe.
@@ -346,10 +353,15 @@ impl Core {
         &self,
         open: &Arc<Open>,
         request: &McpRequest,
+        values: &Values,
     ) -> Result<JsonMap, McpError> {
         let _in_use = open.in_use.read().await;
-        let limit = self.settings.request_timeout;
-        let result = questions::request(&*open.link, &*open.host, request.clone(), limit).await?;
+        let asker = Asker {
+            host: &open.host,
+            values,
+            limit: self.settings.request_timeout,
+        };
+        let result = questions::request(&*open.link, asker, request.clone()).await?;
         if !tasks::is_task(&result) {
             return Ok(result);
         }
@@ -357,7 +369,7 @@ impl Core {
             let text = "The server started a task that this client did not offer or cannot follow";
             return Err(McpError::Other(text.into()));
         };
-        let end = tasks::follow(&open.link, &*open.host, options, &result, id, limit).await;
+        let end = tasks::follow(&open.link, asker, options, &result, id).await;
         end.map_err(McpError::after_start)
     }
 }

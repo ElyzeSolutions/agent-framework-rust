@@ -15,7 +15,7 @@ use http::HeaderMap;
 
 pub use request::{Answers, McpRequest, NamedRequest};
 
-use crate::McpError;
+use crate::{McpError, elicitation};
 
 /// Makes connections to one server.
 pub trait McpConnector: Send + Sync {
@@ -87,6 +87,13 @@ pub trait McpHost: Send + Sync {
         self.sample(request)
     }
 
+    /// Brings a question of the server to the person. Both sides are JSON of the protocol. The error is for the server.
+    ///
+    /// A host without this method declines.
+    fn elicit(&self, _request: JsonMap) -> BoxFuture<'_, Result<JsonMap, McpError>> {
+        Box::pin(std::future::ready(Ok(elicitation::result("decline"))))
+    }
+
     /// Takes a notice. It must not wait.
     fn notice(&self, notice: Notice);
 }
@@ -116,6 +123,10 @@ pub enum Target {
 /// What a new connection needs.
 #[derive(Clone)]
 #[non_exhaustive]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each one is an offer of its own that the server hears or not"
+)]
 pub struct LinkSetup {
     /// Answers requests of the server and takes its notices.
     pub host: Arc<dyn McpHost>,
@@ -123,6 +134,10 @@ pub struct LinkSetup {
     pub headers: SharedHeaders,
     /// The program answers requests for messages of a model.
     pub offers_sampling: bool,
+    /// The program shows a person the form of a server.
+    pub offers_forms: bool,
+    /// The program shows a person the address of a server.
+    pub offers_addresses: bool,
     /// The program can follow long calls that the server runs as a task.
     pub offers_tasks: bool,
     /// The most bytes of one answer.
@@ -139,6 +154,8 @@ impl LinkSetup {
             host,
             headers: SharedHeaders::default(),
             offers_sampling: false,
+            offers_forms: false,
+            offers_addresses: false,
             offers_tasks: false,
             max_response_bytes: 16 * 1024 * 1024,
             log_level: None,

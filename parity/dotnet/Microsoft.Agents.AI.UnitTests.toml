@@ -591,6 +591,11 @@ new = [
   "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::ProvideAIContextAsync_InjectsEmptyTodoMessageAsync",
   # harness: the list message shows [done] or [open], the title and the description, and the next run shows the changed list.
   "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::ProvideAIContextAsync_InjectsTodoListMessageAsync",
+  # harness: the program can switch the message with the todo list off, or write it itself from a copy of the list. A change of the copy changes nothing.
+  "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::ProvideAIContextAsync_SuppressTodoListMessage_NoMessageInjectedAsync",
+  "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::ProvideAIContextAsync_CustomTodoListMessageBuilder_UsesCustomFormatterAsync",
+  "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::ProvideAIContextAsync_SuppressWinsOverBuilder_NoMessageInjectedAsync",
+  "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::ProvideAIContextAsync_BuilderReceivesSnapshot_MutationDoesNotAffectStateAsync",
   # harness: the default instructions of the todo list are sent to the model.
   "Harness/Todo/TodoProviderTests.cs::TodoProviderTests::Options_Null_UsesDefaultInstructionsAsync",
   # harness: own instructions replace the default instructions of the todo list completely.

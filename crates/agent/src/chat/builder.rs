@@ -36,6 +36,7 @@ pub(super) struct Settings {
     pub(super) middleware: MiddlewareSet,
     pub(super) compaction: Compaction,
     pub(super) saves_each_call: bool,
+    pub(super) saves_stopped_runs: bool,
     pub(super) records_tools: bool,
     pub(super) session_keys: Vec<String>,
     pub(super) additional_properties: JsonMap,
@@ -178,6 +179,26 @@ impl ChatAgentBuilder {
     /// service has, except when the service keeps this run too.
     pub fn save_each_call(mut self, is_on: bool) -> Self {
         self.settings.saves_each_call = is_on;
+        self
+    }
+
+    /// Keeps the question and the half answer when a person stops a run, or when the reader drops its stream. Without it, only the
+    /// results of tools stay, and a run that had none leaves nothing. One run can choose it with
+    /// [`SaveStoppedRuns`](crate::SaveStoppedRuns).
+    ///
+    /// - After a stop, the history has them when the run ends with its error `Cancelled`. After a drop the session has them, and the
+    ///   next run gives them to the model and to the history.
+    /// - Each message of the half answer has the property [`STOPPED_ANSWER`](crate::STOPPED_ANSWER).
+    /// - Each call gets a result, so the next request is valid. A call whose arguments are not complete goes away, and so does a
+    ///   reasoning without its signature.
+    /// - The same question again is a new question.
+    /// - When a middleware closed the [`SaveGate`](agent_framework_engine::SaveGate) of the run, only the question stays: nobody allowed
+    ///   the answer yet.
+    ///
+    /// It does nothing for a run without a session, for a conversation that the service keeps, and for an answer that the caller can
+    /// continue with a token. A run that fails with an error also stays as it is: the caller can send the same input again.
+    pub fn save_stopped_runs(mut self, is_on: bool) -> Self {
+        self.settings.saves_stopped_runs = is_on;
         self
     }
 

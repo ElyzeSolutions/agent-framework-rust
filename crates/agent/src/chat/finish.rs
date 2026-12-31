@@ -3,15 +3,23 @@
 use std::sync::{Arc, OnceLock};
 
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Message, Raw, Result, Role};
-use agent_framework_core::{AgentInfo, AgentStream, BoxFuture, RunLease, StreamWatch, Turn};
-use agent_framework_engine::{LoopAnswer, LoopStream, SaveGate, run_saved};
+use agent_framework_core::{AgentInfo, AgentStream, BoxFuture, StopToken, StreamWatch, Turn};
+use agent_framework_engine::{
+    LoopAnswer, LoopStream, SaveGate, StoppedRun, is_stopped_by_person, run_saved,
+};
 
 use super::each_call::Histories;
 use super::record::{ToolRecord, with_last_update};
+use super::stopped::{Lease, Unsaved};
 use crate::{HistoryMode, Providers, RunEnd};
 
 /// The author of a message when the agent has no name.
 const UNNAMED: &str = "UnnamedAgent";
+
+/// The name on the messages of the agent.
+pub(super) fn author_of(agent: &AgentInfo) -> &str {
+    agent.name.as_deref().unwrap_or(UNNAMED)
+}
 
 /// Why the run ended: with an answer, at a limit, or because it waits for somebody.
 ///
@@ -43,7 +51,11 @@ pub(super) struct Save {
     /// A middleware holds the saves back until it allowed the answer.
     pub(super) gate: Option<SaveGate>,
     /// The session is free again after the save.
-    pub(super) lease: Option<RunLease>,
+    pub(super) lease: Lease,
+    /// Gets what must stay when the run ends too early.
+    pub(super) stopped: Option<StoppedRun>,
+    /// The token of the run.
+    pub(super) stop: StopToken,
 }
 
 impl Finish {
@@ -107,7 +119,7 @@ fn answer_of(agent: &AgentInfo, answer: LoopAnswer) -> AgentResponse {
 }
 
 fn name_authors(agent: &AgentInfo, messages: &mut [Message]) {
-    let name = agent.name.as_deref().unwrap_or(UNNAMED);
+    let name = author_of(agent);
     for message in messages {
         // A message that a person wrote while the agent worked stays the one of the person.
         if message.role != Role::USER && message.author_name.is_none() {
@@ -131,6 +143,10 @@ impl StreamWatch<AgentResponseUpdate, AgentResponse> for SaveAtEnd {
         Box::pin(async move {
             match (end, save) {
                 (Ok(answer), Some(save)) => save.after_run(answer, compacted).await,
+                (end @ Err(_), Some(save)) if is_stopped_by_person(&save.stop) => {
+                    save.after_stop().await;
+                    end
+                }
                 // After an error nothing is saved, so the caller can send the same input again. The session is free now.
                 (end, _) => end,
             }
@@ -153,10 +169,22 @@ impl Save {
             end,
             gate,
             lease,
+            stopped,
+            stop: _,
         } = self;
         let shown = compacted.map(|messages| std::mem::replace(&mut answer.messages, messages));
         let turn = Arc::new(turn.finish(answer));
         let saved = Arc::clone(&turn);
+        // A run that still waits for other answers of a person did not call the model, so nobody saved its input.
+        let is_paused = run_end(&turn.answer) == Some(agent_framework_engine::RunEnd::Paused);
+        let is_unsaved = calls.is_some_and(|calls| !calls.has_saved());
+        let mode = if is_paused && is_unsaved {
+            HistoryMode::AtEnd
+        } else {
+            mode
+        };
+        let is_open = gate.is_none() && mode == HistoryMode::AtEnd;
+        let unsaved = Unsaved::new(stopped.filter(|_| is_open), &turn);
         let work = async move {
             // A history has these messages now, so the session need not keep their results for a next try.
             let input_saved = || {
@@ -164,21 +192,15 @@ impl Save {
                 let messages = context.chain(&saved.input).chain(&saved.answer.messages);
                 run_saved(&saved.session, messages)
             };
-            // A run that still waits for other answers of a person did not call the model, so nobody saved its input.
-            let is_paused = run_end(&saved.answer) == Some(agent_framework_engine::RunEnd::Paused);
-            let is_unsaved = calls.is_some_and(|calls| !calls.has_saved());
-            let mode = if is_paused && is_unsaved {
-                HistoryMode::AtEnd
-            } else {
-                mode
-            };
             providers.after_run(&saved, mode, end, &input_saved).await?;
             run_saved(&saved.session, [])
         };
-        match gate {
-            Some(gate) => gate.save(work).await?,
-            None => work.await?,
-        }
+        let done = match gate {
+            Some(gate) => gate.save(work).await,
+            None => work.await,
+        };
+        unsaved.end();
+        done?;
         // Also when the saves still wait: the middleware that holds them can start the run again.
         drop(lease);
         let mut answer =

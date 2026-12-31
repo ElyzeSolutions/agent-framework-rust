@@ -48,7 +48,8 @@ pub use contents::answer_to;
 pub use injection::{SessionInbox, enqueue_messages, pending_messages};
 pub use recovery::{
     CallHistory, HeldSaves, LOCAL_HISTORY_CONVERSATION, NamedMessages, RequestKeys, RunInput,
-    SaveEachCall, SaveGate, SavedCall, run_saved,
+    STOPPED_ANSWER, SaveEachCall, SaveGate, SavedCall, StoppedRun, is_stopped_by_person, run_saved,
+    stopped_messages,
 };
 pub use request::{HistoryOwner, LoopAnswer, LoopRequest, LoopStream, RunEnd, RunSession};
 pub use tool_loop::ToolLoop;

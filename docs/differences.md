@@ -346,8 +346,19 @@ This file lists what this version does in another way on purpose.
 - A run that its caller left saves no history: no half text, and no call without a result, which the service would refuse in each later
   turn. Finished results, and a note for each tool that was stopped, wait in the session. The next run sends them, and the same
   question again is not doubled. In Python the history has the half text or nothing, depending on the moment.
-- When no tool had started, the session has nothing of this run, also not the question. A program that wants to keep the half text has to
-  save it itself.
+- When no tool had started, the session has nothing of this run, also not the question.
+- `ChatAgentBuilder::save_stopped_runs`, or the value `SaveStoppedRuns` for one run, keeps the question and the half answer. Python does
+  not have it. It is off, unless the program asks for it. .NET has it as `PersistPartialMessagesOnCancellation`, and the mark on the
+  messages has the same name. These points differ from .NET:
+  - It also works when the reader drops the stream, and for a run without a stream (then only the question and the finished rounds
+    exist). After a drop, the session has the messages, and the next run writes them to the history.
+  - An open call stays, and gets a result that says if its tool had started. .NET removes the call, so the model does not know that a
+    tool can have had an effect.
+  - A call without the end of its arguments, a reasoning without its signature, and an empty message go away. A service refuses them.
+  - When the save fails, the next run saves the messages.
+  - When a middleware refused the answer or tried again, nothing of that answer stays. With a closed `SaveGate`, only the question
+    stays. Without a gate, the session gets the text of the model as it came, also when a middleware had not shown it yet.
+  - A stop while an agent middleware works before the run keeps nothing, because nobody has allowed the question yet.
 - What a failed run left goes to the service as history does: without the item ids of the older answer.
 
 **History**

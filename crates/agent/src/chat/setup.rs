@@ -3,24 +3,25 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use agent_framework_core::types::{Error, Result};
+use agent_framework_core::types::{Error, Message, Result};
 use agent_framework_core::{
     Agent as _, ChatOptions, Delivery, MessageSource, MiddlewareSet, RecordTools, RunRequest,
-    Session, Tool, Turn, Values, join_tools,
+    Session, StopToken, Tool, Turn, Values, join_tools,
 };
 use agent_framework_engine::{
-    HistoryOwner, LoopRequest, RunSession, SaveEachCall, SaveGate, SessionInbox,
+    LoopRequest, RunSession, SaveEachCall, SaveGate, SessionInbox, StoppedRun,
 };
 
 use super::ChatAgent;
 use super::builder::take_tool_values;
 use super::conversation::Conversation;
 use super::each_call::Histories;
-use super::finish::{Finish, Save};
+use super::finish::{Finish, Save, author_of};
 use super::input;
 use super::record::ToolRecord;
 use super::source::Sources;
-use crate::{ForRun, HistoryMode, RunEnd};
+use super::stopped::{LastTry, Lease, Question, SaveStoppedRuns};
+use crate::{ForRun, HistoryMode, Providers, RunEnd};
 
 /// The keys of the session that belong to the agent that runs. A tool finds it in the values of the run.
 ///
@@ -66,13 +67,15 @@ pub(super) fn approval_keys(middleware: &MiddlewareSet) -> Vec<String> {
 pub(super) async fn prepare(
     agent: &ChatAgent,
     mut request: RunRequest,
+    last: &LastTry,
 ) -> Result<(LoopRequest, Finish)> {
     let settings = &agent.0.settings;
     let lease = request.session.as_ref().map(Session::begin_run);
-    let lease = lease.transpose()?;
+    let mut lease = Lease::new(lease.transpose()?);
     // The end of the run says it to this run only. A tool of the run can start other agents.
     let end = request.values.typed_mut().remove::<RunEnd>();
     let gate = request.values.typed_mut().remove::<SaveGate>();
+    let saves_stopped = request.values.typed_mut().remove::<SaveStoppedRuns>();
     let is_asked = request.values.typed_mut().remove::<RecordTools>().is_some();
     add_tool_values(agent, &mut request);
     let mut merged = settings.options.merge(&request.options);
@@ -83,19 +86,21 @@ pub(super) async fn prepare(
         continues: conversation.continues,
         service_keeps: conversation.service_keeps,
     });
-    let session = match &request.session {
-        Some(session) => RunSession::Caller(session.clone()),
-        None if providers.is_empty() => RunSession::None,
-        None => RunSession::Private(Session::new()),
-    };
+    let session = run_session(request.session.as_ref(), &providers);
     let saves_each_call = settings.saves_each_call && providers.histories().next().is_some();
     let mode = history_mode(saves_each_call, conversation)?;
     let mut start = input::read(session.get(), std::mem::take(&mut request.input))?;
 
+    let is_wanted = saves_stopped.map_or(settings.saves_stopped_runs, |wish| wish.0);
+    let can_get_lost = !conversation.service_keeps && !conversation.continues;
+    let stopped = (is_wanted && can_get_lost && !is_in_background(&merged))
+        .then(|| stopped_run(agent, gate.is_some(), &request.stop));
+    // Declared behind the lease, so it is dropped before it.
+    let question = keep_question(stopped.as_ref(), &session, &start.new, last, &mut lease);
+
     let mut turn = new_turn(agent, &session, &request);
-    turn.options
-        .conversation_id
-        .clone_from(&merged.conversation_id);
+    let conversation_id = merged.conversation_id.clone();
+    turn.options.conversation_id = conversation_id;
     turn.input.clone_from(&start.new);
     providers.before_run(&mut turn, mode).await?;
     let messages = input::conversation(&providers, &mut turn, &mut start);
@@ -119,10 +124,7 @@ pub(super) async fn prepare(
         .then(|| Arc::new(Histories::new(providers.clone())));
     if let Some(calls) = calls.clone() {
         let own = SaveEachCall::new(calls, turn.session.clone(), conversation.service_keeps);
-        middleware = middleware.with_chat(match &gate {
-            Some(gate) => own.with_gate(gate.clone()),
-            None => own,
-        });
+        middleware = middleware.with_chat(with_gate(own, gate.as_ref()));
     }
     middleware.extend(turn.take_middleware());
     let record = (settings.records_tools || is_asked).then(ToolRecord::default);
@@ -130,22 +132,22 @@ pub(super) async fn prepare(
         middleware = middleware.with_chat(record.clone());
     }
     let late_messages = request.late_messages.or_else(|| inbox(&session));
+    if let Some(question) = question {
+        question.give();
+    }
     let loop_request = LoopRequest {
         messages,
         options,
         session,
-        history: if conversation.service_keeps {
-            HistoryOwner::Unknown
-        } else {
-            HistoryOwner::Program
-        },
+        history: conversation.owner(),
         request_keys: start.keys,
         values,
         middleware,
         delivery: request.delivery,
         limits: request.limits,
         compaction: request.compaction.or(&settings.compaction),
-        stop: request.stop,
+        stop: request.stop.clone(),
+        stopped_run: stopped.clone(),
         observer: request.observer,
         late_messages,
     };
@@ -157,6 +159,8 @@ pub(super) async fn prepare(
         end: end.unwrap_or_default(),
         gate,
         lease,
+        stopped,
+        stop: request.stop,
     };
     let finish = Finish {
         agent: agent.info().clone(),
@@ -166,6 +170,52 @@ pub(super) async fn prepare(
         is_live: request.delivery == Delivery::Streamed,
     };
     Ok((loop_request, finish))
+}
+
+fn with_gate(saves: SaveEachCall, gate: Option<&SaveGate>) -> SaveEachCall {
+    match gate {
+        Some(gate) => saves.with_gate(gate.clone()),
+        None => saves,
+    }
+}
+
+fn run_session(of_caller: Option<&Session>, providers: &Providers) -> RunSession {
+    match of_caller {
+        Some(session) => RunSession::Caller(session.clone()),
+        None if providers.is_empty() => RunSession::None,
+        None => RunSession::Private(Session::new()),
+    }
+}
+
+/// The service goes on without a reader, and the caller gets the answer later.
+fn is_in_background(options: &ChatOptions) -> bool {
+    options.extra.get("background") == Some(&true.into())
+}
+
+/// Gets what must stay when a person stops the run. An answer that a middleware still has to allow is not a part of it.
+fn stopped_run(agent: &ChatAgent, has_gate: bool, stop: &StopToken) -> StoppedRun {
+    if has_gate {
+        StoppedRun::only_question(stop.clone())
+    } else {
+        StoppedRun::new(Some(author_of(agent.info()).into()), stop.clone())
+    }
+}
+
+/// From here on, a run of the caller that ends too early leaves its question.
+fn keep_question(
+    stopped: Option<&StoppedRun>,
+    session: &RunSession,
+    input: &[Message],
+    last: &LastTry,
+    lease: &mut Lease,
+) -> Option<Question> {
+    let (Some(stopped), RunSession::Caller(session)) = (stopped, session) else {
+        return None;
+    };
+    last.set(stopped.clone());
+    lease.keep_for(stopped.clone());
+    let question = Question::new(stopped.clone(), session.clone(), input.to_vec());
+    Some(question)
 }
 
 /// A local history of each call and an older conversation of the service do not fit together.

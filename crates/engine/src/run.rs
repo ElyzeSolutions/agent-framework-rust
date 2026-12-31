@@ -17,7 +17,7 @@ use agent_framework_core::{
 use crate::approvals::saved_budget;
 use crate::budget::Budget;
 use crate::late::Late;
-use crate::recovery::Kept;
+use crate::recovery::{Kept, Unfinished};
 use crate::usage::Usage;
 use crate::{HistoryOwner, LoopAnswer, LoopConfig, LoopRequest, RunEnd, RunSession, limits};
 
@@ -134,7 +134,12 @@ impl Run {
             RunSession::Caller(session) => Some(session),
             _ => None,
         };
-        let kept = Kept::new(&conversation, request.request_keys);
+        let late = Late::default();
+        let unfinished = request
+            .stopped_run
+            .zip(saved.filter(|_| request.history == HistoryOwner::Program))
+            .map(|(run, session)| Unfinished::new(run, session.clone(), &late.owner));
+        let kept = Kept::new(&conversation, request.request_keys, unfinished);
         let budget = saved_budget(saved, &*config.clock);
         let saved_revision = request.session.get().map(Session::revision);
         Ok(Self {
@@ -171,7 +176,7 @@ impl Run {
             open_text: None,
             last_usage: None,
             last: ChatResponse::default(),
-            late: Late::default(),
+            late,
             saved_revision,
         })
     }

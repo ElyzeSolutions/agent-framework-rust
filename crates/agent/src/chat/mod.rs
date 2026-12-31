@@ -9,6 +9,7 @@ mod record;
 mod run;
 mod setup;
 mod source;
+mod stopped;
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -24,6 +25,7 @@ use agent_framework_engine::ToolLoop;
 pub use builder::ChatAgentBuilder;
 pub use finish::run_end;
 pub use setup::OwnKeys;
+pub use stopped::SaveStoppedRuns;
 
 use crate::{AgentTool, Providers};
 use builder::Settings;

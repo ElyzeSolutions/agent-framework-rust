@@ -15,8 +15,9 @@ mod history;
 mod providers;
 mod store;
 
+pub use agent_framework_engine::STOPPED_ANSWER;
 pub use agent_tool::AgentTool;
-pub use chat::{ChatAgent, ChatAgentBuilder, OwnKeys, run_end};
+pub use chat::{ChatAgent, ChatAgentBuilder, OwnKeys, SaveStoppedRuns, run_end};
 pub use history::{FileHistory, SessionHistory, new_messages, remove_finished_approvals};
 pub use providers::{ForRun, HistoryMode, Providers, RunEnd, SavedPart};
 pub use store::{FileSessionStore, MemorySessionStore, SessionKey, SessionStore};

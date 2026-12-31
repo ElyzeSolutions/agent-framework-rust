@@ -9,15 +9,14 @@ const MOST_LETTERS: usize = 4096;
 
 /// The clean form of the path of a file: parts with one `/` between them.
 ///
-/// Spaces at the ends go away, and `\` is the same as `/`. The path is one that a model wrote. For an id, for example of a session,
-/// use [`safe_name`](agent_framework_agent::files::safe_name): here `a` and `a//` would be one name.
+/// `\` is the same as `/`. Spaces at the ends stay: ` a.txt` and `a.txt` are two files. The path is one that a model wrote. For an id,
+/// for example of a session, use [`safe_name`](agent_framework_agent::files::safe_name): here `a` and `a//` would be one name.
 ///
 /// # Errors
 ///
 /// The path is empty, too long, ends with a separator, starts at a root, or has a part `.` or `..`.
 pub fn normal_file(path: &str) -> Result<String, FileError> {
-    let path = path.trim();
-    if path.is_empty() {
+    if path.trim().is_empty() {
         return Err(FileError::refused(
             "A file path must not be empty or whitespace-only.",
         ));
@@ -31,14 +30,13 @@ pub fn normal_file(path: &str) -> Result<String, FileError> {
     normal(path)
 }
 
-/// The clean form of the path of a directory. An empty path is the root of the store.
+/// The clean form of the path of a directory. An empty path, or one with only spaces, is the root of the store.
 ///
 /// # Errors
 ///
 /// The path is too long, starts at a root, or has a part `.` or `..`.
 pub fn normal_directory(path: &str) -> Result<String, FileError> {
-    let path = path.trim();
-    if path.is_empty() {
+    if path.trim().is_empty() {
         return Ok(String::new());
     }
     normal(path)
@@ -70,6 +68,12 @@ fn normal(path: &str) -> FileResult<String> {
         return Err(FileError::too_long());
     }
     Ok(result)
+}
+
+/// True when this path leads to the name that it shows. A name on a disk can have a `\`, for example, and then the path of it is the
+/// path of another file. So a store does not show such a name, and a search does not read it.
+pub(super) fn is_exact(path: &str) -> bool {
+    !path.trim().is_empty() && normal(path).is_ok_and(|normal| normal == path)
 }
 
 fn invalid(path: &str, rule: &str) -> FileError {

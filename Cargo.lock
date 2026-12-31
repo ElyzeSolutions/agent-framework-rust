@@ -332,6 +332,7 @@ dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-openai",
+ "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
  "agent-framework-rust-vectors",
  "base64 0.22.1",
@@ -789,6 +790,7 @@ name = "agent-framework-rust-vectors"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
  "agent-framework-rust-transcript",
  "agent-framework-rust-transport",
  "agent-framework-rust-types",

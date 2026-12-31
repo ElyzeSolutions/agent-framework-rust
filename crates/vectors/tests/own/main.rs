@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod faulty;
+mod history;
 mod test_conformance;
 mod test_http;
 mod test_values;

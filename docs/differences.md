@@ -52,6 +52,25 @@ This file lists what this version does in another way on purpose.
 - `LoadedSkillsLimit` hides the oldest texts of skills above a number of tokens.
 - `SkillsProvider::without_scripts` leaves out the tool that runs scripts.
 
+## Histories
+
+- A history refuses a message that nobody could read again, for example one with more than 120 lists inside each other. Then it saves no
+  message of this save. Python saves it, and later the complete conversation is unreadable.
+- A history that hides the messages of a compaction also knows its visible part when a caller sends it back. Python saves it again.
+- In a vector history, an empty id of a message counts as no id. In Python all messages with an empty id are one record, so only the last
+  one stays.
+- Several messages of one save with the same id are all kept in a vector history. Python keeps the last one.
+- A save puts its messages behind all others of a vector history, also when a clock does not go or is behind. In Python two saves in one
+  tick of the clock can change places.
+- After an unclear answer, the history in Azure Cosmos DB compares all messages of the batch and not only the first one.
+
+## Todo lists and files of the harness
+
+- A todo list with a blank title is an error before the old list is replaced. Python saves it and cannot load it again.
+- Spaces at the ends of a file name stay, as in .NET. Python takes them away, so ` report.txt` in a list leads to `report.txt`.
+- A name on the disk that a path cannot reach, for example one with a `\` on Unix, is not in a list and not in a search. In Python its path
+  leads to another file.
+
 ## Mem0
 
 - `Mem0Client` writes the requests itself, so the library of Mem0 is not necessary. It does not send the usage data that the library
@@ -262,6 +281,7 @@ This file lists what this version does in another way on purpose.
 - A ZIP file can use only the methods "stored" and "deflated".
 - Numbers in the metadata of a skill have 64 bits. .NET keeps each digit.
 - The settings of a server for the skills extension must be a JSON object. .NET also takes other values.
+- A connection that the program closes also ends when nobody waits for `close` any more.
 - `ChatAgent::open` does not connect a server with credentials. Only a run says who asks, so the first run of each person connects.
   `ChatAgent::tools` does not show the tools of such a server.
 

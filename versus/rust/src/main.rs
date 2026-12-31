@@ -2,12 +2,13 @@
 //!
 //! Without words it reads one JSON object for each line on stdin and answers on stdout, as `versus/README.md` says. `check [FILTER]`
 //! compares all scenarios with Python and shows the table. `accept [FILTER]` saves the differences of today as the accepted ones.
-//! `speed [TURNS]` lets Python and this framework have the same long conversation, and shows the time and the memory.
+//! `speed [python] [growth] [FILTER]` measures the time and the memory of this framework, and of Python with this word. `growth` shows
+//! how the time of a run grows with the length of the conversation.
 
-use std::env::{args, current_exe};
-use std::io::{Result, Write, stdin, stdout};
+use std::env::args;
+use std::io::{Result, Write, stderr, stdin, stdout};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 
 use serde::Deserialize;
 use serde_json::{Value, json, to_value};
@@ -36,12 +37,12 @@ fn main() -> Result<ExitCode> {
         ["check", filter] => report(check(filter)),
         ["accept"] => report(judge().and_then(|judge| judge.accept(""))),
         ["accept", filter] => report(judge().and_then(|judge| judge.accept(filter))),
-        ["speed"] => report(compare_speed("200")),
-        ["speed", turns] => report(compare_speed(turns)),
+        ["speed", words @ ..] => report(compare_speed(words)),
         // The process that `speed` measures.
-        ["talk", mode, url] => report(talk(mode, url)),
+        ["work", url] => report(work(url)),
         _ => report(Err(
-            "usage: versus-rust [check [FILTER] | accept [FILTER] | speed [TURNS]]".to_owned(),
+            "usage: versus-rust [check [FILTER] | accept [FILTER] | speed [python] [growth] [FILTER]]"
+                .to_owned(),
         )),
     }
 }
@@ -68,47 +69,28 @@ fn judge() -> std::result::Result<Judge, String> {
     Judge::open(&versus())
 }
 
-fn compare_speed(turns: &str) -> std::result::Result<(), String> {
-    let turns = turns.parse().map_err(|_| "TURNS is a number".to_owned())?;
-    let scenario = speed::long_conversation(turns);
-    let own = current_exe().map_err(|error| error.to_string())?;
-    let show = |cells: [String; 5]| {
-        let shown = writeln!(stdout(), "| {} |", cells.join(" | "));
-        shown.map_err(|error| error.to_string())
-    };
-    let titles = ["Framework", "Mode", "Seconds", "CPU seconds", "Peak MB"];
-    show(titles.map(str::to_owned))?;
-    show(["---", "---", "---:", "---:", "---:"].map(str::to_owned))?;
-    for mode in [Mode::Whole, Mode::Stream] {
-        for name in ["Python", "Rust"] {
-            let mut program = if name == "Python" {
-                speed::python(&versus())
-            } else {
-                let mut program = Command::new(&own);
-                program.arg("talk");
-                program
-            };
-            let used = speed::measure(&mut program, &scenario, mode)?;
-            let number = |value: Option<f64>| {
-                value.map_or_else(|| "unknown".to_owned(), |value| format!("{value:.2}"))
-            };
-            show([
-                name.to_owned(),
-                mode.name().to_owned(),
-                number(Some(used.seconds)),
-                number(used.cpu_seconds),
-                number(used.peak_mb),
-            ])?;
+/// Measures this framework, and Python with the word `python`.
+fn compare_speed(words: &[&str]) -> std::result::Result<(), String> {
+    let (mut programs, mut filter, mut grows) = (vec![speed::rust()?], "", false);
+    for word in words {
+        match *word {
+            "growth" => grows = true,
+            "python" => programs.insert(0, speed::python(&versus())?),
+            other => filter = other,
         }
     }
-    Ok(())
+    let mut say = |name: &str| drop(writeln!(stderr(), "{name}"));
+    let table = if grows {
+        speed::growth_table(&programs, filter, &mut say)?
+    } else {
+        speed::table(&programs, filter, &mut say)?
+    };
+    write!(stdout(), "{table}").map_err(|error| error.to_string())
 }
 
-fn talk(mode: &str, url: &str) -> std::result::Result<(), String> {
-    let failed = |error: serde_json::Error| error.to_string();
-    let mode: Mode = serde_json::from_value(mode.into()).map_err(failed)?;
-    let scenario = serde_json::from_reader(stdin()).map_err(failed)?;
-    let used = to_value(speed::talk(scenario, mode, url)?).map_err(failed)?;
+fn work(url: &str) -> std::result::Result<(), String> {
+    let plan = serde_json::from_reader(stdin()).map_err(|error| error.to_string())?;
+    let used = to_value(speed::work(&plan, url)?).map_err(|error| error.to_string())?;
     writeln!(stdout(), "{used}").map_err(|error| error.to_string())
 }
 
@@ -126,6 +108,6 @@ fn report(end: std::result::Result<(), String>) -> Result<ExitCode> {
     let Err(reason) = end else {
         return Ok(ExitCode::SUCCESS);
     };
-    writeln!(std::io::stderr(), "{reason}")?;
+    writeln!(stderr(), "{reason}")?;
     Ok(ExitCode::FAILURE)
 }

@@ -7426,6 +7426,7 @@ dependencies = [
  "agent-framework-rust-harness",
  "agent-framework-rust-openai",
  "futures-util",
+ "rustix",
  "serde",
  "serde_json",
  "tempfile",

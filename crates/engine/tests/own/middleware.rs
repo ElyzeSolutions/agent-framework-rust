@@ -245,8 +245,7 @@ async fn one_batch_can_have_a_repair_an_end_a_failure_and_a_new_result() {
 }
 
 #[tokio::test]
-#[ignore = "finding 8"]
-async fn review_in_place_option_survives_next_round() {
+async fn an_option_that_middleware_changes_in_place_holds_for_the_next_request() {
     let client = FakeClient::new([answer(vec![call("1", "work")]), say("done")]);
     let change = from_fn(|context: &mut ChatContext, next| {
         if context.request.call.index == 1 {

@@ -4,6 +4,7 @@ mod clean;
 mod decisions;
 mod end;
 mod identity;
+mod options;
 mod progress;
 mod read;
 
@@ -188,7 +189,12 @@ impl Run {
         context.compaction = self.setup.compaction.clone();
         context.session = self.setup.session().cloned();
         context.control = self.setup.control.clone();
-        let reply = self.run_chain(&mut context).await?;
+        let given = context.request.options.clone();
+        let reply = self.run_chain(&mut context).await;
+        // Also after an error: a settlement can come next.
+        let now = std::mem::take(&mut context.request.options);
+        options::keep_changes(&mut self.options, &self.tools, given, now)?;
+        let reply = reply?;
         self.read(reply, ask.purpose, ask.out, progress).await
     }
 

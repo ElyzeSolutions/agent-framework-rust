@@ -1,0 +1,34 @@
+[[exclude]]
+reason = "Python imports the names in two ways. A crate has one."
+tests = ["azure-ai-search/tests/test_vector_store.py::test_public_exports"]
+
+[[exclude]]
+reason = "A connection in Rust closes when the last store that uses it goes away. Nobody has to say who owns it."
+tests = [
+  "azure-ai-search/tests/test_vector_store.py::test_owned_and_borrowed_clients",
+  "azure-ai-search/tests/test_vector_store.py::test_store_releases_closed_collections_but_retains_open_clients",
+  "azure-ai-search/tests/test_vector_store.py::test_store_releases_collection_after_close_error",
+  "azure-ai-search/tests/test_vector_store.py::test_close_remaining_clients_if_one_close_fails",
+  "azure-ai-search/tests/test_vector_store.py::test_managed_injected_clients_warn",
+  "azure-ai-search/tests/test_vector_store.py::test_borrowed_clients_without_managed_true_do_not_warn",
+  "azure-ai-search/tests/test_vector_store.py::test_managed_created_clients_do_not_warn",
+  "azure-ai-search/tests/test_vector_store.py::test_closed_collection_and_no_admin_client",
+]
+
+[[exclude]]
+reason = "A connection over a transport of the program takes no address and no key, so there is nothing to ignore."
+tests = [
+  "azure-ai-search/tests/test_vector_store.py::test_injected_clients_bypass_settings_and_preserve_ownership",
+  "azure-ai-search/tests/test_vector_store.py::test_injected_clients_ignore_explicit_settings_before_resolution",
+]
+
+[[exclude]]
+reason = "The compiler checks the type of the credential and of the direction of an order."
+tests = [
+  "azure-ai-search/tests/test_vector_store.py::test_invalid_query_credential_before_settings_and_client_creation",
+  "azure-ai-search/tests/test_vector_store.py::test_order_direction_requires_bool_before_identity",
+]
+
+[[exclude]]
+reason = "There is one constructor for a key and one for a token, so a program cannot give both."
+tests = ["azure-ai-search/tests/test_vector_store.py::test_constructor_rejects_credential_and_key_before_settings"]

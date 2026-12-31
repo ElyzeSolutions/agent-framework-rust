@@ -68,8 +68,11 @@ in = [
 in = [
   "tests/test_aisearch_context_provider.py",
   "tests/test_vector_store.py",
-  "tests/test_vector_store_integration.py",
 ]
+
+[[azure-ai-search.out]]
+reason = "Live tests against a service or an emulator."
+files = ["tests/test_vector_store_integration.py"]
 
 [azure-contentunderstanding]
 in = [

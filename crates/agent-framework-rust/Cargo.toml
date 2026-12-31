@@ -41,6 +41,11 @@ reqwest = [
   "agent-framework-rust-cosmos?/reqwest",
   "agent-framework-rust-foundry?/reqwest",
   "agent-framework-rust-foundry-local?/reqwest",
+  "agent-framework-rust-foundry-hosting?/reqwest",
+  "agent-framework-rust-foundry-hosting-a2a?/reqwest",
+  "agent-framework-rust-foundry-hosting-invocations?/reqwest",
+  "agent-framework-rust-foundry-hosting-responses?/reqwest",
+  "agent-framework-rust-gemini?/google-auth",
   "agent-framework-rust-gemini?/reqwest",
   "agent-framework-rust-hosting-telegram?/reqwest",
   "agent-framework-rust-mem0?/reqwest",
@@ -91,6 +96,9 @@ chatkit = ["dep:agent-framework-rust-chatkit"]
 # The Claude Code program as an agent.
 claude = ["dep:agent-framework-rust-claude"]
 
+# Layers around a model client: a cache, routing, another client after a failure, images and a selection of tools.
+clients = ["dep:agent-framework-rust-clients"]
+
 # Embeddings of Cohere.
 cohere = ["dep:agent-framework-rust-cohere"]
 
@@ -107,7 +115,14 @@ copilotstudio = ["dep:agent-framework-rust-copilotstudio"]
 cosmos = ["dep:agent-framework-rust-cosmos", "agent-framework-rust-cosmos/vectors"]
 
 # Agents and workflows from YAML.
-declarative = ["dep:agent-framework-rust-declarative", "agent-framework-rust-declarative/mcp"]
+declarative = [
+  "dep:agent-framework-rust-declarative",
+  "agent-framework-rust-declarative/mcp",
+  "agent-framework-rust-devui?/declarative",
+]
+
+# A screen for developers: run agents and workflows on your own computer.
+devui = ["dep:agent-framework-rust-devui", "agent-framework-rust-devui/ui"]
 
 # Vectors in Azure DocumentDB.
 documentdb = ["dep:agent-framework-rust-documentdb"]
@@ -126,6 +141,18 @@ exporters = ["dep:agent-framework-rust-exporters"]
 
 # Models, agents and services of Microsoft Foundry.
 foundry = ["dep:agent-framework-rust-foundry", "agent-framework-rust-foundry/toolbox"]
+
+# The server for agents that Microsoft Foundry hosts.
+foundry-hosting = ["dep:agent-framework-rust-foundry-hosting"]
+
+# The A2A protocol for hosted agents of Microsoft Foundry.
+foundry-hosting-a2a = ["foundry-hosting", "dep:agent-framework-rust-foundry-hosting-a2a"]
+
+# The Invocations protocol for hosted agents of Microsoft Foundry.
+foundry-hosting-invocations = ["foundry-hosting", "dep:agent-framework-rust-foundry-hosting-invocations"]
+
+# The Responses protocol for hosted agents of Microsoft Foundry.
+foundry-hosting-responses = ["foundry-hosting", "dep:agent-framework-rust-foundry-hosting-responses"]
 
 # Models on this computer with Foundry Local.
 foundry-local = ["dep:agent-framework-rust-foundry-local"]
@@ -156,6 +183,9 @@ hyperlight = ["dep:agent-framework-rust-hyperlight"]
 
 # Tools, prompts and skills of MCP servers.
 mcp = ["dep:agent-framework-rust-mcp", "agent-framework-rust-mcp/skills", "agent-framework-rust-security?/mcp"]
+
+# The contracts for images, speech, files, vector stores and live sessions.
+media = ["dep:agent-framework-rust-media", "agent-framework-rust-telemetry/media"]
 
 # Long-term memory with Mem0.
 mem0 = ["dep:agent-framework-rust-mem0"]
@@ -221,11 +251,15 @@ vectors = ["dep:agent-framework-rust-vectors"]
 workflows = [
   "dep:agent-framework-rust-workflows",
   "agent-framework-rust-a2a?/workflows",
+  "agent-framework-rust-ag-ui?/workflows",
   "agent-framework-rust-hosting?/workflows",
   "agent-framework-rust-hosting-mcp?/workflows",
   "agent-framework-rust-hosting-openai?/workflows",
   "agent-framework-rust-cosmos?/checkpoints",
 ]
+
+# Live sessions with speech at OpenAI and Azure OpenAI, over a WebSocket.
+openai-realtime = ["openai", "agent-framework-rust-openai/realtime"]
 
 # The driver of DuckDB. It compiles DuckDB itself, so the first build takes long.
 duckdb-driver = ["duckdb", "agent-framework-rust-duckdb/driver"]
@@ -237,6 +271,7 @@ monty-pool = ["monty", "agent-framework-rust-monty/pool"]
 [dependencies]
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
+agent-framework-rust-telemetry.workspace = true
 agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
 agent-framework-rust-a2a = { path = "../a2a", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-ag-ui = { path = "../ag-ui", version = "0.1.0", default-features = false, optional = true }
@@ -249,18 +284,24 @@ agent-framework-rust-bedrock = { path = "../bedrock", version = "0.1.0", default
 agent-framework-rust-blocks = { path = "../blocks", version = "0.1.0", optional = true }
 agent-framework-rust-chatkit = { path = "../chatkit", version = "0.1.0", optional = true }
 agent-framework-rust-claude = { path = "../claude", version = "0.1.0", optional = true }
+agent-framework-rust-clients = { path = "../clients", version = "0.1.0", optional = true }
 agent-framework-rust-cohere = { path = "../cohere", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-compaction = { path = "../compaction", version = "0.1.0", optional = true }
 agent-framework-rust-contentunderstanding = { path = "../contentunderstanding", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-copilotstudio = { path = "../copilotstudio", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-cosmos = { path = "../cosmos", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-declarative = { path = "../declarative", version = "0.1.0", default-features = false, optional = true }
+agent-framework-rust-devui = { path = "../devui", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-documentdb = { path = "../documentdb", version = "0.1.0", optional = true }
 agent-framework-rust-duckdb = { path = "../duckdb", version = "0.1.0", optional = true }
 agent-framework-rust-durable = { path = "../durable", version = "0.1.0", optional = true }
 agent-framework-rust-evaluation = { path = "../evaluation", version = "0.1.0", optional = true }
 agent-framework-rust-exporters = { path = "../exporters", version = "0.1.0", optional = true }
 agent-framework-rust-foundry = { path = "../foundry", version = "0.1.0", default-features = false, optional = true }
+agent-framework-rust-foundry-hosting = { path = "../foundry-hosting", version = "0.1.0", default-features = false, optional = true }
+agent-framework-rust-foundry-hosting-a2a = { path = "../foundry-hosting-a2a", version = "0.1.0", default-features = false, optional = true }
+agent-framework-rust-foundry-hosting-invocations = { path = "../foundry-hosting-invocations", version = "0.1.0", default-features = false, optional = true }
+agent-framework-rust-foundry-hosting-responses = { path = "../foundry-hosting-responses", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-foundry-local = { path = "../foundry_local", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-gemini = { path = "../gemini", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-github-copilot = { path = "../github-copilot", version = "0.1.0", optional = true }
@@ -271,6 +312,7 @@ agent-framework-rust-hosting-openai = { path = "../hosting-openai", version = "0
 agent-framework-rust-hosting-telegram = { path = "../hosting-telegram", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-hyperlight = { path = "../hyperlight", version = "0.1.0", optional = true }
 agent-framework-rust-mcp = { path = "../mcp", version = "0.1.0", default-features = false, optional = true }
+agent-framework-rust-media = { path = "../media", version = "0.1.0", optional = true }
 agent-framework-rust-mem0 = { path = "../mem0", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-mistral = { path = "../mistral", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-mongodb = { path = "../mongodb", version = "0.1.0", optional = true }
@@ -296,7 +338,7 @@ agent-framework-rust-workflows = { path = "../workflows", version = "0.1.0", opt
 [dev-dependencies]
 # The examples of the README and of the documentation need a client and a workflow.
 agent-framework-rust = { path = ".", features = ["mcp", "openai", "workflows"] }
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-testkit = { path = "../testkit" }
 schemars.workspace = true
 serde.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
@@ -318,18 +360,24 @@ features = [
   "blocks",
   "chatkit",
   "claude",
+  "clients",
   "cohere",
   "compaction",
   "contentunderstanding",
   "copilotstudio",
   "cosmos",
   "declarative",
+  "devui",
   "documentdb",
   "duckdb",
   "durable",
   "evaluation",
   "exporters",
   "foundry",
+  "foundry-hosting",
+  "foundry-hosting-a2a",
+  "foundry-hosting-invocations",
+  "foundry-hosting-responses",
   "foundry-local",
   "gemini",
   "github-copilot",
@@ -340,6 +388,7 @@ features = [
   "hosting-telegram",
   "hyperlight",
   "mcp",
+  "media",
   "mem0",
   "mistral",
   "mongodb",
@@ -347,6 +396,7 @@ features = [
   "nvidia",
   "ollama",
   "openai",
+  "openai-realtime",
   "opentelemetry",
   "oracle",
   "orchestrations",

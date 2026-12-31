@@ -44,7 +44,7 @@ async fn test_stateless_snapshot_excludes_only_provider_service_session_state() 
     let (agent, seen) =
         watching(&json!({"provider_continuation": "provider-session", "private": "preserved"}));
     let store = Arc::new(MemorySnapshots::new());
-    let options = AgUiOptions::new().shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+    let options = AgUiOptions::new().snapshots(Arc::<MemorySnapshots>::clone(&store));
     let agent = AgUiAgent::with_options(agent.session_keys(&["provider_continuation"]), options);
     let mut input = user_in("frontend-thread", "Hello");
     input["state"] =
@@ -123,7 +123,7 @@ async fn test_tool_approval_state_keys_find_server_state_whatever_the_source_id(
     )
     .await;
     let (agent, seen) = watching(&json!({}));
-    let agent = AgUiAgent::with_options(agent, AgUiOptions::new().shared_snapshots(store));
+    let agent = AgUiAgent::with_options(agent, AgUiOptions::new().snapshots(store));
     let mut input = user_in("frontend-thread", "Hello");
     input["state"] = json!({
         "custom_approvals": {"rules": "client"},
@@ -162,7 +162,7 @@ async fn test_standalone_fides_state_is_not_a_provider_service_session_key() {
     let (agent, _) = watching(&labels);
     let store = Arc::new(MemorySnapshots::new());
     let options = AgUiOptions::new()
-        .shared_snapshots(Arc::<MemorySnapshots>::clone(&store))
+        .snapshots(Arc::<MemorySnapshots>::clone(&store))
         .protect(["custom_state"]);
     let agent = AgUiAgent::with_options(agent, options);
     play_as(

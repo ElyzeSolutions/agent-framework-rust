@@ -16,11 +16,11 @@ use prost::Message;
 use prost_types::value::Kind;
 use serde_json::Value;
 
-use crate::host::{Invocation, Outcome};
+use crate::host::{Invocation, Outcome, restore};
 use crate::manifest::{CONTEXT, INPUT};
 
 pub(super) async fn orchestration(runner: &Runner, call: &Invocation) -> Outcome {
-    let Some(request) = read::<OrchestratorRequest>(call) else {
+    let Some(mut request) = read::<OrchestratorRequest>(call) else {
         return failed("orchestration");
     };
     let again = OrchestratorResponse {
@@ -31,6 +31,7 @@ pub(super) async fn orchestration(runner: &Runner, call: &Invocation) -> Outcome
     if is_shortened(&request.properties) {
         return write(&again);
     }
+    restore(&mut request);
     match runner.orchestration(request).await {
         Ok(answer) => write(&answer),
         Err(Fault::Redeliver) => write(&again),

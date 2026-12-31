@@ -1,6 +1,6 @@
 # Release guide
 
-All public crates have the same version and go out together. `parity`, `versus` and `agent-framework-rust-testkit` stay in the
+All public crates have the same version and go out together. `parity`, `versus`, `examples` and `agent-framework-rust-testkit` stay in the
 repository (`publish = false`).
 
 ## Before each release
@@ -27,7 +27,7 @@ scope `publish-new` and an end date:
 CARGO_REGISTRY_TOKEN=<token> .github/publish.sh upload
 ```
 
-crates.io takes 5 new crates at once, and then one in 10 minutes. So the first release of 65 crates takes about 10 hours. The script
+crates.io takes 5 new crates at once, and then one in 10 minutes. So the first release of 72 crates takes about 11 hours. The script
 waits and goes on. You can stop it and start it again: it skips what is there. The team of crates.io can raise the limit for an account
 when you ask before (help@crates.io).
 
@@ -77,9 +77,12 @@ A version on crates.io stays there. `cargo yank` only stops new projects from us
 
 It needs these parts, and a test of `crates/agent-framework-rust` checks them:
 
-- `Cargo.toml` with a description, `documentation`, `readme`, `keywords`, `categories` and `include.workspace = true`.
+- `Cargo.toml` with a description, `documentation`, `readme`, `keywords`, `categories` and `include.workspace = true` (or a list of its own).
 - `README.md` with an example. `src/lib.rs` compiles it as a test.
 - Links to `LICENSE`, `NOTICE` and `licenses` of this folder. Cargo puts the files into the package.
+- Our crates in `[dev-dependencies]` with a `path` and no version. Otherwise two crates can wait for each other on crates.io.
 - A feature in `crates/agent-framework-rust`, unless it is a part that every agent has.
+
+A crate that stays private has `publish = false` and a reason in the same test.
 
 The first version of a new crate needs the steps of the first release.

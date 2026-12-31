@@ -8,7 +8,7 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{
     Agent, AgentStream, ChatClient, ChatOptions, ChatRequest, ChatStream, ClientInfo, Delivery,
-    RunRequest, Session, Tool,
+    RunRequest, Session, Tool, share,
 };
 use agent_framework_engine::LOCAL_HISTORY_CONVERSATION;
 use futures_util::StreamExt as _;
@@ -69,16 +69,15 @@ impl AgentClient {
     ///
     /// For a [`ChatAgent`], [`ChatAgent::as_client`] also passes on what its model can do.
     pub fn new(agent: impl Agent + 'static) -> Self {
-        Self::of(Arc::new(agent))
-    }
-
-    /// A client of an agent that other parts use too. See [`AgentClient::new`].
-    #[must_use]
-    pub fn of(agent: Arc<dyn Agent>) -> Self {
+        let agent: Arc<dyn Agent> = share(agent, |it| it);
+        let info = ClientInfo {
+            state_ids: agent.state_ids(),
+            ..ClientInfo::default()
+        };
         Self {
             agent,
             model: None,
-            info: ClientInfo::default(),
+            info,
             bound: None,
         }
     }
@@ -96,6 +95,7 @@ impl AgentClient {
             server_address: known.server_address.clone(),
             continuation_options: if has_token { &[TOKEN] } else { &[] },
             has_no_streams: known.has_no_streams,
+            state_ids: agent.state_ids(),
             ..ClientInfo::default()
         };
         Self {
@@ -132,6 +132,8 @@ impl AgentClient {
 
     fn bind(mut self, session: Session, id: String) -> Self {
         self.info.stores_by_default = true;
+        // All requests go into one conversation, so who uses the client shares it.
+        self.info.state_ids.push(session.owner().state_id());
         self.bound = Some(Bound { session, id });
         self
     }

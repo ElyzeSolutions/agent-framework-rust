@@ -4,7 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{JsonMap, Result};
-use agent_framework_core::{BoxFuture, Session};
+use agent_framework_core::{BoxFuture, Session, share};
 use schemars::JsonSchema;
 
 use crate::a2ui::A2ui;
@@ -159,13 +159,7 @@ impl AgUiOptions {
 
     /// Keeps the conversations, so a screen can show them again and go on.
     pub fn snapshots(mut self, store: impl SnapshotStore + 'static) -> Self {
-        self.snapshots = Some(Arc::new(store));
-        self
-    }
-
-    /// The same with a store that others use too.
-    pub fn shared_snapshots(mut self, store: Arc<dyn SnapshotStore>) -> Self {
-        self.snapshots = Some(store);
+        self.snapshots = Some(share(store, |it| it));
         self
     }
 

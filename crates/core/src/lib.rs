@@ -28,6 +28,7 @@ mod provider;
 mod run;
 mod session;
 mod settings;
+mod shared;
 mod stop;
 mod stream;
 pub mod telemetry;
@@ -39,7 +40,7 @@ pub use agent_framework_types as types;
 
 pub use agent::{
     Agent, AgentExt, AgentInfo, AgentSetup, AgentStream, Compaction, HistorySetup, IntoMessages,
-    OwnState, Owner, Run, RunRequest,
+    OwnState, Owner, Run, RunRequest, StateId,
 };
 #[cfg(feature = "schema")]
 pub use agent::{TypedAnswer, TypedRun};
@@ -66,15 +67,16 @@ pub use run::{
 };
 pub use session::{InnerLease, RunLease, Session, StateValue, keys};
 pub use settings::{Environment, Secret, SettingValue, Settings, exactly_one};
+pub use shared::share;
 pub use stop::{StopReason, StopToken};
 pub use stream::{Emitter, ResponseStream, StreamWatch};
 #[cfg(feature = "schema")]
 pub use tool::schema_of;
 pub use tool::{
-    ArgumentError, DescriptionFormat, Execution, ExposedTools, IntoToolOutput, IntoTools, Json,
-    LiveTools, ParameterFormat, RecordTools, ResultProperties, Tool, ToolBody, ToolContext,
-    ToolError, ToolRunner, ToolSpec, canonical_schema, describe_parameters, join_tools,
-    same_arguments,
+    ApprovalQuestion, ArgumentError, DescriptionFormat, Execution, ExposedTools, IntoToolOutput,
+    IntoTools, Json, LiveTools, ParameterFormat, RecordTools, ResultProperties, Tool, ToolBody,
+    ToolContext, ToolError, ToolRunner, ToolSpec, canonical_schema, describe_parameters,
+    join_tools, same_arguments,
 };
 pub use tool::{ToolEffect, ToolGroup, ToolSource, ToolVisibility};
 pub use values::Values;

@@ -18,10 +18,10 @@ async fn main() -> Result<()> {
 }
 
 fn poem_workflow(client: &Arc<dyn ChatClient>) -> Result<FunctionWorkflow> {
-    let writer = ChatAgent::builder_with(Arc::clone(client))
+    let writer = ChatAgent::builder(Arc::clone(client))
         .instructions("Write a four-line poem about the given topic.")
         .build()?;
-    let reviewer = ChatAgent::builder_with(Arc::clone(client))
+    let reviewer = ChatAgent::builder(Arc::clone(client))
         .instructions("Review the poem in one sentence.")
         .build()?;
     let work = move |topic: String, _: RunContext| {

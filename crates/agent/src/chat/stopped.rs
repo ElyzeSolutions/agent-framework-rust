@@ -6,7 +6,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::telemetry::log_text;
-use agent_framework_core::types::{AgentResponse, Message, Result};
+use agent_framework_core::types::{AgentResponse, Error, Message, Result};
 use agent_framework_core::{FinishedTurn, RunLease, Session};
 use agent_framework_engine::{StoppedRun, run_saved, stopped_messages};
 
@@ -205,17 +205,21 @@ impl Drop for Unsaved {
 impl Save {
     /// A person stopped the run. The session gets the question and the answer first, and then the providers and the history get them.
     /// When that fails, the next run saves them.
-    pub(super) async fn after_stop(self) {
-        if self.stopped.as_ref().is_none_or(|run| !run.write()) {
-            return;
+    ///
+    /// Without something to keep, the providers hear of the `failure`.
+    pub(super) async fn after_stop(self, failure: &Error) {
+        let is_kept = self.stopped.as_ref().is_some_and(StoppedRun::write);
+        if !is_kept {
+            return self.providers.run_failed(self.turn, failure).await;
         }
-        if let Err(error) = self.save_stopped().await {
+        if let Err(error) = self.save_stopped(failure).await {
             tracing::warn!(error = %log_text(&error), "The history of a stopped run could not be saved. The next run saves it.");
         }
     }
 
-    async fn save_stopped(mut self) -> Result<()> {
+    async fn save_stopped(mut self, failure: &Error) -> Result<()> {
         let Some(messages) = stopped_messages(&self.turn.session)? else {
+            self.providers.run_failed(self.turn, failure).await;
             return Ok(());
         };
         let has_calls = self.calls.as_ref().is_some_and(|calls| calls.has_saved());

@@ -7,7 +7,7 @@ use super::{Inner, WorkflowAgent};
 use crate::{CheckpointStorage, FunctionWorkflow, Workflow};
 use agent_framework_agent::Providers;
 use agent_framework_core::types::Result;
-use agent_framework_core::{AgentInfo, ContextProvider};
+use agent_framework_core::{AgentInfo, ContextProvider, share};
 
 /// Collects the settings of a [`WorkflowAgent`].
 #[derive(Clone)]
@@ -107,13 +107,8 @@ impl<W: Hosted> WorkflowAgentBuilder<W> {
     /// tools go to the workflow. A workflow has no place for its instructions and its middleware.
     ///
     /// Without a history that loads messages, the session keeps the conversation.
-    pub fn provider(self, provider: impl ContextProvider + 'static) -> Self {
-        self.shared_provider(Arc::new(provider))
-    }
-
-    /// Adds a context provider that other agents use too.
-    pub fn shared_provider(mut self, provider: Arc<dyn ContextProvider>) -> Self {
-        self.providers.push(provider);
+    pub fn provider(mut self, provider: impl ContextProvider + 'static) -> Self {
+        self.providers.push(share(provider, |it| it));
         self
     }
 

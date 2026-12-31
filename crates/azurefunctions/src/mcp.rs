@@ -3,6 +3,7 @@
 use std::fmt;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
+use http::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::{Value, json};
 
 use crate::request::check_session;
@@ -35,6 +36,8 @@ pub struct McpCall {
     pub query: String,
     /// The conversation. `None`: a new one.
     pub session_id: Option<String>,
+    /// The headers of the request, as the host gives them. They can have the key of the function.
+    pub headers: HeaderMap,
 }
 
 impl McpCall {
@@ -62,8 +65,19 @@ impl McpCall {
         Ok(Self {
             query: query.to_owned(),
             session_id: session_id.map(str::to_owned),
+            headers: headers_of(&context),
         })
     }
+}
+
+fn headers_of(context: &Value) -> HeaderMap {
+    let headers = context.pointer("/transport/properties/headers");
+    let headers = headers.and_then(Value::as_object).into_iter().flatten();
+    let headers = headers.filter_map(|(name, value)| {
+        let name = HeaderName::from_bytes(name.as_bytes()).ok()?;
+        Some((name, HeaderValue::from_str(value.as_str()?).ok()?))
+    });
+    headers.collect()
 }
 
 impl fmt::Debug for McpCall {
@@ -71,7 +85,7 @@ impl fmt::Debug for McpCall {
         f.debug_struct("McpCall")
             .field("query_bytes", &self.query.len())
             .field("has_session", &self.session_id.is_some())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 

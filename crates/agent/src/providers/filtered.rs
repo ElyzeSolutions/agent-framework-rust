@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_core::transcript::MessageList;
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
-use agent_framework_core::{BoxFuture, ContextProvider, FinishedTurn, Turn};
+use agent_framework_core::{BoxFuture, ContextProvider, FinishedTurn, StateId, Turn, share};
 
 type Before = Box<dyn Fn(&Turn) -> Vec<Message> + Send + Sync>;
 type After = Box<dyn Fn(&FinishedTurn) -> Vec<Message> + Send + Sync>;
@@ -49,7 +49,7 @@ impl FilteredProvider {
             return Err(Error::new(ErrorKind::InvalidValue, text));
         }
         Ok(Self {
-            next: Arc::new(provider),
+            next: share(provider, |it| it),
             input: None,
             saved_input: None,
             saved_answer: None,
@@ -122,7 +122,23 @@ impl ContextProvider for FilteredProvider {
         })
     }
 
+    /// It sees the same input as after a good run.
+    fn run_failed<'a>(&'a self, turn: &'a FinishedTurn, error: &'a Error) -> BoxFuture<'a, ()> {
+        let Some(choose) = &self.saved_input else {
+            return self.next.run_failed(turn, error);
+        };
+        Box::pin(async move {
+            let mut seen = turn.clone();
+            seen.input = choose(turn);
+            self.next.run_failed(&seen, error).await;
+        })
+    }
+
     fn once_per_turn(&self) -> bool {
         self.next.once_per_turn()
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        self.next.state_ids()
     }
 }

@@ -3,10 +3,8 @@
 use std::panic::AssertUnwindSafe;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use agent_framework_core::types::{
-    Content, ContentKind, Error, ErrorKind, FunctionCall, JsonMap, Result,
-};
-use agent_framework_core::{Tool, ToolContext, ToolError};
+use agent_framework_core::types::{Content, ContentKind, Error, ErrorKind, JsonMap, Result};
+use agent_framework_core::{ApprovalQuestion, Tool, ToolContext, ToolError};
 use futures_util::FutureExt;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -182,8 +180,8 @@ impl ToolServer {
             };
         };
         let call_id = format!("af-claude-approval::{name}");
-        let call = FunctionCall::new(call_id, name, arguments.clone());
-        let answer = AssertUnwindSafe(callback(call)).catch_unwind().await;
+        let question = ApprovalQuestion::new(tool.spec(), call_id, arguments.clone());
+        let answer = AssertUnwindSafe(callback(question)).catch_unwind().await;
         if matches!(answer, Ok(Ok(true))) {
             return Ok(());
         }

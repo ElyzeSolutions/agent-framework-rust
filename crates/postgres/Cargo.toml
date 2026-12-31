@@ -35,8 +35,8 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-sql = { workspace = true, features = ["testing"] }
-agent-framework-rust-vectors = { workspace = true, features = ["conformance"] }
+agent-framework-rust-sql = { path = "../sql", features = ["testing"] }
+agent-framework-rust-vectors = { path = "../vectors", features = ["conformance"] }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
 
 [lints]

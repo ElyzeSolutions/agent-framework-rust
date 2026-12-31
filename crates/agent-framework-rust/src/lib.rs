@@ -29,6 +29,8 @@
 
 /// The contracts between the parts: clients, tools, sessions, middleware, providers, streams.
 pub use agent_framework_core as core;
+/// Spans, measurements and log lines for agents and clients.
+pub use agent_framework_telemetry as telemetry;
 /// How a client sends its requests, and how a program brings a way of its own.
 pub use agent_framework_transport as transport;
 
@@ -87,6 +89,10 @@ pub use agent_framework_chatkit as chatkit;
 #[cfg(feature = "claude")]
 pub use agent_framework_claude as claude;
 
+/// Layers around a model client: a cache, routing, another client after a failure, images and a selection of tools.
+#[cfg(feature = "clients")]
+pub use agent_framework_clients as clients;
+
 /// Embeddings of Cohere.
 #[cfg(feature = "cohere")]
 pub use agent_framework_cohere as cohere;
@@ -111,6 +117,10 @@ pub use agent_framework_cosmos as cosmos;
 #[cfg(feature = "declarative")]
 pub use agent_framework_declarative as declarative;
 
+/// A screen for developers: run agents and workflows on your own computer.
+#[cfg(feature = "devui")]
+pub use agent_framework_devui as devui;
+
 /// Vectors in Azure DocumentDB.
 #[cfg(feature = "documentdb")]
 pub use agent_framework_documentdb as documentdb;
@@ -134,6 +144,22 @@ pub use agent_framework_exporters as exporters;
 /// Models, agents and services of Microsoft Foundry.
 #[cfg(feature = "foundry")]
 pub use agent_framework_foundry as foundry;
+
+/// The server for agents that Microsoft Foundry hosts.
+#[cfg(feature = "foundry-hosting")]
+pub use agent_framework_foundry_hosting as foundry_hosting;
+
+/// The A2A protocol for hosted agents of Microsoft Foundry.
+#[cfg(feature = "foundry-hosting-a2a")]
+pub use agent_framework_foundry_hosting_a2a as foundry_hosting_a2a;
+
+/// The Invocations protocol for hosted agents of Microsoft Foundry.
+#[cfg(feature = "foundry-hosting-invocations")]
+pub use agent_framework_foundry_hosting_invocations as foundry_hosting_invocations;
+
+/// The Responses protocol for hosted agents of Microsoft Foundry.
+#[cfg(feature = "foundry-hosting-responses")]
+pub use agent_framework_foundry_hosting_responses as foundry_hosting_responses;
 
 /// Models on this computer with Foundry Local.
 #[cfg(feature = "foundry-local")]
@@ -174,6 +200,10 @@ pub use agent_framework_hyperlight as hyperlight;
 /// Tools, prompts and skills of MCP servers.
 #[cfg(feature = "mcp")]
 pub use agent_framework_mcp as mcp;
+
+/// The contracts for images, speech, files, vector stores and live sessions.
+#[cfg(feature = "media")]
+pub use agent_framework_media as media;
 
 /// Long-term memory with Mem0.
 #[cfg(feature = "mem0")]

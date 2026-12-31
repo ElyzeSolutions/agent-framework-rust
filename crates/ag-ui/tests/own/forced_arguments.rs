@@ -86,18 +86,51 @@ async fn answered(form: &str, payload: impl Fn(&Value) -> Value) -> (Value, Vec<
 /// The value of the model for the argument stays in the call. Nobody uses it.
 #[tokio::test]
 async fn a_person_changes_the_other_arguments() {
-    for form in FORMS {
-        for (payload, city) in [
-            (json!({"approved": true}), "Basel"),
-            (json!({"approved": true, "city": "Bern"}), "Bern"),
+    for (payload, city) in [
+        (json!({"approved": true}), "Basel"),
+        (json!({"approved": true, "city": "Bern"}), "Bern"),
+        (
+            json!({"approved": true, "editedArgs": {"city": "Bern"}}),
+            "Bern",
+        ),
+    ] {
+        let (errors, ran) = answered("agent", |_| payload.clone()).await;
+        assert_eq!(errors, json!([]), "{payload}");
+        assert_eq!(ran, [format!("orders:{city}:t-2")], "{payload}");
+    }
+}
+
+/// The agent inside has the call in its record, and a change would get lost.
+#[tokio::test]
+async fn a_person_cannot_change_what_an_agent_in_a_workflow_runs() {
+    for form in ["workflow", "workflow agent"] {
+        for (payload, is_right) in [
+            (json!({"approved": true}), true),
+            (
+                json!({"approved": true, "editedArgs": {"city": "Basel"}}),
+                true,
+            ),
+            (json!({"approved": true, "city": "Bern"}), false),
             (
                 json!({"approved": true, "editedArgs": {"city": "Bern"}}),
-                "Bern",
+                false,
             ),
         ] {
-            let (errors, ran) = answered(form, |_| payload.clone()).await;
-            assert_eq!(errors, json!([]), "{form}: {payload}");
-            assert_eq!(ran, [format!("orders:{city}:t-2")], "{form}: {payload}");
+            let (talk, ran) = talk(form);
+            let events = talk.say("Which orders?").await;
+            let question = interrupts_in(&events)[0].clone();
+            let fields = &question["responseSchema"]["properties"];
+            assert_eq!(fields["city"], Value::Null, "{form}: {question}");
+            assert_eq!(fields["editedArgs"], Value::Null, "{form}: {question}");
+            let id = &question["id"];
+            let events = talk.resume(&[answer(id.clone(), &payload)]).await;
+            assert_eq!(codes(&events) == json!([]), is_right, "{form}: {payload}");
+            if !is_right {
+                // Nothing ran, and the question still waits.
+                assert_eq!(ran.all(), [""; 0], "{form}: {payload}");
+                no_error(&talk.resume(&[agree(id.clone())]).await);
+            }
+            assert_eq!(ran.all(), ["orders:Basel:t-2"], "{form}: {payload}");
         }
     }
 }

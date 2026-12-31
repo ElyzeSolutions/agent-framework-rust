@@ -13,7 +13,7 @@ use agent_framework_core::{
 use agent_framework_harness::BackgroundAgentsProvider;
 use agent_framework_harness::background::{BackgroundTaskStatus, BackgroundTasks};
 use agent_framework_harness::looping::{AgentLoop, BackgroundTasksRunning};
-use agent_framework_testkit::{FakeClient, in_time, restored, say};
+use agent_framework_testkit::{ActingAgent, FakeClient, in_time, restored, say};
 use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
@@ -473,4 +473,12 @@ async fn an_agent_of_the_framework_stops_at_once() {
     in_time(release).await.unwrap();
     assert_eq!(client.open_requests(), 0);
     assert!(desk.results(1).await.contains("session was released"));
+}
+
+/// A server asks for it before it uses one agent for all people.
+#[test]
+fn the_provider_names_the_memory_of_its_agents() {
+    let agent = ActingAgent::saying("ok").remembering();
+    let provider = BackgroundAgentsProvider::new([Arc::new(agent.clone()) as _]).unwrap();
+    assert_eq!(provider.state_ids(), agent.state_ids());
 }

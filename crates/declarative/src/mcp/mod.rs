@@ -4,6 +4,7 @@
 #[cfg(feature = "mcp")]
 mod handler;
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use agent_framework_core::BoxFuture;
@@ -31,7 +32,8 @@ pub struct McpToolInvocation {
     pub headers: Vec<(String, String)>,
     /// The name of a connection of the program, for example to choose credentials.
     pub connection_name: Option<String>,
-    /// A person saw this server, this tool and these arguments, and said yes. So all arguments must go out as they are.
+    /// A person saw this server, this tool and these arguments, and said yes. So all arguments must go out as they are, but for the ones
+    /// that [`McpToolHandler::forced_arguments`] names.
     pub is_approved: bool,
 }
 
@@ -101,4 +103,26 @@ pub trait McpToolHandler: Send + Sync {
     ///
     /// The server did not answer. It ends the run of the workflow. A tool that failed is no error here, see [`McpToolResult::failed`].
     fn invoke_tool(&self, invocation: McpToolInvocation) -> BoxFuture<'_, Result<McpToolResult>>;
+
+    /// The names of the arguments that the program sets for this call, whatever the definition writes. The question to a person names
+    /// them. The workflow asks before it starts the call, so this must not go to the server.
+    ///
+    /// `None`: not known. Then the question says that the program can change the arguments. This is the default.
+    ///
+    /// # Errors
+    ///
+    /// The handler cannot say it now. It ends the run of the workflow, and nobody is asked.
+    fn forced_arguments(
+        &self,
+        invocation: McpToolInvocation,
+    ) -> BoxFuture<'_, Result<Option<BTreeSet<String>>>> {
+        drop(invocation);
+        Box::pin(async { Ok(None) })
+    }
+}
+
+impl<H: McpToolHandler + ?Sized> McpToolHandler for std::sync::Arc<H> {
+    fn invoke_tool(&self, invocation: McpToolInvocation) -> BoxFuture<'_, Result<McpToolResult>> {
+        (**self).invoke_tool(invocation)
+    }
 }

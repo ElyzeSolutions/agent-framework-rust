@@ -64,7 +64,7 @@ model:
 #[test]
 fn test_model_without_id_uses_provided_client() {
     let client: Arc<dyn agent_framework_core::ChatClient> = Arc::new(FakeClient::default());
-    let factory = with_openai().shared_client(Arc::clone(&client));
+    let factory = with_openai().client(Arc::clone(&client));
     let agent = factory.agent_from_yaml(WITHOUT_ID).unwrap();
     assert!(Arc::ptr_eq(agent.client(), &client));
 }

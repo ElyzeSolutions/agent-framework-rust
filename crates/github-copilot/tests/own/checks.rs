@@ -3,9 +3,9 @@
 use agent_framework_agent::SessionHistory;
 use agent_framework_core::types::ErrorKind;
 use agent_framework_core::{AgentExt, History, MiddlewareSet, Session};
-use agent_framework_testkit::{Decision, checks_output, describe, in_time, saved_history};
+use agent_framework_testkit::{Decision, Ears, checks_output, describe, in_time, saved_history};
 
-use crate::common::{FakeCopilot, idle, message};
+use crate::common::{FakeCopilot, Step, idle, message};
 
 /// The history of a run with this decision.
 async fn history(decision: Decision) -> Vec<String> {
@@ -30,4 +30,13 @@ async fn a_refused_answer_is_not_saved() {
     assert_eq!(changed, ["user:text:Hi", "assistant:text:clean"]);
     let allowed = history(Decision::Allow).await;
     assert_eq!(allowed, ["user:text:Hi", "assistant:text:secret"]);
+}
+
+#[tokio::test]
+async fn a_provider_hears_of_a_failed_run() {
+    let fake = FakeCopilot::saying([Step::Raw(b"Content-Length: 1\r\n\r\n{".to_vec())]);
+    let ears = Ears::default();
+    let agent = fake.builder().context_provider(ears.clone());
+    let error = in_time(agent.build().unwrap().run("Hi")).await.unwrap_err();
+    assert_eq!(ears.lines(), [format!("Hi: {:?}", error.kind())]);
 }

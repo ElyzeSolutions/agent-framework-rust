@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
-    AgentContext, ChatClient, ChatRequest, ChatStream, ClientInfo, Instructions, Middleware,
-    MiddlewareFuture, Next, Session, Tool,
+    AgentContext, ChatClient, ChatRequest, ChatStream, ClientInfo, ContextProvider, Instructions,
+    Middleware, MiddlewareFuture, Next, Session, Tool,
 };
 use agent_framework_harness::HarnessBuilder;
 use agent_framework_testkit::FakeClient;
@@ -54,7 +54,7 @@ pub fn talk(change: impl FnOnce(HarnessBuilder) -> HarnessBuilder) -> Talk {
 /// The ids of the context providers, in their order.
 pub fn ids(agent: &ChatAgent) -> Vec<&str> {
     let providers = agent.providers().iter();
-    providers.map(|provider| provider.id()).collect()
+    providers.map(ContextProvider::id).collect()
 }
 
 /// The instructions that the model got last.

@@ -1,3 +1,5 @@
+mod failed_runs;
+
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::{AgentExt as _, History, Session};
 use agent_framework_testkit::{FakeClient, answer, say, tool};

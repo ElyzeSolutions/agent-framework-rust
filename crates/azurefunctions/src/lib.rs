@@ -8,6 +8,7 @@
 //! - [`RoutePrefix`], [`WorkflowRoutes`]: the addresses of the functions. [`WorkflowLinks`]: the ones that a step sends to a person.
 //! - [`FunctionDefinition`], [`host_json`]: the files for the Functions host.
 //! - [`RequestError`]: a request that the app refuses.
+//! - [`AppSettings::owner`]: whose conversation it is. Without it, the key of the function is the only check.
 
 mod answer;
 mod app;

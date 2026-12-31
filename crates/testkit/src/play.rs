@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Content, Message, Result};
 use agent_framework_core::{
-    ChatClient, ChatOptions, Delivery, MiddlewareSet, Session, Tool, ToolChoice,
+    ChatClient, ChatOptions, Delivery, MiddlewareSet, Session, Tool, ToolChoice, share,
 };
 use agent_framework_engine::{
     LoopAnswer, LoopConfig, LoopRequest, LoopStream, RunSession, ToolLoop,
@@ -42,7 +42,7 @@ impl Play {
         let mut config = LoopConfig::default();
         config.limits.model_calls = 2;
         Self {
-            client: Arc::new(client),
+            client: share(client, |it| it),
             config,
             request: LoopRequest::new(vec![Message::user("hello")], options),
         }
@@ -86,7 +86,7 @@ impl Play {
     ///
     /// A setting makes no sense.
     pub fn open(self, delivery: Delivery) -> Result<LoopStream> {
-        let tool_loop = ToolLoop::from_shared(self.client, self.config)?;
+        let tool_loop = ToolLoop::new(self.client, self.config)?;
         Ok(tool_loop.run(self.request.with_delivery(delivery)))
     }
 

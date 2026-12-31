@@ -19,6 +19,8 @@ name = "agent_framework_azurefunctions"
 [dependencies]
 agent-framework-rust-core.workspace = true
 agent-framework-rust-durable.workspace = true
+# The owner of a conversation, as in the other servers.
+agent-framework-rust-hosting = { workspace = true, features = ["axum"] }
 # The Functions host talks to the app over HTTP.
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 base64.workspace = true
@@ -36,8 +38,8 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-agent.workspace = true
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-agent = { path = "../agent" }
+agent-framework-rust-testkit = { path = "../testkit" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tempfile = "3"
 tokio = { workspace = true, features = ["io-util", "rt-multi-thread", "test-util"] }

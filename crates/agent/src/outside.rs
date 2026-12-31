@@ -1,11 +1,12 @@
 //! Help for an agent whose work happens in another program or service.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use agent_framework_core::types::{AgentResponse, Result};
 use agent_framework_core::{
-    Agent, AgentContext, AgentInfo, AgentStream, Endpoint, FinishedTurn, Halt, MiddlewareFuture,
-    Next, RunRequest, Turn, Values,
+    Agent, AgentContext, AgentInfo, AgentStream, Endpoint, Halt, Middleware, MiddlewareFuture,
+    MiddlewareSet, Next, RunRequest, Stage, Turn, Values,
 };
 use agent_framework_engine::{HeldTurn, SaveGate};
 
@@ -22,18 +23,13 @@ use crate::{OwnKeys, Providers, RunEnd};
 /// A middleware can hold the saves of a run back with a [`SaveGate`]. `start` does not find the gate in the values, so an agent inside of
 /// a tool saves at once. The agent ends its run with [`finish_run`], which knows the gate.
 ///
-/// Only the agent middleware works here. The other program calls its model and its tools itself, so chat middleware and tool middleware
-/// never see these calls. A run that has some writes a warning.
+/// Only the agent middleware works here. The other program calls its model and its tools itself, so chat middleware, tool middleware and
+/// gates never see these calls. A run that has some goes on without them and writes one warning, except for
+/// [optional](Middleware::is_optional) middleware.
 pub fn with_middleware<S>(agent: &impl Agent, request: RunRequest, start: S) -> AgentStream
 where
     S: Fn(RunRequest) -> AgentStream + Send + Sync + 'static,
 {
-    if !(request.middleware.chat.is_empty() && request.middleware.tool.is_empty()) {
-        tracing::warn!(
-            agent = %agent.info().id,
-            "this agent calls its model and its tools outside of the framework, so the chat middleware and the tool middleware of the run do not see these calls"
-        );
-    }
     let stop = request.stop.clone();
     let info = agent.info().clone();
     let tools = if request.middleware.agent.is_empty() {
@@ -50,6 +46,7 @@ where
         info: info.clone(),
         keys,
         start: Arc::new(start),
+        has_warned: Arc::default(),
     };
     let mut stream = if request.middleware.agent.is_empty() {
         start.run(request)
@@ -71,18 +68,31 @@ where
     stream
 }
 
-/// Runs the providers after a good run of an agent that uses [`with_middleware`], and gives its answer.
+/// Runs the providers after a run of an agent that uses [`with_middleware`], and gives its end back.
+///
+/// After an error they only hear of the failure, see [`ContextProvider::run_failed`](agent_framework_core::ContextProvider::run_failed).
 ///
 /// When a middleware holds the saves back, the providers wait for its decision. Without a yes they never see the answer. When the
 /// middleware changes the answer, they get only the changed one.
 ///
 /// # Errors
 ///
-/// A provider failed. The error of a provider that waited goes to the middleware.
-pub async fn finish_run(providers: &Providers, mut turn: FinishedTurn) -> Result<AgentResponse> {
+/// The run failed, or a provider did. The error of a provider that waited goes to the middleware.
+pub async fn finish_run(
+    providers: &Providers,
+    turn: Turn,
+    end: Result<AgentResponse>,
+) -> Result<AgentResponse> {
+    let answer = match end {
+        Ok(answer) => answer,
+        Err(error) => {
+            providers.run_failed(turn, &error).await;
+            return Err(error);
+        }
+    };
+    let mut turn = turn.finish(answer.clone());
     let gate = turn.values.typed_mut().remove::<RunSaves>();
     let gate = gate.and_then(|saves| saves.0);
-    let answer = turn.answer.clone();
     providers.finish(turn, RunEnd::Run, gate.as_ref()).await?;
     Ok(answer)
 }
@@ -104,14 +114,39 @@ pub(crate) fn forget_outer_gate(values: &mut Values) {
     values.typed_mut().remove::<RunSaves>();
 }
 
+/// The kinds of middleware that somebody misses when they do not run.
+fn left_out(middleware: &MiddlewareSet) -> Vec<&'static str> {
+    fn is_missed<C: Stage>(chain: &[Arc<dyn Middleware<C>>]) -> bool {
+        chain.iter().any(|one| !one.is_optional())
+    }
+    let kinds = [
+        (is_missed(&middleware.chat), "chat middleware"),
+        (is_missed(&middleware.tool), "tool middleware"),
+        (!middleware.gates.is_empty(), "tool gate"),
+    ];
+    let missed = kinds.into_iter().filter(|(is_missed, _)| *is_missed);
+    missed.map(|(_, kind)| kind).collect()
+}
+
 struct Start<S> {
     info: AgentInfo,
     keys: OwnKeys,
     start: Arc<S>,
+    /// A middleware can start the agent several times in one run.
+    has_warned: Arc<AtomicBool>,
 }
 
 impl<S: Fn(RunRequest) -> AgentStream> Start<S> {
     fn run(&self, mut request: RunRequest) -> AgentStream {
+        let left_out = left_out(&request.middleware);
+        if !left_out.is_empty() && !self.has_warned.swap(true, Ordering::Relaxed) {
+            // Safe in a log: `join` puts the kinds together that are written in `left_out`.
+            tracing::warn!(
+                agent = %self.info.id,
+                kind = left_out.join(", "),
+                "this agent calls its model and its tools outside of the framework, so this middleware of the run does not see the calls"
+            );
+        }
         let gate = request.values.typed_mut().remove::<SaveGate>();
         let values = request.values.with(self.info.clone());
         request.values = values.with(self.keys.clone()).with(RunSaves(gate));
@@ -134,6 +169,7 @@ where
             info: self.info.clone(),
             keys: self.keys.clone(),
             start: Arc::clone(&self.start),
+            has_warned: Arc::clone(&self.has_warned),
         }))
     }
 }

@@ -6,10 +6,12 @@
 mod context;
 mod drive;
 mod key;
+mod output;
 mod place;
 mod step;
 mod workflow;
 
 pub use context::RunContext;
+pub use output::FunctionOutput;
 pub use step::Step;
-pub use workflow::{FunctionOutput, FunctionWorkflow, FunctionWorkflowBuilder};
+pub use workflow::{FunctionWorkflow, FunctionWorkflowBuilder};

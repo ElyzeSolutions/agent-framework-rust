@@ -41,7 +41,7 @@ agent-framework-rust-types = { path = "crates/types", version = "0.1.0" }
 agent-framework-rust-vectors = { path = "crates/vectors", version = "0.1.0" }
 agent-framework-rust-workflows = { path = "crates/workflows", version = "0.1.0" }
 async-trait = "0.1"
-base64 = "0.22"
+base64 = "0.23"
 bytes = "1.11"
 duckdb = { version = "1.20001", default-features = false }
 futures-core = "0.3"
@@ -60,7 +60,7 @@ schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
-sse-stream = "0.2"
+sse-stream = "0.3"
 thiserror = "2"
 tiberius = { version = "0.13", default-features = false, features = ["rustls", "sql-browser-tokio", "tds80"] }
 tokio = { version = "1", default-features = false }

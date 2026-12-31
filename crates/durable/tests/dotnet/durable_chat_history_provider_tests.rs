@@ -36,7 +36,10 @@ fn state(entries: &[Value]) -> SessionState {
 
 fn texts(state: &SessionState) -> Vec<String> {
     let messages = history::load(state).unwrap();
-    messages.iter().map(|message| message.text()).collect()
+    messages
+        .iter()
+        .map(agent_framework_core::types::Message::text)
+        .collect()
 }
 
 #[test]

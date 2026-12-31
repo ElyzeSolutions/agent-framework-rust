@@ -124,21 +124,3 @@ fn truncation_requires_complete_valid_evidence() {
         assert!(!one(&backwards));
     }
 }
-
-#[test]
-fn legacy_usage_content_rejects_explicit_null_known_fields() {
-    for field in [
-        "inputTokenCount",
-        "outputTokenCount",
-        "totalTokenCount",
-        "extensionData",
-    ] {
-        let content = json!({"$type": "usage", "usage": {field: null}});
-        let message = json!({"role": "user", "contents": [content]});
-        let entry = json!({"$type": "request", "messages": [message]});
-        assert!(
-            !is_valid("1.2.0", &json!({"conversationHistory": [entry]})),
-            "{field}"
-        );
-    }
-}

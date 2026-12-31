@@ -120,8 +120,20 @@ pub(crate) fn content_to_core(content: &Value, owner: Owner) -> Result<Value> {
         target.insert("additional_properties".to_owned(), data.clone());
     }
     target.insert("type".to_owned(), (*core).into());
+    if *core == "error" {
+        details_to_text(&mut target);
+    }
     if let Some(usage) = source.get("usage").filter(|_| *core == "usage") {
         target.insert("usage_details".to_owned(), usage_to_core(usage)?);
     }
     Ok(target.into())
+}
+
+/// The details of an error can be any JSON in the saved form, and a text in the framework.
+fn details_to_text(error: &mut JsonMap) {
+    if let Some(details) = error.get_mut("error_details")
+        && !matches!(details, Value::Null | Value::String(_))
+    {
+        *details = details.to_string().into();
+    }
 }

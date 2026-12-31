@@ -1282,6 +1282,11 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - `Retention::default()` has no limit. `DurableAgent::new` sets the limit of the scheduler, because a larger state cannot be saved.
 - An empty object as the saved state is a new conversation.
 - Fields of a message that this version does not know stay in the state, and the details of an error that are not a text are kept as JSON.
+- The time of the last eviction never goes back, also when the clock of the worker does.
+- Structured details of an error are JSON text for the model.
+- A saved list with one content that has no list around it is read as one content. A content with the name `unknown` that another
+  program wrote stays closed: its data is there, and nobody reads it as a call or a text.
+- A counter below the smallest float, such as `1e-9999`, reads as 0.
 - There is one format of a state. Python has a register for formats of other programs, with their own checks and conversions.
 
 **Conversations of an older version**
@@ -1291,6 +1296,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The caller of `Migration::apply` gives the time.
 - `requireKnownOutcomes` in the request of the operation `migrate` is only checked to be true or false. It is not possible to go on
   without a proof there.
+- An entry of a kind that this version does not know stays in the state, and its content is not checked. An unreadable time of an old
+  entry is no time. A client gets `state_read_error` for a state with such an entry, as in Python.
 - Old conversations go on at their own address only with `AddressVersion::V2`, so that new ones never get an old address.
 
 **The history**
@@ -1299,6 +1306,11 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   agent by its own one. A program that keeps the messages itself says so with `HistoryMode`, and nothing is exchanged behind its back.
 - For a compaction before a run, the program registers its history before the compaction.
 - A history of the program under the usual key `in_memory` goes into the conversation of the state.
+- The history of the conversation is the first provider, as in version 1.29 of Python. So a compaction after a run sees the turn before
+  it, and the turn that just ended comes with the next one.
+- When the model fails after a tool ran, the result of the tool is in the session and not yet in the conversation. The next turn sends it
+  one time and saves it then. Python writes it when the turn fails.
+- An agent that does not know who keeps its conversation, such as a remote one, keeps the id of its service. Python hides the id.
 - One turn is one entry for the request and one for the answer, also when the agent called tools in between.
 - The reasoning of the model stays as long as a call that belongs to it is open.
 - A message with an id that another message has goes to the end of the conversation.
@@ -1309,7 +1321,10 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - A message counts as taken only after a model call that had it ended. After a turn that failed, the ones that no model call had can come
   again. A store of the program cannot say that it took only a part of the messages, so with such a store none of a failed turn counts.
-- When the middleware of the program fails after the model answered, the messages of that call do not count as taken.
+- After a turn that failed, the messages in the conversation of the service count as taken. When middleware failed so early that the next
+  turn goes on from an older answer, the ones after that answer can come again. Python counts them all, and the model never sees them.
+- The name of a message does not count `hosted: false` of a call, because older senders do not write the field. A newer version of Python
+  writes it, so it gives such a message another name.
 
 **The caller**
 
@@ -1325,6 +1340,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - An answer with an open question to a person is never a wrong form.
 - An unreadable time of an answer gives no time.
 - `EnableToolNames` of .NET is not there.
+- The names of entities have small letters, because the scheduler makes them small. An agent `Writer` is the entity `dafx-writer`.
 
 **Decisions of a person in an orchestration**
 

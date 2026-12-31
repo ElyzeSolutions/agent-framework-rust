@@ -59,7 +59,7 @@ fn refuse(source: &Value, list: Value) -> String {
 /// The messages that the agent did not take before.
 fn new_messages(state: &SessionState, messages: &[&Message]) -> Vec<Message> {
     let request = json!({
-        "message": "", "correlationId": "next", "context_messages": messages,
+        "message": "", "correlationId": "next", "contextMessages": messages,
     });
     let request = RunRequest::from_json(request).unwrap();
     state.new_messages(&request).unwrap().messages().unwrap()

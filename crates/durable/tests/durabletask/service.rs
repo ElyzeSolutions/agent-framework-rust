@@ -7,8 +7,8 @@ use agent_framework_core::types::{
     AgentResponse, ChatResponse, ContentKind, Error, ErrorKind, Message, Result,
 };
 use agent_framework_core::{
-    AgentContext, BoxFuture, ClientInfo, ContextProvider, FinishedTurn, HistoryStore, Middleware,
-    MiddlewareFuture, Next, Session, Turn,
+    AgentContext, BoxFuture, CallPurpose, ClientInfo, ContextProvider, FinishedTurn, HistoryStore,
+    Middleware, MiddlewareFuture, Next, Session, Turn,
 };
 use agent_framework_durable::DurableAgent;
 use agent_framework_testkit::{FakeClient, Reply, say};
@@ -191,7 +191,6 @@ pub fn request(turn: &str, ids: &[&str]) -> Value {
     json!({
         "message": "contextMessages are authoritative",
         "correlationId": turn,
-        "enable_tool_calls": false,
         "contextMessages": messages,
         "contextMessageIds": names,
     })
@@ -288,4 +287,12 @@ pub fn with_values(agent: DurableAgent, values: Value) -> Host {
     saved["state"] = values;
     state["data"]["session"] = saved;
     Host::of(agent, "thread").with_state(&state)
+}
+
+/// How many times the model had a turn. After a failure the service also gets the results of the tools, in a request of its own.
+pub fn turns(client: &FakeClient) -> usize {
+    let requests = client.requests().into_iter();
+    requests
+        .filter(|request| request.call.purpose != CallPurpose::Settlement)
+        .count()
 }

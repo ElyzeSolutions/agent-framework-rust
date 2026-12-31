@@ -245,10 +245,9 @@ async fn test_injected_compaction_order_has_explicit_forward_and_reverse_cadence
         host.say("input", "c0").await;
         if has_before {
             assert_eq!(before.seen(), [["prior"]]);
-            assert_eq!(after.seen(), [["prior"]]);
-        } else {
-            assert_eq!(after.seen(), [["prior", "input", "answer"]]);
         }
+        // The history is the first provider, so it is the last one after a run.
+        assert_eq!(after.seen(), [["prior"]]);
         let talk: Vec<_> = host.talk().into_iter().map(|(_, text)| text).collect();
         assert_eq!(talk, ["prior", "input", "answer"]);
     }

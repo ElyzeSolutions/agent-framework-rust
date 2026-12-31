@@ -24,7 +24,6 @@ new = [
   "State/DurableAgentStateMailboxTests.cs::DurableAgentStateMailboxTests::UnavailableReceiptIsTimestampValidatedWithoutTerminalResults",
   "State/DurableAgentStateMailboxTests.cs::DurableAgentStateMailboxTests::LegacyTruncationRequiresOffsetAndSeconds",
   "State/DurableAgentStateMailboxTests.cs::DurableAgentStateMailboxTests::TruncationRequiresCompleteValidEvidence",
-  "State/DurableAgentStateMailboxTests.cs::DurableAgentStateMailboxTests::LegacyUsageContentRejectsExplicitNullKnownFields",
   # durabletask: the clock of a worker can be behind the one of the last worker.
   "DurableAgentStateRetentionTests.cs::DurableAgentStateRetentionTests::AutoDoesNotMoveTruncationEvidenceBackwardWhenClockRegresses",
   # durabletask: empty messages, summaries and failed turns in a saved conversation.
@@ -581,6 +580,10 @@ tests = [
 [[skip]]
 reason = "Python behaves differently: a result and its receipt agree when their times are the same instant, and the text can differ."
 tests = ["State/DurableAgentStateMailboxTests.cs::DurableAgentStateMailboxTests::RevisedMailboxRequiresExactTimestampTextAcrossResultAndReceipt"]
+
+[[skip]]
+reason = "Python behaves differently: it writes a number of tokens that nobody knows as null."
+tests = ["State/DurableAgentStateMailboxTests.cs::DurableAgentStateMailboxTests::LegacyUsageContentRejectsExplicitNullKnownFields"]
 
 [[skip]]
 reason = "Python behaves differently: a result does not go before its time, so a receipt that says so is wrong."

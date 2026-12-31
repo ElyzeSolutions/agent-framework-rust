@@ -7,7 +7,9 @@ use agent_framework_core::{
 use agent_framework_testkit::{FakeClient, Reply, say, tool, update};
 use serde_json::json;
 
-use crate::service::{builder, codes, durable, host, kept, request, saved_session, storing, taken};
+use crate::service::{
+    builder, codes, durable, host, kept, request, saved_session, storing, taken, turns,
+};
 use crate::test_invocation_safety::{call_lookup, failure};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -75,7 +77,7 @@ async fn test_plain_function_loop_observes_each_completed_leaf_without_reconstru
         let mut request = request("first", &["A", "B"]);
         request["enable_tool_calls"] = json!(true);
         host.run(request).await;
-        assert_eq!(client.calls(), 2);
+        assert_eq!(turns(&client), 2);
         assert_eq!(taken(&host), ["occ-A", "occ-B"]);
         let id = if fails { "S1" } else { "S2" };
         assert_eq!(saved_session(&host)["service_session_id"], id);

@@ -7,7 +7,7 @@ use std::time::Duration;
 use agent_framework_core::types::{AgentResponse, Error, JsonMap, Message, Result};
 use agent_framework_core::{
     ChatOptions, MiddlewareSet, ResponseFormat, RunObserver, RunRequest as AgentRequest, Session,
-    ToolChoice,
+    SkipHistories, ToolChoice, Values,
 };
 use agent_framework_transport::ServiceError;
 use futures_util::StreamExt;
@@ -29,6 +29,8 @@ pub(super) struct Work<'a> {
     pub(super) request: &'a RunRequest,
     pub(super) input: Vec<Message>,
     pub(super) session: Session,
+    /// The session as the last turn left it.
+    pub(super) saved_session: Option<&'a JsonMap>,
     pub(super) info: TurnInfo,
     /// Makes the observer of a run around this one.
     pub(super) observer: &'a (dyn Fn(Arc<Progress>) -> Arc<dyn RunObserver> + Sync),
@@ -49,16 +51,42 @@ impl Work<'_> {
             result: Err(error),
             arrived: BTreeSet::new(),
         };
-        let options = match self.options() {
+        let mut options = match self.options() {
             Ok(options) => options,
             Err(error) => return refused(error),
         };
+        let is_ours = self.service_keeps(&options) == Some(false);
+        // The conversation of this run is in the state. An id that a service gave in an earlier run would bring another one.
+        let service_id = is_ours.then(|| self.saved_service_id());
+        if service_id.is_some() {
+            self.session.set_service_id(None);
+            options.conversation_id = Some(String::new());
+        }
+        let ended = self.try_until_known(&options).await;
+        if let Some(id) = service_id {
+            self.session.set_service_id(id);
+        }
+        ended
+    }
+
+    /// Whether the model service has the conversation of this turn.
+    fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
+        self.settings.agent.service_keeps(options)
+    }
+
+    /// The id of the conversation at the service before the turn.
+    fn saved_service_id(&self) -> Option<Value> {
+        let saved = self.saved_session?.get("service_session_id")?;
+        (!saved.is_null()).then(|| saved.clone())
+    }
+
+    async fn try_until_known(&self, options: &ChatOptions) -> Ended {
         let before = snapshot(&self.session);
         let mut tries = 0;
         let mut last: Option<Error> = None;
         loop {
             let progress = Arc::new(Progress::default());
-            let result = self.once(&options, &progress).await;
+            let result = self.once(options, &progress).await;
             let is_same = || before.is_some() && snapshot(&self.session) == before;
             let is_again = tries < TRIES
                 && result
@@ -76,17 +104,14 @@ impl Work<'_> {
                     continue;
                 }
             }
-            // After a failed run, only a service that keeps the conversation still has them.
-            let is_kept =
-                result.is_ok() || (progress.is_stored() && self.session.service_id().is_some());
-            return Ended {
-                result,
-                arrived: if is_kept {
-                    progress.arrived()
-                } else {
-                    BTreeSet::new()
-                },
+            let arrived = if result.is_ok() {
+                progress.arrived()
+            } else {
+                // Only a service that keeps the conversation still has them.
+                let id = self.session.service_id();
+                progress.arrived_until(id.as_ref().and_then(Value::as_str))
             };
+            return Ended { result, arrived };
         }
     }
 
@@ -109,7 +134,12 @@ impl Work<'_> {
             // A model can call a tool although it must not.
             middleware = middleware.with_tool(NoTools);
         }
+        let mut values = Values::default();
+        if self.service_keeps(options) == Some(true) {
+            values.typed_mut().insert(SkipHistories);
+        }
         let mut stream = self.settings.agent.respond(AgentRequest {
+            values,
             input: self.input.clone(),
             session: Some(self.session.clone()),
             options: options.clone(),

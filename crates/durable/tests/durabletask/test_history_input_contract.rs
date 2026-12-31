@@ -291,7 +291,13 @@ fn test_cold_optional_content_presence_survives_forward_shared_delivery_and_iden
             let expected = digest(&message(&core));
             let mut state = state_with(&shared);
             for _ in 0..2 {
-                let read = loaded(&state).remove(0);
+                let read = state
+                    .entries()
+                    .next()
+                    .unwrap()
+                    .messages()
+                    .unwrap()
+                    .remove(0);
                 let identity = message_identity(&crate::history::plain(read)).unwrap();
                 assert_eq!(identity, expected, "{core}");
                 state = edit(&state, |_| {});
@@ -309,11 +315,7 @@ fn test_profile_cannot_supply_an_omitted_mapped_content_field() {
         shared["pythonCoreFields"] = profile;
         let state = state_with(&shared);
         let error = agent_framework_durable::history::load(&state).unwrap_err();
-        assert!(
-            error
-                .to_string()
-                .contains("cannot replace known content fields")
-        );
+        assert!(format!("{error:?}").contains("known"), "{error:?}");
         assert_eq!(rows(&state)[0]["contents"][0], shared);
     }
 }

@@ -28,7 +28,8 @@ fn test_case_folded_agent_identity_is_checked_before_native_registration() {
     let named = |name: &str| Plain::say("x").named(name).durable();
     named("Assistant").register(&mut tasks).unwrap();
     named("assistant").register(&mut tasks).unwrap_err();
-    assert_eq!(tasks.names().entities, ["dafx-Assistant"]);
+    // The scheduler has the names of entities in small letters.
+    assert_eq!(tasks.names().entities, ["dafx-assistant"]);
 }
 
 #[tokio::test]

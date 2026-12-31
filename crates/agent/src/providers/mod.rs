@@ -115,6 +115,14 @@ impl Providers {
         providers
     }
 
+    /// These providers without the histories that load messages.
+    #[must_use]
+    pub(crate) fn without_loading(self) -> Self {
+        let mut providers = self.0;
+        providers.retain(|one| one.as_history().is_none_or(|history| !history.load));
+        Self(providers)
+    }
+
     /// Runs the providers before the first model call. A history adds its messages, and each provider sees what the ones before it
     /// added.
     ///

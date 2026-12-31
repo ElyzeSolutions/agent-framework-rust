@@ -64,8 +64,11 @@ impl Tasks {
         + Sync
         + 'static,
     ) -> Result<()> {
-        // A second registration must not keep its names for ever.
-        if self.0.has_orchestrator(name, version) || name.is_empty() {
+        // A second registration must not keep its names for ever. `has_orchestrator` also finds the code without a version, and that one
+        // can stand beside this one.
+        let known = self.0.snapshot().orchestrators;
+        let is_known = (known.iter()).any(|one| one.name == name && one.version == version);
+        if is_known || name.is_empty() {
             return Err(refused("orchestration", name));
         }
         let activities = names::for_ever(activities);

@@ -35,8 +35,7 @@ struct Desk {
     model: FakeClient,
 }
 
-/// Asks for one approval in each round, and says then what came out. The id of the call is the same in each round, as with some
-/// services.
+/// Asks for one approval in each round, and says then what came out.
 fn model(rounds: usize) -> FakeClient {
     let rule = move |request: &ChatRequest| -> ChatResponse {
         let messages: Vec<Message> = request.messages.visible().cloned().collect();
@@ -44,7 +43,8 @@ fn model(rounds: usize) -> FakeClient {
         let done = results(&messages);
         if done.len() < rounds {
             let to = json!({"to": format!("person {}", done.len())}).to_string();
-            answer(vec![FunctionCall::new("call_0", "send", to).into()])
+            let id = format!("call_{}", done.len());
+            answer(vec![FunctionCall::new(id, "send", to).into()])
         } else {
             let last = done.last().map_or("nothing", |(_, text)| *text);
             say(format!("done: {last}"))

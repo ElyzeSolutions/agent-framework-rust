@@ -121,7 +121,9 @@ async fn test_delete_only_session_preserves_history_results_receipts_and_unknown
     state["data"]["extensionData"] = json!({"owner": {"value": 1}});
     state["data"]["future"] = json!([0]);
     let client = FakeClient::new([say("one")]);
-    let mut host = Host::of(chat(&client), "thread").with_state(&state);
+    let agent =
+        chat(&client).with_clock(std::sync::Arc::new(crate::state::At(crate::state::noon())));
+    let mut host = Host::of(agent, "thread").with_state(&state);
     let mut wanted = host.raw();
     wanted["data"].as_object_mut().unwrap().remove("session");
     wanted["data"]["conversationHistory"] = json!([]);

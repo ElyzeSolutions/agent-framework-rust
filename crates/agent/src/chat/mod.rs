@@ -192,6 +192,11 @@ impl Agent for ChatAgent {
             .map(|history| history.store.id().to_owned())
             .collect()
     }
+
+    fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
+        let store = options.store.or(self.0.settings.options.store);
+        Some(store.unwrap_or(self.client().info().stores_by_default))
+    }
 }
 
 impl fmt::Debug for ChatAgent {

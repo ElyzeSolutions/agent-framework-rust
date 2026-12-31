@@ -61,7 +61,8 @@ fn test_client_new_addresses_and_serialized_old_addresses_are_not_retargeted() {
 
     let old = DurableSession::at(&AgentSessionId::new("assistant", "original-key"));
     let handle = agent.handle(address(&restored(&old)), "turn-1").unwrap();
-    assert_eq!(handle.address().to_string(), "@dafx-assistant@original-key");
+    let entity = handle.address().entity().unwrap();
+    assert_eq!(entity.to_string(), "@dafx-assistant@original-key");
     let parsed = AgentSessionId::parse("@dafx-assistant@original-key", Some("assistant"), None);
     assert_eq!(parsed.unwrap().entity_name().unwrap(), "dafx-assistant");
 

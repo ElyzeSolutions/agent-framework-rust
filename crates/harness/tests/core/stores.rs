@@ -1,6 +1,7 @@
 //! Stores for the tests of files.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use agent_framework_core::BoxFuture;
@@ -54,6 +55,26 @@ pub fn refused<T>(result: Result<T, FileError>, words: &str) {
         Err(other) => panic!("It failed in another way: {other:?}"),
         Ok(_) => panic!("The store did not refuse it."),
     }
+}
+
+/// Makes a link. Without the right for it the answer is `false`, and the test proves nothing.
+pub fn link(target: &Path, link: &Path) -> bool {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(target, link).unwrap();
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::{symlink_dir, symlink_file};
+
+        let make = if target.is_dir() {
+            symlink_dir(target, link)
+        } else {
+            symlink_file(target, link)
+        };
+        if make.is_err() {
+            return false;
+        }
+    }
+    true
 }
 
 /// A call to a store.

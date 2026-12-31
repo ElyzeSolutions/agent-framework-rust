@@ -18,12 +18,14 @@ mod answers;
 mod decided;
 mod handle;
 pub(crate) mod polling;
+mod updates;
 
 pub use agent::RemoteAgent;
 pub use answer::RunAnswer;
 pub use decided::{DecidedHandle, DecidedState};
 pub use handle::RunHandle;
 pub use polling::Polling;
+pub use updates::LiveUpdate;
 
 pub(crate) use answers::accepted;
 
@@ -34,6 +36,7 @@ use agent_framework_core::types::Result;
 use agent_framework_core::{Clock, SystemClock};
 
 use crate::backend::Backend;
+use crate::live::LiveChannel;
 use crate::names::AddressVersion;
 
 /// Finds durable agents and asks them. A clone uses the same scheduler.
@@ -43,6 +46,7 @@ pub struct DurableClient {
     polling: Polling,
     version: AddressVersion,
     clock: Arc<dyn Clock>,
+    live: Option<Arc<dyn LiveChannel>>,
 }
 
 impl DurableClient {
@@ -59,6 +63,7 @@ impl DurableClient {
             polling: Polling::default(),
             version: AddressVersion::default(),
             clock: Arc::new(SystemClock),
+            live: None,
         }
     }
 
@@ -80,6 +85,15 @@ impl DurableClient {
     #[must_use]
     pub fn with_clock(mut self, clock: Arc<dyn Clock>) -> Self {
         self.clock = clock;
+        self
+    }
+
+    /// Reads the parts of an answer from this channel, and stops turns with it. The workers need the same one, see
+    /// [`DurableAgent::with_live`](crate::DurableAgent::with_live). The stream of a [`RemoteAgent`] has the parts then while the
+    /// agent writes them.
+    #[must_use]
+    pub fn with_live(mut self, channel: Arc<dyn LiveChannel>) -> Self {
+        self.live = Some(channel);
         self
     }
 

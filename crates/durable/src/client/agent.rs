@@ -2,14 +2,19 @@
 
 use std::fmt;
 
-use agent_framework_core::types::{AgentResponse, Result};
-use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest as AgentRequest, Session};
+use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Error, ErrorKind, Result};
+use agent_framework_core::{
+    Agent, AgentInfo, AgentStream, Delivery, Emitter, RunRequest as AgentRequest, Session,
+    StopReason, StopToken,
+};
+use futures_util::StreamExt;
 
 use super::handle::RunHandle;
 use super::{DurableClient, RunAnswer, accepted};
 use crate::backend::EntitySignal;
 use crate::entity::RUN;
 use crate::invalid;
+use crate::live::LiveKind;
 use crate::names::AgentSessionId;
 use crate::request::{RunRequest, check_can_travel};
 use crate::session::{DurableSession, PLACE};
@@ -18,8 +23,9 @@ use crate::session::{DurableSession, PLACE};
 ///
 /// - The conversation is on the worker. The [`Session`] of the caller has only its address. The first run gives an address to a
 ///   session that has none. A run without a session starts a new conversation.
-/// - The answer comes as a whole. A reader of the stream gets it at the end, cut into updates.
-/// - A dropped stream ends the waiting. The turn goes on.
+/// - The answer comes as a whole. A reader of the stream gets it at the end, cut into updates. With a
+///   [channel](DurableClient::with_live) it gets the parts while the agent writes them.
+/// - A dropped stream ends the waiting. The turn goes on. The stop token of a run stops the turn too, when there is a channel.
 /// - A turn that fails gives an answer with an error, and not an `Err`, because it is a finished turn of the conversation.
 #[derive(Clone)]
 pub struct RemoteAgent {
@@ -139,17 +145,22 @@ impl RemoteAgent {
         if request.wait_for_response {
             return Ok(handle.answer().await);
         }
-        let now = self.client.clock.wall().into();
-        Ok(RunAnswer::of(accepted(handle.correlation_id(), now)))
+        Ok(RunAnswer::of(self.accepted(&handle)))
     }
 
-    async fn run_once(self, request: AgentRequest) -> Result<AgentResponse> {
+    fn accepted(&self, handle: &RunHandle) -> AgentResponse {
+        accepted(handle.correlation_id(), self.client.clock.wall().into())
+    }
+
+    /// Sends a run, and says whether its caller waits.
+    async fn send(&self, request: AgentRequest) -> Result<(RunHandle, bool)> {
         check_can_travel(&request)?;
         let id = uuid::Uuid::new_v4().simple().to_string();
         let mut run = RunRequest::compose(&request.input, request.options, id)?;
         run.created_at = Some(self.client.clock.wall().into());
         let session = request.session.map(DurableSession::from);
-        Ok(self.ask(&run, session.as_ref()).await?.response)
+        let handle = self.start(&run, session.as_ref()).await?;
+        Ok((handle, run.wait_for_response))
     }
 }
 
@@ -160,21 +171,89 @@ impl Agent for RemoteAgent {
 
     fn respond(&self, request: AgentRequest) -> AgentStream {
         let agent = self.clone();
-        let stop = request.stop.clone();
-        let mut stream = AgentStream::generate(|out| async move {
-            let answer = agent.run_once(request).await?;
-            for update in answer.to_updates() {
-                out.send(update).await;
+        let caller = request.stop.clone();
+        let is_live = agent.client.live.is_some();
+        let own = StopToken::new();
+        let stop = own.clone();
+        let work = move |out: Emitter<AgentResponseUpdate>| async move {
+            let wants_parts = is_live && request.delivery == Delivery::Streamed;
+            let (handle, waits) = tokio::select! {
+                biased;
+                sent = agent.send(request) => sent?,
+                reason = stop.stopped() => return Err(cancelled(reason)),
+            };
+            if !waits {
+                let answer = agent.accepted(&handle);
+                send_whole(&out, &answer).await;
+                return Ok(answer);
             }
-            Ok(answer)
-        });
-        stream.follow(&stop);
+            tokio::select! {
+                biased;
+                answer = follow(&handle, &out, wants_parts) => Ok(answer),
+                reason = stop.stopped() => Err(stopped(&handle, reason, is_live).await),
+            }
+        };
+        let mut stream = AgentStream::generate_with(own, work);
+        stream.follow(&caller);
         stream
     }
 
     fn session_keys(&self) -> Vec<String> {
         vec![PLACE.to_owned()]
     }
+}
+
+/// Gives the parts of the answer to the reader, and then the whole answer.
+///
+/// A reader of a stream cannot throw away a part. So after a gap, or when the turn started again, it gets no more parts. The answer at
+/// the end of the stream is always whole.
+async fn follow(
+    handle: &RunHandle,
+    out: &Emitter<AgentResponseUpdate>,
+    wants_parts: bool,
+) -> AgentResponse {
+    let (mut is_sent, mut has_gap) = (false, false);
+    if wants_parts {
+        let mut updates = std::pin::pin!(handle.updates(None));
+        while let Some(Ok(update)) = updates.next().await {
+            match update.kind {
+                LiveKind::Update(update) if !has_gap => {
+                    is_sent = true;
+                    out.send(*update).await;
+                }
+                LiveKind::Started => has_gap = is_sent,
+                LiveKind::Missing => has_gap = true,
+                _ => {}
+            }
+        }
+    }
+    let answer = handle.answer().await.response;
+    // An error at the end was not in the parts.
+    if !is_sent || answer.additional_properties.contains_key("durable_status") {
+        send_whole(out, &answer).await;
+    }
+    answer
+}
+
+async fn send_whole(out: &Emitter<AgentResponseUpdate>, answer: &AgentResponse) {
+    for update in answer.to_updates() {
+        out.send(update).await;
+    }
+}
+
+/// The caller stopped the run. A reader that closed the stream only had enough, and the turn goes on.
+async fn stopped(handle: &RunHandle, reason: StopReason, is_live: bool) -> Error {
+    if is_live
+        && !reason.is_closed()
+        && let Err(error) = handle.stop().await
+    {
+        tracing::warn!(kind = ?error.kind(), "a durable turn goes on after its caller stopped it");
+    }
+    cancelled(reason)
+}
+
+fn cancelled(reason: StopReason) -> Error {
+    Error::new(ErrorKind::Cancelled, "The run was stopped.").with_detail(reason)
 }
 
 impl fmt::Debug for RemoteAgent {

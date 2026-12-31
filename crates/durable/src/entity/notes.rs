@@ -5,7 +5,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::Settings;
-use crate::journal::TurnKey;
+use crate::journal::{Journal, TurnKey};
 use crate::state::SessionState;
 
 /// More sessions than this are not kept here. Their notes go away with their time.
@@ -71,6 +71,19 @@ impl Settings {
                 tracing::warn!(kind = ?error.kind(), "the notes about a finished turn were not removed");
             }
         }
+    }
+
+    /// Removes the notes that nobody needs any more, once in a while and beside the turn. A turn whose request never comes again
+    /// leaves some.
+    pub(super) fn tidy_notes(&self) {
+        let Some(journal) = self.journal.clone().filter(Journal::is_purge_due) else {
+            return;
+        };
+        tokio::spawn(async move {
+            if let Err(error) = journal.purge().await {
+                tracing::warn!(kind = ?error.kind(), "old notes about durable turns were not removed");
+            }
+        });
     }
 
     /// Removes all notes of a conversation that is gone.

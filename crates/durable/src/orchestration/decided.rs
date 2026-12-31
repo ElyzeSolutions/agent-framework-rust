@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use agent_framework_core::ChatOptions;
-use agent_framework_core::types::Message;
+use agent_framework_core::types::{ContentKind, Message};
 use chrono::{DateTime, TimeDelta, Utc};
 use durabletask::task_registry::Orchestration;
 use serde::{Deserialize, Serialize};
@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use super::agent::{OrchestratedAgent, now};
 use super::decision::{CANCEL, DECISION, OpenRequest, Waiting};
 use crate::client::RunAnswer;
+use crate::entity::STOPPED;
 use crate::request::RunRequest;
 use crate::session::DurableSession;
 use crate::time;
@@ -55,7 +56,7 @@ pub enum AfterWait {
 pub enum DecidedEnd {
     /// The agent gave an answer without an open request.
     Answered,
-    /// Somebody sent [`CANCEL`]. The requests stay open in the conversation.
+    /// Somebody sent [`CANCEL`], or stopped the turn. The requests stay open in the conversation.
     Cancelled,
     /// Nobody decided in time, with [`AfterWait::End`].
     Expired,
@@ -146,7 +147,9 @@ impl OrchestratedAgent {
         let answer = self.ask(context, request, session)?;
         let requests = answer.response.user_input_requests();
         let mut waiting = Waiting::new(&request.correlation_id, requests)?;
-        let end = if waiting.open().next().is_none() {
+        let end = if is_stopped(&answer) {
+            Some(DecidedEnd::Cancelled)
+        } else if waiting.open().next().is_none() {
             Some(DecidedEnd::Answered)
         } else {
             wait(context, &mut waiting, decisions, status)?
@@ -156,6 +159,23 @@ impl OrchestratedAgent {
             None => Round::Next(waiting.into_message()),
         })
     }
+}
+
+/// Somebody stopped the turn while the agent worked.
+fn is_stopped(answer: &RunAnswer) -> bool {
+    let has_failed = (answer.response.additional_properties)
+        .get("durable_status")
+        .is_some_and(|status| status == "error");
+    let mut contents = answer
+        .response
+        .messages
+        .iter()
+        .flat_map(|one| &one.contents);
+    has_failed
+        && contents.any(|content| match &content.kind {
+            ContentKind::Error(error) => error.error_code.as_deref() == Some(STOPPED),
+            _ => false,
+        })
 }
 
 /// What comes after one turn of a run with decisions.

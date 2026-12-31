@@ -6,7 +6,7 @@ use agent_framework_core::types::{ErrorKind, Result};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{DurableClient, RemoteAgent};
+use super::{DurableClient, RemoteAgent, RunHandle};
 use crate::backend::{RunFailure, RunPhase, RunStart, RunState};
 use crate::invalid;
 use crate::names::AgentSessionId;
@@ -195,19 +195,33 @@ impl DecidedHandle {
         self.send(DECISION, serde_json::to_value(decision)?).await
     }
 
-    /// Ends the run as soon as it waits for a person. The open requests stay in the conversation, and no tool of them runs.
+    /// Ends the run. The open requests stay in the conversation, and no tool of them runs.
     ///
-    /// When the turn that works now needs no person, the run ends with its answer. A second cancel, or one after the end, is no
-    /// error.
+    /// With a [channel](DurableClient::with_live) the turn that works now stops, too. Without one it comes to its end first, and when
+    /// it needs no person, the run ends with its answer. A second cancel, or one after the end, is no error.
     ///
     /// # Errors
     ///
     /// Nobody knows this run, or the scheduler did not take the cancel.
     pub async fn cancel(&self) -> Result<()> {
-        if matches!(self.known().await?, DecidedState::Running(_)) {
-            self.send(CANCEL, Value::Null).await?;
+        let DecidedState::Running(status) = self.known().await? else {
+            return Ok(());
+        };
+        // The event is the safe way, so it goes first. The channel is only quicker.
+        self.send(CANCEL, Value::Null).await?;
+        if self.client.live.is_some() && status.requests.is_empty() {
+            let turn = self.turn(status.turn)?;
+            if let Err(error) = turn.stop().await {
+                tracing::warn!(kind = ?error.kind(), "a durable turn runs on after the cancel of its run");
+            }
         }
         Ok(())
+    }
+
+    /// A turn of this run.
+    fn turn(&self, id: String) -> Result<RunHandle> {
+        let agent = self.client.agent(self.address.name.as_str())?;
+        agent.handle(self.address.clone(), id)
     }
 
     async fn known(&self) -> Result<DecidedState> {

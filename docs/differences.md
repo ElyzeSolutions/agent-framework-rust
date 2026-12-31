@@ -1565,6 +1565,7 @@ framework, so a .NET program cannot read it.
   gets the answer that its result is unknown. Python and .NET start the whole turn again, with all its tools. A tool that can run two
   times without harm says so with its kind.
 - The entity does not compare the prepared request of a second delivery with the one of the first delivery. The id of the turn decides.
+- A program that uses a journal removes old notes itself, once in an hour and beside a turn.
 - A turn that is running keeps one thread for its item, because the SDK calls the code of an entity directly. A worker runs 100 items at
   the same time by default.
 
@@ -1627,7 +1628,12 @@ framework, so a .NET program cannot read it.
 
 **The caller**
 
-- An agent of `DurableClient` can stream: the answer comes in one part at the end. Python refuses it.
+- An agent of `DurableClient` can stream. Python refuses it. With the same `LiveChannel` in the worker and in the client, the parts come
+  while the agent writes them; without one, the answer comes in one part at the end. After a gap or a restart of the turn the stream has no
+  more parts, and its final answer is whole. Python has only a callback in the worker, which is `TurnListener` here.
+- `RunHandle::updates` reads the live text with a cursor, so a reader can come back after a break.
+- `RunHandle::stop` stops a turn on its worker through the channel, also before the turn starts. The answer has an error with the code
+  `Cancelled`, and the results of finished tools stay in the conversation. Python and .NET cannot stop a turn.
 - A plain `Session` gets the address of its durable conversation, so the next run goes on with it. Python takes a new conversation for each
   run without a durable session. A session of another agent is an error, as in .NET.
 - A picture, a file or a decision about a call travels to the agent with the request. Python takes only the text.

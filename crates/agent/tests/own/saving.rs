@@ -143,7 +143,8 @@ async fn an_error_after_a_save_comes_to_the_caller() {
     let refuse = || Err(Error::new(ErrorKind::Storage, "stop"));
     let error = agent.save_histories(&Session::new(), part, &refuse).await;
     assert_eq!(error.unwrap_err().to_string(), "stop");
-    assert_eq!(log.take(), ["two saves in"]);
+    // The session forgets the run when both have it.
+    assert_eq!(log.take(), ["two saves in", "one saves in"]);
 }
 
 #[tokio::test]

@@ -289,7 +289,9 @@ impl Providers {
     /// it after each call.
     ///
     /// Do not call it for a run that failed: then the history stays as it was, and the caller can send the same input again.
-    /// `input_saved` runs each time after a history saved the input. The agent forgets there which tool results were not saved yet.
+    /// `input_saved` runs one time, when each history that the model reads has saved. Without such a history, it runs when each one that
+    /// saves the input has done it. The agent forgets there which tool results were not saved yet. It does not run when a save before it
+    /// failed, or when no history saves the input.
     ///
     /// # Errors
     ///

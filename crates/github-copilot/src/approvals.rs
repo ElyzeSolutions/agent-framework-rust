@@ -8,7 +8,7 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{Session, keys};
 use agent_framework_engine::pending_approvals;
-use serde_json::Value;
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::events::text;
@@ -166,6 +166,11 @@ pub(crate) fn tool_of(question: &Value) -> Option<(&str, JsonMap)> {
     };
     let arguments = arguments.and_then(Value::as_object).cloned();
     Some((text(question, "toolName")?, arguments.unwrap_or_default()))
+}
+
+/// The question about a call of a tool of the framework, as Copilot writes it. [`tool_of`] reads it.
+pub(crate) fn question_about(name: &str, id: &str, arguments: &JsonMap) -> Value {
+    json!({ "kind": "custom-tool", "toolCallId": id, "toolName": name, "args": arguments })
 }
 
 /// The question for the person. `question` is the id that Copilot uses for it.

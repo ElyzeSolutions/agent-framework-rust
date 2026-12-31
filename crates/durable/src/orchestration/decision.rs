@@ -3,7 +3,7 @@
 use std::fmt;
 
 use agent_framework_core::types::{Arguments, Content, ContentKind, Message, Result, Role};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 
 use crate::invalid;
@@ -25,18 +25,32 @@ pub struct Decision {
     /// For an approval: whether the tool may run. All but `true` is a no.
     #[serde(default)]
     pub approved: bool,
-    /// For a question: the answer.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// For a question: the answer. In JSON a `null` is an answer, and a field that is not there is none.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub answer: Option<Value>,
     /// Why.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
-    /// The arguments that the person saw. When the call has others, the decision does not count.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// The arguments that the person saw. When the call has others, the decision does not count. A `null` says that the person saw none.
+    /// Without this field nobody compares them.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub arguments: Option<Value>,
     /// Who decided.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decided_by: Option<String>,
+}
+
+/// A field that is there. `Option` alone reads a `null` as a field that is not there, and the answer of the person is lost.
+fn present<'de, D: Deserializer<'de>>(field: D) -> std::result::Result<Option<Value>, D::Error> {
+    Value::deserialize(field).map(Some)
 }
 
 impl Decision {

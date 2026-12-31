@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{ChatResponse, Content, ErrorKind, FunctionCall, Message};
-use agent_framework_core::{ChatOptions, ChatRequest};
+use agent_framework_core::{ChatOptions, ChatRequest, Tool};
 use agent_framework_durable::backend::{RunPhase, RunStart, RunState};
 use agent_framework_durable::durabletask::task_registry::Orchestration;
 use agent_framework_durable::orchestration::{
@@ -57,16 +57,24 @@ fn model(rounds: usize) -> FakeClient {
     FakeClient::new(std::iter::repeat_n(Reply::decide(rule), 100))
 }
 
-/// The agent with the tool `send`, which needs an approval and writes down what it does.
-fn clerk(model: &FakeClient, sent: &Arc<Mutex<Vec<Value>>>, clock: &ManualClock) -> DurableAgent {
+/// The tool `send` writes down what it does.
+fn send(sent: &Arc<Mutex<Vec<Value>>>) -> Tool {
     let list = Arc::clone(sent);
-    let send = tool("send", &["to"], move |arguments| {
+    tool("send", &["to"], move |arguments| {
         list.lock().unwrap().push(json!(arguments));
         "sent".to_owned()
-    });
+    })
+}
+
+/// The agent with the tool `send`, which needs an approval.
+fn clerk(model: &FakeClient, sent: &Arc<Mutex<Vec<Value>>>, clock: &ManualClock) -> DurableAgent {
+    agent_with(model, send(sent).needs_approval(), clock)
+}
+
+fn agent_with(model: &FakeClient, tool: Tool, clock: &ManualClock) -> DurableAgent {
     let agent = ChatAgent::builder(model.clone())
         .name("clerk")
-        .tools(vec![send.needs_approval()]);
+        .tools(vec![tool]);
     let agent = DurableAgent::new(Arc::new(agent.build().unwrap())).unwrap();
     agent.with_clock(Arc::new(clock.clone()))
 }
@@ -93,10 +101,22 @@ fn code(
 
 impl Desk {
     async fn open(rounds: usize, decisions: Decisions) -> Self {
-        let (model, sent) = (model(rounds), Arc::<Mutex<Vec<Value>>>::default());
+        let sent = Arc::<Mutex<Vec<Value>>>::default();
+        let send = send(&sent).needs_approval();
+        Self::with(model(rounds), send, sent, decisions).await
+    }
+
+    /// The model calls this tool.
+    async fn with(
+        model: FakeClient,
+        tool: Tool,
+        sent: Arc<Mutex<Vec<Value>>>,
+        decisions: Decisions,
+    ) -> Self {
         let clock = ManualClock::new();
         let mut tasks = Tasks::new();
-        clerk(&model, &sent, &clock).register(&mut tasks).unwrap();
+        let agent = agent_with(&model, tool, &clock);
+        agent.register(&mut tasks).unwrap();
         tasks
             .orchestration("send", "", [], code(decisions))
             .unwrap();

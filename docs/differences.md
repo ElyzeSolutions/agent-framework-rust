@@ -2306,6 +2306,8 @@ framework, so a .NET program cannot read it.
 - `register_decided_runs` gives a worker a run with decisions that is ready to use, and `RemoteAgent::start_decided` starts it. The program
   that starts it can stop: another one finds the run again, sends the decision or a cancel, and reads the end. Python and .NET leave this
   orchestration to the program. After 50 turns the run goes on in a new instance, so its history has a limit.
+- In the JSON of a decision, a `null` is a value: as `answer` it answers a question, and as `arguments` it says that the person saw a call
+  without arguments. A program that has no value leaves the field out.
 - `ask_all` asks several agents at the same time and waits for all of them, as `when_all` of Python does. There is no `when_any` for agents.
 
 **Workflows**

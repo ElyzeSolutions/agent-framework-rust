@@ -24,6 +24,8 @@ scenario ──> runner (Python or Rust) ──HTTP──> model server with scr
 The area folders in `scenarios/` are `basics`, `recorded`, `history`, `approvals`, `call_ids`, `middleware`, `errors`, `stop`,
 `steering`, `limits` and `compaction`.
 
+[clients](clients/README.md) is another check: the official Python clients talk to the servers of this framework.
+
 ## Run it
 
 Run the commands in the root of the repository. `record` needs [uv](https://docs.astral.sh/uv/). `cargo test` does not need Python.

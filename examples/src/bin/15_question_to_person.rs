@@ -52,7 +52,7 @@ fn workflow(
     client: Arc<dyn ChatClient>,
     storage: Arc<dyn CheckpointStorage>,
 ) -> Result<FunctionWorkflow> {
-    let writer = ChatAgent::builder_with(client)
+    let writer = ChatAgent::builder(client)
         .instructions("Write one sentence that announces the news.")
         .build()?;
     // A finished step keeps its result, so the model is not asked again after the answer of the person.

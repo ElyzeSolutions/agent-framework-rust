@@ -22,8 +22,8 @@ mod test_executor_kwargs_forwarding {
     async fn test_workflow_run_resolves_executor_kwargs() {
         let (first, second) = (Scripted::saying("1"), Scripted::saying("2"));
         let factory = WorkflowFactory::new()
-            .shared_agent("agent_0", first.shared())
-            .shared_agent("agent_1", second.shared());
+            .agent("agent_0", first.shared())
+            .agent("agent_1", second.shared());
         let actions = [call("agent1", "agent_0"), call("sibling", "agent_1")];
         let flow = Flow::with(factory, json!({"actions": actions}));
         let values = RunValues::new()
@@ -49,7 +49,7 @@ mod test_executor_kwargs_forwarding {
         let build = || {
             let agent = Scripted::saying("response");
             let factory = WorkflowFactory::new()
-                .shared_agent("checkpoint_agent", agent.shared())
+                .agent("checkpoint_agent", agent.shared())
                 .checkpoints(Arc::<FileCheckpointStorage>::clone(&storage));
             let pause = json!({
                 "kind": "RequestExternalInput",
@@ -84,7 +84,7 @@ mod test_executor_kwargs_forwarding {
     #[tokio::test]
     async fn test_invoke_agent_forwards_kwargs() {
         let agent = Scripted::saying("response text");
-        let factory = WorkflowFactory::new().shared_agent("test_agent", agent.shared());
+        let factory = WorkflowFactory::new().agent("test_agent", agent.shared());
         let flow = Flow::with(factory, json!({"actions": [call("call", "test_agent")]}));
         let service = json!({"endpoint": "http://test"});
         let values = RunValues::new()

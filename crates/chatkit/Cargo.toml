@@ -7,13 +7,18 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-chatkit"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "chatkit", "openai"]
+categories = ["artificial-intelligence", "web-programming"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_chatkit"
 
 [dependencies]
 agent-framework-rust-core.workspace = true
-agent-framework-rust-transport.workspace = true
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
 bytes.workspace = true
 futures-core.workspace = true
 futures-util.workspace = true
@@ -23,7 +28,7 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-testkit = { path = "../testkit" }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 
 [lints]

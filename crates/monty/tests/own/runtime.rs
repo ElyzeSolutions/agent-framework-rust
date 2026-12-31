@@ -139,7 +139,7 @@ async fn an_agent_inside_of_the_code_uses_the_same_turn() {
     let call = FunctionCall::new("1", "execute_code", r#"{"code": "inner"}"#);
     let client = FakeClient::new([answer(vec![call.into()]), say("the helper is done")]);
     let helper = ChatAgent::builder(client.clone()).name("helper");
-    let helper = helper.shared_provider(Arc::<_>::clone(&provider) as _);
+    let helper = helper.provider(Arc::clone(&provider));
     let helper = helper.build().unwrap().as_tool().build().unwrap();
     provider.add_tools([helper]);
     let contents = in_time(execute(&provider.tool(), "outer")).await;

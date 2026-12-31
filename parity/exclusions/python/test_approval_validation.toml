@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The compiler checks this: the ID of a question is always a text."
+tests = [
+  "devui/tests/devui/test_approval_validation.py::test_track_approval_request_ignores_non_string_id",
+]

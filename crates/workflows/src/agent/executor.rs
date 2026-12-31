@@ -163,10 +163,11 @@ impl AgentExecutor {
         });
         let host = AgentHost(Arc::clone(&shared));
         let (answered, cancelled) = (Arc::clone(&shared), Arc::clone(&shared));
-        let saved = Arc::clone(&shared);
+        let (saved, held) = (Arc::clone(&shared), Arc::clone(&shared));
         let build = Executor::builder(id)
             .kind("AgentExecutor")
-            .agent(self.agent);
+            .agent(self.agent)
+            .session(move || held.memory().session.clone());
         let forgetful = host.clone();
         let build = build.on_forget(move || {
             // The program keeps a session of its own, and knows what it does with it.

@@ -13,7 +13,7 @@ async fn call(says: &str, before: Json, fields: Json) -> (Ran, Vec<String>) {
     let mut action = json!({"kind": "InvokeAzureAgent", "agent": {"name": "Brain"}});
     let all = action.as_object_mut().unwrap();
     all.extend(fields.as_object().unwrap().clone());
-    let factory = WorkflowFactory::new().shared_agent("Brain", agent.shared());
+    let factory = WorkflowFactory::new().agent("Brain", agent.shared());
     let definition = json!({"actions": after(before, json!([action]))});
     let ran = Flow::with(factory, definition)
         .run("start".to_owned())
@@ -136,7 +136,7 @@ async fn blank_response_object_output_evaluates_external_loop_when_possible_asyn
     }
     // The answer is a text here, so it has no field. This is an error and not a silent no.
     let agent = Scripted::saying("not json");
-    let factory = WorkflowFactory::new().shared_agent("Brain", agent.shared());
+    let factory = WorkflowFactory::new().agent("Brain", agent.shared());
     let flow = Flow::with(
         factory,
         json!({"actions": [{
@@ -161,7 +161,7 @@ async fn invalid_response_object_output_still_evaluates_independent_external_loo
 async fn invalid_response_object_output_does_not_suppress_independent_external_loop_failure_async()
 {
     let agent = Scripted::saying("not json");
-    let factory = WorkflowFactory::new().shared_agent("Brain", agent.shared());
+    let factory = WorkflowFactory::new().agent("Brain", agent.shared());
     let flow = Flow::with(
         factory,
         json!({"actions": [{

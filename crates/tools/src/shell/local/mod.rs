@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
-use agent_framework_core::{BoxFuture, Tool};
+use agent_framework_core::{BoxFuture, StateId, Tool};
 
 use super::buffer::OutputLimits;
 use super::executor::{
@@ -153,6 +153,8 @@ pub struct LocalShellTool {
     /// Held during a start and a close.
     lifecycle: tokio::sync::Mutex<()>,
     session: Mutex<Option<Arc<ShellSession>>>,
+    /// Names what a session keeps between two commands.
+    memory: StateId,
 }
 
 impl LocalShellTool {
@@ -191,6 +193,7 @@ impl LocalShellTool {
             stateless_shell,
             lifecycle: tokio::sync::Mutex::default(),
             session: Mutex::default(),
+            memory: StateId::new(),
             options,
         };
         // A wrong `PATH` fails here and not in the first command. The variables are read again for each new shell.
@@ -292,10 +295,11 @@ impl LocalShellTool {
         timeout: Option<Duration>,
         execution: &mut Execution,
     ) -> Result<ShellResult, ShellError> {
+        if execution.enabled {
+            execution.start = self.start_directory();
+        }
         if self.options.mode == ShellMode::Stateless {
-            if execution.enabled {
-                execution.workdir = self.start_directory();
-            }
+            execution.workdir.clone_from(&execution.start);
             let options = StatelessOptions {
                 workdir: self.workdir.as_ref().map(PathBuf::from),
                 variables: Some(self.variables()?),
@@ -330,6 +334,13 @@ impl LocalShellTool {
 }
 
 impl ShellExecutor for LocalShellTool {
+    fn state_ids(&self) -> Vec<StateId> {
+        match self.options.mode {
+            ShellMode::Persistent => vec![self.memory.clone()],
+            ShellMode::Stateless => Vec::new(),
+        }
+    }
+
     fn family(&self) -> ShellFamily {
         let shell = &self.stateless_shell;
         // There are no texts for `cmd`, and the ones of PowerShell fit better than the others.

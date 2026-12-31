@@ -7,7 +7,7 @@ use agent_framework_core::types::{AgentResponse, ChatResponse, Message, Result};
 use agent_framework_core::{
     BoxFuture, ChatClient, ChatContext, ChatOptions, Compaction, ContextProvider, Delivery,
     History, MessageSource, Middleware, MiddlewareSet, RunObserver, SaveContext, Session,
-    StopToken, Tool, ToolCall, Turn, Values,
+    StopToken, Tool, ToolCall, Turn, Values, share,
 };
 use agent_framework_engine::{
     CallHistory, HistoryOwner, LoopAnswer, LoopConfig, LoopRequest, LoopStream, NamedMessages,
@@ -81,7 +81,7 @@ impl TestAgent {
     /// Adds a context provider or a history.
     #[must_use]
     pub fn provider(mut self, provider: impl ContextProvider + 'static) -> Self {
-        self.providers.push(Arc::new(provider));
+        self.providers.push(share(provider, |it| it));
         self
     }
 
@@ -114,7 +114,10 @@ impl TestAgent {
     }
 
     fn histories(&self) -> Histories {
-        let histories = self.providers.iter().filter_map(|one| one.as_history());
+        let histories = self
+            .providers
+            .iter()
+            .filter_map(ContextProvider::as_history);
         Histories(histories.cloned().collect())
     }
 

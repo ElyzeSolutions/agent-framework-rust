@@ -1,8 +1,8 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_claude::ClaudeAgentBuilder;
-use agent_framework_core::types::{Error, ErrorKind, FunctionCall, JsonMap};
-use agent_framework_core::{AgentExt, Tool};
+use agent_framework_core::types::{Error, ErrorKind, JsonMap};
+use agent_framework_core::{AgentExt, ApprovalQuestion, Tool};
 use agent_framework_testkit::{in_time, tool};
 use serde_json::{Value, json};
 
@@ -56,7 +56,7 @@ async fn test_handler_denies_when_no_callback_configured() {
 #[tokio::test]
 async fn test_handler_denies_when_callback_returns_false() {
     let (dangerous, runs) = recorded("dangerous", "path");
-    let seen: Arc<Mutex<Vec<FunctionCall>>> = Arc::default();
+    let seen: Arc<Mutex<Vec<ApprovalQuestion>>> = Arc::default();
     let calls = Arc::clone(&seen);
     let deny = move |call| {
         calls.lock().unwrap().push(call);
@@ -70,9 +70,9 @@ async fn test_handler_denies_when_callback_returns_false() {
     assert_eq!(runs.lock().unwrap().len(), 0);
     let seen = seen.lock().unwrap();
     assert_eq!(seen.len(), 1);
-    assert_eq!(seen[0].name, "dangerous");
+    assert_eq!(seen[0].call.name, "dangerous");
     assert_eq!(
-        Value::from(seen[0].arguments.as_ref().unwrap().to_map()),
+        Value::from(seen[0].call.arguments.as_ref().unwrap().to_map()),
         arguments
     );
     assert!(text.to_lowercase().contains("denied"), "{text}");
@@ -108,10 +108,10 @@ async fn test_handler_supports_async_callback() {
 
 #[tokio::test]
 async fn test_callback_failure_denies_safely() {
-    async fn boom(_: FunctionCall) -> agent_framework_core::types::Result<bool> {
+    async fn boom(_: ApprovalQuestion) -> agent_framework_core::types::Result<bool> {
         Err(Error::new(ErrorKind::Other, "nope"))
     }
-    async fn panics(_: FunctionCall) -> agent_framework_core::types::Result<bool> {
+    async fn panics(_: ApprovalQuestion) -> agent_framework_core::types::Result<bool> {
         panic!("nope")
     }
     let (dangerous, runs) = recorded("dangerous", "x");

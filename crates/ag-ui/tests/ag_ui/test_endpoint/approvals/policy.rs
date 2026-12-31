@@ -4,13 +4,15 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use agent_framework_ag_ui::session_id;
+use agent_framework_agent::ChatAgentBuilder;
 use agent_framework_core::types::{Content, ErrorKind, JsonMap, Message, Role};
 use agent_framework_core::{
     AgentContext, AgentExt, Halt, Middleware, MiddlewareFuture, MiddlewareSet, Next, Session,
-    ToolCall, ToolContext, from_fn,
+    ToolCall, ToolContext, Turn, from_fn,
 };
 use agent_framework_testkit::{Reply, in_time};
 
+use super::surfaces::{Surfaces, never_paints};
 use super::*;
 
 /// `(id of the session, principal)` of each refused call.
@@ -19,6 +21,18 @@ type Refused = Arc<Mutex<Vec<(Option<String>, Option<Value>)>>>;
 /// Refuses each call.
 #[derive(Clone, Default)]
 struct Deny(Refused);
+
+/// The agent with this rule. The rule is of the agent, or a provider brings it.
+fn ruled(agent: ChatAgentBuilder, deny: &Deny, is_in_provider: bool) -> ChatAgent {
+    let deny = deny.clone();
+    let agent = if is_in_provider {
+        let before = move |turn: &mut Turn| turn.add_tool_middleware(deny.clone());
+        agent.provider(Provider::new("authorization").before(before))
+    } else {
+        agent.middleware(MiddlewareSet::new().with_tool(deny))
+    };
+    agent.name("test_agent").build().unwrap()
+}
 
 impl Middleware<ToolCall> for Deny {
     fn handle<'a>(
@@ -38,54 +52,83 @@ impl Middleware<ToolCall> for Deny {
 
 #[tokio::test]
 async fn test_endpoint_agent_approval_resume_preserves_agent_function_policy() {
-    for is_in_provider in [false, true] {
-        let ran = Ran::new();
-        let deny = Deny::default();
-        let wants = || {
-            calls(
-                "protected_action",
-                "provider-protected",
-                json!({"value": "classified"}),
-            )
-        };
-        let client = FakeClient::new([wants(), wants()]);
-        let agent = ChatAgent::builder(client.clone())
-            .name("test_agent")
-            .tools(ran.guarded("protected_action", &["value"], "completed"));
-        let agent = if is_in_provider {
-            let deny = deny.clone();
-            agent.provider(
-                Provider::new("authorization")
-                    .before(move |turn| turn.add_tool_middleware(deny.clone())),
-            )
-        } else {
-            agent.middleware(MiddlewareSet::new().with_tool(deny.clone()))
-        };
-        let agent = agent.build().unwrap();
-        let talk = Talk::new(AgUiAgent::new(agent.clone()), "thread-policy");
-        let questions = talk.ask("Perform the protected action").await;
-        assert_eq!(len(&questions), 1);
+    for surfaces in Surfaces::ALL {
+        for is_in_provider in [false, true] {
+            check_policy_after_yes(surfaces, is_in_provider).await;
+        }
+    }
+}
 
-        let events = talk.resume(&[agree(questions[0]["id"].clone())]).await;
-        assert_eq!(codes(&events), json!(["MiddlewareFailure"]));
-        assert_eq!(results_in(&events), json!([]));
-        assert_eq!(ran.all(), [""; 0]);
-        let id = session_id(Some(SCOPE), "thread-policy");
-        assert_eq!(*deny.0.lock().unwrap(), [(Some(id), None)]);
+async fn check_policy_after_yes(surfaces: Surfaces, is_in_provider: bool) {
+    let ran = Ran::new();
+    let deny = Deny::default();
+    let wants = || {
+        let value = json!({"value": "classified"});
+        calls("protected_action", "provider-protected", value)
+    };
+    let client = FakeClient::new([wants(), wants()]);
+    let agent = ChatAgent::builder(client.clone());
+    let agent = agent.tools(ran.guarded("protected_action", &["value"], "completed"));
+    let agent = ruled(agent, &deny, is_in_provider);
+    let screen = surfaces.around(agent.clone(), &never_paints(), AgUiOptions::new());
+    let talk = Talk::new(screen, "thread-policy");
+    let questions = talk.ask("Perform the protected action").await;
+    assert_eq!(len(&questions), 1);
 
-        // The agent alone does the same.
-        let session = Session::with_id("direct-policy");
-        let run = agent.run("Perform the protected action").session(&session);
-        let paused = in_time(run).await.unwrap();
-        let asked = paused.messages.iter().flat_map(|message| &message.contents);
-        let mut asked = asked.filter(|content| content.as_approval_request().is_some());
-        let yes = asked.next().expect("a question").to_approval_response(true);
-        let answer = Message::new(Role::USER, vec![yes.unwrap()]);
-        let error = in_time(agent.run(answer).session(&session)).await;
-        assert_eq!(error.unwrap_err().kind(), ErrorKind::MiddlewareFailure);
-        assert_eq!(ran.all(), [""; 0]);
-        let seen = deny.0.lock().unwrap().last().cloned();
-        assert_eq!(seen, Some((Some("direct-policy".to_owned()), None)));
+    let events = talk.resume(&[agree(questions[0]["id"].clone())]).await;
+    assert_eq!(codes(&events), json!(["MiddlewareFailure"]));
+    assert_eq!(results_in(&events), json!([]));
+    assert_eq!(ran.all(), [""; 0]);
+    let id = session_id(Some(SCOPE), "thread-policy");
+    assert_eq!(*deny.0.lock().unwrap(), [(Some(id), None)]);
+
+    // The agent alone does the same.
+    let session = Session::with_id("direct-policy");
+    let run = agent.run("Perform the protected action").session(&session);
+    let paused = in_time(run).await.unwrap();
+    let asked = paused.messages.iter().flat_map(|message| &message.contents);
+    let mut asked = asked.filter(|content| content.as_approval_request().is_some());
+    let yes = asked.next().expect("a question").to_approval_response(true);
+    let answer = Message::new(Role::USER, vec![yes.unwrap()]);
+    let error = in_time(agent.run(answer).session(&session)).await;
+    assert_eq!(error.unwrap_err().kind(), ErrorKind::MiddlewareFailure);
+    assert_eq!(ran.all(), [""; 0]);
+    let seen = deny.0.lock().unwrap().last().cloned();
+    assert_eq!(seen, Some((Some("direct-policy".to_owned()), None)));
+}
+
+/// A surface beside the call does not open a way around the rule.
+#[tokio::test]
+async fn test_endpoint_a2ui_mixed_batch_preserves_agent_function_policy() {
+    for surfaces in [Surfaces::Manual, Surfaces::Automatic] {
+        for is_in_provider in [false, true] {
+            let ran = Ran::new();
+            let deny = Deny::default();
+            let value = json!({"value": "classified"});
+            let protected = call("protected_action", "provider-protected", value);
+            let surface = call("generate_a2ui", "provider-generate", "{}");
+            let client = FakeClient::new([
+                reply(&[json!([protected, surface])]),
+                reply(&[json!([protected])]),
+            ]);
+            let agent = ChatAgent::builder(client);
+            let agent = agent.tools(ran.free("protected_action", &["value"], "completed"));
+            let agent = ruled(agent, &deny, is_in_provider);
+            let designer = never_paints();
+            let screen = surfaces.around(agent.clone(), &designer, AgUiOptions::new());
+            let events = Talk::new(screen, "thread-mixed")
+                .say("Perform and render")
+                .await;
+            assert_eq!(codes(&events), json!(["MiddlewareFailure"]));
+            assert_eq!(results_in(&events), json!([]));
+            assert_eq!((ran.all().len(), designer.calls()), (0, 0));
+            let id = session_id(Some(SCOPE), "thread-mixed");
+            assert_eq!(*deny.0.lock().unwrap(), [(Some(id), None)]);
+
+            let error = in_time(agent.run("Perform the protected action")).await;
+            assert_eq!(error.unwrap_err().kind(), ErrorKind::MiddlewareFailure);
+            assert_eq!(ran.all(), [""; 0]);
+        }
     }
 }
 

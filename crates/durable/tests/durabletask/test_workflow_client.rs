@@ -431,8 +431,6 @@ mod test_stream_workflow {
 }
 
 mod test_run_workflow {
-    use agent_framework_workflows::DataValue;
-
     use std::sync::Arc;
 
     use agent_framework_durable::Tasks;
@@ -441,7 +439,7 @@ mod test_run_workflow {
 
     use crate::bench::{pass, relay, sink};
     use agent_framework_testkit::in_time;
-    use agent_framework_workflows::WorkflowBuilder;
+    use agent_framework_workflows::{DataValue, WorkflowBuilder};
 
     #[tokio::test]
     async fn test_waits_and_returns_output_by_default() {

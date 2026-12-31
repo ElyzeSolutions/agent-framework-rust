@@ -51,3 +51,8 @@ pub use references::{Rewritten, RewrittenArguments};
 pub use scope::Scope;
 pub use tracker::LabelTracker;
 pub use variables::{Variable, VariableStore};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

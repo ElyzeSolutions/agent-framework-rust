@@ -2,13 +2,13 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::StopToken;
 use agent_framework_core::types::{Error, ErrorKind, Message};
+use agent_framework_core::{Agent, StopToken};
 use agent_framework_orchestrations::{
     AgentManager, GROUP_CHAT_EVENT, GroupChatBuilder, GroupChatEvent, GroupChatParticipantMessage,
     GroupChatRequestMessage, GroupChatResponseMessage, RoundRobinManager,
 };
-use agent_framework_testkit::{AgentReply, ScriptedAgent, in_time};
+use agent_framework_testkit::{ActingAgent, AgentReply, ScriptedAgent, in_time};
 use agent_framework_workflows::{
     CheckpointStorage as _, Context, Executor, InMemoryCheckpointStorage, WorkflowEvent,
 };
@@ -206,4 +206,17 @@ async fn a_stop_reaches_the_speaker_and_the_manager() {
         assert_eq!(error.kind(), ErrorKind::Cancelled);
         assert_eq!(waits.open_runs(), 0);
     }
+}
+
+/// A server asks for it, and nobody can see the manager in the graph.
+#[test]
+fn the_workflow_names_the_agent_of_the_manager() {
+    let boss = ActingAgent::saying(END).remembering();
+    let leader: Arc<dyn Agent> = Arc::new(boss.clone());
+    let builder = GroupChatBuilder::new([&echo("writer")]);
+    let builder = builder.manager(move || AgentManager::new(Arc::clone(&leader)));
+    let workflow = builder.build().unwrap();
+    assert_eq!(workflow.agents().len(), 2);
+    let memory = &boss.state_ids()[0];
+    assert!(workflow.state_ids().contains(memory));
 }

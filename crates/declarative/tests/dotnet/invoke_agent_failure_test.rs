@@ -29,7 +29,7 @@ fn workflow(yaml: &str, contents: Vec<Content>) -> Workflow {
 }
 
 fn build(yaml: &str, agent: &std::sync::Arc<Scripted>) -> Workflow {
-    let factory = WorkflowFactory::new().shared_agent("TestAgent", agent.shared());
+    let factory = WorkflowFactory::new().agent("TestAgent", agent.shared());
     factory.workflow_from_yaml(yaml).unwrap()
 }
 

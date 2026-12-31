@@ -1,5 +1,6 @@
 //! The commands are for a POSIX shell. The tests for PowerShell are in `powershell`.
 
+mod approved;
 mod capture;
 mod close;
 mod construct;

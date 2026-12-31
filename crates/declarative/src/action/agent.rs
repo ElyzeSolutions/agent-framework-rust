@@ -209,6 +209,12 @@ fn warn_about_open_calls(agent: &str, history: &[Message]) {
 }
 
 impl Action for CallAgent {
+    fn agents(&self) -> Vec<Arc<dyn Agent>> {
+        let name = self.name.as_ref();
+        let agents = name.map_or_default(|name| name.choices(&self.agents));
+        agents.into_iter().cloned().collect()
+    }
+
     async fn run(&self, call: &mut Call) -> Result<Option<Step>> {
         let name = self.name.as_ref().map(|name| name.text(&call.state));
         let name = name.transpose()?.filter(|name| !name.is_empty());

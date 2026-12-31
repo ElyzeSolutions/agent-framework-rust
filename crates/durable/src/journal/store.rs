@@ -71,6 +71,9 @@ pub trait JournalStore: Send + Sync {
 
     /// Saves a note, but only when nobody wrote since: the address has a note with the revision `expected`, or no note when `expected`
     /// is `None`. The check and the write are one step. Gives the new revision, or `None` when somebody was faster.
+    ///
+    /// An error of the kind [`InvalidValue`](agent_framework_core::types::ErrorKind::InvalidValue) says that this note can never be
+    /// saved, for example because it is too large. Then the turn ends with this error. After each other error a worker tries again.
     fn write<'a>(
         &'a self,
         key: &'a TurnKey,

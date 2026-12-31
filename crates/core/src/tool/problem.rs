@@ -6,6 +6,7 @@ use agent_framework_types::JsonMap;
 use serde_json::Value;
 
 use super::convert::{Converter, MAX_DEPTH, first_missing, problem_at};
+use super::limits::broken_limit;
 use super::parts::{field_schemas, is_named, is_unknown, item_schemas, layers, unions};
 
 /// The place and the rule of the first value that does not fit.
@@ -14,24 +15,33 @@ pub(super) fn find_problem(value: &Value, schema: &Value) -> Option<(String, Str
         root: schema,
         reads_text: true,
     };
-    Search { converter }.find(value, schema, "", 0)
+    let only_limits = false;
+    Search {
+        converter,
+        only_limits,
+    }
+    .find(value, schema, "", 0)
 }
 
-/// A number outside of its limits, for example 300 for a `u8`.
-fn range_problem(value: &Value, schema: &Value) -> Option<String> {
-    let number = value.as_f64()?;
-    let limit = |name: &str| {
-        let limit = schema.get(name)?;
-        limit.as_f64().map(|float| (float, limit))
+/// The first value outside of a limit that the schema of a Rust type has and serde does not know, for example a length. It also finds a
+/// missing name that the program marks as required although its type is an `Option`.
+pub(super) fn find_broken_limit(value: &Value, schema: &Value) -> Option<(String, String)> {
+    let converter = Converter {
+        root: schema,
+        reads_text: true,
     };
-    let low = limit("minimum").filter(|(low, _)| number < *low);
-    let high = limit("maximum").filter(|(high, _)| number > *high);
-    let low = low.map(|(_, limit)| format!("must be at least {limit}"));
-    low.or_else(|| high.map(|(_, limit)| format!("must be at most {limit}")))
+    let only_limits = true;
+    Search {
+        converter,
+        only_limits,
+    }
+    .find(value, schema, "", 0)
 }
 
 struct Search<'a> {
     converter: Converter<'a>,
+    /// serde took the value already, so its types and its names are right.
+    only_limits: bool,
 }
 
 impl<'a> Search<'a> {
@@ -51,14 +61,21 @@ impl<'a> Search<'a> {
             Some((path.to_owned(), rule))
         };
         for layer in &layers {
-            let rule = problem_at(value, layer).map(|problem| problem.rule());
-            if let Some(rule) = rule.or_else(|| range_problem(value, layer)) {
+            let problem = problem_at(value, layer).filter(|_| !self.only_limits);
+            let rule = problem.map(|problem| problem.rule());
+            if let Some(rule) = rule.or_else(|| broken_limit(value, layer)) {
                 return found(rule);
             }
         }
         for union in unions(&layers) {
+            if self.only_limits && self.is_within_a_branch(value, union) {
+                continue;
+            }
             let branch = self.converter.choose(value, union);
             let Some(branch) = branch.or_else(|| self.only_branch(value, union)) else {
+                if self.only_limits {
+                    continue;
+                }
                 return found("has none of the allowed forms".to_owned());
             };
             let problem = self.find(value, branch, path, depth + 1);
@@ -75,6 +92,23 @@ impl<'a> Search<'a> {
             }),
             _ => None,
         }
+    }
+
+    /// serde can have taken any part of the union, for example the large number of two. So one part without a broken limit is enough. An
+    /// object or a list has its limits inside, and one part is enough to find them.
+    fn is_within_a_branch(&self, value: &Value, union: &'a [Value]) -> bool {
+        let takes = |branch| self.converter.choose(value, branch).is_some();
+        let is_within = |branch: &'a Value| {
+            let layers = layers(branch, self.converter.root);
+            layers
+                .iter()
+                .all(|layer| broken_limit(value, layer).is_none())
+        };
+        !value.is_object()
+            && !value.is_array()
+            && union
+                .iter()
+                .any(|branch| takes(std::slice::from_ref(branch)) && is_within(branch))
     }
 
     /// The one part of a union that has the type of the value, for example the object of an `Option`. It can say more than the union.
@@ -99,10 +133,13 @@ impl<'a> Search<'a> {
             "" => name.to_owned(),
             path => format!("{path}.{name}"),
         };
-        if let Some(name) = first_missing(layers, fields) {
+        // A name that the schema does not have can be another name of the missing one: serde knows such an `alias`.
+        let can_have_alias =
+            || self.only_limits && fields.keys().any(|name| !is_named(layers, name));
+        if let Some(name) = first_missing(layers, fields).filter(|_| !can_have_alias()) {
             return Some((place(name), "is required".to_owned()));
         }
-        if fields.keys().any(|name| is_unknown(layers, name)) {
+        if !self.only_limits && fields.keys().any(|name| is_unknown(layers, name)) {
             return Some((place("*"), "is not a known name".to_owned()));
         }
         fields.iter().find_map(|(name, field)| {

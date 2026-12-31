@@ -5,6 +5,23 @@
 //! - [`AgentMcpServer`]: a server with such tools, for each transport of [`rmcp`]. The feature `axum` adds its router.
 //! - [`mcp_to_run`] and [`mcp_from_run`]: the conversions alone, for a program with a server of its own.
 //!
+//! An agent as a server for one person, for example over standard input and output:
+//!
+//! ```
+//! use agent_framework_core::Agent;
+//! use agent_framework_core::types::Result;
+//! use agent_framework_hosting::Owner;
+//! use agent_framework_hosting_mcp::{AgentMcpServer, McpOwnerRule};
+//!
+//! fn server(agent: impl Agent + 'static) -> Result<AgentMcpServer> {
+//!     AgentMcpServer::of_agent(agent, McpOwnerRule::one(Owner::new("me")?))
+//! }
+//! ```
+//!
+//! With `rmcp::ServiceExt::serve` it then talks over `rmcp::transport::stdio()`.
+//!
+//! A tool with a conversation and more arguments:
+//!
 //! ```
 //! use agent_framework_core::Agent;
 //! use agent_framework_core::types::Result;
@@ -18,14 +35,13 @@
 //!         .parameter("conversation", json!({"type": "string"}))
 //!         .session_parameter("conversation")
 //!         .build()?;
-//!     // This server talks to one person over standard input and output.
-//!     let me = Owner::new("me")?;
-//!     AgentMcpServer::new([tool], McpOwnerRule::new(move |_| Some(me.clone())))
+//!     AgentMcpServer::new([tool], McpOwnerRule::one(Owner::new("me")?))
 //! }
 //! ```
 
 mod convert;
 mod error;
+mod log;
 mod schema;
 mod server;
 mod tool;
@@ -43,3 +59,8 @@ pub use tool::{AgentMcpTool, AgentMcpToolBuilder};
 pub use web::McpHosts;
 #[cfg(feature = "workflows")]
 pub use workflow::{WorkflowMcpTool, WorkflowMcpToolBuilder, mcp_from_workflow};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

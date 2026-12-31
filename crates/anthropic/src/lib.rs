@@ -19,3 +19,8 @@ pub(crate) const MCP_IS_ERROR: &str = "mcp_tool_result_is_error";
 pub(crate) const REASONING_BLOCK: &str = "reasoning_block";
 /// A block that the framework has no type for, as the service sent it.
 pub(crate) const BLOCK: &str = "block";
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

@@ -59,3 +59,8 @@ pub use runner::{DeliveryStatus, EdgeRunner, Route, RunnerContext};
 pub use spans::WorkflowSpan;
 pub use state::State;
 pub use workflow::Workflow;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

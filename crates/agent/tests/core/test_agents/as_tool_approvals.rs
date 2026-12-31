@@ -230,7 +230,7 @@ async fn test_chat_agent_as_tool_shared_session_requires_distinct_tool_approval_
                     seen.fetch_add(1, Ordering::SeqCst);
                 },
             };
-            let delegate = agent_framework_agent::AgentTool::of(Arc::new(child));
+            let delegate = agent_framework_agent::AgentTool::new(Arc::new(child));
             let delegate = delegate.name("delegate").shares_session().build().unwrap();
             let client = FakeClient::new([delegate_call(), say("Done.").into()]);
             let mut parent = ChatAgent::builder(client).tools(delegate);

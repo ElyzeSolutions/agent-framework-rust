@@ -1,0 +1,69 @@
+# Answers for the tests of .NET in the project `Microsoft.Agents.AI.Hosting.AGUI.AspNetCore.UnitTests`.
+
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  "AGUIEndpointRouteBuilderExtensionsTests.cs::AGUIEndpointRouteBuilderExtensionsTests::MapAGUIServer_MarksFeatureUsed",
+  "AGUIRequestScopedAgentTests.cs::AGUIRequestScopedAgentTests::MapAGUIServer_WithScopedIsolationKeyProvider_ResolvesProviderFromRequestScopeAsync",
+  "AGUIRequestScopedAgentTests.cs::AGUIRequestScopedAgentTests::MapAGUIServer_WithSameAgentMappedByNameAndInstance_SharesConversationAsync",
+  "AGUIRequestScopedAgentTests.cs::AGUIRequestScopedAgentTests::MapAGUIServer_WithAgentSelector_PersistsSessionsAcrossNewAgentInstancesAsync",
+  "ConfigureAGUIJsonOptionsTests.cs::ConfigureAGUIJsonOptionsTests::AddAGUIServer_ConfiguresJsonOptions_OmitsOptionalFieldsWithNoValue",
+]
+
+[[skip]]
+reason = "C# only: it tests a `null` argument. In Rust the types make sure that the value exists."
+tests = [
+  "AGUIEndpointRouteBuilderExtensionsTests.cs::AGUIEndpointRouteBuilderExtensionsTests::MapAGUIServer_WithNullAgentSelector_ThrowsArgumentNullException",
+  "AGUIEndpointRouteBuilderExtensionsTests.cs::AGUIEndpointRouteBuilderExtensionsTests::MapAGUIServer_WithNullEndpoints_ThrowsArgumentNullException",
+  "AGUIEndpointRouteBuilderExtensionsTests.cs::AGUIEndpointRouteBuilderExtensionsTests::MapAGUIServer_WithNullAgent_ThrowsArgumentNullException",
+  "AGUIEndpointRouteBuilderExtensionsTests.cs::AGUIEndpointRouteBuilderExtensionsTests::MapAGUIServer_WithNullAgentName_ThrowsArgumentNullException",
+  "AGUIEndpointRouteBuilderExtensionsTests.cs::AGUIEndpointRouteBuilderExtensionsTests::MapAGUIServer_WithNullAgentBuilder_ThrowsArgumentNullException",
+]
+
+[[skip]]
+reason = "The test only looks if a mock of the routes of ASP.NET gives a value. The tests of the endpoint send requests, also without a store."
+tests = [
+  "AGUIEndpointRouteBuilderExtensionsTests.cs::AGUIEndpointRouteBuilderExtensionsTests::MapAGUIServer_MapsEndpoint_AtSpecifiedPattern",
+  "AGUIEndpointRouteBuilderExtensionsTests.cs::AGUIEndpointRouteBuilderExtensionsTests::MapAGUIServer_WithoutSessionStore_FallsBackToNoopStore",
+]
+
+[[skip]]
+reason = "The test needs the container of .NET that makes agents and stores by their name and lifetime. A Rust program makes its agent and its store itself and gives them to the endpoint."
+tests = [
+  "AGUIEndpointRouteBuilderExtensionsTests.cs::AGUIEndpointRouteBuilderExtensionsTests::MapAGUIServer_WithAgentName_DoesNotResolveAgentAtMapTime",
+  "AGUIEndpointRouteBuilderExtensionsTests.cs::AGUIEndpointRouteBuilderExtensionsTests::MapAGUIServer_WithAgentHostBuilder_DoesNotResolveAgentAtMapTime",
+  "AGUIEndpointRouteBuilderExtensionsTests.cs::AGUIEndpointRouteBuilderExtensionsTests::MapAGUIServer_WithAgent_DoesNotResolveSessionStoreAtMapTime",
+  "AGUIRequestScopedAgentTests.cs::AGUIRequestScopedAgentTests::MapAGUIServer_WithScopedAgent_ContinuesSessionByRegistrationAsync",
+  "AGUIRequestScopedAgentTests.cs::AGUIRequestScopedAgentTests::MapAGUIServer_WithAgentHostBuilder_ResolvesTransientAgentPerRequestAsync",
+  "AGUIRequestScopedAgentTests.cs::AGUIRequestScopedAgentTests::MapAGUIServer_WithSingletonAgentHostBuilder_ReusesAgentAcrossRequestsAsync",
+  "AGUIRequestScopedAgentTests.cs::AGUIRequestScopedAgentTests::MapAGUIServer_WithAgent_ResolvesScopedSessionStoreFromRequestScopeAsync",
+  "AGUIRequestScopedAgentTests.cs::AGUIRequestScopedAgentTests::MapAGUIServer_WithUnregisteredAgentName_ThrowsAtMapTimeAsync",
+]
+
+[[skip]]
+reason = "An endpoint is for one agent, as in Python. A program with many agents has one endpoint for each and chooses in its own route, so it also answers 404 itself."
+tests = [
+  "AGUIEndpointRouteBuilderExtensionsTests.cs::AGUIEndpointRouteBuilderExtensionsTests::MapAGUIServer_WithAgentSelector_DoesNotInvokeSelectorAtMapTime",
+  "AGUIRequestScopedAgentTests.cs::AGUIRequestScopedAgentTests::MapAGUIServer_WithAgentSelector_SelectsAgentFromRouteValueAsync",
+  "AGUIRequestScopedAgentTests.cs::AGUIRequestScopedAgentTests::MapAGUIServer_WithAgentSelectorReturningNull_ReturnsNotFoundWithoutLoadingSessionAsync",
+]
+
+[[skip]]
+reason = "Python differs: a conversation belongs to a caller and a thread, not to the name of an agent. So agents need no name, and two agents that must not share conversations get two stores."
+tests = [
+  "AGUIRequestScopedAgentTests.cs::AGUIRequestScopedAgentTests::MapAGUIServer_WithAgentInstances_PartitionsSessionsByAgentNameAndCallerAsync",
+  "AGUIRequestScopedAgentTests.cs::AGUIRequestScopedAgentTests::MapAGUIServer_WithUnnamedAgentInstance_ThrowsAtMapTimeAsync",
+  "AGUIRequestScopedAgentTests.cs::AGUIRequestScopedAgentTests::MapAGUIServer_WithAgentSelectorReturningUnnamedAgent_FailsRequestAsync",
+]
+
+[[skip]]
+reason = "Python has one feature for AG-UI and none for an agent behind a server. The test of the feature is in `new`."
+tests = [
+  "AGUIRequestScopedAgentTests.cs::AGUIRequestScopedAgentTests::MapAGUIServer_Run_MarksHostedAgentFeatureUsedAsync",
+]
+
+[[skip]]
+reason = "C# only: it asks if a type is in the options of the JSON writer. In Rust each type writes itself."
+tests = [
+  "ConfigureAGUIJsonOptionsTests.cs::ConfigureAGUIJsonOptionsTests::AddAGUIServer_ConfiguresJsonOptions_ResolvesAGUIWireTypes",
+  "ConfigureAGUIJsonOptionsTests.cs::ConfigureAGUIJsonOptionsTests::AddAGUIServer_ConfiguresJsonOptions_ResolvesAgentAbstractionsTypes",
+]

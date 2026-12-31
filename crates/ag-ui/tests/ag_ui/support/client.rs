@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use agent_framework_ag_ui::{AgUiChatClient, AgUiConnection, RunCall};
+use agent_framework_ag_ui::{AgUiChatClient, AgUiConnection, Endpoint, RunCall};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{AgentResponse, ChatResponse, JsonMap, Result};
 use agent_framework_core::{
@@ -20,6 +20,7 @@ use http::{HeaderMap, StatusCode};
 use serde_json::{Value, json};
 use tokio::sync::Semaphore;
 
+use super::endpoint::request;
 use super::messages::{as_json, messages};
 use super::values::items;
 
@@ -313,5 +314,21 @@ impl Transport for Gated {
         let body = Body::stream(self.body());
         let answer = TransportResponse::new(self.0.status, HeaderMap::new(), body);
         Box::pin(std::future::ready(Ok(answer)))
+    }
+}
+
+/// `httpx.ASGITransport(app=app)`: the client talks to this endpoint, without a network.
+pub struct Direct(pub Endpoint);
+
+impl Transport for Direct {
+    fn send(
+        &self,
+        sent: TransportRequest,
+    ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
+        Box::pin(async move {
+            let (parts, frames) = self.0.handle(request(sent.body)).await.into_parts();
+            let body = Body::stream(frames.map(Ok));
+            Ok(TransportResponse::new(parts.status, parts.headers, body))
+        })
     }
 }

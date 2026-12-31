@@ -253,6 +253,24 @@ async fn a_forced_value_replaces_the_one_of_the_model_in_a_prompt() {
     assert_eq!(fake.last("prompts/get")["arguments"], expected);
 }
 
+/// The value is in the settings of the server, so a value of the run with the same name does not change it.
+#[tokio::test]
+async fn a_forced_value_of_the_settings_goes_out_in_each_call() {
+    let fake = FakeServer::new().with_tools([tool_with("orders", declares(&["city", "tenant"]))]);
+    let builder = fake.builder().force_value("tenant", "t-1");
+    assert!(builder.forced_values().eq(["tenant"]));
+    let server = builder.build().unwrap();
+    let tools = server.tools(&Values::new(), None).await.unwrap();
+    assert!(tools[0].spec().forced_arguments.contains("tenant"));
+    let given = json!({"city": "Basel", "tenant": "t-2"});
+    for values in [Values::new(), Values::new().with_json("tenant", "t-3")] {
+        let call = server.call_tool("orders", object(given.clone()), &values);
+        call.await.unwrap();
+        let expected = json!({"city": "Basel", "tenant": "t-1"});
+        assert_eq!(fake.last("tools/call")["arguments"], expected);
+    }
+}
+
 /// The arguments that a person sees in the only question of this answer.
 fn shown(question: &Content) -> Value {
     let call = question.shown_call().unwrap();

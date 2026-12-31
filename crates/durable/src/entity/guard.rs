@@ -112,6 +112,10 @@ impl Middleware<ChatContext> for SeenInputs {
         drop(inputs);
         Box::pin(async move { next.run(call).await })
     }
+
+    fn is_optional(&self) -> bool {
+        true
+    }
 }
 
 /// Answers in the place of each tool, for a caller that wants no tools.

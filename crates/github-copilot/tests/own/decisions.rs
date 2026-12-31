@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use agent_framework_core::types::SET_BY_THE_PROGRAM;
 use agent_framework_core::{AgentExt, Session};
 use agent_framework_github_copilot::CopilotOptions;
 use agent_framework_github_copilot::copilot_sdk::hooks::{
@@ -109,7 +110,7 @@ async fn a_function_that_panics_does_not_allow_anything() {
     let fake = FakeCopilot::saying([calls("1", "delete", &file("a.txt")), idle()]);
     let agent = fake.builder().tools(delete(&runs));
     let agent = agent.on_function_approval(|call| async move {
-        assert_eq!(call.name, "nothing", "a mistake");
+        assert_eq!(call.call.name, "nothing", "a mistake");
         Ok(true)
     });
     in_time(agent.build().unwrap().run("Hi")).await.unwrap();
@@ -199,4 +200,67 @@ async fn a_yes_of_the_function_counts_for_one_call() {
     let heard = heard.lock().unwrap();
     let calls: Vec<_> = heard.iter().map(|(call, _)| call.as_str()).collect();
     assert_eq!(calls, ["call-1", "call-2"]);
+}
+
+/// A function of the program that asks a person must not show the value of the model as the one that goes out.
+#[tokio::test]
+async fn the_functions_of_the_program_hear_which_arguments_the_program_sets() {
+    let runs = Runs::default();
+    let tool = delete(&runs).change(|spec| spec.forced_arguments = ["file".to_owned()].into());
+    // Copilot asks about the first call, and the tool about the second one. The third question is about a tool of a server of Copilot.
+    let mut other = json!({ "kind": "mcp", "toolName": "delete", "serverName": "docs" });
+    other["args"] = file("c.txt");
+    let fake = FakeCopilot::saying([
+        asks("q-1", &own_tool("call-1", "delete", &file("a.txt"))),
+        calls("1", "delete", &file("a.txt")),
+        calls("2", "delete", &file("b.txt")),
+        asks("q-3", &other),
+        idle(),
+    ]);
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&heard);
+    let options = CopilotOptions::default().with_permissions(move |question| {
+        let names = question
+            .forced_arguments
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>();
+        let given = question.request()["args"]["file"].clone();
+        let shown = question.shown_request()["args"]["file"].clone();
+        seen.lock().unwrap().push((names, given, shown));
+        std::future::ready(Ok(Some(once())))
+    });
+    let agent = fake.builder().options(options).tools(tool.clone());
+    in_time(agent.build().unwrap().run("Hi")).await.unwrap();
+    let ours = |name: &str| {
+        (
+            vec!["file".to_owned()],
+            name.into(),
+            SET_BY_THE_PROGRAM.into(),
+        )
+    };
+    let expected = [
+        ours("a.txt"),
+        ours("b.txt"),
+        (vec![], "c.txt".into(), "c.txt".into()),
+    ];
+    assert_eq!(*heard.lock().unwrap(), expected);
+    // The call that runs is the one of the model: the tool itself sets the value.
+    let files: Vec<_> = runs
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|call| call["file"].clone())
+        .collect();
+    assert_eq!(files, ["a.txt", "b.txt"]);
+
+    let fake = FakeCopilot::saying([calls("1", "delete", &file("a.txt")), idle()]);
+    let agent = fake.builder().tools(tool).on_function_approval(|question| {
+        let shown = question.call.arguments.unwrap().to_map();
+        let is_right = question.forced_arguments.iter().eq(["file"])
+            && Value::from(shown) == file(SET_BY_THE_PROGRAM);
+        std::future::ready(Ok(is_right))
+    });
+    in_time(agent.build().unwrap().run("Hi")).await.unwrap();
+    assert_eq!(runs.lock().unwrap().len(), 3);
 }

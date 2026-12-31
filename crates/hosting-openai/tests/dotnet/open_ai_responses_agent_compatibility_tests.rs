@@ -30,8 +30,8 @@ fn sites(make: impl Fn() -> Arc<dyn Agent>) -> [Site; 2] {
         allowed: AllowedOptions::only(["function_tools"]).refuse_others(),
         ..ResponsesSettings::default()
     };
-    let alone = ResponsesServer::new(AgentState::from_shared(make()));
-    let agents = Agents::new().with(AgentState::from_shared(make())).unwrap();
+    let alone = ResponsesServer::new(AgentState::new(make()));
+    let agents = Agents::new().with(AgentState::new(make())).unwrap();
     let named = ResponsesServer::choosing(agents);
     [alone, named].map(|server| site_of(&server.settings(settings())))
 }

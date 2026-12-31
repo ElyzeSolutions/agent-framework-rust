@@ -54,3 +54,8 @@ pub use messages::{STRUCTURED_OUTPUT, structured_output};
 pub use options::{ClaudeOptions, Skills, SystemPrompt, Thinking};
 pub use settings::ClaudeSettings;
 pub use tools::TOOLS_SERVER;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

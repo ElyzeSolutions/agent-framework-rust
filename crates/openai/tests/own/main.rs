@@ -27,14 +27,20 @@ mod credentials;
 mod embeddings;
 mod embeddings_api;
 mod input;
+#[path = "../common/media.rs"]
+mod media;
+mod media_clients;
 mod offers;
 mod other_service;
 mod prompt_cache;
 mod python_completions;
 mod python_requests;
+mod realtime;
+mod realtime_events;
 #[path = "../common/requests.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod requests;
 mod response;
 mod tools;
 mod typed_answers;
+mod vector_stores;

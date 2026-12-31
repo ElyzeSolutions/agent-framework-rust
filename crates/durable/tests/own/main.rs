@@ -8,6 +8,7 @@ mod backend;
 mod cleanup;
 mod history;
 mod journal;
+mod live;
 mod names;
 mod orchestration;
 mod request;

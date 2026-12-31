@@ -228,7 +228,7 @@ async fn test_interrupt_snapshot_is_saved_after_approval_lifecycle_registration(
             .unwrap()
             .push(as_json(&snapshot.messages).to_string());
     });
-    let agent = AgUiAgent::shared(Arc::new(stub), with_store(&store), approvals);
+    let agent = AgUiAgent::with_approvals(Arc::new(stub), with_store(&store), approvals);
     play_as(&agent, &start("approval-thread"), scoped()).await;
 
     let kept = kept(&store, "tenant-a", "approval-thread").await;
@@ -247,7 +247,7 @@ async fn test_interrupt_snapshot_is_saved_after_approval_lifecycle_registration(
 #[tokio::test]
 async fn test_plain_async_iterable_persists_waiting_approval_snapshot() {
     let store = Arc::new(MemorySnapshots::new());
-    let options = AgUiOptions::new().shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+    let options = AgUiOptions::new().snapshots(Arc::<MemorySnapshots>::clone(&store));
     let agent =
         AgUiAgent::with_options(asking("plain-approval", "plain-call", &json!([])), options);
     play_as(&agent, &start("plain-approval-thread"), scoped()).await;

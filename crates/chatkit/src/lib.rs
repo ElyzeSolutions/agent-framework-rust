@@ -37,3 +37,8 @@ pub mod types;
 pub use converter::{ThreadItemConverter, simple_to_agent_input};
 pub use hooks::ConvertThreadItems;
 pub use stream::{NewId, stream_agent_response};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_agent::SessionHistory;
 use agent_framework_core::types::{Error, ErrorKind};
-use agent_framework_core::{Agent, AgentSetup, ChatOptions, History, HistorySetup, Session};
+use agent_framework_core::{AgentSetup, ChatOptions, History, HistorySetup, Session};
 use agent_framework_foundry_hosting::{AgentSource, FoundryServer};
 use agent_framework_foundry_hosting_responses::{
     BackgroundSource, HistorySource, ResponsesHost, ResponsesRequest,
@@ -122,7 +122,7 @@ fn test_init_requires_storage_capability_for_agent_server_history() {
 #[test]
 fn test_failed_init_does_not_mutate_agent() {
     let agent = Arc::new(with_options(&recording(), &storing_option(true)));
-    let source = AgentSource::from_shared(Arc::clone(&agent) as Arc<dyn Agent>);
+    let source = AgentSource::new(Arc::clone(&agent)).unwrap();
     assert_refused(host_of(source).recover_background(), "background_recovery");
     assert_eq!(agent.options().store, Some(true));
 }

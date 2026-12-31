@@ -8,7 +8,9 @@ use agent_framework_core::{
     Agent, AgentExt as _, BoxFuture, ContextProvider, FinishedTurn, History, ToolCall, Turn,
     from_fn,
 };
-use agent_framework_testkit::{AgentReply, FakeClient, ScriptedAgent, in_time, say};
+use agent_framework_testkit::{
+    AgentReply, FakeClient, ScriptedAgent, check_passes_on, in_time, say,
+};
 
 /// Adds these messages, and counts the good runs.
 #[derive(Default)]
@@ -37,6 +39,11 @@ impl ContextProvider for Adds {
 fn around(inner: &Arc<ScriptedAgent>, provider: &Arc<Adds>) -> ProvidedAgent {
     let next: Arc<dyn Agent> = Arc::<ScriptedAgent>::clone(inner);
     ProvidedAgent::new(next, vec![Arc::<Adds>::clone(provider)]).unwrap()
+}
+
+#[test]
+fn a_host_finds_all_facts_of_the_agent_inside() {
+    check_passes_on(|agent| ProvidedAgent::new(agent, vec![Arc::new(Adds::default())]).unwrap());
 }
 
 /// The agent takes the messages of a provider for new input, so a stored decision would count as a decision of the caller.

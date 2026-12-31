@@ -124,7 +124,7 @@ fn isolated(children: [Arc<dyn Agent>; 2], service: &Script, parent_handle: Opti
     let [first, second] = children;
     for child in [&first, &second, &first] {
         let seen = Arc::clone(&updates);
-        let tool = AgentTool::of(Arc::clone(child)).shares_session();
+        let tool = AgentTool::new(Arc::clone(child)).shares_session();
         let tool = tool.on_update(move |update, _| {
             seen.lock().unwrap().push(update);
             std::future::ready(())

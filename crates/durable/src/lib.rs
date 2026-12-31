@@ -36,7 +36,7 @@ pub use backend::{Backend, MemoryHub, Scheduler};
 pub use client::{DurableClient, Polling, RemoteAgent, RunAnswer, RunHandle};
 pub use entity::{DurableAgent, FindProof, HistoryMode, OldProof};
 pub use journal::{FileJournal, Journal, MemoryJournal};
-pub use live::{TurnInfo, TurnListener};
+pub use live::{LiveChannel, TurnInfo, TurnListener};
 pub use names::{AddressVersion, AgentSessionId};
 pub use orchestration::{Decision, Decisions, OrchestratedAgent};
 pub use request::RunRequest;
@@ -55,3 +55,8 @@ use agent_framework_core::types::{Error, ErrorKind};
 fn invalid(text: impl Into<String>) -> Error {
     Error::new(ErrorKind::InvalidValue, text)
 }
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

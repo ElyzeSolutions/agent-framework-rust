@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::BoxFuture;
 use agent_framework_core::telemetry::Telemetry;
+use agent_framework_core::{BoxFuture, share};
 use agent_framework_telemetry::{LoggedEmbeddingClient, ObservedEmbeddingClient};
 use agent_framework_types::{Content, Result};
 use serde_json::Value;
@@ -24,7 +24,7 @@ impl EmbeddingClientBuilder {
     /// Starts with the client that does the work.
     pub fn new(client: impl EmbeddingClient + 'static) -> Self {
         Self {
-            client: Arc::new(client),
+            client: share(client, |it| it),
             layers: Vec::new(),
         }
     }
@@ -76,25 +76,25 @@ impl EmbeddingClientBuilder {
     /// Writes a log line when a request starts and when it ends, see [`LoggedEmbeddingClient`].
     #[must_use]
     pub fn logged(self) -> Self {
-        self.wrap(LoggedEmbeddingClient::from_shared)
+        self.wrap(LoggedEmbeddingClient::new)
     }
 
     /// The same with these switches and not the ones of the process.
     #[must_use]
     pub fn logged_with(self, telemetry: Telemetry) -> Self {
-        self.wrap(|next| LoggedEmbeddingClient::from_shared(next).with_telemetry(telemetry))
+        self.wrap(|next| LoggedEmbeddingClient::new(next).with_telemetry(telemetry))
     }
 
     /// Makes a span for each request and measures it, see [`ObservedEmbeddingClient`].
     #[must_use]
     pub fn traced(self) -> Self {
-        self.wrap(ObservedEmbeddingClient::from_shared)
+        self.wrap(ObservedEmbeddingClient::new)
     }
 
     /// The same with these switches and not the ones of the process.
     #[must_use]
     pub fn traced_with(self, telemetry: Telemetry) -> Self {
-        self.wrap(|next| ObservedEmbeddingClient::from_shared(next).with_telemetry(telemetry))
+        self.wrap(|next| ObservedEmbeddingClient::new(next).with_telemetry(telemetry))
     }
 
     /// The client with all its layers.

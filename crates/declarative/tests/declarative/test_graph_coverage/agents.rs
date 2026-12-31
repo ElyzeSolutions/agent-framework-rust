@@ -18,7 +18,7 @@ mod test_agent_executors_coverage {
         let mut action = json!({"kind": "InvokeAzureAgent", "agent": "Test"});
         let own = action.as_object_mut().unwrap();
         own.extend(fields.as_object().unwrap().clone());
-        let factory = WorkflowFactory::new().shared_agent("Test", agent.shared());
+        let factory = WorkflowFactory::new().agent("Test", agent.shared());
         let actions = after(variables, json!([action]));
         let flow = Flow::with(factory, json!({"actions": actions}));
         (flow.run(input).await, agent)
@@ -33,7 +33,7 @@ mod test_agent_executors_coverage {
     /// The name of the agent that runs for these fields.
     async fn name_of(fields: Value, name: &str) {
         let agent = Scripted::saying("hi");
-        let factory = WorkflowFactory::new().shared_agent(name, agent.shared());
+        let factory = WorkflowFactory::new().agent(name, agent.shared());
         let mut action = json!({"kind": "InvokeAzureAgent"});
         let own = action.as_object_mut().unwrap();
         own.extend(fields.as_object().unwrap().clone());

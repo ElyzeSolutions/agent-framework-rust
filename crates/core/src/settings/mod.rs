@@ -93,6 +93,12 @@ impl Settings {
         self
     }
 
+    /// The names in the `.env` file, without their values.
+    pub fn names_in_file(&self) -> impl Iterator<Item = &str> {
+        let names = self.file.iter().flat_map(|file| file.values.keys());
+        names.map(String::as_str)
+    }
+
     /// The same places with another prefix.
     #[must_use]
     pub fn with_prefix(&self, prefix: impl Into<String>) -> Self {

@@ -7,7 +7,7 @@ mod test_extract_json_from_response {
 
     /// What the variable for the object gets from this answer of an agent.
     async fn object(text: &str) -> Value {
-        let factory = WorkflowFactory::new().shared_agent("agent", Scripted::saying(text));
+        let factory = WorkflowFactory::new().agent("agent", Scripted::saying(text));
         let action = json!({
             "kind": "InvokeAzureAgent",
             "agent": "agent",

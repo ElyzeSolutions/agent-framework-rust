@@ -2,7 +2,7 @@
 
 use agent_framework_core::transcript::{Entry, MessageList};
 use agent_framework_core::types::Result;
-use agent_framework_core::{Compaction, CompactionContext};
+use agent_framework_core::{Compaction, CompactionContext, CompactionStrategy};
 
 use crate::annotate::visible_tokens;
 use crate::scope::Scope;
@@ -74,7 +74,7 @@ pub async fn apply_compaction_with(
     context: &CompactionContext,
 ) -> Result<Outcome> {
     let strategy = compaction.strategy.as_ref();
-    let own = || strategy.and_then(|strategy| strategy.tokenizer());
+    let own = || strategy.and_then(CompactionStrategy::tokenizer);
     let tokenizer = compaction.tokenizer.clone().or_else(own);
     let tokenizer = tokenizer.as_deref();
     let mut scope = Scope::open(list);

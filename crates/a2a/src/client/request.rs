@@ -5,7 +5,7 @@ use a2a::{
     StreamResponse, SubscribeToTaskRequest, Task, error_code,
 };
 use a2a_client::{A2AClient, Transport};
-use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::types::{Error, ErrorKind, Result, ShownUri};
 use futures_util::StreamExt as _;
 use futures_util::stream::{self, BoxStream};
 
@@ -131,8 +131,29 @@ fn is_unsupported(error: &A2AError) -> bool {
     error.code == error_code::UNSUPPORTED_OPERATION
 }
 
+/// An error without the parts of an address that can hold a key: the HTTP client writes the whole address into its errors, and errors
+/// go into logs.
+pub(super) fn without_keys(mut error: A2AError) -> A2AError {
+    let is_end = |letter: char| letter.is_whitespace() || "()<>\"'`".contains(letter);
+    if error.message.contains("://") {
+        let pieces = error.message.split_inclusive(is_end);
+        let shown = pieces.map(|piece| {
+            let end = piece.find(is_end).unwrap_or(piece.len());
+            let (address, end) = piece.split_at(end);
+            if !address.contains("://") {
+                return piece.to_owned();
+            }
+            let quoted = format!("{:?}", ShownUri(address));
+            quoted.trim_matches('"').to_owned() + end
+        });
+        error.message = shown.collect();
+    }
+    error
+}
+
 /// An error of the protocol as one of the framework. [`Error::downcast_ref`] gives the [`A2AError`] back.
 pub(super) fn failed(error: A2AError) -> Error {
+    let error = without_keys(error);
     let kind = match error.code {
         error_code::INVALID_PARAMS | error_code::INVALID_REQUEST | error_code::TASK_NOT_FOUND => {
             ErrorKind::AgentInvalidRequest

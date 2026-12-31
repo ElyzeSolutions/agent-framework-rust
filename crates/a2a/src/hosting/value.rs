@@ -11,7 +11,7 @@ use serde_json::Value;
 use super::invalid;
 use super::modes::{BYTES, JSON, Modes, TEXT};
 
-/// How deep a schema may be.
+/// How deep the alternatives of a schema may be.
 const DEPTH: usize = 32;
 
 /// The three forms that a value can have in a part.
@@ -43,7 +43,7 @@ impl ValueKind {
     #[must_use]
     pub fn of_schema(schema: &Value) -> Vec<Self> {
         let mut found = HashSet::new();
-        collect(schema, schema, DEPTH, &mut found);
+        collect(schema, schema, DEPTH, &mut HashSet::new(), &mut found);
         let mut found: Vec<_> = found.into_iter().collect();
         found.sort_unstable();
         found
@@ -60,19 +60,27 @@ impl ValueKind {
     }
 }
 
-fn collect(schema: &Value, root: &Value, depth: usize, found: &mut HashSet<ValueKind>) {
+/// Follows each reference one time, so a type that has itself inside comes to an end.
+fn collect<'a>(
+    schema: &'a Value,
+    root: &'a Value,
+    depth: usize,
+    followed: &mut HashSet<&'a str>,
+    found: &mut HashSet<ValueKind>,
+) {
     let Some(depth) = depth.checked_sub(1) else {
         return;
     };
     let target = schema.get("$ref").and_then(Value::as_str);
+    let target = target.filter(|path| followed.insert(path));
     let target = target.and_then(|path| root.pointer(path.strip_prefix('#')?));
     if let Some(target) = target {
-        collect(target, root, depth, found);
+        collect(target, root, depth, followed, found);
     }
     for list in ["anyOf", "oneOf"] {
         let variants = schema.get(list).and_then(Value::as_array);
         for variant in variants.into_iter().flatten() {
-            collect(variant, root, depth, found);
+            collect(variant, root, depth, followed, found);
         }
     }
     let types = match schema.get("type") {

@@ -1,6 +1,7 @@
 //! Values of the program that go to another agent.
 
 use std::collections::{HashMap, HashSet};
+use std::fmt;
 
 use agent_framework_core::Values;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
@@ -14,8 +15,16 @@ const MAX_EXACT: u64 = 1 << 53;
 /// Metadata for the request of one run. Another agent gets it beside the message.
 ///
 /// Add it with [`Run::value`](agent_framework_core::Run::value).
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 pub struct RequestMetadata(pub JsonMap);
+
+impl fmt::Debug for RequestMetadata {
+    /// Only the names: a value can be a key.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let names: Vec<_> = self.0.keys().collect();
+        f.debug_tuple("RequestMetadata").field(&names).finish()
+    }
+}
 
 /// The names of the values that may leave this program. Without names nothing leaves.
 #[derive(Debug, Clone, Default)]

@@ -11,7 +11,7 @@ use a2a_client::{A2AClientFactory, TransportFactory};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 
 use super::Timeouts;
-use super::request::{Client, failed};
+use super::request::{Client, failed, without_keys};
 
 /// The name of the framework in requests.
 const PRODUCT: &str = concat!("agent-framework-rust/", env!("CARGO_PKG_VERSION"));
@@ -76,7 +76,7 @@ impl Ways {
         };
         let primary = match opened {
             Ok(client) => return Ok(client),
-            Err(error) => error,
+            Err(error) => without_keys(error),
         };
         let Some(url) = first else {
             let text = "A2A transport negotiation failed and no fallback URL is available. Give a url, or a card with at \
@@ -85,6 +85,7 @@ impl Ways {
         };
         let second = factory.create_from_card(&from_url(url)).await;
         second.map_err(|fallback| {
+            let fallback = without_keys(fallback);
             let text = format!(
                 "A2A transport negotiation failed. Primary error: {primary}. Fallback error: {fallback}"
             );

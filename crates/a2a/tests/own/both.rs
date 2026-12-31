@@ -128,3 +128,15 @@ async fn a_long_stream_arrives() {
     let (_, answer) = streamed(&there, RunRequest::new("Count")).await;
     assert_eq!(answer.text().len(), 20_000);
 }
+
+/// A type can have itself inside, more than one time.
+#[test]
+fn a_schema_that_names_itself_comes_to_an_end() {
+    let one = serde_json::json!({"$ref": "#/$defs/T"});
+    let schema = serde_json::json!({
+        "$ref": "#/$defs/T",
+        "$defs": {"T": {"anyOf": [one, one, one, {"type": "string"}]}},
+    });
+    let kinds = agent_framework_a2a::ValueKind::of_schema(&schema);
+    assert_eq!(kinds, [agent_framework_a2a::ValueKind::Text]);
+}

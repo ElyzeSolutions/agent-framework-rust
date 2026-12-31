@@ -136,3 +136,77 @@ async fn deep_json_does_not_break_the_program() {
         .await
         .unwrap_err();
 }
+
+/// Errors go into logs, and the address of an agent can have a key.
+#[tokio::test]
+async fn an_error_shows_no_key_of_an_address() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let place = listener.local_addr().unwrap();
+    drop(listener);
+    let url = format!("http://name:SECRET@{place}/agent?code=SECRET");
+    for binding in ["JSONRPC", "HTTP+JSON"] {
+        let builder = A2AAgent::builder().url(&url).bindings([binding]);
+        let agent = builder.build().await.unwrap();
+        let error = try_whole(&agent, RunRequest::new("Hello"))
+            .await
+            .unwrap_err();
+        let shown = format!("{error} {error:?}");
+        assert!(!shown.contains("SECRET"), "{shown}");
+        assert!(shown.contains(&place.to_string()), "{shown}");
+        assert!(error.downcast_ref::<A2AError>().is_some());
+    }
+    let found = A2AAgent::builder().discover(&url).build().await;
+    let shown = format!("{:?}", found.unwrap_err());
+    assert!(!shown.contains("SECRET"), "{shown}");
+}
+
+#[test]
+fn debug_of_the_metadata_shows_only_names() {
+    let metadata = json!({"token": "SECRET"});
+    let metadata = RequestMetadata(serde_json::from_value(metadata).unwrap());
+    let shown = format!("{metadata:?}");
+    assert!(
+        shown.contains("token") && !shown.contains("SECRET"),
+        "{shown}"
+    );
+}
+
+/// The agent refused the stream, so the message goes again, and only one time.
+#[tokio::test]
+async fn an_agent_that_does_not_stream_gets_the_message_again() {
+    let remote = Remote::default();
+    let agent = remote.agent().await;
+    remote.refuse_streams();
+    remote.add(says("m", "Whole"));
+    let (updates, answer) = streamed(&agent, RunRequest::new("Hello")).await;
+    assert_eq!((updates.len(), answer.text()), (1, "Whole".to_owned()));
+    assert_eq!(remote.calls(), ["stream", "send"]);
+}
+
+/// Two runs of one agent at the same time have nothing to do with each other.
+#[tokio::test]
+async fn two_runs_at_once_keep_their_sessions_apart() {
+    let server = Server::start(|got| {
+        let said = &got.body["params"]["message"]["parts"][0]["text"];
+        let said = said.as_str().unwrap();
+        let message = json!({
+            "messageId": said, "contextId": format!("context of {said}"), "role": "ROLE_AGENT",
+            "parts": [{"text": format!("answer to {said}")}],
+        });
+        Reply::json(
+            &json!({"jsonrpc": "2.0", "id": got.body["id"], "result": {"message": message}}),
+        )
+    })
+    .await;
+    let agent = A2AAgent::builder().url(&server.url).build().await.unwrap();
+    let (one, two) = (Session::new(), Session::new());
+    let (first, second) = tokio::join!(
+        whole(&agent, within(&one, "one")),
+        whole(&agent, within(&two, "two"))
+    );
+    for (name, session, answer) in [("one", one, first), ("two", two, second)] {
+        assert_eq!(answer.text(), format!("answer to {name}"));
+        let context = A2ASession::of(&session).context_id;
+        assert_eq!(context, Some(format!("context of {name}")));
+    }
+}

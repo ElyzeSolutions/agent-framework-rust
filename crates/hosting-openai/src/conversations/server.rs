@@ -118,7 +118,8 @@ impl ConversationsServer {
         }
     }
 
-    /// Deletes a conversation, its items, and the sessions of the agents in it.
+    /// Deletes a conversation, its items, and the sessions of the agents in it. A run that still works in it fails at its end and leaves
+    /// nothing.
     ///
     /// # Errors
     ///
@@ -127,6 +128,19 @@ impl ConversationsServer {
         self.get_known(owner, id).await?;
         let failed = |error| HostError::from_run(&error);
         // The sessions go first: after a failure the caller can still try again.
+        self.delete_sessions(owner, id).await?;
+        let is_gone = self.store.delete(owner, id).await.map_err(failed)?;
+        // A run can save its session between the two. One that saves it later sees that the conversation is gone.
+        self.delete_sessions(owner, id).await?;
+        if is_gone {
+            Ok(deleted("conversation.deleted", id))
+        } else {
+            Err(unknown(id))
+        }
+    }
+
+    async fn delete_sessions(&self, owner: &Owner, id: &str) -> HostResult<()> {
+        let failed = |error| HostError::from_run(&error);
         for name in self.agents.names() {
             let Some(agent) = self.agents.get(name) else {
                 continue;
@@ -134,11 +148,7 @@ impl ConversationsServer {
             let key = agent.key(owner, id).map_err(failed)?;
             agent.session_store().delete(&key).await.map_err(failed)?;
         }
-        if self.store.delete(owner, id).await.map_err(failed)? {
-            Ok(deleted("conversation.deleted", id))
-        } else {
-            Err(unknown(id))
-        }
+        Ok(())
     }
 
     /// The conversations of an agent: the ones whose note `agent_id` has its name.

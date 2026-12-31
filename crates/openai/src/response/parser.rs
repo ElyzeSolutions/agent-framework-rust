@@ -214,7 +214,7 @@ impl Parser {
                 if item.kind() == "message" {
                     self.texts.started(event, &item);
                 } else {
-                    update.contents = self.items.started(&item);
+                    update.contents = self.items.started(&item, event.number("output_index"));
                 }
             }
             "response.output_item.done" => {
@@ -224,7 +224,7 @@ impl Parser {
                     "function_call" if self.has_call(event, &item) => {}
                     _ => {
                         self.note(event, &item, true);
-                        update.contents = self.items.ended(&item)?;
+                        update.contents = self.items.ended(&item, event.number("output_index"))?;
                     }
                 }
             }
@@ -238,7 +238,9 @@ impl Parser {
             "response.image_generation_call.partial_image" => {
                 update.contents = partial_image(event).into();
             }
-            _ if kind.starts_with(SEARCH_OUTPUT) => self.search(event.text("item_id"), event),
+            _ if kind.starts_with(SEARCH_OUTPUT) => {
+                self.search(event.text("item_id"), event.number("output_index"), event);
+            }
             _ => update.contents = self.piece(kind, event).into_iter().collect(),
         }
         let logprobs = event.field("logprobs");
@@ -320,17 +322,26 @@ impl Parser {
                     self.calls.insert(place, call);
                 }
             }
-            "azure_ai_search_call_output" => self.search(item.text("id"), item),
+            "azure_ai_search_call_output" => {
+                self.search(item.text("id"), event.number("output_index"), item);
+            }
             _ => {}
         }
     }
 
     /// Keeps the addresses of a search one time. Their number is their place in the list of all searches.
-    fn search(&mut self, id: Option<&str>, source: &Value) {
+    fn search(&mut self, id: Option<&str>, output: Option<i64>, source: &Value) {
         let addresses = source.field("output").map(search_addresses);
         let addresses = addresses.unwrap_or_default();
-        let id = id.filter(|id| !id.is_empty() && !addresses.is_empty());
-        if id.is_none_or(|id| self.searches.insert(id.to_owned())) {
+        if addresses.is_empty() {
+            return;
+        }
+        // Without an id, the same list at the same place is the same search.
+        let id = id.filter(|id| !id.is_empty()).map(str::to_owned);
+        if self
+            .searches
+            .insert(id.unwrap_or_else(|| format!("{output:?} {addresses:?}")))
+        {
             self.addresses.extend(addresses);
         }
     }

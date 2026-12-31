@@ -51,7 +51,7 @@ new = [
   "AIContextProviderTests.cs::AIContextProviderTests::InvokedCoreAsync_SkipsStorageWhenInvokeExceptionIsNotNullAsync",
   # agents: instructions of a provider follow the instructions of the agent, joined with exactly one newline.
   "AIContextProviderTests.cs::AIContextProviderTests::InvokingCoreAsync_MergesInstructionsAsync",
-  # agents: tools of a provider are added after the tools of the agent. They do not replace them. (In Python only tests of evaluations show this, and evaluations are not in version 1.)
+  # agents: tools of a provider are added after the tools of the agent. They do not replace them. (In Python only tests of evaluations show this.)
   "AIContextProviderTests.cs::AIContextProviderTests::InvokingCoreAsync_MergesToolsAsync",
   # agents: a provider that adds only messages does not change the instructions and the tools of the agent.
   "MessageAIContextProviderTests.cs::MessageAIContextProviderTests::ProvideAIContextAsync_PreservesInstructionsAndToolsAsync",

@@ -4,11 +4,12 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use agent_framework_core::types::{
-    Annotation, Content, JsonMap, MergeMode, ReasoningContent, TextPlace, get_property,
-    with_property,
+    Annotation, Content, JsonMap, MergeMode, OtherContent, ReasoningContent, TextPlace,
+    get_property, with_property,
 };
 use serde_json::{Value, json};
 
+use super::items::unknown_name;
 use super::json::{Fields, Props, part_id, raw};
 
 /// The place of a text in the answer: the message and the number of the part.
@@ -17,7 +18,7 @@ pub(super) struct Place<'a> {
     pub(super) item_id: Option<&'a str>,
     pub(super) index: Option<i64>,
     /// The number of the message in the answer.
-    output: Option<i64>,
+    pub(super) output: Option<i64>,
 }
 
 impl<'a> Place<'a> {
@@ -342,9 +343,18 @@ pub(super) fn whole_message(item: &Arc<Value>) -> impl Iterator<Item = Content> 
             let text = part.text("refusal").unwrap_or_default();
             Some(refusal(Content::text(text)))
         }
-        kind => {
-            tracing::debug!(kind, "a part of a message of an unknown type is left out");
-            None
-        }
+        "" => None,
+        _ => Some(unknown_part(part)),
     })
+}
+
+/// A part of a message that nobody knows keeps its place. It is in the property `openai.part`: a request cannot have it as an item.
+pub(super) fn unknown_part(part: &Value) -> Content {
+    let kind = part.kind();
+    tracing::debug!(kind, "a part of a message of an unknown type");
+    Content::from(OtherContent {
+        type_name: unknown_name(kind),
+        ..OtherContent::default()
+    })
+    .with_property("openai", json!({"part": part}))
 }

@@ -106,7 +106,8 @@ impl<'a> Open<'a> {
                 let first = open.first().copied();
                 let only = first.filter(|_| open.len() == 1);
                 if only.is_some() {
-                    open.clear();
+                    // The call is finished. A later request with this id asks about a call of its own.
+                    self.calls.remove(&key);
                 }
                 let kind = if is_hosted(key.0) {
                     LinkKind::Hosted
@@ -352,13 +353,17 @@ pub(crate) fn has_open_call<'a>(messages: impl Iterator<Item = &'a Message>) -> 
                     let Some(key) = result_key(content) else {
                         continue;
                     };
-                    asked.remove(&key);
                     if let Some(open) = calls.get_mut(&key) {
-                        *open = open.saturating_sub(1);
+                        *open -= 1;
+                        if *open == 0 {
+                            calls.remove(&key);
+                        }
+                    } else {
+                        asked.remove(&key);
                     }
                 }
             }
         }
     }
-    !requests.is_empty() || !asked.is_empty() || calls.values().any(|open| *open > 0)
+    !requests.is_empty() || !asked.is_empty() || !calls.is_empty()
 }

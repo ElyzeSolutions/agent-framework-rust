@@ -10,6 +10,8 @@ mod read;
 mod text;
 mod write;
 
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -37,7 +39,7 @@ pub enum MergeMode {
 }
 
 /// One part of a message: what it is, and the fields that all parts share.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Content {
     /// What this part is.
     pub kind: ContentKind,
@@ -53,6 +55,29 @@ pub struct Content {
     pub raw: Raw,
     /// Fields in JSON that this version does not know for this type. They are written again.
     pub(crate) unknown: JsonMap,
+}
+
+impl fmt::Debug for Content {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            kind,
+            annotations,
+            additional_properties,
+            user_input_request,
+            merge_mode,
+            raw,
+            unknown,
+        } = self;
+        f.debug_struct("Content")
+            .field("kind", kind)
+            .field("annotations", annotations)
+            .field("additional_properties", additional_properties)
+            .field("user_input_request", user_input_request)
+            .field("merge_mode", merge_mode)
+            .field("raw", raw)
+            .field("unknown", &write::WithoutErrors(unknown))
+            .finish()
+    }
 }
 
 /// What a part of a message is.
@@ -124,7 +149,7 @@ pub struct UsageContent {
 }
 
 /// A part with a type that this version does not know.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Clone, Default, PartialEq, Serialize)]
 pub struct OtherContent {
     /// The name of the type.
     #[serde(skip)]
@@ -132,6 +157,16 @@ pub struct OtherContent {
     /// All its fields, without the ones that [`Content`] has.
     #[serde(flatten, serialize_with = "write::without_errors")]
     pub fields: JsonMap,
+}
+
+impl fmt::Debug for OtherContent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self { type_name, fields } = self;
+        f.debug_struct("OtherContent")
+            .field("type_name", type_name)
+            .field("fields", &write::WithoutErrors(fields))
+            .finish()
+    }
 }
 
 macro_rules! kinds {
@@ -399,8 +434,8 @@ impl Content {
 }
 
 /// The text of a text, the message of an error, and for each other type its name.
-impl std::fmt::Display for Content {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for Content {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.kind {
             ContentKind::Text(body) => f.write_str(&body.text),
             ContentKind::Error(error) => {

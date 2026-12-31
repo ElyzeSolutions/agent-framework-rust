@@ -1,0 +1,270 @@
+# The differences between this framework and Python that are known. `../README.md` explains this file.
+#
+# A `[[rule]]` is a wanted difference at one place that many scenarios have. A `[[scenario]]` is a scenario that is not the same. Its
+# exact differences are in `differences/<area>/<name>.txt`.
+
+[[rule]]
+paths = [
+  "turns[*].updates[*].agent_id",
+  "turns[*].response.agent_id",
+]
+python = 'nothing'
+rust = '"<agent_id-*>"'
+reason = "An answer and its updates always name their agent."
+
+[[rule]]
+paths = [
+  "turns[*].updates[*].additional_properties",
+]
+python = '{}'
+rust = 'nothing'
+reason = "An update without properties does not write an empty object."
+
+[[rule]]
+paths = [
+  "turns[*].requests[*].body.tools[*].parameters.keys()",
+]
+python = 'names'
+rust = 'sorted names'
+reason = "The keys of a schema are always in the same order, so the prompt cache of the service works in each process."
+
+[[rule]]
+paths = [
+  "turns[*].requests[*].headers.accept",
+]
+python = '"application/json"'
+rust = '"text/event-stream"'
+reason = "A request for a stream says that it wants a stream."
+
+[[rule]]
+paths = [
+  "turns[*].updates[*].continuation_token.sequence_number",
+]
+python = 'nothing'
+rust = 'a number'
+reason = "A reader whose connection broke can go on after the last event that it got."
+
+[[rule]]
+paths = [
+  "turns[*].updates[*].place",
+]
+python = 'nothing'
+rust = 'an object'
+reason = "An update says which part of the answer it belongs to."
+
+[[rule]]
+paths = [
+  "turns[*].response.additional_properties.agent_framework.evaluation.*.input_schema.additionalProperties",
+  "turns[*].updates[*].additional_properties.agent_framework.evaluation.*.input_schema.additionalProperties",
+]
+python = 'false'
+rust = 'nothing'
+reason = "The client never changes the schema of the tool itself, so the record has the schema that the program wrote."
+
+[[rule]]
+paths = [
+  "turns[*].response.additional_properties.agent_framework.evaluation.*.schema_changed",
+  "turns[*].updates[*].additional_properties.agent_framework.evaluation.*.schema_changed",
+]
+python = 'true'
+rust = 'nothing'
+reason = "The same: the schema did not change."
+
+[[rule]]
+paths = [
+  "turns[*].updates[*].contents[0]",
+]
+python = 'an object with {"type": "text", "merge_mode": "replace"}'
+rust = 'nothing'
+reason = "The end of a text says only that it is done. It does not repeat a text that the reader has."
+
+[[rule]]
+paths = [
+  "turns[*].session.state.*",
+]
+python = '{}'
+rust = 'nothing'
+reason = "A session does not keep empty entries."
+
+[[rule]]
+scenarios = ["errors/after_tools", "errors/after_tools_twice", "errors/broken_connection", "history/saved_at_the_end", "middleware/fail_the_run*"]
+paths = [
+  "turns[*].requests[*].body.input[*].id",
+]
+python = '"fc_*"'
+rust = '"fc_call_*"'
+reason = "What a failed run left comes from the session, as the history does. The service gets no item id of an older conversation."
+
+[[scenario]]
+names = [
+  "approvals/mixed_batch",
+  "approvals/mixed_batch_in_two_steps",
+  "approvals/mixed_batch_refused",
+  "approvals/mixed_batch_with_service",
+]
+group = "wanted"
+reason = "The counters of a run wait in the session also when the batch has an approval and a call of the host. Python loses them."
+
+[[scenario]]
+names = [
+  "approvals/host_answers_next_to_a_local_call",
+]
+group = "wanted"
+reason = "The session has no count of the bytes of MCP results. The limit starts new after a pause."
+
+[[scenario]]
+names = [
+  "basics/hosted_tools",
+]
+group = "wanted"
+reason = "The arguments of a remote tool are complete in a stream too. The keys of a search action are in the order of the service."
+
+[[scenario]]
+names = [
+  "basics/options_for_one_run",
+]
+group = "wanted"
+reason = "Each update names the model that wrote it, not the default model of the client."
+
+[[scenario]]
+names = [
+  "basics/tool_with_a_limit",
+  "basics/tool_with_an_error_limit",
+]
+group = "wanted"
+reason = "The model reads that a tool has reached its limit, so it does not call the tool again."
+
+[[scenario]]
+names = [
+  "basics/unknown_argument",
+]
+group = "wanted"
+reason = "The check of the arguments follows the schema of the program. In Python an earlier request makes it strict."
+
+[[scenario]]
+names = [
+  "compaction/agent_triggered",
+  "compaction/selective_tool_call",
+  "compaction/sliding_window",
+  "compaction/summarization",
+  "compaction/token_budget",
+  "compaction/tool_result",
+  "compaction/truncation",
+  "compaction/truncation_by_tokens",
+  "compaction/with_an_approval",
+  "compaction/with_reasoning",
+  "compaction/with_service",
+]
+group = "wanted"
+reason = "Without a stream too, the answer and the history have only what the model and the tools said. The marks, the ids and the texts of compaction stay inside."
+
+[[scenario]]
+names = [
+  "compaction/context_window",
+]
+group = "wanted"
+reason = "The window also has room for the instructions and the tools. The rest is the same as in the other compaction scenarios."
+
+[[scenario]]
+names = [
+  "compaction/second_summary",
+]
+group = "wanted"
+reason = "A summary replaces its messages for good. In Python they come back and cost one more request for a summary."
+
+[[scenario]]
+names = [
+  "errors/failed_answer",
+]
+group = "wanted"
+reason = "An answer without token counts has no empty object for them."
+
+[[scenario]]
+names = [
+  "history/saved_after_each_model_call",
+  "history/saved_after_each_model_call_with_approval",
+  "history/saved_after_each_model_call_with_service",
+]
+group = "wanted"
+reason = "The history has the message as it was when it was saved. In the memory of Python, a later change of the same object also changes the history."
+
+[[scenario]]
+names = [
+  "limits/iterations_and_no_text",
+]
+group = "wanted"
+reason = "The finish reason is the same with and without a stream."
+
+[[scenario]]
+names = [
+  "middleware/agent_changes_the_answer",
+]
+group = "wanted"
+reason = "The history has what the model said. Agent middleware changes only what the caller gets."
+
+[[scenario]]
+names = [
+  "middleware/agent_terminates",
+]
+group = "wanted"
+reason = "A run always has an answer. It is empty when middleware ends the run without one."
+
+[[scenario]]
+names = [
+  "middleware/fail_the_run_while_a_tool_runs",
+]
+group = "wanted"
+reason = "The result of a tool that was stopped says that nobody knows its effect."
+
+[[scenario]]
+names = [
+  "middleware/repair_an_approved_call",
+]
+group = "wanted"
+reason = "A call with new arguments keeps its status."
+
+[[scenario]]
+names = [
+  "recorded/remote_tools",
+]
+group = "wanted"
+reason = "The list of the tools of a remote server stays in the answer, in the history and in the next request."
+
+[[scenario]]
+names = [
+  "steering/while_a_tool_runs",
+  "steering/while_a_tool_runs_each_call_saved",
+  "steering/with_service",
+]
+group = "wanted"
+reason = "The message of the person is in the answer and in the history, at the place where the model got it."
+
+[[scenario]]
+names = [
+  "stop/after_a_tool",
+  "stop/before_a_tool",
+  "stop/live_after_a_tool",
+  "stop/live_through_agent_middleware",
+  "stop/live_through_chat_middleware",
+  "stop/live_through_compaction",
+  "stop/live_through_context_providers",
+  "stop/live_through_message_injection",
+  "stop/live_with_history_after_each_model_call",
+  "stop/while_a_tool_runs",
+  "stop/while_the_model_writes",
+]
+group = "wanted"
+reason = "A run that its caller left saves no history. The session keeps the finished and the stopped tools, and the next run goes on with them."
+
+[[scenario]]
+names = [
+  "approvals/approve_after_the_time_limit",
+  "approvals/standing_for_a_tool",
+  "approvals/standing_for_arguments",
+  "approvals/standing_questions_one_by_one",
+  "approvals/standing_rule",
+  "stop/live_through_standing_approvals",
+]
+group = "missing"
+fails_with = "missing: standing approvals"
+reason = "The middleware for standing approvals is a part of the crate `harness`, which is in work."

@@ -52,11 +52,60 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-aws"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-core",
+ "agent-framework-rust-transport",
+ "bytes",
+ "hmac",
+ "http",
+ "serde_json",
+ "sha2",
+ "tokio",
+]
+
+[[package]]
+name = "agent-framework-rust-bedrock"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-aws",
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "http",
+ "percent-encoding",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "agent-framework-rust-blocks"
 version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "agent-framework-rust-cohere"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-core",
+ "agent-framework-rust-transport",
+ "base64 0.22.1",
+ "http",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -68,6 +117,24 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "agent-framework-rust-contentunderstanding"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "bytes",
+ "futures-util",
+ "http",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -177,10 +244,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-mem0"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "futures-util",
+ "http",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "agent-framework-rust-nvidia"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-core",
+ "agent-framework-rust-openai",
+ "agent-framework-rust-transport",
+ "agent-framework-rust-vectors",
+ "http",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "agent-framework-rust-openai"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
  "base64 0.22.1",
  "bytes",
@@ -191,6 +289,27 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "agent-framework-rust-purview"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "base64 0.22.1",
+ "futures-util",
+ "http",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -216,7 +335,9 @@ version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
+ "agent-framework-rust-transport",
  "futures-util",
+ "http",
  "serde",
  "serde_json",
  "tokio",
@@ -2161,6 +2282,24 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "versus-rust"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-compaction",
+ "agent-framework-rust-core",
+ "agent-framework-rust-engine",
+ "agent-framework-rust-openai",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "toml",
+ "versus",
 ]
 
 [[package]]

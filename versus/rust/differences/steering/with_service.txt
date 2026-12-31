@@ -1,0 +1,15 @@
+whole.turns[0].response.messages[2].author_name: expected "UnnamedAgent", got nothing
+whole.turns[0].response.messages[2].contents[0].additional_properties.logprobs: expected [], got nothing
+whole.turns[0].response.messages[2].contents[0].additional_properties.openai: expected {"logprobs":[]}, got nothing
+whole.turns[0].response.messages[2].contents[0].text: expected "70 degrees.", got "In Fahrenheit, please."
+whole.turns[0].response.messages[2].message_id: expected "msg_2_0", got nothing
+whole.turns[0].response.messages[2].role: expected "assistant", got "user"
+whole.turns[0].response.messages[3]: expected nothing, got {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"70 degrees.","typ... (231 characters) #954531a9c0a5db54
+stream.turns[0].response.messages[2].author_name: expected "UnnamedAgent", got nothing
+stream.turns[0].response.messages[2].contents[0].additional_properties.core: expected {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"}, got nothing
+stream.turns[0].response.messages[2].contents[0].additional_properties.logprobs: expected [], got nothing
+stream.turns[0].response.messages[2].contents[0].additional_properties.openai: expected {"content_index":0,"item_id":"msg_2_0","logprobs":[]}, got nothing
+stream.turns[0].response.messages[2].contents[0].text: expected "70 degrees.", got "In Fahrenheit, please."
+stream.turns[0].response.messages[2].message_id: expected "msg_2_0", got nothing
+stream.turns[0].response.messages[2].role: expected "assistant", got "user"
+stream.turns[0].response.messages[3]: expected nothing, got {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"core":{"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index... (342 characters) #c8bc18a9bea2af00

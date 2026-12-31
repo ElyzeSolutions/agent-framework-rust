@@ -1,0 +1,50 @@
+whole.turns[0].session.state._open_function_batch: expected nothing, got {"calls":[{"call":{"additional_properties":{"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},"call_id":"call_1_0","hosted":false,"id":"af-ca... (859 characters) #ef3f5e47ec587453
+whole.turns[1].requests[0].body.input[0].content[0].text: expected "Never mind.", got "Weather in Bern?"
+whole.turns[1].requests[0].body.input[1]: expected nothing, got {"arguments":"{\"city\":\"Bern\"}","call_id":"call_1_0","id":"fc_call_1_0","name":"get_weather","status":"completed","type":"function_call"}
+whole.turns[1].requests[0].body.input[2]: expected nothing, got {"call_id":"call_1_0","output":"Error: The tool was stopped while it worked. It is not known whether the tool had an effect. Check the state before you call it ... (198 characters) #060e449d28b84ba6
+whole.turns[1].requests[0].body.input[3]: expected nothing, got {"content":[{"text":"Never mind.","type":"input_text"}],"role":"user","type":"message"}
+whole.turns[1].session.state.in_memory.messages[0].contents[0].text: expected "Never mind.", got "Weather in Bern?"
+whole.turns[1].session.state.in_memory.messages[1].author_name: expected "UnnamedAgent", got nothing
+whole.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.fc_id: expected nothing, got "fc_1_0"
+whole.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.logprobs: expected [], got nothing
+whole.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.openai.item_id: expected nothing, got "fc_1_0"
+whole.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.openai.logprobs: expected [], got nothing
+whole.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.status: expected nothing, got "completed"
+whole.turns[1].session.state.in_memory.messages[1].contents[0].arguments: expected nothing, got "{\"city\":\"Bern\"}"
+whole.turns[1].session.state.in_memory.messages[1].contents[0].call_id: expected nothing, got "call_1_0"
+whole.turns[1].session.state.in_memory.messages[1].contents[0].hosted: expected nothing, got false
+whole.turns[1].session.state.in_memory.messages[1].contents[0].id: expected nothing, got "af-call-<id-1>"
+whole.turns[1].session.state.in_memory.messages[1].contents[0].name: expected nothing, got "get_weather"
+whole.turns[1].session.state.in_memory.messages[1].contents[0].status: expected nothing, got "completed"
+whole.turns[1].session.state.in_memory.messages[1].contents[0].text: expected "Fine.", got nothing
+whole.turns[1].session.state.in_memory.messages[1].contents[0].type: expected "text", got "function_call"
+whole.turns[1].session.state.in_memory.messages[1].message_id: expected "msg_2_0", got nothing
+whole.turns[1].session.state.in_memory.messages[2]: expected nothing, got {"additional_properties":{},"contents":[{"additional_properties":{"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0"},"status":"completed"},"call_id":"call_1_0","exc... (617 characters) #d15b2a59b13225fc
+whole.turns[1].session.state.in_memory.messages[3]: expected nothing, got {"additional_properties":{},"contents":[{"additional_properties":{},"text":"Never mind.","type":"text"}],"role":"user","type":"message"}
+whole.turns[1].session.state.in_memory.messages[4]: expected nothing, got {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"logprobs":[],"openai":{"logprobs":[]}},"text":"Fine.","type":"te... (225 characters) #f4a80cbe2e7551a2
+stream.turns[0].session.state._pending_function_settlement: expected nothing, got {"run_inputs_added":true,"runs":[{"input_messages":[{"additional_properties":{},"contents":[{"additional_properties":{},"text":"Weather in Bern?","type":"text"}... (1248 characters) #33b892362647f5fc
+stream.turns[1].requests[0].body.input[0].content[0].text: expected "Never mind.", got "Weather in Bern?"
+stream.turns[1].requests[0].body.input[1]: expected nothing, got {"arguments":"{\"city\":\"Bern\"}","call_id":"call_1_0","id":"fc_call_1_0","name":"get_weather","type":"function_call"}
+stream.turns[1].requests[0].body.input[2]: expected nothing, got {"call_id":"call_1_0","output":"Error: The tool was stopped while it worked. It is not known whether the tool had an effect. Check the state before you call it ... (198 characters) #060e449d28b84ba6
+stream.turns[1].requests[0].body.input[3]: expected nothing, got {"content":[{"text":"Never mind.","type":"input_text"}],"role":"user","type":"message"}
+stream.turns[1].session.state.in_memory.messages[0].contents[0].text: expected "Never mind.", got "Weather in Bern?"
+stream.turns[1].session.state.in_memory.messages[1].author_name: expected "UnnamedAgent", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.core: expected {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"}, got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.fc_id: expected nothing, got "fc_1_0"
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.logprobs: expected [], got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.openai.content_index: expected 0, got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.openai.item_id: expected "msg_2_0", got "fc_1_0"
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.openai.logprobs: expected [], got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.openai.output_index: expected nothing, got 0
+stream.turns[1].session.state.in_memory.messages[1].contents[0].additional_properties.output_index: expected nothing, got 0
+stream.turns[1].session.state.in_memory.messages[1].contents[0].arguments: expected nothing, got "{\"city\":\"Bern\"}"
+stream.turns[1].session.state.in_memory.messages[1].contents[0].call_id: expected nothing, got "call_1_0"
+stream.turns[1].session.state.in_memory.messages[1].contents[0].hosted: expected nothing, got false
+stream.turns[1].session.state.in_memory.messages[1].contents[0].id: expected nothing, got "af-call-<id-1>"
+stream.turns[1].session.state.in_memory.messages[1].contents[0].name: expected nothing, got "get_weather"
+stream.turns[1].session.state.in_memory.messages[1].contents[0].text: expected "Fine.", got nothing
+stream.turns[1].session.state.in_memory.messages[1].contents[0].type: expected "text", got "function_call"
+stream.turns[1].session.state.in_memory.messages[1].message_id: expected "msg_2_0", got nothing
+stream.turns[1].session.state.in_memory.messages[2]: expected nothing, got {"additional_properties":{},"contents":[{"additional_properties":{"fc_id":"fc_1_0","openai":{"item_id":"fc_1_0","output_index":0},"output_index":0},"call_id":"c... (630 characters) #c86bbca25a49e98f
+stream.turns[1].session.state.in_memory.messages[3]: expected nothing, got {"additional_properties":{},"contents":[{"additional_properties":{},"text":"Never mind.","type":"text"}],"role":"user","type":"message"}
+stream.turns[1].session.state.in_memory.messages[4]: expected nothing, got {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"core":{"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index... (336 characters) #ee7e93eb79a415a6

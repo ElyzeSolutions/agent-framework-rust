@@ -10,9 +10,10 @@ use agent_framework_core::types::{
 use agent_framework_core::{
     ChatClient, ChatContext, ChatOptions, Compaction, Delivery, FinalReason, LiveTools,
     MessageSource, Middleware, PartialRun, RunControl, RunEvent, RunLimits, RunObserver, Session,
-    StopReason, StopToken, ToolCall, Values, Verdict, join_tools,
+    StopReason, StopToken, ToolCall, ToolGate, Values, Verdict, join_tools,
 };
 
+use crate::approvals::saved_budget;
 use crate::budget::Budget;
 use crate::late::Late;
 use crate::recovery::Kept;
@@ -30,6 +31,7 @@ pub(crate) struct Setup {
     pub(crate) values: Values,
     pub(crate) chat_middleware: Vec<Arc<dyn Middleware<ChatContext>>>,
     pub(crate) tool_middleware: Vec<Arc<dyn Middleware<ToolCall>>>,
+    pub(crate) gates: Vec<Arc<dyn ToolGate>>,
     pub(crate) compaction: Compaction,
     pub(crate) delivery: Delivery,
     pub(crate) control: RunControl,
@@ -107,8 +109,6 @@ pub(crate) struct Run {
     pub(crate) late: Late,
     /// The revision of the session that the observer knows.
     pub(crate) saved_revision: Option<u64>,
-    /// The session holds requests that wait for a person.
-    pub(crate) has_pending_requests: bool,
 }
 
 impl Run {
@@ -132,7 +132,7 @@ impl Run {
             _ => None,
         };
         let kept = Kept::new(&conversation, request.request_keys);
-        let budget = Budget::of_session(saved, &*config.clock);
+        let budget = saved_budget(saved, &*config.clock);
         let saved_revision = request.session.get().map(Session::revision);
         Ok(Self {
             setup: Arc::new(Setup {
@@ -144,6 +144,7 @@ impl Run {
                 values: request.values,
                 chat_middleware: middleware.chat,
                 tool_middleware: middleware.tool,
+                gates: middleware.gates,
                 compaction: request.compaction.or(&config.compaction),
                 delivery: request.delivery,
                 control: RunControl::default(),
@@ -168,7 +169,6 @@ impl Run {
             last: ChatResponse::default(),
             late: Late::default(),
             saved_revision,
-            has_pending_requests: false,
         })
     }
 

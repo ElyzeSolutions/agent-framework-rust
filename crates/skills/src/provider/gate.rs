@@ -2,8 +2,9 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use agent_framework_core::types::Content;
-use agent_framework_core::{ChatContext, Middleware, MiddlewareFuture, Next, ToolCall};
+use agent_framework_core::{
+    ChatContext, GateAnswer, Middleware, MiddlewareFuture, Next, ToolCall, ToolGate,
+};
 
 use super::LOAD_SKILL;
 use crate::Skill;
@@ -15,7 +16,7 @@ pub(super) struct Rule {
     pub(super) skill: String,
 }
 
-/// The gate of one run. As chat middleware it sees which skills the model can read. As tool middleware it stops a call.
+/// The gate of one run. As chat middleware it sees which skills the model can read. As a gate of tools it stops a call.
 #[derive(Clone)]
 pub(super) struct Gate {
     rules: Arc<[Rule]>,
@@ -80,25 +81,14 @@ impl Middleware<ChatContext> for Gate {
     }
 }
 
-impl Middleware<ToolCall> for Gate {
-    fn handle<'a>(
-        &'a self,
-        call: &'a mut ToolCall,
-        next: Next<'a, ToolCall>,
-    ) -> MiddlewareFuture<'a, ToolCall> {
-        Box::pin(async move {
-            // A person said yes to exactly this call, so a rule for the model does not stop it.
-            if !call.is_approved()
-                && let Some(skill) = self.missing(call.tool().name())
-            {
-                let tool = call.tool().name();
-                let text = format!(
-                    "Error: Tool '{tool}' needs the skill '{skill}'. Load it with `{LOAD_SKILL}`, then call the tool again."
-                );
-                call.output = Some(vec![Content::text(text)]);
-                return Ok(());
-            }
-            next.run(call).await
+/// The rule comes before the question to a person: nobody must decide about a call that the model makes again after it loaded the skill.
+impl ToolGate for Gate {
+    fn check(&self, call: &ToolCall) -> GateAnswer {
+        let tool = call.tool().name();
+        self.missing(tool).map_or(GateAnswer::Pass, |skill| {
+            GateAnswer::Refuse(format!(
+                "Error: Tool '{tool}' needs the skill '{skill}'. Load it with `{LOAD_SKILL}`, then call the tool again."
+            ))
         })
     }
 }

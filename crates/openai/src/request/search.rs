@@ -232,6 +232,6 @@ fn is_action(action: &Value) -> bool {
     }
 }
 
-pub(super) fn wrong(text: impl Into<String>) -> Error {
+pub(crate) fn wrong(text: impl Into<String>) -> Error {
     Error::new(ErrorKind::ChatClientInvalidRequest, text)
 }

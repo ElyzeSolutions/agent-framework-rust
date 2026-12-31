@@ -17,7 +17,7 @@ pub struct RequestKeys(Option<Arc<[String]>>);
 
 impl RequestKeys {
     /// The marks of these messages.
-    pub(super) fn of(messages: &[Message]) -> Self {
+    pub(super) fn of<'a>(messages: impl IntoIterator<Item = &'a Message>) -> Self {
         Self(Some(keys_of(messages).into()))
     }
 

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::settlement::{self, Input};
 use crate::batch::result::{self, NoResult};
+use crate::contents::is_result;
 
 /// The calls of one batch.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -69,7 +70,6 @@ impl OpenCall {
 }
 
 fn only_results(contents: impl IntoIterator<Item = Content>) -> Vec<Content> {
-    let is_result = |content: &Content| content.as_function_result().is_some();
     contents.into_iter().filter(is_result).collect()
 }
 
@@ -103,14 +103,15 @@ pub(super) fn end(session: &Session, call: &Content, contents: &[Content]) -> Re
     change(session, call, |open| open.results = results)
 }
 
-/// A message came after the calls. Without an open batch there is nothing to keep it with.
-pub(super) fn add_later(session: &Session, message: &Message) -> Result<()> {
+/// A message came after the calls. `false`: there is no open batch to keep it with.
+pub(super) fn add_later(session: &Session, message: &Message) -> Result<bool> {
     if !session.contains(keys::OPEN_BATCH) {
-        return Ok(());
+        return Ok(false);
     }
     session.update(keys::OPEN_BATCH, |batch: &mut OpenBatch| {
         batch.later.push(message.clone());
-    })
+    })?;
+    Ok(true)
 }
 
 fn is_same(one: &Content, other: &Content) -> bool {

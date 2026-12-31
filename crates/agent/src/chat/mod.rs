@@ -1,0 +1,183 @@
+//! The agent of the framework: a model with instructions, tools, providers and middleware.
+
+mod builder;
+mod conversation;
+mod each_call;
+mod finish;
+mod input;
+mod record;
+mod run;
+mod setup;
+mod source;
+
+use std::collections::BTreeSet;
+use std::fmt;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use agent_framework_core::types::{JsonMap, Result};
+use agent_framework_core::{
+    Agent, AgentInfo, AgentStream, ChatClient, ChatOptions, RunRequest, Tool,
+};
+use agent_framework_engine::ToolLoop;
+
+pub use builder::ChatAgentBuilder;
+pub use finish::run_end;
+pub use setup::OwnKeys;
+
+use crate::{AgentTool, Providers};
+use builder::Settings;
+
+/// A model with instructions, tools, context providers and middleware.
+///
+/// One object serves many conversations at the same time: the state of a conversation is in its
+/// [`Session`](agent_framework_core::Session). A copy is the same agent. Nothing changes an agent; [`ChatAgent::to_builder`] makes a
+/// changed one.
+///
+/// ```
+/// use agent_framework_agent::ChatAgent;
+/// use agent_framework_core::{AgentExt, ChatClient, Session, types::Result};
+///
+/// # async fn example(client: impl ChatClient + 'static) -> Result<()> {
+/// let agent = ChatAgent::builder(client)
+///     .name("guide")
+///     .instructions("Answer in one sentence.")
+///     .build()?;
+/// let session = Session::new();
+/// let answer = agent.run("What is the capital of France?").session(&session).await?;
+/// println!("{}", answer.text());
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Clone)]
+pub struct ChatAgent(Arc<Parts>);
+
+struct Parts {
+    settings: Settings,
+    info: AgentInfo,
+    providers: Providers,
+    tool_loop: ToolLoop,
+    is_open: AtomicBool,
+}
+
+impl ChatAgent {
+    /// Starts an agent with this model.
+    pub fn builder(client: impl ChatClient + 'static) -> ChatAgentBuilder {
+        ChatAgentBuilder::new(Arc::new(client))
+    }
+
+    /// Starts an agent with a model that other parts use too.
+    pub fn builder_with(client: Arc<dyn ChatClient>) -> ChatAgentBuilder {
+        ChatAgentBuilder::new(client)
+    }
+
+    /// Starts another agent with the settings of this one, and with the same id.
+    pub fn to_builder(&self) -> ChatAgentBuilder {
+        ChatAgentBuilder::from_agent(self)
+    }
+
+    /// Starts a tool that gives its work to this agent.
+    pub fn as_tool(&self) -> AgentTool {
+        AgentTool::new(self.clone())
+    }
+
+    /// The model.
+    #[must_use]
+    pub fn client(&self) -> &Arc<dyn ChatClient> {
+        self.0.tool_loop.client()
+    }
+
+    /// The options of each run.
+    #[must_use]
+    pub fn options(&self) -> &ChatOptions {
+        &self.0.settings.options
+    }
+
+    /// JSON of the program that nobody else reads.
+    #[must_use]
+    pub fn additional_properties(&self) -> &JsonMap {
+        &self.0.settings.additional_properties
+    }
+
+    /// The context providers. An outer loop runs the ones that work once for each turn.
+    #[must_use]
+    pub fn providers(&self) -> &Providers {
+        &self.0.providers
+    }
+
+    /// Opens all tool sources in their order, so that a program sees a failure at its start. Without it each source opens itself in
+    /// the first run.
+    ///
+    /// After it the agent also owns the client, and [`close`](Self::close) closes it. Do not call it when other agents still need the
+    /// same client after this one.
+    ///
+    /// # Errors
+    ///
+    /// A source failed. The client and the sources that were open are closed again.
+    pub async fn open(&self) -> Result<()> {
+        self.0.is_open.store(true, Ordering::Release);
+        let opened = source::open_all(&self.0.settings.sources).await;
+        if opened.is_err()
+            && let Err(second) = self.close_client().await
+        {
+            tracing::warn!(error = %second, "the client did not close after a tool source failed");
+        }
+        opened
+    }
+
+    /// Closes all tool sources in the reverse order, and after [`open`](Self::open) also the client. A second call does nothing.
+    ///
+    /// # Errors
+    ///
+    /// The first error. The other parts are closed too.
+    pub async fn close(&self) -> Result<()> {
+        let closed = source::close_all(&self.0.settings.sources).await;
+        closed.and(self.close_client().await)
+    }
+
+    async fn close_client(&self) -> Result<()> {
+        if self.0.is_open.swap(false, Ordering::AcqRel) {
+            self.client().close().await
+        } else {
+            Ok(())
+        }
+    }
+}
+
+impl Agent for ChatAgent {
+    fn info(&self) -> &AgentInfo {
+        &self.0.info
+    }
+
+    fn tools(&self) -> Vec<Tool> {
+        let settings = &self.0.settings;
+        let mut tools = settings.options.tools.clone();
+        for source in &settings.sources {
+            tools.extend(source.known_tools());
+        }
+        tools
+    }
+
+    fn respond(&self, request: RunRequest) -> AgentStream {
+        run::start(self.clone(), request)
+    }
+
+    fn session_keys(&self) -> Vec<String> {
+        let own = self.0.settings.session_keys.iter().cloned();
+        let client = self.client().info().session_keys.iter();
+        let keys: BTreeSet<String> = own.chain(client.map(|&key| key.to_owned())).collect();
+        keys.into_iter().collect()
+    }
+
+    fn approval_keys(&self) -> Vec<String> {
+        setup::approval_keys(&self.0.settings.middleware)
+    }
+}
+
+impl fmt::Debug for ChatAgent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ChatAgent")
+            .field("info", &self.0.info)
+            .finish_non_exhaustive()
+    }
+}

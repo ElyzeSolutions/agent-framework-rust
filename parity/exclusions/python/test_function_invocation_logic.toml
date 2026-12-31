@@ -36,3 +36,26 @@ reason = "It tests the context of a tool without a list of tools. In Rust each c
 tests = [
   "core/tests/core/test_function_invocation_logic.py::test_progressive_tools_helpers_raise_without_live_tools",
 ]
+
+[[exclude]]
+reason = "It uses arguments that are Python objects without a JSON form, or a Python type with a subclass. In Rust the arguments of an approved call are JSON, and the loop compares them as JSON."
+tests = [
+  "core/tests/core/test_function_invocation_logic.py::test_approval_rejects_opaque_mutable_validator_output",
+  "core/tests/core/test_function_invocation_logic.py::test_approval_change_that_json_cannot_represent_fails_closed",
+  "core/tests/core/test_function_invocation_logic.py::test_approval_change_that_cannot_be_serialized_fails_closed",
+  "core/tests/core/test_function_invocation_logic.py::test_approval_rejects_subclass_of_converted_value_type",
+]
+
+[[exclude]]
+reason = "It tests how Python makes a text from an argument that is not JSON, for example not-a-number or a set, to compare it later. In Rust the loop compares JSON values and makes no such text."
+tests = [
+  "core/tests/core/test_function_invocation_logic.py::test_nan_prepared_and_approval_snapshots_are_stable",
+  "core/tests/core/test_function_invocation_logic.py::test_argument_tokens_distinguish_values_with_the_same_string_form",
+  "core/tests/core/test_function_invocation_logic.py::test_argument_tokens_count_items_that_share_a_token",
+]
+
+[[exclude]]
+reason = "It tests a switch that lets an answer run a tool without a recorded request. Rust has no such switch on purpose: an approval counts only for a call that the session recorded."
+tests = [
+  "core/tests/core/test_function_invocation_logic.py::test_disable_approval_response_binding_restores_unbound_behavior",
+]

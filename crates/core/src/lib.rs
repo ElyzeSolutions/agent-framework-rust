@@ -40,8 +40,8 @@ pub use client::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
 pub use clock::{Clock, SystemClock};
 pub use compaction::{CompactionContext, CompactionStrategy, PreparedCompaction};
 pub use middleware::{
-    AgentContext, ChatContext, Endpoint, Halt, Middleware, MiddlewareFuture, MiddlewareSet, Next,
-    Stage, ToolCall, from_fn,
+    AgentContext, ChatContext, Endpoint, GateAnswer, Halt, Middleware, MiddlewareFuture,
+    MiddlewareSet, Next, Stage, ToolCall, ToolGate, from_fn,
 };
 pub use observer::{PrefixPart, RunEvent, RunObserver, ToolStatus, Verdict};
 pub use options::{
@@ -62,11 +62,12 @@ pub use stream::{Emitter, ResponseStream, StreamWatch};
 #[cfg(feature = "schema")]
 pub use tool::schema_of;
 pub use tool::{
-    ArgumentError, DescriptionFormat, Execution, IntoToolOutput, IntoTools, Json, LiveTools,
-    ParameterFormat, ResultProperties, Tool, ToolBody, ToolContext, ToolError, ToolRunner,
-    ToolSpec, canonical_schema, describe_parameters, join_tools, same_arguments,
+    ArgumentError, DescriptionFormat, Execution, ExposedTools, IntoToolOutput, IntoTools, Json,
+    LiveTools, ParameterFormat, RecordTools, ResultProperties, Tool, ToolBody, ToolContext,
+    ToolError, ToolRunner, ToolSpec, canonical_schema, describe_parameters, join_tools,
+    same_arguments,
 };
-pub use tool::{ToolEffect, ToolGroup, ToolVisibility};
+pub use tool::{ToolEffect, ToolGroup, ToolSource, ToolVisibility};
 pub use values::Values;
 
 use std::future::Future;

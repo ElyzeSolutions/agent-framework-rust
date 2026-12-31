@@ -1,0 +1,19 @@
+[[exclude]]
+reason = "In Python two fields are names of one list of hooks. In Rust a middleware changes the stream of the answer itself, so there is no list."
+tests = [
+    "core/tests/core/test_middleware.py::TestAgentContext::test_stream_transform_alias_assignment_stays_synchronized",
+    "core/tests/core/test_middleware.py::TestChatContext::test_stream_transform_alias_assignment_stays_synchronized",
+]
+
+[[exclude]]
+reason = "In Python a middleware can come as a list, as one object or by mistake as a text. In Rust the compiler refuses all but a middleware."
+tests = [
+    "core/tests/core/test_middleware.py::TestCategorizeMiddleware::test_categorize_middleware_with_string_does_not_decompose",
+    "core/tests/core/test_middleware.py::TestCategorizeMiddleware::test_as_middleware_list_owns_the_bare_source_rule",
+]
+
+[[exclude]]
+reason = "In Python a client skips one middleware of a wrong kind with a warning. In Rust it refuses each set with a wrong kind, and test_categorize_middleware_supported_categories_raises_for_bundle_members covers it."
+tests = [
+    "core/tests/core/test_middleware.py::TestCategorizeMiddleware::test_categorize_middleware_supported_categories_skips_bare_with_warning",
+]

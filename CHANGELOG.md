@@ -7,6 +7,7 @@
 - `azure-ai-search`, `azure-storage`, `cosmos`, `qdrant` and `hosting-telegram` have the feature `reqwest`, which is on. Without it, the program brings the transport, and no TLS library is there.
 - The feature `mcp` of the crate `security` is off. A program that uses MCP servers with labels switches it on.
 - A call of a tool runs only when the provider confirmed the end of the answer: not after a filter, a guardrail, a limit, a failure or a cut stream. `confirm_answer` and `confirm_end` give the same rule to your own chat client.
+- Durable workflows: a workflow on the Durable Task Scheduler goes on after a restart of the program. Each executor is a step, each agent has a conversation of its own, and an inner workflow is a run of its own. A client starts runs, reads events and outputs, and answers questions, also those of inner workflows.
 - Azure Functions: durable agents as an app with a custom handler, with routes for requests over HTTP, tools for MCP, and the files for the Functions host.
 - Azure Functions: durable workflows with routes for the start, the status and the answer of a person, and as a tool for MCP. With a rule for the owner, a run belongs to the caller that started it.
 - Skills in code and in folders, with resources, scripts and a cache.

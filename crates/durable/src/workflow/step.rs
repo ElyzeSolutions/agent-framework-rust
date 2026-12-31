@@ -40,9 +40,9 @@ impl ActivityHandler for ExecutorStep {
 
 impl ExecutorStep {
     async fn work(&self, input: Value) -> Result<Value> {
-        let input: StepInput = serde_json::from_value(input).map_err(|error| {
-            invalid("The input of a workflow step has a wrong form.").with_source(error)
-        })?;
+        // The error of the reader can have a part of the input.
+        let input: StepInput = serde_json::from_value(input)
+            .map_err(|_| invalid("The input of a workflow step has a wrong form."))?;
         // A new workflow for each step: nothing of the run of one person stays for the next one.
         let workflow = find((self.make)()?, &self.workflow);
         let gone = || {

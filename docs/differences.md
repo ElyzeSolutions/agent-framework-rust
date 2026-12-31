@@ -2244,6 +2244,30 @@ framework, so a .NET program cannot read it.
   orchestration to the program. After 50 turns the run goes on in a new instance, so its history has a limit.
 - `ask_all` asks several agents at the same time and waits for all of them, as `when_all` of Python does. There is no `when_any` for agents.
 
+**Workflows**
+
+- A value travels as JSON with the name of its type. Nothing is pickled, no name of a class is loaded, and histories or results that a
+  Python program wrote are not read. A number that JSON cannot hold (`NaN`, infinity) is refused before it is saved.
+- An executor can run twice for one message, when a worker stops in the middle. The conditions and selections of edges run again at each
+  replay, so they must always give the same result and must not wait.
+- All names of a workflow are checked before the first one goes to the worker. Two workflows can share an inner workflow or two names of
+  one agent only when the settings of the agents are the same.
+- `WorkflowClient` always has the name of its workflow, and refuses a wrong name when it is made. In Python the name can be missing, or
+  each call can give another one. An unknown run is an error for `outputs` and `stream`.
+- The rules for the id of a run count for each scheduler. Python checks them only for the Durable Task Scheduler.
+- The scheduler takes only events with a short and plain name. The answer to a request with another id, for example with a `/`, a space
+  or more than 100 characters, goes under a name made from the hash of the id. Python sends the id itself, and the scheduler refuses it.
+- Two requests with the same id in one run get different ids: the second one ends with `#2`.
+- The status has the open requests as a list, and events without the data of an executor. It has at most 512 KiB; older events go away, and
+  a reader that missed some gets a warning with their number. The outputs of the run are always complete.
+- The status is `running` as long as a step works, also when a question is open, and `waiting_for_human_input` after that.
+- An input that the first executor cannot take fails the run. A result of an inner workflow in a wrong form does, too.
+- An executor can read and write the shared state. It cannot save, drop, clear or replace the whole state, because the run does this after
+  each round. A value that it reads is a copy.
+- When an outer run fails, its waiting inner runs stay open until `terminate`.
+- An open question for a permission and the result of a tool without its call never go to a model.
+- There is no store for large values. The limit of the scheduler counts for each message, result and state.
+
 **Private data**
 
 - An error of an address, a state or an answer does not show its value. The log has the kind of an error and the id of the turn, never the

@@ -57,15 +57,21 @@ async fn a_test_of_a_list_does_not_mix_the_list_and_its_items() {
 }
 
 #[tokio::test]
-async fn a_list_has_the_order_of_the_keys() {
+async fn a_list_has_the_order_that_the_program_wants() {
     let (_fake, table) = collection().await;
-    let records = ["b", "a", "c"].map(|id| record(id, json!({})));
+    let records = [("b", 1), ("a", 2), ("c", 2)];
+    let records = records.map(|(id, number)| record(id, json!({ "number": number })));
     table.upsert_with(&records, &keep()).await.unwrap();
     let list = List::new().order_by("id", Order::Descending);
     let found = table.list(list).await.unwrap();
     let ids: Vec<_> = found.iter().map(|record| &record["id"]).collect();
     assert_eq!(ids, ["c", "b", "a"]);
-    let list = List::new().order_by("number", Order::Ascending);
+    // The key decides between equal values.
+    let list = List::new().order_by("number", Order::Descending).top(2);
+    let found = table.list(list).await.unwrap();
+    let ids: Vec<_> = found.iter().map(|record| &record["id"]).collect();
+    assert_eq!(ids, ["a", "c"]);
+    let list = List::new().order_by("tags", Order::Ascending);
     let error = table.list(list).await.unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Unsupported);
 }

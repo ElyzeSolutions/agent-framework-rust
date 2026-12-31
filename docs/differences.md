@@ -677,6 +677,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A filter on a time, a duration, a decimal, bytes or a UUID is an error. Python answers that nothing fits.
 - A row without a score is left out, and a wrong score is an error.
 - A container that is not there is an error, a record that is not there is not.
+- The service keeps whole numbers only up to 2^53, and a `VectorHistory` stores the time in nanoseconds. So it cannot use this store: it
+  is an error at the start or at the first save, and nothing is stored. In Python it is the same. Use `CosmosHistory`.
 
 ## MongoDB
 
@@ -693,7 +695,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The same rules as for MongoDB: one more try after a lost connection, times with milliseconds, no objects in a filter.
 - The connection always uses TLS. A connection string that switches it off is an error.
 - A test of a list does not mix the list and its items. In Python a list with a null in it is null, and `contains` does not find it.
-- A list without an order has the order of the keys, so that the pages fit together.
+- A list can have an order. In Python it is an error. Without an order it has the order of the keys, so that the pages fit together.
 - A key of another type in the collection is an error of the answer.
 
 ## Redis

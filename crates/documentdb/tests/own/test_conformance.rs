@@ -19,7 +19,7 @@ fn fitting(field: Field) -> Field {
 }
 
 fn suite() -> Suite {
-    let order = "The store lists only in the order of the keys.";
+    let order = "Azure DocumentDB has null before all other values.";
     Suite::new().adapt(fitting).skip("list_order", order)
 }
 

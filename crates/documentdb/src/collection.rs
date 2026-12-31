@@ -3,13 +3,13 @@
 use std::sync::Arc;
 
 use agent_framework_core::BoxFuture;
-use agent_framework_mongodb::driver::{self, ID, Writes};
+use agent_framework_mongodb::driver::{self, ID, Writes, name_of};
 use agent_framework_types::{JsonMap, Result};
 use agent_framework_vectors::store::{
     Capabilities, ListRequest, Order, RawCollection, RawSearch, SearchResult, SearchResults,
     StoredRecord,
 };
-use agent_framework_vectors::{Definition, Key, read_options};
+use agent_framework_vectors::{Definition, FieldType, Key, read_options};
 use serde::Deserialize;
 
 use crate::index::{self, Index, VectorIndex};
@@ -96,25 +96,13 @@ impl DocumentDbCollection {
     async fn list_all(&self, request: &ListRequest) -> Result<Vec<StoredRecord>> {
         let filter = request.filter.as_ref().map(filter::translate);
         let filter = filter.transpose()?.unwrap_or_default();
-        // Without an order the pages would not fit together. The key always has an index.
-        let direction = match request.order_by.as_slice() {
-            [] => 1,
-            [(field, order), ..] if field.is_key() => match order {
-                Order::Ascending => 1,
-                Order::Descending => -1,
-            },
-            _ => {
-                return unsupported(
-                    "Azure DocumentDB can list only in the order of the keys with this store.",
-                );
-            }
-        };
+        let sort = order(request)?;
         let Ok(skip) = u64::try_from(search::count(request.skip)?) else {
             return wrong("skip must not be negative.");
         };
         let shown = record::projection(&self.definition, request.include_vectors, false);
         let cursor = self.collection.find(filter).projection(shown);
-        let cursor = cursor.sort(doc! { ID: direction }).skip(skip);
+        let cursor = cursor.sort(sort).skip(skip);
         let cursor = cursor.limit(search::count(request.top)?).await;
         let found = driver::read_all(STORE, cursor).await?;
         self.decode(found, request.include_vectors)
@@ -139,6 +127,28 @@ impl DocumentDbCollection {
         }
         Ok(SearchResults::new(results).with_metadata(search.metadata))
     }
+}
+
+/// The order of a list. The key comes last, so that the pages fit together.
+fn order(request: &ListRequest) -> Result<Document> {
+    use FieldType::{Bool, DateTime, Float, Integer, Text};
+    let mut sort = Document::new();
+    for (field, order) in &request.order_by {
+        let ty = field.ty().unwrap_or(&FieldType::Json);
+        if !matches!(ty, Text | Integer | Float | Bool | DateTime) {
+            return unsupported(format!(
+                "Azure DocumentDB cannot order by a field of the type '{ty}'."
+            ));
+        }
+        let direction = match order {
+            Order::Ascending => 1,
+            Order::Descending => -1,
+        };
+        // The first one counts.
+        sort.entry(name_of(field)).or_insert(Bson::Int32(direction));
+    }
+    sort.entry(ID).or_insert(Bson::Int32(1));
+    Ok(sort)
 }
 
 impl RawCollection for DocumentDbCollection {

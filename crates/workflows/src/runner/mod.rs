@@ -3,6 +3,8 @@
 mod context;
 mod edge;
 mod engine;
+mod join;
+mod restore;
 mod rounds;
 
 use agent_framework_core::types::Result;
@@ -11,7 +13,8 @@ use futures_util::stream::FuturesUnordered;
 
 pub use context::RunnerContext;
 pub use edge::{DeliveryStatus, EdgeRunner, Route};
-pub(crate) use engine::{Engine, Progress, restore_error};
+pub(crate) use engine::{Engine, Progress};
+pub(crate) use restore::restore_error;
 pub(crate) use rounds::show_while;
 
 /// Does all works at the same time. The first error drops the rest where it waits, also when the works before it never end.

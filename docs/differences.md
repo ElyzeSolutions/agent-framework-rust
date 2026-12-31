@@ -1522,6 +1522,13 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   graphs. A workflow without a name takes each checkpoint of an equal graph, as in Python.
 - The order of the sources of a join, and the order of the targets of a selection, belong to the signature of the graph.
 - A checkpoint that cannot be read is always the same kind of error, and it has the reason.
+- A checkpoint writes down the order in which the sources sent their messages (`_message_sources` in its facts), because the order decides
+  what a join gets. Python trusts the order of the names in the JSON object, which a database or another program can change. An older
+  checkpoint without this list gives the sources in the order of their names.
+- A restore that fails changes nothing: the state, the messages, the joins, the open requests and the states of the executors are as
+  before. In Python the state, and the executors that came before the failure, are already new. To go back, a workflow that worked before
+  calls `on_save` one more time before the restore. Two things cannot go back: an executor with `on_restore` that cannot save its state
+  or whose workflow never worked before (the error names it), and a restore that is dropped in the middle.
 - When a file is deleted, the deletion waits for the writes to the same file that came before.
 - A checkpoint with a value that is too deep for the reader (more than 127 lists and objects inside of each other) is refused when it is
   saved. The checkpoint before it stays the last good one.
@@ -1545,6 +1552,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - `Condition::takes`, `Condition::refuses`, `Selection::all_when` and `Executor::aggregate` come from .NET. So do the texts at edges.
 - `Context::halt` comes from .NET (`RequestHaltAsync`): the run ends after its round, and an event `halted` says who ended it. In Rust the
   messages, the open requests and the half-full joins of the ended run go away, so the next run starts clean. In .NET they stay.
+- A run that fails or is dropped in a round leaves no message in a join, also not from its good rounds. What a good run left there stays.
+  In Python a later run gets a list with a message of the failed one. After a failed run of a checkpoint that had messages in flight, the
+  joins are empty; the checkpoint still has them. What a workflow inside of an executor finished stays, as the memory of an executor does.
 - `Context::get_or_set_state` comes from .NET (`ReadOrInitStateAsync`).
 
 **Agents in a workflow**

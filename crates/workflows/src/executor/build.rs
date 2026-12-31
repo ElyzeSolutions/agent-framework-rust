@@ -185,6 +185,8 @@ impl ExecutorBuilder {
     }
 
     /// Calls a function for more values in each checkpoint. It is for an executor whose state is not a [`Memory`].
+    ///
+    /// A workflow that worked before also calls it before it restores a checkpoint, to go back when the restore fails.
     pub fn on_save<F, R>(mut self, save: F) -> Self
     where
         F: Fn() -> R + Send + Sync + 'static,

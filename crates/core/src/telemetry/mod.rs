@@ -5,6 +5,7 @@
 //! - [`mark_feature_used`]: which features a process used, for that name. [`features`] has their numbers.
 
 mod address;
+mod context;
 mod failure;
 pub mod features;
 pub mod metrics;
@@ -16,11 +17,12 @@ mod usage;
 mod user_agent;
 
 pub use address::{Origin, without_secrets};
+pub use context::TraceContext;
 pub use failure::error_name;
 pub use metrics::{Amount, AttributeValue, Metric, MetricAttributes};
 #[cfg(feature = "testkit")]
 pub use process::own::FreshProcess;
-pub use sink::{MessageEvent, TelemetrySink};
+pub use sink::{MessageEvent, SPAN_EVENTS, TelemetrySink};
 pub use switches::{Conventions, Enable, Telemetry};
 pub use usage::{
     FEATURE_LIST_VERSION, FEATURE_MASK_DISABLED, FeatureMask, feature_token, is_approved,

@@ -1,8 +1,8 @@
 //! Reads the events of a body while they come.
 
 use agent_framework_aws::FrameReader;
-use agent_framework_core::ChatStream;
 use agent_framework_core::types::{ChatResponseJoiner, Result};
+use agent_framework_core::{ChatStream, confirm_answer};
 use agent_framework_transport::{Body, ServiceError};
 use futures_util::{FutureExt as _, StreamExt as _};
 use serde_json::Value;
@@ -15,6 +15,9 @@ use super::events::{End, Events};
 ///
 /// The stream ends with an error when the service sends one, and also when the body ends before the answer does. Such an error has
 /// [`Interrupted`] as a detail. The updates before it are not a complete answer.
+///
+/// An answer with a call for this program must also end with a reason that fits a call. A filter, a guardrail or a limit is an error of
+/// the kind [`ResponseInvalidated`](agent_framework_core::types::ErrorKind::ResponseInvalidated).
 pub fn read_events(mut body: Body, context: AnswerContext) -> ChatStream {
     ChatStream::generate(|out| async move {
         let mut seen = Interrupted {
@@ -53,7 +56,8 @@ pub fn read_events(mut body: Body, context: AnswerContext) -> ChatStream {
                 break;
             }
         }
-        joiner.finish()
+        // Only `messageStop` leads here.
+        confirm_answer(joiner.finish()?, true)
     })
 }
 

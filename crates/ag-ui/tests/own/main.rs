@@ -2,4 +2,5 @@
 #![cfg(test)]
 
 mod client;
+mod client_runs;
 mod ids;

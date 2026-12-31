@@ -491,6 +491,9 @@ This file lists what this version does in another way on purpose.
   does not have these changes either.
 - A message that the person writes during a run is in the answer and in the history, at the place where the model got it. Python shows the
   answer to a question that is not in the history.
+- A call of an earlier run without a result does not go to the model: a person or the host did not answer, and the next message was
+  something else. Python hides it only when the history has the approval request. A history that saves after each model call does not
+  have it, and the service then refuses each later request. The history keeps the call, so a late answer still works.
 - The counters of a run wait in the session also when a batch has an approval and a call of the host. Python loses them.
 
 **An agent as a tool that shares the session**

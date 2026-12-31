@@ -229,7 +229,7 @@ fn missing_calls(units: &[Unit], found: &Correlation<'_>) -> Vec<Vec<Content>> {
 }
 
 /// The conversation as a model may see it: no request that a person answered, no open call of a batch that
-/// waits, and each call once.
+/// waits, no call of an earlier run that never got a result, and each call once.
 pub(crate) fn clean(conversation: &mut Transcript) {
     let entries = conversation.entries();
     let is_about_approval = |content: &Content| {
@@ -240,12 +240,14 @@ pub(crate) fn clean(conversation: &mut Transcript) {
     let has_copy = calls
         .filter_map(|call| call.id.as_deref())
         .any(|id| !ids.insert(id));
-    if !has_copy && !parts(entries).any(|(_, _, content)| is_about_approval(content)) {
+    let has_approval = || parts(entries).any(|(_, _, content)| is_about_approval(content));
+    if !has_copy && !has_approval() && !has_left_call(entries) {
         return;
     }
     let found = correlate(entries.iter().map(|entry| &*entry.message));
     let mut rewrite = Rewrite::default();
     let mut waiting = HashSet::new();
+    let mut left = HashSet::new();
     for call in &found.occurrences {
         // A call can go to the host in a later run, when its tool changed. Then a history has it two times before its result. Behind
         // the result, a call with the same id is a new one of a provider that uses its ids again.
@@ -256,6 +258,10 @@ pub(crate) fn clean(conversation: &mut Transcript) {
             .extend(copies.filter(|copy| end.is_none_or(|end| *copy < end)));
         let is_answered =
             call.is_closed || (call.kind == Kind::Hosted && !call.responses.is_empty());
+        if is_left(call, entries) {
+            rewrite.drops.extend(&call.calls);
+            left.extend(call.calls.iter().map(|place| place.0));
+        }
         if call.requests.is_empty() || (call.kind == Kind::Hosted && is_answered) {
             continue;
         }
@@ -291,9 +297,36 @@ pub(crate) fn clean(conversation: &mut Transcript) {
             rewrite.drops.insert(place);
         }
     }
+    waiting.extend(left);
     hide_reasoning(entries, &waiting, &mut rewrite);
     drop(found);
     rewrite.apply(conversation);
+}
+
+/// A quick look: a history has more calls than results for one `call_id`.
+fn has_left_call(entries: &[Entry]) -> bool {
+    let mut open: HashMap<&str, isize> = HashMap::new();
+    for (_, entry, content) in parts(entries) {
+        if let Some(call) = content.as_function_call() {
+            let is_old = matches!(entry.origin, Origin::History(_));
+            *open.entry(&call.call_id).or_default() += isize::from(is_old);
+        } else if let Some(result) = content.as_function_result() {
+            *open.entry(&result.call_id).or_default() -= 1;
+        }
+    }
+    open.values().any(|open| *open > 0)
+}
+
+/// A call of an earlier run without a result: the person or the host wrote something else. A history that saves each model call has
+/// the call and not the request, because it saves before the tools start. A service refuses a call without a result. The history
+/// keeps the call, so a late answer still finds it.
+fn is_left(call: &Occurrence<'_>, entries: &[Entry]) -> bool {
+    let is_old = |place: &Place| {
+        let entry = entries.get(place.0);
+        entry.is_some_and(|entry| matches!(entry.origin, Origin::History(_)))
+    };
+    let is_open = !call.is_closed && !call.is_hosted && !call.calls.is_empty();
+    is_open && call.requests.is_empty() && call.calls.iter().all(is_old)
 }
 
 /// The request goes. When the conversation has no copy of the call, the call takes the place of the first request.

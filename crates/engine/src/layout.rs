@@ -3,9 +3,10 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use agent_framework_core::transcript::Entry;
+use agent_framework_core::transcript::{Entry, Transcript};
 use agent_framework_core::types::{Content, ContentKind, Message, Role};
 
+use crate::approvals;
 use crate::run::Run;
 
 /// What a service sees in a message.
@@ -26,10 +27,15 @@ impl Run {
     /// Puts each result directly behind its call. Services refuse a message between the two, and a turn with a text next to an
     /// approval makes one. It only changes the order, and only for the model.
     pub(crate) fn arrange_input(&mut self) {
-        self.drop_answered_requests();
-        split_host_results(self.conversation.entries_mut());
-        put_results_behind_calls(self.conversation.entries_mut());
+        arrange(&mut self.conversation);
     }
+}
+
+/// Before a model call: the parts about approvals and the calls without a result go, and each result comes behind its call.
+pub(crate) fn arrange(conversation: &mut Transcript) {
+    approvals::clean(conversation);
+    split_host_results(conversation.entries_mut());
+    put_results_behind_calls(conversation.entries_mut());
 }
 
 fn kind_of(entry: &Entry) -> Kind {

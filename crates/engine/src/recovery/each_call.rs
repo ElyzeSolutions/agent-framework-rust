@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use agent_framework_core::transcript::{Entry, MessageList, Origin};
+use agent_framework_core::transcript::{Entry, MessageList, Origin, Transcript};
 use agent_framework_core::types::{
     ChatResponse, ChatResponseUpdate, Error, ErrorKind, Message, Result, Role,
 };
@@ -14,6 +14,7 @@ use agent_framework_core::{
 use super::digest::results_of;
 use super::gate::SaveGate;
 use super::{LOCAL_HISTORY_CONVERSATION, settlement, taken};
+use crate::layout::arrange;
 
 const REAL_ID: &str = "require_per_service_call_history_persistence cannot be used when the chat client returns a real conversation_id.";
 const REAL_CONVERSATION: &str = "require_per_service_call_history_persistence cannot be used with an existing service-managed conversation.";
@@ -159,7 +160,11 @@ impl SaveEachCall {
             }
         }
         entries.extend(new);
-        *list.entries_mut() = entries;
+        // The history has calls that an earlier run left open, and the results of a late decision are far from their calls.
+        let mut conversation = Transcript::new();
+        *conversation.entries_mut() = entries;
+        arrange(&mut conversation);
+        *list.entries_mut() = std::mem::take(conversation.entries_mut());
         Ok(())
     }
 }

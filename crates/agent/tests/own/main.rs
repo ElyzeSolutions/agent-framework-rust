@@ -4,9 +4,11 @@
 mod agent_tool;
 mod chat;
 mod compaction;
+mod compaction_and_approvals;
 mod files;
 mod held_results;
 mod histories;
+mod left_calls;
 mod middleware;
 mod order;
 mod recorded_tools;

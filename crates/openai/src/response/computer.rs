@@ -113,6 +113,13 @@ fn safety_checks(list: Option<&Value>) -> Result<Option<Vec<SafetyCheck>>> {
                 "message",
                 "Computer safety check message must be a string.",
             )?,
+            other: check
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter(|(name, _)| !matches!(name.as_str(), "id" | "code" | "message"))
+                .map(|(name, value)| (name.clone(), value.clone()))
+                .collect(),
         })
     };
     list.iter().map(read).collect::<Result<_>>().map(Some)

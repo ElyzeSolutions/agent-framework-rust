@@ -9,7 +9,7 @@ use agent_framework_core::types::{Content, ContentKind, Error, ErrorKind, JsonMa
 
 use super::bind::{Bound, bind};
 use super::correlate::Place;
-use super::state::{Item, ItemKind, Pause, request_id};
+use super::state::{CallRef, Item, ItemKind, Pause, request_id};
 
 /// A part of the input that can be an answer.
 #[derive(Clone, Copy)]
@@ -20,7 +20,7 @@ pub(crate) struct Answer<'a> {
     pub(crate) can_be_new: bool,
 }
 
-/// A call or a result, without its content.
+/// A result, without its content.
 struct Ids<'a> {
     call_id: &'a str,
     id: Option<&'a str>,
@@ -51,7 +51,9 @@ pub(crate) fn stage(
         let mut items = pause.items.iter_mut();
         let item = items.find(|item| {
             item.request.as_ref().and_then(host_ids).is_some_and(|own| {
-                item.kind == ItemKind::Host && own.id == ids.id && own.call_id == ids.call_id
+                item.kind == ItemKind::Host
+                    && own.id.as_deref() == ids.id
+                    && own.call_id.as_deref() == Some(ids.call_id)
             })
         });
         let Some(item) = item else {
@@ -119,7 +121,8 @@ fn stage_results_without_id(
         };
         let is_of_call = |item: &Item| {
             let ids = item.request.as_ref().and_then(host_ids);
-            item.kind == ItemKind::Host && ids.is_some_and(|ids| ids.call_id == call_id)
+            item.kind == ItemKind::Host
+                && ids.is_some_and(|ids| ids.call_id.as_deref() == Some(call_id))
         };
         let same_call = || (0..).zip(&pause.items).filter(|(_, item)| is_of_call(item));
         let open: Vec<usize> = same_call()
@@ -167,15 +170,11 @@ fn stage_results_without_id(
     Ok(())
 }
 
-/// The ids of a call for the host.
-fn host_ids(call: &Content) -> Option<Ids<'_>> {
-    let (call_id, id) = match &call.kind {
-        ContentKind::FunctionCall(call) => (&call.call_id, call.id.as_deref()),
-        ContentKind::ComputerCall(call) => (&call.call_id, Some(call.id.as_str())),
-        _ => return None,
-    };
-    let id = id.filter(|id| !id.is_empty());
-    Some(Ids { call_id, id })
+/// The ids of a call for the host, or of the call that asked a question.
+fn host_ids(call: &Content) -> Option<CallRef> {
+    let mut ids = CallRef::of(call);
+    ids.id = ids.id.filter(|id| !id.is_empty());
+    ids.call_id.is_some().then_some(ids)
 }
 
 /// The ids of a result of the host.

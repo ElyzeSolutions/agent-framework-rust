@@ -37,6 +37,7 @@ pub use approvals::pending::{
     waiting_host_calls,
 };
 pub use config::LoopConfig;
+pub use contents::answer_to;
 pub use recovery::LOCAL_HISTORY_CONVERSATION;
 pub use request::{HistoryOwner, LoopAnswer, LoopRequest, LoopStream, RunEnd, RunSession};
 pub use tool_loop::ToolLoop;

@@ -94,6 +94,15 @@ impl<'a> Correlation<'a> {
         self.occurrences.get(*self.by_id.get(id)?)
     }
 
+    /// True when the request that this answer names comes again behind the answer. The answer was for an older round.
+    pub(crate) fn is_outdated(&self, answer: Place, request: &str) -> bool {
+        let index = self.by_request.get(request);
+        let index = index.or_else(|| self.by_id.get(request)).copied();
+        let call = index.and_then(|index| self.occurrences.get(index));
+        let last = call.and_then(|call| call.requests.iter().max());
+        last.is_some_and(|last| *last > answer)
+    }
+
     fn read(&mut self, content: &'a Content, place: Place) {
         match &content.kind {
             ContentKind::FunctionCall(call) if !call.informational_only => {

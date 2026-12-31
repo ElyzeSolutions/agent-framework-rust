@@ -90,9 +90,11 @@ impl Rewrite {
                     conversation.push(message, Origin::Input);
                 }
             }
-            while let Some((_, contents)) = inserts.next_if(|(place, _)| *place <= number) {
-                push_new(conversation, contents);
-            }
+            let here = std::iter::from_fn(|| inserts.next_if(|(place, _)| *place <= number));
+            push_new(
+                conversation,
+                here.flat_map(|(_, contents)| contents).collect(),
+            );
             let has_change = (0..entry.message.contents.len()).any(|part| {
                 let place = (number, part);
                 self.drops.contains(&place) || self.changes.contains_key(&place)
@@ -121,9 +123,10 @@ impl Rewrite {
         for message in saved {
             conversation.push(message, Origin::Input);
         }
-        for (_, contents) in inserts {
-            push_new(conversation, contents);
-        }
+        push_new(
+            conversation,
+            inserts.flat_map(|(_, contents)| contents).collect(),
+        );
     }
 }
 

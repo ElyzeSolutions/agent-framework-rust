@@ -1,10 +1,10 @@
 //! Tests of the loop that have no counterpart in the Python version.
 #![cfg(test)]
 
-mod consent;
 mod events;
 mod late_messages;
 mod limits;
+mod question;
 mod requests;
 mod rules;
 mod stop;

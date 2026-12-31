@@ -4,7 +4,7 @@ use agent_framework_core::types::{Content, ContentKind};
 use agent_framework_core::{ArgumentError, ToolError};
 
 use crate::LoopConfig;
-use crate::contents::name_of;
+use crate::contents::{mark_question, name_of};
 
 const FAILED: &str = "Error: Function failed.";
 const BAD_ARGUMENTS: &str = "Error: Argument parsing failed.";
@@ -171,6 +171,8 @@ fn adopt(content: &mut Content, call: &Content) {
             }
         }
         ContentKind::ApprovalRequest(request) if request.id.is_empty() => request.id = id,
+        ContentKind::ApprovalRequest(_) | ContentKind::ConsentRequest(_) => {}
+        _ if content.user_input_request => mark_question(content, &call.call_id, &id),
         _ => {}
     }
 }

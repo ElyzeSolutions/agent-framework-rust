@@ -2,11 +2,13 @@
 
 use std::collections::HashSet;
 
+use agent_framework_core::transcript::{Entry, Origin};
 use agent_framework_core::types::{
     ChatResponse, Content, ContentKind, Error, ErrorKind, Message, Result,
 };
 use agent_framework_core::{Session, keys};
 
+use super::correlate::Place;
 use super::mixed::is_same;
 use super::state::{Approvals, CallRef, Group, Item, ItemKind, Pause, request_id};
 use crate::contents::is_hosted_approval;
@@ -92,21 +94,11 @@ impl Run {
         if !items.iter().any(is_ours) {
             return Ok(());
         }
-        let mut messages = input.unwrap_or_default().to_vec();
         // The items have the results and the requests already.
-        let is_new = |content: &Content| {
-            let is_about_calls = content.as_approval_request().is_some()
-                || content.as_approval_response().is_some()
-                || is_consent(content);
-            !is_about_calls && !contents.iter().any(|known| is_same(known, content))
-        };
-        for message in &mut messages {
-            message.contents.retain(is_new);
-            for content in &mut message.contents {
-                *content = content.detached();
-            }
-        }
-        messages.retain(|message| !message.contents.is_empty());
+        let is_new = |content: &Content| !contents.iter().any(|known| is_same(known, content));
+        let messages = input.unwrap_or_default().iter();
+        let messages = messages.filter_map(|message| for_later(message, is_new));
+        let messages = messages.collect();
         session.update(keys::APPROVALS, |record: &mut Approvals| {
             record.pause = Some(Pause {
                 items,
@@ -115,6 +107,43 @@ impl Run {
             });
         })
     }
+}
+
+/// An input without all answers. With a conversation of the service, no history has the other messages of this input, so they wait
+/// with the batch. A caller that tries again brings them again: one copy is enough.
+pub(super) fn keep_input(record: &mut Approvals, entries: &[Entry], used: &HashSet<Place>) {
+    let Some(pause) = &mut record.pause else {
+        return;
+    };
+    if !pause.items.iter().any(|item| item.kind == ItemKind::Result) {
+        return;
+    }
+    for (number, entry) in entries.iter().enumerate() {
+        if entry.origin != Origin::Input {
+            continue;
+        }
+        let mut places = (0..).map(|part| (number, part));
+        let is_rest = |_: &Content| places.next().is_none_or(|place| !used.contains(&place));
+        let rest = for_later(&entry.message, is_rest);
+        pause
+            .messages
+            .extend(rest.filter(|rest| !pause.messages.contains(rest)));
+    }
+}
+
+/// The parts of a message that the model still must see. Requests, decisions and consents are nothing for it.
+fn for_later(message: &Message, mut is_new: impl FnMut(&Content) -> bool) -> Option<Message> {
+    let mut later = message.clone();
+    later.contents.retain(|content| {
+        let is_about_calls = content.as_approval_request().is_some()
+            || content.as_approval_response().is_some()
+            || is_consent(content);
+        is_new(content) && !is_about_calls
+    });
+    for content in &mut later.contents {
+        *content = content.detached();
+    }
+    (!later.contents.is_empty()).then_some(later)
 }
 
 /// Requests that came up while approved calls ran. The ones that still wait stay.

@@ -6,7 +6,7 @@ use agent_framework_core::types::{Content, ContentKind, JsonMap, Message, Result
 use agent_framework_core::{Session, keys};
 use serde::{Deserialize, Serialize};
 
-use crate::contents::{id_of, is_hosted_call};
+use crate::contents::{id_of, is_hosted_call, question_ids};
 
 /// The value of the key [`keys::APPROVALS`].
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -160,7 +160,11 @@ impl CallRef {
             ContentKind::FunctionCall(call) => (call.id.as_deref(), Some(&call.call_id)),
             ContentKind::FunctionResult(result) => (result.id.as_deref(), Some(&result.call_id)),
             ContentKind::ComputerResult(result) => (result.id.as_deref(), Some(&result.call_id)),
-            _ => (None, None),
+            _ => {
+                let ids = question_ids(content);
+                let (call_id, id) = ids.map_or((None, None), |(call_id, id)| (Some(call_id), id));
+                return Self { id, call_id };
+            }
         };
         Self {
             id: id.map(str::to_owned),

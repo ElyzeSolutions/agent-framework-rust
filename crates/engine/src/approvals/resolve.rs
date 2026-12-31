@@ -13,6 +13,7 @@ use super::decide::{Decision, decide};
 use super::mixed::Answer;
 use super::rewrite::{Rewrite, parts};
 use super::state::{Approvals, CallRef, ItemKind, call_in, look};
+use super::store::keep_input;
 use crate::RunEnd;
 use crate::contents::is_hosted_approval;
 use crate::drive::Out;
@@ -60,9 +61,16 @@ impl Run {
         let answers = self.answers(&record, &found);
         // Only an input that changes something may change the session: the program saves it after each change.
         let mut next = record.clone();
-        let mut decision = decide(&mut next, &answers)?;
+        let decide = |record: &mut Approvals| -> Result<Decision> {
+            let decision = decide(record, &answers)?;
+            if decision.waiting.is_some() {
+                keep_input(record, entries, &decision.used);
+            }
+            Ok(decision)
+        };
+        let mut decision = decide(&mut next)?;
         if next != record {
-            decision = session.update(keys::APPROVALS, |record| decide(record, &answers))??;
+            decision = session.update(keys::APPROVALS, decide)??;
         }
         let mut last_results = HashMap::new();
         for call in &found.occurrences {
@@ -109,6 +117,11 @@ impl Run {
         input
             .filter_map(|(place, _, content)| {
                 let can_be_new = match &content.kind {
+                    ContentKind::ApprovalResponse(answer)
+                        if found.is_outdated(place, &answer.id) =>
+                    {
+                        return None;
+                    }
                     ContentKind::ApprovalResponse(_) | ContentKind::ComputerResult(_) => true,
                     ContentKind::FunctionResult(result) => match owners.get(&place) {
                         Some(owner) => owner.is_none_or(|id| ids.contains(id)),

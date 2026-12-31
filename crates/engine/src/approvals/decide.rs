@@ -100,12 +100,12 @@ fn decide_on(record: &mut Approvals, answers: &[Answer<'_>]) -> Result<Decision>
     let mut done = Vec::new();
     if let Some(pause) = &mut record.pause {
         let used = stage(pause, &record.pending, answers)?;
+        let place = used.iter().max().copied().unwrap_or(END);
+        decision.used = used;
         if pause.items.iter().any(Item::is_open) {
             decision.waiting = Some(Vec::new());
             return Ok(decision);
         }
-        let place = used.iter().max().copied().unwrap_or(END);
-        decision.used = used;
         if let Some(pause) = record.pause.take() {
             done = take_pause(pause, place, record, &mut decision);
         }

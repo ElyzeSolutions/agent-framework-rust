@@ -18,7 +18,7 @@ use serde::Deserialize;
 pub use settings::CosmosSettings;
 pub use store::CosmosStore;
 
-use crate::CosmosError;
+use crate::{CosmosError, CosmosErrorKind};
 
 /// The name of the store in messages.
 const STORE: &str = "Cosmos";
@@ -33,7 +33,16 @@ fn unsupported<T>(text: impl Into<String>) -> Result<T> {
 
 /// A failure of the service, as each vector store says it. [`Error::downcast_ref`] finds the error of this crate in it.
 fn failed(error: CosmosError) -> Error {
-    Error::new(ErrorKind::Integration, error.to_string()).with_source(error)
+    let text = error.to_string();
+    failed_with(text, error)
+}
+
+fn failed_with(text: String, error: CosmosError) -> Error {
+    let kind = match error.kind() {
+        CosmosErrorKind::Refused => ErrorKind::IntegrationInvalidAuth,
+        _ => ErrorKind::Integration,
+    };
+    Error::new(kind, text).with_source(error)
 }
 
 fn invalid(text: impl Into<String>) -> Error {

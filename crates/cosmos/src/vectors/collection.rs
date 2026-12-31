@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use agent_framework_core::BoxFuture;
-use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_vectors::store::{
     Capabilities, ListRequest, Order, RawCollection, RawSearch, SearchResults, StoredRecord,
 };
@@ -15,7 +15,7 @@ use super::names::{access, projection};
 use super::ready::Database;
 use super::schema::{Schema, capabilities};
 use super::store::check_name;
-use super::{failed, no_options, policy, record, search, unsupported, wrong};
+use super::{failed, failed_with, no_options, policy, record, search, unsupported, wrong};
 use crate::{
     Container, CosmosError, CosmosErrorKind, Operation, PartitionKey, Query, RowOrder, Rows, Scope,
 };
@@ -172,7 +172,7 @@ impl CosmosCollection {
                         "Cosmos {what} partially completed {index}/{} records; the failure corresponds to input index {index}. Retry with the same application keys. {error}",
                         work.len()
                     );
-                    return Err(Error::new(ErrorKind::Integration, text).with_source(error));
+                    return Err(failed_with(text, error));
                 }
             }
         }

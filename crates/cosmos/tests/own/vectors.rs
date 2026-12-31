@@ -1,8 +1,11 @@
 //! The store of vectors: the contract of all stores, and containers with several parts.
 
-use agent_framework_core::types::ErrorKind;
+use agent_framework_core::embedding::{EmbeddingClient, EmbeddingOptions, Embeddings};
+use agent_framework_core::types::{Content, ErrorKind, Message, Result};
+use agent_framework_core::{BoxFuture, HistoryStore, Session};
 use agent_framework_cosmos::{CosmosSettings, CosmosStore};
 use agent_framework_vectors::conformance::Suite;
+use agent_framework_vectors::providers::VectorHistory;
 use agent_framework_vectors::{Field, Filter, GetOptions, List, Order};
 use serde_json::{Value, json};
 
@@ -161,4 +164,51 @@ async fn a_value_must_not_be_too_deep() {
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
     assert!(error.message().contains("depth"), "{error}");
     assert_eq!(fake.seen().len(), 0);
+}
+
+/// The program must know that the key is wrong, and not that the service is broken.
+#[tokio::test]
+async fn a_refused_login_has_its_own_kind() {
+    let (fake, table) = collection().await;
+    for (status, kind) in [
+        (401, ErrorKind::IntegrationInvalidAuth),
+        (403, ErrorKind::IntegrationInvalidAuth),
+        (400, ErrorKind::Integration),
+    ] {
+        fake.trouble(|_| true, Trouble::Status(status, Vec::new()));
+        let written = table.upsert_with(&[record("b", json!({}))], &keep()).await;
+        assert_eq!(written.unwrap_err().kind(), kind);
+        fake.trouble(|_| true, Trouble::Status(status, Vec::new()));
+        assert_eq!(table.get(["a"]).await.unwrap_err().kind(), kind);
+    }
+}
+
+struct OneVector;
+
+impl EmbeddingClient for OneVector {
+    fn embed<'a>(
+        &'a self,
+        inputs: &'a [Content],
+        _options: &'a EmbeddingOptions,
+    ) -> BoxFuture<'a, Result<Embeddings>> {
+        let vectors = vec![vec![1.0_f32, 0.0]; inputs.len()];
+        Box::pin(async move { Ok(vectors.into_iter().collect()) })
+    }
+}
+
+/// The time of a message has more digits than the service keeps. A wrong time would mix the messages, so nothing is stored.
+#[tokio::test]
+async fn a_history_of_vectors_does_not_store_wrong_times() {
+    let fake = Fake::new();
+    let store = store(&fake);
+    // The service takes no container without a vector, so the history cannot even open one.
+    let error = VectorHistory::builder(&store, "desk").build().unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    let history = VectorHistory::builder(&store, "desk").collection("messages");
+    let history = history.embedder(OneVector, EmbeddingOptions::new().dimensions(2));
+    let history = history.build().unwrap();
+    let session = Session::with_id("one");
+    let error = history.save(&session, &[Message::user("hello")]).await;
+    assert_eq!(error.unwrap_err().kind(), ErrorKind::InvalidValue);
+    assert_eq!(history.messages(&session).await.unwrap(), []);
 }

@@ -20,6 +20,9 @@ use crate::{CosmosClient, Credential, RestClient};
 ///
 /// The store reads the policies of a container one time before it uses it, and refuses a container that does not fit the definition. It
 /// never changes a container that is there.
+///
+/// The service keeps whole numbers only up to 2^53. A `VectorHistory` stores times in nanoseconds, so it cannot use this store: take
+/// [`CosmosHistory`](crate::CosmosHistory).
 #[derive(Debug, Clone)]
 pub struct CosmosStore {
     database: Arc<Database>,

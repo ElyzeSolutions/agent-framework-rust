@@ -98,3 +98,30 @@ reason = "The test is about an old version of the Python package of OpenTelemetr
 tests = [
   "core/tests/core/test_observability.py::test_get_meter_typeerror_fallback",
 ]
+
+[[exclude]]
+reason = "The exporters for gRPC and HTTP are always a part of the crate `exporters`, so none of them can be missing."
+tests = [
+  "core/tests/core/test_observability.py::test_get_exporters_from_env_missing_grpc_dependency",
+  "core/tests/core/test_observability.py::test_create_otlp_exporters_grpc_missing_dependency",
+]
+
+[[exclude]]
+reason = "The set-up gives its providers back as a value. There is no mark in the process that says whether somebody did it."
+tests = [
+  "core/tests/core/test_observability.py::test_observability_settings_is_setup_initial",
+  "core/tests/core/test_observability.py::test_observability_settings_configure_already_setup",
+]
+
+[[exclude]]
+reason = "The attributes of the resource have a type in Rust, so a text cannot stand in their place."
+tests = [
+  "core/tests/core/test_observability.py::test_create_resource_attributes_param_backward_compatible_non_mapping",
+]
+
+[[exclude]]
+reason = "The log lines of Rust come from the crate `tracing`, not from the logging module of Python. `test_configure_providers_share_agent_framework_resource` checks that a line goes out."
+tests = [
+  "core/tests/core/test_observability.py::test_configure_log_export_requires_logging_instrumentation_with_new_sdk",
+  "core/tests/core/test_observability.py::test_configure_providers_preserves_log_bodies",
+]

@@ -412,3 +412,37 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - The skills of a card are only the ones that the program names. Python takes them from the providers of the agent.
 - A schema with references is followed to find the types of an input.
+
+## Telemetry
+
+**What a span says**
+
+- `error.type` is the kind of the error, for example `TimedOut`. Rust has no name of a class.
+- The status and the event `exception` have the text of an error only when the program allows private data. There is no stack trace.
+- A question for a person and an early end of a loop are no errors of the tool.
+- The arguments of a call without arguments are `{}`. Python writes `None`.
+- `server.address` is the host. The address has no user, no password and no path.
+- A list of texts, for example the reasons of the end, is a text with JSON, because `tracing` has no lists.
+- The settings of a request are also on the span `chat`, as in .NET. Python has them only on the span of the agent.
+- The tool definitions have the tools of the run too. The work of a compaction is not inside the span `chat`.
+- A stream that the program drops counts as closed early: the span has what is known, and the time is measured without an error.
+- The sum of a run has the tokens of its last request too, when the run ends early.
+
+**What a program does**
+
+- A wrong value of a switch in the environment of the process counts as off, with a warning. It does not stop the program.
+- An embedding client tells nothing by itself. The program puts an `ObservedEmbeddingClient` around it.
+- `LoggedClient` and `LoggedAgent` come from .NET. They write private data only when the program allows it, also on the level "trace".
+- The time until the first part of a stream and between two parts is measured, as in .NET.
+
+**Exporters**
+
+- The set-up gives a layer for `tracing`. The program adds it to its subscriber, because a process has only one.
+- `OTEL_EXPORTER_OTLP_TIMEOUT` counts milliseconds, as the specification says. Python counts seconds.
+- The values in `OTEL_EXPORTER_OTLP_HEADERS` and `OTEL_RESOURCE_ATTRIBUTES` can have escaped letters such as `%20`, as the specification
+  says. Python sends `%20` as it is.
+- A wrong protocol, compression, time or address is an error at the start. The compression `deflate` is not there.
+- The extension of VS Code gets no headers. Python sends it the ones of the environment.
+- No request follows a redirect, so a header with a key stays with its service.
+- The crate `opentelemetry-otlp` has no variables for own certificates (`OTEL_EXPORTER_OTLP_CERTIFICATE`). Give the set-up an own
+  exporter for them.

@@ -38,8 +38,8 @@ impl MessageEvent {
     }
 }
 
-/// Takes what `tracing` cannot carry: measurements, and events with an object. The crate `agent-framework-rust-telemetry` has one for
-/// `OpenTelemetry`.
+/// Takes what `tracing` cannot carry: measurements, and events with an object. The crate
+/// `agent-framework-rust-opentelemetry` has one for `OpenTelemetry`.
 ///
 /// The calls come from the task that does the work, inside the span that they belong to. So they must be quick, and must not panic.
 pub trait TelemetrySink: Send + Sync {
@@ -57,6 +57,14 @@ pub trait TelemetrySink: Send + Sync {
     /// Tells whether somebody reads this span. If not, the framework does not write the messages of the conversation into it.
     fn is_recording(&self, span: &Span) -> bool {
         !span.is_disabled()
+    }
+
+    /// Gives a span another name. The model of a request can be known only when the answer is there.
+    ///
+    /// The layer between `tracing` and `OpenTelemetry` does not read the field `otel.name` again after the span started, so a sink for
+    /// `OpenTelemetry` must change the name there.
+    fn rename(&self, span: &Span, name: &str) {
+        span.record("otel.name", name);
     }
 }
 
